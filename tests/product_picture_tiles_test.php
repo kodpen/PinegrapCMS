@@ -55,3 +55,30 @@ function test_picture_tile_escapes_the_name()
 
 	pg_assert_true(strpos($html, 'a"b<c>') === false, 'the name is escaped');
 }
+
+function test_picture_upload_labels_cover_every_word_the_card_script_says()
+{
+	$labels = pg_pb_picture_upload_labels();
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+
+	preg_match_all("/label\\('(pics?_[a-z_]+)'\\)/", $script, $matches);
+
+	pg_assert_true(count($matches[1]) > 10, 'the card script asks for its words by key');
+
+	foreach (array_unique($matches[1]) as $key) {
+		pg_assert_true(isset($labels[$key]) && $labels[$key] !== '', 'the label ' . $key . ' is handed over');
+	}
+
+	foreach (array('Close', 'Try again', 'Undo', 'Show') as $key) {
+		pg_assert_true(isset($labels[$key]), 'the label ' . $key . ' is handed over');
+	}
+}
+
+function test_picture_uploads_no_longer_use_the_bar_and_notice_under_the_card()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+
+	pg_assert_true(strpos($script, 'pg_pb_image_progress') === false, 'no bar under the card');
+	pg_assert_true(strpos($script, 'pg_pb_image_notice') === false, 'no notice box under the card');
+	pg_assert_true(strpos($script, 'pg-pic-busy') !== false && strpos($script, 'pg-pic-fail') !== false, 'a file is a tile while it goes up, and when refused');
+}

@@ -133,7 +133,8 @@
         }
 
         $('#pg_pb_pics_count').text($items.length);
-        $('#pg_pb_image_drop').toggleClass('is-empty', $items.length === 0);
+        /* A tile still uploading or refused keeps the grid up too. */
+        $('#pg_pb_image_drop').toggleClass('is-empty', !$container.children('.pg-pic').not('.pg-pic-add').length);
 
         if (typeof updatePreview === 'function') {
             updatePreview();
@@ -152,6 +153,115 @@
                 $(this).append('<span class="pg-pic-mark pg-pic-mark-warn"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>' + esc(label('Small')) + '</span>');
             }
         });
+    }
+
+    /* ------------------------------------------ the line under the tiles */
+
+    /* One sentence about the last thing that happened (an upload, a warning,
+       a removal with Undo) until the next action puts back the hint the card
+       was drawn with. */
+    var $foot = $('#pg_pb_pics_foot');
+    var footRest = $foot.html();
+    var footAction = null;
+    var heldTile = null;
+
+    var FOOT_ICONS = { ok: 'bi-check-circle-fill', warn: 'bi-exclamation-triangle-fill', bad: 'bi-x-circle', removed: 'bi-x-lg' };
+
+    function footSay(tone, lead, rest, action) {
+
+        if (!$foot.length) {
+            return;
+        }
+
+        footAction = action ? action.run : null;
+
+        $foot.attr('class', 'pg-pics-foot' + ((tone === 'ok' || tone === 'warn') ? ' is-' + tone : ''))
+            .html('<i class="bi ' + FOOT_ICONS[tone] + '" aria-hidden="true"></i>' +
+                '<span><b>' + esc(lead) + '</b>' + (rest ? ' ' + esc(rest) : '') + '</span>' +
+                (action ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm pg-pics-foot-action">' + esc(action.label) + '</button>' : ''));
+    }
+
+    /* The next action: a removed tile is gone for good (its file stays),
+       a ringed tile loses its ring, the hint comes back. */
+    function footReset() {
+
+        heldTile = null;
+        footAction = null;
+        $('#software_image_picker_container .pg-pic.is-ringed').removeClass('is-ringed');
+
+        if ($foot.length && footRest !== undefined) {
+            $foot.attr('class', 'pg-pics-foot').html(footRest);
+        }
+    }
+
+    $foot.on('click', '.pg-pics-foot-action', function () {
+        if (footAction) {
+            footAction();
+        }
+    });
+
+    function announce(text) {
+        if (typeof window.pgAnnounce === 'function') {
+            window.pgAnnounce(text);
+        }
+    }
+
+    function tileName($item) {
+        var name = $item.attr('data-pg-name') || $item.find('input[name="selected_images[]"]').val() || '';
+        return String(name).split('/').pop();
+    }
+
+    /* Remove asks nothing: the tile comes out, the file stays, and the line
+       offers Undo until the next action. The tile is kept detached with its
+       place, so Undo puts back the very element (its marks too). */
+    function removeTile($item, focusClass) {
+
+        var $container = $('#software_image_picker_container');
+        var index = $container.children().index($item);
+        var $next = $item.nextAll('.item').first();
+        var $prev = $item.prevAll('.item').first();
+        var name = tileName($item);
+
+        footReset();
+        $item.detach();
+        heldTile = { $item: $item, index: index };
+        refreshCoverBadge();
+
+        footSay('removed', label('pics_removed').replace('{file}', name), label('pics_removed_kept'), {
+            label: label('Undo'),
+            run: undoRemove
+        });
+        announce(label('pics_removed').replace('{file}', name));
+
+        var $to = ($next.length ? $next : $prev).find(focusClass || '.pg-pic-remove');
+
+        if ($to.length) {
+            $to[0].focus();
+        } else {
+            $foot.find('.pg-pics-foot-action').trigger('focus');
+        }
+    }
+
+    function undoRemove() {
+
+        if (!heldTile) {
+            return;
+        }
+
+        var $container = $('#software_image_picker_container');
+        var held = heldTile;
+        var $at = $container.children().eq(held.index);
+
+        if ($at.length) {
+            held.$item.insertBefore($at);
+        } else {
+            $container.append(held.$item);
+        }
+
+        footReset();
+        refreshCoverBadge();
+        announce(label('pics_put_back').replace('{file}', tileName(held.$item)));
+        held.$item.find('.pg-pb-move').trigger('focus');
     }
 
     (function mainImages() {
@@ -183,14 +293,27 @@
                 onMove: function (event) {
                     return !(event.related && event.related.classList.contains('pg-pic-add'));
                 },
+                onStart: footReset,
                 onUpdate: refreshCoverBadge
             });
         }
 
         /* Remove takes the picture off the product; the file stays. */
-        $container.on('click', '.pg-pic-remove', function () {
-            $(this).closest('.item').remove();
+        $container.on('click', '.item .pg-pic-remove', function () {
+            removeTile($(this).closest('.item'));
         });
+
+        /* Delete on a tile's grip or Remove does the same, the focus staying
+           on the same tool of the next tile. */
+        $container.on('keydown', '.item .pg-pic-tool', function (event) {
+            if (event.key === 'Delete') {
+                event.preventDefault();
+                removeTile($(this).closest('.item'), $(this).hasClass('pg-pb-move') ? '.pg-pb-move' : '.pg-pic-remove');
+            }
+        });
+
+        /* Choosing from Files is the next action too. */
+        $(document).on('click', '[data-pg-pics-choose]', footReset);
 
         /* The picker appends tiles from outside this file and the remove button
            is an inline onclick, so neither fires anything we can hook. Watch the
@@ -203,25 +326,36 @@
            later, since the grid wraps. The first tile is the cover. */
         $container.on('keydown', '.pg-pb-move', function(event) {
 
-            var step = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1}[event.key];
+            var step = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: 'cover'}[event.key];
 
             if (!step) {
                 return;
             }
 
             event.preventDefault();
+            footReset();
 
             var $item = $(this).closest('.item');
-            var $other = step < 0 ? $item.prev('.item') : $item.next('.item');
 
-            if ($other.length) {
-                if (step < 0) {
-                    $item.insertBefore($other);
-                } else {
-                    $item.insertAfter($other);
+            /* Home makes the tile the cover: the first place. */
+            if (step === 'cover') {
+                if ($item[0] !== $container.children()[0]) {
+                    $container.prepend($item);
+                    this.focus();
+                    refreshCoverBadge();
                 }
-                this.focus();
-                refreshCoverBadge();
+            } else {
+                var $other = step < 0 ? $item.prev('.item') : $item.next('.item');
+
+                if ($other.length) {
+                    if (step < 0) {
+                        $item.insertBefore($other);
+                    } else {
+                        $item.insertAfter($other);
+                    }
+                    this.focus();
+                    refreshCoverBadge();
+                }
             }
 
             var $items = $container.find('.item');
@@ -253,27 +387,12 @@
        the control panel. */
     var UPLOAD_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'];
 
-    function uploadableFiles(files) {
+    function isUploadable(file) {
 
-        var accepted = [];
-        var rejected = [];
+        var name = file.name || '';
+        var ext  = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
 
-        for (var i = 0; i < files.length; i++) {
-            var name = files[i].name || '';
-            var ext  = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
-
-            if (name.indexOf('.') !== -1 && UPLOAD_TYPES.indexOf(ext) !== -1) {
-                accepted.push(files[i]);
-            } else {
-                rejected.push(name);
-            }
-        }
-
-        if (rejected.length) {
-            notifyError(label('upload_rejected').replace('{files}', rejected.join(', ')));
-        }
-
-        return accepted;
+        return (name.indexOf('.') !== -1) && (UPLOAD_TYPES.indexOf(ext) !== -1);
     }
 
     /* Bytes as the operator reads them. The server has convert_bytes_to_string()
@@ -298,88 +417,116 @@
         return ((unit === 0) ? bytes : bytes.toFixed(1).replace('.', seps.decimal)) + ' ' + units[unit];
     }
 
-    /* What the upload did, in the box under the drop area rather than in a
-       toast.
+    /* ------------------------------------------------ tiles of an upload */
 
-       A toast is the wrong shape for this. The saving is worth seeing but not
-       worth acknowledging, and the "this one is too small" line has to stay on
-       screen while the operator decides what to do about it — a message that
-       fades after four seconds is one the operator scrolls back for and cannot
-       find. */
-    function reportUpload(result) {
+    /* Each file sent stands as a tile in the place it will keep, with its
+       own bar, from the moment it is chosen; the uploaded picture's tile
+       takes its place. A file refused here or by the server leaves a tile
+       saying why, with Dismiss, and Try again after a failed request. */
+    function busyTile(file, preview) {
 
-        var $notice = $('#pg_pb_image_notice');
+        var name = file.name || '';
+        var $tile = $(
+            '<div class="pg-pic pg-pic-busy" data-pg-name="' + esc(name) + '">' +
+                '<span class="pg-pic-prog" role="progressbar" aria-label="' + esc(label('pic_uploading').replace('{file}', name)) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
+                    '<span class="pg-pic-prog-head"><span class="pg-pic-prog-name">' + esc(name) + '</span><span class="pg-pic-prog-num">0%</span></span>' +
+                    '<span class="pg-pic-prog-track"><span class="pg-pic-prog-bar"></span></span>' +
+                '</span>' +
+            '</div>');
 
-        if (!$notice.length) {
+        /* The photo itself, read from this computer, while it goes up; a
+           kind the browser cannot draw (TIFF) leaves the tile plain. */
+        if (preview && window.URL && (typeof window.URL.createObjectURL === 'function')) {
+
+            var src = window.URL.createObjectURL(file);
+
+            $('<img class="pg-pic-img" alt="" draggable="false" />')
+                .on('error', function () { $(this).remove(); })
+                .attr('src', src)
+                .prependTo($tile);
+
+            $tile.data('pgBlobUrl', src);
+        }
+
+        return $tile;
+    }
+
+    function tileProgress($tile, percent) {
+
+        percent = Math.max(0, Math.min(100, Math.round(percent)));
+
+        $tile.find('.pg-pic-prog').attr('aria-valuenow', percent);
+        $tile.find('.pg-pic-prog-num').text(percent + '%');
+        $tile.find('.pg-pic-prog-bar').css('width', percent + '%');
+    }
+
+    function dropTile($tile) {
+
+        var src = $tile.data('pgBlobUrl');
+        var img = $tile.find('.pg-pic-img')[0];
+
+        if (!src || !window.URL || !window.URL.revokeObjectURL) {
             return;
         }
 
-        var before = 0;
-        var after  = 0;
-        var count  = 0;
-        var small  = [];
-        var output = '';
-
-        $.each(result.files || [], function (index, file) {
-
-            count++;
-            before += Number(file.original_size) || 0;
-            after  += Number(file.size) || 0;
-
-            if (file.too_small) {
-                small.push(file.name);
-            }
-        });
-
-        /* Failures first. A batch where four photos landed and one did not is
-           reported as both, in that order, because the one that did not is the
-           part the operator has to do something about. */
-        if ((result.tooBig || []).length) {
-            output +=
-                '<div class="alert theme-danger py-3 mb-3">' +
-                esc(label('upload_too_big')
-                    .replace('{limit}', readableBytes(result.fileMax || 0))
-                    .replace('{files}', result.tooBig.join(', '))) +
-                '</div>';
+        /* Revoked while the photo is still being read, the address fails
+           with an error in the console: then it waits for the read. */
+        if (img && !img.complete) {
+            $(img).off('error').on('load error', function () {
+                window.URL.revokeObjectURL(src);
+            });
+        } else {
+            window.URL.revokeObjectURL(src);
         }
-
-        $.each(result.failed || [], function (index, failure) {
-            output +=
-                '<div class="alert theme-danger py-3 mb-3">' + esc(failure.message || '') + '</div>';
-        });
-
-        if (small.length) {
-            output +=
-                '<div class="alert theme-warning py-3 mb-3">' +
-                esc(label('image_too_small')
-                    .replace('{min}', result.minimum_dimension || 0)
-                    .replace('{files}', small.join(', '))) +
-                '</div>';
-        }
-
-        if (result.shrunk) {
-            output +=
-                '<div class="alert theme-info py-3 mb-3">' +
-                esc(label('images_shrunk_in_browser').replace('{count}', result.shrunk)) +
-                '</div>';
-        }
-
-        /* Only when there was a saving worth a sentence. A file that was
-           already small gives up a few kilobytes, and announcing that as a
-           result trains the operator to ignore the box that also carries the
-           warnings above it. */
-        if (count && ((before - after) > (50 * 1024))) {
-            output +=
-                '<div class="alert theme-success py-3 mb-0">' +
-                esc(label('images_optimized')
-                    .replace('{count}', count)
-                    .replace('{before}', readableBytes(before))
-                    .replace('{after}', readableBytes(after))) +
-                '</div>';
-        }
-
-        $notice.html(output);
     }
+
+    /* A refused or failed tile: the reason, Close in the corner (where a
+       picture's Remove stands, so a small tile still holds the reason), and
+       Try again when retry is the File to send again; null when sending it
+       again cannot help (not a picture, too big). */
+    function failTile($tile, message, retry) {
+
+        dropTile($tile);
+
+        var $fail = $(
+            '<div class="pg-pic pg-pic-fail" role="group" aria-label="' + esc(label('pic_not_uploaded')) + '">' +
+                '<b class="pg-pic-fail-title"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>' + esc(label('pic_not_uploaded')) + '</span></b>' +
+                '<span class="pg-pic-fail-text" title="' + esc(message) + '">' + esc(message) + '</span>' +
+                (retry ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-pic-retry>' + esc(label('Try again')) + '</button>' : '') +
+                '<button type="button" class="pg-icon-button pg-icon-button-sm pg-pic-fail-close" data-pg-pic-dismiss aria-label="' + esc(label('Close')) + '" title="' + esc(label('Close')) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>' +
+            '</div>');
+
+        if (retry) {
+            $fail.data('pgFile', retry);
+        }
+
+        $tile.replaceWith($fail);
+
+        return $fail;
+    }
+
+    $(document).on('click', '#software_image_picker_container [data-pg-pic-dismiss]', function () {
+
+        var $tile = $(this).closest('.pg-pic-fail');
+        var $next = $tile.nextAll('.pg-pic').first();
+
+        $tile.remove();
+        refreshCoverBadge();
+
+        if ($next.length) {
+            $next.find('button').first().trigger('focus');
+        }
+    });
+
+    $(document).on('click', '#software_image_picker_container [data-pg-pic-retry]', function () {
+
+        var $tile = $(this).closest('.pg-pic-fail');
+        var file = $tile.data('pgFile');
+
+        if (file) {
+            uploadFiles([file], $tile);
+        }
+    });
 
     /* ---------------------------------------------- shrinking before upload */
 
@@ -580,31 +727,32 @@
         });
     }
 
-    /* Everything the batching code works on, in one shape: what to send, under
-       what name, and how big it is. */
-    function prepareFiles(files, done) {
+    /* Everything the batching code works on, in one shape: what to send,
+       under what name, how big it is, and the tile that stands for it. A
+       file that cannot be made to fit turns its tile into a refused one. */
+    function prepareFiles(entries, done) {
 
         var fileMax = Number(uploadLimits.fileMax) || 0;
         var edge    = Number(uploadLimits.shrinkTo) || 0;
         var ready   = [];
-        var tooBig  = [];
         var shrunk  = 0;
         var index   = 0;
 
         function step() {
 
-            if (index >= files.length) {
-                done({ ready: ready, tooBig: tooBig, shrunk: shrunk });
+            if (index >= entries.length) {
+                done({ ready: ready, shrunk: shrunk });
                 return;
             }
 
-            var file = files[index];
+            var entry = entries[index];
+            var file = entry.file;
             var size = Number(file.size) || 0;
 
             index++;
 
             if (!fileMax || (size <= fileMax)) {
-                ready.push({ blob: file, name: file.name, size: size, shrunk: false });
+                ready.push({ blob: file, file: file, name: file.name, size: size, shrunk: false, $tile: entry.$tile });
                 step();
                 return;
             }
@@ -612,10 +760,14 @@
             shrinkFile(file, edge, fileMax).then(function (item) {
 
                 if (item) {
+                    item.file = file;
+                    item.$tile = entry.$tile;
                     ready.push(item);
                     shrunk++;
                 } else {
-                    tooBig.push(file.name || '');
+                    failTile(entry.$tile, label('pic_too_big')
+                        .replace('{file}', file.name || '')
+                        .replace('{limit}', readableBytes(fileMax)), null);
                 }
 
                 step();
@@ -774,55 +926,66 @@
        it belonged to no folder, so it never appeared in the file manager again.
        add_file.php runs prepare_file_name() and takes a real folder, and it is
        the code that gets fixed when a rule about filenames changes. */
-    function uploadFiles(files) {
+    function uploadFiles(files, $replace) {
 
-        files = uploadableFiles(files);
+        var $container = $('#software_image_picker_container');
 
-        if (!files.length) {
+        if (!files || !files.length || !$container.length) {
             return;
         }
 
-        var $progress = $('#pg_pb_image_progress');
-        var $bar      = $progress.find('.progress-bar');
+        footReset();
 
-        /* Shown before preparation, not after. Shrinking a 10 MB photo takes a
-           moment, and a screen that does nothing visible while it happens is a
-           screen the operator clicks again. */
-        $progress.removeClass('d-none');
-        $bar.css('width', '0%');
+        /* Every file gets its tile at once, in the order chosen, before the
+           Add tile; Try again puts it where the failed tile stood. Shrinking
+           a 10 MB photo takes a moment, and a screen that shows nothing while
+           it happens is a screen the operator clicks again. */
+        var entries = [];
+        var total = files.length;
+        var i, file, $tile;
 
-        prepareFiles(files, function (prepared) {
+        for (i = 0; i < files.length; i++) {
+
+            file = files[i];
+            $tile = busyTile(file, isUploadable(file));
+
+            if ($replace && $replace.length) {
+                $replace.replaceWith($tile);
+                $replace = null;
+            } else if ($container.children('.pg-pic-add').length) {
+                $tile.insertBefore($container.children('.pg-pic-add'));
+            } else {
+                $container.append($tile);
+            }
+
+            if (isUploadable(file)) {
+                entries.push({ file: file, $tile: $tile });
+            } else {
+                failTile($tile, label('pic_not_picture').replace('{file}', file.name || ''), null);
+            }
+        }
+
+        refreshCoverBadge();
+
+        /* The target is cleared first. It is left pointing at a variant row
+           after the operator uses that row's "+", and it is only reset when
+           the picker window is opened again — so without this, dropping
+           files on the main area after touching a variant would file them
+           under that variant. */
+        pickerTarget = null;
+
+        prepareFiles(entries, function (prepared) {
 
             var sending = prepared.ready;
-
-            if (!sending.length) {
-                $progress.addClass('d-none');
-                reportUpload({
-                    files:  [],
-                    failed: [],
-                    tooBig: prepared.tooBig,
-                    shrunk: prepared.shrunk,
-                    fileMax: Number(uploadLimits.fileMax) || 0
-                });
-                return;
-            }
-
-            var batches    = uploadBatches(sending);
-            var grandTotal = 0;
-            var doneBytes  = 0;
-            var i;
-
-            for (i = 0; i < sending.length; i++) {
-                grandTotal += sending[i].size;
-            }
-
-            var collected = {
-                files:   [],
-                failed:  [],
-                tooBig:  prepared.tooBig,
-                shrunk:  prepared.shrunk,
-                fileMax: Number(uploadLimits.fileMax) || 0,
-                minimum_dimension: 0
+            var batches = uploadBatches(sending);
+            var result = {
+                uploaded: 0,
+                failed:   total - sending.length,
+                before:   0,
+                after:    0,
+                small:    [],
+                shrunk:   prepared.shrunk,
+                minimum:  0
             };
 
             /* Sequential, not parallel. The batches exist because the server
@@ -832,68 +995,176 @@
             function next(index) {
 
                 if (index >= batches.length) {
-                    $progress.addClass('d-none');
-                    reportUpload(collected);
+                    reportUpload(result, total);
                     return;
                 }
 
+                var batch = batches[index];
                 var batchBytes = 0;
                 var j;
 
-                for (j = 0; j < batches[index].length; j++) {
-                    batchBytes += batches[index][j].size;
+                for (j = 0; j < batch.length; j++) {
+                    batchBytes += batch[j].size;
                 }
 
-                sendBatch(batches[index], function (loaded) {
-                    if (grandTotal > 0) {
-                        $bar.css('width', Math.min(100, Math.round(((doneBytes + loaded) / grandTotal) * 100)) + '%');
+                /* One request carries the batch: its bytes are shared out to
+                   the tiles in the order they were sent. */
+                sendBatch(batch, function (loaded, sent) {
+
+                    var done = sent ? (loaded / sent) * batchBytes : 0;
+                    var offset = 0;
+
+                    for (j = 0; j < batch.length; j++) {
+                        tileProgress(batch[j].$tile, batch[j].size ? ((done - offset) / batch[j].size) * 100 : 100);
+                        offset += batch[j].size;
                     }
+
                 }).always(function (response) {
 
-                    doneBytes += batchBytes;
+                    placeBatch(batch, response || {}, result);
 
-                    if (response) {
-
-                        if (response.minimum_dimension) {
-                            collected.minimum_dimension = response.minimum_dimension;
-                        }
-
-                        $.each(response.files || [], function (position, file) {
-
-                            collected.files.push(file);
-
-                            /* Routed through the shared picker so the tile is
-                               built by the same code as every other one — cover
-                               badge, sort handle and remove button included. */
-                            window.software_image_picker({
-                                'return':     true,
-                                'image_name': encodeURIComponent(file.name),
-                                'file_id':    file.id
-                            });
-
-                            if (file.too_small) {
-                                markSmall(file.name);
-                            }
-                        });
-
-                        $.each(response.failed || [], function (position, failure) {
-                            collected.failed.push(failure);
-                        });
+                    if (index + 1 < batches.length) {
+                        footSay('ok', label('pics_uploaded_of')
+                            .replace('{count}', result.uploaded)
+                            .replace('{total}', total), '');
                     }
 
                     next(index + 1);
                 });
             }
 
-            /* The target is cleared first. It is left pointing at a variant row
-               after the operator uses that row's "+", and it is only reset when
-               the picker window is opened again — so without this, dropping
-               files on the main area after touching a variant would file them
-               under that variant. */
-            pickerTarget = null;
-
             next(0);
         });
+    }
+
+    /* The server's answer to one batch, tile by tile. add_file.php keeps the
+       order: what it stored comes in files, what it could not in failed under
+       the name it was sent with; an answer with neither (the request itself
+       failed) leaves every tile of the batch failed with the reason. */
+    function placeBatch(batch, response, result) {
+
+        var $container = $('#software_image_picker_container');
+        var stored = (response.files || []).slice();
+        var failed = (response.failed || []).slice();
+        var fallback = (failed.length && !failed[0].name) ? failed[0].message : label('request_failed');
+
+        if (response.minimum_dimension) {
+            result.minimum = response.minimum_dimension;
+        }
+
+        $.each(batch, function (position, item) {
+
+            var k, failure = null, file;
+
+            for (k = 0; k < failed.length; k++) {
+                if (failed[k].name && (failed[k].name === item.name)) {
+                    failure = failed.splice(k, 1)[0];
+                    break;
+                }
+            }
+
+            file = failure ? null : stored.shift();
+
+            if (!file) {
+                result.failed++;
+                failTile(item.$tile, (failure && failure.message) ? failure.message : fallback, item.file);
+                return;
+            }
+
+            result.uploaded++;
+            result.before += Number(file.original_size) || 0;
+            result.after  += Number(file.size) || 0;
+
+            /* Routed through the shared picker so the tile is built by the
+               same code as every other one; it then takes the place of the
+               tile that stood for the file. A file already on the product is
+               not added twice: its stand-in just goes. */
+            var count = $container.children('.item').length;
+
+            window.software_image_picker({
+                'return':     true,
+                'image_name': encodeURIComponent(file.name),
+                'file_id':    file.id
+            });
+
+            dropTile(item.$tile);
+
+            if ($container.children('.item').length > count) {
+                item.$tile.replaceWith($container.children('.item').last());
+            } else {
+                item.$tile.remove();
+            }
+
+            if (file.too_small) {
+                markSmall(file.name);
+                result.small.push(file.name);
+            }
+        });
+
+        refreshCoverBadge();
+    }
+
+    /* What the upload did, in the line under the tiles: the warning about
+       small photos first, because it is the part to act on; otherwise how
+       many went up and what the compression saved. A saving of a few
+       kilobytes is not worth a sentence. */
+    function reportUpload(result, total) {
+
+        var rest = [];
+        var count = result.small.length;
+
+        if (count) {
+            footSay('warn', ((count === 1) ? label('pics_small_one') : label('pics_small').replace('{count}', count))
+                .replace('{min}', result.minimum || 0), label('pics_small_why'), {
+                label: label('Show'),
+                run: function () { ringSmall(result.small); }
+            });
+            announce($foot.text());
+            return;
+        }
+
+        if (!result.uploaded) {
+            footSay('bad', label('pics_none_uploaded'), label('pics_reason_tile'));
+            announce($foot.text());
+            return;
+        }
+
+        if ((result.before - result.after) > (50 * 1024)) {
+            rest.push(label('pics_compressed')
+                .replace('{before}', readableBytes(result.before))
+                .replace('{after}', readableBytes(result.after)));
+        }
+
+        if (result.shrunk) {
+            rest.push(label('images_shrunk_in_browser').replace('{count}', result.shrunk));
+        }
+
+        if (result.failed) {
+            rest.push(label('pics_reason_tile'));
+        }
+
+        footSay('ok', (result.uploaded < total)
+            ? label('pics_uploaded_of').replace('{count}', result.uploaded).replace('{total}', total)
+            : ((result.uploaded === 1) ? label('pics_uploaded_one') : label('pics_uploaded').replace('{count}', result.uploaded)),
+            rest.join(' '));
+
+        announce($foot.text());
+    }
+
+    /* "Show": the small photos' tiles get the ring, the first one scrolled
+       to and its grip focused. */
+    function ringSmall(names) {
+
+        var $tiles = $('#software_image_picker_container .item').filter(function () {
+            return names.indexOf($(this).find('input[name="selected_images[]"]').val()) !== -1;
+        });
+
+        $tiles.addClass('is-ringed');
+
+        if ($tiles.length) {
+            $tiles[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            $tiles.first().find('.pg-pb-move').trigger('focus');
+        }
     }
 
     (function imageDropzone() {

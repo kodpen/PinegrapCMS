@@ -3152,6 +3152,39 @@ function pg_pb_render_image_picker_css()
 
 
 /**
+ * The words product_builder.js says on the Pictures card while files upload
+ * and tiles are taken out: a refused or failed tile, the line under the tiles
+ * and its Undo. Both screens that draw the card hand them over.
+ *
+ * @return array
+ */
+function pg_pb_picture_upload_labels()
+{
+    return array(
+        'pic_not_uploaded'   => lang('Not uploaded'),
+        'pic_not_picture'    => lang('{file} is not a picture.'),
+        'pic_too_big'        => lang('{file} is larger than {limit}, the biggest file this server accepts.'),
+        'pic_uploading'      => lang('Uploading {file}'),
+        'Close'              => lang('Close'),
+        'Try again'          => lang('Try again'),
+        'Undo'               => lang('Undo'),
+        'Show'               => lang('Show'),
+        'pics_uploaded_one'  => lang('One photo uploaded.'),
+        'pics_uploaded'      => lang('{count} photos uploaded.'),
+        'pics_uploaded_of'   => lang('{count} of {total} photos uploaded.'),
+        'pics_none_uploaded' => lang('Nothing was uploaded.'),
+        'pics_reason_tile'   => lang('The reason is on the tile.'),
+        'pics_compressed'    => lang('Compressed: {before} → {after}'),
+        'pics_small_one'     => lang('One photo is under {min} px.'),
+        'pics_small'         => lang('{count} photos are under {min} px.'),
+        'pics_small_why'     => lang('Google Merchant Center will not accept such photos from 2027.'),
+        'pics_removed'       => lang('{file} removed from this product.'),
+        'pics_removed_kept'  => lang('The file stays in the File Manager.'),
+        'pics_put_back'      => lang('{file} put back.'));
+}
+
+
+/**
  * Everything the picker needs on a screen that is not the product screen.
  *
  * The product screen already emits all of this as part of its own frame; the
@@ -3175,11 +3208,8 @@ function pg_pb_render_image_picker_assets()
         'reorder_hint'     => lang('Use the arrow keys to change the order.'),
         'Remove'           => lang('Remove'),
         'request_failed'   => lang('Sorry, we could not accept your request.'),
-        'upload_rejected'  => lang('Not uploaded, these are not image files: {files}'),
-        'upload_too_big'   => lang('Too big to upload — this server accepts at most {limit} per file: {files}'),
-        'images_shrunk_in_browser' => lang('{count} photo(s) were too large for this server, so they were scaled down in your browser before uploading.'),
-        'images_optimized' => lang('{count} image(s) optimized on upload: {before} -> {after}.'),
-        'image_too_small'  => lang('Smaller than {min} pixels, which Google Merchant Center will not accept from 2027: {files}'));
+        'images_shrunk_in_browser' => lang('{count} photo(s) were too large for this server, so they were scaled down in your browser before uploading.'))
+        + pg_pb_picture_upload_labels();
 
     return
         '<style>@layer custom {' . pg_pb_render_image_picker_css() . '}</style>
@@ -3329,19 +3359,7 @@ function pg_pb_render_image_picker($images = array(), $options = array())
                     <div class="pg-pics-empty-actions">' . $add_buttons('') . '</div>
                 </div>
 
-                <p class="pg-pics-foot" id="pg_pb_pics_foot"><i class="bi bi-arrows-move" aria-hidden="true"></i><span>' . h(lang('Drag to change the order. The first picture is the cover.')) . '</span></p>
-
-                <!--
-                    Filled by reportUpload() in product_builder.js after an
-                    upload: what the compression saved, and which files came in
-                    under the minimum. Not a toast: the warning has to stay on
-                    screen while the operator decides whether to go and find a
-                    bigger photo.
-                -->
-                <div id="pg_pb_image_progress" class="progress mt-5 d-none" style="height:.4rem;">
-                    <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:0%"></div>
-                </div>
-                <div id="pg_pb_image_notice" class="mt-3"></div>
+                <p class="pg-pics-foot" id="pg_pb_pics_foot" aria-live="polite"><i class="bi bi-arrows-move" aria-hidden="true"></i><span>' . h(lang('Drag to change the order. The first picture is the cover.')) . '</span></p>
 
                 <input type="file" id="pg_pb_image_file" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,image/tiff" multiple />
                 <span class="pg-pics-drop" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i>' . h(lang('Drop to upload')) . '</span>
@@ -5478,11 +5496,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'required_sku'       => lang(array('string' => '{var:1} is required', 'vars' => array(lang('Product ID / SKU')))),
         'request_failed'     => lang('Sorry, we could not accept your request.'),
         'no_images_to_apply' => lang('There are no images to apply.'),
-        'upload_rejected'    => lang('Not uploaded, these are not image files: {files}'),
-        'images_optimized'   => lang('{count} image(s) optimized on upload: {before} -> {after}.'),
-        'upload_too_big'     => lang('Too big to upload — this server accepts at most {limit} per file: {files}'),
         'images_shrunk_in_browser' => lang('{count} photo(s) were too large for this server, so they were scaled down in your browser before uploading.'),
-        'image_too_small'    => lang('Smaller than {min} pixels, which Google Merchant Center will not accept from 2027: {files}'),
         'images_applied'     => lang('Images applied to {count} variants.'),
         'Create'             => lang('Create'),
         'Create & Continue'  => lang('Create & Continue'),
@@ -5507,7 +5521,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'price_rule_clamped'     => lang('The rules take this price below zero, so it is 0.'),
         'Continue'               => lang('Continue'),
         'Cancel'                 => lang('Cancel'),
-    );
+    ) + pg_pb_picture_upload_labels();
 
     // The nav lists only sections that are actually rendered — a link to a section
     // that is not on the page is a dead control.
