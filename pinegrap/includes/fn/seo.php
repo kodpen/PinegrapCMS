@@ -2967,6 +2967,25 @@ function pg_product_breadcrumb_items($site_title, $home_url, $list_page, $list_u
 }
 
 /**
+ * A product page's BreadcrumbList (pg_product_breadcrumb_items()) with the
+ * site's home and the list page's address; null when no page lists the
+ * product ($list_page from pg_product_list_page()).
+ *
+ * @param array|null $list_page
+ * @param string     $product_name
+ * @param string     $product_url
+ * @return array|null
+ */
+function pg_product_breadcrumb_jsonld($list_page, $product_name, $product_url)
+{
+    $base = URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/');
+    $items = pg_product_breadcrumb_items(defined('TITLE') ? TITLE : '', $base, $list_page,
+        is_array($list_page) ? $base . encode_url_path((string) $list_page['page_name']) : '', $product_name, $product_url);
+
+    return $items ? pg_build_breadcrumb_jsonld($items) : null;
+}
+
+/**
  * The catalog page whose products open on the product page $detail_page_id:
  * a page with a Catalog widget whose detail page it is (or which picked none
  * while it is the site's catalog detail page, pg_sw_auto_catalog_detail_page()),

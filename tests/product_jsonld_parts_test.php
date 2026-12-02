@@ -93,3 +93,22 @@ function test_product_breadcrumb_items()
 	pg_assert_same(array(), pg_product_breadcrumb_items('Site', 'https://e.com/', null, '', 'Chair', 'https://e.com/product/chair'));
 	pg_assert_same(array(), pg_product_breadcrumb_items('Site', 'https://e.com/', $list, 'https://e.com/shop', ' ', 'https://e.com/product/chair'));
 }
+
+// Both builders take the shared parts and invent no end date; a designed
+// page writes the Product block for an address that names a product beside
+// a list widget, and og:type product without a picture.
+function test_product_jsonld_builders_share_the_parts()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	$catalog = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+
+	foreach (array('get_page_content.php' => $page, 'widgets_catalog.php' => $catalog) as $file => $src) {
+		pg_assert_false(strpos($src, "strtotime('+1 year')"), $file . ': no invented end date');
+		pg_assert_contains('pg_product_jsonld_apply_parts(', $src, $file . ': the shared parts');
+	}
+
+	pg_assert_same(2, substr_count($page, 'pg_product_breadcrumb_jsonld('), 'both product pages write the breadcrumb');
+	pg_assert_contains('_pg_catalog_item_address_product($_pg_sw_item_widget[', $page, 'a product beside a list widget');
+	pg_assert_contains('$pg_og_sw_product = true;', $page, 'og:type without a picture');
+	pg_assert_contains('get_discounted_product_prices(false, $offer_ends)', $catalog, 'the widget reads the offer end');
+}
