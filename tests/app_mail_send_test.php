@@ -245,3 +245,13 @@ function test_app_mail_send_waits_for_the_columns()
 	$guard = strrpos(substr($settings, 0, $drop), "pg_schema_has('api_apps', 'mail_send_boxes')");
 	pg_assert_true(($guard !== false) && ($drop - $guard < 300), 'the removal of a mailbox');
 }
+
+// A dry run writes nothing: at the daily limit it is refused with 429 as the
+// send would be, but the bell line is told by the call that sends, not by a
+// rehearsal of it.
+function test_app_mail_send_dry_run_tells_nobody()
+{
+	$gate = app_mail_send_test_source('ws_api_mail_send_gate');
+	pg_assert_contains("if (!(function_exists('api_dry_run_requested') && api_dry_run_requested())) {\n            ws_api_mail_app_limit_tell(", $gate, 'the limit is told outside a dry run only');
+	pg_assert_true(strpos($gate, 'ws_api_mail_app_limit_tell(') < strpos($gate, "api_fail(429, 'rate_limited'"), 'before the refusal');
+}

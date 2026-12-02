@@ -1245,7 +1245,11 @@ function ws_api_mail_send_gate($box_id = 0)
     }
 
     if ($verdict === 'daily') {
-        ws_api_mail_app_limit_tell($app_id, (int) ($allowed['mail_send_daily'] ?? 0));
+        // A dry run is refused as the send would be, and writes nothing.
+        if (!(function_exists('api_dry_run_requested') && api_dry_run_requested())) {
+            ws_api_mail_app_limit_tell($app_id, (int) ($allowed['mail_send_daily'] ?? 0));
+        }
+
         api_fail(429, 'rate_limited', lang(array('string' => 'This application has reached its daily limit of {var:1} e-mails set in Application Access; keep a draft, or send again tomorrow.',
             'vars' => (int) ($allowed['mail_send_daily'] ?? 0))));
     }
