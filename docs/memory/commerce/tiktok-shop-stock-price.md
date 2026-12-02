@@ -6,7 +6,7 @@ module: tiktok_shop
 
 ## How do stock and price reach TikTok Shop?
 - `mp_tiktok_shop_push_stock_price()` (`connectors/tiktok_shop.php`, entry `push_stock_price`), called by `mp_sync_send_batch()`. With the entry named, `mp_enqueue()` queues `stock_price` rows for TikTok Shop accounts.
-- The map keeps no SKU id (and `remote_id` only once the audit approved), so the rows' codes are looked up first: `POST /product/202502/products/search` with `seller_skus`, 100 a call (`pg_tiktok_shop_sku_index()`). A failed look-up sends nothing and fails the batch (retryable when TikTok may get over it).
+- The map keeps no SKU id (and `remote_id` only once the audit approved), so the rows' codes are looked up first: Search Products with `seller_skus`, 100 a call, every page (`tiktok-shop-search-products.md`, `pg_tiktok_shop_sku_index()`). A failed look-up sends nothing and fails the batch (retryable when TikTok may get over it).
 - Then per TikTok product: `POST /product/202309/products/{id}/inventory/update` and `POST /product/202309/products/{id}/prices/update`, each with all of that product's SKUs in the batch.
 
 ## What do the calls carry? (pure, `includes/fn/tiktok_shop.php`)
