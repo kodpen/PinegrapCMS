@@ -20,12 +20,13 @@ description: Plan part (architect 2026-12-01): TikTok Shop's steps TT1 to TT6 an
 - TT3 (M) Listing: pictures uploaded as files, then the product with its SKUs, sales attributes, stock at the account's warehouse, price in the shop's currency and package weight. No picture, no weight or no paired category is refused before any call. TikTok audits every product: its state and refusal reasons are read back as listing status.
 - TT4 (S) Stock and price through the queue: one product a call, paced by the limits the answers carry.
 - TT5 (M) Orders and shipment: orders changed since the last read, their details 50 a call, into `mp_import_order()` in the order's currency; an order still UNPAID or ON_HOLD waits for the next read. A parcel reported by Ship Package with the tracking number and TikTok's shipping provider matched from the parcel's carrier; without a match the parcel is refused with the reason.
-- TT6 (S) Close-out of the whole plan: `commerce/marketplace-tiktok.md` and what the base gained; this file, `plans/sales-channels-global.md` and every `sales-channels-global-census*.md` deleted, what lasts of them moved to `commerce/`; the architect told.
+- TT5b (S) The Privacy centre's rule "TikTok Shop orders", as Amazon's: `sales-channels-global-tt5b.md`.
+- TT6 (S) Close-out of the whole plan: `commerce/marketplace-tiktok.md` and what the base gained; this file, `-tt5b.md`, `plans/sales-channels-global.md` and every `sales-channels-global-census*.md` deleted, what lasts of them moved to `commerce/`; the architect told.
 
 ## What does every step keep?
 - What `plans/sales-channels-global.md` says under "What does every step keep?": a base change is an ability a connector may leave out, fixtures from TikTok's documentation (a step reads its own pages again, in a browser), no table and no column, screens in the look.
 - A step that finds it needs a stored value (a brand id a product, a picture's remote id, a provider id a carrier) stops and asks the architect.
-- TT5 reads TikTok's data rules for buyers' data again; a keep limit is a Privacy centre rule as Amazon's (`commerce/amazon-privacy-rule.md`) and is asked of the architect before it is built.
+- TikTok's keep limit for buyers' data is step TT5b.
 
 ## What is not known?
 - Nothing was tried against TikTok Shop. Whether a company in Turkey may register as a partner for other markets shows only when the owner registers. The first try is the owner's.
