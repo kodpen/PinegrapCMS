@@ -3251,34 +3251,69 @@ function get_suffix_options()
         'Sr.' => 'Sr.'
     );
 }
+/**
+ * The tax zone an address falls in, from the zones of its country and the
+ * zones that name its state, each in the zone's id order: with the state
+ * known, the first country zone that names the state; with no state known,
+ * the first country zone. Of several zones that match on one level the
+ * oldest (lowest id) is charged. A known state that no zone names is in no
+ * zone. Pure.
+ *
+ * @param array $country_zone_ids the zones that list the country, by id
+ * @param array $state_zone_ids   the zones that name the state, by id
+ * @param bool  $state_known      whether the state is one of the country's
+ * @return int the zone's id, 0 for none
+ */
+function pg_tax_zone_pick(array $country_zone_ids, array $state_zone_ids, $state_known)
+{
+    $state_zone_ids = array_map('intval', $state_zone_ids);
+
+    foreach ($country_zone_ids as $tax_zone_id) {
+        if (!$state_known || in_array((int) $tax_zone_id, $state_zone_ids, true)) {
+            return (int) $tax_zone_id;
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * The tax rate of the zone an address falls in (pg_tax_zone_pick()), or
+ * false when it falls in none. A zone of 0 is a rate too: being in a zone
+ * decides whether tax is charged, not the size of its rate.
+ *
+ * @param string $country_code
+ * @param string $state_code
+ * @return mixed the zone's tax_rate, or false
+ */
 function get_tax_rate_for_address($country_code, $state_code)
 {
-    // stays empty when the state is known but lies in none of the country's tax zones
-    $valid_tax_zone_id = '';
-    // declare tax zones for country array that we will use to store all valid tax zones for country
     $tax_zones_for_country = array();
-    // get all tax zones that contain country
-    $query = "SELECT tax_zone_id
+    $query = "SELECT tax_zones_countries_xref.tax_zone_id
 
              FROM tax_zones_countries_xref
 
              LEFT JOIN countries ON countries.id = tax_zones_countries_xref.country_id
 
-             WHERE countries.code = ?";
+             WHERE countries.code = ?
+
+             ORDER BY tax_zones_countries_xref.tax_zone_id";
     $result = db_q($query, array((string) $country_code)) or output_error(lang('Query failed.'));
     while ($row = mysqli_fetch_assoc($result)) {
         $tax_zones_for_country[] = $row['tax_zone_id'];
     }
-    // declare tax zones for state array that we will use to store all valid tax zones for state
-    $tax_zones_for_state = array();
-    // get country id
+
     $query = "SELECT id FROM countries WHERE code = ?";
     $result = db_q($query, array((string) $country_code)) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
 
     // $row is null when the country code is not in the database.
     $country_id = isset($row['id']) ? $row['id'] : '';
-    // find out if state is in database and if it belongs to country
+
+    // The state of that country with this code. A state code is unique only
+    // within its country (WA is Washington and Western Australia), so its
+    // zones are read by the state's id, as get_valid_zones_for_destination()
+    // reads a shipping zone's.
     $query = "SELECT id
 
         FROM states
@@ -3289,53 +3324,37 @@ function get_tax_rate_for_address($country_code, $state_code)
 
             AND (country_id = ?)";
     $result = db_q($query, array((string) $state_code, (string) $country_id)) or output_error(lang('Query failed.'));
-    // if state was found in database and it belongs to country, find what tax zones contain state
-    if (mysqli_num_rows($result) > 0) {
+    $state_row = mysqli_fetch_assoc($result);
+    $tax_zones_for_state = array();
+
+    if ($state_row) {
         $query = "SELECT tax_zone_id
 
                  FROM tax_zones_states_xref
 
-                 LEFT JOIN states ON states.id = tax_zones_states_xref.state_id
+                 WHERE state_id = ?
 
-                 WHERE states.code = ?";
-        $result = db_q($query, array((string) $state_code)) or output_error(lang('Query failed.'));
+                 ORDER BY tax_zone_id";
+        $result = db_q($query, array((string) $state_row['id'])) or output_error(lang('Query failed.'));
         while ($row = mysqli_fetch_assoc($result)) {
             $tax_zones_for_state[] = $row['tax_zone_id'];
         }
-        // loop through all tax zones for country
-        foreach ($tax_zones_for_country as $tax_zone_id) {
-            // if tax zone id in tax zone for country is also a valid tax zone for state, then it is a valid tax zone
-            if (in_array($tax_zone_id, $tax_zones_for_state) == true) {
-                $valid_tax_zone_id = $tax_zone_id;
-                break;
-            }
-        }
-        // else state was not found in database, so valid tax zone is valid tax zone for country
-    } else {
-        $valid_tax_zone_id = isset($tax_zones_for_country[0]) ? $tax_zones_for_country[0] : '';
     }
-    // only set when a valid tax zone is found just below
-    $tax_rate = '';
 
-    // if a valid tax zone was found, get tax rate
-    if ($valid_tax_zone_id) {
-        $query = "SELECT tax_rate FROM tax_zones WHERE id = ?";
-        $result = db_q($query, array((string) $valid_tax_zone_id)) or output_error(lang('Query failed.'));
-        $row = mysqli_fetch_assoc($result);
-        $tax_rate = $row['tax_rate'];
-    }
-    // Being in a zone is the answer, not the size of its rate. A zone set to
-    // 0.000 used to report "no tax zone here", which was the same outcome while
-    // the zone was the only place a rate could live. It is not the same now: a
-    // shop that keeps its rates on the articles sets the zone to zero, and
-    // treating that as "outside every zone" would stop tax being charged on
-    // every product that carries a rate of its own.
-    if ($valid_tax_zone_id) {
-        return $tax_rate;
-        // else the address is in no zone at all
-    } else {
+    $valid_tax_zone_id = pg_tax_zone_pick($tax_zones_for_country, $tax_zones_for_state, (bool) $state_row);
+
+    if (!$valid_tax_zone_id) {
         return false;
     }
+
+    $query = "SELECT tax_rate FROM tax_zones WHERE id = ?";
+    $result = db_q($query, array((string) $valid_tax_zone_id)) or output_error(lang('Query failed.'));
+    $row = mysqli_fetch_assoc($result);
+
+    // A zone set to 0.000 is still a zone: a shop that keeps its rates on
+    // the articles sets the zone to zero, and treating that as "outside
+    // every zone" would stop tax on every product with a rate of its own.
+    return $row['tax_rate'] ?? null;
 }
 function generate_order_reference_code()
 {
