@@ -15,7 +15,7 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 ## What are the gates?
 - `ws_can_read_channel()`: membership, `ws_direct_on()`, and no application key calling (`api_current_app()`); never an inspection (`ws_direct_read_verdict()`).
 - `ws_can_post_channel()`: also not archived and the other person still of the team, else read only (`ws_direct_post_verdict()`). `ws_can_manage_channel()`: false.
-- These gates and what they ask live in `access.php`: the panel frame loads it without the module (`panel_frame_workspace_test`).
+- These gates live in `access.php`: the panel frame loads it without the module (`panel_frame_workspace_test`).
 - Actions: `ws_direct_action_classes()` classes each action as `message`, `item` or `manage`; only `message` answers, the rest say "A direct message takes messages only.", an action not classed too. Checked in `ws_action_channel()` by `ws_action_current()`, and before the switch of `ws_handle_action()` for item/manage actions naming a direct message by `channel_id` or `message_id` (`ws_direct_request_refusal()`).
 - `message`: send, edit/delete one's own, react, forward, files and groups, file edits, the files list, saved replies, notify choice, search, sync, calls, person card. Pins, highlights, checklist ticks and new documents are refused.
 - `tests/workspace_direct_test.php` fails on a case of `ws_handle_action()` that resolves or gates a channel and is not classed.
@@ -29,7 +29,7 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 ## How are files and notices held?
 - `pg_ws_channel_file_verdict()`: open to its two people; staff never by inspection. Its folder is named "Direct message <id>" (`ws_channel_folder_id()`), granted to its members, and `pg_explorer_folder_map()` drops it for everybody else, so staff never meet it in the File Manager.
 - A line notifies the other person as a mention: `ws_message_send()` adds them to the tags `ws_message_notify_mentions()` reads (`ws_direct_notice_tokens()`), then `ws_notify()` writes the inbox line, the bell and the push by notify choice and quiet hours. The place reads "Direct message" (`ws_inbox_place()`).
-- The Privacy centre's inventory and a person's export name no Workspace messages, so no direct messages either.
+- The Privacy centre's inventory and a person's export name no Workspace messages.
 
-## What is not covered yet?
-- Screens: `direct-messages-screen.md`, `direct-messages-workspace-off.md`. No API or MCP.
+## What does it not do?
+- No API, MCP, close of the whole talk, typing line or agent: `direct-messages-scope.md`. Screens: `direct-messages-screen.md`.

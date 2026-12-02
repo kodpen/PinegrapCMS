@@ -1,21 +1,20 @@
 ---
 name: chat-window-contrast
-description: Panel chat page colours readable in both themes (own-message gradient, read ticks, current row, emoji tool, send button) and text and box sizes in rem
+description: Panel chat page colours readable in both themes (own lines as a channel's, read ticks, current row, emoji tool, send button) and text and box sizes in rem
 ---
 
-## Why not the primary colour for own messages?
-- `--pg-primary` is the pastel `#64b5f6` in both themes; white on it is 2.21:1. Own messages in `chat.php` (`#pg-chat-root .pg-chat-bubble-me`) sit on a gradient fixed in both themes, `#1565c0` to `#6f42c1`: white text 5.75–6.5:1.
-- Not `--pg-primary-fg-emphasis`: it turns light in the dark theme, under white text.
+## How are a person's own lines drawn?
+- As a Workspace channel's (`.ws-msg`, `.ws-msg-body.pg-chat-text`), on the page and in the frame alike (`workspace/direct-messages-site-visitors.md`): no bubbles. The own-message bubble on a fixed `#1565c0` to `#6f42c1` gradient went with them (`.pg-chat-bubble-me` is gone).
 
-## What do the ticks on an own message use?
-- Read tick `rgba(255,255,255,.85)` (was .65, 1.7–2.5:1) and the seen tick `#9ff3ff`: both 4.6:1 or more over the whole gradient.
+## What do the ticks on an own line use?
+- The read tick `--pg-fg-2`, the seen tick `--pg-primary-fg-emphasis` (`.pg-chat-tick`, `.pg-chat-tick-seen`): the theme's inks, readable in both themes. The site chat `#pg-chat-site` keeps its white and `#9ff3ff` ticks on its own bubble.
 
 ## Which other chat controls changed?
 - The switched-on emoji button (`.pg-chat-tool-on`): `--pg-primary-fg-emphasis` (4.8:1 light, 6.6:1 dark; the primary was under 2:1 in light). The open conversation's row sits on `--ws-soft`.
 - The send and record-stop button keeps the `--pg-primary` fill with a `--pg-on-accent` icon (7.7:1); its disabled rule is unchanged.
 - Left as they are: the emoji category tabs (colour glyphs) and the site chat `#pg-chat-site`.
 - Windows High Contrast (forced colours): an `@media (forced-colors: active)` block at the end of the `#pg-chat-root` style gives the list column a `CanvasText` edge and the open conversation's row `forced-color-adjust: none` on `Highlight`/`HighlightText`; the focused row's `outline: 0` became `outline: 2px solid transparent`, which forced colours paint. Pinned by `tests/forced_colors_widgets_test.php`.
-- Pinned by `tests/chat_window_contrast_test.php`, which computes the bubble ratios from `chat.php`.
+- Pinned by `tests/chat_window_contrast_test.php`: the ticks' inks, no own bubble, the emoji button and the send button.
 
 ## Why are the page's text and box sizes in rem?
 - So the chat grows with the browser's default text size. Every `font-size` in the `#pg-chat-root` block was px (9.5–13 px), while Bootstrap's rem text inside it doubled at a 32 px default and outgrew the 13 px name above it.

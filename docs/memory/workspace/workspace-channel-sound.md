@@ -11,7 +11,7 @@ description: The tone on the Workspace channel screen when something for the per
 - The person's `ws_inbox` lines of kinds mention, agent_answer, question_asked, thread (a discussion started on their message), guest_message and mail_customer (the customer writing again on a mail conversation they hold): `SOUND_KINDS` in `assets/js/workspace.js`.
 - Never a line whose actor is the person, other kinds (a task or mail conversation given, flows, notes, reminders), or channel traffic that writes no inbox line.
 - In front of them (`soundFor()`): the line's channel is the open channel on its Messages tab (not an older era) or the discussion open beside it, with the tab visible and the window focused. Another channel, another tab of the channel, an unfocused window: it sounds.
-- A direct message is the panel chat's (`pgChatOpenWith`), which has its own tone and switch (`pg_chat_sound`); the channel screen adds none.
+- A direct message's line writes the other person a `mention` line (`direct-messages.md`), so it sounds as a mention. A site visitor's talk is the chat's, with its own tone and switch (`pg_chat_sound`).
 
 ## Where does it read from?
 - No new request: the channel screen's 4 s look (`ws_sync`) sends `sound=1&sound_after=<mark>` only while the switch is on and only from the main screen, not a discussion beside it. Its answer's `sound` is `mark` and at most 50 `lines` from `ws_sound_lines()` (`includes/workspace/notify.php`): the person's unread lines newer than the mark (`idx_user`).

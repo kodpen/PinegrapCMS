@@ -20,7 +20,7 @@ priority: 6
 - "Delete" on Edit User asks in the browser's own box, while a list's "Delete Selected" asks in the panel's dialog.
 
 ## Which rules stay?
-- Direct messages are on while "Chat" is on (`plans/chat-direct-messages.md`); only the way to the switch is added.
+- Direct messages are on while "Chat" is on (`workspace/direct-messages.md`); only the way to the switch is added.
 - Save only saves and the window stays open (`ui/editor-save-keeps-window.md`); "Save and close" is a button of the close question alone.
 - File names stay ASCII (`pg_ascii_file_name()`); a shown title beside the name would need a column and is not in this plan.
 
@@ -38,4 +38,4 @@ priority: 6
 ## Close-out
 - The architect deletes this plan and its steps file once the steps have landed; the lasting rules are written by the steps' own PRs.
 
-Related: docs/memory/plans/first-use-dead-ends-steps.md, docs/memory/plans/first-use-dead-ends-steps-2.md, docs/memory/plans/chat-direct-messages.md
+Related: docs/memory/plans/first-use-dead-ends-steps.md, docs/memory/plans/first-use-dead-ends-steps-2.md

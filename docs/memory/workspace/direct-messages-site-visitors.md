@@ -26,4 +26,4 @@ description: The chat's talks in the Workspace frame: the list's "Site visitors"
 ## What does a phone show?
 - Slot 23's "Chat" form carries `data-pg-chat-dot`: below 576 px a dot on the menu button while its count is above 0 (`.pg-chat-unread`), set at load by `backend.src.js`, moved by the list's `paintRowBadge()` (board S4).
 
-Tests: `tests/chat_frame_mount_test.php`. Related: docs/memory/workspace/direct-messages-screen.md, docs/memory/ui/chat-page.md, docs/memory/plans/chat-direct-messages-steps-6.md
+Tests: `tests/chat_frame_mount_test.php`. Related: docs/memory/workspace/direct-messages-screen.md, docs/memory/ui/chat-page.md, docs/memory/ui/chat-entry-drawing.md

@@ -11,7 +11,7 @@ description: Support requests (help centre) as a whole: a support-box mail conve
 ## Which doors open one?
 - E-mail, WhatsApp and SMS to a support box: as any mail (`mail-ingest.md`, `mail-phone-decisions.md`).
 - A custom form with "Support Request" on: `support-form-request.md`. Architect (2026-11-27): a form with no e-mail address field cannot be a request.
-- The panel's chat window, "Make a support request": `support-chat-request.md`.
+- The chat's talk, "Make a support request": `support-chat-request.md`.
 - My Account "My requests" and the signed page's Reply box: `support-request-page.md`.
 - Every door ends in `ws_mail_ingest()` with a Message-ID of its own, so a repeat is a duplicate, and the automatic answer carries the number and the signed link.
 - Not moved: the App Studio template's Support Requests stay form records worked on the panel's forms screen (`designer/design-template-appstudio.md`); a site built from it keeps them.
