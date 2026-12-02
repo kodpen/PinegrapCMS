@@ -482,8 +482,22 @@ function test_shipping_method_fee_help()
 	pg_assert_contains("(\$shipping_method_item_rate * \$shipping_method_item_rate_quantity)", $shipping, 'item rate × quantity');
 	pg_assert_contains("AND (products.free_shipping = '0')", $shipping, 'only items without free shipping');
 	pg_assert_contains('$shipping_method_primary_weight_rate_quantity--;', $shipping, 'the first item is one unit less');
+	// The first of the delivery address's lines without free shipping, in
+	// cart order: the loop runs over that list only.
+	pg_assert_contains('if ($key == 0) {', $shipping, 'the first line of the list');
+	pg_assert_contains("WHERE\n            (order_items.ship_to_id = '\" . escape(\$ship_to_id) . \"')", $shipping, 'one delivery address\'s lines');
+	pg_assert_contains('without free shipping', $help['first_item'], 'a free-shipping line is not the first item');
+	pg_assert_contains('delivery address', $help['first_item'], 'one unit for each delivery address');
 	pg_assert_contains('$shipping_cost += $zone_base_rate;', $shipping, 'the zone\'s rates on top');
 
 	$filter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains("((USER_ROLE == 3) and empty(\$_SESSION['software']['logged_in_as_different_user']))", $filter, 'a protected method is hidden from role 3 unless logged in as another user');
+}
+
+function test_shipping_method_delete_is_not_held_by_the_form_checks()
+{
+	// The name is required: an emptied name must not stop Delete in the
+	// browser, as on Edit Zone.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_shipping_method.php');
+	pg_assert_contains('name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate', $source);
 }

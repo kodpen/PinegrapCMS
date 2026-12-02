@@ -4,9 +4,10 @@ description: Edit State, Country, Shipping Method, Zone and Product Attribute na
 ---
 
 ## What does each Delete confirmation name?
-- Edit State: the verified shipping addresses of the state (deleted with it, rows of `view_verified_shipping_addresses.php`), then the shipping and tax zones it leaves and those left with no state or country (#4078).
+- Edit State: the verified shipping addresses of the state (deleted with it, rows of `view_verified_shipping_addresses.php`), then the shipping and tax zones it leaves (#4078); a state delete keeps every country, so it leaves no zone without one.
 - Edit Country: its fixed sentence (states and addresses), then the same zone sentences for the country and its states (#4078).
-- Zone sentences: `pg_zone_form_member_delete_counts('state'|'country', $id)` and `pg_zone_form_member_delete_sentences()` in `zone_form.php`. The delete removes the `zones_*_xref` and `tax_zones_*_xref` rows; a shipping zone with no member matches no address (its methods are never offered there), a tax zone with no member charges no tax. Zones are not deleted or refused: the confirmation only says so.
+- Zone sentences: `pg_zone_form_member_delete_counts('state'|'country', $id)` and `pg_zone_form_member_delete_sentences()` in `zone_form.php`.
+- The delete removes the `zones_*_xref` and `tax_zones_*_xref` rows; a zone that loses its last country matches no address, whatever states it keeps, as checkout and tax match states only inside the zone's countries: its methods are never offered, a tax zone charges no tax. Counted "no state or country left" before the shipping screens hunt (#12937), which missed a zone keeping states. Zones are not deleted or refused: the confirmation only says so.
 - Edit Shipping Method: its ship date adjustments (deleted) and the offer actions that discount shipping on it (unlinked, so they stop discounting); a second sentence counts the arrival dates' shipping cut-offs for it (`shipping_cutoffs`, deleted with it).
 - Edit Zone: the products and shipping methods losing the zone, then a second sentence for the shippable products and methods left with no other zone. Checkout intersects the allowed zones of the cart's products and offers a method only through its zones, so those can no longer ship.
 - Edit Product Attribute: the products and product groups using it (the attribute and its options are removed from them).

@@ -179,3 +179,37 @@ function test_shipping_list_headings_are_whole()
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_methods.php');
 	pg_assert_false(strpos($list, 'W. Rate') !== false, 'the sort menu names them whole too');
 }
+
+function test_shipping_method_links_only_zones_that_exist()
+{
+	// A form opened before a zone was deleted posts its id: the link is not
+	// written, and a link to no zone does not count as one on the list, so
+	// the No zone badge shows for a method checkout offers to no address.
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_methods.php');
+	pg_assert_contains('INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) SELECT ?, id FROM zones WHERE id = ?', $save);
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_list_edit.php');
+	pg_assert_contains("FROM shipping_methods_zones_xref
+        JOIN zones ON shipping_methods_zones_xref.zone_id = zones.id", $list);
+}
+
+function test_shipping_method_no_zone_notice_reads_the_stored_links()
+{
+	// A posted zone that is gone is not linked: the notice after a save
+	// says what was stored, not what was posted.
+	foreach (array('add_shipping_method.php', 'edit_shipping_method.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_shipping_method_no_zone_notice(pg_shipping_method_stored_zone_ids($saved_id))', $source, $file);
+	}
+}
+
+function test_shipping_list_name_and_message_fit_a_phone_card()
+{
+	// On a phone a row is a card whose value column is narrower than 15rem:
+	// a fixed min-width pushed the message past the card's edge, where it
+	// was cut. The list caps and wraps every cell itself.
+	$cells = pg_shipping_method_list_cells(pg_test_shipping_quick_method(), array('<Zone>'), array());
+
+	pg_assert_true(strpos($cells['name']['html'], 'min-width') === false, 'the name has no fixed min-width');
+	pg_assert_true(strpos($cells['message']['html'], 'min-width') === false, 'the message has no fixed min-width');
+}

@@ -97,16 +97,18 @@ function test_zone_list_marks_a_zone_with_no_country()
 {
 	$zone = zone_list_edit_test_zone();
 
-	$zone['member_count'] = '0';
+	$zone['country_count'] = '0';
 	$cells = pg_zone_list_cells($zone, array());
 	pg_assert_contains('pg-tone-amber', $cells['name']['html']);
 	pg_assert_contains(h(lang('No country')), $cells['name']['html']);
 	pg_assert_same('Europe', $cells['name']['attributes']['data-pg-sort-value'], 'sorted by its name, not the badge');
 
-	$zone['member_count'] = '2';
-	pg_assert_true(strpos(pg_zone_list_cells($zone, array())['name']['html'], 'pg-pill') === false, 'a zone with a member has no badge');
+	$zone['country_count'] = '2';
+	pg_assert_true(strpos(pg_zone_list_cells($zone, array())['name']['html'], 'pg-pill') === false, 'a zone with a country has no badge');
 
-	pg_assert_contains('member_count', pg_zone_list_sql());
+	// States alone match no address: the count is of countries only.
+	pg_assert_contains('AS country_count', pg_zone_list_sql());
+	pg_assert_true(strpos(pg_zone_list_sql(), 'zones_states_xref') === false, 'states are not counted');
 }
 
 function test_zone_list_headings_are_whole()

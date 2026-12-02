@@ -1,16 +1,17 @@
 ---
 name: zone-no-country-and-fee-help
-description: Shipping zones: a zone with no country and no state is marked No country on the form, after a save and on the list; the fee help lines, twin country labels, the product's weight points help
+description: Shipping zones: a zone with no country, even with states, is marked No country on the form, after a save and on the list; the fee help lines, twin country labels, the product's weight points help
 ---
 
 ## Why mark a zone with no country?
-- Checkout finds a delivery address's zones through their countries and states: a zone with neither matches no address, and a method with only that zone is never offered. Create Zone saved one in silence (third panel tour, 2026-12-02).
+- Checkout finds a delivery address's zones through their countries, then matches a zone's states only inside them (`get_valid_zones_for_destination()`): a zone with no country matches no address, whatever states it lists, and a method with only that zone is never offered. Create Zone saved one in silence (third panel tour, 2026-12-02).
+- The marks counted states too until the shipping screens hunt (#12937): a zone with states alone was shown as fine.
 - It warns and never refuses: a zone being prepared is saved as before.
 
 ## Where is it shown?
-- Form: under Allowed Countries a `No country` amber pill and "No country or state is chosen: this zone matches no address." (`pg_zone_form_member_warning()`, `#zone_member_warning`). Always drawn, `d-none` while a country or state is chosen; the pickers' jQuery `change` listener (the one that keeps the Summary counts) toggles it.
+- Form: under Allowed Countries a `No country` amber pill and "No country is chosen: this zone matches no address, even with states chosen." (`pg_zone_form_member_warning()`, `#zone_member_warning`). Always drawn, `d-none` while a country is chosen; the pickers' jQuery `change` listener (the one that keeps the Summary counts) toggles it.
 - After a save: `add_zone.php` and `edit_zone.php` leave `pg_zone_form_no_member_notice()` as a warning on the `view_zones` liveform; the list prints `get_warnings()` and calls `remove_form()`, so it shows once.
-- List: a `No country` amber pill on a line of its own under the name (`pg_zone_list_cells()`), as on the shipping methods list (`shipping-method-no-zone-and-fee-help.md`). `pg_zone_list_sql()` reads `member_count` (countries + states); the name cell sorts by `data-pg-sort-value`, the name.
+- List: a `No country` amber pill on a line of its own under the name (`pg_zone_list_cells()`), as on the shipping methods list (`shipping-method-no-zone-and-fee-help.md`). `pg_zone_list_sql()` reads `country_count`; the name cell sorts by `data-pg-sort-value`, the name.
 
 ## What do the fee help lines say?
 - `pg_zone_form_fee_help()`, in the shipping method form's words: each zone rate is "Added to the shipping method's <rate of the same name>", then what that rate does (Base Rate once for each delivery address; weight rate × the product's weight points × quantity; Item Rate × quantity; only items without free shipping).

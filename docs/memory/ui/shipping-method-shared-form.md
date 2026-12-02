@@ -9,7 +9,7 @@ description: The shipping method create and edit screens share includes/forms/sh
 - A post is saved from `pg_shipping_method_form_columns($post)` (column => string, Monday-first day order; the screen adds `user`); the zones and excluded dates are written by `pg_shipping_method_save_links()`.
 
 ## What stays in the screens?
-- Edit: the not-found guard, the record load, delete (also offer actions, cut-offs, ship date adjustments) and clearing zones and excluded dates before both delete and save.
+- Edit: the not-found guard, the record load, delete (also offer actions, cut-offs, ship date adjustments) and clearing zones and excluded dates before both delete and save. Its Delete button is `formnovalidate` (#12937): an emptied Display Name, which is `required`, held the delete back after its confirmation.
 
 ## Which rules live there?
 - Amounts: `pg_shipping_method_amount_cents()` (either separator, rounded, blank or text is 0). Variable base rates: valid pairs only (rate ≥ 0, subtotal > 0), sorted by subtotal, stored from `base_rate_2`; none valid means the switch is saved off. FedEx and no service save `realtime_rate` 0. Excluded dates: an entry that is no date stops the save (`pg_shipping_method_excluded_date_errors()`); the rest unique, sorted. Service picker: `shipping-method-service-picker.md`. Tests: `tests/shipping_method_form_test.php`.

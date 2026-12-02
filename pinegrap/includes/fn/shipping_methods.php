@@ -106,13 +106,26 @@ function pg_shipping_method_save_zones($shipping_method_id, $zone_ids)
         return false;
     }
 
+    // Only a zone that exists is linked: a form opened before a zone was
+    // deleted still posts its id.
     foreach (pg_store_zone_link_ids($zone_ids) as $zone_id) {
-        if (!db_q("INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) VALUES (?, ?)", array($shipping_method_id, $zone_id))) {
+        if (!db_q("INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) SELECT ?, id FROM zones WHERE id = ?", array($shipping_method_id, $zone_id))) {
             return false;
         }
     }
 
     return true;
+}
+
+/**
+ * The zone ids a shipping method is linked to, as stored.
+ *
+ * @param int $shipping_method_id
+ * @return array
+ */
+function pg_shipping_method_stored_zone_ids($shipping_method_id)
+{
+    return (array) db_values("SELECT zone_id FROM shipping_methods_zones_xref WHERE shipping_method_id = '" . (int) $shipping_method_id . "'");
 }
 
 /**

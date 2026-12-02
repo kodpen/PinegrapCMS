@@ -289,28 +289,30 @@ function pg_zone_form_fee_help()
 }
 
 /**
- * The sentence that says a zone with no country and no state matches no
- * address: checkout finds a delivery address's zones through their
- * countries and states. It warns only; the zone is saved.
+ * The sentence that says a zone with no country matches no address:
+ * checkout finds a delivery address's zones through their countries and
+ * matches a zone's states only inside them (get_valid_zones_for_destination()),
+ * so states alone match nothing. It warns only; the zone is saved.
  *
  * @return string
  */
 function pg_zone_form_no_member_text()
 {
-    return lang('No country or state is chosen: this zone matches no address.');
+    return lang('No country is chosen: this zone matches no address, even with states chosen.');
 }
 
 /**
  * The notice a save leaves for the zones list when the zone was saved with
- * no country and no state, else ''.
+ * no country, else ''. Its states do not count: without a country they
+ * match no address.
  *
  * @param array $country_ids the posted Allowed Countries
- * @param array $state_ids   the posted Allowed States
+ * @param array $state_ids   the posted Allowed States (not read)
  * @return string
  */
 function pg_zone_form_no_member_notice($country_ids, $state_ids)
 {
-    foreach (array_merge((array) $country_ids, (array) $state_ids) as $id) {
+    foreach ((array) $country_ids as $id) {
         if (is_scalar($id) && ((int) $id > 0)) {
             return '';
         }
@@ -321,10 +323,10 @@ function pg_zone_form_no_member_notice($country_ids, $state_ids)
 
 /**
  * The warning line under the Allowed Countries picker. It is always drawn,
- * hidden while a country or a state is chosen, so the pickers' change can
- * show or hide it.
+ * hidden while a country is chosen, so the picker's change can show or
+ * hide it.
  *
- * @param bool $has_member whether a country or a state is chosen
+ * @param bool $has_member whether a country is chosen
  * @return string HTML
  */
 function pg_zone_form_member_warning($has_member)
@@ -455,7 +457,7 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                 <div class="card-body pt-0">
                                     <label for="allowed_countries" class="form-label mt-3">' . lang('Allowed Countries') . '</label>
                                     <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select country(s)') . '" id="allowed_countries" name="allowed_countries[]" multiple="multiple" aria-describedby="zone_member_warning">' . $country_options . '</select>
-                                    ' . pg_zone_form_member_warning(((int) ($summary['countries'] ?? 0) + (int) ($summary['states'] ?? 0)) > 0) . '
+                                    ' . pg_zone_form_member_warning((int) ($summary['countries'] ?? 0) > 0) . '
                                 </div>
                             </div>
                             <div class="card mb-7">
@@ -485,8 +487,8 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                         <script>
                             $(document).on(\'change\', \'#allowed_countries, #allowed_states\', function () {
                                 $(this.id === \'allowed_countries\' ? \'#zone_country_count\' : \'#zone_state_count\').text($(this).find(\'option:selected\').length);
-                                // The warning follows both pickers: shown while neither has a pick.
-                                var chosen = $(\'#allowed_countries option:selected, #allowed_states option:selected\').length;
+                                // The warning follows the countries: states alone match no address.
+                                var chosen = $(\'#allowed_countries option:selected\').length;
                                 document.getElementById(\'zone_member_warning\').classList.toggle(\'d-none\', chosen > 0);
                             });
                         </script>';
@@ -612,9 +614,12 @@ function pg_zone_form_delete_confirm($products, $methods, $stranded_products, $s
 /**
  * What deleting a state or a country does to the shipping zones and tax
  * zones: how many list it (a country also through its states, which go
- * with it), and how many of those keep no other state or country. A zone
- * with no member matches no address, so its methods are never offered; a
- * tax zone with no member charges no tax.
+ * with it), and how many of those lose their last country. Checkout and tax
+ * match a zone's states only inside its countries
+ * (get_valid_zones_for_destination(), get_tax_rate_for_address()), so a
+ * zone with no country matches no address, whatever states it keeps: its
+ * methods are never offered, a tax zone charges no tax. A state delete
+ * leaves every country, so it empties none.
  *
  * @param string $kind 'state' or 'country'
  * @param int    $id   the state's or the country's id
@@ -640,12 +645,9 @@ function pg_zone_form_member_delete_counts($kind, $id)
         $row = $result ? mysqli_fetch_row($result) : null;
         $counts[] = $row ? (int) $row[0] : 0;
 
-        $result = db_q("SELECT COUNT(*) FROM (SELECT s.$zone AS zone FROM $states s
-                WHERE s.state_id = ? OR s.state_id IN (SELECT id FROM states WHERE country_id = ?)
-            UNION SELECT c.$zone AS zone FROM $countries c WHERE c.country_id = ?) linked
-            WHERE NOT EXISTS (SELECT 1 FROM $states s WHERE s.$zone = linked.zone
-                AND s.state_id != ? AND s.state_id NOT IN (SELECT id FROM states WHERE country_id = ?))
-            AND NOT EXISTS (SELECT 1 FROM $countries c WHERE c.$zone = linked.zone AND c.country_id != ?)", array($state_id, $country_id, $country_id, $state_id, $country_id, $country_id));
+        $result = db_q("SELECT COUNT(DISTINCT linked.$zone) FROM $countries linked
+            WHERE linked.country_id = ?
+            AND NOT EXISTS (SELECT 1 FROM $countries c WHERE c.$zone = linked.$zone AND c.country_id != ?)", array($country_id, $country_id));
         $row = $result ? mysqli_fetch_row($result) : null;
         $counts[] = $row ? (int) $row[0] : 0;
     }
@@ -656,12 +658,12 @@ function pg_zone_form_member_delete_counts($kind, $id)
 /**
  * The sentences a state or country Delete confirmation adds as lang()
  * arguments: the shipping zones and tax zones it leaves, then those left
- * with no state or country. Nothing when it is in no zone.
+ * with no country. Nothing when it is in no zone.
  *
  * @param int $zones
  * @param int $tax_zones
- * @param int $emptied_zones     shipping zones left with no member
- * @param int $emptied_tax_zones tax zones left with no member
+ * @param int $emptied_zones     shipping zones left with no country
+ * @param int $emptied_tax_zones tax zones left with no country
  * @return array list of lang() arguments, one per sentence
  */
 function pg_zone_form_member_delete_sentences($zones, $tax_zones, $emptied_zones, $emptied_tax_zones)
@@ -694,19 +696,19 @@ function pg_zone_form_member_delete_sentences($zones, $tax_zones, $emptied_zones
 
     if ($emptied_zones > 0 && $emptied_tax_zones > 0) {
         $sentences[] = array(
-            'string' => '{var:1} shipping zone{suffix:1} will have no state or country left and will match no address, and {var:2} tax zone{suffix:2} will have no state or country left and will charge no tax.',
+            'string' => '{var:1} shipping zone{suffix:1} will have no country left and will match no address, and {var:2} tax zone{suffix:2} will have no country left and will charge no tax.',
             'vars' => array($emptied_zones, $emptied_tax_zones),
             'suffix' => array($emptied_zones == 1 ? '' : 's', $emptied_tax_zones == 1 ? '' : 's'),
         );
     } elseif ($emptied_zones > 0) {
         $sentences[] = array(
-            'string' => '{var:1} shipping zone{suffix:1} will have no state or country left and will match no address.',
+            'string' => '{var:1} shipping zone{suffix:1} will have no country left and will match no address.',
             'vars' => array($emptied_zones),
             'suffix' => array($emptied_zones == 1 ? '' : 's'),
         );
     } elseif ($emptied_tax_zones > 0) {
         $sentences[] = array(
-            'string' => '{var:1} tax zone{suffix:1} will have no state or country left and will charge no tax.',
+            'string' => '{var:1} tax zone{suffix:1} will have no country left and will charge no tax.',
             'vars' => array($emptied_tax_zones),
             'suffix' => array($emptied_tax_zones == 1 ? '' : 's'),
         );
