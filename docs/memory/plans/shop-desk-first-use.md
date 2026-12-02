@@ -23,7 +23,7 @@ priority: 6
 - Running sites keep their country rows (`commerce/country-names-display.md`).
 
 ## Which steps?
-- OL1 (S) Orders list: the empty list names what its filters hide and offers the way out. Opened on a sandbox.
+- OL1 (S) Orders list: it opens on every type; a list its filters empty names what they hide and offers the way out. Opened on a sandbox.
 - OS1 (M) Order screen: a counter sale's Customer and Payment cards; the cancel box says what a cancel does; the cancelled order's rows. Opened on a sandbox.
 - SM1 (M) Shipping methods: a method with no zone is marked on the form and the list; the fee fields are explained; wording. Opened on a sandbox.
 - SZ1 (S) Zone form and the product's weight points: help, the zone with no country, twin country labels. Opened on a sandbox.
@@ -34,8 +34,8 @@ priority: 6
 - The five steps share no file with each other: any order, side by side. SZ1 adds two help lines to `product_builder.php`, where `product-name-field.md` also works.
 
 ## What waits for the owner?
-- Poll 21 (2026-12-02): whether the Orders list opens on every type. OL1 does not wait: it is built the same under either answer; a yes becomes a step the architect adds.
-- Poll 22 (2026-12-02): whether a cancel puts the stock back. OS1 does not wait: its box says what is true today; the answer becomes a plan of its own.
+- Nothing. Poll 21 said the Orders list opens on every type (`workflow/decisions-made-product-140.md`): part of OL1.
+- Poll 22 said the cancel box asks whether the stock is put back (`decisions-made-product-141.md`): a plan of its own, `cancel-stock-put-back.md`, whose CK3 follows OS1.
 
 ## Close-out
 - The architect deletes this file and its two `-steps` files once the five steps have landed.
