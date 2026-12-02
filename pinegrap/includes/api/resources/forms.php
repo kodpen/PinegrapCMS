@@ -1536,6 +1536,20 @@ function api_form_submission_update($params) {
 
 	}
 
+	// A collection's number, reference, product and page answers, as the
+	// screen checks them; a number is stored the screen's way.
+	if ($answers) {
+
+		$answers = api_form_kind_answers($answers, $fields, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array(), 'pg_coll_kind_options');
+
+		if (!is_array($answers)) {
+
+			api_fail_validation($answers, 'values');
+
+		}
+
+	}
+
 	// A rows field takes only codes of its child collection's records that
 	// stand in no other record's list (its own list may stay).
 	$field_names = array();
@@ -2126,6 +2140,60 @@ function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
 	}
 
 	return $choices;
+
+}
+
+// The answers of an update held to what a collection field's kind takes, as
+// the Edit Submitted Form screen holds them (pg_coll_check_field()): a
+// number is stored as pg_coll_number_value() writes it, a reference, product
+// or page names one of what its kind offers ($options_of($kind), null when
+// its form is gone: not checked), in a text box too. An empty answer passes.
+// Returns the answers, or the refusal as a string. The create holds them in
+// the same check through its live form. Pure: $kinds is pg_coll_field_kinds(),
+// $options_of pg_coll_kind_options().
+function api_form_kind_answers($answers, $fields, $kinds, $options_of) {
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		if (!array_key_exists($key, $answers) || !isset($kinds[$key])) {
+
+			continue;
+
+		}
+
+		$kind = $kinds[$key]['kind'];
+
+		$label = ((string)$field['label'] !== '') ? (string)$field['label'] : (string)$field['name'];
+
+		if ($kind === 'number') {
+
+			$number = pg_coll_number_value(is_array($answers[$key]) ? '' : (string)$answers[$key]);
+
+			if ($number === null) {
+
+				return lang(array('string' => 'Please enter a number for {var:1}', 'vars' => $label));
+
+			}
+
+			$answers[$key] = $number;
+
+		} elseif (in_array($kind, array('reference', 'product', 'page'), true)) {
+
+			$options = call_user_func($options_of, $kinds[$key]);
+
+			if (is_array($options) && !pg_coll_reference_ok($answers[$key], $options)) {
+
+				return lang(array('string' => 'Please choose one of the listed items for {var:1}', 'vars' => $label));
+
+			}
+
+		}
+
+	}
+
+	return $answers;
 
 }
 

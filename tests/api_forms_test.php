@@ -920,3 +920,38 @@ function test_api_forms_update_keeps_removed_beside_a_replaced_file()
 	$assigned = preg_match_all('/\$removed\s*=[^=]/', $update);
 	pg_assert_same(1, $assigned, 'removed is set once, before the answers are checked');
 }
+
+// The update holds a collection's number, reference, product and page
+// answers to what the Edit Submitted Form screen holds them to
+// (pg_coll_check_field()): a number is stored as pg_coll_number_value()
+// writes it, anything else is refused, and a reference names one of the
+// form's records also in a text box.
+function test_api_forms_update_checks_kind_answers()
+{
+	$fields = array(
+		array('id' => 41, 'name' => 'price', 'label' => 'Price', 'type' => 'text box'),
+		array('id' => 42, 'name' => 'author', 'label' => 'Author', 'type' => 'text box'),
+		array('id' => 43, 'name' => 'title', 'label' => 'Title', 'type' => 'text box'),
+		array('id' => 44, 'name' => 'gone', 'label' => 'Gone', 'type' => 'text box'),
+	);
+	$kinds = array(
+		41 => array('kind' => 'number', 'reference_page_id' => 0),
+		42 => array('kind' => 'reference', 'reference_page_id' => 7),
+		44 => array('kind' => 'reference', 'reference_page_id' => 9),
+	);
+	$options_of = function ($kind) {
+		return ((int)$kind['reference_page_id'] === 7) ? array('AB12' => 'Ada') : null;
+	};
+
+	pg_assert_same(
+		array(41 => '12.5', 42 => 'AB12', 43 => 'Hello', 44 => 'anything'),
+		api_form_kind_answers(array(41 => ' 12,5', 42 => 'AB12', 43 => 'Hello', 44 => 'anything'), $fields, $kinds, $options_of),
+		'a number is stored as the screen stores it; the others as sent'
+	);
+	pg_assert_same(array(41 => ''), api_form_kind_answers(array(41 => ''), $fields, $kinds, $options_of), 'an empty number clears the field');
+	pg_assert_true(is_string(api_form_kind_answers(array(41 => 'twelve'), $fields, $kinds, $options_of)), 'a number that is none is refused');
+	pg_assert_true(is_string(api_form_kind_answers(array(42 => 'ZZ99'), $fields, $kinds, $options_of)), 'a code the referenced form does not have is refused');
+
+	$update = api_forms_test_function_source('api_form_submission_update');
+	pg_assert_true(strpos($update, 'api_form_kind_answers(') < strpos($update, 'api_dry_run_stop('), 'checked before the rehearsal stops');
+}
