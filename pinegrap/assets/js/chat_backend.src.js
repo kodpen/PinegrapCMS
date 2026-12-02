@@ -1,11 +1,15 @@
 /**
  * Pinegrap - Enterprise Website Platform — the panel's chat page.
  *
+ * Two parts an element can hold, the list and the talk (window.PGChat.mount):
  * pg_chat_render_page() (chat.php) puts this file on the chat's own page,
- * conversations.php: the list of conversations on one side, the open
- * conversation on the other. All texts and settings come from the
- * #pg-chat-config JSON block (lang() translations happen on the PHP side);
- * this file contains NO user-visible literal text.
+ * conversations.php, which mounts both side by side for an account outside
+ * the team. A person of the team gets them in the Workspace's frame: the
+ * list as the main menu list's "Site visitors" (workspace_side.js), the
+ * talk in the channel view's place (workspace.php?chat=N, workspace.js).
+ * All texts and settings come from the #pg-chat-config JSON block (lang()
+ * translations happen on the PHP side); this file contains NO user-visible
+ * literal text.
  *
  * Security: every server-supplied value is written to the DOM through
  * textContent / attribute assignment only. innerHTML is never used —
@@ -22,22 +26,43 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-(function () {
+// One mount of the chat. options:
+//   root    the element it draws into
+//   parts   'both' (the chat page), 'list' or 'talk' (the frame)
+//   config  the #pg-chat-config settings; read from the page when absent
+//   frame   in the Workspace's frame: href(key) a row's address, current
+//           the key of the open talk, count(n) the unread conversations,
+//           leave() back from a talk; chat ('ai' or an id) and withUser
+//           the talk to open
+// Returns { filter(text) } for the list, or null when it cannot mount.
+function pgChatMount(options) {
     'use strict';
 
-    var configElement = document.getElementById('pg-chat-config');
-    var root = document.getElementById('pg-chat-root');
+    options = options || {};
 
-    if (!configElement || !root || typeof jQuery === 'undefined') {
-        return;
+    var configElement = document.getElementById('pg-chat-config');
+    var root = options.root || null;
+    var parts = options.parts || 'both';
+    var frame = options.frame || null;
+    var hasList = (parts !== 'talk');
+    var hasTalk = (parts !== 'list');
+
+    if (!root || typeof jQuery === 'undefined') {
+        return null;
     }
 
-    var config;
+    var config = options.config || null;
 
-    try {
-        config = JSON.parse(configElement.textContent || configElement.innerText || '{}');
-    } catch (error) {
-        return;
+    if (!config) {
+        if (!configElement) {
+            return null;
+        }
+
+        try {
+            config = JSON.parse(configElement.textContent || configElement.innerText || '{}');
+        } catch (error) {
+            return null;
+        }
     }
 
     var $ = jQuery;
@@ -334,7 +359,8 @@
         };
     }
 
-    function formatTime(timestamp) {
+    // timeOnly: the clock alone, whatever the day.
+    function formatTime(timestamp, timeOnly) {
         if (!timestamp) {
             return '';
         }
@@ -360,7 +386,7 @@
             time = pad(date.hour) + ':' + pad(date.minute);
         }
 
-        if (sameDay) {
+        if (sameDay || timeOnly) {
             return time;
         }
 
@@ -479,8 +505,17 @@
 
     // The main menu's row, the phone's menu button and the page title carry
     // the count (backend.src.js); the list's answer moves them at once.
+    // In the frame the Workspace list adds it to slot 23's sum.
     function setBadge(count) {
         state.unread = count;
+
+        if (frame) {
+            if (typeof frame.count === 'function') {
+                frame.count(count);
+            }
+
+            return;
+        }
 
         if (typeof window.pgChatUnread === 'function') {
             window.pgChatUnread(count);
@@ -491,12 +526,32 @@
     // The list column and the talk. On a phone one fills the screen at a
     // time: the root carries .pg-chat-talking while a talk is open.
 
-    var listPane = el('aside', 'pg-chat-list');
-    var panel = el('section', 'pg-chat-talk');
-    panel.setAttribute('aria-label', STR.messages);
+    // In the frame each mount holds one part, drawn into the root itself.
 
-    root.appendChild(listPane);
-    root.appendChild(panel);
+    var listPane = frame ? root : el('aside', 'pg-chat-list');
+    var panel = frame ? root : el('section', 'pg-chat-talk');
+
+    if (hasTalk) {
+        panel.setAttribute('aria-label', STR.messages);
+    }
+
+    if (!frame) {
+        root.appendChild(listPane);
+        root.appendChild(panel);
+    }
+
+    // A mount whose element left the page (the Workspace drew another view)
+    // stops its timers.
+    function alive() {
+        if (document.documentElement.contains(root)) {
+            return true;
+        }
+
+        stopTimer('list');
+        stopTimer('conversation');
+
+        return false;
+    }
 
     // Focus survives redraws: every control the list view draws carries a
     // data-pg-chat-key, and after a redraw the control with the same key
@@ -535,6 +590,22 @@
 
     function renderListView(data) {
         listPane.textContent = '';
+
+        // The frame's list: the rows alone, under the Workspace list's own
+        // head "Site visitors".
+        if (frame) {
+            var rows = el('div', 'pg-chat-frame-rows');
+
+            listPane.appendChild(rows);
+            state.listBody = rows;
+            state.listTab = state.tab;
+
+            if (data) {
+                renderConversations(rows, data.conversations || []);
+            }
+
+            return rows;
+        }
 
         // The head: "Chat" and the round "+" (New conversation); on the
         // people list, a back arrow and "New conversation".
@@ -674,6 +745,10 @@
 
     // The talk part with nothing chosen.
     function renderEmptyTalk() {
+        if (!hasTalk) {
+            return;
+        }
+
         panel.textContent = '';
         panel.appendChild(el('div', 'pg-chat-empty', STR.choose_conversation));
         root.classList.remove('pg-chat-talking');
@@ -960,7 +1035,67 @@
         return section;
     }
 
+    // A row of the frame's list, as the Workspace list draws its rows: the
+    // face, the name, the unread mark; a link to the talk in the frame.
+    function frameRow(key, name, face, unread) {
+        var row = el('a', 'ws-channel-link no-popover pg-chat-frame-row' + (unread ? ' ws-unread' : '') + ((frame.current === key) ? ' active' : ''));
+
+        row.href = frame.href(key);
+        row.title = name;
+        row.setAttribute('data-pg-menu-label', name);
+        row.setAttribute('data-pg-chat-search', name);
+
+        if (frame.current === key) {
+            row.setAttribute('aria-current', 'page');
+        }
+
+        row.appendChild(face);
+        row.appendChild(el('span', 'ws-channel-name', name));
+
+        if (unread) {
+            row.appendChild(el('span', 'ws-count', '1'));
+        }
+
+        return row;
+    }
+
+    // The frame's rows: the person's chat conversations, newest first, each
+    // unread one counted once as the menu row counts them; staff's AI Chat
+    // last.
+    function renderFrameConversations(body, conversations) {
+        body.textContent = '';
+
+        conversations.forEach(function (conversation) {
+            var face = avatarNode(conversation.peer, conversation.title);
+
+            face.classList.add('ws-side-face');
+            body.appendChild(frameRow(String(conversation.id), conversation.title || '', face, frameUnread(conversation)));
+        });
+
+        if (config.ai) {
+            var robot = el('span', 'ws-ch-icon');
+
+            robot.appendChild(el('i', 'bi bi-robot'));
+            body.appendChild(frameRow('ai', config.ai.label, robot, false));
+        }
+
+        applyFilter();
+    }
+
+    // Counted as pg_chat_unread_total() counts: an open conversation of the
+    // person's own with a line after their cursor.
+    function frameUnread(conversation) {
+        var mine = !conversation.operator || !config.me || (conversation.operator.id === config.me.id) || (conversation.channel !== 'site');
+
+        return !!conversation.unread && (conversation.status !== 'closed') && mine;
+    }
+
     function renderConversations(body, conversations) {
+        if (frame) {
+            renderFrameConversations(body, conversations);
+            return;
+        }
+
         body.textContent = '';
 
         if (!conversations.length) {
@@ -1062,6 +1197,10 @@
     }
 
     function refreshLists() {
+        if (!hasList || !alive()) {
+            return;
+        }
+
         // A tick keeps the drawn list until the new rows arrive; only a
         // first draw or a switch to or from the people list shows the
         // loading state. The head is rebuilt then, so the focused button
@@ -2079,6 +2218,34 @@
         return next;
     }
 
+    // Who wrote a line: the person themselves, the visitor (the
+    // conversation's title), the other account, or the operator of a site
+    // conversation that is not the viewer's. key groups one author's lines.
+    function lineAuthor(message, mine) {
+        var talk = state.conversation || {};
+
+        if (mine) {
+            return { key: 'u' + config.me.id, name: config.me.name || '', person: config.me };
+        }
+
+        if (message.sender_kind === 'visitor') {
+            return { key: 'v', name: talk.title || '', person: null };
+        }
+
+        if (talk.peer && (talk.peer.id === message.sender_user_id)) {
+            return { key: 'u' + talk.peer.id, name: talk.peer.name || '', person: talk.peer };
+        }
+
+        var operator = (talk.operator && (talk.operator.id === message.sender_user_id)) ? talk.operator.username : '';
+
+        return { key: 'u' + message.sender_user_id, name: operator || talk.title || '', person: null };
+    }
+
+    // The time alone, for a grouped line's face column.
+    function clockText(timestamp) {
+        return formatTime(timestamp, true);
+    }
+
     // own: the answer of a send or an upload. It draws the sender's line
     // but leaves the poll's cursor where it was: a message the other side
     // wrote between the last poll and this send has a lower id, and a
@@ -2096,28 +2263,55 @@
                 return;
             }
 
-            var line = el('div', 'd-flex mb-1');
-            var bubbleClass = 'pg-chat-bubble ';
-            var mine = false;
+            var line;
+            var bubble;
+            var mine = (message.sender_kind !== 'system') && !!config.me && (message.sender_kind === 'user') && (message.sender_user_id === config.me.id);
 
+            // A Workspace channel's line: the face, the name and the time,
+            // the text under them; one author's lines within five minutes
+            // read as one group, a later line's time in the face's column.
+            // A system line (a closing note) stands centred.
             if (message.sender_kind === 'system') {
-                bubbleClass += 'pg-chat-bubble-system mx-auto';
-            } else if (config.me && message.sender_user_id === config.me.id) {
-                bubbleClass += 'pg-chat-bubble-me ms-auto';
-                mine = true;
+                line = el('div', 'ws-msg-system', message.body || '');
+                line.appendChild(el('span', 'ms-3', formatTime(message.created_at)));
             } else {
-                bubbleClass += 'pg-chat-bubble-peer me-auto';
+                var author = lineAuthor(message, mine);
+                var before = lineAfter(body, message.id || Number.MAX_VALUE);
+                var previous = before ? before.previousSibling : body.lastChild;
+                var follow = !!previous && previous.getAttribute && (previous.getAttribute('data-pg-chat-author') === author.key)
+                    && ((message.created_at - (parseInt(previous.getAttribute('data-pg-chat-at'), 10) || 0)) < 300);
+                var face = el('div', 'ws-msg-avatar');
+                var main = el('div', 'ws-msg-main');
+                var meta = el('div', 'ws-msg-meta');
+
+                line = el('div', 'ws-msg' + (follow ? ' ws-msg-follow' : ''));
+                line.setAttribute('data-pg-chat-author', author.key);
+                line.setAttribute('data-pg-chat-at', String(message.created_at || 0));
+                face.appendChild(avatarNode(author.person, author.name));
+
+                if (follow) {
+                    var clock = el('span', 'ws-msg-clock', clockText(message.created_at));
+
+                    clock.setAttribute('aria-hidden', 'true');
+                    face.appendChild(clock);
+                }
+
+                meta.appendChild(el('b', '', author.name));
+                meta.appendChild(el('span', '', formatTime(message.created_at)));
+                main.appendChild(meta);
+                bubble = el('div', 'ws-msg-body pg-chat-text');
+                main.appendChild(bubble);
+                line.appendChild(face);
+                line.appendChild(main);
             }
 
-            var bubble = el('div', bubbleClass);
-
-            if (message.body) {
+            if (bubble && message.body) {
                 bubble.appendChild(document.createTextNode(message.body));
             }
 
             // Images preview, recordings get a player, everything else
             // stays a download link with its type on a badge.
-            if (message.attachment && message.attachment.url) {
+            if (bubble && message.attachment && message.attachment.url) {
                 bubble.appendChild(attachmentNode(message.attachment, !!message.body));
             }
 
@@ -2127,11 +2321,8 @@
             if (mine && message.id) {
                 var tick = el('span', 'pg-chat-tick', '✓');
                 tick.setAttribute('data-mid', message.id);
-                bubble.appendChild(tick);
+                line.querySelector('.ws-msg-meta').appendChild(tick);
             }
-
-            bubble.title = formatTime(message.created_at);
-            line.appendChild(bubble);
 
             if (message.id) {
                 line.setAttribute('data-pg-chat-id', message.id);
@@ -2209,6 +2400,10 @@
     }
 
     function pollConversation(body) {
+        if (!alive()) {
+            return;
+        }
+
         if (!state.open || state.view !== 'conversation' || !state.conversation || state.conversation.gone || state.conversation.id === 0) {
             return;
         }
@@ -2291,6 +2486,17 @@
     function leaveConversationView() {
         stopTimer('conversation');
 
+        // The frame's talk: back to the Workspace, which draws its own view.
+        if (frame) {
+            state.conversation = null;
+
+            if (typeof frame.leave === 'function') {
+                frame.leave();
+            }
+
+            return;
+        }
+
         if (state.conversation && state.conversation.id) {
             state.focusAfterList = 'conversation:' + state.conversation.id;
         }
@@ -2305,6 +2511,11 @@
 
     function startListLoop() {
         stopTimer('list');
+
+        if (!hasList) {
+            return;
+        }
+
         state.timers.list = setInterval(refreshLists, POLL.list * 1000);
     }
 
@@ -2357,9 +2568,7 @@
         }
     });
 
-    // The doors (backend.src.js defines them on every other page, where
-    // they lead here): on this page they open the talk in place.
-    window.pgChatOpenWith = function (userId) {
+    function openWith(userId) {
         userId = parseInt(userId, 10);
 
         if (!userId) {
@@ -2367,7 +2576,7 @@
         }
 
         openWithUser({ id: userId });
-    };
+    }
 
     // Open an existing conversation by id (?chat=N, the dashboard's
     // waiting-conversation rows, incoming e-mail's source link). Those
@@ -2381,10 +2590,14 @@
     // limit — leaves the page with nothing chosen, which is the honest
     // result; an error dialog would say the click failed when the
     // conversation simply is not waiting any more.
-    window.pgChatOpenConversation = function (conversationId) {
+    function openById(conversationId) {
         conversationId = parseInt(conversationId, 10);
 
         if (!conversationId) {
+            if (frame) {
+                renderEmptyTalk();
+            }
+
             return;
         }
 
@@ -2416,8 +2629,44 @@
                     return;
                 }
             }
+
+            // No longer the person's to answer: in the frame, nothing chosen.
+            if (frame) {
+                renderEmptyTalk();
+            }
         });
-    };
+    }
+
+    // The frame's talk: the one it was mounted for; a talk not found says
+    // so in its place.
+    if (frame) {
+        if (hasList) {
+            refreshLists();
+            startListLoop();
+        }
+
+        if (hasTalk) {
+            if ((frame.chat === 'ai') && config.ai) {
+                openAiView();
+            } else if (frame.withUser) {
+                openWith(frame.withUser);
+            } else {
+                openById(frame.chat);
+            }
+        }
+
+        return {
+            filter: function (text) {
+                state.query = String(text || '');
+                applyFilter();
+            }
+        };
+    }
+
+    // The doors (backend.src.js defines them on every other page, where
+    // they lead here): on this page they open the talk in place.
+    window.pgChatOpenWith = openWith;
+    window.pgChatOpenConversation = openById;
 
     // First draw: the list, nothing chosen, then the talk the address
     // names (?with=N an account, ?chat=N a conversation).
@@ -2429,8 +2678,29 @@
     var requestedChat = parseInt((window.location.search.match(/[?&]chat=(\d+)/) || [])[1], 10);
 
     if (requestedWith) {
-        window.pgChatOpenWith(requestedWith);
+        openWith(requestedWith);
     } else if (requestedChat) {
-        window.pgChatOpenConversation(requestedChat);
+        openById(requestedChat);
+    }
+
+    return {
+        filter: function (text) {
+            state.query = String(text || '');
+            applyFilter();
+        }
+    };
+}
+
+// The page mounts both parts at once; the frame mounts one part where the
+// Workspace asks (window.PGChat.mount()).
+(function () {
+    'use strict';
+
+    window.PGChat = { mount: pgChatMount };
+
+    var pageRoot = document.getElementById('pg-chat-root');
+
+    if (pageRoot && pageRoot.classList.contains('pg-chat-page')) {
+        pgChatMount({ root: pageRoot, parts: 'both' });
     }
 })();

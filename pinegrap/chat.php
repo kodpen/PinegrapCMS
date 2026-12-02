@@ -1880,17 +1880,17 @@ function pg_chat_panel_strings()
     );
 }
 
-// The chat page's body: the root the script draws the list and the talk
-// into, the page's own rules, the config and the script. Every string is
-// translated here with lang() and handed to JS as JSON config;
-// chat_backend.src.js contains no text. The CSS is inline: only this page
-// carries it.
-function pg_chat_render_page()
+/**
+ * The chat script's settings: the API, the person, AI Chat for staff, the
+ * attachments, the clock and every text. Every string is translated here
+ * with lang() and handed to JS as JSON; chat_backend.src.js contains no
+ * text. The chat page and the Workspace's frame mount the same script with
+ * it.
+ *
+ * @return array
+ */
+function pg_chat_page_config()
 {
-    if (!pg_chat_enabled()) {
-        return '';
-    }
-
     // AI chat (Cloudflare AutoRAG chat-page-snippet). Staff only
     // (role <= 2); it sits in the list as an always-online "person" and,
     // when opened, the snippet's own UI runs inside the window. The URLs
@@ -1933,7 +1933,9 @@ function pg_chat_render_page()
     $config = array(
         'api_url' => PATH . SOFTWARE_DIRECTORY . '/api.php',
         'token' => isset($_SESSION['software']['token']) ? $_SESSION['software']['token'] : '',
-        'me' => array('id' => (int) USER_ID, 'role' => (int) USER_ROLE),
+        // The person's face and name head their own lines, as in a
+        // Workspace channel.
+        'me' => array('id' => (int) USER_ID, 'role' => (int) USER_ROLE) + (array) pg_chat_user_brief(pg_chat_user_row((int) USER_ID)),
         'ai' => $ai,
         'attach' => array(
             'enabled' => pg_chat_attachments_ready(),
@@ -1947,7 +1949,9 @@ function pg_chat_render_page()
         // for peers whose can_edit_user / can_edit_contact flags are true.
         'urls' => array(
             'edit_user' => PATH . SOFTWARE_DIRECTORY . '/edit_user.php?id=',
-            'edit_contact' => PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id='
+            'edit_contact' => PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=',
+            // A talk in the Workspace's frame (?chat=N, ?chat=ai).
+            'frame' => PATH . SOFTWARE_DIRECTORY . '/workspace.php?chat='
         ),
         // The site's date order and clock for the times the page draws.
         'clock' => array(
@@ -1961,11 +1965,123 @@ function pg_chat_render_page()
         'strings' => pg_chat_panel_strings() + pg_voice_text_strings()
     );
 
-    $js_file = 'assets/js/chat_backend.' . ENVIRONMENT_SUFFIX . '.js';
-    $js_url = PATH . SOFTWARE_DIRECTORY . '/' . $js_file . '?v=' . @filemtime(dirname(__FILE__) . '/' . $js_file);
+    return $config;
+}
 
-    $output = '
-        <div id="pg-chat-root" class="ws-app pg-chat-page pg-print-none"></div>
+/**
+ * The chat script's address, with its file time as the version.
+ *
+ * @return string
+ */
+function pg_chat_script_url()
+{
+    $js_file = 'assets/js/chat_backend.' . ENVIRONMENT_SUFFIX . '.js';
+
+    return PATH . SOFTWARE_DIRECTORY . '/' . $js_file . '?v=' . @filemtime(dirname(__FILE__) . '/' . $js_file);
+}
+
+/**
+ * Which mount of the chat a person gets: 'frame' for a person of the team
+ * whose main menu draws slot 23 (the Workspace on, or its "Chat" form while
+ * direct messages are on), where "Site visitors" holds the list and
+ * workspace.php?chat=N the talk; 'page' for anybody else, who keeps the
+ * "Chat" row (slot 30) and conversations.php.
+ *
+ * @param bool $member       ws_rights()['member']
+ * @param bool $workspace_on WORKSPACE_ENABLED
+ * @param bool $direct_on    ws_direct_on()
+ * @return string 'frame' | 'page'
+ */
+function pg_chat_mount_for($member, $workspace_on, $direct_on)
+{
+    return ($member && ($workspace_on || $direct_on)) ? 'frame' : 'page';
+}
+
+/**
+ * pg_chat_mount_for() for the signed-in person.
+ *
+ * @param array $user validate_user()
+ * @return string 'frame' | 'page'
+ */
+function pg_chat_viewer_mount($user)
+{
+    if ((int) $user['role'] >= 3 && !(defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE)) {
+        return 'page';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
+    $rights = ws_ready() ? ws_rights($user) : null;
+
+    return pg_chat_mount_for(!empty($rights['member']), defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED, ws_direct_on());
+}
+
+/**
+ * Where the chat page's address leads a person of the frame: ?chat=N to the
+ * talk in the frame, ?with=N to a new talk with that account (chat_with),
+ * anything else to the frame with nothing chosen.
+ *
+ * @param string $base workspace.php's address
+ * @param array  $get  the page's query
+ * @return string
+ */
+function pg_chat_frame_url($base, $get)
+{
+    $chat = (int) ($get['chat'] ?? 0);
+    $with = (int) ($get['with'] ?? 0);
+
+    if ($chat > 0) {
+        return $base . '?chat=' . $chat;
+    }
+
+    if ($with > 0) {
+        return $base . '?chat_with=' . $with;
+    }
+
+    return $base;
+}
+
+/**
+ * What the Workspace's frame needs to mount the talk (workspace.php): the
+ * rules, the config and the script, which then defines window.PGChat
+ * without drawing anything itself.
+ *
+ * @return string '' while the chat is off
+ */
+function pg_chat_frame_assets()
+{
+    if (!pg_chat_enabled()) {
+        return '';
+    }
+
+    return pg_chat_page_styles()
+        . '<script type="application/json" id="pg-chat-config">' . encode_json(pg_chat_page_config()) . '</script>'
+        . pg_js_bundle_tags('assets/js/pg_voice_text.min.js')
+        . '<script src="' . h(pg_chat_script_url()) . '"></script>';
+}
+
+// The chat page's body: the root the script draws the list and the talk
+// into, the rules, the config and the script.
+function pg_chat_render_page()
+{
+    if (!pg_chat_enabled()) {
+        return '';
+    }
+
+    return '
+        <div id="pg-chat-root" class="ws-app pg-chat-page pg-print-none"></div>'
+        . pg_chat_page_styles() . '
+        <script type="application/json" id="pg-chat-config">' . encode_json(pg_chat_page_config()) . '</script>'
+        . pg_js_bundle_tags('assets/js/pg_voice_text.min.js') . '
+        <script src="' . h(pg_chat_script_url()) . '" defer></script>';
+}
+
+// The chat's rules, inline: only the chat page and the Workspace screen
+// that holds a talk carry them. #pg-chat-root is the page's root or, in the
+// frame, the talk's box (.pg-chat-frame).
+function pg_chat_page_styles()
+{
+    return '
         <style>
             /* The page: the list column and the talk, side by side in the
                box of the Workspace frame (.ws-app), down to the bottom of
@@ -1982,6 +2098,12 @@ function pg_chat_render_page()
             #pg-chat-root .pg-chat-talk > .pg-chat-body { flex: 1 1 auto; }
             #pg-chat-root .pg-chat-empty { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 1.5rem; text-align: center; color: var(--pg-fg-2); }
             #pg-chat-root .pg-chat-row.pg-chat-row-current { background: var(--ws-soft); }
+            /* The talk in the Workspace frame (workspace.php?chat=N): the
+               box fills the place of the channel view. */
+            #pg-chat-root.pg-chat-frame { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; background: var(--pg-bg-body); }
+            #pg-chat-root.pg-chat-frame > .pg-chat-body,
+            #pg-chat-root.pg-chat-frame > .pg-chat-empty { flex: 1 1 auto; }
+            #pg-chat-root.pg-chat-frame .pg-chat-head-btn.pg-chat-back { display: inline-flex; }
             #pg-chat-root .pg-chat-head-btn.pg-chat-back { display: none; }
             @media (max-width: 575.98px) {
                 #pg-chat-root.pg-chat-page { grid-template-columns: minmax(0, 1fr); }
@@ -2014,12 +2136,10 @@ function pg_chat_render_page()
             #pg-chat-root .pg-chat-dot-away { background: #f59e0b; }
             #pg-chat-root .pg-chat-dot-offline { background: #a1a1a1; }
             #pg-chat-root .pg-chat-dot { border-color: var(--pg-bg-body); }
-            #pg-chat-root .pg-chat-bubble { max-width: 80%; white-space: pre-wrap; overflow-wrap: break-word; border-radius: 16px; padding: 7px 11px; font-size: 0.8125rem; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-            #pg-chat-root .pg-chat-bubble-me { background: linear-gradient(135deg, #1565c0, #6f42c1); color: #fff; border-bottom-right-radius: 5px; }
-            #pg-chat-root .pg-chat-tick { display: inline-block; margin-left: 7px; font-size: 0.6875rem; line-height: 1; color: rgba(255,255,255,.85); letter-spacing: -2px; white-space: nowrap; vertical-align: baseline; }
-            #pg-chat-root .pg-chat-tick-seen { color: #9ff3ff; }
-            #pg-chat-root .pg-chat-bubble-peer { background: var(--pg-bg-2); color: var(--pg-fg-body); border-bottom-left-radius: 5px; }
-            #pg-chat-root .pg-chat-bubble-system { background: transparent; color: var(--pg-fg-2); font-size: 0.75rem; text-align: center; max-width: 100%; box-shadow: none; }
+            /* The text of a line under the name, as in a Workspace channel (.ws-msg). */
+            #pg-chat-root .pg-chat-text { white-space: pre-wrap; overflow-wrap: break-word; font-size: 0.8125rem; }
+            #pg-chat-root .pg-chat-tick { display: inline-block; margin-left: 7px; font-size: 0.6875rem; line-height: 1; color: var(--pg-fg-2); letter-spacing: -2px; white-space: nowrap; vertical-align: baseline; }
+            #pg-chat-root .pg-chat-tick-seen { color: var(--pg-primary-fg-emphasis); }
             /* Composer: one framed box holding the text area with the tool
                row underneath it - attach, emoji and microphone on the left,
                the round send button on the right. The same shape the site
@@ -2061,11 +2181,10 @@ function pg_chat_render_page()
             #pg-chat-root .pg-chat-emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; height: 8.625rem; overflow-y: auto; overscroll-behavior: contain; }
             #pg-chat-root .pg-chat-emoji-grid button { border: 0; background: transparent; font-size: 1.1875rem; line-height: 1; padding: 4px 0; border-radius: 8px; }
             #pg-chat-root .pg-chat-emoji-grid button:hover { background: var(--pg-bg-2); }
-            #pg-chat-root .pg-chat-bubble audio { display: block; width: 210px; max-width: 100%; height: 34px; margin-top: 3px; }
+            #pg-chat-root .pg-chat-text audio { display: block; width: 210px; max-width: 100%; height: 34px; margin-top: 3px; }
             #pg-chat-root .pg-chat-file { display: inline-flex; align-items: center; gap: 7px; color: inherit; text-decoration: none; }
             #pg-chat-root .pg-chat-file:hover .pg-chat-file-name { text-decoration: underline; }
             #pg-chat-root .pg-chat-file-ext { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; height: 1.375rem; padding: 0 6px; border-radius: 6px; background: rgba(0,0,0,.14); font-size: 0.625rem; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
-            #pg-chat-root .pg-chat-bubble-me .pg-chat-file-ext { background: rgba(255,255,255,.22); }
             /* The raw file input is NOT inside the root of the page: it is created
                on demand, parked directly on the body, clicked and removed
                again. Off-screen rather than display:none, which some engines
@@ -2092,12 +2211,7 @@ function pg_chat_render_page()
                 #pg-chat-root .pg-chat-list { border-right-color: CanvasText; }
                 #pg-chat-root .pg-chat-row.pg-chat-row-current { forced-color-adjust: none; background: Highlight; color: HighlightText; }
             }
-        </style>
-        <script type="application/json" id="pg-chat-config">' . encode_json($config) . '</script>'
-        . pg_js_bundle_tags('assets/js/pg_voice_text.min.js') . '
-        <script src="' . h($js_url) . '" defer></script>';
-
-    return $output;
+        </style>';
 }
 
 // ═════════════════════════════════════════════════════════════════════════
