@@ -16821,6 +16821,7 @@ const StyleDesigner = (function () {
         '__back_url': '#',
         '__gallery_item_id': '1',
         '__gallery_item_name': _sdT('Summer'),
+        '__gallery_item_alt': _sdT('Summer'),
         '__gallery_item_url': '#',
         '__gallery_item_image_url': '',
         '__gallery_item_description': '',
@@ -47765,6 +47766,7 @@ const StyleDesigner = (function () {
         { label: _sdT('Album or Photo (loop_area)'), tokens: [
             ['__gallery_item_id',           _sdT('Album or photo ID')],
             ['__gallery_item_name',         _sdT('Album name or photo file name')],
+            ['__gallery_item_alt',          _sdT('Picture text: the album name, or the photo description or its readable file name')],
             ['__gallery_item_description',  _sdT('Photo description')],
             ['__gallery_item_photo_count',  _sdT('Number of photos in the album')],
             ['__gallery_item_count_label',  _sdT('Number of photos, in words ("3 Photos")')],
@@ -76614,7 +76616,7 @@ const StyleDesigner = (function () {
                     createNode('semantic', Object.assign({ tag: 'img', cssClass: 'object-fit-cover', customName: _sdT('Image'),
                         src: '', alt: _sdT('Album or photo'),
                         _attrs: [{ name: 'loading', value: 'lazy' }] },
-                        { _bindings: { src: '__gallery_item_image_url', alt: '__gallery_item_name', show_if: '__gallery_item_image_url' }, _bindParams: { show_if: { op: 'not_empty' } } })),
+                        { _bindings: { src: '__gallery_item_image_url', alt: '__gallery_item_alt', show_if: '__gallery_item_image_url' }, _bindParams: { show_if: { op: 'not_empty' } } })),
                     createNode('semantic', Object.assign({ tag: 'div', cssClass: 'd-flex align-items-center justify-content-center text-body-secondary small', text: _sdT('No photos yet'), customName: _sdT('Empty Album') },
                         pgWhen('__gallery_item_image_url', 'empty')))
                 ]);

@@ -318,7 +318,9 @@ function get_photo_gallery($properties) {
                 }
             }
             
-            // get all images from database, they will be used in several places below
+            // get all images from database, they will be used in several places below;
+            // a form or comment attachment is no photo (get_file.php serves it
+            // only to its record's readers, so it would draw broken)
             $query =
                 "SELECT
                     id,
@@ -329,6 +331,7 @@ function get_photo_gallery($properties) {
                 WHERE 
                     type IN (" . pg_gal_image_types_sql() . ")
                     AND (design = 0)
+                    AND (attachment = 0)
                 ORDER BY name";
             $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
             
@@ -431,16 +434,11 @@ function get_photo_gallery($properties) {
                             $output_album_thumbnail_image_tag = add_edit_button_for_images('photo_gallery', 0, $output_album_thumbnail_image_tag);
                         }
                         
-                        // output the number of photos, pluralized when there is more than one
-                        $photo_suffix = '';
-
-                        if ($album['number_of_photos'] > 1) {
-                            $photo_suffix = 's';
-                        }
-
-                        $output_number_of_photos = '(' . lang(array('string' => '{var:1} Photo{suffix:1}', 'vars' => array($album['number_of_photos']), 'suffix' => array($photo_suffix))) . ')';
+                        // output the number of photos, singular only for one
+                        $output_number_of_photos = '(' . pg_gal_count_label($album['number_of_photos']) . ')';
                         
-                        // output the cell
+                        // output the cell; the album's name links to it, so an album
+                        // with no photo of its own (only albums below it) opens too
                         $output_album_thumbnail_table_cells .= 
                             '<td class="album mobile_left" style="vertical-align: top' . $output_max_cell .'">
                                 <div class="thumbnail" style="position: relative;">
@@ -448,7 +446,7 @@ function get_photo_gallery($properties) {
                                     <div id="album_frame_1" class="album_frame"></div>
                                     <div id="album_frame_2" class="album_frame"></div>
                                 </div>
-                                <div class="name">' . h($album['name']) . '</div>
+                                <div class="name"><a href="' . OUTPUT_PATH . h(encode_url_path($page_name)) . '?folder_id=' . (int) $album['id'] . '">' . h($album['name']) . '</a></div>
                                 <div class="number_of_photos">' . h($output_number_of_photos) . '</div>
                             </td>';
                         
@@ -606,34 +604,25 @@ function get_photo_gallery($properties) {
                         var software_photo_gallery_photos = new Array(
                         // object id' . "\r\n";
                 
-                $counter = 0;
-                
-                // loop through each album and add it to the array
+                // the pictures the script frames or opens: an album drawn with a
+                // picture (an album without a photo has none, and naming it
+                // stopped the script), then every photo
+                $script_objects = array();
+
                 foreach ($albums as $album) {
-                    $output_javascript .= '["album_' . $album['id'] . '"]';
-                    
-                    // if this is not the last album, or if there are photos to output, then output a comma to separate the array
-                    if (($counter < (count($albums) - 1)) || (empty($photos) == FALSE)) {
-                        $output_javascript .= ',' . "\r\n";
+                    if (($album['name'] != '') && ($album['thumbnail_name'] != '')) {
+                        $script_objects[] = '["album_' . (int) $album['id'] . '"]';
                     }
-                    
-                    $counter++;
                 }
-                
-                $counter = 0;
-                
-                // loop through each photo and add it to the array
+
                 foreach ($photos as $photo) {
-                    $output_javascript .= '["photo_' . $photo['id'] . '"]';
-                    
-                    // if this is not the last photo, then output a comma to separate the array
-                    if ($counter < (count($photos) - 1)) {
-                        $output_javascript .= ',' . "\r\n";
+                    if ($photo['name'] != '') {
+                        $script_objects[] = '["photo_' . (int) $photo['id'] . '"]';
                     }
-                    
-                    $counter++;
                 }
-                
+
+                $output_javascript .= implode(',' . "\r\n", $script_objects);
+
                 // close the array
                 $output_javascript .= "\r\n" . ' );' . "\r\n";
                 
@@ -943,7 +932,8 @@ function get_photo_gallery($properties) {
             }
         }
         
-        // get all images from database, they will be used in several places below
+        // get all images from database, they will be used in several places below;
+        // a form or comment attachment is no photo (pg_gal_photo_sql())
         $query =
             "SELECT
                 id,
@@ -954,6 +944,7 @@ function get_photo_gallery($properties) {
             WHERE 
                 type IN (" . pg_gal_image_types_sql() . ")
                 AND (design = 0)
+                AND (attachment = 0)
             ORDER BY name";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
         

@@ -1330,6 +1330,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 "Copy to Clipboard":"' . lang('Copy to Clipboard') . '",
                 "Cancel":"' . lang('Cancel') . '",
                 "Close":"' . lang('Close') . '",
+                "Image {var:1} of {var:2}":"' . escape_javascript(lang('Image {var:1} of {var:2}')) . '",
                 "Notice":"' . lang('Notice') . '",
                 "Error":"' . lang('Error') . '",
                 "An error occurred":"' . lang('An error occurred') . '",

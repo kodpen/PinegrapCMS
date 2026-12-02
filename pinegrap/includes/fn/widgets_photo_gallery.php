@@ -63,6 +63,19 @@ function pg_gal_photo_sql($folder_id)
 }
 
 /**
+ * The number of photos in an album, in words: "1 Photo", and the plural for
+ * every other number, an empty album's 0 included.
+ *
+ * @param int $count
+ * @return string
+ */
+function pg_gal_count_label($count)
+{
+    $count = (int)$count;
+    return lang(array('string' => '{var:1} Photo{suffix:1}', 'vars' => array($count), 'suffix' => array($count === 1 ? '' : 's')));
+}
+
+/**
  * The alt text of a gallery thumbnail: the file's description, or when it
  * has none a readable text made from the file name (the stem, with dashes,
  * underscores and runs of spaces turned into single spaces).
@@ -254,13 +267,15 @@ function pg_gal_rows($albums, $photos, $page_url, $base = '/')
     $out = array();
     $row = function ($album, $id, $name, $url, $image, $description, $count) {
         return array(
+            // A picture's alt: an album's name, a photo's pg_gal_photo_alt().
+            '__gallery_item_alt'         => $album ? (string)$name : pg_gal_photo_alt($description, (string)$name),
             '__gallery_item_id'          => (string)$id,
             '__gallery_item_name'        => (string)$name,
             '__gallery_item_url'         => (string)$url,
             '__gallery_item_image_url'   => (string)$image,
             '__gallery_item_description' => (string)$description,
             '__gallery_item_photo_count' => $album ? (string)(int)$count : '',
-            '__gallery_item_count_label' => $album ? lang(array('string' => '{var:1} Photo{suffix:1}', 'vars' => array((int)$count), 'suffix' => array((int)$count > 1 ? 's' : ''))) : '',
+            '__gallery_item_count_label' => $album ? pg_gal_count_label($count) : '',
             '__gallery_item_is_album'    => $album ? '1' : '',
             '__gallery_item_is_photo'    => $album ? '' : '1',
         );
@@ -429,7 +444,8 @@ function _pg_gal_read($folder_id)
 //
 // loop_area: one row per album of the folder shown, then one per photo.
 // Row tokens (pg_gal_rows()): ^^__gallery_item_id^^,
-// ^^__gallery_item_name^^, ^^__gallery_item_url^^ (the album on this page,
+// ^^__gallery_item_name^^, ^^__gallery_item_alt^^ (an album's name, a
+// photo's description or readable file name), ^^__gallery_item_url^^ (the album on this page,
 // or the photo), ^^__gallery_item_image_url^^ (the photo, an album's first
 // photo, empty for an empty album), ^^__gallery_item_description^^,
 // ^^__gallery_item_photo_count^^, ^^__gallery_item_count_label^^,

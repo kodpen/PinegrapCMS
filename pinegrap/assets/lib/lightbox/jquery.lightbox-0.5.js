@@ -33,17 +33,17 @@
 			// Configuration related to navigation
 			fixedNavigation:		true,		// (boolean) Boolean that informs if the navigation (next and prev button) will be fixed or not in the interface.
 			// Configuration related to images
-			imageLoading:			software_path + software_directory + '/lightbox/images/lightbox-ico-loading.gif',		// (string) Path and the name of the loading icon
-			imageBtnPrev:			software_path + software_directory + '/lightbox/images/lightbox-btn-prev.png',			// (string) Path and the name of the prev button image
-			imageBtnNext:			software_path + software_directory + '/lightbox/images/lightbox-btn-next.png',			// (string) Path and the name of the next button image
-			imageBtnClose:			software_path + software_directory + '/lightbox/images/lightbox-btn-close.gif',		// (string) Path and the name of the close btn
-			imageBlank:				software_path + software_directory + '/lightbox/images/lightbox-blank.gif',			// (string) Path and the name of a blank image (one pixel)
+			imageLoading:			software_path + software_directory + '/assets/lib/lightbox/images/lightbox-ico-loading.gif',		// (string) Path and the name of the loading icon
+			imageBtnPrev:			software_path + software_directory + '/assets/lib/lightbox/images/lightbox-btn-prev.png',			// (string) Path and the name of the prev button image
+			imageBtnNext:			software_path + software_directory + '/assets/lib/lightbox/images/lightbox-btn-next.png',			// (string) Path and the name of the next button image
+			imageBtnClose:			software_path + software_directory + '/assets/lib/lightbox/images/lightbox-btn-close.gif',		// (string) Path and the name of the close btn
+			imageBlank:				software_path + software_directory + '/assets/lib/lightbox/images/lightbox-blank.gif',			// (string) Path and the name of a blank image (one pixel)
 			// Configuration related to container image box
 			containerBorderSize:	10,			// (integer) If you adjust the padding in the CSS for the container, #lightbox-container-image-box, you will need to update this value
 			containerResizeSpeed:	400,		// (integer) Specify the resize duration of container image. These number are miliseconds. 400 is default.
 			// Configuration related to texts in caption. For example: Image 2 of 8. You can alter either "Image" and "of" texts.
-			txtImage:				'Image',	// (string) Specify text "Image"
-			txtOf:					'of',		// (string) Specify text "of"
+			// The site's language: "Image 2 of 8" ({var:1} the photo shown, {var:2} the number of photos), from the page's translate map.
+			txtCount:				(typeof lang === 'function') ? lang('Image {var:1} of {var:2}') : 'Image {var:1} of {var:2}',
 			// Configuration related to keyboard navigation
 			keyToClose:				'c',		// (string) (c = close) Letter to close the jQuery lightBox interface. Beyond this letter, the letter X and the SCAPE key is used to.
 			keyToPrev:				'p',		// (string) (p = previous) Letter to show the previous image
@@ -263,18 +263,19 @@
             
             var caption = software_$.trim(settings.imageArray[settings.activeImage][1]);
             
-            // if the caption is blank, then set it to &nbsp; in order to resolve a Firefox Mac problem where the close button does not work if the caption is empty
+            // if the caption is blank, then set it to a no-break space in order to resolve a Firefox Mac problem where the close button does not work if the caption is empty
             if (caption == '') {
-                caption = '&nbsp;';
+                caption = '\u00a0';
             }
             
-			software_$('#lightbox-image-details-caption').html(caption).show();
+            // the caption is the link's title (the photo's description): text, never markup
+			software_$('#lightbox-image-details-caption').text(caption).show();
             
             // end: customization
                 
 			// If we have a image set, display 'Image X of X'
 			if ( settings.imageArray.length > 1 ) {
-				software_$('#lightbox-image-details-currentNumber').html(settings.txtImage + ' ' + ( settings.activeImage + 1 ) + ' ' + settings.txtOf + ' ' + settings.imageArray.length).show();
+				software_$('#lightbox-image-details-currentNumber').text(settings.txtCount.replace('{var:1}', settings.activeImage + 1).replace('{var:2}', settings.imageArray.length)).show();
 			}		
 		}
 		/**
