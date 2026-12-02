@@ -635,7 +635,8 @@ function pg_cart_quote_view($token)
  * add_order_item(), then prices the cart and applies the offers as any
  * addition does. The quote remembers the cart (order_id) so its completion
  * marks the quote ordered, and announces cart_quote.applied; a second POST
- * into the same cart adds and announces nothing.
+ * into the same cart adds and announces nothing. A cart that took none of
+ * the lines is refused and not remembered.
  *
  * @param string $token
  * @return array ok, error, added (lines added), again (the cart already had them)
@@ -678,6 +679,16 @@ function pg_cart_quote_apply($token)
         if (add_order_item($line['product_id'], $line['quantity'], 0, 'myself', '')) {
             $added++;
         }
+    }
+
+    // A cart that took no line is not remembered: the next press would read
+    // it as the same cart again and add nothing.
+    if ($added === 0) {
+        $fail['error'] = pg_gift_card_quantity_refusal_take()
+            ? pg_gift_card_line_quantity_error()
+            : lang('None of the products of this cart quote can be ordered now.');
+
+        return $fail;
     }
 
     update_order_item_prices();

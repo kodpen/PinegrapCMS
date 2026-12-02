@@ -258,3 +258,16 @@ function test_api_cart_quotes_events_are_announced_where_the_change_is_written()
 
 	pg_assert_false(strpos(api_cart_quotes_test_code('pg_cart_quote_new_link'), 'pg_cart_quote_announce(') !== false, 'a new link is not announced');
 }
+
+// A cart that took none of the lines (add_order_item() refused each) is not
+// remembered: the next press of the button would read it as the same cart
+// again and add nothing, so the link stayed dead for that visitor.
+function test_cart_quote_apply_remembers_only_a_cart_that_took_a_line()
+{
+	$apply = api_cart_quotes_test_code('pg_cart_quote_apply');
+	$stop = strpos($apply, 'if ($added === 0) {');
+
+	pg_assert_true($stop !== false, 'a cart that took nothing stops');
+	pg_assert_true($stop < strpos($apply, 'UPDATE cart_quotes SET order_id'), 'before the quote remembers the cart');
+	pg_assert_true($stop < strpos($apply, 'log_activity('), 'and before the Site Log line');
+}
