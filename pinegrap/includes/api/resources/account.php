@@ -536,6 +536,12 @@ function api_auth_me($params) {
 
 	}
 
+	// Whether the caller may send Workspace e-mail, and for an application
+	// key from which mailboxes by itself (app-mail-send): only with the
+	// scope that sends.
+	$me['mail_send'] = (function_exists('ws_api_mail_send_reach') && api_has_scope(api_current_scopes(), 'workspace:mail_send'))
+		? ws_api_mail_send_reach() : null;
+
 	api_ok($me);
 
 }
@@ -561,6 +567,7 @@ function api_auth_me_schema() {
 		'features'    => 'object',
 		'unread_notifications' => 'integer?',
 		'quiet_hours' => 'object?',
+		'mail_send'   => 'object?',
 		'server_time' => 'datetime'
 	);
 

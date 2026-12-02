@@ -77,12 +77,13 @@ function pg_notification_flow_kinds()
 // conversation set aside with Remind me later came back (mail_remind), no
 // answer came in time to a mail one wrote (mail_no_answer), a mail waiting
 // for its time was held because its writer may no longer answer there
-// (mail_held). Mail
+// (mail_held), an application key one owns reached its daily limit of
+// e-mails sent by itself (mail_app_limit). Mail
 // is read with the Workspace off (ws_mail_on()), so the bell shows them
 // then too. Pure.
 function pg_notification_mail_kinds()
 {
-	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held');
+	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit');
 }
 
 // The kinds of Workspace inbox line the bell shows with the Workspace off:

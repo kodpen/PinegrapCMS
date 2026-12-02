@@ -215,3 +215,44 @@ function pg_app_mail_send_drop_box_queries($box_id)
         "UPDATE api_apps SET mail_send_daily = 0 WHERE mail_send_boxes = '' AND mail_send_daily <> 0",
     );
 }
+
+/**
+ * What GET /auth/me tells a caller about sending e-mail, so it does not
+ * learn it from a refusal. A device session or an OAuth connection sends as
+ * the person: allowed, and the person's own mailbox rights decide (box_ids
+ * null). An application key sends only from its listed mailboxes that are
+ * still e-mail mailboxes, while the day's mails are under its limit.
+ *
+ * @param bool  $person     a device session or an OAuth connection
+ * @param array $app        the application's row: mail_send_boxes, mail_send_daily
+ * @param int[] $box_ids    the e-mail mailboxes there are
+ * @param int   $sent_today the application's out items of the site's calendar day
+ * @return array as, allowed, box_ids, daily_limit, sent_today
+ */
+function pg_app_mail_send_reach($person, $app, $box_ids, $sent_today)
+{
+    if ($person) {
+        return array('as' => 'person', 'allowed' => true, 'box_ids' => null, 'daily_limit' => null, 'sent_today' => null);
+    }
+
+    $app = is_array($app) ? $app : array();
+    $boxes = array_values(array_intersect(pg_app_mail_send_boxes($app['mail_send_boxes'] ?? ''), array_map('intval', (array) $box_ids)));
+    $daily = max(0, (int) ($app['mail_send_daily'] ?? 0));
+    $sent = max(0, (int) $sent_today);
+
+    return array('as' => 'application', 'allowed' => ($boxes !== array()) && ($sent < $daily), 'box_ids' => $boxes, 'daily_limit' => $daily, 'sent_today' => $sent);
+}
+
+/**
+ * Whether the day's mails have reached an application's daily limit, so the
+ * person it acts for is told: only for an application allowed to send (a
+ * limit above 0). Pure.
+ *
+ * @param int $daily      api_apps.mail_send_daily
+ * @param int $sent_today the application's out items of the site's calendar day
+ * @return bool
+ */
+function pg_app_mail_send_limit_reached($daily, $sent_today)
+{
+    return ((int) $daily > 0) && ((int) $sent_today >= (int) $daily);
+}

@@ -68,16 +68,9 @@ function ws_mail_drafts_view($viewer)
 
     // The applications drafts were kept through (draft_app_id, 11.0.205),
     // named from their rows now, so a renamed one reads as it is called.
-    $app_ids = array_values(array_unique(array_filter(array_map(function ($row) {
+    $apps = ws_mail_app_names(array_map(function ($row) {
         return (int) ($row['draft_app_id'] ?? 0);
-    }, $rows))));
-    $apps = array();
-
-    if ($app_ids) {
-        foreach ((array) db_items("SELECT id, name FROM api_apps WHERE id IN (" . implode(',', $app_ids) . ")") as $app) {
-            $apps[(int) $app['id']] = (string) $app['name'];
-        }
-    }
+    }, $rows));
 
     foreach ($rows as $index => $row) {
         $rows[$index]['app_name'] = ws_mail_draft_app_label((int) ($row['draft_app_id'] ?? 0), $apps);
@@ -90,6 +83,28 @@ function ws_mail_drafts_view($viewer)
     }
 
     return $rows;
+}
+
+/**
+ * The names of the applications a page's mails or drafts name
+ * (draft_app_id, sent_app_id), read when the page is drawn, so a renamed
+ * one reads as it is called now.
+ *
+ * @param int[] $app_ids
+ * @return array api_apps id => name
+ */
+function ws_mail_app_names($app_ids)
+{
+    $app_ids = array_values(array_unique(array_filter(array_map('intval', (array) $app_ids))));
+    $apps = array();
+
+    if ($app_ids) {
+        foreach ((array) db_items("SELECT id, name FROM api_apps WHERE id IN (" . implode(',', $app_ids) . ")") as $app) {
+            $apps[(int) $app['id']] = (string) $app['name'];
+        }
+    }
+
+    return $apps;
 }
 
 /**
@@ -117,7 +132,7 @@ function ws_mail_draft_app_label($app_id, $apps)
  * with an ellipsis inside the row's width when the name is long, the whole
  * sentence in its title. Pure.
  *
- * @param string $text "Kept by <application>", translated
+ * @param string $text "Kept by <application>" or "Sent by <application>", translated
  * @return string HTML
  */
 function ws_mail_draft_app_pill($text)

@@ -166,3 +166,53 @@ function test_app_mail_send_drop_box_queries()
 	pg_assert_contains("mail_send_daily = 0 WHERE mail_send_boxes = ''", $sql[1], 'no box left: not allowed');
 	pg_assert_same(array(), pg_app_mail_send_drop_box_queries('0 OR 1=1'), 'an id is a number');
 }
+
+// GET /auth/me: a person sends by their own rights; a key from its listed
+// e-mail mailboxes while under its limit.
+function test_app_mail_send_reach()
+{
+	pg_assert_same(array('as' => 'person', 'allowed' => true, 'box_ids' => null, 'daily_limit' => null, 'sent_today' => null),
+		pg_app_mail_send_reach(true, array('mail_send_boxes' => '', 'mail_send_daily' => 0), array(1), 0), 'a device or connection');
+
+	$app = array('mail_send_boxes' => '3,7,9', 'mail_send_daily' => 50);
+	pg_assert_same(array('as' => 'application', 'allowed' => true, 'box_ids' => array(3, 9), 'daily_limit' => 50, 'sent_today' => 4),
+		pg_app_mail_send_reach(false, $app, array(9, 3, 4), 4), 'listed e-mail boxes still there, in the stored order');
+	pg_assert_false(pg_app_mail_send_reach(false, $app, array(3), 50)['allowed'], 'the limit reached');
+	pg_assert_false(pg_app_mail_send_reach(false, $app, array(4), 0)['allowed'], 'no listed box left');
+	pg_assert_same(array(), pg_app_mail_send_reach(false, array(), array(3), 0)['box_ids'], 'not allowed');
+	pg_assert_false(pg_app_mail_send_reach(false, null, array(3), 0)['allowed'], 'no row read');
+}
+
+function test_app_mail_send_limit_reached()
+{
+	pg_assert_true(pg_app_mail_send_limit_reached(50, 50));
+	pg_assert_true(pg_app_mail_send_limit_reached(50, 51));
+	pg_assert_false(pg_app_mail_send_limit_reached(50, 49));
+	pg_assert_false(pg_app_mail_send_limit_reached(0, 3), 'not allowed: nobody is told');
+}
+
+// One bell line a day: told at the refusal and by the mail that reaches the
+// limit, found again by its sentence; the line, its place and its words.
+function test_app_mail_send_limit_bell()
+{
+	pg_assert_contains('ws_api_mail_app_limit_tell(', app_mail_send_test_source('ws_api_mail_send_gate'), 'the refusal tells');
+	pg_assert_contains('pg_app_mail_send_limit_reached(', app_mail_send_test_source('ws_api_mail_mark_sent_app'), 'the mail that reaches it tells');
+
+	$tell = app_mail_send_test_source('ws_api_mail_app_limit_tell');
+	pg_assert_contains("i.kind = 'mail_app_limit' AND i.created_at >= '\" . (int) strtotime('today')", $tell, 'once a day');
+	pg_assert_contains("ws_notify(\$owner_id, 'mail_app_limit'", $tell, 'to the person the key acts for');
+	pg_assert_contains("'separate' => true", $tell, 'a line of its own');
+
+	pg_assert_true(in_array('mail_app_limit', pg_notification_mail_kinds(), true), 'the bell shows it with the Workspace off');
+	pg_assert_contains("case 'mail_app_limit':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php'), 'described');
+	pg_assert_contains('mail_app_limit (an application key', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api.php'), 'named for applications');
+}
+
+// GET /auth/me carries mail_send with the scope that sends.
+function test_app_mail_send_auth_me()
+{
+	$account = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/account.php');
+	pg_assert_contains("api_has_scope(api_current_scopes(), 'workspace:mail_send')", $account, 'only with the scope');
+	pg_assert_contains("'mail_send'   => 'object?'", $account, 'in the schema');
+	pg_assert_contains('pg_app_mail_send_reach(', app_mail_send_test_source('ws_api_mail_send_reach'));
+}

@@ -118,6 +118,7 @@ function ws_notice_tool_kinds($scheduled_on_flows = true)
         'canvas_edited'      => '',
         'guest_message'      => '',
         'invited'            => '',
+        'mail_app_limit'     => '',
         'mail_assigned'      => '',
         'mail_customer'      => '',
         'mail_held'          => '',

@@ -140,3 +140,22 @@ function test_workspace_mail_drafts_screen_app_pill()
 	pg_assert_same(1, substr_count($html, 'data-ws-mail-draft-app'), 'only the draft an application kept');
 	pg_assert_contains('api_apps', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php'), 'the name read from the application\'s row');
 }
+
+// The reading pane names the application key that sent a mail by itself.
+function test_workspace_mail_pane_sent_app_pill()
+{
+	$item = array('id' => 7, 'direction' => 'out', 'conversation_id' => 3, 'user_id' => 2, 'from_email' => 'shop@shop.test', 'from_name' => 'Shop',
+		'to_list' => 'a@example.com', 'cc_list' => '', 'subject' => 'Hello', 'body_text' => 'Hi', 'auth' => '', 'refused_files' => '',
+		'sent_at' => 1800000000, 'created_at' => 1800000000, 'send_state' => 'sent', 'send_error' => '', 'files' => array(), 'bounces' => array(),
+		'sent_app' => 'Helper');
+	$html = ws_mail_pane_item_html($item);
+	pg_assert_contains('pg-tone-violet', $html, 'the violet pill');
+	pg_assert_contains(h(lang(array('string' => 'Sent by {var:1}', 'vars' => 'Helper'))), $html);
+
+	$item['sent_app'] = '';
+	pg_assert_false(strpos(ws_mail_pane_item_html($item), 'pg-tone-violet') !== false, 'none for a mail a person sent');
+
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
+	pg_assert_contains("pg_schema_has('ws_mail_items', 'sent_app_id') ? ', sent_app_id' : ''", $pane, 'read once the column is there');
+	pg_assert_contains("ws_mail_draft_app_label((int) (\$item['sent_app_id'] ?? 0), \$apps)", $pane, 'named as called now');
+}

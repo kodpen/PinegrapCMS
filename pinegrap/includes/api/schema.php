@@ -6882,7 +6882,7 @@ function api_schema() {
 			'handler' => 'api_auth_me',
 			'returns' => 'Me',
 			'summary' => 'Who is calling, and what it may do',
-			'description' => 'The person behind the call - for a device the one who signed in, for an application key its owner - with the permissions in force for this call, the modules switched on, and the unread notification count when the account permission is held. An app reads this after signing in to decide which screens to show.',
+			'description' => 'The person behind the call - for a device the one who signed in, for an application key its owner - with the permissions in force for this call, the modules switched on, and the unread notification count when the account permission is held. An app reads this after signing in to decide which screens to show. mail_send (with workspace:mail_send, else null): as person or application, allowed, and for an application key box_ids it may send e-mail from by itself, daily_limit and sent_today; a key not allowed keeps drafts.',
 			'params'  => array()
 		),
 

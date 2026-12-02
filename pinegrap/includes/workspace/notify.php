@@ -58,6 +58,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                           back: mail_remind.php)
  *                         | mail_no_answer (no answer came in time to a mail one wrote with
  *                           Remind me if no answer comes: mail_remind.php)
+ *                         | mail_app_limit (an application key one owns reached its daily
+ *                           limit of e-mails sent by itself: api_mail.php)
  *                         | canvas_edited (an agent edited one's canvas: canvas_edit.php)
  *                         | question_asked (an application asks one with a checklist
  *                           or a poll: interact.php)
@@ -769,6 +771,19 @@ function ws_inbox_describe($viewer, $row)
                 return ws_mail_held_describe($row, $base);
             }
             break;
+
+        // An application key the person owns reached its daily limit of
+        // e-mails sent by itself (api_mail.php, ws_api_mail_app_limit_tell()):
+        // the sentence naming it sits beside the line.
+        case 'mail_app_limit':
+            $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
+
+            return array(
+                'title' => lang('An application reached its daily e-mail limit'),
+                'body'  => $notice ? (string) $notice['text'] : '',
+                'url'   => $base . 'api_settings.php',
+                'icon'  => 'bi-envelope-exclamation',
+            );
 
         // An MCP agent answered what the person asked it (mcp_agent.php).
         case 'agent_answer':

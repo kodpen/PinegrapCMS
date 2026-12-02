@@ -45,7 +45,9 @@ function ws_mail_pane_columns($html)
                 . " (LOCATE(' data-pg-src=\"http', body_html) > 0 OR LOCATE(' data-pg-background=\"http', body_html) > 0) AS outside_pictures"
             : '0 AS has_html, 0 AS outside_pictures')
         // An invitation's event for its card (personal_plan_mail.php), once the column is there.
-        . ((function_exists('ws_mail_invitation_ready') && ws_mail_invitation_ready()) ? ', invitation' : '');
+        . ((function_exists('ws_mail_invitation_ready') && ws_mail_invitation_ready()) ? ', invitation' : '')
+        // The application key that sent it by itself (app_mail_send.php), once the column is there.
+        . (pg_schema_has('ws_mail_items', 'sent_app_id') ? ', sent_app_id' : '');
 }
 
 /**
@@ -198,6 +200,15 @@ function ws_mail_pane($viewer, $conversation_id)
             AND direction = 'in' AND user_id > 0 AND in_reply_to IN (" . $quoted . ") ORDER BY id LIMIT 50") as $bounce) {
             $items[$sent[(string) $bounce['in_reply_to']]]['bounces'][] = $bounce;
         }
+    }
+
+    // "Sent by <application>" on a mail an application key sent by itself.
+    $apps = ws_mail_app_names(array_map(function ($item) {
+        return (int) ($item['sent_app_id'] ?? 0);
+    }, $items));
+
+    foreach ($items as $index => $item) {
+        $items[$index]['sent_app'] = ((string) $item['direction'] === 'out') ? ws_mail_draft_app_label((int) ($item['sent_app_id'] ?? 0), $apps) : '';
     }
 
     $box = db_item("SELECT name, settings FROM ws_mail_boxes WHERE id = '" . (int) $conversation['box_id'] . "'");
@@ -403,6 +414,11 @@ function ws_mail_pane_item_html($item, $base = '')
         if (trim($list) !== '') {
             $html .= '<div class="small fg-secondary">' . h($lines[$key]) . ': ' . h($list) . '</div>';
         }
+    }
+
+    // A mail an application key sent by itself names the application.
+    if ((string) ($item['sent_app'] ?? '') !== '') {
+        $html .= '<div class="mt-1">' . ws_mail_draft_app_pill(lang(array('string' => 'Sent by {var:1}', 'vars' => (string) $item['sent_app']))) . '</div>';
     }
 
     // A mail that left needs no word here; one that waits or failed gets

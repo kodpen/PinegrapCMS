@@ -14,3 +14,6 @@ description: The Drafts view names the application an e-mail draft was kept thro
 
 ## Tests?
 - `tests/workspace_mail_drafts_screen_test.php` (`test_workspace_mail_drafts_screen_app_pill`).
+
+## Where else is the pill drawn?
+- "Sent by <application>" on a mail an application key sent by itself, on Sends and in the reading pane: `app-mail-send-seen.md`.
