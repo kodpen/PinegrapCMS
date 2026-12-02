@@ -12,7 +12,7 @@ description: Quick setup dialog (workspace_flow_quick.js, QS2 #9244, QS3 #9278):
 
 ## What does the first stage do?
 - Rail: the catalogue's areas in order, a line where `part` changes, a count for the site's own areas; it opens on the first `site` area, or a given start's own area (never Often used).
-- Cards: the area's starts as native radios in a `radiogroup`, the sentence (`label`) and the short name under it; the tile shows the area's icon. Search: every word in the sentence, name or area name, Turkish letters folded as `foldText()`, each start once; the rail goes quiet meanwhile.
+- Cards: the area's starts as native radios in a `radiogroup`, the sentence (`label`) and the short name under it, none when it repeats the sentence (`workspace-flows-words.md`); the tile shows the area's icon. Search: every word in the sentence, name or area name, Turkish letters folded as `foldText()`, each start once; the rail goes quiet meanwhile.
 - "Only when": shown when the start has values; a row is a value, a comparison of its type (as the canvas's `VALUE_OPS`), and what it is compared with (none for empty / not empty), up to `limits.only_when`. Another start clears the rows.
 
 ## What does the second stage do? (QS3 #9278)
