@@ -2477,7 +2477,13 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
     $suffix = pg_shipment_label_pickup_suffix($request);
     $tomorrow = date('Y-m-d', strtotime('+1 day'));
 
-    return '<dialog id="' . h($id) . '" class="dialog" aria-labelledby="' . h($id) . '_title">
+    // Enter in a field sends this dialog's request: the drawn date and time
+    // boxes carry no form attribute, so Enter there submitted the form around
+    // the dialog (on the order screen, the order form, which saved the order).
+    // A change goes first, so a typed date or time reaches its posted field.
+    $enter = "if (event.key === 'Enter' && event.target.tagName === 'INPUT') { event.preventDefault(); event.target.dispatchEvent(new Event('change', { bubbles: true })); this.querySelector('button[name=label_request]').click(); }";
+
+    return '<dialog id="' . h($id) . '" class="dialog" aria-labelledby="' . h($id) . '_title" onkeydown="' . h($enter) . '">
             <div class="dialog-header">
                 <h5 class="dialog-title" id="' . h($id) . '_title">' . lang('Request Pickup') . '</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>

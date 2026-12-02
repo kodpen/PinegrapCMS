@@ -178,3 +178,15 @@ function test_shipment_label_pickup_dialog_fields_per_address()
 	pg_assert_same(true, pg_shipment_label_pickup_input($post, 'pickup-21')['again'], 'the box of its own dialog');
 	pg_assert_same('', pg_shipment_label_pickup_input(array('pickup_date_20' => array('x')), 'pickup-20')['date'], 'not text');
 }
+
+// Enter in a field of the dialog sends the dialog's own request: the order
+// screen's dialog sits inside the order form, so Enter saved the order.
+function test_shipment_label_pickup_dialog_enter_sends_its_request()
+{
+	$html = html_entity_decode(pg_shipment_label_pickup_dialog('shipment_pickup_20', 'shipment-label-form', 'pickup-20'), ENT_QUOTES, 'UTF-8');
+
+	pg_assert_contains('onkeydown="', $html);
+	pg_assert_contains("event.key === 'Enter'", $html);
+	pg_assert_contains('event.preventDefault()', $html);
+	pg_assert_contains('button[name=label_request]', $html);
+}
