@@ -320,8 +320,8 @@ function test_contact_form_keeps_a_group()
 	pg_assert_true(pg_contact_form_keeps_a_group(array('role' => 3), $groups, array('contact_group_9' => '1'), $may_edit), 'a group they may edit');
 
 	$root = dirname(__DIR__) . '/pinegrap/';
-	pg_assert_contains('pg_contact_form_problem($user, $contact_groups, $_POST)', file_get_contents($root . 'add_contact.php'), 'create checks');
-	pg_assert_contains('pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST)', file_get_contents($root . 'edit_contact.php'), 'edit checks');
+	pg_assert_contains('pg_contact_form_problem($user, $contact_groups, $_POST, 0)', file_get_contents($root . 'add_contact.php'), 'create checks');
+	pg_assert_contains('pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id)', file_get_contents($root . 'edit_contact.php'), 'edit checks');
 }
 
 function test_contact_form_markup_fixes()
@@ -348,4 +348,27 @@ function test_contact_form_mark_invalid()
 	pg_assert_same($html, pg_contact_form_mark_invalid($html, 'contact_groups'), 'no such box');
 	pg_assert_same(str_replace('id="first_name" class="form-control"', 'id="first_name" class="form-control is-invalid"', $html), pg_contact_form_mark_invalid($html, 'first_name'), 'only the first name');
 	pg_assert_contains('id="email_address" class="form-control is-invalid"', pg_contact_form_mark_invalid('<input type="text" name="email_address" id="email_address" class="form-control" />', 'email_address'), 'the address box');
+}
+
+// An affiliate code another contact uses is refused on the form, so the
+// screen comes back with what was typed instead of an error page.
+function test_contact_form_affiliate_code_taken_is_a_refusal()
+{
+	$seen = array();
+	$taken = function ($code, $contact_id) use (&$seen) {
+		$seen[] = array($code, $contact_id);
+		return $code === 'TAKEN';
+	};
+
+	pg_assert_same(array(), pg_contact_form_affiliate_code_refusal(array('affiliate_code' => 'FREE'), 5, true, $taken), 'a free code');
+	pg_assert_same(array(), pg_contact_form_affiliate_code_refusal(array('affiliate_code' => '   '), 5, true, $taken), 'a blank code is generated later');
+	pg_assert_same(array(), pg_contact_form_affiliate_code_refusal(array('affiliate_code' => 'TAKEN'), 5, false, $taken), 'not read while the program is off');
+
+	$refusal = pg_contact_form_affiliate_code_refusal(array('affiliate_code' => ' TAKEN '), 5, true, $taken);
+	pg_assert_same('affiliate_code', $refusal['field'] ?? '', 'marked on the code box');
+	pg_assert_same(lang('That affiliate code is already in use. Please use a different code') . '.', $refusal['message'] ?? '', 'the message');
+	pg_assert_same(array('TAKEN', 5), end($seen), 'the trimmed code, the contact itself left out');
+
+	$form = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/forms/contact_form.php');
+	pg_assert_contains('pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)', $form, 'the save check asks it');
 }

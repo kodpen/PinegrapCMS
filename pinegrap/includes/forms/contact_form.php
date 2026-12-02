@@ -910,17 +910,41 @@ function pg_contact_form_kind_column()
 }
 
 /**
+ * The refusal of an affiliate code another contact already uses, marked on
+ * the code box, array() when the code is free, blank (one is generated on
+ * approval) or the affiliate program is off. Pure but for $taken.
+ *
+ * @param array    $post
+ * @param int      $contact_id   the contact itself, 0 for a new one
+ * @param bool     $affiliate_on whether the affiliate program is on
+ * @param callable $taken        pg_contact_form_affiliate_code_taken() (tests stub it)
+ * @return array  array('field', 'message') or array()
+ */
+function pg_contact_form_affiliate_code_refusal($post, $contact_id, $affiliate_on, $taken = 'pg_contact_form_affiliate_code_taken')
+{
+    $affiliate_code = trim(pg_contact_form_posted($post, 'affiliate_code'));
+
+    if (!$affiliate_on || ($affiliate_code === '') || !call_user_func($taken, $affiliate_code, (int) $contact_id)) {
+        return array();
+    }
+
+    return array('field' => 'affiliate_code', 'message' => lang('That affiliate code is already in use. Please use a different code') . '.');
+}
+
+/**
  * Why the posted contact cannot be saved and the box it is marked on,
  * array() when it can: an e-mail address that is not one, a refusal of
- * pg_contact_form_refusal_at(), or a user with the user role leaving it in
- * no group they may edit (pg_contact_form_keeps_a_group()).
+ * pg_contact_form_refusal_at(), an affiliate code another contact uses, or
+ * a user with the user role leaving it in no group they may edit
+ * (pg_contact_form_keeps_a_group()).
  *
  * @param array $user           the viewer (validate_user())
  * @param array $contact_groups pg_contact_form_all_groups()'s answer
  * @param array $post           with the e-mail address trimmed (pg_contact_form_email())
+ * @param int   $contact_id     the contact saved, 0 for a new one
  * @return array  array('field', 'message') or array()
  */
-function pg_contact_form_problem($user, $contact_groups, $post)
+function pg_contact_form_problem($user, $contact_groups, $post, $contact_id = 0)
 {
     $email_address = pg_contact_form_posted($post, 'email_address');
 
@@ -929,6 +953,14 @@ function pg_contact_form_problem($user, $contact_groups, $post)
     }
 
     $refusal = pg_contact_form_refusal_at($post);
+
+    if ($refusal) {
+        return $refusal;
+    }
+
+    // Refused here, the form comes back with what was typed; the code's own
+    // check at the save (pg_contact_form_affiliate_code()) drew an error page.
+    $refusal = pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true);
 
     if ($refusal) {
         return $refusal;

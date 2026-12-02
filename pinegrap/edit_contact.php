@@ -438,7 +438,7 @@ if (!$_POST) {
         $_POST['email_address'] = pg_contact_form_email($_POST['email_address'] ?? '');
 
         // A refusal goes back to the form with what was typed.
-        $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST);
+        $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id);
 
         if ($problem) {
             $send_to_query = pg_contact_form_send_to_query();
