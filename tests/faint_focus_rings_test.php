@@ -61,3 +61,13 @@ function test_faint_focus_rings_tour_and_file_manager()
 	pg_assert_same(1, preg_match('/#explorer_list_table th \.col-grip:focus-visible\s*\{\s*outline:\s*2px solid var\(--pg-primary-ink\);/', $folders), 'list heading ring');
 }
 
+
+// The rich text editor's writing area is an iframe: the global ring never
+// reaches it, so the frame draws the ink ring while CKEditor marks it
+// focused.
+function test_faint_focus_rings_rich_text_editor_frame()
+{
+	$source = faint_focus_rings_source('assets/css/backend.src.css');
+
+	pg_assert_same(1, preg_match('/\.cke_chrome\.cke_focus\s*\{\s*outline:\s*var\(--pg-focus-ring-width\) solid var\(--pg-primary-ink\);\s*outline-offset:\s*var\(--pg-focus-ring-offset\);\s*\}/', $source), 'ink ring round the focused editor');
+}

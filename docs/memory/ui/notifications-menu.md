@@ -13,7 +13,7 @@ description: The bell's drawer #notifications at the right edge: opened by the b
 
 ## How is it opened and closed?
 - The bell carries `data-bs-toggle="drawer" data-bs-target="#notifications"`; it has no click handler of its own.
-- Ctrl+Q (window `keydown`, `case 'q'`) calls `pgUI.drawer.toggle('#notifications')` in a `setTimeout` (Firefox opened its find bar otherwise). `pgBellOpen()` shows it, or only applies the filter when it is open.
+- Ctrl+Q (window `keydown`, `case 'q'`, AltGr left alone: `ctrl-shortcut-altgr.md`) calls `pgUI.drawer.toggle('#notifications')` in a `setTimeout` (Firefox opened its find bar otherwise). `pgBellOpen()` shows it, or only applies the filter when it is open.
 - Escape and a click outside close it (Bootstrap's defaults, no `data-bs-backdrop`/`data-bs-keyboard`). Escape goes to an open menu first (`pg_bell_menu_key()` on `window`'s capture phase, `bell-row.md`), then to an open search (`pg_bell_search_key()`, registered after it, skips an event already `defaultPrevented`), then to the drawer. Closing gives the focus back to the bell.
 
 ## Where are its events heard?

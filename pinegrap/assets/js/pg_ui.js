@@ -573,6 +573,43 @@
     document.addEventListener('shown.bs.dialog', watchScrolls);
     document.addEventListener('hidden.bs.dialog', unwatchScrolls);
 
+    // Bootstrap 6's Menu moves the arrow keys, Home and End only between
+    // items that are the menu's own children (<div class="menu"><button
+    // class="menu-item">). The panel's menus are lists with each item in an
+    // <li>, so the keys found nothing in the account menu, the toolbars'
+    // menus or the file manager's, and Home or End on an open menu's toggle
+    // threw: the toggle sits in no .menu, so the menu searched was null.
+    // Where Bootstrap finds no item, an item in an <li> of the menu counts;
+    // a nested menu's items stay out.
+    var MENU_LIST_ITEMS = ':scope > li > .menu-item:not(.disabled):not(:disabled)';
+
+    function shownMenuItem(el) {
+        return el.getClientRects().length > 0 && window.getComputedStyle(el).visibility === 'visible';
+    }
+
+    function menuListItems(base) {
+        var lookup = function (menu) {
+            var target = menu || this._menu, items;
+            if (!target) {
+                return [];
+            }
+            items = base.call(this, target);
+            if (items.length) {
+                return items;
+            }
+            return Array.prototype.filter.call(target.querySelectorAll(MENU_LIST_ITEMS), shownMenuItem);
+        };
+        lookup.pgListItems = true;
+        return lookup;
+    }
+
+    ready(function (b) {
+        var proto = b && b.Menu && b.Menu.prototype;
+        if (proto && typeof proto._getItemsInMenu === 'function' && !proto._getItemsInMenu.pgListItems) {
+            proto._getItemsInMenu = menuListItems(proto._getItemsInMenu);
+        }
+    });
+
     var pgUI = {
         version: version,
         names: names,
