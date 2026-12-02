@@ -10,7 +10,7 @@ module: order_list
 - A person's saved columns stay: the browser keeps only the columns a person showed or hid; any other column follows the default (`pg_list_table.js`).
 
 ## What does each new cell show?
-- Customer: billing first and last name, else the billing company (`pg_order_list_customer_text()`). It sorts by the same text in SQL (sort code `customer`).
+- Customer: billing first and last name, else the billing company, else the order's contact's name (`pg_order_list_customer_text()`): a cart has no billing name before the billing step, and the cell and the row's link (named by the customer, else `#id`) were empty for the contact the abandoned-order mail goes to (#12950). The SQL sort keeps the billing text; the list sorts in the browser by the cell. It sorts by the same text in SQL (sort code `customer`).
 - Payment and Shipping: the pills of View Order's head, from `pg_order_view_states()` (`order-screen-head.md`), drawn with `pg_pill()`. No pill, an empty cell.
 - Products: the first active line's product by the name people know, `products.short_description` with tags stripped, and "+N more" for the other lines (`pg_order_list_items_html()`). A deleted product falls back to `order_items.product_name`, the SKU, which the cell showed before #11208 ("20M" for "Yeşil Ofis Sandalyesi").
 - Status: View Order's order pill (`pg_order_status_pill()`: Incomplete grey, Complete and Exported teal, Cancelled rose) through `pg_order_list_status_html()`, with an amber "Awaiting Payment" pill (the Payment column may be hidden) and the Paraşüt marks as before; its quick edit is unchanged. It was a filled blue badge until #11208.

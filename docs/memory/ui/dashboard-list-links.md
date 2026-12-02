@@ -10,7 +10,8 @@ description: Dashboard greeting and card links open their list on the period and
 - Refunds (greeting and Operations Desk "N more waiting"): `reset=true&status=refund_pending&type=any` from the oldest waiting order's `order_date`; the count is all time and all types, the list's own default is a month of every type (orders-list-hidden-by-filters.md).
 - Pending shipments: `reset=true&advanced_filters=true&shipping_status=unshipped` over the same 30 days the greeting counted.
 - New dashboard: the Orders today tile, the "Orders · N" shortcut and the "N new orders" / "N new forms" chips through `pg_dashboard_v2_counted_list_url()` (`includes/dashboard/v2/figures.php`): orders `reset=true&type=any`, forms every filter reset; "N tasks done" opens My Tasks with `status=closed` (`dashboard-v2-walk-head.md`).
-- Left as they are: the baskets link (its list is only wider) and the welcome card.
+- Baskets: the greeting's "N baskets" (the week) and the new dashboard's Carts box (its period, `pg_dashboard_v2_pipeline_carts_url()`) open `reset=true&status=incomplete&type=any` over what they counted (#12950). Before, the list's default month: "Today: 2 left" listed a month of carts beside an Orders box that opened its period.
+- Left as it is: the welcome card.
 
 ## Which screen does a named shortcut open?
 - The screen it names: Page Design Studio (`visual_editor` in `pg_dashboard_v2_shortcuts()`, `figures.php`) opens `view_system_styles.php`, the designs home; it opened `view_styles.php`, the old All Page Styles list (#12590).
