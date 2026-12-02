@@ -291,9 +291,23 @@ function pg_ap_comment_thread($row, $published, $site)
 }
 
 /**
+ * Whether a page's comment settings take a Fediverse reply: comments must be
+ * on, and a page that requires a sign-in to comment refuses it, as a
+ * Fediverse account is not a sign-in on the site.
+ *
+ * @param array $settings pg_comments_settings()
+ * @return bool
+ */
+function pg_ap_reply_settings_open($settings)
+{
+    return !empty($settings['enabled']) && empty($settings['require_login']);
+}
+
+/**
  * Stores a Fediverse reply as a comment (called by pg_ap_inbox_apply()).
  * A note already stored, a thread that is not published or not open for
- * new comments, or a note without text is not stored.
+ * new comments (comments off, closed, or a sign-in required), or a note
+ * without text is not stored.
  *
  * @param array  $note   the Note, its sender already checked
  * @param string $actor  the sender's address
@@ -323,7 +337,7 @@ function pg_ap_reply_receive($note, $actor, $site)
     $page = pg_ap_comments_row("SELECT * FROM page WHERE page_id = ?", array((string) (int) $thread['page_id']));
     $settings = pg_comments_settings($page);
 
-    if (!$page || !$settings['enabled']
+    if (!$page || !pg_ap_reply_settings_open($settings)
         || !pg_comments_allow_new($thread['page_id'], $thread['item_type'], $thread['item_id'], $settings['allow_new'])) {
         return 'reply not stored: comments are closed there';
     }

@@ -246,3 +246,14 @@ function test_ap_comments_reactions_show_in_the_comments_widget()
 	pg_assert_contains("// The comments widget shows the counts (pg_comments_widget_reactions()).", $inbox);
 	pg_assert_same(2, substr_count($inbox, 'pg_page_cache_mark_dirty();'), 'react and undo');
 }
+
+function test_ap_comments_a_page_that_requires_a_sign_in_refuses_a_reply()
+{
+	pg_assert_same(true, pg_ap_reply_settings_open(array('enabled' => true, 'require_login' => false)), 'comments on, no sign-in needed');
+	pg_assert_same(false, pg_ap_reply_settings_open(array('enabled' => true, 'require_login' => true)), 'a sign-in is needed to comment');
+	pg_assert_same(false, pg_ap_reply_settings_open(array('enabled' => false, 'require_login' => false)), 'comments off');
+	pg_assert_same(false, pg_ap_reply_settings_open(array()), 'no settings');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_comments.php');
+	pg_assert_contains('!pg_ap_reply_settings_open($settings)', $source, 'the reply checks the page\'s comment settings');
+}
