@@ -308,7 +308,6 @@ function test_product_stock_quiet_writers_move_the_timestamp()
 {
 	$writers = array(
 		array('includes/api/outbound/orders.php', 'mp_order_take_stock'),
-		array('includes/api/outbound/orders.php', 'mp_order_return_stock'),
 		array('includes/erp/stock_counts.php', 'erp_stock_count_apply'),
 	);
 

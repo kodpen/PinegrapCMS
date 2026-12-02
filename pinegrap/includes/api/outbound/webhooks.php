@@ -180,8 +180,8 @@ function api_webhook_core_events() {
 		// bulk edit of selected products (pg_product_stock_changed()), as the
 		// stock API, the Workspace and an ERP document do. What stays quiet is
 		// the bulk paths, for the reason the contact import does: the product
-		// import, a marketplace order import or cancellation and an ERP stock
-		// count. They still move products.timestamp, so GET
+		// import, a marketplace order import and an ERP stock count (a
+		// cancel's put-back announces each product, pg_order_stock_put_back()). They still move products.timestamp, so GET
 		// /products?updated_since= lists the product. The description says so.
 		// On a site with stock locations the payload adds location_id,
 		// location_name and location_quantity (pg_stock_event_location_fields());
