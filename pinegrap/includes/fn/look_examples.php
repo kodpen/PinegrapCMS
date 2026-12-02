@@ -496,6 +496,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_flow_counts_pattern();
     $patterns[] = pg_look_examples_menu_icon_pattern();
     $patterns[] = pg_look_examples_person_status_pattern($p);
+    $patterns[] = pg_look_examples_picture_tiles_pattern();
 
     // The e-mail settings drawing (Site Settings › E-mail, boards A to E):
     // the parts the one E-mail category is built from.
@@ -503,6 +504,64 @@ function pg_look_examples_patterns($prefix = 'light')
 
     return $patterns;
 }
+
+/**
+ * The Pictures card of Add and Edit Product and Add and Edit Product Group
+ * (pg_pb_render_image_picker()): the head with the title, the count and the
+ * quiet buttons, the tiles with the cover first and twice the size, a tile
+ * pointed at with its tools, the "Small" mark, the dashed Add tile and the
+ * line under the tiles; then the empty card with its buttons inside the
+ * dashed area.
+ *
+ * @return array id, title, classes, html
+ */
+function pg_look_examples_picture_tiles_pattern()
+{
+    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/';
+    $tile = function ($file, $marks = '', $tools = false) use ($base) {
+        return '<div class="pg-pic"><img class="pg-pic-img" src="' . h($base . $file) . '" alt="" draggable="false">'
+            . ($tools
+                ? '<span class="pg-pic-tools pg-pic-tools-start"><button type="button" class="pg-pic-tool pg-pic-grip" aria-label="' . h(lang('Move photo')) . '"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></span>'
+                . '<span class="pg-pic-tools pg-pic-tools-end"><button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' . h(lang('Remove')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
+                : '')
+            . '<span class="pg-pic-marks">' . $marks . '</span></div>';
+    };
+    $buttons = function ($size) {
+        return '<button type="button" class="pg-button pg-button-quiet' . $size . '"><i class="bi bi-upload" aria-hidden="true"></i>' . h(lang('Upload')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet' . $size . '"><i class="bi bi-images" aria-hidden="true"></i>' . h(lang('Choose from Files')) . '</button>';
+    };
+    $head = function ($count, $add) {
+        return '<div class="pg-pics-head"><h4 class="pg-title-section">' . h(lang('Pictures')) . '</h4><span class="pg-pics-count">' . $count . '</span>'
+            . ($add !== '' ? '<span class="pg-pics-head-add">' . $add . '</span>' : '')
+            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Upload options')) . '"><i class="bi bi-sliders" aria-hidden="true"></i></button></div>';
+    };
+
+    $html = '<div class="pg-card pg-pics pg-look-pad">' . $head(4, $buttons(' pg-button-sm'))
+        . '<div class="pg-pics-grid">'
+        . $tile('pinegrap-mascot-still.webp', '<span class="pg-pic-mark"><i class="bi bi-star-fill" aria-hidden="true"></i>' . h(lang('Cover')) . '</span>')
+        . $tile('icon-512.png', '', true)
+        . $tile('logo.png', '<span class="pg-pic-mark pg-pic-mark-warn"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>' . h(lang('Small')) . '</span>')
+        . $tile('person1.png')
+        . '<button type="button" class="pg-pic pg-pic-add"><span class="pg-pic-add-icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>' . h(lang('Add')) . '</button>'
+        . '</div>'
+        . '<p class="pg-pics-foot"><i class="bi bi-arrows-move" aria-hidden="true"></i><span>' . h(lang('Drag to change the order. The first picture is the cover.')) . '</span></p>'
+        . '</div>'
+        . '<div class="pg-card pg-pics is-empty pg-look-pad mt-3">' . $head(0, '')
+        . '<div class="pg-pics-empty"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-images"></i></span>'
+        . '<div class="pg-pics-empty-title">' . h(lang('No pictures yet')) . '</div>'
+        . '<div class="pg-pics-empty-text">' . h(lang('Drop photos here. The first one becomes the cover.')) . '</div>'
+        . '<div class="pg-pics-empty-actions">' . $buttons('') . '</div></div>'
+        . '</div>';
+
+    return array(
+        'id'      => 'pattern-picture-tiles',
+        'title'   => lang('Picture tiles'),
+        'classes' => array('.pg-pics', '.is-empty', '.pg-pics-head', '.pg-pics-count', '.pg-pics-head-add', '.pg-pics-grid', '.pg-pic', '.pg-pic-img', '.pg-pic-tools', '.pg-pic-tools-start', '.pg-pic-tools-end', '.pg-pic-tool', '.pg-pic-grip', '.pg-pic-remove', '.pg-pic-marks', '.pg-pic-mark', '.pg-pic-mark-warn', '.pg-pic-add', '.pg-pic-add-icon', '.pg-pics-foot', '.pg-pics-empty'),
+        'html'    => $html
+            . '<p class="pg-text-meta">' . h(lang('From the product screen\'s Pictures card: six tiles across, four from 992 px down, three on a phone; the first is the cover, two by two. The tools show on the tile pointed at or in focus, always on a touch screen; files dropped on the card upload.')) . '</p>',
+    );
+}
+
 
 /**
  * The form drawer as Application Access' application drawer

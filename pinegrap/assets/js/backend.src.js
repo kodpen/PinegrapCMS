@@ -3245,6 +3245,63 @@ $(document).ready(function () {
 });
 
 
+// The address a panel list draws a picture's thumbnail from: its 320 px
+// derivative, as WebP for a JPEG or PNG. A GIF (it may move), a vector or an
+// address that already asks for a width or format stays as it is. Twin of
+// pg_image_panel_thumb_url() (includes/image_engine.php).
+window.pgPanelThumbUrl = function (url) {
+    url = String(url || '');
+
+    var fragment = '';
+    var hash = url.indexOf('#');
+
+    if (hash !== -1) {
+        fragment = url.slice(hash);
+        url = url.slice(0, hash);
+    }
+
+    var question = url.indexOf('?');
+    var urlPath = (question === -1) ? url : url.slice(0, question);
+    var query = (question === -1) ? '' : url.slice(question + 1);
+
+    if (/(^|&)(w|f)=/i.test(query)) {
+        return url + fragment;
+    }
+
+    var dot = urlPath.lastIndexOf('.');
+    var extension = (dot === -1) ? '' : urlPath.slice(dot + 1).toLowerCase();
+    var add = '';
+
+    if (['jpg', 'jpeg', 'jpe', 'png'].indexOf(extension) !== -1) {
+        add = 'w=320&f=webp';
+    } else if (extension === 'webp') {
+        add = 'w=320';
+    } else {
+        return url + fragment;
+    }
+
+    return url + ((question === -1) ? '?' : '&') + add + fragment;
+};
+
+// One tile of the product screens' Pictures card, the same markup as
+// pg_pb_render_picture_tile() (product_builder.php). It is drawn with the
+// panel thumb; product_builder.js gives the cover the picture itself.
+// A picture from another site (a stock photo kept as its address) is drawn
+// as it is.
+window.pgPicsTile = function (src, inputName, inputValue, title) {
+    var remote = /^https?:\/\//i.test(String(title || ''));
+    var thumb = remote ? src : window.pgPanelThumbUrl(src);
+    var name = remote ? title : String(title || '').split('/').pop();
+
+    return '<div class="item pg-pic" data-pg-name="' + h(name) + '">'
+        + '<input type="hidden" name="' + h(String(inputName)) + '" value="' + h(String(inputValue)) + '"/>'
+        + '<img class="pg-pic-img" src="' + h(thumb) + '" data-pg-full="' + h(src) + '" data-pg-thumb="' + h(thumb) + '" alt="" draggable="false" loading="lazy"/>'
+        + '<span class="pg-pic-tools pg-pic-tools-start"><button type="button" class="pg-pic-tool pg-pic-grip pg-pb-move" aria-label="' + h(pgLang('Move photo')) + '"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></span>'
+        + '<span class="pg-pic-tools pg-pic-tools-end"><button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' + h(pgLang('Remove')) + '" title="' + h(pgLang('Remove')) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
+        + '<span class="pg-pic-marks"></span>'
+        + '</div>';
+};
+
 //::::::::::::::::::File Picker::::::::::::::::::
 // Pictures for the product builder and a contact's photo. {initialize: true}
 // opens the picker dialog (pgEditorPicker.pictures(), pg_ckeditor_picker.js;
@@ -3303,6 +3360,12 @@ function software_image_picker(properties) {
                 var _img_src = /^https?:\/\//.test(properties.image_name)
                     ? properties.image_name
                     : path + decodeURIComponent(properties.image_name);
+                // The product screens' Pictures card takes a picture tile
+                // (pgPicsTile()); the contact photo keeps its own one.
+                if (!properties.SingleImage && $('#software_image_picker_container').hasClass('pg-pics-grid')) {
+                    $('#software_image_picker_container').append(window.pgPicsTile(_img_src, $output_input_name, $output_input_value, decodeURIComponent(properties.image_name)));
+                    return;
+                }
                 $('#software_image_picker_container').append('\
                     <div class="item col">\
                         <div class="card bg-transparent border-0 shadow-none cursor-pointer image">\

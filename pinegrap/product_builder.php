@@ -3137,68 +3137,17 @@ function pg_pb_upload_limits()
  *
  * Split out of pg_pb_render_styles() so the variant set screens can draw the
  * picker without also pulling in the product screen's wireframe preview, its
- * sticky section nav and its variant matrix — none of which exist there.
- * pg_pb_render_styles() calls this, so there is still one copy of the rules.
+ * sticky section nav and its variant matrix. The card itself is the "picture
+ * tiles" recipe of backend.src.css; what is left here only places it.
  *
  * @return string CSS, without the surrounding style element
  */
 function pg_pb_render_image_picker_css()
 {
     return
-        '            /* Drop area. Dashed until something is dragged over it, then the
-               overlay takes over so the target is unmistakable — a subtle
-               border change on a tall area is easy to miss mid-drag. */
-            .pg-pb-dropzone {
-                position: relative;
-                border: 2px dashed var(--pg-border-color);
-                background: var(--pg-bg-1);
-                transition: border-color .15s ease, background-color .15s ease;
-            }
-            .pg-pb-dropzone.pg-pb-dragging {
-                border-color: var(--pg-primary);
-                background: var(--pg-primary-bg-subtle);
-            }
-            .pg-pb-dropzone-overlay {
-                position: absolute;
-                inset: 0;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                background: var(--pg-primary-bg-subtle);
-                color: var(--pg-primary-fg-emphasis);
-                border-radius: inherit;
-                pointer-events: none;
-                z-index: 2;
-            }
-
-            /* Rounded tiles, and a grab cursor so it reads as draggable. */
-            #software_image_picker_container .item .card-body { border-radius: var(--pg-radius); }
-            #software_image_picker_container .item { cursor: grab; }
-            #software_image_picker_container .item:active { cursor: grabbing; }
-
-            /* An <img> is draggable by default, and that native drag competes
-               with the sort. Pressing on a tile started both: the browser tore
-               the picture out as a drag payload, the drop area lit up as if a
-               file were incoming, and the sort never received its mouseup — so
-               its floating copy of the tile was left behind in the list looking
-               like a duplicate. The list is sorted with mouse events, so
-               nothing here needs the native drag. */
-            #software_image_picker_container img,
-            #software_image_picker_container .item {
-                -webkit-user-drag: none;
-                user-drag: none;
-            }
-
-            /* Cover badge on the first picked image. Added by JS so it follows
-               the image when the list is reordered. */
-            #software_image_picker_container .item { position: relative; }
-            #software_image_picker_container .item .pg-pb-cover-badge {
-                position: absolute;
-                top: .35rem;
-                left: .35rem;
-                z-index: 2;
-                pointer-events: none;
-            }';
+        '            /* The cover takes the picture itself, the other tiles the
+               panel thumb; both stay whole inside the square. */
+            #software_image_picker_container { user-select: none; }';
 }
 
 
@@ -3220,6 +3169,7 @@ function pg_pb_render_image_picker_assets()
 {
     $labels = array(
         'Cover'            => lang('Cover'),
+        'Small'            => lang('Small'),
         'move_photo'       => lang('Move photo {position} of {total}'),
         'reorder_position' => lang('Position {position} of {total}'),
         'reorder_hint'     => lang('Use the arrow keys to change the order.'),
@@ -3250,164 +3200,153 @@ function pg_pb_render_image_picker_assets()
 
 
 /**
- * The image picker block, reused by every v2 screen.
+ * One picture tile of the Pictures card ("picture tiles" in backend.src.css).
  *
- * The picker itself lives in backend.src.js. Existing images are rendered here
- * with the *same* markup the picker appends, so the cover badge, the sort
- * handle and the remove button work identically whether an image came from the
- * database or was just picked. Rendering bare hidden inputs instead — which is
- * what this did first — meant an edit screen showed no images at all until you
- * added one.
+ * The picker appends the same markup from backend.src.js (pgPicsTile()), so
+ * a stored picture and one just picked or uploaded behave alike. The cover
+ * draws the picture itself, every other tile its 320 px panel thumb;
+ * product_builder.js swaps the two when the order changes.
  *
- * @param array  $images       existing file names, cover first
- * @param string $extra_action optional extra button for the action row (the
- *                             image code modal trigger on the add screen)
+ * @param string      $image    a stored file name, or a whole address
+ * @param bool        $is_cover the first tile
+ * @param string|null $base     the site's root address, OUTPUT_PATH when null
  * @return string
  */
-function pg_pb_render_image_picker($images = array(), $extra_action = '')
+function pg_pb_render_picture_tile($image, $is_cover = false, $base = null)
 {
-    // Said once, up front, rather than only after a file has been sent. An
-    // operator who knows the photo is going to be scaled anyway stops
-    // exporting 8 MB originals, which is the actual fix; the message after the
-    // upload only reports what already happened.
-    //
-    // Only about files dropped here. Choosing an existing file from the
-    // library changes nothing on disk, and saying otherwise would be a lie
-    // about somebody else's design asset.
-    $image_settings    = pg_image_settings();
-    $output_upload_rule = '';
+    $image = (string) $image;
+    $base = ($base === null) ? OUTPUT_PATH : (string) $base;
 
-    if ($image_settings['product_optimize']) {
+    // Absolute URLs (stock photo services) are stored whole and drawn as
+    // they are; local files are relative to the site root.
+    $remote = (bool) preg_match('#^https?://#i', $image);
+    $full = $remote ? $image : $base . encode_url_path($image);
+    $thumb = $remote ? $image : pg_image_panel_thumb_url($full);
+    $name = $remote ? $image : basename($image);
 
-        $output_upload_rule = lang(array(
-            'string' => 'Uploaded photos are compressed, and scaled down when wider or taller than {var:1} pixels. At least {var:2} pixels is recommended.',
-            'vars'   => array(
-                $image_settings['product_max_dimension'],
-                $image_settings['product_min_dimension'])));
-    }
+    return
+        '<div class="item pg-pic" data-pg-name="' . h($name) . '">'
+        . '<input type="hidden" name="selected_images[]" value="' . h($image) . '" />'
+        . '<img class="pg-pic-img" src="' . h($is_cover ? $full : $thumb) . '" data-pg-full="' . h($full) . '" data-pg-thumb="' . h($thumb) . '" alt="" draggable="false" loading="lazy" />'
+        . '<span class="pg-pic-tools pg-pic-tools-start"><button type="button" class="pg-pic-tool pg-pic-grip pg-pb-move" aria-label="' . h(lang('Move photo')) . '"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></span>'
+        . '<span class="pg-pic-tools pg-pic-tools-end"><button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' . h(lang('Remove')) . '" title="' . h(lang('Remove')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
+        . '<span class="pg-pic-marks">'
+        . ($is_cover ? '<span class="pg-pic-mark pg-pic-mark-cover"><i class="bi bi-star-fill" aria-hidden="true"></i>' . h(lang('Cover')) . '</span>' : '')
+        . '</span>'
+        . '</div>';
+}
 
-    // The server's own ceiling, said out loud. The shrinking happens after the
-    // file arrives, so a photo too big to arrive is never shrunk — and the
-    // operator has no way to guess where that line is.
-    $upload_limits = pg_upload_limits();
 
-    if ($upload_limits['file_max'] > 0) {
-
-        $output_upload_rule .= ($output_upload_rule !== '') ? ' ' : '';
-
-        $output_upload_rule .= lang(array(
-            'string' => 'This server accepts at most {var:1} per file; anything bigger is scaled down in your browser first.',
-            'vars'   => array(convert_bytes_to_string($upload_limits['file_max'], 1))));
-    }
+/**
+ * The Pictures card, reused by Add and Edit Product and Add and Edit
+ * Product Group (the "picture tiles" pattern of the Design examples screen).
+ *
+ * The head holds the title, the count, the quiet Upload and Choose from
+ * Files buttons and the options sheet; the grid the tiles, the cover first
+ * and twice the size, the dashed Add tile last; one line under the tiles.
+ * Empty, the grid gives way to one dashed area holding the two buttons.
+ * Files dropped anywhere on the card upload (product_builder.js).
+ *
+ * The first of the hidden selected_images[] stays the cover
+ * (products.image_name), the rest products_images_xref in their order.
+ *
+ * @param array $images  existing file names, cover first
+ * @param array $options 'tags_dialog': the id of the template tags dialog
+ *                       the options sheet opens, '' for none;
+ *                       'user': the validate_user() row, for the Image
+ *                       settings row
+ * @return string
+ */
+function pg_pb_render_image_picker($images = array(), $options = array())
+{
+    $images = array_values(array_filter((array) $images, function ($image) {
+        return (string) $image !== '';
+    }));
+    $tags_dialog = isset($options['tags_dialog']) ? (string) $options['tags_dialog'] : '';
+    $user = isset($options['user']) && is_array($options['user']) ? $options['user'] : null;
 
     $output_tiles = '';
 
-    foreach ($images as $image) {
-
-        // Absolute URLs (stock photo services) are stored whole; local files
-        // are relative to the site root.
-        $source = preg_match('#^https?://#i', $image) ? $image : OUTPUT_PATH . $image;
-
-        $output_tiles .=
-            '<div class="item col">
-                <div class="card bg-transparent border-0 shadow-none cursor-pointer image">
-                    <div class="card-header d-flex justify-content-end p-1 border-0 bg-transparent">
-                        <button type="button" class="btn btn-link pg-link-danger bi bi-x-lg p-0" title="' . lang('Remove') . '" onclick="$(this).closest(\'.item\').remove();"></button>
-                    </div>
-                    <div class="card-body overflow-hidden position-relative rounded-4 w-100 p-0" style="aspect-ratio: 5 / 4;background: radial-gradient(transparent, #00000024);">
-                        <input type="hidden" name="selected_images[]" value="' . h($image) . '" />
-                        <img class="object-fit-contain w-100 h-100" src="' . h($source) . '" alt="" draggable="false" />
-                    </div>
-                </div>
-            </div>';
+    foreach ($images as $index => $image) {
+        $output_tiles .= pg_pb_render_picture_tile($image, $index === 0);
     }
 
-    // One surface. The tiles, the "nothing here yet" message and the buttons all
-    // live inside the same tinted box, because they are one control — an empty
-    // state floating under a separate empty grey rectangle reads as two broken
-    // things rather than one waiting one.
-    //
-    // The double-click-to-open handler sits on the drop area only. Putting it on
-    // the whole box would make a double-click on "Add Image" open two pickers.
+    // Image settings opens Site Settings at Image Optimization (the settings
+    // dialog reads the address off the link), for who may open it.
+    $output_settings_row = '';
+
+    if ($user !== null) {
+        $settings_url = pg_settings_link('features', 'pgset-images');
+
+        if (pg_settings_may_open('features', $user)) {
+            $output_settings_row =
+                '<li><a class="menu-item" href="' . h($settings_url) . '"><i class="bi bi-gear me-3" aria-hidden="true"></i>' . h(lang('Image settings')) . '<i class="bi bi-arrow-up-right ms-auto ps-3 fg-3" aria-hidden="true"></i></a></li>';
+        }
+    }
+
+    $output_tags_row = ($tags_dialog !== '')
+        ? '<li><button type="button" class="menu-item" data-bs-toggle="dialog" data-bs-target="#' . h($tags_dialog) . '"><i class="bi bi-code-slash me-3" aria-hidden="true"></i>' . h(lang('Template tags')) . '</button></li>'
+        : '';
+
+    $add_buttons = function ($size) {
+        $class = 'pg-button pg-button-quiet' . $size;
+
+        return
+            '<button type="button" class="' . $class . '" data-pg-pics-upload><i class="bi bi-upload" aria-hidden="true"></i>' . h(lang('Upload')) . '</button>'
+            . '<button type="button" class="' . $class . '" data-pg-pics-choose><i class="bi bi-images" aria-hidden="true"></i>' . h(lang('Choose from Files')) . '</button>';
+    };
+
+    // The card is the drop area (#pg_pb_image_drop): files dragged over it
+    // light the whole card. The select is named pg_pb_upload_folder rather
+    // than "folder" because the sheet sits inside the product form and would
+    // otherwise be posted along with the product.
     return
-        '<div class="card">
+        '<section id="pg_pb_image_drop" class="card pg-pics' . (count($images) ? '' : ' is-empty') . '" aria-labelledby="pg_pb_pics_title">
             <div class="card-body">
-
-                <!-- The drop area doubles as the sortable list. Files dropped
-                     here upload straight to the site; double-clicking still
-                     opens the full picker for files already uploaded. -->
-                <div id="pg_pb_image_drop" class="pg-pb-dropzone rounded-4 p-5"
-                    ondblclick="software_image_picker({initialize:true});">
-
-                    <div id="software_image_picker_container"
-                        class="user-select-none sortable-list img-list row row-cols-2 sm:row-cols-3 md:row-cols-4 lg:row-cols-5 xl:row-cols-6 g-5">' . $output_tiles . '</div>
-
-                    <div id="pg_pb_image_empty" class="d-none text-center fg-secondary py-7">
-                        <i class="bi bi-cloud-arrow-up d-block mb-3" style="font-size:2rem;opacity:.5;"></i>
-                        <div class="fw-semibold fg-body">' . lang('Drop images here') . '</div>
-                        <div class="small">' . lang('Or choose from files already uploaded. The first image becomes the cover image.') . '</div>
-                    </div>
-
-                    <div id="pg_pb_image_overlay" class="pg-pb-dropzone-overlay d-none">
-                        <div class="text-center">
-                            <i class="bi bi-cloud-arrow-up d-block mb-3" style="font-size:2rem;"></i>
-                            <div class="fw-semibold">' . lang('Drop images here') . '</div>
+                <div class="pg-pics-head">
+                    <h2 class="pg-title-section" id="pg_pb_pics_title">' . h(lang('Pictures')) . '</h2>
+                    <span class="pg-pics-count" id="pg_pb_pics_count">' . count($images) . '</span>
+                    <span class="pg-pics-head-add">' . $add_buttons(' pg-button-sm') . '</span>
+                    <span class="pg-menu-wrap">
+                        <button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" data-bs-placement="bottom-end" data-bs-auto-close="outside" aria-expanded="false" aria-label="' . h(lang('Upload options')) . '" title="' . h(lang('Upload options')) . '"><i class="bi bi-sliders" aria-hidden="true"></i></button>
+                        <div class="menu pg-menu-end pg-pics-options">
+                            <h3 class="pg-title-status pg-pics-options-title">' . h(lang('Upload options')) . '</h3>
+                            <label for="pg_pb_upload_folder" class="pg-field-label">' . h(lang('Upload to')) . '</label>
+                            <select class="pg-input" id="pg_pb_upload_folder" name="pg_pb_upload_folder">' . select_folder(pg_default_upload_folder('product_upload_folder_id'), 0) . '</select>
+                            ' . (($output_settings_row . $output_tags_row !== '') ? '<ul class="pg-pics-options-links">' . $output_settings_row . $output_tags_row . '</ul>' : '') . '
                         </div>
-                    </div>
-
+                    </span>
                 </div>
 
-                ' . (($output_upload_rule !== '')
-                    ? '<div class="form-text mt-3 mb-0"><i class="bi bi-info-circle me-1"></i>' . $output_upload_rule . '</div>'
-                    : '') . '
+                <div id="software_image_picker_container" class="pg-pics-grid sortable-list">' . $output_tiles
+                    . '<button type="button" class="pg-pic pg-pic-add" data-pg-pics-upload><span class="pg-pic-add-icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>' . h(lang('Add')) . '</button>'
+                . '</div>
 
-                <div id="pg_pb_image_progress" class="progress mt-5 d-none" style="height:.4rem;">
-                    <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:0%"></div>
+                <div class="pg-pics-empty" id="pg_pb_image_empty">
+                    <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-images"></i></span>
+                    <div class="pg-pics-empty-title">' . h(lang('No pictures yet')) . '</div>
+                    <div class="pg-pics-empty-text">' . h(lang('Drop photos here. The first one becomes the cover.')) . '</div>
+                    <div class="pg-pics-empty-actions">' . $add_buttons('') . '</div>
                 </div>
+
+                <p class="pg-pics-foot" id="pg_pb_pics_foot"><i class="bi bi-arrows-move" aria-hidden="true"></i><span>' . h(lang('Drag to change the order. The first picture is the cover.')) . '</span></p>
 
                 <!--
                     Filled by reportUpload() in product_builder.js after an
                     upload: what the compression saved, and which files came in
-                    under the minimum. Not a toast — the warning has to stay on
+                    under the minimum. Not a toast: the warning has to stay on
                     screen while the operator decides whether to go and find a
                     bigger photo.
                 -->
-                <div id="pg_pb_image_notice" class="mt-5"></div>
-
-                <div class="d-flex align-items-center flex-wrap gap-3 mt-5">
-                    <button type="button" class="btn btn-solid theme-primary" onclick="software_image_picker({initialize:true});"><i class="bi bi-images me-3"></i>' . lang('Choose from Files') . '</button>
-                    <button type="button" class="btn btn-outline theme-primary" id="pg_pb_image_upload"><i class="bi bi-upload me-3"></i>' . lang('Upload') . '</button>
-                    <input type="file" id="pg_pb_image_file" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,image/tiff" multiple />
-
-                    <!--
-                        Where an upload lands. This is not a convenience: without
-                        it the file was filed under no folder at all and never
-                        appeared in the file manager again, because the manager
-                        lists a folder at a time.
-
-                        Named pg_pb_upload_folder rather than "folder" because
-                        this sits inside the product form and would otherwise be
-                        posted along with the product.
-                    -->
-                    <!--
-                        width:auto on a select sizes it to its longest option,
-                        and this list is the whole folder tree with the nesting
-                        spelled out in spaces — so it grew past the card and took
-                        the layout with it. It is a flex item now: min-width:0
-                        lets it shrink below that intrinsic width (flex items
-                        refuse to by default), max-width stops it hogging the row
-                        on a wide screen, and the label is pushed to its own line
-                        rather than squeezed when there is no room.
-                    -->
-                    <div class="d-flex align-items-center gap-3 md:ms-auto flex-grow-1 md:flex-grow-0" style="min-width:0;">
-                        <label for="pg_pb_upload_folder" class="form-label mb-0 small fg-secondary text-nowrap">' . lang('Upload to') . '</label>
-                        <select class="form-control form-control-sm" id="pg_pb_upload_folder" name="pg_pb_upload_folder" style="min-width:0; max-width:18rem;">' . select_folder(pg_default_upload_folder('product_upload_folder_id'), 0) . '</select>
-                    </div>
-                    ' . $extra_action . '
+                <div id="pg_pb_image_progress" class="progress mt-5 d-none" style="height:.4rem;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" style="width:0%"></div>
                 </div>
+                <div id="pg_pb_image_notice" class="mt-3"></div>
 
+                <input type="file" id="pg_pb_image_file" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,image/tiff" multiple />
+                <span class="pg-pics-drop" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i>' . h(lang('Drop to upload')) . '</span>
             </div>
-        </div>';
+        </section>';
 }
 
 
@@ -5526,6 +5465,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'Remove'             => lang('Remove'),
         'Remove image'       => lang('Remove image'),
         'Cover'              => lang('Cover'),
+        'Small'              => lang('Small'),
         'move_photo'         => lang('Move photo {position} of {total}'),
         'reorder_position'   => lang('Position {position} of {total}'),
         'reorder_hint'       => lang('Use the arrow keys to change the order.'),
@@ -5709,16 +5649,12 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     ' . (($pg_mode === 'edit') ? pg_pb_render_insights_card($pg_product_id) : '') . '
 
                     <!-- ----------------------------------------------- images -->
-                    <!-- No card: images are the first thing an operator drops in and
-                         the picker is already a bordered drop area. Wrapping it in a
-                         second bordered surface with a header just adds chrome
-                         around a field. -->
                     <div class="col-12 mb-7" id="pg_pb_sec_images">
                         ' . pg_pb_render_image_picker(
                                 // Stored images, cover first. On create this is
-                                // empty and the picker draws its empty state.
+                                // empty and the card draws its empty state.
                                 $v('selected_images', array()),
-                                '<button type="button" class="btn btn-sm btn-outline theme-secondary ms-auto" data-bs-toggle="dialog" data-bs-target="#image_code" title="' . lang('Code') . '"><i class="bi bi-code-slash"></i></button>') . '
+                                array('tags_dialog' => 'image_code', 'user' => $user)) . '
 
                         <dialog class="dialog dialog-lg" id="image_code" aria-labelledby="image_code_title">
                                     <div class="dialog-header">
