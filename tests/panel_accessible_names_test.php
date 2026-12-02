@@ -162,9 +162,9 @@ function test_panel_accessible_names_workspace_settings_hints()
 
 function test_panel_accessible_names_edit_contact_remove_picture()
 {
-	$source = panel_accessible_names_source('edit_contact.php');
+	$source = panel_accessible_names_source('edit_contact.php') . panel_accessible_names_source('includes/forms/contact_form.php');
 	pg_assert_true(strpos($source, 'title="remove"') === false, 'literal remove title');
-	pg_assert_same(2, substr_count($source, "aria-label=\"' . h(lang('Remove')) . '\""), 'edit_contact.php: both remove buttons');
+	pg_assert_same(1, substr_count($source, "aria-label=\"' . h(lang('Remove')) . '\""), 'the contact photo tile\'s Remove is named');
 }
 
 function test_panel_accessible_names_performance_log_filters()

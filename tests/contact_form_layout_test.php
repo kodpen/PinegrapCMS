@@ -39,9 +39,11 @@ function test_contact_form_layout_columns_in_order()
 
 function test_contact_form_picture_card_picker_input()
 {
-	pg_assert_contains("file_input_name:'file_id'", pg_contact_form_picture_card(false, ''), 'edit posts the picture as file_id');
-	pg_assert_contains("file_input_name:'file_id'", pg_contact_form_picture_card(true, ''), 'create posts the picture as file_id too (selected_images[] was never read)');
-	pg_assert_contains('id="software_image_picker_container"', pg_contact_form_picture_card(true, '<x>'), 'picker container');
+	$card = pg_contact_form_picture_card(array(), '', pg_contact_form_photo_facts(array(), null, false, '/'));
+	$driver = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_contact_photo.js');
+
+	pg_assert_contains("file_input_name: 'file_id',", $driver, 'both screens post the picture as file_id (selected_images[] was never read)');
+	pg_assert_contains('id="software_image_picker_container"', $card, 'picker container');
 }
 
 function test_contact_form_screens_use_the_layout()

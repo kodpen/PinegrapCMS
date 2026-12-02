@@ -328,7 +328,7 @@ function test_contact_form_markup_fixes()
 {
 	$form = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/forms/contact_form.php');
 
-	pg_assert_contains("software_image_picker({initialize:true,SingleImage:true,file_input_name:\\'file_id\\'})", $form, 'both screens post the picked picture as file_id');
+	pg_assert_contains("file_input_name: 'file_id',", (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/pg_contact_photo.js'), 'both screens post the picked picture as file_id');
 	pg_assert_contains('<textarea name="description" id="description" class="form-control" rows="6">', $form, 'a six-line notes box without type');
 	pg_assert_contains('data-inputmask-allowminus="false"', $form, 'the rate box takes no minus');
 	pg_assert_contains('pg_format_number(AFFILIATE_DEFAULT_COMMISSION_RATE, 2)', $form, 'the default rate in the panel\'s number format');

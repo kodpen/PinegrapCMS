@@ -3381,7 +3381,8 @@ window.pgPicsTile = function (src, inputName, inputValue, title, facts) {
 };
 
 //::::::::::::::::::File Picker::::::::::::::::::
-// Pictures for the product builder and a contact's photo. {initialize: true}
+// Pictures for the product builder and a contact's photo, both as picture
+// tiles. {initialize: true}
 // opens the picker dialog (pgEditorPicker.pictures(), pg_ckeditor_picker.js;
 // the screen prints pg_editor_bridge_script()): several pictures, or one with
 // SingleImage. Each pick comes back through window.software_image_picker({
@@ -3440,24 +3441,17 @@ function software_image_picker(properties) {
                 var _img_src = /^https?:\/\//.test(properties.image_name)
                     ? properties.image_name
                     : path + decodeURIComponent(properties.image_name);
-                // The product screens' Pictures card takes a picture tile
-                // (pgPicsTile()); the contact photo keeps its own one.
-                if (!properties.SingleImage && $('#software_image_picker_container').hasClass('pg-pics-grid')) {
-                    $('#software_image_picker_container').append(window.pgPicsTile(_img_src, $output_input_name, $output_input_value, decodeURIComponent(properties.image_name), properties.facts));
-                    return;
+                // A picture tile (pgPicsTile()): the product screens' Pictures
+                // card, or the contact photo's one tile (SingleImage), which
+                // has no grip, draws the picture itself and posts an Unsplash
+                // photo's address beside its file_id 0.
+                var $tile = $(window.pgPicsTile(_img_src, $output_input_name, $output_input_value, decodeURIComponent(properties.image_name), properties.facts));
+                if (properties.SingleImage) {
+                    $tile.find('.pg-pic-tools-start').remove();
+                    $tile.find('.pg-pic-img').attr('src', _img_src);
+                    $tile.append(_image_url_input);
                 }
-                $('#software_image_picker_container').append('\
-                    <div class="item col">\
-                        <div class="card bg-transparent border-0 shadow-none cursor-pointer image">\
-                            <div class="card-header d-flex justify-content-end p-1 border-0 bg-transparent">\
-                                <button type="button" class="btn btn-link pg-link-danger bi bi-x-lg p-0" aria-label="' + h(pgLang('Remove')) + '" onclick=" $(this).closest(\'.item\').remove();"></button>\
-                            </div>\
-                            <div class="card-body overflow-hidden position-relative rounded-4 w-100 p-0" style="aspect-ratio: 5 / 4;background: radial-gradient(transparent, #00000024);" title="' + h(decodeURIComponent(properties.image_name)) + '">\
-                                <input type="hidden" name="' + $output_input_name + '" value="' + $output_input_value + '"/>' + _image_url_input + '\
-                                <img class="object-fit-contain w-100 h-100" alt="" src="' + _img_src + '" />\
-                            </div>\
-                        </div>\
-                    </div>');
+                $('#software_image_picker_container').append($tile);
 
             } else {
                 // The image is already picked: shake its tile (four times,

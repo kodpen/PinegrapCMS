@@ -177,50 +177,10 @@ if (!$_POST) {
         $row = pg_contact_form_redraw_values($row, $sent);
     }
 
-    $image = '';
-    // A file deleted in the File Manager leaves contacts.file_id behind;
-    // without its files row the contact gets the letters, and the stored id
-    // stays in the form so a Save changes nothing.
-    $picture_name = pg_contact_picture_name($row['file_id']);
-    $kept_file_id = '';
-
-    if ($picture_name !== '') {
-        $image = '
-        <div class="item col">
-            <div class="card bg-transparent border-0 shadow-none cursor-pointer image">
-                <div class="card-header d-flex justify-content-end p-1 border-0 bg-transparent"><button type="button" class="btn btn-link pg-link-danger bi bi-x-lg p-0" title="' . h(lang('Remove')) . '" aria-label="' . h(lang('Remove')) . '" onclick=" $(this).closest(\'.item\').remove();"></button></div>
-                <div class="card-body overflow-hidden position-relative rounded-4 w-100 p-0" style="aspect-ratio: 5 / 4; background: var(--pg-surface-inset);" title="' . h($picture_name) . '">
-                    <input type="hidden" name="file_id" id="file_id" value="' . (int) $row['file_id'] . '"/>
-                    <img class="lazy object-fit-contain w-100 h-100" alt="' . h(lang('Picture')) . '" src="' . OUTPUT_PATH . SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_contact_picture_address($row['file_id'])) . '" />
-                </div>
-            </div>
-        </div>';
-    } elseif (((int) $row['file_id'] == 0) && $row['image']) {
-        $image = '
-        <div class="item col">
-            <div class="card bg-transparent border-0 shadow-none cursor-pointer image">
-                <div class="card-header d-flex justify-content-end p-1 border-0 bg-transparent"><button type="button" class="btn btn-link pg-link-danger bi bi-x-lg p-0" title="' . h(lang('Remove')) . '" aria-label="' . h(lang('Remove')) . '" onclick=" $(this).closest(\'.item\').remove();"></button></div>
-                <div class="card-body overflow-hidden position-relative rounded-4 w-100 p-0" style="aspect-ratio: 5 / 4; background: var(--pg-surface-inset);" title="' . h($row['image']) . '">
-                    <input type="hidden" name="image_url" id="image_url" value="' . h($row['image']) . '">
-                    <img class="lazy object-fit-contain w-100 h-100" alt="' . h(lang('Picture')) . '" src="' . OUTPUT_PATH . SOFTWARE_DIRECTORY . '/assets/images/loading.gif" data-src="' . h(pg_contact_image_address($row['image'])) . '" />
-                </div>
-            </div>
-        </div>';
-    } else {
-        if ((int) $row['file_id'] != 0) {
-            $kept_file_id = '<input type="hidden" name="file_id" id="file_id" value="' . (int) $row['file_id'] . '"/>';
-        }
-
-        $image = '
-        <div class="item col">
-            <div class="card bg-transparent border-0 shadow-none cursor-pointer image">
-                <div class="card-header d-flex justify-content-end p-1 border-0 bg-transparent"><button type="button" class="btn btn-link pg-link-danger bi bi-x-lg p-0 opacity-0" tabindex="-1" aria-hidden="true"></button></div>
-                <div class="card-body overflow-hidden position-relative rounded-4 w-100 p-0" style="aspect-ratio: 5 / 4; background: var(--pg-surface-inset);" title="' . h($row['image']) . '">' . $kept_file_id . '
-                    <div class="d-flex align-items-center justify-content-center w-100 h-100">' . pg_avatar_markup_for($row['first_name'] ?? '', $row['last_name'] ?? '', $row['company'] ?? '', $id, 'avatar-xl') . '</div>
-                </div>
-            </div>
-        </div>';
-    }
+    // The picture card reads the photo itself (pg_contact_form_photo()); a
+    // contact without one, or whose file was deleted in the File Manager,
+    // shows its letters in the card's empty tile.
+    $avatar = pg_avatar_markup_for($row['first_name'] ?? '', $row['last_name'] ?? '', $row['company'] ?? '', $id, 'avatar-xl');
     $parasut_contact_id = h($row['parasut_contact_id'] ?? '');
     $user_id = $row['user_id'];
     $username = $row['username'];
@@ -346,7 +306,7 @@ if (!$_POST) {
                             . pg_lead_journey_contact_card($id, $user)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
                             . pg_feedback_contact_card($id, $row),
-                        pg_contact_form_picture_card(false, $image) . pg_lead_score_contact_card($id) . '
+                        pg_contact_form_picture_card($row, $avatar) . pg_lead_score_contact_card($id) . '
                                 <div class="card mb-7">
                                     <h2 class="card-header bg-reset border-0 pg-title-section">
                                         ' . lang('Connected Account of this Contact') . '
@@ -365,21 +325,6 @@ if (!$_POST) {
                     <input type="hidden" name="id" value="' . $id . '">
                 </form>
 
-    <script>
-        // The photo x removes its item from an inline handler. This listener
-        // runs first, in the capture phase, and moves focus to Change Image,
-        // so focus does not fall to the page top with the removed button.
-        (function () {
-            var photos = document.getElementById("software_image_picker_container");
-            if (photos) {
-                photos.addEventListener("click", function (event) {
-                    if (event.target.closest(".item .card-header button[onclick]")) {
-                        photos.closest(".card").querySelector(".card-footer button").focus();
-                    }
-                }, true);
-            }
-        }());
-    </script>
 </main>' .
         output_footer();
 

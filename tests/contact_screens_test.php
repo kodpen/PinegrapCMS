@@ -66,14 +66,13 @@ function test_contact_screens_edit_contact_names()
 	pg_assert_true((bool) preg_match('/<a [^>]*href="mailto:[^>]*aria-label="\' \. h\(lang\(\'Send Email\'\)\) \. \'"/', $source), 'edit contact: mailto link named Send Email');
 	pg_assert_true((bool) preg_match('/<span class="material-icons" aria-hidden="true">email<\/span>/', $source), 'edit contact: mailto ligature hidden');
 
-	pg_assert_true((bool) preg_match_all('/<button[^>]*opacity-0[^>]*>/', $source, $spacers), 'edit contact: spacer button found');
-	foreach ($spacers[0] as $tag) {
-		pg_assert_true(strpos($tag, 'tabindex="-1"') !== false && strpos($tag, 'aria-hidden="true"') !== false, 'edit contact: spacer out of reach: ' . $tag);
-	}
+	// The photo is the picture card's tile (includes/forms/contact_form.php).
+	pg_assert_false((bool) preg_match('/<button[^>]*opacity-0[^>]*>/', $source), 'edit contact: no hidden spacer button');
 
-	pg_assert_true((bool) preg_match_all('/<img [^>]*>/', $source, $images), 'edit contact: pictures found');
+	$form = contact_screens_source('includes/forms/contact_form.php');
+	pg_assert_true((bool) preg_match_all('/<img [^>]*>/', $form, $images), 'contact photo: picture found');
 	foreach ($images[0] as $tag) {
-		pg_assert_true(strpos($tag, ' alt="') !== false, 'edit contact: picture has alt: ' . $tag);
+		pg_assert_true(strpos($tag, ' alt="') !== false, 'contact photo: picture has alt: ' . $tag);
 	}
 }
 
@@ -121,7 +120,9 @@ function test_contact_screens_icon_ligatures_hidden()
 	foreach (array('edit_contact.php', 'edit_contact_group.php', 'includes/forms/contact_form.php') as $file) {
 		$source = contact_screens_source($file);
 
-		pg_assert_true((bool) preg_match_all('/<span class="material-icons[^"]*"[^>]*>/', $source, $spans), $file . ': ligatures found');
+		preg_match_all('/<span class="material-icons[^"]*"[^>]*>/', $source, $spans);
+		// The contact form draws none any more: its photo card is look A.
+		pg_assert_true(($file === 'includes/forms/contact_form.php') || count($spans[0]) > 0, $file . ': ligatures found');
 		foreach ($spans[0] as $tag) {
 			pg_assert_true(strpos($tag, 'aria-hidden="true"') !== false, $file . ': ligature hidden: ' . $tag);
 		}
@@ -190,9 +191,9 @@ function test_contact_screens_edit_contact_return_key_saves()
 // Contact; a quote or backslash also came back doubled on the next save.
 function test_contact_screens_edit_contact_image_url_html_escaped()
 {
-	$source = contact_screens_source('edit_contact.php');
+	$source = contact_screens_source('includes/forms/contact_form.php');
 
-	pg_assert_true((bool) preg_match('/<input type="hidden" name="image_url" id="image_url" value="(.*?)" ?\/?>/', $source, $match), 'edit contact: image_url field found');
-	pg_assert_same("' . h(\$row['image']) . '", $match[1], 'edit contact: image_url value escaped for HTML');
-	pg_assert_false(strpos($source, "e(\$row['image'])") !== false, 'edit contact: no SQL escape on the picture address');
+	pg_assert_true((bool) preg_match('/<input type="hidden" name="image_url" value="(.*?)" ?\/?>/', $source, $match), 'contact photo: image_url field found');
+	pg_assert_same("' . h(\$photo['image']) . '", $match[1], 'contact photo: image_url value escaped for HTML');
+	pg_assert_false(strpos($source . contact_screens_source('edit_contact.php'), "e(\$row['image'])") !== false, 'edit contact: no SQL escape on the picture address');
 }
