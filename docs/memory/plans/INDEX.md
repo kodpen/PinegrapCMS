@@ -118,8 +118,9 @@
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - structured-data-feed-quality-steps-2.md: Steps RF1 to RF3, IM1 and TP1 of the plan structured-data-feed-quality: the feed channel, feed pictures, full text, the share picture's size, the built-in templates' record types and sample photos
+- structured-data-feed-quality-steps-3.md: Step RF4 of the plan structured-data-feed-quality: a designed page that carries several lists announces a feed for each list, and the address each of those feeds answers at
 - structured-data-feed-quality-steps.md: Steps LD1 to LD5 of the plan structured-data-feed-quality: the home page's WebSite block, the ItemPage record type, the product page's blocks, the list pages' ItemList, the new-install default
-- structured-data-feed-quality.md: Plan (owner 2026-12-01): what the JSON-LD and the ?rss=true feeds of site, record, product and list pages lack, measured on dev.pinegrap.com; steps LD1-LD5, RF1-RF3, IM1, TP1
+- structured-data-feed-quality.md: Plan (owner 2026-12-01): what the JSON-LD and the ?rss=true feeds of site, record, product and list pages lack, measured on dev.pinegrap.com; steps LD1-LD5, RF1-RF4, IM1, TP1
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
