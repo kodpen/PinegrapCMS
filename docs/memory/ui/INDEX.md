@@ -142,6 +142,7 @@
 - contact-list-filters.md: Contacts list (contact_list.php): offered groups only, [None] from [All], range to today and never 1970, the empty table's doors, box search, typed date, period links, export guard
 - contact-list-names.md: Contacts list (view_contacts.php): one Website filter, labels on their own field, group counts in the panel's number format, the editor link and Opt-In mark names, silent icon words
 - contact-orders-list.md: All Orders for Contact (view_orders_for_contact.php): open carts left out, a Status column with the orders list's status pills, paid_at probed
+- contact-photo-tile.md: The contact photo on Add Contact and Edit Contact as one picture tile with its menu (PT7): states, what it posts, Remove with Undo, pg_contact_photo.js
 - contact-shared-form.md: The contact create and edit screens share includes/forms/contact_form.php: what it holds, what stays in the screens
 - contact-user-list-view-kept.md: Contacts and Users lists keep their view (filter) through Export, Delete All, Merge, Advanced Filters, Create and Import
 - contact-user-role-groups.md: A User (role 3) keeps every contact in one of their groups on the contact card, the list's groups cell and Organize Selected; a rule-filled group of theirs counts
@@ -181,12 +182,14 @@
 - dashboard-v2-ai-card-claude-off.md: Dashboard Assistant card while Claude is not connected: the pitch alone or the notice above questions, proposals and the agent chat; the agent note while no application agent is active [decision: decisions-made-panel-13.md]
 - dashboard-v2-ai-card.md: New dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): connected or not, proposals, giving Claude a job through ws_send, the chat box; the daily summary [decision: decisions-made-panel-13.md, decisions-made-panel-9.md]
 - dashboard-v2-ai-chat-keep.md: Dashboard Assistant card chat box after a reload: the browser keeps the talk's ids only, reads the chain again through ws_sync, last 5 lines, 24 hours, New chat; why its links say "Open it"
+- dashboard-v2-bookings-card.md: New dashboard Bookings card (DG9): the agenda's scope and readiness as its gate, today's bookings (six, from the first not over), the requested count from today on, tags and links
 - dashboard-v2-brief.md: The old dashboard's brief on the new dashboard (#6431): placement in the greeting card, v2 wording and hour, the phone box, the Top section switch, pg_dash_brief.js [decision: here]
 - dashboard-v2-card-menu.md: New dashboard card's three dots open one menu (Card settings on the card, own items, Edit dashboard, Remove with Undo); locked shows own items only (DG2, DG3) [decision: here]
 - dashboard-v2-card-parts.md: New dashboard card parts: the registry, parts in a layout entry and a card request, the card function's fourth argument, every on a timed refresh, the "Parts" group of the settings
 - dashboard-v2-card-settings.md: New dashboard's Card settings open on the card (DG3): a 312 px popover under the three dots, a sheet on a phone; each choice saves at once; Width reflows the grid
 - dashboard-v2-cards-look.md: The new dashboard's shop and other cards as drawn (pictures 16-19, V5 #8315): what each card draws, the data added for it, the differences kept on purpose
 - dashboard-v2-chart-tips.md: New dashboard charts show each point's label and figure on hover and keyboard focus: pgDash.chartTips() in pg_dash.js, server texts from tips.php, which charts use it, keys
+- dashboard-v2-chats-card.md: New dashboard Site chat card (DG9): offered while site chat is on, the person's own chat list, waiting when the visitor wrote last, the wait and its tone, five rows, on the timed refresh list
 - dashboard-v2-content-cards.md: New dashboard cards gsearch, ga, content, comments, files, activity: data sources, helpers shared with widgets 7, 18, 25, the parts Needs optimizing and Top pages, what was left out
 - dashboard-v2-customers-card.md: New dashboard Customers card (DG8): Customers Report gate, stored summary only, 12-month tiles, first and returning orders as paired bars, waiting line before the first rebuild
 - dashboard-v2-drawn-look.md: The new dashboard's drawn look (visual pass V): the --pgd-* palette every part reads, the frame and faces, the drawn Assistant and goals, the differences kept on purpose [decision: decisions-made-panel-7.md]
@@ -753,6 +756,7 @@
 - picture-tiles-file-actions.md: A picture's file actions on the Pictures card (PT4, #13005): Edit in Artifact Canvas, Optimize/Optimized, Scale down to the product ceiling, Rotate; api.php picture_file and its File Manager gate
 - picture-tiles-menu.md: A picture's menu on the Pictures card (PT3): facts printed with each tile, entries by state, View, Replace, Show in File Manager (?file=), Address and File is gone marks, phone sheet
 - picture-tiles-upload-undo.md: The Pictures card's uploads as tiles with their own bars, refused tiles with Close and Try again, the line under the tiles, Remove and Delete with Undo, Home on the grip (PT2, #12968)
+- picture-tiles-variant-strip.md: A variant row's picture strip on Add Product (PT6): imageChip() small tiles, drag and keys within a strip, the plus's sheet "Pictures of <variant>", a picture brought there joining the variant only
 - print-order-product-links.md: The order print view's product name and image are real links to edit_product.php, reachable from the keyboard
 - print-views-light-paper.md: The order print view and packing slip force the light theme, carry their own title and the store icon; the packing slip's address lines; the campaign popups' title and icon
 - product-attribute-shared-form.md: The product attribute create and edit screens share includes/forms/product_attribute_form.php: what it holds, what stays in the screens

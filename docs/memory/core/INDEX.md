@@ -95,7 +95,7 @@
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
 - date-language-pattern.md: A written date's order and punctuation per panel language: pg_date_pattern(), pg_date_day_dot(), German "1. Dezember 2026" with no comma before the year (#12772)
 - db-legacy-and-magic-quotes.md: PHP 5 remnants removed (PR #3149, #3195): the DB_LEGACY mysql_* connection in db_connect() and router.php, the magic quotes strip of init.php and the installer; a config that still sets DB_LEGACY [decision: decisions-made-product-3.md]
-- deprecated-resource-free-calls.md: Handles are freed with unset(), not curl_close()/finfo_close(); a test keeps own code free of what PHP 8.1-8.5 deprecates; db_connect() checks a connection with SELECT 1, not mysqli_ping()
+- deprecated-resource-free-calls.md: Handles are freed with unset(), not curl_close(); a test keeps own code free of what PHP 8.1-8.6 deprecates; db_connect() checks with SELECT 1; pg_office_object_key() replaces spl_object_hash()
 - designer-i18n-audit-tool.md: The designer text audit tool docs/_tools/designer_i18n.php (not in the repository): check/extract/apply workflow, how Turkish is detected, and the three classes allowed in skip.
 - designer-stylesheet-sources.md: The visual designer's stylesheet from several sources (LF5): style_designer.txt, a new style_designer_<topic>.css, the @layer custom block, a part's own stylesheet, the reader tests use
 - device-limit-and-session-sign-out.md: Which sessions the device limit signs out, what ends with a session (notifications), and the Sessions screen's confirmations and wording
