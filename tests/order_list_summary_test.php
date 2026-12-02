@@ -103,5 +103,5 @@ function test_order_list_one_bar_holds_the_period()
 	// select no width: it showed as an empty box. It keeps a readable width
 	// and the row wraps instead.
 	pg_assert_contains("@media (max-width: 575.98px) {\n  .pg-orders-bar-end {\n    flex-wrap: wrap;\n    width: 100%;", $css, 'the phone row wraps');
-	pg_assert_contains("  .pg-orders-bar-end > .pg-toolbar-filter:has(#status) {\n    flex: 1 1 5rem;\n    min-width: 0;", $css, 'the status select keeps a readable width');
+	pg_assert_contains("  .pg-orders-bar-end > .pg-toolbar-filter:has(#status) {\n    flex: 1 1 10rem;\n    min-width: 0;", $css, 'the status select keeps a readable width');
 }

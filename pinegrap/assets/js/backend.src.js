@@ -12275,6 +12275,43 @@ function pgBindTitlePopovers(scope) {
 
 
 /**
+ * A touch screen has no pointer to leave a control with: a hover popover or
+ * tooltip a tap opened (a list row's SEO score, a row button's name) stayed
+ * over the screen until another one opened. A touch anywhere but on its
+ * control or inside it hides it. One whose control was redrawn while it
+ * showed (the SEO score once its analysis loads) has no control left to
+ * hide it, with a mouse either: its box is removed.
+ */
+function pgTouchHidesTitlePopovers(event) {
+
+    var target = event.target;
+    var shown = document.querySelectorAll('.popover.show[id], .tooltip.show[id]');
+
+    for (var i = 0; i < shown.length; i++) {
+        var tip = shown[i];
+        var control = document.querySelector('[aria-describedby~="' + tip.id + '"]');
+
+        if (target && (tip.contains(target) || (control && control.contains(target)))) {
+            continue;
+        }
+
+        if (!control) {
+            tip.remove();
+            continue;
+        }
+
+        if (tip.classList.contains('popover')) {
+            pgUI.popover.hide(control);
+        } else {
+            pgUI.tooltip.hide(control);
+        }
+    }
+}
+
+document.addEventListener('touchstart', pgTouchHidesTitlePopovers, { capture: true, passive: true });
+
+
+/**
  * Set .show on a switcher's plain .collapse section together with its display.
  *
  * Bootstrap 6 hides `.collapse:not(.show)` with display:none and block-size:0

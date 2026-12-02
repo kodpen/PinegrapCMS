@@ -9842,6 +9842,19 @@ button.no-popover:focus-visible {
   .pg-toolbar-grow:empty { display: none; }
 }
 
+/* iOS Safari zooms the page in when a field under 16px takes the focus and
+   leaves it zoomed: a list screen's search, its filter selects, the sort
+   menu's select and a quick edit field were 14px (form-control-sm), so one
+   tap on the search box left the whole list zoomed in. On a touch screen
+   every field of a toolbar and of a list is 16px. */
+@media (pointer: coarse) {
+  .pg-toolbar :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  #button_bar :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  .pg-list-table :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
+    font-size: var(--pg-text-field-touch);
+  }
+}
+
 /* All Orders (view_orders.php). The bar: a rule before the period navigator;
    under 1280 px the rule becomes a line break, so the navigator starts the
    bar's second row with the controls after it, in markup order. A sparkline
@@ -9892,18 +9905,19 @@ button.no-popover:focus-visible {
    the whole text. The utility w-auto sets the width, so the cap is a
    max-width. */
 .pg-orders-bar-end #status { max-width: 200px; }
-/* On a phone Sort, the status select, the type select and the filters button
-   share one row where they fit, the status select taking the free width;
-   Sort stays first in its markup place, so Tab follows the rows. The status
-   select keeps a readable width and the row wraps where a longer Sort label
-   (German "Sortieren nach") leaves it none. */
+/* On a phone the status select takes the rest of Sort's row and the type
+   select and the filters button start the next one. Sharing one row left
+   the status select 66 px, which cut Incomplete and Complete to the same
+   "Tamaml…"; 10rem holds its longest word at 16px, and a longer Sort label
+   (German "Sortieren nach") only moves it under Sort. Everything keeps its
+   markup place, so Tab follows the rows. */
 @media (max-width: 575.98px) {
   .pg-orders-bar-end {
     flex-wrap: wrap;
     width: 100%;
   }
   .pg-orders-bar-end > .pg-toolbar-filter:has(#status) {
-    flex: 1 1 5rem;
+    flex: 1 1 10rem;
     min-width: 0;
   }
   .pg-orders-bar-end #status {
@@ -33055,6 +33069,23 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+/* On a phone the bulk buttons wrapped one under another, so a tap that
+   selected a row grew the bar by up to four lines and pushed the row it
+   selected down the screen. They share one line with the clear button and
+   the count instead, and scroll sideways when they are wider; Select all
+   and the tools keep the line they have in the empty bar. */
+@media (max-width: 767.98px) {
+  .pg-list-table-actions {
+    flex: 1 1 12rem;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .pg-list-table-actions > * {
+    flex: 0 0 auto;
+  }
 }
 /* The columns menu and the details switch keep the bar's right end. On a
    phone four labelled tools are wider than the bar: they wrap inside it
