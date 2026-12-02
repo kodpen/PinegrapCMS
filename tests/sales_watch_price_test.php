@@ -5,7 +5,8 @@
  * Tests for the sales watch's price error shield (includes/fn/sales_watch.php):
  * the usual price over 30 days, a typo price that sells, a real sale price that
  * does not trip, a cost above the price, the 24 hours after a person puts a
- * product back, six products in one pass and the 20 a day.
+ * product back, six products in one pass and the 20 a day, a price an offer
+ * gives left out of the shield.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -156,7 +157,7 @@ function test_sales_watch_price_six_products_close_none()
 	pg_assert_same(6, count($plan['told']));
 
 	$detail = pg_sales_watch_price_detail(sales_watch_price_test_flagged(array(1, 2, 3, 4, 5, 6)), $plan);
-	pg_assert_contains('Price drop on 6 products; a campaign?', $detail);
+	pg_assert_contains('Price drop on 6 products; a bulk price change?', $detail);
 
 	// Five close.
 	$plan = pg_sales_watch_price_plan(sales_watch_price_test_flagged(array(1, 2, 3, 4, 5)), pg_sales_watch_closed_normalize(''), $now, true);
@@ -241,4 +242,56 @@ function test_sales_watch_price_bell_links_product()
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 	pg_assert_contains('pg_ops_alert_bell_url($code, $reader_role, $product_id, $product_exists)', $source, 'the bell asks it');
+}
+
+// The issue's steps: a product at 1,000 for 30 days, an automatic offer of
+// 60% on it alone, 10 units sold in 6 hours. The offer's rows never reach the
+// shield, so nothing is raised.
+function test_sales_watch_price_offer_not_judged()
+{
+	$now = 1800000000;
+	$start = $now - (30 * 86400) - (6 * 3600);
+
+	$sql = pg_sales_watch_price_history_sql(array(7, '8', 0), $start);
+
+	// Both halves leave the offer rows out; an empty or NULL source is a
+	// written price.
+	pg_assert_same(2, substr_count($sql, "((source IS NULL) OR (source <> 'offer'))"));
+	pg_assert_contains('product_id IN (7, 8)', $sql);
+	pg_assert_same('', pg_sales_watch_price_history_sql(array(), $start));
+
+	// What the query returns: the price written before the window; the
+	// offer's 400 rows are not among them.
+	$written = array(array('changed_at' => $start - 86400, 'price' => 100000));
+
+	pg_assert_same(null, pg_sales_watch_price_judge($written, $start, $now, null, 10.0, 0.1, 0.5));
+
+	// The same with Accounting on and a cost between the offer price and
+	// the written one: the under-cost reason reads the written price too.
+	pg_assert_same(null, pg_sales_watch_price_judge($written, $start, $now, 60000, 10.0, 0.1, 0.5));
+
+	// Read with the offer row, it would have been raised.
+	$with_offer = array_merge($written, array(array('changed_at' => $now - (8 * 3600), 'price' => 40000)));
+	$judged = pg_sales_watch_price_judge($with_offer, $start, $now, null, 10.0, 0.1, 0.5);
+	pg_assert_same('half', $judged['reason']);
+}
+
+// A price typed under half of the usual one is still raised while an offer
+// runs on the same product: the typed row is a written price.
+function test_sales_watch_price_typed_price_during_offer()
+{
+	$now = 1800000000;
+	$start = $now - (30 * 86400) - (6 * 3600);
+
+	$written = array(
+		array('changed_at' => $start - 86400, 'price' => 100000),
+		array('changed_at' => $now - (3 * 3600), 'price' => 10000),
+	);
+
+	$judged = pg_sales_watch_price_judge($written, $start, $now, null, 10.0, 0.1, 0.5);
+
+	pg_assert_same('half', $judged['reason']);
+	pg_assert_same(10000, $judged['price']);
+	pg_assert_same(100000, $judged['usual']);
+	pg_assert_same(10.0, $judged['units']);
 }
