@@ -6,7 +6,8 @@ module: container_list_edit
 
 ## Which cells change?
 - Every value `edit_container.php` changes (`pg_container_quick_edit_columns()`): Name, Enabled (Yes/No), Length, Width, Height, Weight and Cost. Text: Created, Last Modified. `tests/container_list_edit_test.php` fails for a new column that is neither.
-- Sizes are typed in inches and the weight in pounds, the units stored; the screen's cm/kg switch is only on the screen. A field opens with the figure at up to four places, no thousands separator, in the site's decimal style (`pg_container_quick_value()`); a zero weight or cost opens blank, as on the screen.
+- Sizes and the weight are shown and typed in the site's Units choice (UN2, `commerce/product-screen-units-and-commission.md`). A field opens with the figure converted as the screen shows it (`pg_container_quick_value($field, $row, $metric)`: cm to 3 places, kg to 4, imperial at up to four), no thousands separator, in the site's decimal style; a zero weight or cost opens blank, as on the screen.
+- Only the changed figure goes through the conversion: the form gets the other figures as stored (`pg_container_quick_form_values()`) and validate and save get `pg_container_quick_metric_fields($field)`, the changed size or weight on a metric site. Re-converting all four rounded the untouched ones (1.0001 in came back 1.0000).
 
 ## Who may change them?
 - The container screen's rights (`validate_ecommerce_access()`): role below User, or a User with `manage_ecommerce`. `view_containers.php` answers `pg_list_edit_request()` before its own access check, so a refusal is JSON.

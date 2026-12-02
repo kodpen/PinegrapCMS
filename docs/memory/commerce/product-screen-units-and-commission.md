@@ -4,12 +4,12 @@ description: Product screen weight and dimensions (lb/in stored, shown in the si
 ---
 
 ## How are weight and dimensions stored and typed?
-- `products.weight`, `length`, `width`, `height` are `decimal(12,4) unsigned`, pounds and inches. The site's choice, Site Settings › Ecommerce › Shipping › "Units of measure": "Kilograms and centimetres" or "Pounds and inches" (`config.ecommerce_metric_units`, 1 or 0, 2026.11.0 step 11.0.298, UN1). Read only through `pg_site_metric_units()` (`product_builder.php`): false while the column is missing.
+- `products.weight`, `length`, `width`, `height` are `decimal(12,4) unsigned`, pounds and inches. The site's choice, Site Settings › Ecommerce › Shipping › "Units of measure": "Kilograms and centimetres" or "Pounds and inches" (`config.ecommerce_metric_units`, 1 or 0, 2026.11.0 step 11.0.298, UN1). Read only through `pg_site_metric_units()`: false while the column is missing. The helpers' module: `measure-units-helpers.md`.
 - A running site keeps 0 after the upgrade; a new installation writes 1 as its owed last step `metric_units`.
-- Unit labels: `kg`/`cm` (same in every language) or `lang('lbs')`/`lang('in')`. The "Convert to metric system" switch and its browser script (`pgProductFigure()`, `pgProductRound()`) are gone (UN1).
+- Unit labels (`pg_measure_unit_label()`): `kg`/`cm` (same in every language) or `lang('lbs')`/`lang('in')`. The "Convert to metric system" switch and its browser script (`pgProductFigure()`, `pgProductRound()`) are gone (UN1).
 - Save: `pg_pb_common_from_post()` and the size check `pg_pb_number_fields_problem()` convert by the setting, never by a posted `convert_to_metric_system`. Four places kept; rounded to two, 0.11 kg was stored as 0.24 lb and came back as 0.1089 kg (#2056, PR #2618).
 - Both separators are read (`pg_pb_decimal_from_input()`). Show: `pg_pb_measure_for_screen()` converts a stored figure for the box: kilograms to four places, centimetres to three, trailing zeros dropped; imperial as stored. Four places of inches carry three of centimetres (33.3 cm would show as 33.2999).
-- The shipping containers' form and list follow the choice in UN2 (`plans/site-units-setting.md`).
+- The shipping containers follow the same choice (UN2): `ui/container-form-units.md`.
 
 ## How is the commission rate limit read?
 - `pg_pb_commission_rate_from_input()` (`product_builder.php`): the typed text through `pg_pb_decimal_from_input()`, rounded to two places and held to 999.99, what `decimal(5,2) unsigned` holds; blank is `0.00`, which `submit_order.php` reads as no limit. Before, the raw text was written and the non-strict session turned `7,5` into 7.00.

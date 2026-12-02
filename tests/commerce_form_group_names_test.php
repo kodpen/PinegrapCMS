@@ -89,7 +89,7 @@ function test_container_dimensions_are_a_legend_with_labelled_boxes()
 
 	pg_assert_contains('<legend class="form-label fs-md">\' . lang(\'Dimensions\') . \'</legend>', $src, 'Dimensions is a legend');
 	pg_assert_true(strpos($src, '<label class="form-label">\' . lang(\'Dimensions\')') === false, 'no orphan Dimensions label');
-	$boxes = array('length' => 'Length', 'width' => 'Width', 'height' => 'Height', 'lengthcm' => 'Length', 'widthcm' => 'Width', 'heightcm' => 'Height');
+	$boxes = array('length' => 'Length', 'width' => 'Width', 'height' => 'Height');
 	foreach ($boxes as $id => $word) {
 		pg_assert_contains('<label for="' . $id . '" class="form-label">\' . lang(\'' . $word . '\') . \'<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>', $src, $id . ' has a visible label marked required');
 		pg_assert_contains('id="' . $id . '" name="' . $id . '"', $src, $id . ' keeps its id and name');
@@ -97,6 +97,7 @@ function test_container_dimensions_are_a_legend_with_labelled_boxes()
 	foreach (array('L', 'W', 'H') as $letter) {
 		pg_assert_true(strpos($src, '>' . $letter . '<') === false, 'no bare ' . $letter . ' add-on');
 	}
-	pg_assert_contains('id="length_inches"', $src, 'the inch row keeps its id');
-	pg_assert_contains('id="length_cm"', $src, 'the cm row keeps its id');
+	// One row of boxes in the site's units; no inch/cm switch or second row.
+	pg_assert_contains('id="container_dimensions" class="row g-3"', $src, 'one row of boxes');
+	pg_assert_true(strpos($src, 'id="lengthcm"') === false, 'no cm boxes');
 }

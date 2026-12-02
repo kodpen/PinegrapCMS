@@ -180,8 +180,8 @@ function test_product_screen_units_and_rate_box()
 {
 	$source = product_screen_units_test_source();
 
-	pg_assert_contains("\$unit_weight = \$metric_units ? 'kg' : lang('lbs');", $source, 'weight unit');
-	pg_assert_contains("\$unit_size = \$metric_units ? 'cm' : lang('in');", $source, 'size unit');
+	pg_assert_contains("\$unit_weight = pg_measure_unit_label('weight', \$metric_units);", $source, 'weight unit');
+	pg_assert_contains("\$unit_size = pg_measure_unit_label('length', \$metric_units);", $source, 'size unit');
 	pg_assert_true(strpos($source, "for=\"weight\">' . \$unit_weight . '</label>") !== false, 'weight label');
 	foreach (array('length', 'width', 'height') as $field) {
 		pg_assert_true(strpos($source, "for=\"" . $field . "\">' . \$unit_size . '</label>") !== false, $field . ' label');
@@ -203,4 +203,14 @@ function test_product_screen_labels_carry_no_hand_written_asterisk()
 
 	pg_assert_false(strpos($source, ">*' . lang(") !== false, 'no label starts with *');
 	pg_assert_true(strpos($source, "for=\"name\" class=\"form-label\">' . lang('Product ID / SKU') . '</label>") !== false, 'the SKU label');
+}
+
+// The unit beside a weight or size box (pg_measure_unit_label(), shared by
+// the product screen and the shipping containers).
+function test_measure_unit_label_follows_the_units()
+{
+	pg_assert_same('kg', pg_measure_unit_label('weight', true));
+	pg_assert_same('cm', pg_measure_unit_label('height', true));
+	pg_assert_same(lang('lbs'), pg_measure_unit_label('weight', false));
+	pg_assert_same(lang('in'), pg_measure_unit_label('length', false));
 }

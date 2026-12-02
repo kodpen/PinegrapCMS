@@ -41,12 +41,12 @@ function test_panel_labels_point_at_their_field()
 }
 
 /**
- * The container's kg field is swapped in for the pound field by script and
- * shares the Weight label through aria-labelledby.
+ * The container's one weight box, in the site's units, is named by its
+ * visible Weight label.
  */
 function test_panel_container_weight_kg_named()
 {
 	$src = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/forms/container_form.php');
-	pg_assert_contains('id="weight_label"', $src, 'container_form.php: Weight label id');
-	pg_assert_true(preg_match('/<input[^>]*id="weightkg"[^>]*aria-labelledby="weight_label"/', $src) === 1, 'container_form.php: #weightkg aria-labelledby');
+	pg_assert_contains('<label for="weight" class="form-label">\' . lang(\'Weight\') . \'</label>', $src, 'container_form.php: Weight label for the box');
+	pg_assert_true(strpos($src, 'id="weightkg"') === false, 'container_form.php: no second kg box');
 }

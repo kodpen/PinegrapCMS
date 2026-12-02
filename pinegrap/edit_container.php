@@ -55,14 +55,12 @@ if (!$_POST) {
         $liveform->assign_field_value('name', $container['name']);
         $liveform->assign_field_value('enabled', $container['enabled']);
 
-        // Remove extra zeros in decimal.
-        $liveform->assign_field_value('length', $container['length'] + 0);
-        $liveform->assign_field_value('width', $container['width'] + 0);
-        $liveform->assign_field_value('height', $container['height'] + 0);
-
-        // If there is a weight, set it; otherwise leave blank.
-        if ($container['weight'] > 0) {
-            $liveform->assign_field_value('weight', $container['weight'] + 0);
+        // The figures in the site's units, without extra zeros; a zero
+        // weight is left blank.
+        foreach (array('length', 'width', 'height', 'weight') as $field) {
+            if (($field !== 'weight') || ($container['weight'] > 0)) {
+                $liveform->assign_field_value($field, pg_pb_measure_for_screen($container[$field] + 0, $field, pg_site_metric_units()));
+            }
         }
 
         // If there is a cost, convert from cents to dollars; otherwise leave blank.

@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The container form, shared by the create and the edit screens
- * (add_container.php, edit_container.php): the options card, its unit
- * switch script and the check of a posted container. The screens keep
+ * (add_container.php, edit_container.php): the options card, its Summary
+ * script and the check of a posted container. The screens keep
  * what differs: the edit screen loads the record, fills the fields, posts
  * its id and offers delete; each writes its own row.
  *
@@ -20,20 +20,33 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The form column (Options card: name and cost; Package card: the
- * dimensions in inches or cm and the weight in pounds or kg) and the
+ * dimensions and the weight in the site's units) and the
  * sticky status column (Status card: the Enabled switch; Summary card: the dimensions,
  * weight and cost in the shown units, filled and kept current by
  * pg_container_form_script(), then $status_rows), in the edit screen
  * layout of product_builder.php. Below lg the status column follows the
- * form in source order. Only the inch and pound fields are posted; the
- * metric fields are converted into them by pg_container_form_script().
+ * form in source order. The figures are typed in kilograms and
+ * centimetres or pounds and inches (pg_site_metric_units()); the save
+ * stores pounds and inches (pg_container_figure()).
  *
- * @param liveform $liveform
- * @param string   $status_rows  More Summary rows (pg_container_form_status_row()), e.g. Last Modified on edit
+ * @param liveform  $liveform
+ * @param string    $status_rows  More Summary rows (pg_container_form_status_row()), e.g. Last Modified on edit
+ * @param bool|null $metric       The site's Units choice; null reads it
  * @return string  HTML
  */
-function pg_container_form_cards($liveform, $status_rows = '')
+function pg_container_form_cards($liveform, $status_rows = '', $metric = null)
 {
+    if ($metric === null) {
+        $metric = pg_site_metric_units();
+    }
+
+    // The boxes take the site's units; the smallest size is the least that
+    // is still above zero once stored at four places of inches.
+    $unit_size = h(pg_measure_unit_label('length', $metric));
+    $unit_weight = h(pg_measure_unit_label('weight', $metric));
+    $size_min = $metric ? '0.001' : '0.0001';
+    $size_max = pg_container_measure_max('length', $metric);
+
     return '
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="card mb-7">
@@ -64,82 +77,35 @@ function pg_container_form_cards($liveform, $status_rows = '')
                                     <div class="row">
                                         <fieldset class="col-12 mt-3 mb-0">
                                             <legend class="form-label fs-md">' . lang('Dimensions') . '</legend>
-                                            <div class="mb-3">
-                                                <div class="form-field d-inline-grid me-5">
-                                                    <input type="radio" class="radio" id="length_type_inches" name="length_type" value="inches" checked />
-                                                    <label class="" for="length_type_inches">' . lang('Inches') . '</label>
-                                                </div>
-                                                <div class="form-field d-inline-grid me-5">
-                                                    <input type="radio" class="radio" id="length_type_cm" name="length_type" value="cm" />
-                                                    <label class="" for="length_type_cm">' . lang('Cm') . '</label>
-                                                </div>
-                                            </div>
-                                            <div id="length_inches" class="row g-3">
-                                                <div class="col-12 md:col-3">
+                                            <div id="container_dimensions" class="row g-3">
+                                                <div class="col-12 md:col-4">
                                                     <label for="length" class="form-label">' . lang('Length') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
-                                                        <span class="form-adorn-text" aria-hidden="true">' . lang('in') . '</span>
-                                                        <input type="number" step="any" min="0.0001" max="' . pg_container_dimension_max() . '" id="length" name="length" value="' . h($liveform->get_field_value('length')) . '" class="form-ghost' . ($liveform->check_field_error('length') ? ' is-invalid' : '') . '" />
+                                                        <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
+                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="length" name="length" required value="' . h($liveform->get_field_value('length')) . '" class="form-ghost' . ($liveform->check_field_error('length') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
-                                                <div class="col-12 md:col-3">
+                                                <div class="col-12 md:col-4">
                                                     <label for="width" class="form-label">' . lang('Width') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
-                                                        <span class="form-adorn-text" aria-hidden="true">' . lang('in') . '</span>
-                                                        <input type="number" step="any" min="0.0001" max="' . pg_container_dimension_max() . '" id="width" name="width" value="' . h($liveform->get_field_value('width')) . '" class="form-ghost' . ($liveform->check_field_error('width') ? ' is-invalid' : '') . '" />
+                                                        <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
+                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="width" name="width" required value="' . h($liveform->get_field_value('width')) . '" class="form-ghost' . ($liveform->check_field_error('width') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
-                                                <div class="col-12 md:col-3">
+                                                <div class="col-12 md:col-4">
                                                     <label for="height" class="form-label">' . lang('Height') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                     <label class="form-control form-adorn form-adorn-end">
-                                                        <span class="form-adorn-text" aria-hidden="true">' . lang('in') . '</span>
-                                                        <input type="number" step="any" min="0.0001" max="' . pg_container_dimension_max() . '" id="height" name="height" value="' . h($liveform->get_field_value('height')) . '" class="form-ghost' . ($liveform->check_field_error('height') ? ' is-invalid' : '') . '" />
-                                                    </label>
-                                                </div>
-                                            </div>
-                                            <div id="length_cm" class="row g-3 d-none">
-                                                <div class="col-12 md:col-3">
-                                                    <label for="lengthcm" class="form-label">' . lang('Length') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
-                                                    <label class="form-control form-adorn form-adorn-end">
-                                                        <span class="form-adorn-text" aria-hidden="true">' . lang('cm') . '</span>
-                                                        <input type="number" step="any" min="0.01" max="253999999.9997" id="lengthcm" name="lengthcm" class="form-ghost" />
-                                                    </label>
-                                                </div>
-                                                <div class="col-12 md:col-3">
-                                                    <label for="widthcm" class="form-label">' . lang('Width') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
-                                                    <label class="form-control form-adorn form-adorn-end">
-                                                        <span class="form-adorn-text" aria-hidden="true">' . lang('cm') . '</span>
-                                                        <input type="number" step="any" min="0.01" max="253999999.9997" id="widthcm" name="widthcm" class="form-ghost" />
-                                                    </label>
-                                                </div>
-                                                <div class="col-12 md:col-3">
-                                                    <label for="heightcm" class="form-label">' . lang('Height') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
-                                                    <label class="form-control form-adorn form-adorn-end">
-                                                        <span class="form-adorn-text" aria-hidden="true">' . lang('cm') . '</span>
-                                                        <input type="number" step="any" min="0.01" max="253999999.9997" id="heightcm" name="heightcm" class="form-ghost" />
+                                                        <span class="form-adorn-text" aria-hidden="true">' . $unit_size . '</span>
+                                                        <input type="number" step="any" min="' . $size_min . '" max="' . $size_max . '" id="height" name="height" required value="' . h($liveform->get_field_value('height')) . '" class="form-ghost' . ($liveform->check_field_error('height') ? ' is-invalid' : '') . '" />
                                                     </label>
                                                 </div>
                                             </div>
                                         </fieldset>
                                         <div class="col-12 pg-field-span-3 my-3">
-                                            <label for="weight" id="weight_label" class="form-label">' . lang('Weight') . '</label>
-                                            <div class="mb-3">
-                                                <div class="form-field d-inline-grid me-5">
-                                                    <input type="radio" class="radio" id="weight_type_pounds" name="weight_type" value="pounds" checked />
-                                                    <label class="" for="weight_type_pounds">' . lang('Pounds') . '</label>
-                                                </div>
-                                                <div class="form-field d-inline-grid me-5">
-                                                    <input type="radio" class="radio" id="weight_type_kg" name="weight_type" value="kg" />
-                                                    <label class="" for="weight_type_kg">' . lang('Kg') . '</label>
-                                                </div>
-                                            </div>
-                                            <label id="weight_pound" class="form-control form-adorn form-adorn-end">
-                                                <span class="form-adorn-text" aria-hidden="true">' . lang('lbs') . '</span>
-                                                <input type="number" step="any" min="0" max="' . pg_container_dimension_max() . '" id="weight" name="weight" value="' . h($liveform->get_field_value('weight')) . '" class="form-ghost' . ($liveform->check_field_error('weight') ? ' is-invalid' : '') . '" />
-                                            </label>
-                                            <label id="weight_kg" class="form-control form-adorn form-adorn-end d-none">
-                                                <span class="form-adorn-text" aria-hidden="true">' . lang('kg') . '</span>
-                                                <input type="number" step="any" min="0" max="45359236.9999" id="weightkg" name="weightkg" class="form-ghost" aria-labelledby="weight_label" />
+                                            <label for="weight" class="form-label">' . lang('Weight') . '</label>
+                                            <label class="form-control form-adorn form-adorn-end">
+                                                <span class="form-adorn-text" aria-hidden="true">' . $unit_weight . '</span>
+                                                <input type="number" step="any" min="0" max="' . pg_container_measure_max('weight', $metric) . '" id="weight" name="weight" value="' . h($liveform->get_field_value('weight')) . '" class="form-ghost' . ($liveform->check_field_error('weight') ? ' is-invalid' : '') . '" />
                                             </label>
                                         </div>
                                     </div>
@@ -168,11 +134,11 @@ function pg_container_form_cards($liveform, $status_rows = '')
                                         <dl class="mb-0">
                                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                                 <dt class="fw-normal">' . lang('Dimensions') . '</dt>
-                                                <dd class="mb-0 fw-bold text-end text-break" id="container_summary_dimensions" data-in="' . h(lang('in')) . '" data-cm="' . h(lang('cm')) . '"></dd>
+                                                <dd class="mb-0 fw-bold text-end text-break" id="container_summary_dimensions" data-unit="' . $unit_size . '"></dd>
                                             </div>
                                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                                 <dt class="fw-normal">' . lang('Weight') . '</dt>
-                                                <dd class="mb-0 fw-bold text-end text-break" id="container_summary_weight" data-lbs="' . h(lang('lbs')) . '" data-kg="' . h(lang('kg')) . '"></dd>
+                                                <dd class="mb-0 fw-bold text-end text-break" id="container_summary_weight" data-unit="' . $unit_weight . '"></dd>
                                             </div>
                                             <div class="d-flex justify-content-between gap-3 py-2">
                                                 <dt class="fw-normal">' . lang('Cost') . '</dt>
@@ -228,9 +194,8 @@ function pg_container_form_layout($cards, $buttons)
 }
 
 /**
- * The script that switches the units, keeps the metric fields and the
- * posted inch and pound fields in step and fills the Summary of
- * pg_container_form_cards(); printed after the form.
+ * The script that fills the Summary of pg_container_form_cards() and
+ * keeps it current; printed after the form.
  *
  * @return string  HTML
  */
@@ -239,61 +204,20 @@ function pg_container_form_script()
     return '
                     <script>
                     $(function() {
-                        // Convert a typed figure and round it: cm to two places,
-                        // inches, pounds and kg to four (the columns are
-                        // decimal(12,4)); a blank or unreadable source leaves the
-                        // other box blank.
-                        function convert(value, factor, places) {
-                            var n = parseFloat(String(value).replace(",", "."));
-                            if (value === "" || isNaN(n)) return "";
-                            return String(Number((n * factor).toFixed(places)));
-                        }
-                        var pairs = [["length", "lengthcm"], ["width", "widthcm"], ["height", "heightcm"]];
-                        $.each(pairs, function(i, pair) {
-                            var $in = $("#" + pair[0]), $cm = $("#" + pair[1]);
-                            $cm.val(convert($in.val(), 2.54, 2));
-                            $in.on("input", function() { $cm.val(convert($in.val(), 2.54, 2)); });
-                            $cm.on("input", function() { $in.val(convert($cm.val(), 0.3937007874, 4)); });
-                        });
-                        // Only the boxes of the shown unit are required: a required
-                        // box hidden with d-none would block the save without a
-                        // visible message.
-                        function lengthUnit() {
-                            var isInches = $("#length_type_inches").is(":checked");
-                            $("#length_inches").toggleClass("d-none", !isInches);
-                            $("#length_cm").toggleClass("d-none", isInches);
-                            $("#length, #width, #height").prop("required", isInches);
-                            $("#lengthcm, #widthcm, #heightcm").prop("required", !isInches);
-                        }
-                        $("input[name=length_type]").on("change", lengthUnit);
-                        lengthUnit();
-                        $("#weightkg").val(convert($("#weight").val(), 0.45359237, 4));
-                        $("#weight").on("input", function() { $("#weightkg").val(convert($(this).val(), 0.45359237, 4)); });
-                        $("#weightkg").on("input", function() { $("#weight").val(convert($(this).val(), 2.20462262, 4)); });
-                        $("input[name=weight_type]").on("change", function() {
-                            var isLbs = $("#weight_type_pounds").is(":checked");
-                            $("#weight_pound").toggleClass("d-none", !isLbs);
-                            $("#weight_kg").toggleClass("d-none", isLbs);
-                        });
-                        // The Summary shows the figures in the shown units and
-                        // follows every box and unit switch; bound after the
-                        // converters above, so the other unit is already filled.
+                        // The Summary shows the figures in the site units and
+                        // follows every box.
                         function summary() {
-                            var isInches = $("#length_type_inches").is(":checked");
-                            var ids = isInches ? ["length", "width", "height"] : ["lengthcm", "widthcm", "heightcm"];
                             var $dims = $("#container_summary_dimensions");
-                            var figures = $.map(ids, function(id) { return $.trim($("#" + id).val()); });
-                            $dims.text($.grep(figures, function(f) { return f === ""; }).length ? "" : figures.join(" × ") + " " + $dims.attr(isInches ? "data-in" : "data-cm"));
-                            var isLbs = $("#weight_type_pounds").is(":checked");
+                            var figures = $.map(["length", "width", "height"], function(id) { return $.trim($("#" + id).val()); });
+                            $dims.text($.grep(figures, function(f) { return f === ""; }).length ? "" : figures.join(" × ") + " " + $dims.attr("data-unit"));
                             var $weight = $("#container_summary_weight");
-                            var weight = $.trim($(isLbs ? "#weight" : "#weightkg").val());
-                            $weight.text(weight === "" ? "" : weight + " " + $weight.attr(isLbs ? "data-lbs" : "data-kg"));
+                            var weight = $.trim($("#weight").val());
+                            $weight.text(weight === "" ? "" : weight + " " + $weight.attr("data-unit"));
                             var $cost = $("#container_summary_cost");
                             var cost = $.trim($("#cost").val());
                             $cost.text(cost === "" ? "" : $cost.attr("data-symbol") + cost);
                         }
-                        $("#length, #width, #height, #lengthcm, #widthcm, #heightcm, #weight, #weightkg, #cost").on("input", summary);
-                        $("input[name=length_type], input[name=weight_type]").on("change", summary);
+                        $("#length, #width, #height, #weight, #cost").on("input", summary);
                         summary();
                     });
                     </script>
@@ -306,13 +230,17 @@ function pg_container_form_script()
  * dimensions are greater than zero, and every figure fits its column (the
  * site runs a non-strict sql_mode, which would store a negative or
  * non-numeric figure as 0 and an oversized one as the column's limit). A
- * blank weight or cost is allowed. Errors are marked on the liveform.
+ * blank weight or cost is allowed. A metric figure is checked as it will
+ * be stored, and a too large one is named in the units it was typed in.
+ * Errors are marked on the liveform.
  *
- * @param liveform $liveform
- * @param int      $container_id The container being edited, 0 for a new one
+ * @param liveform        $liveform
+ * @param int             $container_id The container being edited, 0 for a new one
+ * @param bool|array|null $metric       Figures typed in kilograms and centimetres
+ *                                      (pg_container_typed_metric())
  * @return void
  */
-function pg_container_form_validate($liveform, $container_id = 0)
+function pg_container_form_validate($liveform, $container_id = 0, $metric = null)
 {
     $liveform->validate_required_field('name', lang('Name is required.'));
     $liveform->validate_required_field('length', lang('Length is required.'));
@@ -332,13 +260,18 @@ function pg_container_form_validate($liveform, $container_id = 0)
         }
     }
 
-    $dimension_max = pg_container_format_measure(pg_container_dimension_max());
+    // The largest figure as the box takes it, with its unit.
+    $top = function ($field) use ($metric) {
+        $typed_metric = pg_container_typed_metric($metric, $field);
+
+        return pg_container_format_measure(pg_container_measure_max($field, $typed_metric)) . ' ' . pg_measure_unit_label($field, $typed_metric);
+    };
 
     $checks = array(
-        'length' => array(true, pg_container_dimension_max(), lang('Sorry, the length must be greater than zero.'), lang(array('string' => 'Sorry, the length must not be greater than {var:1}.', 'vars' => array($dimension_max)))),
-        'width' => array(true, pg_container_dimension_max(), lang('Sorry, the width must be greater than zero.'), lang(array('string' => 'Sorry, the width must not be greater than {var:1}.', 'vars' => array($dimension_max)))),
-        'height' => array(true, pg_container_dimension_max(), lang('Sorry, the height must be greater than zero.'), lang(array('string' => 'Sorry, the height must not be greater than {var:1}.', 'vars' => array($dimension_max)))),
-        'weight' => array(false, pg_container_dimension_max(), lang('Sorry, the weight must be a number of zero or more.'), lang(array('string' => 'Sorry, the weight must not be greater than {var:1}.', 'vars' => array($dimension_max)))),
+        'length' => array(true, pg_container_dimension_max(), lang('Sorry, the length must be greater than zero.'), lang(array('string' => 'Sorry, the length must not be greater than {var:1}.', 'vars' => array($top('length'))))),
+        'width' => array(true, pg_container_dimension_max(), lang('Sorry, the width must be greater than zero.'), lang(array('string' => 'Sorry, the width must not be greater than {var:1}.', 'vars' => array($top('width'))))),
+        'height' => array(true, pg_container_dimension_max(), lang('Sorry, the height must be greater than zero.'), lang(array('string' => 'Sorry, the height must not be greater than {var:1}.', 'vars' => array($top('height'))))),
+        'weight' => array(false, pg_container_dimension_max(), lang('Sorry, the weight must be a number of zero or more.'), lang(array('string' => 'Sorry, the weight must not be greater than {var:1}.', 'vars' => array($top('weight'))))),
         'cost' => array(false, pg_container_cost_max(), lang('Sorry, the cost must be an amount of zero or more.'), lang(array('string' => 'Sorry, the cost must not be greater than {var:1}.', 'vars' => array(pg_format_money(pg_container_cost_max(), BASE_CURRENCY_SYMBOL))))));
 
     foreach ($checks as $field => $check) {
@@ -351,6 +284,13 @@ function pg_container_form_validate($liveform, $container_id = 0)
         // A blank weight or cost is stored as 0, "none".
         if (!$check[0] && is_scalar($value) && (trim((string) $value) === '')) {
             continue;
+        }
+
+        // A metric figure that reads as a number is checked as stored:
+        // above zero and within the column once in inches or pounds.
+        if (($field !== 'cost') && pg_container_typed_metric($metric, $field)
+            && (pg_container_number_check($value, INF, false) === '')) {
+            $value = pg_container_figure($value, $field, true);
         }
 
         $problem = pg_container_number_check($value, $check[1], $check[0]);
@@ -371,6 +311,48 @@ function pg_container_form_validate($liveform, $container_id = 0)
 function pg_container_dimension_max()
 {
     return 99999999.9999;
+}
+
+/**
+ * The largest length, width, height or weight a box takes in the units it
+ * is typed in: the column's top, converted and cut (never rounded up) to
+ * four places, so the top typed in centimetres or kilograms still fits.
+ *
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric
+ * @return float
+ */
+function pg_container_measure_max($field, $metric)
+{
+    if (!$metric) {
+        return pg_container_dimension_max();
+    }
+
+    $factor = ($field === 'weight') ? 0.45359237 : 2.54;
+
+    return floor(pg_container_dimension_max() * $factor * 10000) / 10000;
+}
+
+/**
+ * Whether a field's figure is typed in kilograms or centimetres: null reads
+ * the site's Units choice, a bool holds for every field, a list names the
+ * fields that are (the list's quick edit converts only the changed one).
+ *
+ * @param bool|array|null $metric
+ * @param string          $field
+ * @return bool
+ */
+function pg_container_typed_metric($metric, $field)
+{
+    if ($metric === null) {
+        return pg_site_metric_units();
+    }
+
+    if (is_array($metric)) {
+        return in_array($field, $metric, true);
+    }
+
+    return (bool) $metric;
 }
 
 /**
@@ -460,12 +442,15 @@ function pg_container_format_measure($value)
 /**
  * A checked length, width, height or weight as the figure to store: a
  * decimal comma read as a point, rounded to the column's four places, blank
- * as 0.
+ * as 0. A metric figure is converted to inches or pounds with the product
+ * screen's conversion (pg_pb_measure_from_input()).
  *
- * @param mixed $value
+ * @param mixed  $value
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric  The figure is in kilograms or centimetres
  * @return string
  */
-function pg_container_figure($value)
+function pg_container_figure($value, $field = 'length', $metric = false)
 {
     $text = is_scalar($value) ? trim((string) $value) : '';
 
@@ -473,7 +458,13 @@ function pg_container_figure($value)
         $text = str_replace(',', '.', $text);
     }
 
-    return is_numeric($text) ? number_format(round((float) $text, 4), 4, '.', '') : '0';
+    if (!is_numeric($text)) {
+        return '0';
+    }
+
+    $number = $metric ? pg_pb_measure_from_input($text, $field, true) : round((float) $text, 4);
+
+    return number_format($number, 4, '.', '');
 }
 
 /**
@@ -482,12 +473,14 @@ function pg_container_figure($value)
  * and who changed it when. Used by the edit screen and the list's quick
  * edit (includes/fn/container_list_edit.php).
  *
- * @param liveform $liveform
- * @param int      $container_id
- * @param int      $user_id
+ * @param liveform        $liveform
+ * @param int             $container_id
+ * @param int             $user_id
+ * @param bool|array|null $metric  Figures typed in kilograms and centimetres
+ *                                 (pg_container_typed_metric())
  * @return bool    whether the query ran
  */
-function pg_container_form_save($liveform, $container_id, $user_id)
+function pg_container_form_save($liveform, $container_id, $user_id, $metric = null)
 {
     $cost = (int) round(pg_parse_amount($liveform->get_field_value('cost')) * 100);
 
@@ -507,10 +500,10 @@ function pg_container_form_save($liveform, $container_id, $user_id)
         array(
             (string) $liveform->get_field_value('name'),
             $liveform->get_field_value('enabled') ? '1' : '0',
-            pg_container_figure($liveform->get_field_value('length')),
-            pg_container_figure($liveform->get_field_value('width')),
-            pg_container_figure($liveform->get_field_value('height')),
-            pg_container_figure($liveform->get_field_value('weight')),
+            pg_container_figure($liveform->get_field_value('length'), 'length', pg_container_typed_metric($metric, 'length')),
+            pg_container_figure($liveform->get_field_value('width'), 'width', pg_container_typed_metric($metric, 'width')),
+            pg_container_figure($liveform->get_field_value('height'), 'height', pg_container_typed_metric($metric, 'height')),
+            pg_container_figure($liveform->get_field_value('weight'), 'weight', pg_container_typed_metric($metric, 'weight')),
             (string) $cost,
             (string) (int) $user_id,
             (string) (int) $container_id,

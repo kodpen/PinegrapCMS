@@ -1,0 +1,147 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Weights and sizes in the panel: the site's Units choice (Site Settings ›
+ * Ecommerce › Shipping, config.ecommerce_metric_units), the reader of a
+ * typed decimal with either separator, and the conversion between the
+ * stored pounds and inches (decimal(12,4) columns) and the kilograms and
+ * centimetres a metric site shows and takes. Used by the product screen
+ * (product_builder.php) and the shipping containers' form and list.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Read a decimal quantity (weight, dimension) typed with either separator.
+ *
+ * Same problem as pg_pb_price_to_cents(): "0,5" cast straight to a number is
+ * zero, so a half-kilo product was stored weightless while its price on the
+ * same form parsed fine. The rule differs in one respect: the last separator
+ * is always the decimal point, whatever follows it, because dimensions are
+ * routinely given to three places ("0,125" kg) where a price never is.
+ *
+ *   12,5     -> 12.5       1,234.56 -> 1234.56
+ *   12.5     -> 12.5       1.234,56 -> 1234.56
+ *   0,125    -> 0.125      ""       -> 0.0
+ *
+ * @param string $value
+ * @return float
+ */
+function pg_pb_decimal_from_input($value)
+{
+    $value = preg_replace('/[^0-9.,]/', '', trim((string) $value));
+
+    if ($value === '') {
+        return 0.0;
+    }
+
+    // The later of the two; strrpos() answers false for one not there, which
+    // max() kept over a separator at position 0 (",5").
+    $dot   = strrpos($value, '.');
+    $comma = strrpos($value, ',');
+    $pos   = ($dot === false) ? $comma : (($comma === false) ? $dot : max($dot, $comma));
+
+    if ($pos === false) {
+        return (float) $value;
+    }
+
+    $whole    = preg_replace('/[.,]/', '', substr($value, 0, $pos));
+    $fraction = substr($value, $pos + 1);
+
+    return (float) (($whole === '' ? '0' : $whole) . '.' . ($fraction === '' ? '0' : $fraction));
+}
+
+/**
+ * The site's Units choice (Site Settings › Ecommerce › Shipping): true for
+ * kilograms and centimetres, false for pounds and inches, which is also the
+ * answer while the column is missing (before the upgrade). The panel boxes
+ * that take a weight or a size show and take figures in these units; the
+ * columns keep pounds and inches. Read once per request.
+ *
+ * @return bool
+ */
+function pg_site_metric_units()
+{
+    static $metric = null;
+
+    if ($metric === null) {
+        $metric = pg_schema_has('config', 'ecommerce_metric_units')
+            && ((int) db_value("SELECT ecommerce_metric_units FROM config LIMIT 1") === 1);
+    }
+
+    return $metric;
+}
+
+/**
+ * A weight or dimension typed on the product screen as its column stores
+ * it: pounds and inches, converted from kilograms and centimetres on a site
+ * whose Units choice is metric. The columns are decimal(12,4), so the
+ * converted figure keeps four places: rounded to two, 0.11 kg was stored as
+ * 0.24 lb and read back as 0.1089 kg.
+ *
+ * @param mixed  $value
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric  The figure is in kilograms or centimetres
+ * @return float
+ */
+function pg_pb_measure_from_input($value, $field, $metric)
+{
+    $number = pg_pb_decimal_from_input(is_scalar($value) ? $value : '');
+
+    if ($metric) {
+        $number = round($number * (($field === 'weight') ? 2.20462262185 : 0.39370078740158), 4);
+    }
+
+    return $number;
+}
+
+/**
+ * A stored weight or dimension (pounds or inches) as the product screen's box
+ * shows it in the site's units. Imperial is shown as stored. Metric is
+ * converted and trimmed of trailing zeros: kilograms to four places,
+ * centimetres to three, as much as four places of pounds and inches carry,
+ * so a figure typed at that precision comes back as typed (33.3 cm is
+ * stored as 13.1102 in, 33.2999 cm at four places). Pure.
+ *
+ * @param mixed  $stored
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric
+ * @return string
+ */
+function pg_pb_measure_for_screen($stored, $field, $metric)
+{
+    if (!$metric) {
+        return (string) $stored;
+    }
+
+    $weight = ($field === 'weight');
+    $number = round((float) $stored * ($weight ? 0.45359237 : 2.54), $weight ? 4 : 3);
+    $text   = rtrim(rtrim(number_format($number, $weight ? 4 : 3, '.', ''), '0'), '.');
+
+    return ($text === '' || $text === '-0') ? '0' : $text;
+}
+
+/**
+ * The unit printed beside a weight or size box: kg and cm read the same in
+ * every language, lbs and in are translated.
+ *
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric
+ * @return string  Plain text
+ */
+function pg_measure_unit_label($field, $metric)
+{
+    if ($field === 'weight') {
+        return $metric ? 'kg' : lang('lbs');
+    }
+
+    return $metric ? 'cm' : lang('in');
+}

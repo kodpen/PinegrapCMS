@@ -110,3 +110,59 @@ function test_container_form_uses_the_wide_edit_layout()
 	pg_assert_contains('Box &lt;A&gt;', $html, 'the name is escaped');
 	pg_assert_true(strpos($html, '<button>Save</button>') > $bar, 'the buttons sit in the save bar');
 }
+
+// A container typed in centimetres and kilograms is stored in inches and
+// pounds at the columns' four places, with the product screen's conversion;
+// on a pounds-and-inches site the figure is stored as typed.
+function test_container_figure_converts_metric_to_the_stored_units()
+{
+	pg_assert_same('13.1102', pg_container_figure('33,3', 'length', true), 'cm to in, comma');
+	pg_assert_same('13.1102', pg_container_figure('33.3', 'width', true), 'cm to in, point');
+	pg_assert_same('0.2756', pg_container_figure('0,125', 'weight', true), 'kg to lb');
+	pg_assert_same('0.1250', pg_container_figure('0,125', 'weight', false), 'imperial as typed');
+	pg_assert_same('0', pg_container_figure('', 'weight', true), 'blank is 0');
+	pg_assert_same(pg_pb_measure_for_screen('13.1102', 'length', true), '33.3', 'the stored figure reopens as typed');
+}
+
+// The largest figure a box takes, in the units it is typed in: what the
+// decimal(12,4) column holds, cut (never rounded up) to four places.
+function test_container_measure_max_follows_the_units()
+{
+	pg_assert_same(99999999.9999, pg_container_measure_max('length', false));
+	pg_assert_same(253999999.9997, pg_container_measure_max('height', true));
+	pg_assert_same(45359236.9999, pg_container_measure_max('weight', true));
+	pg_assert_same('99999999.9999', pg_container_figure((string) pg_container_measure_max('length', true), 'length', true), 'the metric top fits the column');
+}
+
+// The form has one box per figure, labelled in the site's units; the old
+// inch/cm and pound/kg switches are gone.
+function test_container_form_labels_follow_the_units()
+{
+	if (!defined('BASE_CURRENCY_SYMBOL')) {
+		define('BASE_CURRENCY_SYMBOL', '$');
+	}
+
+	$liveform = new class {
+		public function get_field_value($name)
+		{
+			return array('name' => 'Box', 'length' => '33.3')[$name] ?? '';
+		}
+
+		public function check_field_error($name)
+		{
+			return false;
+		}
+	};
+
+	$metric = pg_container_form_cards($liveform, '', true);
+	pg_assert_contains('aria-hidden="true">cm</span>', $metric, 'centimetres');
+	pg_assert_contains('aria-hidden="true">kg</span>', $metric, 'kilograms');
+	pg_assert_contains('max="253999999.9997" id="length"', $metric, 'the box takes the column top in centimetres');
+	pg_assert_false(strpos($metric, 'length_type') !== false, 'no unit switch');
+	pg_assert_false(strpos($metric, 'lengthcm') !== false, 'no second set of boxes');
+
+	$imperial = pg_container_form_cards($liveform, '', false);
+	pg_assert_contains('aria-hidden="true">' . lang('in') . '</span>', $imperial, 'inches');
+	pg_assert_contains('aria-hidden="true">' . lang('lbs') . '</span>', $imperial, 'pounds');
+	pg_assert_false(strpos(pg_container_form_script(), 'lengthcm') !== false, 'the script converts nothing');
+}
