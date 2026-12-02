@@ -63,6 +63,7 @@
 - concurrent-agents.md: Several agents or threads on the repo at once: own branch and area, rebase before push, migration sub-step numbers that do not collide
 - config-file-opcache.md: Why every write of data/config.php asks OPcache to forget the file (pg_opcache_forget()), what a save lost without it, which screens write config.php (#12696)
 - consent-log-and-audit-trail.md: consent_log and audit_log (11.0.16): the person token, consent row rules, what pg_audit() keeps (changed fields, masked secrets, size limits), who writes them
+- consent-log-checkout-writer.md: The checkout writer of consent_log (source checkout): where pg_consent_log_checkout() is called, which posts write a row, which buyers get none
 - consent-log-cookie-notice.md: How the cookie notice's answers reach consent_log: consent_answer.php, the cookie as baseline, the same-origin check instead of a token, rate limit, signed-in and ghosting visitors
 - consent-log-writer-gaps.md: What the e-mail consent log writers leave unrecorded or record unasked (custom layouts without the box), what was run against them, open questions for the owner (PR #1581)
 - consent-log-writers.md: Who writes consent_log rows: own e-mail and SMS marketing answers (sign-up, preferences, one-click, checkout, custom form; PR #1581, #3660), accepted checkout documents as contract rows (PR #2000)
@@ -125,6 +126,7 @@
 - form-data-output-escape-flag.md: prepare_form_data_for_output() escapes for HTML by default; a value bound for a query, JavaScript or h() passes false as the third argument (saved report filters, quiz Correct Answer, PR #3544)
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, the global opt-out [decision: decisions-made-product-148.md]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
+- form-single-opt-in-resubscribe.md: A signed-in visitor who left a mailing list and signs up again through its single opt-in form is subscribed again: the group's opt_in row 1, consent_log granted, contacts.opt_in untouched [decision: here]
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-session-flag.md: $_SESSION['software']['guest'] exists only after a visitor picks Guest; every guest-access check reads it with ?? false
@@ -264,8 +266,8 @@
 - translation-translatable-text.md: What pg_tr_translatable() counts as text to translate and what it leaves out as data (tokens, codes, Lorem ipsum, data: URIs, JSON, whole-value code); lone addresses stay
 - two-step-sign-in-expiry.md: Second step (mfa.php) and device-limit question that waited past 10 minutes: the reason on the origin sign-in screen, account name and send_to kept (PR #3309)
 - two-step-sign-in.md: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where the gate sits in every sign-in path, storage, API and ShipWorks behaviour, recovery, encryption key risk
-- user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186)
-- user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes
+- user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: here]
+- user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: here]
 - vanilla-calendar-library.md: The vendored vanilla-calendar-pro (assets/lib/vanilla-calendar-pro/, 3.4.0, unmodified) behind the one date-and-time control: why, how it loads once, how to update it [decision: decisions-made-panel-2.md, decisions-made-panel.md]
 - visitor-form-list-fields.md: Visitor form handlers with a field posted as a list: member registration and activation, the reservation and watcher forms' session index, the built-in CAPTCHA answer (PR #11061)
 - volunteer-account-list.md: My Account's account.volunteering list (the member's coming volunteer shifts), its tokens, and the designer twins of the volunteering section and list
