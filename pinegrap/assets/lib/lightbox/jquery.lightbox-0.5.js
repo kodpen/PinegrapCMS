@@ -198,8 +198,13 @@
 			var objImagePreloader = new Image();
 			objImagePreloader.onload = function() {
 				software_$('#lightbox-image').attr('src',settings.imageArray[settings.activeImage][0]);
+				// Scale the photo down to the window (a phone is narrower than
+				// most photos), keeping its ratio, before the box is sized
+				var arrPageSizes = ___getPageSize();
+				var arrFit = ___fit_image_to_window(objImagePreloader.width, objImagePreloader.height, arrPageSizes[2], arrPageSizes[3], settings.containerBorderSize);
+				software_$('#lightbox-image').css({ width: arrFit[0], height: arrFit[1] });
 				// Perfomance an effect in the image container resizing it
-				_resize_container_image_box(objImagePreloader.width,objImagePreloader.height);
+				_resize_container_image_box(arrFit[0],arrFit[1]);
 				//	clear onLoad, IE behaves irratically with animated gifs otherwise
 				objImagePreloader.onload=function(){};
 			};
@@ -423,6 +428,25 @@
 		 *
 		 * @return Array Return an array with page width, height and window width, height
 		 */
+		/**
+		 * The size a photo is drawn at: its own size, or scaled down (ratio
+		 * kept) so the box, its padding, the caption bar under it and the
+		 * box's top offset (a tenth of the window) fit in the window.
+		 *
+		 * @return Array [width, height], whole pixels, at least 1
+		 */
+		function ___fit_image_to_window(intImageWidth, intImageHeight, intWindowWidth, intWindowHeight, intBorder) {
+			var intMaxWidth = intWindowWidth - (intBorder * 2) - 20;
+			var intMaxHeight = intWindowHeight - (intWindowHeight / 10) - (intBorder * 2) - 60;
+			var fltScale = 1;
+			if ( intImageWidth > 0 && intMaxWidth > 0 && intImageWidth > intMaxWidth ) {
+				fltScale = intMaxWidth / intImageWidth;
+			}
+			if ( intImageHeight > 0 && intMaxHeight > 0 && intImageHeight * fltScale > intMaxHeight ) {
+				fltScale = intMaxHeight / intImageHeight;
+			}
+			return [Math.max(1, Math.floor(intImageWidth * fltScale)), Math.max(1, Math.floor(intImageHeight * fltScale))];
+		}
 		function ___getPageSize() {
 			var xScroll, yScroll;
 			if (window.innerHeight && window.scrollMaxY) {	

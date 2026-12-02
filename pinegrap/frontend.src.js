@@ -419,8 +419,10 @@ software_$(document).ready(function() {
     
         // Add keyboard shortcuts.
         software_$(window).bind('keydown', function(event) {
-            if (event.ctrlKey || event.metaKey) {
-                switch (String.fromCharCode(event.which).toLowerCase()) {
+            var shortcut = software_ctrl_shortcut(event);
+
+            if (shortcut !== '') {
+                switch (shortcut) {
                     case 'd':
                         event.preventDefault();
                         toolbar_button.trigger('click');
@@ -1162,6 +1164,25 @@ function software_open_edit_region_dialog(region_id, region_type, region_name, r
     CKEDITOR.replace('software_edit_region_textarea', software_ckeditor_config);
 }
 
+// The letter of a Ctrl (Cmd) shortcut, or '' when the key is typing: no
+// Ctrl or Cmd, with Alt, or an AltGraph key. Windows reports AltGr as
+// Ctrl+Alt, and AltGr+E types the euro sign on a Turkish Q keyboard. Twin of
+// window.pgCtrlShortcut() in backend.src.js, which site pages do not load.
+function software_ctrl_shortcut(event)
+{
+    var native = (event && event.originalEvent) || event;
+
+    if (!event || !(event.ctrlKey || event.metaKey) || event.altKey) {
+        return '';
+    }
+
+    if (native && (typeof native.getModifierState === 'function') && native.getModifierState('AltGraph')) {
+        return '';
+    }
+
+    return String.fromCharCode(event.which || event.keyCode || 0).toLowerCase();
+}
+
 // this function initializes the photo gallery
 function software_init_photo_gallery(thumbnails)
 {
@@ -1183,16 +1204,20 @@ function software_init_photo_gallery(thumbnails)
         // if this is an album, then adjust it's frame's width and height, 
         // and then add a click event listener to send the browser to the next level of the photo gallery
         if (object_type == 'album') {
-            // set a dealy to resize the album frames, 
-            // this is required so that safari will correctly render the album frames
-            setTimeout (function () {
-                // adjust the width and height for the ablum frames
-                software_$(software_$(software_$('.software_photo_gallery_album #' + object_id)[0].parentNode).find('#album_frame_1')[0]).css('width', software_$(image).outerWidth(true))
-                software_$(software_$(software_$('.software_photo_gallery_album #' + object_id)[0].parentNode).find('#album_frame_1')[0]).css('height', software_$(image).outerHeight(true))
-                software_$(software_$(software_$('.software_photo_gallery_album #' + object_id)[0].parentNode).find('#album_frame_2')[0]).css('width', software_$(image).outerWidth(true))
-                software_$(software_$(software_$('.software_photo_gallery_album #' + object_id)[0].parentNode).find('#album_frame_2')[0]).css('height', software_$(image).outerHeight(true))
-            }, 250);
-            
+            // size the album frames to the picture once it has loaded:
+            // measured before the load, outerHeight() is not the drawn picture's height
+            var size_album_frames = function () {
+                var frames = software_$(image.parentNode).find('#album_frame_1, #album_frame_2');
+                frames.css('width', software_$(image).outerWidth(true));
+                frames.css('height', software_$(image).outerHeight(true));
+            };
+
+            if (image.complete && image.naturalWidth) {
+                size_album_frames();
+            } else {
+                software_$(image).one('load', size_album_frames);
+            }
+
             // add a click listener to send the browser to the next level of the photo gallery
             software_$(image).click(function() { 
                 // get the album's folder id

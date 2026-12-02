@@ -17,7 +17,7 @@ description: Bug hunt of the Photo Gallery widget and the classic photo gallery 
 - Widget starter's picture alt was the file name; new token `__gallery_item_alt` ([[photo-gallery-widget]]).
 
 ## Which issue was opened?
-- #12935: the lightbox wider than a phone, classic album frames sized before the picture loads, broken pictures on the widget's canvas.
+- #12935: the lightbox wider than a phone, classic album frames far taller than the picture, broken pictures on the widget's canvas. All three fixed by the PR of #12935: the lightbox fits the window, the frames are placed out of the flow (the cause was no theme rule outside system themes, not only the 250 ms timer) and sized on the load, the canvas draws a bound `<img>` element's sample picture.
 
 ## Which screens were opened?
 - Sandbox: a classic gallery (system layout, 4 columns) at 1,440 and 390 px light and dark, albums, an album of albums, an empty album, the lightbox; the designer with a new Photo Gallery widget, its Photo Gallery Settings and Folder picker at 1,440 and 390 px. The designer chrome is dark only; the canvas was checked light and dark. No sideways scroll.

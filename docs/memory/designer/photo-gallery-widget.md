@@ -18,10 +18,11 @@ module: widgets_photo_gallery
 - `__back_url`: the album above (no `folder_id` at the top); flag `in_album`.
 
 ## Which files are photos, with what alt?
-- Classic page alt and album list: [[photo-gallery-classic-page]].
+- Classic page: [[photo-gallery-classic-page]].
 - `pg_gal_image_types()` for the widget and both layouts of `get_photo_gallery.php`: every `pg_public_image_file_types()` type plus classic `tif`/`tiff` (WebP/AVIF since #4361, #4335).
 - Widget photos, album counts and first photos use `pg_gal_photo_sql()`: no design files, no attachments (`attachment = 1`: form/comment uploads, signatures; `get_file.php` serves them only to their record's readers, so they drew broken, #7211).
 - Widget alt: `__gallery_item_alt` (photo: `pg_gal_photo_alt()`, album: its name), bound by the starter (#12921; was the file name).
+- Canvas: `__gallery_item_image_url` samples the sample picture (#12935; drew broken).
 
 ## Does Where used see a gallery's photos?
 - Yes: `handle_file_usage.php` walks the file's folder and those above (`pg_gal_folders_showing()`; a file in the bin or below it gives none, #4754) and lists, under "Photo Gallery", the classic `page_type = 'photo gallery'` pages in them and the designed pages whose widget's top is one of them (`pg_gal_widget_pages_showing()`, nested via `pg_shared_component_usage()`, no binned page), each once (#4341, #4361, #4450).
