@@ -2135,6 +2135,13 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                     : lang('This product is in the Recycle Bin. Restore it from the Recycle Bin in the Catalog Manager before changing it.');
             }
 
+            // A bundle's stock is a cache of its components'
+            // (includes/fn/bundles.php): a count written here would stand
+            // until a component's next stock change refreshed it.
+            if (($type === 'stock') && is_array($record) && !empty($record['bundle'])) {
+                return lang('This product is a bundle: its stock follows the products in it. Change their stock instead.');
+            }
+
             return '';
 
         case 'user':

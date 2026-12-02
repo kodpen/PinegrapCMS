@@ -244,3 +244,16 @@ function test_workspace_changes_decision_keeps_the_lines_of_other_kinds()
 	pg_assert_same(array('<#invoice:9>'), $decision['lines'], 'the invoice draft is tagged');
 	pg_assert_contains('<#invoice:9>', $decision['body'], 'and posted');
 }
+
+// A bundle's stock is a cache of its components' (includes/fn/bundles.php):
+// the Workspace's Stock change refuses it, as the API's inventory route and
+// the panel's quick stock cells do; a plain product is not refused.
+function test_workspace_changes_stock_refuses_a_bundle()
+{
+	pg_assert_same(
+		lang('This product is a bundle: its stock follows the products in it. Change their stock instead.'),
+		ws_change_check(array('id' => 1, 'role' => 0), 'stock', 'update', array('id' => 7, 'recycled' => '0', 'bundle' => '1'), array('quantity' => 5)),
+		'a bundle');
+	pg_assert_same('', ws_change_check(array('id' => 1, 'role' => 0), 'stock', 'update', array('id' => 7, 'recycled' => '0', 'bundle' => '0'), array('quantity' => 5)), 'a plain product');
+	pg_assert_same('', ws_change_check(array('id' => 1, 'role' => 0), 'product', 'update', array('id' => 7, 'recycled' => '0', 'bundle' => '1'), array('notes' => 'x')), 'the product change of a bundle');
+}
