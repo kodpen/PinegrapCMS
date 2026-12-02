@@ -11110,6 +11110,19 @@ function pg_poll_while_visible(poll, ms) {
     }
 })();
 
+/**
+ * The button pgConfirm() focuses when shown: Cancel for the danger variant
+ * (a delete that cannot be undone, and the default), so Return held a
+ * moment too long on a list's Delete closes the question and deletes
+ * nothing; the confirm button for primary, warning and success.
+ *
+ * @param {string} variant
+ * @return {string} the data-pg-action of the button to focus
+ */
+function pgConfirmFocusAction(variant) {
+    return (variant === 'primary' || variant === 'warning' || variant === 'success') ? 'confirm' : 'cancel';
+}
+
 /* ════════════════════════════════════════════════════════════════════════
    PG UI HELPERS — pgConfirm, pgToast, ARIA auto-injectors
    Additive: these replace window.confirm and ad-hoc alerts for new code.
@@ -11238,7 +11251,8 @@ function pg_poll_while_visible(poll, ms) {
 
     /**
      * pgConfirm({title, message, confirmText, cancelText, variant, link, look, afterClose}): Promise<bool>
-     * variant: danger (default) | primary | warning
+     * variant: danger (default) | primary | warning | success; a danger
+     * confirm opens with the focus on Cancel (pgConfirmFocusAction())
      * link: optional {href, text}, a link after the message (a bulk
      * button's data-confirm-link-href and data-confirm-link-text)
      * look: 'a' draws look A's buttons: "Cancel" quiet, the main button
@@ -11334,14 +11348,15 @@ function pg_poll_while_visible(poll, ms) {
                 modalEl.remove();
             });
             modal.show();
-            // Move focus to confirm button after show, for keyboard users
+            // Focus a button once shown, for keyboard users: Cancel in a
+            // danger confirm, the confirm button otherwise.
             pgUI.dialog.on(modalEl, 'shown', function () {
                 shown = true;
                 if (hideWhenShown) {
                     modal.hide();
                     return;
                 }
-                var btn = modalEl.querySelector('[data-pg-action="confirm"]');
+                var btn = modalEl.querySelector('[data-pg-action="' + pgConfirmFocusAction(variant) + '"]');
                 if (btn) btn.focus();
             });
         });
@@ -17296,7 +17311,7 @@ window.pgSubmitConfirmed = function (form, submitter) {
         if ((sentence !== '') && (typeof window.pgConfirm === 'function')) {
             var label = button.textContent.trim();
 
-            window.pgConfirm({ title: label, message: sentence, confirmText: label, variant: 'danger' }).then(function (ok) {
+            window.pgConfirm({ title: label, message: sentence, confirmText: label, variant: 'warning' }).then(function (ok) {
                 if (ok) {
                     act(button);
                 }

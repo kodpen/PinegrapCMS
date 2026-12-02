@@ -20,7 +20,7 @@ description: Bug hunt of the panel by keyboard (2026-12-02): shortcuts, menus, d
 - Workspace: Ctrl+K opens its own palette, Esc (second press after typing) closes it with focus back; message rows move by arrows; Shift+F10 menu and Esc.
 
 ## What was left?
-- `pgConfirm()` focuses its confirm button, so Return confirms a delete at once; `ui/dialog-focus-on-open.md` keeps buttons out of first focus for that reason, but the file manager's bin confirm relies on Return confirming (`ui/explorer-bin-confirm-word.md`). A behaviour question for the architect.
+- `pgConfirm()` focused its confirm button, so Return confirmed a delete at once: the owner decided the danger confirm opens with the focus on Cancel (`decisions-made-product-149.md`, `ui/dialog-focus-on-open.md`).
 - The site pages' toolbar read Ctrl letters from the key code like the panel did (AltGr+E toggled edit mode): fixed by the PR of #12935 (`ui/ctrl-shortcut-altgr.md`).
 - A dialog opened at page load (the dashboard's "What is this site for?") needs a key press before Esc closes it: Chromium's rule for dialogs shown without a user action, not the panel's.
 
