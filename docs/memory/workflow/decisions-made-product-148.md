@@ -17,6 +17,6 @@ description: Decisions made, product part 148 (2026-12-02): a visitor not signed
 - Architect (2026-12-02): that the new address is another contact's is said only on the confirm page, to whoever reads the new address's mail. At most one confirmation e-mail a day goes to an address, so the form is no way to mail strangers. The link is signed, stateless and runs out, as the double opt-in link does.
 - Not changed: a signed-in member changing the own address on the same page; the one-click unsubscribe; the preferences link itself.
 - Running sites: nothing stored changes and no update step is needed; only the moment of the change moves, from the save to the confirmation.
-- Plan: `plans/email-preferences-address-proof.md`, step EP1.
+- Built in EP1: `core/email-preferences-address-proof.md`.
 
-Related: docs/memory/workflow/decisions-made-product-147.md, docs/memory/plans/email-preferences-address-proof.md, docs/memory/core/form-double-opt-in.md, docs/memory/workflow/bug-hunt-areas-newsletter.md
+Related: docs/memory/workflow/decisions-made-product-147.md, docs/memory/core/email-preferences-address-proof.md, docs/memory/core/form-double-opt-in.md, docs/memory/workflow/bug-hunt-areas-newsletter.md
