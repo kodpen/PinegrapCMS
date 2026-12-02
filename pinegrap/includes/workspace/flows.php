@@ -4247,6 +4247,7 @@ function ws_flow_js_strings()
         'fl_run'              => lang('Run'),
         'fl_run_help'         => lang('Run the live version of this flow'),
         'fl_run_ask'          => ws_js_template('Run “{var:1}” now? Version {var:2} starts, and its first tasks open at once in the name of the owner of the flow.', 2),
+        'fl_run_ask_plain'    => ws_js_template('Run “{var:1}” now? Version {var:2} starts at once in the name of the owner of the flow.', 2),
         'fl_run_do'           => lang('Start the run'),
         // Run now of a flow that starts at a time (ws_flow_run_now()).
         'fl_run_now'          => lang('Run now'),
@@ -4254,6 +4255,7 @@ function ws_flow_js_strings()
         'fl_run_now_ask'      => ws_js_template('Run “{var:1}” now, before its time? Version {var:2} starts at once in the name of the owner of the flow. A flow that repeats keeps its next time; one that starts only once has then had its run.', 2),
         'fl_run_customer'     => lang('Customer (optional)'),
         'fl_run_customer_help' => lang('Its tasks carry the customer’s name; while a run for them is open, Run opens that run.'),
+        'fl_run_customer_help_plain' => lang('The run is about the customer; while a run for them is open, Run opens that run.'),
         'fl_run_customer_none' => lang('No contact found.'),
         'fl_run_customer_clear' => lang('Remove the customer'),
         'fl_run_started'      => lang('The run has started.'),

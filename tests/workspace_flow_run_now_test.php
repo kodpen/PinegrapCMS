@@ -222,7 +222,7 @@ function test_workspace_flow_run_now_canvas_button()
 function test_workspace_flow_run_now_canvas_asks_and_sends_the_token()
 {
 	$start = ws_flow_run_now_test_script_function('startRun');
-	$ask = strpos($start, "K.ask(t(now ? 'fl_run_now_ask' : 'fl_run_ask', flow.name, flow.version)");
+	$ask = strpos($start, "K.ask(t(now ? 'fl_run_now_ask' : (tasks ? 'fl_run_ask' : 'fl_run_ask_plain'), flow.name, flow.version)");
 	$send = strpos($start, "K.api('ws_flow_run_now', {");
 
 	pg_assert_true(($ask !== false) && ($send !== false) && ($ask < $send), 'asked before it is sent');
@@ -231,7 +231,7 @@ function test_workspace_flow_run_now_canvas_asks_and_sends_the_token()
 
 	pg_assert_contains('start_token: state.startToken.value', $call, 'the start token under its own name');
 	pg_assert_false((bool) preg_match('/[{,]\s*token\s*:/', $call), 'no data key named token');
-	pg_assert_contains('(FL.run_customer && !now) ? customerPicker() : null', $start, 'no customer for a time start');
+	pg_assert_contains('(FL.run_customer && !now) ? customerPicker(', $start, 'no customer for a time start');
 	pg_assert_contains('flow.run_now = !!data.run_now;', $start, 'the answer says whether Run now stays');
 	pg_assert_contains('if (!state.startToken || (state.startToken.flow !== flow.id))', $start, 'one token kept until answered');
 }

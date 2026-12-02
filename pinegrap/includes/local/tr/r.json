@@ -2690,6 +2690,7 @@
     "Run {var:1}": "Çalıştırma {var:1}",
     "Run {var:1} of version {var:2} is shown as it went. Nothing can be changed while it is open.": "{var:2}. sürümün {var:1} numaralı çalıştırması olduğu gibi gösteriliyor. Açıkken hiçbir şey değiştirilemez.",
     "Run “{var:1}” now, before its time? Version {var:2} starts at once in the name of the owner of the flow. A flow that repeats keeps its next time; one that starts only once has then had its run.": "“{var:1}” zamanından önce şimdi çalıştırılsın mı? {var:2}. sürüm akışın sahibi adına hemen başlar. Yinelenen bir akışın sonraki zamanı aynı kalır; yalnız bir kez başlayan akış ise bu çalıştırmayla bir kez çalışmış olur.",
+    "Run “{var:1}” now? Version {var:2} starts at once in the name of the owner of the flow.": "“{var:1}” şimdi çalıştırılsın mı? {var:2}. sürüm akışın sahibi adına hemen başlar.",
     "Run “{var:1}” now? Version {var:2} starts, and its first tasks open at once in the name of the owner of the flow.": "“{var:1}” şimdi çalıştırılsın mı? {var:2}. sürüm başlar; ilk görevleri akışın sahibi adına hemen açılır.",
     "Runners crossing a city bridge in the morning sun": "Sabah güneşinde şehir köprüsünden geçen koşucular",
     "Running": "Çalışıyor",

@@ -4500,3 +4500,73 @@ JS
 	pg_assert_same(array(), $result['none'], 'no line: no pills');
 	pg_assert_same(array(), $result['empty'], 'all at 0: no pills');
 }
+
+// An e-mail box's short line on its card and as the List view's head:
+// its subject on one line, a value or a recipient's word in it as "…",
+// then whom it writes to; the recipient alone while there is no subject.
+function test_workspace_flows_canvas_email_line_leads_with_the_subject()
+{
+	preg_match('/^    var VALUE_TOKEN = .*;$/m', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'), $token);
+
+	$result = ws_flows_canvas_test_node(
+		array('metaOf', 'mailRecipientMeta', 'mailSubjectLine', 'mailGroupMeta'),
+		($token[0] ?? '') . "\n" . <<<'JS'
+var BOOT = { channels: [] };
+var FL = {};
+function mailGroups() { return [{ id: 4, name: 'Members' }]; }
+var out = {};
+out.typed = metaOf({ kind: 'email', config: { to: 'a@b.test', subject: 'Your order\n {{trigger.order_number}} is on its way' } });
+out.word = metaOf({ kind: 'email', config: { recipient: 'record_person', subject: 'Hello ^^first_name^^' } });
+out.group = metaOf({ kind: 'email', config: { recipient: 'group', group_id: 4, subject: 'News' } });
+out.none = metaOf({ kind: 'email', config: { to: 'a@b.test', subject: '  ' } });
+out.empty = metaOf({ kind: 'email', config: {} });
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same('Your order … is on its way · fl_email_meta a@b.test', $result['typed'], 'the subject first, on one line, a value as …');
+	pg_assert_same('Hello … · fl_email_person_info', $result['word'], 'a recipient\'s word as …');
+	pg_assert_same('News · fl_email_group_meta Members', $result['group'], 'a contact group after the subject');
+	pg_assert_same('fl_email_meta a@b.test', $result['none'], 'no subject: the recipient alone');
+	pg_assert_same('fl_email_no_to', $result['empty'], 'nothing set: no address yet');
+}
+
+// Run's question speaks of tasks only when the live version opens some (a
+// task, task_open or approval box); the customer's help line likewise.
+function test_workspace_flows_canvas_run_question_names_tasks_only_with_a_task_box()
+{
+	$result = ws_flows_canvas_test_node(
+		array('opensTasks'),
+		<<<'JS'
+var out = {};
+out.task = opensTasks({ nodes: [{ kind: 'manual' }, { kind: 'task' }] });
+out.open = opensTasks({ nodes: [{ kind: 'task_open' }] });
+out.approval = opensTasks({ nodes: [{ kind: 'approval' }] });
+out.mail = opensTasks({ nodes: [{ kind: 'manual' }, { kind: 'email' }, { kind: 'end' }] });
+out.none = opensTasks(null);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('task' => true, 'open' => true, 'approval' => true, 'mail' => false, 'none' => false), $result, 'tasks only with a task, task_open or approval box');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	$start = substr($source, (int) strpos($source, '    function startRun() {'), 2000);
+
+	pg_assert_contains("var tasks = opensTasks(flow.graph);", $start, 'the live graph decides');
+	pg_assert_contains("(tasks ? 'fl_run_ask' : 'fl_run_ask_plain')", $start, 'the question without tasks');
+	pg_assert_contains("t(tasks ? 'fl_run_customer_help' : 'fl_run_customer_help_plain')", $start, 'the customer\'s help without tasks');
+
+	$strings = ws_flow_js_strings();
+
+	pg_assert_true(isset($strings['fl_run_ask_plain'], $strings['fl_run_customer_help_plain']), 'the plain texts are handed over');
+	pg_assert_false(strpos($strings['fl_run_ask_plain'], 'task') !== false, 'the plain question names no task');
+}
