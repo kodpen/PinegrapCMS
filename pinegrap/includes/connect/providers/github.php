@@ -12,7 +12,11 @@
  * token goes unused for a year, and the account is then connected again.
  * The token endpoint lists the granted scopes separated by commas. A token is
  * ended with DELETE /applications/{client_id}/token, authenticated with the
- * application's own id and secret.
+ * application's own id and secret. GitHub names itself on the redirect
+ * (RFC 9207): its authorization server metadata
+ * (/.well-known/oauth-authorization-server/login/oauth) gives the issuer and
+ * authorization_response_iss_parameter_supported, so the redirect has to
+ * carry that issuer.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -35,7 +39,8 @@ return array(
     'userinfo_url'     => 'https://api.github.com/user',
     'identity_fields'  => array('id' => 'id', 'label' => array('login')),
     'check_url'        => 'https://api.github.com/user',
-    'issuers'          => array(),
+    'issuers'          => array('https://github.com/login/oauth'),
+    'iss_required'     => true,
     'identity_scopes'  => array(),
     'scope_delimiter'  => ',',
     'nonce'            => false,

@@ -84,7 +84,10 @@ function pg_etsy_provider()
         'icon'             => 'bi-shop',
         'authorize_url'    => 'https://www.etsy.com/oauth/connect',
         'token_url'        => 'https://api.etsy.com/v3/public/oauth/token',
-        'issuers'          => array(),
+        // Etsy's authorization server metadata
+        // (api.etsy.com/.well-known/oauth-authorization-server) names this
+        // issuer and says the redirect carries it (RFC 9207).
+        'issuers'          => array('https://openapi.etsy.com'),
         'identity_scopes'  => array(),
         'identity'         => false,
         'account_label'    => 'Etsy',

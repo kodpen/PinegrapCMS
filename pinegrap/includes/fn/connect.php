@@ -525,6 +525,25 @@ function pg_connect_token_response($data, $now, $default_ttl = 3600, $delimiter 
 }
 
 /**
+ * The activity log line of a redirect refused for its issuer (RFC 9207):
+ * the provider and the clipped iss value it named, or "(none)". Pure.
+ *
+ * @param array  $provider
+ * @param string $issuer
+ *
+ * @return string
+ */
+function pg_connect_issuer_refused_note($provider, $issuer)
+{
+    $issuer = pg_connect_clip((string) $issuer);
+
+    return lang(array(
+        'string' => 'connecting a {var:1} account failed: the redirect named another issuer ({var:2})',
+        'vars'   => array(isset($provider['label']) ? (string) $provider['label'] : '', ($issuer !== '') ? $issuer : '(none)')));
+}
+
+
+/**
  * Whether a provider's own name for itself is the one expected: the iss of an
  * id_token, or the iss parameter of the redirect (RFC 9207).
  *
@@ -1997,6 +2016,12 @@ function pg_connect_finish($query, $user)
     // metadata: authorization_response_iss_parameter_supported) has to.
     if ((isset($query['iss']) || !empty($provider['iss_required']))
         && !pg_connect_issuer_matches($provider, (isset($query['iss']) && is_string($query['iss'])) ? $query['iss'] : '')) {
+        // Logged, as a failed token request is: a provider that starts
+        // naming itself shows up here instead of failing without a trace.
+        if (function_exists('log_activity')) {
+            log_activity(pg_connect_issuer_refused_note($provider, (isset($query['iss']) && is_string($query['iss'])) ? $query['iss'] : ''), '');
+        }
+
         return $fail(lang('The connection could not be verified. Please start it again.'), $return);
     }
 

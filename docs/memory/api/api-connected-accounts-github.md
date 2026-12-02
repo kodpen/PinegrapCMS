@@ -17,3 +17,7 @@ description: GitHub in connected accounts (model A, no OpenID): identity from /u
 ## Which scope, and why?
 - `channel_links` asks only `admin:repo_hook`: creates and deletes webhooks in public and private repositories, no code access. Listing private repositories would need `repo` (full access to every private repository), so a private repository is typed as `owner/name` (decided in G1 as least privilege; G2 builds the links).
 - Organisations that restrict third-party apps must approve the OAuth app first (setup step).
+
+## Why does the redirect have to name GitHub?
+- GitHub names itself on the authorization redirect (RFC 9207): its metadata `https://github.com/.well-known/oauth-authorization-server/login/oauth` gives `issuer` `https://github.com/login/oauth` and `authorization_response_iss_parameter_supported` true. The provider lists that issuer and says `'iss_required' => true`.
+- Symptom it fixed (#12843): with `'issuers' => array()`, "Connect GitHub account" always ended in "The connection could not be verified. Please start it again.", the Status card kept "Not connected" and nothing reached the activity log. The rule for every provider: `api-connected-accounts-redirect-issuer.md`.

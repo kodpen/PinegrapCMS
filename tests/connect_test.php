@@ -296,6 +296,44 @@ function test_connect_microsoft_issuer_is_a_directory()
 	pg_assert_false(pg_connect_issuer_matches(pg_connect_provider('google'), 'https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47/v2.0'), 'Google does not take it');
 }
 
+// GitHub names itself on the redirect (RFC 9207; authorization server
+// metadata at github.com/.well-known/oauth-authorization-server/login/oauth)
+// and says it always does, so the redirect has to carry its issuer.
+function test_connect_github_redirect_issuer()
+{
+	$github = pg_connect_provider('github');
+
+	pg_assert_true(pg_connect_issuer_matches($github, 'https://github.com/login/oauth'), 'GitHub\'s issuer');
+	pg_assert_false(pg_connect_issuer_matches($github, 'https://github.com'), 'another issuer');
+	pg_assert_false(pg_connect_issuer_matches($github, 'https://accounts.google.com'), 'Google\'s issuer');
+	pg_assert_false(pg_connect_issuer_matches($github, ''), 'empty');
+	pg_assert_true(!empty($github['iss_required']), 'the redirect has to name it');
+}
+
+// Etsy's metadata (api.etsy.com/.well-known/oauth-authorization-server) names
+// its issuer and says the redirect carries it.
+function test_connect_etsy_redirect_issuer()
+{
+	$etsy = pg_etsy_provider();
+
+	pg_assert_true(pg_connect_issuer_matches($etsy, 'https://openapi.etsy.com'), 'Etsy\'s issuer');
+	pg_assert_false(pg_connect_issuer_matches($etsy, 'https://www.etsy.com'), 'another issuer');
+}
+
+// A redirect refused for its issuer leaves a line in the activity log that
+// names the provider and the clipped iss value.
+function test_connect_issuer_refused_log_line()
+{
+	$github = pg_connect_provider('github');
+
+	$line = pg_connect_issuer_refused_note($github, 'https://evil.example/' . str_repeat('a', 400));
+
+	pg_assert_contains('GitHub', $line, 'the provider');
+	pg_assert_contains('https://evil.example/', $line, 'the issuer');
+	pg_assert_true(strlen($line) < 400, 'clipped');
+	pg_assert_contains('(none)', pg_connect_issuer_refused_note($github, ''), 'a missing issuer is named');
+}
+
 function test_connect_identity_label()
 {
 	pg_assert_same(array('id' => 's', 'label' => 'a@example.com'), pg_connect_identity(array('sub' => 's', 'email' => 'a@example.com', 'name' => 'A')), 'e-mail first');
