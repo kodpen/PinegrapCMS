@@ -1875,15 +1875,17 @@ function pg_record_schema_type_setting_ready()
 
 /**
  * The schema types a form may give its record pages, as stored.
- * BlogPosting, Article and NewsArticle share the properties
- * pg_build_blogposting_jsonld() writes; 'none' writes no record block, and
- * the page's own JSON-LD is left as its only description.
+ * BlogPosting, Article and NewsArticle share the article properties
+ * pg_build_blogposting_jsonld() writes; ItemPage describes a record that is
+ * not an article (a room, a car, a project) by the page's own properties;
+ * 'none' writes no record block, and the page's own JSON-LD is left as its
+ * only description.
  *
  * @return array
  */
 function pg_record_schema_types()
 {
-    return array('BlogPosting', 'Article', 'NewsArticle', 'none');
+    return array('BlogPosting', 'Article', 'NewsArticle', 'ItemPage', 'none');
 }
 
 /**
@@ -2010,16 +2012,113 @@ function pg_product_merchant_jsonld_parts($shippable)
 }
 
 /**
- * schema.org BlogPosting for a submitted form shown on a form item view.
+ * The labels of a record's category field (form_fields.rss_field 'category',
+ * the first by order), as its feed items name them (pg_sw_feed_categories():
+ * a reference, product or page field by its record's label). An article's
+ * articleSection. Empty when the form has no such field or the record holds
+ * nothing in it.
+ *
+ * @param int $form_page_id      The custom form's page (forms.page_id)
+ * @param int $submitted_form_id The record (forms.id)
+ * @return array
+ */
+function pg_record_schema_sections($form_page_id, $submitted_form_id)
+{
+    $form_page_id = (int) $form_page_id;
+    $submitted_form_id = (int) $submitted_form_id;
+
+    if (($form_page_id <= 0) || ($submitted_form_id <= 0) || !function_exists('pg_sw_feed_categories')) {
+        return array();
+    }
+
+    $field_id = (int) db_value(
+        "SELECT id FROM form_fields
+        WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category'
+        ORDER BY sort_order ASC
+        LIMIT 1");
+
+    if ($field_id <= 0) {
+        return array();
+    }
+
+    $values = db_items(
+        "SELECT data FROM form_data
+        WHERE form_id = '" . $submitted_form_id . "' AND form_field_id = '" . $field_id . "'
+        ORDER BY id ASC");
+
+    $kinds = pg_coll_field_kinds($form_page_id);
+    $spec = isset($kinds[$field_id]) ? $kinds[$field_id] : array();
+
+    return pg_sw_feed_categories(array_column((array) $values, 'data'), $spec['kind'] ?? '', function ($code) use ($spec) {
+        return pg_sw_feed_reference_label($spec, $code);
+    });
+}
+
+/**
+ * A picture of the record's structured data: an ImageObject with its
+ * address, and its width and height only when the file row knows both.
+ * Null without an address.
+ *
+ * @param array|null $image array(url, width, height) from the og resolvers
+ * @return array|null
+ */
+function pg_record_schema_image($image)
+{
+    if (!is_array($image) || (trim((string) ($image['url'] ?? '')) === '')) {
+        return null;
+    }
+
+    $node = array('@type' => 'ImageObject', 'url' => (string) $image['url']);
+
+    if (((int) ($image['width'] ?? 0) > 0) && ((int) ($image['height'] ?? 0) > 0)) {
+        $node['width'] = (int) $image['width'];
+        $node['height'] = (int) $image['height'];
+    }
+
+    return $node;
+}
+
+/**
+ * schema.org block for a submitted form shown on a form item view.
  *
  * properties: headline, description, url, image (array from the og resolvers
  * or null), published (unix), modified (unix), author (string, may be blank),
- * type (the form's schema type, pg_record_schema_type(); BlogPosting when
- * missing; the three types share these properties).
+ * language (the language code the page is written in, '' leaves it out),
+ * section (the labels of the record's category field,
+ * pg_record_schema_sections()), type (the form's schema type,
+ * pg_record_schema_type(); BlogPosting when missing).
+ *
+ * BlogPosting, Article and NewsArticle share the article properties.
+ * ItemPage writes only the page's own: name, url, description,
+ * primaryImageOfPage and dateModified; no headline, author or publisher.
  */
 function pg_build_blogposting_jsonld($properties)
 {
     $type = pg_record_schema_type($properties['type'] ?? '');
+    $image = pg_record_schema_image($properties['image'] ?? null);
+
+    if ($type === 'ItemPage') {
+        $data = array(
+            '@context' => 'https://schema.org',
+            '@type'    => 'ItemPage',
+            'name'     => (string) ($properties['headline'] ?? ''),
+            'url'      => (string) ($properties['url'] ?? ''),
+        );
+
+        if (trim((string) ($properties['description'] ?? '')) !== '') {
+            $data['description'] = trim((string) $properties['description']);
+        }
+
+        if ($image !== null) {
+            $data['primaryImageOfPage'] = $image;
+        }
+
+        if ((int) ($properties['modified'] ?? 0) > 0) {
+            $data['dateModified'] = date('c', (int) $properties['modified']);
+        }
+
+        return $data;
+    }
 
     $data = array(
         '@context' => 'https://schema.org',
@@ -2036,8 +2135,20 @@ function pg_build_blogposting_jsonld($properties)
         $data['description'] = trim((string) $properties['description']);
     }
 
-    if (!empty($properties['image']['url'])) {
-        $data['image'] = $properties['image']['url'];
+    if ($image !== null) {
+        $data['image'] = $image;
+    }
+
+    $language = trim((string) ($properties['language'] ?? ''));
+
+    if ($language !== '') {
+        $data['inLanguage'] = $language;
+    }
+
+    $sections = array_values(array_filter(array_map('trim', array_map('strval', (array) ($properties['section'] ?? array()))), 'strlen'));
+
+    if ($sections) {
+        $data['articleSection'] = (count($sections) === 1) ? $sections[0] : $sections;
     }
 
     if ((int) ($properties['published'] ?? 0) > 0) {

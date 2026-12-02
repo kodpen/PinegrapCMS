@@ -42863,9 +42863,10 @@ const StyleDesigner = (function () {
                         // None leaves the page's own JSON-LD as the only one.
                         row(_sdT('Schema Type'),
                             '<select class="form-control form-control-sm sd-cf-s" data-s="schema_type">' +
-                                ['BlogPosting', 'Article', 'NewsArticle', 'none'].map(function (t) {
+                                ['BlogPosting', 'Article', 'NewsArticle', 'ItemPage', 'none'].map(function (t) {
+                                    var label = t === 'none' ? _sdT('None') : (t === 'ItemPage' ? _sdT('Item page') : t);
                                     return '<option value="' + t + '"' + ((_cfFS.schema_type || 'BlogPosting') === t ? ' selected' : '') + '>' +
-                                        esc(t === 'none' ? _sdT('None') : t) + '</option>';
+                                        esc(label) + '</option>';
                                 }).join('') +
                             '</select>' +
                             '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +

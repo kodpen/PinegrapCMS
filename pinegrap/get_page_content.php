@@ -5975,6 +5975,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $pg_blog_author = pg_submitted_form_author_name($submitted_form['id']);
                 $pg_blog_form_id = (int) $submitted_form['id'];
                 $pg_blog_schema_type = pg_form_page_schema_type($pg_blog_form['page_id']);
+                $pg_blog_sections = pg_record_schema_sections($pg_blog_form['page_id'], $submitted_form['id']);
             }
         }
     }
@@ -6380,6 +6381,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 'published'   => $pg_og_article['published'] ?? 0,
                 'modified'    => $pg_og_article['modified'] ?? 0,
                 'author'      => $pg_blog_author ?? '',
+                'language'    => function_exists('pg_tr_source_language') ? pg_tr_source_language() : '',
+                'section'     => $pg_blog_sections ?? array(),
             ))) . '</script>';
 
             // Home > list page > post. The middle step is the page that lists

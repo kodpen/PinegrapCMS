@@ -2945,7 +2945,14 @@ function pg_page_form_schema_type_row($stored)
     $options = '';
 
     foreach (pg_record_schema_types() as $type) {
-        $label = ($type === 'none') ? lang('None') : $type;
+        if ($type === 'none') {
+            $label = lang('None');
+        } else if ($type === 'ItemPage') {
+            $label = lang('Item page');
+        } else {
+            $label = $type;
+        }
+
         $options .= '<option value="' . h($type) . '"' . (($current === $type) ? ' selected="selected"' : '') . '>' . h($label) . '</option>';
     }
 
