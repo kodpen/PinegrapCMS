@@ -309,7 +309,7 @@ function pg_shipping_method_fee_help()
         'primary_weight_rate' => lang('Multiplied by the product\'s Primary Weight Points and by the quantity, for each item without free shipping.'),
         'secondary_weight_rate' => lang('Multiplied by the product\'s Secondary Weight Points and by the quantity, for each item without free shipping.'),
         'item_rate' => lang('Multiplied by the quantity, for each item without free shipping.'),
-        'first_item' => lang('One unit of the first item in the cart is left out of this rate.'),
+        'first_item' => lang('For each delivery address, one unit of its first item without free shipping is left out of this rate.'),
         'sum' => lang('A delivery address pays the base rate, plus the three rates above for its items, plus the same rates of its zone and each product\'s extra shipping cost; the real-time rate is added when it is on, and a shipping offer can lower the total.'),
         'protected' => lang('Offered only to signed-in users with a Manager role or above, also while they are logged in as a customer; shoppers do not see it.'),
     );

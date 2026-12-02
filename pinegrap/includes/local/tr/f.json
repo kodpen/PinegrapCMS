@@ -1508,6 +1508,7 @@
     "For dry and cracked lips, in wind and sun alike.": "Rüzgârda da güneşte de kuru ve çatlamış dudaklar için.",
     "For e-documents this account is missing: {var:1}. The invoice is issued, but it cannot go out until the card is completed.": "e-Belge için bu caride eksik: {var:1}. Fatura kesilir ama kart tamamlanana kadar gönderilemez.",
     "For each": "Her biri için",
+    "For each delivery address, one unit of its first item without free shipping is left out of this rate.": "Her teslimat adresinde, ücretsiz kargosu olmayan ilk ürünün bir adedi bu ücrete katılmaz.",
     "For each item": "Her öğe için",
     "For each item of the loop of {var:1}, gathers {var:2} into its list and counts the items done and failed.": "{var:1} döngüsünün her öğesi için {var:2} değerini listesine toplar, tamamlanan ve başarısız olan öğeleri sayar.",
     "For employers": "İşverenler için",
