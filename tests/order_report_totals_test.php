@@ -229,3 +229,42 @@ function test_order_report_cart_without_recipient_cost_or_lines()
 	pg_assert_same(0, (int) $carts['4']['shipping'], 'no shipping step yet, no shipping');
 	pg_assert_same(false, isset($carts['5']), 'a cart with no active line is left out');
 }
+
+// A share of a whole of zero is a dash, never 100% or 0%: an empty period's
+// Grand Total and the rows of free orders have no share to show.
+function test_order_report_share_of_a_zero_whole_is_a_dash()
+{
+	pg_assert_same('—', pg_order_report_share_text(0, 0), 'nothing of nothing');
+	pg_assert_same('—', pg_order_report_share_text(0, 0.0), 'a zero total');
+	pg_assert_same('—', pg_order_report_share_text(500, 0), 'a part of a zero whole');
+	pg_assert_same(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(100, 2))), pg_order_report_share_text(3, 3), 'the whole of something is 100%');
+	pg_assert_same(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(25, 2))), pg_order_report_share_text(250, 1000), 'a quarter');
+}
+
+// The first sort choice keeps the level's own order (names A to Z, dates
+// oldest first), so its label fits a Year, Month or Day level as well as a
+// name; its stored value is still 'alphabet', so saved reports keep their
+// order.
+function test_order_report_sort_choice_fits_a_date_and_a_name_level()
+{
+	$options = pg_order_report_sort_options();
+
+	pg_assert_same(array('alphabet', 'number of orders', 'total'), array_values($options), 'the stored values are unchanged');
+	pg_assert_same(lang('Name or date'), array_search('alphabet', $options, true), 'the own-order choice is named for both kinds of level');
+	pg_assert_false(array_key_exists(lang('Alphabetical'), $options), 'no "Alphabetical" on a date level');
+
+	pg_assert_same('', pg_order_report_sort_key('alphabet'), 'a saved report with the old value keeps the query order');
+	pg_assert_same('count', pg_order_report_sort_key('number of orders'));
+	pg_assert_same('total', pg_order_report_sort_key('total'));
+	pg_assert_same('', pg_order_report_sort_key(''), 'no choice keeps the query order');
+
+	foreach (pg_ready_reports() as $key => $report) {
+		if ($report['screen'] !== 'order_report') {
+			continue;
+		}
+
+		foreach ($report['levels'] as $level) {
+			pg_assert_true(in_array($level['order'], $options, true), $key . ': a ready report\'s sort is one of the choices');
+		}
+	}
+}

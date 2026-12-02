@@ -91,3 +91,26 @@ function test_order_report_view_over_the_table()
 
 	pg_assert_same(array('assets/js/pg_report_view.js'), $bundles['assets/js/pg_report_view.min.js'] ?? null);
 }
+
+// A period with no order prints a sentence in place of the table, as the
+// customer, referral and OSS reports do, and no Grand Total row of 100%.
+function test_order_report_empty_period_says_so_in_place_of_the_table()
+{
+	$source = order_report_screen_layout_source();
+
+	$check = strpos($source, 'if ($grand_count == 0) {');
+	$sentence = strpos($source, '<p class="text-center fg-secondary py-7 mb-0">\' . h(($output_date_changer !== \'\') ? lang(\'No orders in this period.\') : lang(\'No orders match this report.\')) . \'</p>');
+	$table = strpos($source, '<table class="pg-report-table pg-report-share">');
+
+	pg_assert_true($check !== false && $sentence !== false && $table !== false, 'the check, the sentence and the table are there');
+	pg_assert_true($check < $sentence && $sentence < $table, 'the sentence is drawn before the table, in its place');
+	pg_assert_contains("    } else {\n        print '\n                        <table class=\"pg-report-table pg-report-share\">", $source, 'the table only when there are orders');
+
+	$total = strpos($source, '<tr class="pg-report-total">');
+	$guard = strrpos(substr($source, 0, (int) $total), 'if ($grand_count > 0) {');
+	pg_assert_true($total !== false && $guard !== false && $total - $guard < 120, 'the Grand Total row only when there are orders');
+
+	pg_assert_false(strpos($source, 'pg_format_number(100, 2)') !== false, 'no share is printed as a fixed 100%');
+	pg_assert_false(strpos($source, '* 100, 2)') !== false, 'every share goes through pg_order_report_share_text()');
+	pg_assert_contains('h(pg_order_report_share_text($grand_total, $grand_total))', $source);
+}
