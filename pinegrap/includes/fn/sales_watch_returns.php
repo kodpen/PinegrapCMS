@@ -272,16 +272,58 @@ function pg_sales_watch_returns_subject($now)
 }
 
 /**
- * Whether the return spike is on: the Sales watch settings' own value, on
- * until they store one.
+ * Whether the return spike runs: the Sales watch settings' own value, on
+ * until they store one, and not while the whole store is paused (the pause
+ * tells nothing for the store through its last day). A channel's pause does
+ * not stop it: returns are not counted per channel.
  *
+ * @param array|null $settings pg_sales_watch_settings_normalize(); null reads them
+ * @param int|null   $now      null for now
  * @return bool
  */
-function pg_sales_watch_returns_enabled()
+function pg_sales_watch_returns_enabled($settings = null, $now = null)
 {
-    $settings = function_exists('pg_sales_watch_settings') ? pg_sales_watch_settings() : array();
+    if (!is_array($settings)) {
+        $settings = function_exists('pg_sales_watch_settings') ? pg_sales_watch_settings() : array();
+    }
 
-    return !isset($settings['return_spike']) || !empty($settings['return_spike']);
+    if (isset($settings['return_spike']) && empty($settings['return_spike'])) {
+        return false;
+    }
+
+    $now = ($now === null) ? time() : (int) $now;
+
+    return !(isset($settings['paused']['store']) && ($now < (int) $settings['paused']['store']));
+}
+
+/**
+ * The units asked back per product, reason and part (recent: the window
+ * judged, else the history), from requests not rejected. A return of a
+ * counter sale (type 'local') is left out, as its sale is. Pure.
+ *
+ * @param int $history the history's start
+ * @param int $recent  the window's start
+ * @param int $now
+ * @return string SQL
+ */
+function pg_sales_watch_returns_sql($history, $recent, $now)
+{
+    return "SELECT
+            order_items.product_id,
+            order_returns.reason,
+            (order_returns.requested_at > '" . (int) $recent . "') AS recent,
+            SUM(order_return_items.quantity) AS units
+        FROM order_returns
+        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        INNER JOIN order_items ON order_items.id = order_return_items.order_item_id
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE
+            (order_returns.requested_at > '" . (int) $history . "')
+            AND (order_returns.requested_at <= '" . (int) $now . "')
+            AND (order_returns.status <> 'rejected')
+            AND (orders.type <> 'local')
+            AND (order_items.product_id > 0)
+        GROUP BY order_items.product_id, order_returns.reason, recent";
 }
 
 /**
@@ -304,21 +346,7 @@ function pg_sales_watch_returns_read($now)
 
     $blank = array('name' => '', 'returned' => 0, 'sold' => 0, 'base_returned' => 0, 'base_sold' => 0, 'reasons' => array());
 
-    foreach ((array) db_items(
-        "SELECT
-            order_items.product_id,
-            order_returns.reason,
-            (order_returns.requested_at > '" . $recent . "') AS recent,
-            SUM(order_return_items.quantity) AS units
-        FROM order_returns
-        INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
-        INNER JOIN order_items ON order_items.id = order_return_items.order_item_id
-        WHERE
-            (order_returns.requested_at > '" . $history . "')
-            AND (order_returns.requested_at <= '" . (int) $now . "')
-            AND (order_returns.status <> 'rejected')
-            AND (order_items.product_id > 0)
-        GROUP BY order_items.product_id, order_returns.reason, recent") as $row) {
+    foreach ((array) db_items(pg_sales_watch_returns_sql($history, $recent, $now)) as $row) {
 
         $id = (int) $row['product_id'];
         $units = (int) $row['units'];
@@ -408,7 +436,7 @@ function pg_sales_watch_check_returns($now)
 {
     $found = array();
 
-    if (!defined('ECOMMERCE') || (ECOMMERCE !== true) || !pg_sales_watch_returns_enabled() || !pg_returns_ready()) {
+    if (!defined('ECOMMERCE') || (ECOMMERCE !== true) || !pg_sales_watch_returns_enabled(null, $now) || !pg_returns_ready()) {
         return $found;
     }
 

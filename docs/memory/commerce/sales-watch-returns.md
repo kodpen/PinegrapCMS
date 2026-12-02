@@ -9,10 +9,10 @@ module: sales_watch_returns
 
 ## When does it run?
 - Once a night: the first operations alert pass from 03:00 on, once a calendar day (`pg_sales_watch_returns_due()`); a night missed runs at the next pass that day. The day is claimed in the operations alert state file under `returns` before the read, so two processes do not both run it.
-- Off when commerce is off, the returns tables are not installed (`pg_returns_ready()`), or the Sales watch setting `return_spike` is false; until Settings › Alerts stores it, on.
+- Off when commerce is off, the returns tables are not installed (`pg_returns_ready()`), the Sales watch setting `return_spike` is false (until Settings › Alerts stores it, on), or the whole store is paused (`pg_sales_watch_returns_enabled($settings, $now)`); a channel's pause does not stop it. Before #12858 it ran through a store pause, though the screen says nothing is told.
 
 ## What is counted?
-- Units asked back: `order_return_items.quantity` of requests made (`requested_at`) in the last 30 days, any status but `rejected`, by `order_items.product_id`.
+- Units asked back: `order_return_items.quantity` of requests made (`requested_at`) in the last 30 days, any status but `rejected`, by `order_items.product_id`, counter sales (`orders.type = 'local'`) left out (`pg_sales_watch_returns_sql()`; before #12858 they counted while their sales did not, raising the rate).
 - Set against units sold in the 30 days before (`orders.order_date`, status `complete` or `exported`, not `local`). Units back above units sold count as tries too (goods bought earlier).
 - The rate: the product's own over the 26 weeks before (returns of those weeks against sales 30 days earlier), or the shop's when it sold under 20 units there; one return and two sales are added, so a rate is never 0.
 
