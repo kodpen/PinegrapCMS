@@ -421,9 +421,10 @@ function pg_image_is_animated_webp($file_path)
  * PHP's bundled GD before 8.2 ends the request with a fatal error, not a
  * warning, on a WebP it cannot decode ("gd-webp cannot get webp info",
  * "gd-webp cannot allocate temporary buffer"): an animated one, or one cut
- * short, as a copy or transfer that did not finish leaves it. So on those
- * versions GD is handed only WebP bytes that pass this. Damaged image data
- * inside a whole file is not told here and still ends the request there.
+ * short, as a copy or transfer that did not finish leaves it. From 8.6 the
+ * bundled GD decodes an animation's first frame instead. So GD is handed only
+ * WebP bytes that pass this, on every version. Damaged image data inside a
+ * whole file is not told here and still ends the request before 8.2.
  *
  * @param string $bytes the whole file
  * @return bool
@@ -2875,8 +2876,9 @@ function pg_image_gd_read($file_path, $type)
     }
 
     if (defined('IMAGETYPE_WEBP') && ($type == IMAGETYPE_WEBP) && function_exists('imagecreatefromwebp')) {
-        // Before PHP 8.2 a WebP GD cannot decode is a fatal error.
-        if ((PHP_VERSION_ID < 80200) && !pg_image_webp_gd_readable((string) @file_get_contents($file_path))) {
+        // Before PHP 8.2 a WebP GD cannot decode is a fatal error; from 8.6
+        // GD decodes an animation's first frame. Asked on every version.
+        if (!pg_image_webp_gd_readable((string) @file_get_contents($file_path))) {
             return false;
         }
 

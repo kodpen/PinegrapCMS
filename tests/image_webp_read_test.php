@@ -6,8 +6,8 @@
  * (includes/image_engine.php) tells an animated WebP or one cut short from
  * bytes GD can take, and pg_image_from_string() (includes/fn/image.php) reads
  * a WebP on every PHP version. PHP's bundled GD before 8.2 ends the request
- * with a fatal error on such a WebP, and imagecreatefromstring() reads WebP
- * only from PHP 7.3.
+ * with a fatal error on such a WebP, from 8.6 it decodes an animation's
+ * first frame, and imagecreatefromstring() reads WebP only from PHP 7.3.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -222,8 +222,9 @@ function test_image_webp_read_dominant_colour()
 	}
 }
 
-// The engine's GD half reads a whole WebP and refuses one cut short; the
-// engine itself turns that into a failed report, not a fatal error.
+// The engine's GD half reads a whole WebP and refuses one cut short or
+// animated (PHP 8.6's GD would give the first frame); the engine itself
+// turns that into a failed report, not a fatal error.
 function test_image_webp_read_engine_gd_read()
 {
 	$still = image_webp_read_test_still(20, 10);
@@ -238,10 +239,12 @@ function test_image_webp_read_engine_gd_read()
 	try {
 		file_put_contents($folder . '/red.webp', $still);
 		file_put_contents($folder . '/short.webp', substr($still, 0, -6));
+		file_put_contents($folder . '/moving.webp', image_webp_read_test_animated($still, 20, 10));
 
 		$image = pg_image_gd_read($folder . '/red.webp', IMAGETYPE_WEBP);
 		pg_assert_true($image !== false, 'whole');
 		pg_assert_false(pg_image_gd_read($folder . '/short.webp', IMAGETYPE_WEBP), 'cut short');
+		pg_assert_false(pg_image_gd_read($folder . '/moving.webp', IMAGETYPE_WEBP), 'animated');
 
 		if (!class_exists('Imagick')) {
 			$report = pg_process_image_file($folder . '/short.webp', array('write' => false));
@@ -254,15 +257,18 @@ function test_image_webp_read_engine_gd_read()
 	}
 }
 
-// The doors that hand GD a picture's bytes go through the check: the account
-// menu's profile picture, the accent colour and the panel icon.
+// The doors that hand GD a picture's bytes go through the check, on every PHP
+// version: the account menu's profile picture, the accent colour, the engine
+// and the panel icon. Asked only below 8.2, PHP 8.6's GD gave an animated
+// WebP's first frame.
 function test_image_webp_read_doors()
 {
 	$lines = array(
 		array('includes/fn/contacts.php', '$source = pg_image_from_string($binary);', 1),
 		array('includes/fn/image.php', '$image = pg_image_from_string($image_data, $file_path);', 1),
-		array('manifest_icon.php', "(\$type === IMAGETYPE_WEBP) && (PHP_VERSION_ID < 80200) && !pg_image_webp_gd_readable(", 1),
-		array('includes/image_engine.php', '(PHP_VERSION_ID < 80200) && !pg_image_webp_gd_readable(', 1),
+		array('includes/fn/image.php', 'if ($webp && !pg_image_webp_gd_readable($binary)) {', 1),
+		array('manifest_icon.php', "if ((\$type === IMAGETYPE_WEBP) && !pg_image_webp_gd_readable(", 1),
+		array('includes/image_engine.php', 'if (!pg_image_webp_gd_readable((string) @file_get_contents($file_path))) {', 1),
 	);
 
 	foreach ($lines as $line) {

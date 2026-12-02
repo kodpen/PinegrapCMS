@@ -13,7 +13,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - Never call `lang()` or other `functions.php` code in `router.php`, the firewall's router phase or `get_file.php`; use `waf_text()` / `get_file_text()` (`router-no-functions-php.md`).
 - Guard every function a host may disable with `function_exists()` and treat its answer as optional, above all on the install and upgrade path (`disable-functions-rule.md`).
 - Touch pixels only through `pg_process_image_file()` in `includes/image_engine.php`; never open a second compression path (`image-processing-engine.md`).
-- Read a picture that may be WebP with `pg_image_from_string()` or `pg_image_gd_read()`, or ask `pg_image_webp_gd_readable()` first below PHP 8.2: GD's fatal error on an animated or cut-short WebP ends the request there (`gd-webp-read.md`).
+- Read a picture that may be WebP with `pg_image_from_string()` or `pg_image_gd_read()`, or ask `pg_image_webp_gd_readable()` first on every PHP version: below 8.2 GD's fatal error on an animated or cut-short WebP ends the request, from 8.6 GD decodes an animation's first frame (`gd-webp-read.md`).
 - Add a web-root server rule only to `pg_server_config_blocks()` and the default skeleton; the default must pass its own detect, and repair only adds (`server-config-web-root-rules.md`).
 - Before a new door gives, zips, copies or renames a file, ask `pg_file_withheld()`; a stored name built outside `prepare_file_name()` asks `pg_file_name_reserved()` (`dkim-key-in-file-manager.md`).
 - Set an optional cookie with `pg_consent_setcookie()` (keep a session copy), list it in `pg_consent_catalogue()`, hold third-party tags with `pg_consent_hold_scripts()` (`cookie-consent-new-cookies.md`).

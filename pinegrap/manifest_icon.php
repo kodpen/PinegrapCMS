@@ -194,8 +194,9 @@ function pg_app_icon_render($source, $target, $size, $maskable)
 
 	// Before PHP 8.2 a WebP GD cannot decode (animated, cut short) is a fatal
 	// error, and no icon would be cached: every launcher's request would end
-	// in one.
-	if (($type === IMAGETYPE_WEBP) && (PHP_VERSION_ID < 80200) && !pg_image_webp_gd_readable((string) @file_get_contents($source))) {
+	// in one. From 8.6 GD decodes an animation's first frame; the check is
+	// asked on every version so an animated icon gives the shipped one.
+	if (($type === IMAGETYPE_WEBP) && !pg_image_webp_gd_readable((string) @file_get_contents($source))) {
 		return false;
 	}
 
