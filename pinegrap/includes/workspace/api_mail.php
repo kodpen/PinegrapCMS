@@ -1355,8 +1355,8 @@ function ws_api_mail_app_limit_tell($app_id, $daily)
 
 /**
  * What GET /auth/me says about sending e-mail (pg_app_mail_send_reach()):
- * for an application key, the mailboxes it may send from by itself, its
- * daily limit and the day's mails. Before the 2026.11.0 upgrade a key may
+ * for an application key, the mailboxes it may send from by itself (listed
+ * for it and open to its person), its daily limit and the day's mails. Before the 2026.11.0 upgrade a key may
  * send from none.
  *
  * @return array
@@ -1372,9 +1372,15 @@ function ws_api_mail_send_reach()
     $row = is_array($row) ? $row : array();
     $boxes = array();
 
-    foreach (ws_api_mail_box_transports() as $box_id => $transport) {
-        if (ws_mail_transport_kind($transport) === 'email') {
-            $boxes[] = (int) $box_id;
+    // The e-mail mailboxes the key's person may send from (on, a working
+    // route, a channel they may answer in), as the send's own check reads
+    // them; a listed box outside these is refused with 403.
+    $owner = is_array($app) ? (array) ($app['owner'] ?? array()) : array();
+    $viewer = (!$person && $owner && function_exists('ws_viewer') && function_exists('ws_mail_send_boxes')) ? ws_viewer($owner) : null;
+
+    foreach (is_array($viewer) ? ws_mail_send_boxes($viewer) : array() as $sendable) {
+        if (ws_mail_transport_kind((string) ($sendable['box']['transport'] ?? '')) === 'email') {
+            $boxes[] = (int) $sendable['box']['id'];
         }
     }
 

@@ -255,3 +255,15 @@ function test_app_mail_send_dry_run_tells_nobody()
 	pg_assert_contains("if (!(function_exists('api_dry_run_requested') && api_dry_run_requested())) {\n            ws_api_mail_app_limit_tell(", $gate, 'the limit is told outside a dry run only');
 	pg_assert_true(strpos($gate, 'ws_api_mail_app_limit_tell(') < strpos($gate, "api_fail(429, 'rate_limited'"), 'before the refusal');
 }
+
+// GET /auth/me names only the mailboxes a send would pass: listed for the
+// application and ones its person may send from (ws_mail_send_boxes(): on,
+// a working route, a channel they may answer in). Before, a listed box the
+// person may not send from read as allowed and the send answered 403.
+function test_app_mail_send_reach_names_the_person_boxes()
+{
+	$reach = app_mail_send_test_source('ws_api_mail_send_reach');
+	pg_assert_contains('ws_mail_send_boxes(', $reach, 'the person\'s sendable boxes');
+	pg_assert_true(strpos($reach, 'ws_api_mail_box_transports()') === false, 'not every e-mail mailbox of the site');
+	pg_assert_contains("=== 'email'", $reach, 'e-mail boxes only');
+}
