@@ -217,7 +217,7 @@ function get_activated_style($properties)
 /**
  *
  * Generate a random string using a variety of character sets.
- * Compatible with PHP 7.0 - 8.5. Uses the best available CSPRNG:
+ * Compatible with PHP 7.1 - 8.6. Uses the best available CSPRNG:
  *   - random_int (PHP 7+)
  *   - openssl_random_pseudo_bytes (fallback for PHP 5.6)
  *   - mt_rand (last resort; not cryptographically secure)

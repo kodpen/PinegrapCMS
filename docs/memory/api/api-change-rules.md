@@ -16,7 +16,7 @@ description: How the external API may change: by adding only, no version in the 
 ## What does every API change keep?
 - One route row, one presenter (`api-endpoint-rules.md`); a new non-409 error code explained in `api_error_catalogue()`.
 - `php tools/check_api_schema.php` green; a test for each pure function added or changed.
-- PHP 7.1 to 8.5 (`bash tools/static_analysis.sh`).
+- PHP 7.1 to 8.6 (`bash tools/static_analysis.sh`).
 - A new user-facing text through `lang()`, its Turkish by `php tools/tr_add.php`.
 - A rule the Conventions section states changes its sentence in the same PR (`api-docs-conventions.md`).
 - After a change to answers, `tools/check_api_answers.php` on a running site finds what the document no longer says (`api-answer-check.md`, `workflow/api-answer-check-run.md`).

@@ -54,7 +54,7 @@ function api_http_address_is_allowed($ip) {
 // Whether an IPv4 address lies in a block no outgoing request is sent to.
 //
 // FILTER_FLAG_NO_RES_RANGE refuses only 0/8, 127/8, 169.254/16 and 240/4 on
-// every PHP from 7.1 to 8.5, so the blocks below that it misses are spelled
+// every PHP from 7.1 to 8.6, so the blocks below that it misses are spelled
 // out, and the ones it covers are repeated so the answer never rests on the
 // flag. The private ranges stay with FILTER_FLAG_NO_PRIV_RANGE. Anything that
 // is not an IPv4 address answers false and is left to the flags.

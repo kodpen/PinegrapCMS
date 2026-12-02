@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   checks:
-    name: lint, consistency checks, unit tests and JS syntax (PHP 8.3, Node 24)
+    name: lint, consistency checks, unit tests and JS syntax (PHP 8.6, Node 24)
     # A draft pull request claims a task (CLAUDE.md) and is not checked until
     # it is marked ready; a merge train is a draft that is checked.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/') }}
@@ -65,12 +65,15 @@ jobs:
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "Docs-only: $docs_only"
 
+      # The newest PHP the product supports; the php71 job below runs the
+      # oldest. What 8.x removes or deprecates shows here, what 7.1 lacks
+      # there.
       - name: Set up PHP
         if: ${{ hashFiles('tools/lint.php') != '' }}
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.3"
-          extensions: mbstring, mysqli, gd, intl, xml, zip
+          php-version: "8.6"
+          extensions: mbstring, mysqli, gd, intl, xml, zip, pdo_mysql
           coverage: none
           tools: none
 
@@ -92,9 +95,9 @@ jobs:
           php tools/build_js.php
           php tools/build_css.php
 
-      - name: Syntax check (php -l over the product tree)
+      - name: Syntax check, bundled libraries included (php tools/lint.php --vendored)
         if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/lint.php') != '' }}
-        run: php tools/lint.php
+        run: php tools/lint.php --vendored
 
       - name: Translation keys (lang / _sdT against the language shards)
         if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/check_lang.php') != '' }}
@@ -217,10 +220,9 @@ jobs:
           fi
           php tools/check_pr.php "$@"
 
-  # The oldest PHP the product supports. The job above runs on 8.3 and skips
-  # the bundled libraries, and PHPCompatibility reads the product tree alone,
-  # so neither sees a bundled file that does not parse on 7.1 or code that
-  # behaves differently there. The unit tests run without a database, as above.
+  # The oldest PHP the product supports. The job above runs on 8.6, and
+  # PHPCompatibility reads the product tree alone, so neither sees a bundled
+  # file that does not parse on 7.1 or code that behaves differently there. The unit tests run without a database, as above.
   php71:
     name: syntax with bundled libraries and unit tests (PHP 7.1)
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/') }}
@@ -250,65 +252,6 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "7.1"
-          extensions: mbstring, mysqli, gd, intl, xml, zip, pdo_mysql
-          coverage: none
-          tools: none
-
-      # The tests read some bundles, which a pull request does not carry.
-      - name: Set up Node (a pull request)
-        if: ${{ steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') && hashFiles('tools/build_js.php') != '' }}
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-
-      - name: Build the bundles (a pull request)
-        if: ${{ steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') && hashFiles('tools/build_js.php') != '' }}
-        run: |
-          php tools/build_js.php
-          php tools/build_css.php
-
-      - name: Syntax check, bundled libraries included (php tools/lint.php --vendored)
-        if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/lint.php') != '' }}
-        run: php tools/lint.php --vendored
-
-      - name: Unit tests (tests/*_test.php)
-        if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/test.php') != '' }}
-        run: php -d memory_limit=-1 tools/test.php
-
-  # A trial run on PHP 8.6, the newest stable series: the same steps as the
-  # job above. It may fail (continue-on-error) and the channel job does not
-  # wait for it, so a red run never holds a merge train while the 8.6 faults
-  # are being fixed.
-  php86:
-    name: syntax with bundled libraries and unit tests (PHP 8.6, trial)
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/') }}
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-
-      # A docs-only pull request skips every step below, as in the job above:
-      # the job keeps its name and ends green.
-      - name: Changed paths (a docs-only pull request runs the memory check alone)
-        id: scope
-        if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') }}
-        run: |
-          docs_only=false
-          if changed=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$changed" ] \
-            && ! printf '%s\n' "$changed" | grep -qv '^docs/'; then
-            docs_only=true
-          fi
-          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-          echo "Docs-only: $docs_only"
-
-      - name: Set up PHP
-        if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/lint.php') != '' }}
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.6"
           extensions: mbstring, mysqli, gd, intl, xml, zip, pdo_mysql
           coverage: none
           tools: none

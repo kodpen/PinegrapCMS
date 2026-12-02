@@ -784,7 +784,7 @@ function check_ssl_status()
  * exist, and files.size is a column an old installation may predate. A null
  * simply leaves that line out rather than printing a confident zero.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: array('database' => int|null, 'backups' => int|null, 'files' => int|null,
  *                'images' => int|null, 'total' => int)
  */
@@ -863,7 +863,7 @@ function pg_storage_usage($force = false)
  * operator a LiteSpeed purge had happened on IIS, and printed a file count that
  * was simply how many files the directory held.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: array('cleared' => array of string, 'message' => string)
  */
 
@@ -1151,7 +1151,7 @@ function pg_purge_caches()
  * outlast max_execution_time and the dashboard never answered. Out of time,
  * it answers what it reached, 'truncated' and 'timed_out' set.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: array(
  *     'directories'         => array relative path => octal mode, the folders that refuse (at most 200)
  *     'files'               => array relative path => octal mode, the files that refuse (at most 200)
@@ -1196,7 +1196,7 @@ function pg_write_permission_scan($fresh = false, $files = true)
  * (0, or a value that does not read as a number) gets the ten seconds, so a
  * dashboard still answers in a few seconds whatever the setting says.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: float seconds
  */
 function pg_write_permission_time_budget($max_execution_time)
@@ -1218,7 +1218,7 @@ function pg_write_permission_time_budget($max_execution_time)
  * 0 never stops it), '' to go on. The entry ceiling is named first when both
  * apply.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: string '', 'entries' or 'time'
  */
 function pg_write_permission_walk_stop($seen, $elapsed, $budget)
@@ -1245,7 +1245,7 @@ function pg_write_permission_walk_stop($seen, $elapsed, $budget)
  * $budget is the time it may take in seconds (0: no limit); the root is
  * always asked, the rest until pg_write_permission_walk_stop() says stop.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: the array pg_write_permission_scan() describes
  */
 function pg_write_permission_walk($root, $files = true, $budget = 0.0)
@@ -1364,7 +1364,7 @@ function pg_write_permission_walk($root, $files = true, $budget = 0.0)
  * for that one is chown or chmod from the hosting panel, and the report says
  * so rather than leaving the operator to guess why a button did nothing.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: array('status' => 'success'|'partial'|'error', 'message' => string,
  *                'fixed' => int, 'failed' => array relative path => mode)
  */
@@ -1582,7 +1582,7 @@ function pg_php_build_time()
  * The address System Status sends its CORS preflight to: the site's own
  * mcp.php in the software folder. '' without a host to ask.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: string
  */
 function pg_cors_preflight_url($scheme, $host, $path, $software_directory)
@@ -1602,7 +1602,7 @@ function pg_cors_preflight_url($scheme, $host, $path, $software_directory)
  * 'unknown': no answer (loopback blocked, a timeout) or an error status (a
  * firewall, maintenance), where the handler change would be the wrong advice.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: string
  */
 function pg_cors_preflight_verdict($answer)
@@ -1630,7 +1630,7 @@ function pg_cors_preflight_verdict($answer)
  * cannot reach itself would otherwise cost the widget five seconds on every
  * recompute. A cache purge drops the file, so a fixed server is seen at once.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: string 'ok', 'missing' or 'unknown'
  */
 function pg_cors_preflight_probe()
@@ -1686,7 +1686,7 @@ function pg_cors_preflight_probe()
  * otherwise the tile keeps the old state for up to ten minutes. A missing
  * file is not an error.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: void
  */
 
@@ -1741,7 +1741,7 @@ function pg_system_status_forget()
  * SOFTWARE_LANGUAGE comes from the site config row and is the same for every
  * user of an installation.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: array
  */
 
@@ -4739,7 +4739,7 @@ function pg_changelog_tag_class($tag)
  * Results are collected in a report array and log entries are created for each
  * detected issue (corrupt or error).
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  * Returns: array containing check messages for each table
  */
 

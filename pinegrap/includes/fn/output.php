@@ -6468,7 +6468,7 @@ function pg_license_site_warning($hostname, $idn = null)
 }
 
 // license_check()
-// PHP 7.0 - 8.5 compatible helper to validate and display subscription/license status.
+// PHP 7.1 - 8.6 compatible helper to validate and display subscription/license status.
 // Improvements:
 //  - Robust input checks and fallbacks (cURL or file_get_contents).
 //  - Safer JSON handling and session updates.

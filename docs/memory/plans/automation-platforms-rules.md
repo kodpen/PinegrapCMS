@@ -15,7 +15,7 @@ description: Plan automation-platforms: what the API and Application Access do t
 - (K9) No event from a bulk path, and a catalogue line says what is not announced (`api/api-webhook-events.md`). A sample goes to its one subscription only: it is never announced, so no flow, channel or other subscriber hears it.
 
 ## Which rules does every step keep?
-- A pure function gets its test first; `php tools/check_api_schema.php` green; PHP 7.1 to 8.5 (`bash tools/static_analysis.sh`).
+- A pure function gets its test first; `php tools/check_api_schema.php` green; PHP 7.1 to 8.6 (`bash tools/static_analysis.sh`).
 - Texts through `lang()`, the Turkish with `php tools/tr_add.php`.
 - No schema change; a need for one comes back as a question to the architect.
 - About 1,000 product lines a step. A step that finds its feature cannot be built as written stops and asks; it does not leave the feature out.

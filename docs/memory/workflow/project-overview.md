@@ -8,7 +8,7 @@ description: What Pinegrap is, supported PHP range, stack, repo layout (pinegrap
 - Goal: international-standard CMS with key integrations built in, near one-click site building.
 
 ## Which PHP versions?
-- Minimum PHP 7.1 (since 2026.4.6), up to 8.5. Setup and System Status flag older PHP.
+- Minimum PHP 7.1 (since 2026.4.6), up to 8.6. Setup and System Status flag older PHP.
 - Raising the minimum is always the owner's decision; a library choice may never raise it as a side effect (the dompdf chain behind the ERP invoice PDF needs 7.1; on older PHP only the PDF button would fail).
 
 ## Where is the code?

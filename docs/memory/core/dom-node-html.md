@@ -12,6 +12,6 @@ description: pg_dom_html() instead of $document->saveHTML($node): one DOM node's
 - Callers: `pg_sanitize_rich_text()` (`editor.php`), `pg_tr_html_text_segments()` (`translate/content.php`), `pg_di_inner_html()` and `pg_di_outer_html()` (`designer_import.php`), `_pg_dai_inner()` (`designer_ai.php`). A new place that needs one node's HTML calls it, not `saveHTML($node)`.
 
 ## How is it tested?
-- `tests/dom_html_test.php` turns `formatOutput` on, so the copy path runs on every PHP version, CI's 8.3 included; without the copy step it fails there. `test_custom_form_rich_text_seed_value` is the PHP 7.1 regression check.
+- `tests/dom_html_test.php` turns `formatOutput` on, so the copy path runs on every PHP version, CI's 8.6 and 7.1 included; without the copy step it fails there. `test_custom_form_rich_text_seed_value` is the PHP 7.1 regression check.
 
 Related: docs/memory/designer/custom-form-rich-text.md, docs/memory/core/content-translation-html-pieces.md

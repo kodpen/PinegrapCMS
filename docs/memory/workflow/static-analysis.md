@@ -4,7 +4,7 @@ description: CI's PHPStan level 0 and PHPCompatibility (PHP 7.1+) checks: what t
 ---
 
 ## What runs, and why?
-- `bash tools/static_analysis.sh` (two steps of `php-checks.yml`): PHPStan 2.3.1 level 0 over the product tree (`tools/phpstan.neon`, `phpVersion` 7.1-8.5) and PHP_CodeSniffer 4.0.4 with PHPCompatibility 10.0.0-alpha3, `testVersion 7.1-` (`tools/phpcs.xml`). `php -l` alone passes a function PHP 7.1 lacks, a variable never set or a duplicate array key.
+- `bash tools/static_analysis.sh` (two steps of `php-checks.yml`): PHPStan 2.3.1 level 0 over the product tree (`tools/phpstan.neon`, `phpVersion` 7.1-8.6) and PHP_CodeSniffer 4.0.4 with PHPCompatibility 10.0.0-alpha3, `testVersion 7.1-` (`tools/phpcs.xml`). `php -l` alone passes a function PHP 7.1 lacks, a variable never set or a duplicate array key.
 - Vendored libraries are scanned for their classes, not analysed; `data/` (starter site layouts) is skipped; root `download_assistant.php` and `index.php` are checked.
 
 ## What are the baselines?

@@ -29,7 +29,7 @@
  * sub-directory; a rule with "pinegrap/" typed into it is a rule that silently
  * protects nothing on a site whose folder is called something else.
  *
- * Compatibility: PHP 7.0 - 8.5
+ * Compatibility: PHP 7.1 - 8.6
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
