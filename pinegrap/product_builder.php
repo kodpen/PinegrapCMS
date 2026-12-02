@@ -3217,7 +3217,13 @@ function pg_pb_picture_upload_labels()
         'pics_scale_text'    => lang('Its longest side becomes {px} px. The file gets smaller on every page that shows it, not only on this product.'),
         'pics_scale_button'  => lang('Scale down'),
         'pics_replaced'      => lang('{file} replaced.'),
-        'pics_now_cover'     => lang('{file} is the cover.'));
+        'pics_now_cover'     => lang('{file} is the cover.'),
+        // A variant row's strip and its plus's sheet (product screen).
+        'Choose from Files'  => lang('Choose from Files'),
+        'Upload'             => lang('Upload'),
+        'pics_variant_title' => lang('Pictures of {variant}'),
+        'pics_variant_from'  => lang('From this product\'s pictures'),
+        'pics_variant_none'  => lang('This product has no pictures yet.'));
 }
 
 
@@ -4199,31 +4205,15 @@ function pg_pb_render_styles()
                the viewport edge than the bubble is wide. */
             #pg_pb_summary { padding-right: 5rem; }
 
-            /* Compact image strip inside a variant row. */
-            .pg-pb-strip { display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; }
-            .pg-pb-strip .pg-pb-chip {
-                position: relative;
-                width: 34px; height: 34px;
-                border: 1px solid var(--pg-border-color);
-                border-radius: var(--pg-radius-sm);
-                overflow: hidden;
-                background: var(--pg-bg-1);
-            }
-            .pg-pb-strip .pg-pb-chip img { width: 100%; height: 100%; object-fit: cover; }
-            .pg-pb-strip .pg-pb-chip .pg-pb-chip-remove {
-                position: absolute; inset: 0;
-                /* Hidden with opacity, not display: a button without a box
-                   takes no focus, so Tab could never reach it. */
-                display: flex; opacity: 0;
-                align-items: center; justify-content: center;
-                background: rgba(0,0,0,.55); color: #fff;
-                border: 0; padding: 0; font-size: .7rem;
-            }
-            .pg-pb-strip .pg-pb-chip:hover .pg-pb-chip-remove,
-            .pg-pb-strip .pg-pb-chip:focus-within .pg-pb-chip-remove { opacity: 1; }
-            /* No hover on a touch screen: the remove button stays visible. */
-            @media (hover: none) {
-                .pg-pb-strip .pg-pb-chip .pg-pb-chip-remove { opacity: 1; }
+            /* The picture strip of a variant row; its tiles are look A recipes
+               (backend.src.css "variant strip"). */
+            .pg-pb-strip { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; padding-top: .375rem; }
+            /* As a table row the cells share the form column: without a floor
+               the strip stood one tile a line and the price box shrank to its
+               first digit. */
+            @media (min-width: 1024px) {
+                .pg-pb-vtable .pg-pb-strip { min-width: 5.125rem; }
+                .pg-pb-vtable .input-group:has(> .pg-pb-v-price) { min-width: 6.5rem; }
             }
 
             /* Variant table: the header row is hidden below lg and each cell
