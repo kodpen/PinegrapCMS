@@ -1350,7 +1350,7 @@ function pg_product_feed_products($options = array(), $each = null)
             WHERE (products_attributes_xref.product_id IN (" . $ids . "))
                 AND (product_attribute_options.no_value = 0)
             ORDER BY products_attributes_xref.product_id ASC, products_attributes_xref.sort_order ASC") as $row) {
-            $label = ((string) $row['attribute_label'] !== '') ? (string) $row['attribute_label'] : (string) $row['attribute_name'];
+            $label = pg_product_attribute_title($row['attribute_label'], $row['attribute_name']);
             $choices[(int) $row['product_id']][$label] = (string) $row['option_label'];
         }
 

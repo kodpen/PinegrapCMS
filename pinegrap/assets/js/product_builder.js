@@ -3189,7 +3189,7 @@
 
     function optionRow() {
         return '<div class="input-group input-group-sm mb-3 pg-pb-attr-option">' +
-            '<input type="text" class="form-control pg-pb-attr-option-label" maxlength="255" placeholder="' + esc(label('Label')) + '" />' +
+            '<input type="text" class="form-control pg-pb-attr-option-label" maxlength="255" placeholder="' + esc(label('Option')) + '" />' +
             '<label class="input-group-text">' +
             '<input class="check mt-0 me-3 pg-pb-attr-option-novalue" type="checkbox" />' +
             '<span class="small">' + esc(label("'No Thanks' Option")) + '</span>' +

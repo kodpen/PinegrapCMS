@@ -526,11 +526,10 @@ function pg_ai_write_facts($record, $record_id)
             LEFT JOIN product_attribute_options ON products_attributes_xref.option_id = product_attribute_options.id
             WHERE products_attributes_xref.product_id = '" . $record_id . "'
             ORDER BY products_attributes_xref.sort_order LIMIT 20") as $row) {
-            $name = trim((string) (($row['attribute'] ?? '') !== '' ? $row['attribute'] : ($row['name'] ?? '')));
             $choice = trim((string) ($row['choice'] ?? ''));
 
             if ($choice !== '') {
-                $attributes[] = (($name !== '') ? rtrim($name, ': ') . ': ' : '') . $choice;
+                $attributes[] = pg_product_attribute_choice_text($row['attribute'] ?? '', $row['name'] ?? '', $choice);
             }
         }
 

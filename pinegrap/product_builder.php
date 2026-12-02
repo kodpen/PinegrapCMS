@@ -3078,14 +3078,17 @@ function pg_pb_render_attribute_modal()
                             <div class="col-12 sm:col-5 mb-5">
                                 <label class="form-label" for="pg_pb_attr_name">' . lang('Name') . '</label>
                                 <input type="text" id="pg_pb_attr_name" class="form-control" maxlength="100" required placeholder="' . lang('Attribute Name') . '" />
+                                <div class="form-text">' . h(lang('Shown in the panel only.')) . '</div>
                             </div>
                             <div class="col-12 sm:col-7 mb-5">
                                 <label class="form-label" for="pg_pb_attr_label">' . lang('Label') . '</label>
                                 <input type="text" id="pg_pb_attr_label" class="form-control" maxlength="255" placeholder="' . lang('Attribute Label') . '" />
+                                <div class="form-text">' . h(lang('Shown to the customer on the product page. Left empty, the name is shown.')) . '</div>
                             </div>
                             <div class="col-12">
                                 <label class="form-label" id="pg_pb_attr_options_label">' . lang('Attribute Options') . '</label>
                                 <div id="pg_pb_attr_options" role="group" aria-labelledby="pg_pb_attr_options_label"></div>
+                                <div class="form-text">' . h(lang('Turn on \'No Thanks\' Option for the choice that means none of the others, such as "No gift wrap". The shop offers it when a product of the group has no option of this attribute.')) . '</div>
                                 <button type="button" class="btn btn-sm btn-outline theme-primary mt-3" id="pg_pb_attr_add_option"><i class="bi bi-plus-circle me-3"></i>' . lang('Add Option') . '</button>
                             </div>
                         </div>
@@ -5490,7 +5493,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'Select All'         => lang('Select All'),
         'Clear'              => lang('Clear'),
         'Combinations'       => lang('Combinations'),
-        'Label'              => lang('Label'),
+        'Option'             => lang('Option'),
         'option_n'           => lang(array('string' => 'Option {var:1}', 'vars' => array('{n}'))),
         "'No Thanks' Option" => lang('\'No Thanks\' Option'),
         'required_sku'       => lang(array('string' => '{var:1} is required', 'vars' => array(lang('Product ID / SKU')))),

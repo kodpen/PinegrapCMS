@@ -12468,6 +12468,7 @@
     "Turn off two-step verification for {var:1}? Their authenticator key, passkeys and recovery codes are deleted and they are signed out everywhere. This cannot be undone.": "{var:1} için iki adımlı doğrulama kapatılsın mı? Doğrulama uygulaması anahtarı, geçiş anahtarları ve kurtarma kodları silinir ve tüm oturumları kapatılır. Bu işlem geri alınamaz.",
     "Turn on": "Aç",
     "Turn on \"From a kiosk tablet\" under Taking a number to give numbers here.": "Burada numara vermek için Numara alma altında \"Kiosk tabletinden\" seçeneğini açın.",
+    "Turn on 'No Thanks' Option for the choice that means none of the others, such as \"No gift wrap\". The shop offers it when a product of the group has no option of this attribute.": "Diğerlerinin hiçbiri anlamına gelen seçenek için 'Hayır Teşekkürler' Seçeneği'ni açın, örneğin \"Hediye paketi yok\". Mağaza bunu, grubun bir ürününde bu özelliğin seçeneği olmadığında sunar.",
     "Turn on 2-Step Verification for that account in {var:1}.": "Bu hesapta {var:1} bölümünden 2 Adımlı Doğrulama'yı açın.",
     "Turn on 2-Step Verification for the account and use an app password; Google refuses the account's own password.": "Hesapta 2 Adımlı Doğrulama'yı açın ve bir uygulama şifresi kullanın; Google hesabın kendi şifresini reddeder.",
     "Turn on Clicks and scrolling to see which links visitors press.": "Ziyaretçilerin hangi bağlantılara bastığını görmek için Tıklamalar ve kaydırmayı açın.",

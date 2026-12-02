@@ -6244,7 +6244,7 @@ function init_product_attribute_options(properties) {
         $('.option_list').append(
             '<div class="option option_' + current_id + ' d-flex flex-wrap align-items-center gap-3 p-3 border rounded-4" role="listitem">\
                 <input type="hidden" name="option_id" value="' + id + '" class="option_id">\
-                <input type="text" name="option_label" maxlength="255" class="option_label form-control flex-grow-1 w-auto" style="flex-basis:14rem; min-width:0;" aria-label="' + h(label['Option']) + '">\
+                <input type="text" name="option_label" maxlength="255" class="option_label form-control flex-grow-1 w-auto" style="flex-basis:14rem; min-width:0;" placeholder="' + h(label['Option']) + '" aria-label="' + h(label['Option']) + '">\
                 <div class="form-field mb-0">\
                     <div class="switch"><input class="option_no_value" type="checkbox" id="option_no_value_' + current_id + '" name="option_no_value" value="1"></div>\
                     <label class="" for="option_no_value_' + current_id + '">' + label['\u0027No Thanks\u0027 Option'] + '</label>\

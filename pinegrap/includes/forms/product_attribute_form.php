@@ -251,6 +251,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null)
                                                 'class'=>'form-control',
                                                 'maxlength' => '100',
                                                 'required' => 'required')) . '
+                                            <div class="form-text">' . h(lang('Shown in the panel only.')) . '</div>
                                         </div>
                                         <div class="col-12">
                                             <label for="label" class="form-label">' . lang('Label') . '</label>
@@ -261,6 +262,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null)
                                                 'placeholder'=>lang('Attribute Label'),
                                                 'class'=>'form-control',
                                                 'maxlength' => '255')) . '
+                                            <div class="form-text">' . h(lang('Shown to the customer on the product page. Left empty, the name is shown.')) . '</div>
                                         </div>
                                     </div>
                                 </div>
@@ -272,6 +274,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null)
                                 <div class="card-body pt-0">
                                     <div class="options">
                                         <div class="option_list d-flex flex-column gap-3" role="list" aria-label="' . h(lang('Attribute Options')) . '"></div>
+                                        <div class="form-text">' . h(lang('Turn on \'No Thanks\' Option for the choice that means none of the others, such as "No gift wrap". The shop offers it when a product of the group has no option of this attribute.')) . '</div>
                                         <button type="button" class="add_option btn btn-outline theme-primary mt-5"><span class="bi bi-plus-circle me-3" aria-hidden="true"></span>' . lang('Add Option') . '</button>
                                     </div>
                                     <script>

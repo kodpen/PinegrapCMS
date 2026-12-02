@@ -661,7 +661,7 @@ function get_catalog_detail($properties) {
                             $attribute = array(
                                 'sort_order' => $sort_order,
                                 'id' => $attribute['id'],
-                                'label' => $attribute['label'],
+                                'label' => pg_product_attribute_title($attribute['label'], $attribute['name']),
                                 'enabled' => true,
                                 'default_option_id' => $product_group_attributes[$attribute['id']]['default_option_id'],
                                 'unselected' => $unselected,
@@ -1237,7 +1237,7 @@ function get_catalog_detail($properties) {
                             $attribute = array(
                                 'sort_order' => $sort_order,
                                 'id' => $attribute['id'],
-                                'label' => $attribute['label'],
+                                'label' => pg_product_attribute_title($attribute['label'], $attribute['name']),
                                 'enabled' => true,
                                 'default_option_id' => $product_group_attributes[$attribute['id']]['default_option_id'],
                                 'unselected' => $unselected,

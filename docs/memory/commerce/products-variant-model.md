@@ -15,6 +15,9 @@ description: products/product_groups access and price units, the no-separate-var
 - `products_images_xref` (product, file_name): NO `id` and no sort column, so `ORDER BY id` is a fatal error. The main photo is `products.image_name`; the gallery has no order of its own (most readers take table order, the product feed sorts by `file_name`).
 - `product_attributes` (`name` = internal, `label` = shown to customer) / `product_attribute_options` (`no_value` = the "nothing selected" row, NOT a variant).
 
+## Which title is an attribute shown by?
+- The label, or the name without one: always through `pg_product_attribute_title()`; "Title: option" through `pg_product_attribute_choice_text()` (`product-attribute-title.md`).
+
 ## Which fields does the external API return?
 - The `api_*_present()` functions in `includes/api/resources/products.php` and `product_groups.php` are the single source; do not repeat the field list elsewhere.
 - Price goes out in kuruş (`api_money()`), panel `/100`.

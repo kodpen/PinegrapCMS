@@ -3652,7 +3652,7 @@ function ws_ai_variant_attributes_guide()
             $options[] = $option['label'] . ' ' . (int) $option['id'];
         }
 
-        $name = ((string) $attribute['label'] !== '') ? $attribute['label'] : $attribute['name'];
+        $name = pg_product_attribute_title($attribute['label'], $attribute['name']);
         $parts[] = $name . ' (attribute_id ' . (int) $attribute['id'] . '; option_id: ' . implode(', ', $options) . ')';
     }
 

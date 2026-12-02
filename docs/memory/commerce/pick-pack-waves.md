@@ -19,7 +19,7 @@ module: pick_waves
 
 ## What does a wave's screen show?
 - Head: name ("Wave 12" while `name` is '') and pill: Open (blue), All picked (teal), Closed (grey). "Print the pick list" fill, "Close the wave" quiet. Segments "Picking list", "Addresses".
-- Picking list (`pg_pick_wave_lines()`): a row per product and location: shelf, picture, name, code, options ("Size: M"), units, "for N addresses". Shelf at the order's location; the location-0 address only at the default one (#11341). A wave of two locations names each line's location. The row is the tick's label; a tick posts `ajax=1`, greys the row (`.is-read`) and moves it last; bar "3 of 8 picked".
+- Picking list (`pg_pick_wave_lines()`): a row per product and location: shelf, picture, name, code, options ("Size: M", `pg_product_attribute_choice_text()`), units, "for N addresses". Shelf at the order's location; the location-0 address only at the default one (#11341). A wave of two locations names each line's location. The row is the tick's label; a tick posts `ajax=1`, greys the row (`.is-read`) and moves it last; bar "3 of 8 picked".
 - Ticks: `pick_waves.picked` (line keys), per-wave lock; all ticked is All picked, an untick Open.
 - Addresses: order, ship-by day (amber pill today, rose when late), units, pack pill (Waiting, Packed, Short); an order cancelled since reads "Cancelled, taken out" in a grey row.
 - "Picking list" and "All picked": "Pick list" and "Picked" were other keys ("Açılır liste", "Seçildi").
