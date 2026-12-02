@@ -88,7 +88,7 @@ if (!defined('PG_INIT_LOADED')) {
             <div class="row row-cols-1 sm:row-cols-2 lg:row-cols-4 2xl:row-cols-5 g-5 overflow-x-scroll flex-nowrap pb-5 pt-5">
                 <?php foreach ($templates as $t): ?>
                 <div class="col">
-                    <button type="button" class="list-group-item list-group-item-action rounded-4 border h-100 text-start p-3" data-on="quick" data-template="<?=$t['key']?>">
+                    <button type="button" class="list-group-item list-group-item-action rounded-4 border h-100 d-flex flex-column text-start p-3" data-on="quick" data-template="<?=$t['key']?>">
                         <span class="d-flex align-items-center gap-3 fw-semibold"><i class="bi <?=$t['icon']?> fg-primary" aria-hidden="true"></i><?=h($t['title'])?></span>
                         <span class="d-block small fg-secondary mt-1"><?=h($t['text'])?></span>
                     </button>
