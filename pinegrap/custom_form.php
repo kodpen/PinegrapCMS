@@ -1323,6 +1323,10 @@ if ($liveform->check_form_errors() == false) {
 
         if (empty($new_contact_id)) {
             pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
+        } else {
+            // A new contact of an address that turned off all e-mail keeps
+            // that, unless the form asked or signs up to a mailing list.
+            pg_cf_new_contact_keep_opt_out((int) $contact_id, $contact_opt_in_asked, (int) $contact_group_id);
         }
 
         // The visitor's answers go to the consent log as stored: the opt_in
