@@ -58,14 +58,13 @@ function test_order_cancel_effects_every_line_in_the_cancel_order()
 		'invoice' => 'SAT2026000012',
 	));
 
-	pg_assert_same(array('payment', 'mail', 'gift_cards', 'commissions', 'event_places', 'stock', 'invoice'), _order_cancel_effects_keys($effects), 'each effect once, in the steps\' order');
+	pg_assert_same(array('payment', 'mail', 'gift_cards', 'commissions', 'event_places', 'invoice'), _order_cancel_effects_keys($effects), 'each effect once, in the steps\' order; the stock is the box\'s switch');
 	pg_assert_same('This will void the payment via {var:1}.', _order_cancel_effects_text($effects, 'payment'), 'a void names the service');
 	pg_assert_same(array('iyzico'), $effects[0]['text']['vars'], 'the service is the var');
 	pg_assert_same(array(2), $effects[2]['text']['vars'], 'the gift cards are counted');
 	pg_assert_same(array('s'), $effects[2]['text']['suffix'], 'two cards: plural');
-	pg_assert_same('The stock is not put back: correct it by hand.', _order_cancel_effects_text($effects, 'stock'), 'a line that took stock is not given back');
-	pg_assert_same('warning', $effects[5]['tone'], 'the stock line is a warning');
-	pg_assert_same(array('SAT2026000012'), $effects[6]['text']['vars'], 'the invoice is named');
+	pg_assert_same(null, _order_cancel_effects_text($effects, 'stock'), 'no stock line: the switch says it');
+	pg_assert_same(array('SAT2026000012'), $effects[5]['text']['vars'], 'the invoice is named');
 
 	foreach ($effects as $effect) {
 		pg_assert_true(in_array($effect['tone'], array('secondary', 'warning', 'info'), true), $effect['key'] . ': a known tone');
@@ -92,6 +91,52 @@ function test_order_cancel_effects_payment_lines()
 
 	$done = pg_order_cancel_effects(array('payment' => array('action' => 'none', 'remaining' => 0, 'refunded' => 5000)));
 	pg_assert_same('The payment was already refunded in full. Cancelling the order does not touch it.', _order_cancel_effects_text($done, 'payment'), 'refunded in full');
+}
+
+// The cancel box's "Put the stock back" switch: shown only when the cancel
+// would put units back, on unless the order has a tracking number.
+function test_order_cancel_stock_switch_shown_and_default()
+{
+	pg_assert_same(null, pg_order_cancel_stock_switch(0, false, false), 'nothing to put back: no switch');
+	pg_assert_same(null, pg_order_cancel_stock_switch(-2, false, false), 'never a negative count');
+
+	$switch = pg_order_cancel_stock_switch(3, false, false);
+	pg_assert_same(true, $switch['on'], 'no tracking number: on');
+	pg_assert_same(3, $switch['units'], 'the units');
+	pg_assert_same('{var:1} units go back to the stock.', $switch['line']['string'], 'the count line');
+	pg_assert_same(array(3), $switch['line']['vars'], 'the count');
+	pg_assert_same(null, $switch['counter'], 'not a counter sale: no counter line');
+
+	$switch = pg_order_cancel_stock_switch(3, true, false);
+	pg_assert_same(false, $switch['on'], 'a tracking number: off');
+
+	$switch = pg_order_cancel_stock_switch(1, false, false);
+	pg_assert_same('1 unit goes back to the stock.', $switch['line']['string'], 'one unit');
+}
+
+function test_order_cancel_stock_switch_counter_sale()
+{
+	$switch = pg_order_cancel_stock_switch(2, false, true);
+	pg_assert_same(true, $switch['on'], 'a counter sale has no tracking number: on');
+	pg_assert_same('The goods are expected back at the counter.', $switch['counter']['string'], 'the counter line');
+}
+
+// What the posted box hands process_order_cancellation(): the default when
+// the box drew no switch, else the switch.
+function test_order_cancel_stock_asked()
+{
+	pg_assert_same(null, pg_order_cancel_stock_asked('', ''), 'no switch drawn: the default');
+	pg_assert_same(null, pg_order_cancel_stock_asked(null, '1'), 'no marker: the default');
+	pg_assert_same(true, pg_order_cancel_stock_asked('1', '1'), 'switch on');
+	pg_assert_same(false, pg_order_cancel_stock_asked('1', ''), 'switch off: an unchecked box posts nothing');
+	pg_assert_same(false, pg_order_cancel_stock_asked('1', null), 'switch off');
+}
+
+function test_order_view_stock_put_back_row_text()
+{
+	pg_assert_same(null, pg_order_view_stock_put_back_text(0), 'nothing put back: no row');
+	pg_assert_same(array('string' => '{var:1} units', 'vars' => array(4)), pg_order_view_stock_put_back_text(4), 'units');
+	pg_assert_same(array('string' => '1 unit'), pg_order_view_stock_put_back_text(1), 'one unit');
 }
 
 function test_order_view_counter_payment_without_erp()

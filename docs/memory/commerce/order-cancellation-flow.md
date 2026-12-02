@@ -6,7 +6,7 @@ description: process_order_cancellation as the only cancel path, admin cancel UI
 ## What is the single cancel entry point?
 - `process_order_cancellation($order_id, $reason, $is_admin, $user_id, $attempt_refund = null)` (ecommerce.php). Callers: `cancel_order.php` (customer + admin per-row), `edit_orders.php` (`action=cancel` bulk), `view_order.php` (detail modal, full refund), the API, the Workspace, the marketplace sync (`commerce/order-status-moves.md`). There is no other path; legacy `cancel_order()` was REMOVED and its gift-card invalidation moved here.
 - It does status/shipment gates + DB update + log + optional email + optional refund through the payment method's driver, and cancels a waiting review request e-mail (`pg_review_request_cancel()`, product-review-request-email.md). Returns `['status' => 'success'|'already'|'shipped'|'not_found'|'error', 'refund_status' => ...]`.
-- 5th `$attempt_refund`: `null` = config, `true`/`false` = force; the detail modal passes `true`. 6th `$put_stock_back`: `order-cancel-stock.md`.
+- 5th `$attempt_refund`: `null` = config, `true`/`false` = force; the detail modal passes `true`. 6th `$put_stock_back` (the modal passes its switch): `order-cancel-stock.md`.
 - Cancels once: the status UPDATE carries `AND status <> 'cancelled'` and a request that changes no row returns `already`. Two cancellations at once (double submit, row and bulk Cancel) used to both void the payment, mail the customer and announce `order.cancelled`; the second void's failure overwrote the first one's `refunded` (#733, #962).
 - Gift cards (issued by the order or that paid it) and commissions on cancel and restore: docs/memory/commerce/order-cancel-gift-cards.md, docs/memory/commerce/order-cancel-commissions.md
 

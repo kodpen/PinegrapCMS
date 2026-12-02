@@ -35,7 +35,7 @@ priority: 6
 
 ## What waits for the owner?
 - Nothing. Poll 21 said the Orders list opens on every type (`workflow/decisions-made-product-140.md`): part of OL1.
-- Poll 22 said the cancel box asks whether the stock is put back (`decisions-made-product-141.md`): a plan of its own, `cancel-stock-put-back.md`, whose CK3 follows OS1.
+- Poll 22 said the cancel box asks whether the stock is put back (`decisions-made-product-141.md`): done: `commerce/order-cancel-stock.md`.
 
 ## Close-out
 - The architect deletes this file and its two `-steps` files once the five steps have landed.

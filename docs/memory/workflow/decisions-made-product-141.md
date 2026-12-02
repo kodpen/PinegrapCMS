@@ -15,6 +15,6 @@ description: Decisions made, product part 141 (2026-12-02): a cancelled order's 
 - Only what the sale took goes back (`stock_taken`). A restored order takes it again, as far as the stock holds.
 - Not changed: a marketplace's own cancel, which puts back always; a customer return's restock; event places and tickets; orders cancelled before.
 - Running sites: nothing stored changes for past orders; from the update on, a cancel of an unshipped order raises the stock by what the sale took.
-- Plan: `plans/cancel-stock-put-back.md`, steps CK1 to CK3.
+- Where it lives: `commerce/order-cancel-stock.md`.
 
-Related: docs/memory/workflow/decisions-made-product-140.md, docs/memory/plans/cancel-stock-put-back.md, docs/memory/commerce/order-stock-taken.md
+Related: docs/memory/workflow/decisions-made-product-140.md, docs/memory/commerce/order-cancel-stock.md, docs/memory/commerce/order-stock-taken.md

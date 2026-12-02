@@ -17,8 +17,7 @@ description: Steps OL1 and OS1 of shop-desk-first-use: the Orders list's empty s
 - Payment: what the sale recorded and no more. The worker reads `pg_local_order_complete()` (`includes/fn/local_order.php`) for what is written: with the ERP on, the receipts of the order's invoice (method, amount, a link for whoever may open the ERP); else "Paid at the counter".
 
 ## OS1: what does the cancel box say?
-- The box (`#order-cancel-modal`) lists what `process_order_cancellation()` does to this order, a line only where it applies: the payment line it has today; "The customer gets an e-mail" or "No e-mail is sent" (`pg_order_cancellation_mails_customer()`); gift cards the order issued end; commissions are voided; event places are freed; for a line that took stock (`order_items.stock_taken`) "The stock is not put back: correct it by hand"; the ERP invoice line it has today.
-- The stock line stands until `cancel-stock-put-back.md`, step CK3, puts a switch in its place; CK3 starts after OS1 has landed.
+- The box (`#order-cancel-modal`) lists what `process_order_cancellation()` does to this order, a line only where it applies: the payment line it has today; "The customer gets an e-mail" or "No e-mail is sent" (`pg_order_cancellation_mails_customer()`); gift cards the order issued end; commissions are voided; event places are freed; the ERP invoice line it has today. The stock is the box's "Put the stock back" switch (`commerce/order-cancel-stock.md`).
 - The lines come from one function, `pg_order_cancel_effects()`, pure over the rows it is given and tested; the list's and the bulk cancel's confirm may read it later, this step wires the order screen only.
 
 ## OS1: what does a cancelled order show?

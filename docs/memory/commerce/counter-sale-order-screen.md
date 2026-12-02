@@ -19,5 +19,6 @@ module: order_view
 ## What does a cancelled counter sale say?
 - One that took money: "Paid at the counter: give the money back by hand."; with the ERP on it adds "Receipt #N stays in the ERP." (the receipt is not reversed by the cancel).
 - A sale with no receipt, or a total of 0, says nothing about money.
+- Its cancel box's "Put the stock back" switch is on (no tracking number) and adds "The goods are expected back at the counter." (`order-cancel-stock.md`).
 
 Related: commerce/order-cancel-box-effects.md, erp/erp-counter-sale-completion.md, commerce/counter-sale-cart-session.md

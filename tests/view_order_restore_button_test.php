@@ -25,6 +25,14 @@ function test_view_order_restore_button_only_for_cancelled()
 	pg_assert_contains('name="submit_restore_order" value="restore"', $button, 'restore button');
 	pg_assert_contains('data-confirm-content="', $button, 'asks first');
 
+	pg_assert_true(strpos($button, 'taken from the stock again') === false, 'nothing put back: no stock sentence');
+
+	$button = pg_order_view_restore_button('cancelled', 5);
+	pg_assert_contains(h(lang(array('string' => '{var:1} units are taken from the stock again, as far as it holds.', 'vars' => array(5)))), $button, 'names the units taken again');
+
+	$button = pg_order_view_restore_button('cancelled', 1);
+	pg_assert_contains(h(lang('1 unit is taken from the stock again, as far as it holds.')), $button, 'one unit');
+
 	foreach (array('complete', 'exported', 'incomplete', '') as $status) {
 		pg_assert_same('', pg_order_view_restore_button($status), $status . ': no restore button');
 	}
@@ -36,7 +44,7 @@ function test_view_order_restore_button_outside_shipping_branch()
 {
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
 
-	$call = strpos($source, '$output_restore_button = pg_order_view_restore_button($status);');
+	$call = strpos($source, '$output_restore_button = pg_order_view_restore_button($status, $order_stock_returned);');
 	$no_ship_to = strpos($source, '// else a real ship to does not exist');
 	$currency = strpos($source, '// if multi currency is enabled, output miscellaneous fieldset with currency information');
 

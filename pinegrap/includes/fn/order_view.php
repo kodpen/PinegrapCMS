@@ -594,18 +594,32 @@ function pg_order_view_owner_matches($order_user_id, $user_id)
 
 /**
  * The Restore Order button of the order screen's save bar: only for a
- * cancelled order, whether or not the order has a shipping address.
+ * cancelled order, whether or not the order has a shipping address. Its
+ * confirm names the units the restore takes from the stock again.
  *
- * @param string $status orders.status
+ * @param string $status         orders.status
+ * @param int    $stock_returned the units the cancel put back
+ *                               (pg_order_stock_returned_units())
  * @return string
  */
-function pg_order_view_restore_button($status)
+function pg_order_view_restore_button($status, $stock_returned = 0)
 {
     if ((string) $status !== 'cancelled') {
         return '';
     }
 
-    return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h(lang('Are you sure you want to restore this order to complete?')) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
+    // The restore takes again what the cancel put back
+    // (pg_order_stock_take_again()), as far as the stock holds now.
+    $stock_returned = max(0, (int) $stock_returned);
+    $confirm = lang('Are you sure you want to restore this order to complete?');
+
+    if ($stock_returned === 1) {
+        $confirm .= ' ' . lang('1 unit is taken from the stock again, as far as it holds.');
+    } elseif ($stock_returned > 1) {
+        $confirm .= ' ' . lang(array('string' => '{var:1} units are taken from the stock again, as far as it holds.', 'vars' => array($stock_returned)));
+    }
+
+    return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h($confirm) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
 }
 
 /**
@@ -1291,7 +1305,6 @@ function pg_order_view_kv($label, $value_html)
  *   'commissions'  affiliate commissions and recurring commission profiles
  *                  the cancel voids
  *   'event_places' event places the order holds that are given back
- *   'stock_lines'  lines (or their components) that took stock
  *   'invoice'      the number of the order's ERP invoice the box may name,
  *                  '' when none
  * @return array list of ['key' => string, 'tone' => 'secondary'|'warning'|'info',
@@ -1345,16 +1358,81 @@ function pg_order_cancel_effects(array $facts)
         $add('event_places', 'secondary', 'bi-calendar-event', array('string' => 'The event places of this order are freed for others.'));
     }
 
-    if ((int) ($facts['stock_lines'] ?? 0) > 0) {
-        $add('stock', 'warning', 'bi-box-seam', array('string' => 'The stock is not put back: correct it by hand.'));
-    }
-
     $invoice = (string) ($facts['invoice'] ?? '');
     if ($invoice !== '') {
         $add('invoice', 'info', 'bi-receipt', array('string' => 'This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order\'s document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.', 'vars' => array($invoice)));
     }
 
     return $effects;
+}
+
+/**
+ * The cancel box's "Put the stock back" switch: drawn only when the cancel
+ * would put units back (pg_order_stock_put_back_units()); on unless the
+ * order has a tracking number, the default a cancel with no box takes
+ * (pg_order_cancel_puts_stock_back()). A counter sale has none, so it is
+ * on, and its line says the goods come back at the counter. Pure.
+ *
+ * @param int  $units   the units the put-back would give
+ * @param bool $shipped the order has a tracking number (_order_has_shipped())
+ * @param bool $local   a counter sale (orders.type = 'local')
+ * @return array|null null for no switch, else 'on' bool, 'units' int,
+ *                    'line' and 'counter' (null or) lang() arguments
+ */
+function pg_order_cancel_stock_switch($units, $shipped, $local)
+{
+    $units = max(0, (int) $units);
+
+    if ($units === 0) {
+        return null;
+    }
+
+    return array(
+        'on'      => pg_order_cancel_puts_stock_back(null, (bool) $shipped),
+        'units'   => $units,
+        'line'    => ($units === 1)
+            ? array('string' => '1 unit goes back to the stock.')
+            : array('string' => '{var:1} units go back to the stock.', 'vars' => array($units)),
+        'counter' => $local ? array('string' => 'The goods are expected back at the counter.') : null,
+    );
+}
+
+/**
+ * The $put_stock_back the posted cancel box hands
+ * process_order_cancellation(): null (the default) when the box drew no
+ * switch, else the switch; an unchecked box posts nothing, hence off. Pure.
+ *
+ * @param mixed $shown  the box's put_stock_back_shown field ('1' when drawn)
+ * @param mixed $switch the put_stock_back checkbox
+ * @return bool|null
+ */
+function pg_order_cancel_stock_asked($shown, $switch)
+{
+    if ((string) $shown !== '1') {
+        return null;
+    }
+
+    return ((string) $switch === '1');
+}
+
+/**
+ * The value of a cancelled order's "Stock put back" row, null for no row.
+ * Pure.
+ *
+ * @param int $units the units the cancel put back (pg_order_stock_returned_units())
+ * @return array|null lang() argument
+ */
+function pg_order_view_stock_put_back_text($units)
+{
+    $units = max(0, (int) $units);
+
+    if ($units === 0) {
+        return null;
+    }
+
+    return ($units === 1)
+        ? array('string' => '1 unit')
+        : array('string' => '{var:1} units', 'vars' => array($units));
 }
 
 /**

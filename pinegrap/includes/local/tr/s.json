@@ -5826,6 +5826,7 @@
     "Stock planning": "Stok planlama",
     "Stock planning comes with the software update; run the update to use it.": "Stok planlama yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
     "Stock preparation failed for {var:1}: {var:2}": "{var:1} için stok hazırlığı başarısız oldu: {var:2}",
+    "Stock put back": "Stoğa geri konan",
     "Stock quantity": "Stok adedi",
     "Stock running low": "Stok azalıyor",
     "Stock seeding (inflow) failed: {var:1}": "Başlangıç stok girişi başarısız oldu: {var:1}",
