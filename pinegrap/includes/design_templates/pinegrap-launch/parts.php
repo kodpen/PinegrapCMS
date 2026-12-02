@@ -120,7 +120,7 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
 // A sample photo with a fixed seed, so the same picture comes back on every
 // opening until the maker puts its own in its place.
 $photo = function ($seed, $width, $height) {
-    return 'https://picsum.photos/seed/pinegrap-launch-' . $seed . '/' . (int)$width . '/' . (int)$height;
+    return 'https://picsum.photos/seed/pinegrap-launch-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
 // A sample render of a model: its name on a tile of the palette's colour,
 // until the maker's product shots take its place.

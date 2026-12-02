@@ -232,6 +232,7 @@ $event_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Events'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The event is published.'),
         'confirmation_page_id' => '{{tab:events}}',
         // The sample events are written in when the form is made, so the
@@ -268,6 +269,7 @@ $event_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Reports'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The report is published.'),
         'confirmation_page_id' => '{{tab:transparency}}',
         'sample_records'       => $report_samples,

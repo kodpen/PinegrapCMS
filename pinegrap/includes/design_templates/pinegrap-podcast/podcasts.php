@@ -101,6 +101,7 @@ $podcast_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Network Podcasts'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The podcast is published.'),
         'confirmation_page_id' => '{{tab:podcasts}}',
         'sample_records'       => $sample_podcasts,

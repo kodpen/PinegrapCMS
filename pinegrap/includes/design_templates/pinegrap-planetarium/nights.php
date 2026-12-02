@@ -134,6 +134,7 @@ $night_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Telescope Nights'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The telescope night is published.'),
         'confirmation_page_id' => '{{tab:nights}}',
         'sample_records'       => $sample_nights,

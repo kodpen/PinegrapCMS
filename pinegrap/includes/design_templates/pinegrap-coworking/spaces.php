@@ -181,6 +181,7 @@ $space_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Spaces'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The space is published.'),
         'confirmation_page_id' => '{{tab:spaces}}',
         'sample_records'       => $sample_spaces,

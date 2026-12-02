@@ -1807,7 +1807,7 @@ $sample_posts = array(
             lang('For the train or the beach, pack a short novel you can finish in one sitting, and a book of essays to dip into between other things.'),
             lang('Travelling with someone? Take two books you both want to read and swap them halfway. The conversations on the way home are half the fun.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-bookshop-post-1/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-bookshop-post-1/1200/675.jpg',
     ),
     array(
         'title'       => lang('An evening with a first-time author'),
@@ -1817,7 +1817,7 @@ $sample_posts = array(
             lang('The questions afterwards went on for an hour: how she found the time to write, why the book took seven years, and whether the lighthouse is real. It is, and she told us where.'),
             lang('Signed copies are still on the counter. The next reading night is on the events page; seats go quickly, so reserve yours early.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-bookshop-post-2/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-bookshop-post-2/1200/675.jpg',
     ),
     array(
         'title'       => lang('Why we still write by hand'),
@@ -1827,7 +1827,7 @@ $sample_posts = array(
             lang('Many of us keep a notebook on the counter for book ideas, lists and the titles customers ask for. Looking back through it is like reading the shop\'s diary.'),
             lang('If you want to try, start small: a pocket notebook, a pen you like holding, and three lines at the end of each day.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-bookshop-post-3/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-bookshop-post-3/1200/675.jpg',
     ),
     array(
         'title'       => lang('The book club\'s picks for autumn'),
@@ -1837,7 +1837,7 @@ $sample_posts = array(
             lang('In the second month comes a memoir about growing up above a family bakery, and in the third a novel translated for the first time.'),
             lang('Members get ten per cent off the club\'s books. You are welcome to join at any meeting; the book club page has the dates.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-bookshop-post-4/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-bookshop-post-4/1200/675.jpg',
     ),
 );
 
@@ -1885,6 +1885,7 @@ $pages[] = $staff_form_page('event_new', lang('new-event'), lang('New Event'),
     array(
         'form_name'            => lang('Event Calendar'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The event is published.'),
         'confirmation_page_id' => '{{tab:events}}',
         'sample_records'       => $sample_events,
@@ -1894,6 +1895,7 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
     array(
         'form_name'            => lang('Staff Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));

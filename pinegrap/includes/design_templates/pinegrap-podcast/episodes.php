@@ -120,6 +120,7 @@ $episode_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Podcast Episodes'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The episode is saved. It appears in the lists on the day it comes out.'),
         'confirmation_page_id' => '{{tab:episodes}}',
         'sample_records'       => $sample_episodes,

@@ -1502,7 +1502,7 @@ $sample_posts = array(
             lang('Then think about where you will use them. On a train or in an open office, noise cancelling is worth it; at the gym, a pair that stays put and shrugs off sweat matters more.'),
             lang('Last comes the battery. A full day of listening and a quick charge for the mornings you forget are enough for most of us.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-1/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-1/1200/675.jpg',
     ),
     array(
         'title'       => lang('Caring for a leather bag'),
@@ -1512,7 +1512,7 @@ $sample_posts = array(
             lang('Wipe the bag with a soft, dry cloth every few weeks. Twice a year, rub in a thin layer of leather conditioner and let it rest overnight before you use the bag again.'),
             lang('When you put it away, fill it with paper so it keeps its shape, and keep it in a cotton bag rather than plastic, so the leather can breathe.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-2/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-2/1200/675.jpg',
     ),
     array(
         'title'       => lang('Gift ideas for someone who loves their home'),
@@ -1522,7 +1522,7 @@ $sample_posts = array(
             lang('A warm lamp turns a chair into a reading corner. A good mug makes the morning coffee a small ritual. A clock or a plant gives an empty shelf a reason to be there.'),
             lang('Not sure about their style? Pick something in a plain colour and a simple shape; it goes with everything.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-3/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-3/1200/675.jpg',
     ),
     array(
         'title'       => lang('How returns work, step by step'),
@@ -1532,7 +1532,7 @@ $sample_posts = array(
             lang('Write to us from the contact page with your order number. We answer with the return address and, where it applies, a prepaid label. Pack the item well and hand it to the courier.'),
             lang('As soon as the parcel reaches us and we have checked it, the money goes back to the card you paid with. Your inbox on the site shows every step.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-4/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-store-post-4/1200/675.jpg',
     ),
 );
 
@@ -1582,6 +1582,7 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
     array(
         'form_name'            => lang('Staff Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));

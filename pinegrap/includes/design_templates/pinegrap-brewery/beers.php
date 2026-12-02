@@ -105,6 +105,7 @@ $beer_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Brewery Beers'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The beer is published.'),
         'confirmation_page_id' => '{{tab:beers}}',
         'sample_records'       => $sample_beers,

@@ -182,6 +182,7 @@ $fleet_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Fleet'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The car is in the fleet.'),
         'confirmation_page_id' => '{{tab:fleet}}',
         'sample_records'       => $fleet_samples,

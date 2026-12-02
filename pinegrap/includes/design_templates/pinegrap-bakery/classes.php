@@ -172,6 +172,7 @@ $class_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Baking Classes'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The baking class is published.'),
         'confirmation_page_id' => '{{tab:classes}}',
         'sample_records'       => $sample_classes,

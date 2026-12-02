@@ -191,6 +191,7 @@ $squad_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Players'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The player is published.'),
         'confirmation_page_id' => '{{tab:squad}}',
         'sample_records'       => $sample_players,

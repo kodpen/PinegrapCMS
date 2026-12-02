@@ -122,6 +122,7 @@ $exhibition_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Exhibitions'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The exhibition is published.'),
         'confirmation_page_id' => '{{tab:exhibitions}}',
         'sample_records'       => $sample_exhibitions,

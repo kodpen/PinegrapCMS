@@ -160,6 +160,7 @@ $app_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Apps'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The app is published.'),
         'confirmation_page_id' => '{{tab:apps}}',
         'sample_records'       => $sample_apps,

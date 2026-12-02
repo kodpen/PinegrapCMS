@@ -150,6 +150,7 @@ $work_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Projects'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The case study is published.'),
         'confirmation_page_id' => '{{tab:work}}',
         'sample_records'       => $work_samples,

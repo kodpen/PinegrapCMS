@@ -114,6 +114,7 @@ $object_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Collection Highlights'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The highlight is published.'),
         'confirmation_page_id' => '{{tab:collection}}',
         'sample_records'       => $sample_objects,

@@ -192,6 +192,7 @@ $campaign_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Campaigns'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The campaign is published.'),
         'confirmation_page_id' => '{{tab:campaigns}}',
         'sample_records'       => $campaign_samples,

@@ -175,7 +175,7 @@ $portrait = function ($name, $size = 192) {
 };
 // A sample photo, the same for a seed on every site.
 $photo = function ($seed, $w, $h) {
-    return 'https://picsum.photos/seed/pinegrap-magazine-' . $seed . '/' . $w . '/' . $h;
+    return 'https://picsum.photos/seed/pinegrap-magazine-' . $seed . '/' . $w . '/' . $h . '.jpg';
 };
 
 // ── One vocabulary ──────────────────────────────────────────────────────
@@ -2713,6 +2713,7 @@ $pages[] = array(
     'form'    => array(
         'form_name'            => lang('Magazine Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ),

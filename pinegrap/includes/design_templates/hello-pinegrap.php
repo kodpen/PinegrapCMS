@@ -1383,7 +1383,7 @@ $sample_posts = array(
             lang('Write headings that say what the section is about, not how clever it is. Make buttons look like buttons, and give the main one a colour of its own. Cut every form down to the fields you really need.'),
             lang('Then check the site on a phone, one hand only. Whatever is hard to reach there is the next thing to fix.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-post-1/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-post-1/1200/675.jpg',
     ),
     array(
         'title'       => lang('How we answer every message within a day'),
@@ -1394,7 +1394,7 @@ $sample_posts = array(
             lang('Whoever is free picks it up and answers on the conversation page. You get an e-mail, read the answer in your inbox on this site, and write back in the same place, so nothing is lost between messages.'),
             lang('Most questions are answered on the same day. If something takes longer, we say so, and tell you when to expect the answer.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-post-2/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-post-2/1200/675.jpg',
     ),
     array(
         'title'       => lang('A week behind the scenes'),
@@ -1405,7 +1405,7 @@ $sample_posts = array(
             lang('The middle of the week is for the work itself: new pages, answers to customers and the small fixes that pile up. Questions go into the team channel instead of long e-mail threads.'),
             lang('On Friday we look back for fifteen minutes. What went well stays, what slowed us down goes on next week\'s list.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-post-3/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-post-3/1200/675.jpg',
     ),
     array(
         'title'       => lang('Say it in the first sentence'),
@@ -1416,7 +1416,7 @@ $sample_posts = array(
             lang('Short paragraphs help, and so do lists for steps. A clear heading every few paragraphs lets a visitor jump to the part they need.'),
             lang('Read your text out loud before you publish it. Wherever you run out of breath, the sentence is too long.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-post-4/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-post-4/1200/675.jpg',
     ),
 );
 
@@ -1480,6 +1480,7 @@ $pages[] = $staff_form_page('blog_category_new', lang('blog-categories'), lang('
     array(
         'form_name'            => lang('Blog Categories'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The category is added.'),
         'confirmation_page_id' => '{{tab:blog_new}}',
         'sample_records'       => $sample_categories,
@@ -1489,6 +1490,7 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
     array(
         'form_name'            => lang('Staff Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));

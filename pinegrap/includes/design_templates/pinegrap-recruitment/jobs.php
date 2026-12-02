@@ -173,6 +173,7 @@ $job_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Jobs'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The job is published.'),
         'confirmation_page_id' => '{{tab:jobs}}',
         'sample_records'       => $sample_jobs,
