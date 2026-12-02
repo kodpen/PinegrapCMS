@@ -3353,6 +3353,11 @@ function test_proto_hotspots_view_status_lens()
 		pg_assert_contains($needle, $source, $what);
 	}
 	pg_assert_contains('K._sdProtoCommentsMark(openCount(), S.stamp > S.seen, pageCounts());', $comments, 'the comments part hands its counts a page');
+	// The top edge is a shadow of the frame: a search hit's ring and the
+	// shortest path's ring keep theirs beside it while the lens is on.
+	foreach (array('found' => '0 0 0 3px var(--sd-proto-found)', 'found-on' => '0 0 0 6px var(--sd-proto-found)', 'path-on' => '0 0 0 3px var(--sd-proto-path)', 'path-none' => '0 0 0 3px var(--pgc-in)') as $state => $ring) {
+		pg_assert_contains('.sd-proto .pgc-node.sd-proto-frame[class*="sd-proto-st-"].sd-proto-' . $state . ' { box-shadow: inset 0 3px 0 var(--sd-st), ' . $ring . ', 0 2px 8px rgba(0,0,0,.35); }', $css, 'the lens keeps the ' . $state . ' ring');
+	}
 	foreach (array('.sd-proto-head2 {', '.sd-proto-pill {', '.sd-proto-rv {', '.sd-proto-cmb {', '.sd-proto-filter {', '.sd-proto-filter-btn {', '.sd-proto .pgc-node.sd-proto-dim {', '.sd-proto-fardot.sd-proto-fardot-status {', '.sd-proto-legend-status {', '.sd-vb-btn.sd-proto-lens-on {') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}
