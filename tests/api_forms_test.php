@@ -860,3 +860,122 @@ function test_api_forms_submission_value_names_the_file()
 	pg_assert_same(null, api_form_value_file_url('', 'https://example.com/'), 'no file');
 	pg_assert_same('https://example.com/cover%20one.jpg', api_form_value_file_url('cover one.jpg', 'https://example.com/'), 'the file\'s address');
 }
+
+// A reference, product or page choice field offers the records, products or
+// pages of its kind (pg_coll_kind_options()), not the options drawn for it:
+// the write checks a sent answer against those, as kind_target tells the
+// client what to send. A reference whose form is gone keeps the drawn ones.
+function test_api_forms_kind_choices_replace_the_drawn_options()
+{
+	$fields = array(
+		array('id' => 31, 'name' => 'author', 'type' => 'pick list', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 32, 'name' => 'product', 'type' => 'pick list', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 33, 'name' => 'gone', 'type' => 'radio button', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 34, 'name' => 'colour', 'type' => 'pick list', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 35, 'name' => 'code', 'type' => 'text box', 'multiple' => 0, 'wysiwyg' => 0),
+	);
+	$kinds = array(
+		31 => array('kind' => 'reference', 'reference_page_id' => 7),
+		32 => array('kind' => 'product', 'reference_page_id' => 0),
+		33 => array('kind' => 'reference', 'reference_page_id' => 8),
+		35 => array('kind' => 'reference', 'reference_page_id' => 7),
+	);
+	$drawn = array(33 => array('x'), 34 => array('red', 'blue'));
+	$options_of = function ($kind) {
+		if ($kind['kind'] === 'product') return array(12 => 'Mug', 14 => 'Cap');
+		return ((int)$kind['reference_page_id'] === 7) ? array('AB12' => 'Ada', 'CD34' => 'Bo') : null;
+	};
+
+	$choices = api_form_kind_choices($drawn, $fields, $kinds, $options_of);
+
+	pg_assert_same(array('AB12', 'CD34'), $choices[31], 'a reference pick list offers the records');
+	pg_assert_same(array('12', '14'), $choices[32], 'a product pick list offers product ids');
+	pg_assert_same(array('x'), $choices[33], 'a reference whose form is gone keeps the drawn options');
+	pg_assert_same(array('red', 'blue'), $choices[34], 'a plain pick list keeps its options');
+	pg_assert_false(isset($choices[35]), 'a text box has no choices');
+
+	$answers = api_form_submission_answers(array(
+		array('name' => 'author', 'value' => 'CD34'),
+		array('name' => 'product', 'value' => '14'),
+	), $fields, $choices, api_forms_test_site());
+	pg_assert_true(is_array($answers), 'a record code and a product id are taken');
+
+	pg_assert_true(is_string(api_form_submission_answers(array(array('name' => 'author', 'value' => 'ZZ99')), $fields, $choices, api_forms_test_site())), 'a code the form does not have is refused');
+
+	foreach (array('api_form_submission_create', 'api_form_submission_update') as $handler) {
+		pg_assert_contains('api_form_answer_choices(', api_forms_test_function_source($handler), $handler . ' reads the kinds\' choices');
+	}
+}
+
+// An update that answers an upload field beside a rich text field still
+// answers removed as the filter's list: the name of a replaced file is
+// logged under its own variable and never takes the list's place.
+function test_api_forms_update_keeps_removed_beside_a_replaced_file()
+{
+	$update = api_forms_test_function_source('api_form_submission_update');
+
+	pg_assert_false((bool)preg_match('/\$removed\s*=\s*pg_submitted_form_set_upload\(/', $update), 'the deleted file\'s name has its own variable');
+	pg_assert_contains("\$out['removed'] = \$removed;", $update, 'the answer carries the filter\'s list');
+
+	$assigned = preg_match_all('/\$removed\s*=[^=]/', $update);
+	pg_assert_same(1, $assigned, 'removed is set once, before the answers are checked');
+}
+
+// The update holds a collection's number, reference, product and page
+// answers to what the Edit Submitted Form screen holds them to
+// (pg_coll_check_field()): a number is stored as pg_coll_number_value()
+// writes it, anything else is refused, and a reference names one of the
+// form's records also in a text box.
+function test_api_forms_update_checks_kind_answers()
+{
+	$fields = array(
+		array('id' => 41, 'name' => 'price', 'label' => 'Price', 'type' => 'text box'),
+		array('id' => 42, 'name' => 'author', 'label' => 'Author', 'type' => 'text box'),
+		array('id' => 43, 'name' => 'title', 'label' => 'Title', 'type' => 'text box'),
+		array('id' => 44, 'name' => 'gone', 'label' => 'Gone', 'type' => 'text box'),
+	);
+	$kinds = array(
+		41 => array('kind' => 'number', 'reference_page_id' => 0),
+		42 => array('kind' => 'reference', 'reference_page_id' => 7),
+		44 => array('kind' => 'reference', 'reference_page_id' => 9),
+	);
+	$options_of = function ($kind) {
+		return ((int)$kind['reference_page_id'] === 7) ? array('AB12' => 'Ada') : null;
+	};
+
+	pg_assert_same(
+		array(41 => '12.5', 42 => 'AB12', 43 => 'Hello', 44 => 'anything'),
+		api_form_kind_answers(array(41 => ' 12,5', 42 => 'AB12', 43 => 'Hello', 44 => 'anything'), $fields, $kinds, $options_of),
+		'a number is stored as the screen stores it; the others as sent'
+	);
+	pg_assert_same(array(41 => ''), api_form_kind_answers(array(41 => ''), $fields, $kinds, $options_of), 'an empty number clears the field');
+	pg_assert_true(is_string(api_form_kind_answers(array(41 => 'twelve'), $fields, $kinds, $options_of)), 'a number that is none is refused');
+	pg_assert_true(is_string(api_form_kind_answers(array(42 => 'ZZ99'), $fields, $kinds, $options_of)), 'a code the referenced form does not have is refused');
+
+	$update = api_forms_test_function_source('api_form_submission_update');
+	pg_assert_true(strpos($update, 'api_form_kind_answers(') < strpos($update, 'api_dry_run_stop('), 'checked before the rehearsal stops');
+}
+
+// The update does not empty a required field of a record that is complete
+// after it, and completing a saved-for-later record needs every required
+// field filled, sent or stored, as the screen's Complete button does.
+function test_api_forms_update_holds_required_fields()
+{
+	$fields = array(
+		array('id' => 51, 'name' => 'title', 'label' => 'Title', 'type' => 'text box', 'required' => 1),
+		array('id' => 52, 'name' => 'tags', 'label' => 'Tags', 'type' => 'check box', 'required' => 1),
+		array('id' => 53, 'name' => 'note', 'label' => 'Note', 'type' => 'text box', 'required' => 0),
+		array('id' => 54, 'name' => 'cover', 'label' => 'Cover', 'type' => 'file upload', 'required' => 1),
+	);
+
+	pg_assert_same('', api_form_update_required_refusal($fields, array(51 => 'New', 53 => ''), array(), true, null), 'a filled required field and an emptied optional one');
+	pg_assert_true(api_form_update_required_refusal($fields, array(51 => ''), array(), true, null) !== '', 'an emptied required field of a complete record');
+	pg_assert_true(api_form_update_required_refusal($fields, array(52 => array()), array(), true, null) !== '', 'every choice of a required group taken off');
+	pg_assert_same('', api_form_update_required_refusal($fields, array(51 => ''), array(), false, null), 'a record saved for later may be partial');
+
+	pg_assert_true(api_form_update_required_refusal($fields, array(), array(), true, array(51 => true, 52 => true)) !== '', 'completing without the required file');
+	pg_assert_same('', api_form_update_required_refusal($fields, array(), array(54 => 9), true, array(51 => true, 52 => true)), 'completing with every required field sent or stored');
+
+	$update = api_forms_test_function_source('api_form_submission_update');
+	pg_assert_true(strpos($update, 'api_form_update_required_refusal(') < strpos($update, 'api_dry_run_stop('), 'checked before the rehearsal stops');
+}
