@@ -1,11 +1,11 @@
 ---
 name: privacy-centre-screen
-description: Contacts › Privacy centre (privacy_centre.php, KV2): three views (Data inventory, Retention rules, Requests); the inventory and transfers, the Excel and the PDF with the destruction records
+description: Contacts › Privacy centre (privacy_centre.php, KV2): three views (Data inventory, Retention rules, Data requests); the inventory and transfers, the Excel and the PDF with the destruction records
 module: privacy_centre
 ---
 
 ## What is it?
-- `privacy_centre.php` (manager and up, Contacts menu after Personal data erasure) has three views as link segments (`pg_privacy_centre_views()`, `includes/fn/privacy_requests.php`): Data inventory, Retention rules (`?view=rules`, `core/privacy-rules-card.md`) and Requests (`?view=requests`, `core/privacy-requests.md`).
+- `privacy_centre.php` (manager and up, Contacts menu after Personal data erasure) has three views as link segments (`pg_privacy_centre_views()`, `includes/fn/privacy_requests.php`): Data inventory, Retention rules (`?view=rules`, `core/privacy-rules-card.md`) and Data requests (`?view=requests`, `core/privacy-requests.md`).
 - Data inventory: the info line, Personal data (the catalogue of `core/privacy-inventory.md` with live counts) and Transfers. Names no person, only counts. Toolbar: Download Excel, Download PDF (only when dompdf is installed), Personal data export, Personal data erasure.
 - The segment's text is "Data inventory" ("Veri envanteri"): the shared "Inventory" is the commerce stock ("Stok").
 - Site Settings › Visitors and privacy has only a "Privacy centre" card (`pgset-privacy-centre`) with "Open the Privacy centre"; nothing is saved there.

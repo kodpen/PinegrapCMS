@@ -11,7 +11,7 @@ module: privacy_request_form
 - The answer after a send is one sentence whether the address is known; the page never looks it up itself (`pg_privacy_request_submit()` links contact and user quietly).
 
 ## Where is the switch?
-- Contacts › Privacy centre › Requests: the inset row "Public request form" above the list, a switch that saves when flipped. Stored as `config_text` `privacy_request_form` = `1`; off deletes the row, so off is the default. One audit line (`privacy_request`, id 0, `public_form` 0/1).
+- Contacts › Privacy centre › Data requests: the inset row "Public request form" above the list, a switch that saves when flipped. Stored as `config_text` `privacy_request_form` = `1`; off deletes the row, so off is the default. One audit line (`privacy_request`, id 0, `public_form` 0/1).
 - Who: `pg_privacy_rules_may_change()` (role <= 2), as the retention rules.
 
 ## How does the proof link work?
