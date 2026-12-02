@@ -168,6 +168,10 @@
     var state = {
         data: null,
         hooks: null,
+        // "Site visitors": the box the chat's own script draws its rows
+        // into, kept across draws, and that mount (chatMount()).
+        chatBox: null,
+        chatMount: null,
         loading: false,
         threadsAll: false,
         directsAll: false,
@@ -686,6 +690,17 @@
     // has a place in the panel the row opens. The server printed the same
     // rule (ws_notice_count()); once the list's data is here its sum is
     // painted.
+    // The row in its "Chat" form (data-pg-chat-dot): on a phone, where the
+    // menu is out of sight in its drawer, a dot on the menu button while
+    // its count is above 0 (backend.src.css, .pg-chat-unread).
+    function chatDot(row, count) {
+        var toggle = document.getElementById('menu_mode_toggle');
+
+        if (toggle && row.hasAttribute('data-pg-chat-dot')) {
+            toggle.classList.toggle('pg-chat-unread', count > 0);
+        }
+    }
+
     function paintRowBadge(count) {
         var row = panel ? document.getElementById(panel.getAttribute('data-pg-menu-row')) : null;
 
@@ -694,6 +709,8 @@
         }
 
         var badge = row.querySelector('.pg-menu-badge');
+
+        chatDot(row, count);
 
         if (!count) {
             if (badge) {
@@ -717,6 +734,64 @@
         // count the page was drawn with, and a pill added here has none.
         badge.textContent = shown;
         badge.title = t('side_row_new', shown);
+    }
+
+    // The talk of the chat's open in the frame (workspace.php?chat=N): the
+    // key of its row, '' elsewhere.
+    function chatCurrent() {
+        if (!/\/workspace\.php$/.test(window.location.pathname)) {
+            return '';
+        }
+
+        return (window.location.search.match(/[?&]chat=(\d+|ai)(?:&|$)/) || [])[1] || '';
+    }
+
+    // The chat's own script draws the rows of "Site visitors" (window.PGChat,
+    // chat_backend.src.js), loaded the first time the list holds them. Its
+    // count of unread conversations is the chat's part of the row's sum.
+    function chatMount(chat) {
+        if (state.chatBox) {
+            return state.chatBox;
+        }
+
+        state.chatBox = el('div', 'ws-side-chat-rows');
+
+        var start = function () {
+            state.chatMount = window.PGChat.mount({
+                root: state.chatBox,
+                parts: 'list',
+                config: chat.config,
+                frame: {
+                    current: chatCurrent(),
+                    href: function (key) { return chat.url + encodeURIComponent(key); },
+                    count: function (count) {
+                        if (!state.data || !state.data.chat || (state.data.chat.unread === count)) {
+                            return;
+                        }
+
+                        state.data.chat.unread = count;
+                        paintRowBadge(rowSum(current()));
+                        draw();
+                    }
+                }
+            });
+        };
+
+        if (window.PGChat) {
+            start();
+        } else if (chat.script) {
+            var script = document.createElement('script');
+
+            script.src = chat.script;
+            script.onload = function () {
+                if (window.PGChat) {
+                    start();
+                }
+            };
+            document.head.appendChild(script);
+        }
+
+        return state.chatBox;
     }
 
     function draw() {
@@ -1543,8 +1618,7 @@
 
         // ── Direct messages (includes/workspace/direct.php): the person's
         // talks of two, newest line first, a few until the rest are asked
-        // for; no drag, pin or group. Under them the chat's "Site
-        // visitors" ──
+        // for; no drag, pin or group ──
 
         if (data.directs) {
             var directs = el('div', 'ws-side-section ws-side-directs');
@@ -1638,23 +1712,31 @@
                 directs.appendChild(el('div', 'ws-side-none', t('talk_none')));
             }
 
-            // The chat's talks with visitors, on its own page for now.
-            if (data.chat && (!finding || (t('dm_visitors').toLowerCase().indexOf(finding) !== -1))) {
-                var visitors = link('ws-channel-link ws-side-visitors no-popover', data.chat.url);
+            scroll.appendChild(directs);
+        }
 
-                visitors.setAttribute('data-ws-side-key', 'visitors');
-                visitors.setAttribute('data-pg-menu-label', t('dm_visitors'));
-                visitors.appendChild(icon('bi-globe2', 'ws-ch-icon'));
-                visitors.appendChild(el('span', 'ws-channel-name', t('dm_visitors')));
+        // ── Site visitors (includes/workspace/nav.php, ws_side_chat()):
+        // the person's chat conversations with a visitor, a customer or an
+        // account outside the team, staff's AI Chat last, drawn by the
+        // chat's own script; each opens its talk in the frame ──
 
-                if (data.chat.unread) {
-                    visitors.appendChild(countBadge(data.chat.unread, false));
-                }
+        if (data.chat) {
+            var visitors = el('div', 'ws-side-section ws-side-visitors');
+            var visitorsHead = el('div', 'ws-side-title');
+            var visitorsShut = !!closedParts.visitors;
+            var visitorRows = chatMount(data.chat);
 
-                directs.appendChild(visitors);
+            sectionToggle(visitorsHead, 'visitors', t('dm_visitors'), '', visitorsShut, countBadge(data.chat.unread, false));
+            visitors.appendChild(visitorsHead);
+            // Kept in the list while shut, so the rows go on counting.
+            visitorRows.hidden = visitorsShut;
+            visitors.appendChild(visitorRows);
+
+            if (state.chatMount) {
+                state.chatMount.filter(talksOnly ? state.find.trim() : '');
             }
 
-            scroll.appendChild(directs);
+            scroll.appendChild(visitors);
         }
 
         // ── Direct messages off: the head and one row to the Chat switch

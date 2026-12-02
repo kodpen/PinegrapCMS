@@ -296,6 +296,47 @@ function ws_direct_people($viewer)
 }
 
 /**
+ * Whether "New direct message" offers its second group "Other accounts":
+ * staff (role 2 and above it) while the chat is on. Pure.
+ *
+ * @param int  $role    the reader's role
+ * @param bool $chat_on pg_chat_enabled()
+ * @return bool
+ */
+function ws_direct_others_offered($role, $chat_on)
+{
+    return $chat_on && ((int) $role <= 2);
+}
+
+/**
+ * "Other accounts" of New direct message: the panel accounts outside the
+ * team the chat lets the reader talk with (pg_chat_online_users()), as the
+ * picker draws a person. Choosing one starts a chat conversation in the
+ * frame (workspace.php?chat_with=N).
+ *
+ * @return array[]
+ */
+function ws_direct_others()
+{
+    require_once(PG_FUNCTIONS_DIR . '/chat.php');
+
+    return array_map(function ($person) {
+        return array(
+            'id'          => (int) $person['id'],
+            'name'        => (string) $person['name'],
+            'username'    => (string) ($person['username'] ?? ''),
+            'title'       => (string) ($person['role_label'] ?? ''),
+            'avatar'      => $person['avatar'] ?? '',
+            'avatar_kind' => $person['avatar_kind'] ?? '',
+            'initials'    => $person['initials'] ?? '',
+            'tone'        => (int) ($person['tone'] ?? 0),
+            'presence'    => (string) ($person['presence'] ?? 'offline'),
+            'last_seen'   => (string) ($person['last_seen'] ?? ''),
+        );
+    }, (array) pg_chat_online_users());
+}
+
+/**
  * The Workspace list's "Direct messages": the rows of ws_directs_for() as
  * the list draws them, and their unread sum, which the Workspace row's
  * count adds. Pure.
@@ -604,7 +645,8 @@ function ws_talks_only()
 function ws_talks_address_allowed($get)
 {
     foreach ((array) $get as $key => $value) {
-        if (in_array((string) $key, array('channel', 'message', 'direct'), true)) {
+        // chat, chat_with: a talk of the chat's (Site visitors) in the frame.
+        if (in_array((string) $key, array('channel', 'message', 'direct', 'chat', 'chat_with'), true)) {
             continue;
         }
 
@@ -616,6 +658,36 @@ function ws_talks_address_allowed($get)
     }
 
     return true;
+}
+
+/**
+ * The talk of the chat's that workspace.php was asked to open in the
+ * channel view's place: ?chat=N a conversation, ?chat=ai staff's AI Chat,
+ * ?chat_with=N a talk with an account outside the team. Null while the chat
+ * is off or nothing of it is asked.
+ *
+ * @param array $get     the query
+ * @param bool  $chat_on pg_chat_enabled()
+ * @return array|null chat ('ai' or the id, 0 with chat_with), with
+ */
+function ws_chat_talk_asked($get, $chat_on)
+{
+    if (!$chat_on) {
+        return null;
+    }
+
+    $chat = (string) ($get['chat'] ?? '');
+    $with = (int) ($get['chat_with'] ?? 0);
+
+    if ($chat === 'ai') {
+        return array('chat' => 'ai', 'with' => 0);
+    }
+
+    if (((int) $chat > 0) || ($with > 0)) {
+        return array('chat' => ($with > 0) ? 0 : (int) $chat, 'with' => max(0, $with));
+    }
+
+    return null;
 }
 
 /**
@@ -849,6 +921,8 @@ function ws_direct_js_strings()
         'dm_new'       => lang('New direct message'),
         'dm_find'      => lang('Search a person'),
         'dm_none'      => lang('Nobody found.'),
+        'dm_team'      => lang('The team'),
+        'dm_others'    => lang('Other accounts'),
         'dm_last_seen' => lang('Last seen'),
         'dm_notify'    => lang('Notifications'),
         'dm_start'     => ws_js_template('This is the start of your direct messages with {var:1}.', 1),

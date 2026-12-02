@@ -52,8 +52,8 @@ function test_chat_page_list_and_talk()
 {
 	// The list column and the talk.
 	$chat_js = chat_page_source('assets/js/chat_backend.src.js');
-	pg_assert_contains("var listPane = el('aside', 'pg-chat-list');", $chat_js, 'the list column is drawn');
-	pg_assert_contains("var panel = el('section', 'pg-chat-talk');", $chat_js, 'the talk is drawn beside it');
+	pg_assert_contains("var listPane = frame ? root : el('aside', 'pg-chat-list');", $chat_js, 'the list column is drawn');
+	pg_assert_contains("var panel = frame ? root : el('section', 'pg-chat-talk');", $chat_js, 'the talk is drawn beside it');
 	pg_assert_contains("sections[conversation.channel === 'site' ? 'site' : 'backend'].appendChild(row);", $chat_js, 'conversations are grouped by their channel');
 	pg_assert_contains("root.classList.add('pg-chat-talking');", $chat_js, 'an open talk fills a phone screen');
 	pg_assert_contains("/[?&]with=(\\d+)/", $chat_js, 'the page opens the talk ?with names');

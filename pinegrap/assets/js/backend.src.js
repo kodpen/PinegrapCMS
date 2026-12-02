@@ -3779,11 +3779,23 @@ function pg_chat_doors_init() {
     // conversation on the chat page.
     var requested = parseInt((window.location.search.match(/[?&]chat=(\d+)/) || [])[1], 10);
 
-    // A team member's chat row is the Workspace's while the Workspace is on
-    // (slot 23 holds the chat's "Site visitors"), so either row leads there.
-    if (requested && (document.getElementById('menu_item_30') || document.getElementById('menu_item_23'))) {
+    // A team member's chat row is slot 23 (the Workspace's list holds the
+    // chat's "Site visitors"), so either row leads there; the chat page
+    // sends such a person on to the talk in the Workspace's frame. The
+    // frame's own screen (workspace.php?chat=N, which carries the chat's
+    // config) opens the talk itself.
+    if (requested && !document.getElementById('pg-chat-config') && (document.getElementById('menu_item_30') || document.getElementById('menu_item_23'))) {
         window.location.replace(pg_chat_page_url('chat=' + requested));
         return;
+    }
+
+    // Slot 23 in its "Chat" form: the dot on a phone's menu button from the
+    // count the page was drawn with; the Workspace list moves it after.
+    var dotRow = document.querySelector('[data-pg-chat-dot]');
+    var toggle = document.getElementById('menu_mode_toggle');
+
+    if (dotRow && toggle && dotRow.querySelector('.pg-menu-badge')) {
+        toggle.classList.add('pg-chat-unread');
     }
 
     if (!document.getElementById('menu_item_30')) {

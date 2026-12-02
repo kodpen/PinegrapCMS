@@ -67,6 +67,8 @@ if ($ws_talks_only) {
     $heading = array('heading' => lang('Chat'), 'description' => '');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/chat.php');
+
 echo
 pg_page_shell([
         'title' => $ws_talks_only ? lang('Chat') : lang('Workspace'),
@@ -85,8 +87,15 @@ pg_page_shell([
             . str_repeat('<div class="ws-skeleton-row" aria-hidden="true"><span class="ws-skeleton-dot"></span><span class="ws-skeleton-bar"></span></div>', 5) . '</div>
     </div>
 </main>
-' . ws_screen_assets($viewer, 'channels', array(
+' .
+// The chat's rules, settings and script, ahead of the screen's: it mounts a
+// talk where workspace.js asks (window.PGChat) and draws nothing itself.
+pg_chat_frame_assets() . ws_screen_assets($viewer, 'channels', array(
     'open_channel' => (int) ($_GET['channel'] ?? 0),
+    // A talk of the chat's in the channel view's place: ?chat=N, ?chat=ai
+    // (staff's AI Chat) or ?chat_with=N (a new talk with an account outside
+    // the team), while the chat is on.
+    'chat_talk'    => ws_chat_talk_asked($_GET, pg_chat_enabled()),
     'headings'     => $headings,
     'today_look'   => ws_today_look_for($user),
     // Back from connecting an account to an MCP server, or asked to offer it.

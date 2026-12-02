@@ -15678,6 +15678,10 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-direct-pick-name {
   font-weight: 600;
 }
+/* "The team" and "Other accounts" (staff's chat talks) over their people. */
+.ws-direct-picker-group {
+  padding: .5rem .5rem .125rem;
+}
 /* The list's "Direct messages are off. Turn on Chat": the whole sentence,
    on two lines in a narrow list rather than cut. */
 .ws-side-direct-door {
