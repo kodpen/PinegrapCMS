@@ -115,3 +115,41 @@ function test_confirm_button_dialog_label_leaves_icons_out()
 
 	pg_assert_same('["Delete"," Remove ","Purge","Send 3"]', $out);
 }
+
+// After a yes on a form's own question (data-pg-confirm, a ticked box) the
+// form goes out as the pressed button sent it. Without requestSubmit() its
+// name and value ride in a hidden field, and the form is not left marked
+// as answered.
+function test_confirm_button_dialog_submit_after_yes_keeps_the_button()
+{
+	$js = confirm_button_dialog_js();
+	$fn = confirm_button_dialog_part($js, 'window.pgSubmitConfirmed = function');
+	$node = trim((string) @shell_exec('command -v node 2>/dev/null'));
+
+	pg_assert_contains('window.pgSubmitConfirmed(form, submitter);', $js);
+
+	if ($node === '') {
+		return;
+	}
+
+	$cases = "var window = { setTimeout: function (f) { f(); } };\n" . $fn . ";\n"
+		. "function form(modern){var f={attrs:{},kids:[],sent:null,"
+		. "setAttribute:function(n,v){this.attrs[n]=v;},"
+		. "appendChild:function(c){c.parentNode=this;this.kids.push(c);},"
+		. "removeChild:function(c){this.kids.splice(this.kids.indexOf(c),1);c.parentNode=null;},"
+		. "ownerDocument:{createElement:function(){return {};}},"
+		. "submit:function(){this.sent=this.kids.map(function(k){return k.name+'='+k.value;}).join('&')||'plain';}};"
+		. "if(modern){f.requestSubmit=function(b){this.sent=b?b.name+'='+b.value:'default';};}return f;}\n"
+		. "var a=form(true),b=form(false),c=form(false),d=form(true);\n"
+		. "window.pgSubmitConfirmed(a,{form:a,name:'submit_delete',value:'Delete'});\n"
+		. "window.pgSubmitConfirmed(b,{form:b,name:'submit_delete',value:'Delete'});\n"
+		. "window.pgSubmitConfirmed(c,null);\n"
+		. "window.pgSubmitConfirmed(d,{form:a,name:'x',value:'1'});\n"
+		. "console.log(JSON.stringify([a.sent,'confirmed' in a.attrs,b.sent,'confirmed' in b.attrs,b.kids.length,c.sent,d.sent]));";
+	$file = tempnam(sys_get_temp_dir(), 'pgconfirm');
+	file_put_contents($file, str_replace("'data-pg-confirmed'", "'confirmed'", $cases));
+	$out = trim((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1'));
+	unlink($file);
+
+	pg_assert_same('["submit_delete=Delete",true,"submit_delete=Delete",false,0,"plain","default"]', $out);
+}

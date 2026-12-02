@@ -15901,15 +15901,54 @@ $(document).on('submit', 'form', function (event) {
             return;
         }
 
-        form.setAttribute('data-pg-confirmed', '');
-
-        if (typeof form.requestSubmit === 'function') {
-            form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
-        } else {
-            form.submit();
-        }
+        window.pgSubmitConfirmed(form, submitter);
     });
 });
+
+/**
+ * Sends a form again after a yes, as the pressed button would have. With
+ * requestSubmit() the submit event runs once more and the handler above lets
+ * it through (data-pg-confirmed). A browser without it (Safari before 16)
+ * gets submit(), which fires no submit event and sends no button: the
+ * button's name and value go along in a hidden field, and the mark is taken
+ * off at once, or a form whose answer leaves the page where it is (a
+ * download) would skip the question the next time.
+ *
+ * @param {HTMLFormElement} form
+ * @param {?Element} submitter the button that submitted it
+ */
+window.pgSubmitConfirmed = function (form, submitter) {
+
+    var by = (submitter && (submitter.form === form)) ? submitter : null;
+
+    if (typeof form.requestSubmit === 'function') {
+        form.setAttribute('data-pg-confirmed', '');
+        form.requestSubmit(by || undefined);
+        return;
+    }
+
+    var held = null;
+
+    if (by && by.name) {
+        held = form.ownerDocument.createElement('input');
+        held.type = 'hidden';
+        held.name = by.name;
+        held.value = by.value || '';
+        form.appendChild(held);
+    }
+
+    form.submit();
+
+    // The page usually leaves; one that stays (a download) sends the next
+    // press with its own button only.
+    if (held && held.parentNode) {
+        window.setTimeout(function () {
+            if (held.parentNode) {
+                held.parentNode.removeChild(held);
+            }
+        }, 0);
+    }
+};
 
 /* ---------------------------------------------------------------------------
  * A field that keeps only what the person writes in it.
