@@ -138,3 +138,70 @@ function test_offer_editor_generate_codes_waits_for_a_save()
 	pg_assert_contains("if (dirty) { toast(L.saveFirstCodes, 'warning'); return; }", $js, 'no silent click');
 	pg_assert_same(false, strpos($js, 'placeholder="0.00"'), 'the placeholder follows the decimal separator');
 }
+
+function test_offer_editor_names_the_empty_code_under_its_field()
+{
+	$js = offer_editor_validation_js();
+	// The server's own words, handed over by edit_offer.php: no new text.
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer.php');
+	pg_assert_contains("'enterCode'              => lang('Please enter an offer code.'),", $page, 'the label is the server\'s message');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
+	pg_assert_contains("\$errors['offer.code'] = lang('Please enter an offer code.');", $src, 'the same words _pg_offer_validate() refuses with');
+
+	// By state: a server message first, else the empty code's line, else nothing.
+	pg_assert_contains("return serverErrors['offer.code'] || (S.offer.code.trim() ? '' : L.enterCode);", $js, 'empty, typed and a server message');
+	pg_assert_contains("field.setAttribute('aria-invalid', message ? 'true' : 'false');", $js, 'the field says it is invalid');
+	pg_assert_contains("case 'code':\n                S.offer.code = el.value; touch();\n                delete serverErrors['offer.code'];\n                renderCodeError();", $js, 'typing drops the server message and redraws the line');
+	pg_assert_same(false, strpos($js, "var ce = $('#pg-if-code-error')"), 'the server message goes through the same line');
+	pg_assert_contains("if (!S.offer.code.trim()) { n++; }", $js, 'the button\'s count is unchanged');
+
+	$tpl = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
+	pg_assert_contains('id="pg-if-code" maxlength="50" data-on="code" aria-describedby="pg-if-code-error"', $tpl, 'the field names its line');
+	pg_assert_contains('<div class="pg-field-help pg-field-error d-none" id="pg-if-code-error"></div>', $tpl, 'the look\'s field-error place');
+}
+
+function test_offer_editor_template_over_another_keeps_the_offer_fields()
+{
+	$js = offer_editor_validation_js();
+	// A template replaces the rows only: the code, the message and the
+	// options are never written by quickStart().
+	pg_assert_contains("S.conditions = [];\n        S.actions = [];", $js, 'the rows of the template before go');
+	pg_assert_contains("dropListErrors();", $js, 'and their server messages with them');
+	$start = strpos($js, 'function quickStart(key) {');
+	$end = strpos($js, 'function generateKeyCodes(');
+	pg_assert_true($start !== false && $end > $start, 'quickStart() is found');
+	$body = substr($js, $start, $end - $start);
+	foreach (array('S.offer.code =', 'S.offer.description =', 'S.offer.period =', 'S.offer.upsell', 'S.offer.scope =', 'S.offer.only_apply_best_offer', 'S.offer.multiple_recipients', 'S.offer.start_date', 'S.offer.end_date', 'S.offer.enabled =') as $field) {
+		pg_assert_same(false, strpos($body, $field), 'a template keeps ' . $field);
+	}
+
+	// Rows in the offer: the panel's confirm asks first; none: at once.
+	pg_assert_contains("if (!S.conditions.length && !S.actions.length) { quickStart(key); return; }", $js);
+	pg_assert_contains("window.pgConfirm({ look: 'a', afterClose: true, title: L.templateReplaceTitle, message: L.templateReplaceMessage, confirmText: L.templateReplaceButton, cancelText: L.cancelButton, variant: 'primary' })", $js);
+
+	// The choice stays reachable on an offer not saved yet, never on a saved one.
+	pg_assert_contains("show($('#pg-if-quick'), isNew && (quickOpen || !folded));", $js);
+	pg_assert_contains("show($('#pg-if-quick-again'), isNew && !quickOpen && folded);", $js);
+	$tpl = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
+	pg_assert_contains('data-on="quick-again"', $tpl, 'the quiet row');
+	pg_assert_contains("lang('Start from another template')", $tpl);
+}
+
+function test_offer_editor_new_key_codes_have_a_copy_button()
+{
+	$tpl = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/edit_offer.php');
+	pg_assert_contains("pg_copy_button('', lang('Copy the codes'), 'pg-if-keycodes-list', true)", $tpl, 'the look\'s Copy button beside the box');
+	$html = pg_copy_button('', 'Copy the codes', 'pg-if-keycodes-list', true);
+	pg_assert_contains('data-pg-copy="" data-pg-copy-source="pg-if-keycodes-list" data-pg-copy-field', $html, 'it copies the box\'s lines at the press');
+	pg_assert_same('', pg_copy_button('', 'Copy'), 'nothing to copy and no field: no button');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_contains("var text = (field && button.hasAttribute('data-pg-copy-field')) ? field.value : (button.getAttribute('data-pg-copy') || '');", $js);
+	pg_assert_contains("if (source && /^(INPUT|TEXTAREA)$/.test(source.tagName)) {\n            source.focus();\n            source.select();", $js, 'a refusal selects the box');
+}
+
+function test_offer_editor_confirms_use_the_panel_look()
+{
+	$js = offer_editor_validation_js();
+	pg_assert_contains("window.pgConfirm({ look: 'a', afterClose: true, title: L.keyCodesDeleteTitle,", $js);
+	pg_assert_contains("window.pgConfirm({ look: 'a', afterClose: true, title: L.deleteTitle,", $js);
+}

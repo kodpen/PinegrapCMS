@@ -77,3 +77,11 @@ function test_offers_list_toggle_hands_focus_on()
 	pg_assert_contains("var next = $(after.length ? after[0] : shownRows[shownRows.length - 1]).find('.pg-offer-toggle');", $src, 'the next row shown, else the last one');
 	pg_assert_contains("(next.length ? next : \$('#pg-offers-toolbar [data-filter].active')).first().trigger('focus');", $src, 'else the active chip');
 }
+
+function test_offer_editor_template_card_opened_again_takes_focus()
+{
+	$js = offer_editor_focus_js();
+	pg_assert_contains("quickOpen = true; render(['[data-on=\"quick\"][data-template=\"' + lastTemplate + '\"]', '[data-on=\"quick\"]']); break;", $js, 'the template chosen last, else the first card');
+	pg_assert_contains("quickOpen = false; render(['[data-on=\"quick-again\"]']); break;", $js, 'Cancel hands focus back to the row');
+	pg_assert_contains("lastTemplate = key;", $js);
+}
