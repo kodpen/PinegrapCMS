@@ -235,6 +235,7 @@ function pg_dashboard_v2_edit_strings()
         'badge'       => lang('Show the "New" badge'),
         'parts'       => lang('Card parts'),
         'done'        => lang('Done'),
+        'close'       => lang('Close'),
         'add_action'  => lang('Add shortcut'),
         'remove_item' => lang('Remove {var:1} from the dashboard'),
         'tile'        => lang('Tile {var:1}'),
