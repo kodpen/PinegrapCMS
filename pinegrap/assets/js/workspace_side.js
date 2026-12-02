@@ -558,6 +558,9 @@
             // The person's direct messages (null while they are off) and the
             // chat's "Site visitors" row (null while the chat is off).
             directs: (live && live.directs) || data.directs || null,
+            // While they are off, the way to the Chat switch for a person
+            // who may turn it on (ws_direct_door()).
+            directDoor: data.direct_door || '',
             chat: data.chat || null,
             tasksDue: (live && (typeof live.tasks_due === 'number')) ? live.tasks_due : (data.tasks_due || 0),
             toolNotices: (live && live.tool_notices && (typeof live.tool_notices === 'object')) ? live.tool_notices : cellNotices(data)
@@ -1652,6 +1655,30 @@
             }
 
             scroll.appendChild(directs);
+        }
+
+        // ── Direct messages off: the head and one row to the Chat switch
+        // in Site Settings, for a person who may turn it on ──
+
+        if (!data.directs && data.directDoor && !talksOnly) {
+            var door = el('div', 'ws-side-section ws-side-directs');
+            var doorHead = el('div', 'ws-side-title');
+            var doorShut = !!closedParts.directs;
+
+            sectionToggle(doorHead, 'directs', t('dm_title'), '', doorShut, null);
+            door.appendChild(doorHead);
+
+            if (!doorShut) {
+                var doorRow = link('ws-channel-link ws-side-direct-door no-popover', data.directDoor);
+
+                doorRow.setAttribute('data-ws-side-key', 'direct-door');
+                doorRow.setAttribute('data-pg-menu-label', t('dm_door'));
+                doorRow.appendChild(icon('bi-chat-dots', 'ws-ch-icon'));
+                doorRow.appendChild(el('span', 'ws-channel-name', t('dm_door')));
+                door.appendChild(doorRow);
+            }
+
+            scroll.appendChild(door);
         }
 
         // ── The talks-only list's foot: the Workspace gives more, with the

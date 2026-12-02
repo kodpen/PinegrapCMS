@@ -245,7 +245,7 @@ function pg_settings_categories()
                 'pgset-iys'       => lang('İYS'),
             ),
             'keywords' => array(
-                'pgset-chat'      => pg_settings_keywords(lang('chat, team chat, live chat, message, attachments, folder')),
+                'pgset-chat'      => pg_settings_keywords(lang('chat, team chat, live chat, message, direct message, direct messages, attachments, folder')),
                 'pgset-chat-site' => pg_settings_keywords(lang('live support, bubble, widget, operator, visitor, welcome message, captcha, puzzle, attachments, voice message, offline')),
                 'pgset-sms'       => pg_settings_keywords(lang('sms, text message, netgsm, sender name, header, msgheader, mobile, phone, iys, test message')),
                 'pgset-sms-messages' => pg_settings_keywords(lang('sms, text message, order received, order shipped, order delivered, tracking number, template')),

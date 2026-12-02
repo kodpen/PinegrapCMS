@@ -4219,6 +4219,9 @@
         var find = el('input', 'pg-input');
         var list = el('div', 'ws-direct-picker-list');
         var people = null;
+        // Nobody else in the team (ws_direct_picker_empty()): its text and,
+        // for a person who may add users, the way to Create User.
+        var alone = null;
 
         node.tabIndex = -1;
         node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
@@ -4239,6 +4242,24 @@
             });
 
             clear(list);
+
+            if (alone) {
+                var lonely = el('div', 'ws-direct-picker-alone py-3');
+
+                lonely.appendChild(el('p', 'pg-text-meta mb-2', alone.text));
+
+                if (alone.add_url) {
+                    var add = el('a', 'pg-button pg-button-quiet pg-button-sm', '');
+
+                    add.href = alone.add_url;
+                    add.appendChild(icon('bi-person-plus'));
+                    add.appendChild(document.createTextNode(' ' + alone.add_label));
+                    lonely.appendChild(add);
+                }
+
+                list.appendChild(lonely);
+                return;
+            }
 
             if (!shown.length) {
                 list.appendChild(el('div', 'pg-text-meta py-3', t('dm_none')));
@@ -4270,6 +4291,7 @@
 
         api('ws_direct_people', {}).then(function (data) {
             people = data.people || [];
+            alone = data.empty || null;
             drawList();
         }).catch(fail);
     }
@@ -7173,11 +7195,31 @@
             }
 
             if (match) {
-                rows.push({ label: match, meta: item.description, detail: item.example, icon: 'bi-slash-square', insert: match + ' ', group: item.group || '', groupLabel: item.group_label || '' });
+                rows.push({ label: match, meta: item.description, detail: item.example, icon: 'bi-slash-square', insert: match + ' ', group: item.group || '', groupLabel: item.group_label || '', wrap: !!item.wrap });
             }
         });
 
         return rows;
+    }
+
+    // The commands "/" offers in a direct message (ws_direct_commands()),
+    // with the words that talk of "this conversation"
+    // (ws_direct_command_texts()); each row wraps its description.
+    function directCommandRows(commands, direct) {
+        var keys = direct.commands || [];
+        var texts = direct.command_texts || {};
+
+        return (commands || []).filter(function (command) {
+            return keys.indexOf(command.key) !== -1;
+        }).map(function (command) {
+            var text = texts[command.key] || {};
+
+            return Object.assign({}, command, {
+                description: text.description || command.description,
+                example: text.example || command.example,
+                wrap: true
+            });
+        });
     }
 
     // The same rows under one header per group, in the groups' order
@@ -13325,14 +13367,19 @@
             header.appendChild(el('h6', 'menu-header', t('dm_notify')));
             menu.appendChild(header);
 
-            [['all', t('notify_all')], ['mentions', t('notify_mentions')], ['none', t('notify_none')]].forEach(function (option) {
+            // Every message or never (ws_direct_notify_choices()): the other
+            // person is told of every line, so a kept "mentions" works as
+            // every message and is marked so (ws_direct_notify_shown()).
+            var notifyShown = (channel.notify === 'none') ? 'none' : 'all';
+
+            [['all', t('notify_all')], ['none', t('notify_none')]].forEach(function (option) {
                 var li = el('li');
                 var item = button('menu-item pg-link-body-emphasis', option[1], option[0] === 'none' ? 'bi-bell-slash' : 'bi-bell');
 
                 item.setAttribute('role', 'menuitemradio');
-                item.setAttribute('aria-checked', (channel.notify === option[0]) ? 'true' : 'false');
+                item.setAttribute('aria-checked', (notifyShown === option[0]) ? 'true' : 'false');
 
-                if (channel.notify === option[0]) {
+                if (notifyShown === option[0]) {
                     item.appendChild(icon('bi-check2', 'ms-auto ps-2'));
                 }
 
@@ -24487,9 +24534,10 @@
                 var flowsHere = !inThread && self.flowsOffered();
                 var hereIds = self.channel ? [self.channel.id, self.channel.thread ? (self.channel.thread.channel_id || 0) : 0] : null;
                 // A direct message offers only its commands (ws_direct_commands()).
-                var offered = (self.channel && self.channel.direct) ? (BOOT.commands || []).filter(function (command) {
-                    return (self.channel.direct.commands || []).indexOf(command.key) !== -1;
-                }) : BOOT.commands;
+                // Its rows say "this conversation" (ws_direct_command_texts())
+                // and wrap their description instead of cutting it.
+                var direct = (self.channel && self.channel.direct) ? self.channel.direct : null;
+                var offered = direct ? directCommandRows(BOOT.commands, direct) : BOOT.commands;
                 var commands = commandPickerRows(offered, query, inThread, !inThread && !!(self.briefing && self.briefing.catchup && self.briefing.recap), flowsHere, hereIds);
                 // The channel's flows by name, after the commands.
                 var flowRows = flowsHere ? flowPickerRows(self.flowsList, query, t('cmd_flow_meta')) : [];
@@ -24776,7 +24824,7 @@
                 }
 
                 var index = rows.indexOf(item);
-                var row = el('button', 'ws-picker-item' + ((index === 0) ? (argMode ? ' ws-picker-next' : ' active') : '') + (item.flow ? ' ws-picker-flow-row' : ''));
+                var row = el('button', 'ws-picker-item' + ((index === 0) ? (argMode ? ' ws-picker-next' : ' active') : '') + (item.flow ? ' ws-picker-flow-row' : '') + (item.wrap ? ' ws-picker-wrap' : ''));
                 row.type = 'button';
 
                 if (item.glyph) {

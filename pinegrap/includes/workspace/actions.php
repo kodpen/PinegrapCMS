@@ -2338,7 +2338,14 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('Direct messages are not switched on.'));
             }
 
-            return ws_action_ok(array('people' => ws_direct_people($viewer)));
+            $direct_people = ws_direct_people($viewer);
+
+            return ws_action_ok(array(
+                'people' => $direct_people,
+                // Nobody else in the team: what to say, and the way to
+                // Create User for a person who may add one.
+                'empty'  => ws_direct_picker_empty(count($direct_people), (int) $user['role'], OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_user.php'),
+            ));
 
         case 'ws_channel_open':
             $channel = ws_action_channel($viewer, $request);

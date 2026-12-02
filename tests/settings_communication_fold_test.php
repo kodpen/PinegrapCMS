@@ -131,7 +131,7 @@ function test_settings_communication_fold_chat_cards()
 {
 	$chat = settings_communication_fold_test_card('pgset-chat');
 	pg_assert_contains("\$contact_switch('chat_enabled', \$chat_enabled_checked, lang('Chat')", $chat, 'the switch named Chat');
-	pg_assert_contains('Team members chat with each other in the panel, and visitors on the site when the bubble is on.', $chat, 'its line says whom it binds');
+	pg_assert_contains('Team members write each other direct messages, and visitors chat on the site when the bubble is on.', $chat, 'its line says whom it binds and names direct messages');
 	pg_assert_contains('name="chat_upload_folder_id"', $chat, 'the attachments folder');
 	pg_assert_false(strpos($chat, 'chat_site_enabled') !== false, 'the bubble is not in Chat');
 

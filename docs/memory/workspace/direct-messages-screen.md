@@ -26,5 +26,6 @@ description: Direct messages on the Workspace's screens: the list's "Direct mess
 - Empty: "This is the start of your direct messages with {name}." Other person out of the team: "{name} is no longer in the team. The talk can still be read." in the composer's place.
 
 - With the Workspace off: `direct-messages-workspace-off.md` (the "Chat" row, the talks-only list, the card).
+- Chat off, a team of one, the bell's two rows, the `/` words: `direct-messages-first-use.md`.
 
 Tests: `tests/workspace_direct_screen_test.php`. Related: docs/memory/workspace/direct-messages.md, docs/memory/workspace/workspace-menu-list.md, docs/memory/ui/chat-page.md
