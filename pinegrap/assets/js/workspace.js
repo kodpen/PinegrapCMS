@@ -2727,6 +2727,53 @@
         }
     }
 
+    // What a note's picture whose file does not load shows in its frame's
+    // place: a picture's icon, the file's name (the link's words, else the
+    // last part of its address) and that it is not available.
+    function mediaMissing(label, url) {
+        var name = String(label || '').trim();
+
+        if (!name) {
+            var last = String(url || '').split(/[?#]/)[0].split('/').pop() || '';
+
+            try {
+                name = decodeURIComponent(last);
+            } catch (e) {
+                name = last;
+            }
+        }
+
+        return { icon: 'bi-file-earmark-image', name: name, text: t('media_missing') };
+    }
+
+    // A picture of a note (ws_note_media_html()) whose file does not load,
+    // moved to the Recycle Bin or deleted, becomes a card saying so instead
+    // of an empty frame. Decided here on the picture's error, so no request
+    // is added; the note's text keeps the link, and the picture is drawn
+    // again once the file is back. Errors do not bubble: caught on the way
+    // down. In the writing box the card's Edit the picture is hidden
+    // (backend.src.css).
+    document.addEventListener('error', function (event) {
+        var image = event.target;
+        var figure = (image && (image.tagName === 'IMG') && image.closest) ? image.closest('.ws-media-image') : null;
+
+        if (!figure || figure.classList.contains('ws-media-gone')) {
+            return;
+        }
+
+        var link = image.closest('a');
+        var parts = mediaMissing((link && link.getAttribute('data-ws-media-name')) || image.getAttribute('alt'), image.getAttribute('src'));
+        var card = el('span', 'ws-media-file ws-media-missing');
+
+        card.title = parts.name;
+        card.appendChild(icon(parts.icon));
+        card.appendChild(el('span', 'ws-media-name', parts.name));
+        card.appendChild(el('span', 'ws-media-size', parts.text));
+        figure.classList.add('ws-media-gone');
+        figure.textContent = '';
+        figure.appendChild(card);
+    }, true);
+
     // A file drawn as itself in a note (ws_note_media_html()): a picture
     // opens the viewer with the note's other pictures beside it, a PDF's
     // card the file preview. Without the panel's script they stay links.

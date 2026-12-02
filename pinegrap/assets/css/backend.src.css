@@ -15411,6 +15411,23 @@ html[data-bs-theme="dark"] .ws-group-icon {
   font-size: .8rem;
   color: var(--pg-fg-2);
 }
+/* A picture whose file does not load (workspace.js): the file card, not a
+   link, with "This file is not available." in the size's place. In the
+   writing box its card offers no Edit the picture; Remove stays. */
+.ws-media-missing,
+.ws-media-missing:hover {
+  background: transparent;
+  cursor: default;
+}
+.ws-media-missing .bi {
+  color: var(--pg-fg-2);
+}
+.ws-rich-block-view .ws-media-missing {
+  border: 0;
+}
+.ws-rich-block-media:has(.ws-media-gone) [data-ws-media-action] {
+  display: none;
+}
 /* A block with a title, and the list of titled blocks to pull in. */
 .ws-block-titled {
   margin: .25rem 0;

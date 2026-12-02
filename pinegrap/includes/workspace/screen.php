@@ -607,6 +607,8 @@ function ws_js_strings()
         'fig_open'               => lang('open'),
         'fig_overdue'            => lang('late'),
         'fig_tasks'              => lang('tasks'),
+        // A note's picture whose file does not load (workspace.js).
+        'media_missing'          => lang('This file is not available.'),
         'file_too_large_named'   => ws_js_template('{var:1} is larger than {var:2} MB.', 2),
         // A file put in the writing box: refused when it is added, the chip
         // of one waiting for Send, the strip of them.

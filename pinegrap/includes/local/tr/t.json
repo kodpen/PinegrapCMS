@@ -10222,6 +10222,7 @@
     "This file is larger than {var:1}, so its text is not shown here.": "Bu dosya {var:1} sınırından büyük; metni burada gösterilmiyor.",
     "This file is no longer in Files; choose another.": "Bu dosya artık Dosyalar'da yok; başka bir dosya seçin.",
     "This file is not an MP4 or WebM video.": "Bu dosya bir MP4 veya WebM videosu değil.",
+    "This file is not available.": "Bu dosya kullanılamıyor.",
     "This file is only shown here. A copy as .xlsx can be changed; formulas come over as their results.": "Bu dosya burada yalnızca gösterilir. .xlsx kopyası değiştirilebilir; formüller sonuçlarıyla aktarılır.",
     "This file is somebody else's: your edited copy is sent as your message in reply, the original stays as it is.": "Bu dosya başkasına ait: düzenlediğiniz kopya yanıt olarak sizin mesajınızla gönderilir, orijinal olduğu gibi kalır.",
     "This file is too big to upload ({{filesize}} MB). The limit is {{maxFilesize}} MB.": "Bu dosya yüklenemeyecek kadar büyük ({{filesize}} MB). Sınır {{maxFilesize}} MB.",
