@@ -893,7 +893,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                 </label>
                                                 <div class="form-field my-3 ms-5">
                                                     <div class="switch"><input class="" type="checkbox" id="' . $rate . '_first_item_excluded" name="' . $rate . '_first_item_excluded" value="1"' . $checked($rate . '_first_item_excluded') . ' /></div>
-                                                    <label class="text-wrap" for="' . $rate . '_first_item_excluded">' . lang('Don\'t apply to first item') . '</label>
+                                                    <label class="text-wrap" for="' . $rate . '_first_item_excluded">' . lang('Skip the first item') . '</label>
                                                 </div>
                                             </div>
                                         </div>';
