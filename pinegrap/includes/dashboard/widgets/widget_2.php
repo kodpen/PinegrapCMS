@@ -96,7 +96,7 @@ function pg_dashboard_widget_2($request, $user)
         $output_data = '
         <div class="card-body p-0 pg-split">
             <div class="pg-split-half pg-split-pinned">
-                ' . pg_health_gauge($health_score) . '
+                ' . pg_health_gauge($health_score, 'classic', pg_system_status_security_problem($health_checks)) . pg_health_gauge_flow_script() . '
                 <div class="pg-checks pg-split-scroll">
                     ' . $output_checks . '
                 </div>

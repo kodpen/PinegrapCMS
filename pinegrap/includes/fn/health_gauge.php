@@ -7,7 +7,9 @@
  * score's colour band, the pixel matrix that twinkles through it, the glow
  * layers and the readout, and one chip per check linking where the check
  * says. The stylesheet (.pg-health*, .pg-check*) is global in
- * backend.src.css.
+ * backend.src.css. The gauge is complete as written; in a browser
+ * assets/js/pg_health_flow.js then draws its bar as a flow of data
+ * (pg_health_gauge_flow_script(), backend_health_flow.src.css).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -73,15 +75,74 @@ function pg_health_gauge_band($health_score, $palette = 'classic')
 }
 
 /**
+ * Whether a security check is failing: what makes the gauge's flow flare
+ * red. A warning is not a failure, and the other groups never count. Pure.
+ *
+ * @param array $checks the checks of get_system_status_checks()
+ * @return bool
+ */
+function pg_system_status_security_problem($checks)
+{
+    foreach ((array) $checks as $check) {
+        if (is_array($check)
+            && isset($check['group'], $check['state'])
+            && ($check['group'] === 'security')
+            && ($check['state'] === 'fail')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The script that starts the gauge's flow, printed after the gauge by the
+ * screens that draw it. It is apart from pg_health_gauge() because the
+ * bundle's address carries the file's time, which the gauge's markup, a pure
+ * function of the score, must not. A card drawn again prints it again: the
+ * script is fetched once and afterwards only told to look for the new dial.
+ *
+ * @return string HTML
+ */
+function pg_health_gauge_flow_script()
+{
+    $urls = json_encode(
+        array_values(pg_js_bundle_urls('assets/js/pg_health_flow.min.js')),
+        JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+    );
+
+    return '
+                <script>(function(){
+                  if (window.PgHealthFlow) { window.PgHealthFlow.mount(); return; }
+                  if (window.pgHealthFlowWait) { return; }
+                  window.pgHealthFlowWait = true;
+                  var urls = ' . $urls . ';
+                  (function next(i){
+                    if (i >= urls.length) { return; }
+                    var script = document.createElement("script");
+                    script.src = urls[i];
+                    script.onload = function(){ next(i + 1); };
+                    document.head.appendChild(script);
+                  })(0);
+                })();</script>';
+}
+
+/**
  * The gauge: the .pg-health block and the script that pauses an off-screen
  * dial. Its SVG ids are fixed, so a page draws one gauge.
+ *
+ * The dial carries the score (data-pg-health-score) and, while a security
+ * check is failing, data-pg-health-alert: what assets/js/pg_health_flow.js
+ * reads to draw the flow.
  *
  * @param int    $health_score 0-100
  * @param string $palette      'classic' (widget 2) or 'dash' (the new
  *                             dashboard), see pg_health_gauge_band()
+ * @param bool   $alert        a security check is failing, see
+ *                             pg_system_status_security_problem()
  * @return string HTML
  */
-function pg_health_gauge($health_score, $palette = 'classic')
+function pg_health_gauge($health_score, $palette = 'classic', $alert = false)
 {
     $health_score = (int) $health_score;
 
@@ -464,7 +525,7 @@ function pg_health_gauge($health_score, $palette = 'classic')
 
     return '
 <div class="pg-health" style="' . $health_vars . '">
-                    <div class="pg-health-dial">
+                    <div class="pg-health-dial" data-pg-health-score="' . max(0, min(100, $health_score)) . '"' . ($alert ? ' data-pg-health-alert="1"' : '') . '>
                         <!--
                             Five SVGs stacked in one box, all on the same
                             viewBox, painted in this order: the groove with

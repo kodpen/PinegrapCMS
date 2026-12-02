@@ -17,9 +17,10 @@ description: New dashboard System Status card's look (2026-11-10): dash palette,
   - Neon: glow .68 and bloom .62 on a dark card, glow .32 on a light one. The bloom is raised more than the glow: the glow sits under the squares, and a strong one washes their twinkle out.
   - Glass: glow .44, bloom .26 and a pale groove (white at .1; on a light card slate at .1).
 - Each strength is the rest value; its breath is literal keyframes `pg-dash-gauge-<layer>-<style>` inside `prefers-reduced-motion: no-preference` (`system-status-gauge-layers.md`).
+- These are the SVG layers. The flow's canvases, which draw the bar in a browser, take Neon's and Glass's strengths from rules of their own in the same block (`system-status-gauge-flow.md`).
 
 ## What does "Lights and shadows: Off" do to the gauge?
-- It hides the bloom and glow layers in every card style. The squares keep twinkling: the switch drops what it names. Until #8448 it also held the twinkle, which read as a gauge whose animation was gone.
+- It hides the bloom and the glow in every card style, the SVG layers and the flow's canvases alike. The squares keep moving: the switch drops what it names. Until #8448 it also held the twinkle, which read as a gauge whose animation was gone.
 - The twinkle stops only for `prefers-reduced-motion` and for an off-screen dial.
 
 ## Which checks are always in sight?

@@ -1,0 +1,5 @@
+# assets/js/pg_health_flow.min.js
+# The System Status gauge's flow (pg_health_gauge_flow_script() in
+# includes/fn/health_gauge.php).
+
+assets/js/pg_health_flow.js
