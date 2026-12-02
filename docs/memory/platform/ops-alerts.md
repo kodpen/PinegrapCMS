@@ -4,10 +4,10 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 ---
 
 ## What are operations alerts?
-- Failures and the sales watch, told on the panel bell (who sees it, where it opens: `ops-alerts-bell.md`), by e-mail and as a device banner. Catalogue `pg_ops_alert_codes()` (label, type, panel url, `direct`); one sender `pg_ops_alert($code, $detail)`. #542, #543.
+- Failures and the sales watch, told on the panel bell (who sees it, where it opens: `ops-alerts-bell.md`), by e-mail and as a device banner. Catalogue `pg_ops_alert_codes()` (label, type, panel url, `direct`, `holds`); one sender `pg_ops_alert($code, $detail)`. #542, #543.
 
 ## Where is an alert stored?
-- A `notifications` row, `action = 'ops'`, `order_total` = code, `title` = detail (or the code). No table (owner approval 2026-10-19). `pg_notification_display()` words it; `pg_ops_alert_recent()` feeds the System Status tile "Operations Alerts" (reported, not scored).
+- A `notifications` row, `action = 'ops'`, `order_total` = code, `title` = detail (or the code). No table (owner approval 2026-10-19). `pg_notification_display()` words it; `pg_ops_alert_recent()` feeds the System Status chip "Alerts" (not scored; rows: `ops-alerts-status-chip.md`).
 - `data/temp/ops_alerts_state.json`: send times, last pass, certificate reading; a cache.
 
 ## When is an alert sent again?

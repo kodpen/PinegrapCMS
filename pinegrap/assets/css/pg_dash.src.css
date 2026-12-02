@@ -958,6 +958,7 @@
 
   .pg-dash-status-checks {
     display: flex;
+    min-width: 0;
     flex-wrap: wrap;
     justify-content: center;
     gap: .3125rem;
@@ -1014,6 +1015,7 @@
   .pg-dash-status-more[open] {
     display: flex;
     flex: 1 1 100%;
+    min-width: 0;
     flex-wrap: wrap;
     justify-content: center;
     gap: .3125rem;
@@ -1025,6 +1027,7 @@
   .pg-dash-status-more-list {
     display: flex;
     flex: 1 1 100%;
+    min-width: 0;
     flex-wrap: wrap;
     justify-content: center;
     gap: .3125rem;

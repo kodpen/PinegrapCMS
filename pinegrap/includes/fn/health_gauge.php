@@ -725,20 +725,53 @@ function pg_system_status_detail_row($detail_row)
     );
 
     $row_state = isset($detail_row['state']) ? (string) $detail_row['state'] : '';
-    $row_tone = ($row_state === 'ok') ? 'success' : (($row_state === 'fail') ? 'danger' : 'secondary');
+    $row_tone = ($row_state === 'ok') ? 'success' : (($row_state === 'fail') ? 'danger' : (($row_state === 'warn') ? 'warning' : 'secondary'));
     $row_when = isset($detail_row['when']) ? (string) $detail_row['when'] : '';
 
-    if (isset($status_detail_words[$row_state])) {
-        $row_when = ($row_when === '')
-            ? $status_detail_words[$row_state]
-            : $status_detail_words[$row_state] . ' · ' . $row_when;
+    // A row may bring its own word (the Alerts chip's Sent, Still open,
+    // Resolved) in place of the generic one of its state.
+    $row_word = isset($detail_row['word'])
+        ? (string) $detail_row['word']
+        : (isset($status_detail_words[$row_state]) ? $status_detail_words[$row_state] : '');
+
+    if ($row_word !== '') {
+        $row_when = ($row_when === '') ? $row_word : $row_word . ' · ' . $row_when;
     }
+
+    // The sentence wraps rather than being cut: it is told nowhere else on
+    // the screen, and an unwrapped one set the width of the whole chip list.
+    $row_label = '<i class="bi bi-circle-fill pg-health-dot fg-' . h($row_tone) . '" aria-hidden="true"></i>' . h($detail_row['label']);
+    $row_href = isset($detail_row['href']) ? (string) $detail_row['href'] : '';
+
+    $row_text = ($row_href !== '')
+        ? '<a class="pg-job-panel-text" href="' . h($row_href) . '">' . $row_label . '</a>'
+        : '<span class="pg-job-panel-text">' . $row_label . '</span>';
 
     return '
                     <div class="pg-job-panel-row">
-                        <span class="text-truncate"><i class="bi bi-circle-fill pg-health-dot fg-' . h($row_tone) . '" aria-hidden="true"></i>' . h($detail_row['label']) . '</span>
+                        ' . $row_text . '
                         <span class="fg-secondary flex-shrink-0">' . h($row_when) . '</span>
                     </div>';
+}
+
+/**
+ * A cached detail row made ready for one reader: an alert's row carries its
+ * code, not an address, as the checks are cached for every reader, and gets
+ * the link that reader may follow here, as on the bell
+ * (pg_ops_alert_row_href()).
+ *
+ * @param array      $detail_row a row of a check's 'detail'
+ * @param int|string $role       the reader's role
+ * @return array the row, with 'href' when it carried an alert's code
+ */
+function pg_system_status_detail_for($detail_row, $role)
+{
+    if (isset($detail_row['alert_code']) && function_exists('pg_ops_alert_row_href')) {
+        $alert_href = pg_ops_alert_row_href((string) $detail_row['alert_code'], $role, (defined('ECOMMERCE') && ECOMMERCE));
+        $detail_row['href'] = ($alert_href !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $alert_href : '';
+    }
+
+    return $detail_row;
 }
 
 /**
@@ -883,7 +916,16 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
             $check_rows = '';
 
             foreach ($check_detail as $detail_row) {
+
+                $detail_row = pg_system_status_detail_for($detail_row, $role);
                 $check_rows .= pg_system_status_detail_row($detail_row);
+            }
+
+            // An opening chip shows no popover, so the Alerts chip says
+            // under its rows what they are: a record of what was sent.
+            if (($check_key === 'Operations Alerts') && $check_detail) {
+                $check_rows .= '
+                    <p class="pg-job-panel-note fg-secondary">' . h($health_check['message']) . '</p>';
             }
 
             // The popover would fire on the same hover that

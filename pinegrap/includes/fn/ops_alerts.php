@@ -46,6 +46,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *          (includes/fn/sales_watch.php), which are about the shop's orders
  *          rather than the software; 'shipping' for the delivery tower's
  *          (includes/fn/delivery_tower_tell.php), about its parcels.
+ * - holds  Optional. The fact of the System Status reading that tells
+ *          whether the alert's problem still holds (pg_ops_alert_holds()):
+ *          'backup_age', 'cron', 'storage' or 'security'. A code without one
+ *          is listed on the card as sent, neither open nor resolved.
  *
  * @return array<string,array>
  */
@@ -66,11 +70,13 @@ function pg_ops_alert_codes()
             'label' => lang('No recent backup'),
             'type'  => 'warning',
             'url'   => 'backups.php',
+            'holds' => 'backup_age',
         ),
         'cron_stalled' => array(
             'label' => lang('A scheduled task stopped running'),
             'type'  => 'error',
             'url'   => 'settings_maintenance.php#pgset-cron',
+            'holds' => 'cron',
         ),
         'integrity' => array(
             'label' => lang('Software files were changed'),
@@ -110,6 +116,7 @@ function pg_ops_alert_codes()
             'label' => lang('The security scan found a serious problem'),
             'type'  => 'error',
             'url'   => 'settings_firewall.php#pgset-scan',
+            'holds' => 'security',
         ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
@@ -120,6 +127,7 @@ function pg_ops_alert_codes()
             'label' => lang('The object storage cannot be reached'),
             'type'  => 'error',
             'url'   => 'settings_maintenance.php#pgset-storage',
+            'holds' => 'storage',
         ),
         'cert_expiring' => array(
             'label' => lang('The SSL certificate is about to expire'),
@@ -898,6 +906,99 @@ function pg_ops_alert_recent($days = 7)
     }
 
     return $recent;
+}
+
+/**
+ * Whether an alert's problem still holds, from the facts of the System Status
+ * reading: the code's catalogue entry 'holds' names the fact. null when the
+ * code names none or the reading lacks it - the card then says only that the
+ * alert was sent. Pure but for the catalogue.
+ *
+ * @param string $code
+ * @param array  $facts fact => bool (holds) or null (cannot be told)
+ * @return bool|null
+ */
+function pg_ops_alert_holds($code, array $facts)
+{
+    $codes = pg_ops_alert_codes();
+    $fact = isset($codes[(string) $code]['holds']) ? (string) $codes[(string) $code]['holds'] : '';
+
+    if (($fact === '') || !array_key_exists($fact, $facts) || ($facts[$fact] === null)) {
+        return null;
+    }
+
+    return (bool) $facts[$fact];
+}
+
+/**
+ * A row's state on the Alerts chip: 'open' while the problem holds,
+ * 'resolved' once it is gone, 'sent' when the site cannot tell. Pure.
+ *
+ * @param bool|null $holds pg_ops_alert_holds()
+ * @return string
+ */
+function pg_ops_alert_row_state($holds)
+{
+    if ($holds === null) {
+        return 'sent';
+    }
+
+    return $holds ? 'open' : 'resolved';
+}
+
+/**
+ * The state a detail row draws its dot with (pg_system_status_detail_row()):
+ * the alert's tone while open, success once resolved, neutral ('') for a row
+ * that only says it was sent. Pure.
+ *
+ * @param string $type  the catalogue's 'error' or 'warning'
+ * @param string $state pg_ops_alert_row_state()
+ * @return string 'fail', 'warn', 'ok' or ''
+ */
+function pg_ops_alert_row_dot($type, $state)
+{
+    if ($state === 'open') {
+        return ($type === 'error') ? 'fail' : 'warn';
+    }
+
+    return ($state === 'resolved') ? 'ok' : '';
+}
+
+/**
+ * The Alerts chip's colour: a warning only while one of its rows is still
+ * open, calm otherwise - a record of what was sent is not a problem of now,
+ * and a calm chip does not count among the card's warnings. Pure.
+ *
+ * @param string[] $states pg_ops_alert_row_state() of every row
+ * @return string
+ */
+function pg_ops_alert_chip_color(array $states)
+{
+    return in_array('open', $states, true) ? 'fg-warning' : 'fg-secondary';
+}
+
+/**
+ * Where a row of the Alerts chip links for one reader, relative to the
+ * software directory: as the bell (pg_ops_alert_visible(),
+ * pg_ops_alert_bell_url()), '' when the reader may not see the alert. Asked
+ * when the chip is drawn, never cached with the checks, which every reader
+ * shares. Pure but for the catalogue.
+ *
+ * @param string     $code
+ * @param int|string $role
+ * @param bool       $commerce_on ECOMMERCE
+ * @param bool|null  $hosted      pg_hosted() when null
+ * @return string
+ */
+function pg_ops_alert_row_href($code, $role, $commerce_on, $hosted = null)
+{
+    $codes = pg_ops_alert_codes();
+
+    if (!isset($codes[(string) $code]) || !pg_ops_alert_visible($code, $role, $commerce_on)) {
+        return '';
+    }
+
+    return pg_ops_alert_bell_url((string) $code, $role, 0, false, $hosted);
 }
 
 // ----------------------------------------------------------------------------

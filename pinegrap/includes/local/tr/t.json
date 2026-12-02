@@ -2326,6 +2326,8 @@
     "The album shown has photos": "Gösterilen albümde fotoğraflar var",
     "The album shown has photos and no album": "Gösterilen albümde fotoğraf var, albüm yok",
     "The albums come out on vinyl and cassette too. You find them at the merch stand after every show.": "Albümler plak ve kaset olarak da çıkıyor. Her konserden sonra grup ürünleri standında bulabilirsiniz.",
+    "The alerts sent in the last seven days are listed. A resolved alert stays listed for a week.": "Son yedi günde gönderilen uyarılar listelenir. Giderilen bir uyarı bir hafta listede kalır.",
+    "The alerts sent in the last seven days are listed; at least one problem is still open. A resolved alert stays listed for a week.": "Son yedi günde gönderilen uyarılar listelenir; en az bir sorun sürüyor. Giderilen bir uyarı bir hafta listede kalır.",
     "The allocation could not be found.": "Tahsis bulunamadı.",
     "The allocation could not be removed.": "Tahsis kaldırılamadı.",
     "The allocation could not be saved.": "Tahsis kaydedilemedi.",
