@@ -21506,8 +21506,10 @@
 
             // Beside it, the times the message can wait for instead
             // (scheduled_messages.php): one split button, Send its main half
-            // and the clock flush on its right (.pg-button-split).
-            if (CFG.scheduled_messages && !self.era) {
+            // and the clock flush on its right (.pg-button-split). A direct
+            // message takes messages only, so nothing waits for a time there
+            // (ws_scheduled_message_save is an item, direct.php).
+            if (CFG.scheduled_messages && !self.era && !direct) {
                 var sendGroup = el('span', 'pg-button-split ws-send-group');
                 var later = menuButton(button('pg-button pg-button-fill pg-button-sm pg-button-split-more ws-send-later', '', 'bi-clock', t('sm_send_later')));
 
