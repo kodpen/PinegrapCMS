@@ -190,3 +190,23 @@ function test_shipment_label_pickup_dialog_enter_sends_its_request()
 	pg_assert_contains('event.preventDefault()', $html);
 	pg_assert_contains('button[name=label_request]', $html);
 }
+
+// A booked pickup is shown in the panel's date and time format, the time in
+// the site's zone the window was asked in.
+function test_shipment_label_pickup_badge()
+{
+	$at = mktime(9, 0, 0, 12, 3, 2026);
+	$text = pg_shipment_label_pickup_badge(array('pickup_ref' => 'PU-1', 'pickup_at' => $at));
+
+	pg_assert_contains('PU-1', $text);
+	pg_assert_contains(get_absolute_time(array('timestamp' => $at, 'type' => 'date')), $text);
+	pg_assert_contains(get_absolute_time(array('timestamp' => $at, 'type' => 'time', 'timezone_type' => 'site')), $text);
+	pg_assert_contains('PU-&lt;2&gt;', pg_shipment_label_pickup_badge(array('pickup_ref' => 'PU-<2>', 'pickup_at' => $at)), 'the confirmation is escaped, the times are markup');
+	pg_assert_same('', pg_shipment_label_pickup_badge(array('pickup_ref' => '', 'pickup_at' => 0)));
+	pg_assert_same('', pg_shipment_label_pickup_badge(array()));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_contains('pg_shipment_label_pickup_badge($shipment_label)', $source);
+	pg_assert_false(strpos($source, 'h($shipment_label_pickup_badge)') !== false, 'the badge is HTML, not escaped twice');
+	pg_assert_false(strpos($source, "date('Y-m-d H:i', (int) \$shipment_label['pickup_at'])") !== false, 'no raw ISO date on the card');
+}

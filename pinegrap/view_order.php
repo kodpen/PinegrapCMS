@@ -1083,7 +1083,7 @@ if (!$_POST) {
                         // A booked pickup is shown on its label; an active
                         // outbound label of a service that books pickups
                         // offers "Request Pickup" below.
-                        $shipment_label_pickup_ref = (string) ($shipment_label['pickup_ref'] ?? '');
+                        $shipment_label_pickup_badge = pg_shipment_label_pickup_badge($shipment_label);
 
                         if (!$shipment_label_cancelled && !$shipment_label_return && in_array($shipment_label['driver'], $shipment_label_pickup_drivers, true)) {
                             $shipment_label_pickup[] = $shipment_label;
@@ -1095,7 +1095,7 @@ if (!$_POST) {
                                 <span class="small fg-secondary">' . h(pg_shipment_label_driver_name($shipment_label['driver'])) . ' · ' . get_absolute_time(array('timestamp' => (int) $shipment_label['created_at'], 'type' => 'date')) . '</span>
                                 ' . ($shipment_label_return ? '<span class="badge theme-info">' . lang('Return Label') . '</span>' : '') . '
                                 ' . ($shipment_label_cancelled ? '<span class="badge theme-secondary">' . lang('Cancelled') . '</span>' : '') . '
-                                ' . (($shipment_label_pickup_ref !== '') ? '<span class="badge theme-success text-wrap">' . h(lang(array('string' => 'Pickup booked: {var:1}, {var:2}', 'vars' => array($shipment_label_pickup_ref, date('Y-m-d H:i', (int) $shipment_label['pickup_at']))))) . '</span>' : '') . '
+                                ' . (($shipment_label_pickup_badge !== '') ? '<span class="badge theme-success text-wrap"><span>' . $shipment_label_pickup_badge . '</span></span>' : '') . '
                                 <span class="ms-auto pg-print-none">
                                     <a class="btn btn-link pg-link-secondary py-0" href="shipment_label.php?id=' . (int) $shipment_label['id'] . '" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print Label') . '</a>
                                     ' . (($shipment_label_cancelled || !pg_label_can($shipment_label['driver'], 'cancel')) ? '' : '<button type="submit" form="shipment-label-form" name="label_request" value="cancel-' . (int) $shipment_label['id'] . '" class="btn btn-link pg-link-danger py-0" data-confirm-content="' . h(lang('The label is cancelled at the carrier label service and its tracking number is removed from this address. Continue?')) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel Label') . '</button>') . '

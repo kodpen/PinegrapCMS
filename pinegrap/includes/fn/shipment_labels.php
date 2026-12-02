@@ -2315,6 +2315,31 @@ function pg_shipment_label_pickup_warning($booked)
 }
 
 /**
+ * What a label with a booked pickup shows: the confirmation and the start
+ * of the window, in the panel's date and time format and in the site's time
+ * zone the window was asked in.
+ *
+ * @param array $label a shipment_labels row
+ * @return string HTML (the times are get_absolute_time()'s <time>), '' when
+ *                no pickup is booked
+ */
+function pg_shipment_label_pickup_badge($label)
+{
+    $reference = isset($label['pickup_ref']) ? (string) $label['pickup_ref'] : '';
+
+    if ($reference === '') {
+        return '';
+    }
+
+    $at = isset($label['pickup_at']) ? (int) $label['pickup_at'] : 0;
+    $when = ($at > 0)
+        ? get_absolute_time(array('timestamp' => $at, 'type' => 'date')) . ' ' . get_absolute_time(array('timestamp' => $at, 'type' => 'time', 'timezone_type' => 'site'))
+        : '';
+
+    return lang(array('string' => 'Pickup booked: {var:1}, {var:2}', 'vars' => array(h($reference), $when)));
+}
+
+/**
  * Active outbound labels of orders or of one address, with the parcel's
  * carrier.
  *
