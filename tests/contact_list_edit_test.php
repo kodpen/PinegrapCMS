@@ -136,6 +136,35 @@ function test_contact_quick_change_checks_as_the_screen()
 	pg_assert_false(pg_contact_quick_change('opt_in', '1', 'all_duplicate_contacts', $valid)['ok']);
 }
 
+// The list's quick edit refuses to empty the last field that says who the
+// contact is, as Create and Edit Contact refuse an empty contact.
+function test_contact_quick_keeps_a_name_or_way_to_reach()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');
+
+	$only_name = array('first_name' => 'Ali', 'last_name' => '', 'nickname' => '', 'company' => '', 'email_address' => '',
+		'business_phone' => '', 'home_phone' => '', 'mobile_phone' => '', 'home_city' => 'Ankara');
+
+	pg_assert_true(pg_contact_quick_leaves_empty($only_name, 'first_name', ''), 'the only name emptied');
+	pg_assert_true(pg_contact_quick_leaves_empty($only_name, 'first_name', '   '), 'spaces only');
+	pg_assert_false(pg_contact_quick_leaves_empty($only_name, 'first_name', 'Veli'), 'a new name');
+	pg_assert_false(pg_contact_quick_leaves_empty($only_name, 'home_city', ''), 'a column that does not name the contact');
+
+	$with_phone = $only_name;
+	$with_phone['mobile_phone'] = '5';
+	pg_assert_false(pg_contact_quick_leaves_empty($with_phone, 'first_name', ''), 'a phone is left');
+
+	$nickname = $only_name;
+	$nickname['first_name'] = '';
+	$nickname['nickname'] = 'Al';
+	pg_assert_false(pg_contact_quick_leaves_empty($nickname, 'email_address', ''), 'a nickname is left');
+
+	// An old contact that is already empty is not made worse by a change elsewhere.
+	$empty = array_fill_keys(array_keys($only_name), '');
+	pg_assert_false(pg_contact_quick_leaves_empty($empty, 'home_city', 'Izmir'), 'already empty, another column');
+	pg_assert_false(pg_contact_quick_leaves_empty($empty, 'first_name', 'Ali'), 'already empty, a name typed');
+}
+
 function test_contact_quick_rows_carry_their_fields()
 {
 	$row = pg_contact_list_row(pg_test_contact_quick_contact(), array('role' => 2), 'default', '', '');

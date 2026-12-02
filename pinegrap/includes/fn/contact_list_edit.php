@@ -296,6 +296,36 @@ function pg_contact_quick_change($field, $value, $filter, $valid = 'validate_ema
 }
 
 /**
+ * Whether writing a value to a column empties the last field that says who
+ * the contact is (pg_contact_form_identity_fields(): a name, a company, an
+ * e-mail address or a phone): Create and Edit Contact refuse such a contact
+ * (pg_contact_form_refusal_at()), so the list's cell does too. A contact
+ * that was already empty is not refused for a change. Pure.
+ *
+ * @param array  $stored the contact (pg_contact_quick_stored())
+ * @param string $column the contacts column written (pg_contact_quick_change())
+ * @param string $value  the value written
+ * @return bool
+ */
+function pg_contact_quick_leaves_empty(array $stored, $column, $value)
+{
+    $identified = function (array $contact) {
+        foreach (pg_contact_form_identity_fields() as $name) {
+            if (trim((string) ($contact[$name] ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    $after = $stored;
+    $after[$column] = (string) $value;
+
+    return $identified($stored) && !$identified($after);
+}
+
+/**
  * A contact's values the quick edit compares with, logs and answers, under
  * the contacts table's own column names.
  *
@@ -306,7 +336,7 @@ function pg_contact_quick_stored($contact_id)
 {
     $result = db_q(
         "SELECT
-            id, first_name, last_name, company, email_address, opt_in,
+            id, first_name, last_name, nickname, company, email_address, opt_in,
             business_phone, home_phone, mobile_phone,
             business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country,
             home_address_1, home_address_2, home_city, home_state, home_zip_code, home_country
@@ -375,6 +405,10 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
 
         if (!$change['ok']) {
             return $refuse($change['message']);
+        }
+
+        if (pg_contact_quick_leaves_empty($stored, $change['column'], $change['value'])) {
+            return $refuse(lang('Enter a name, a company, an e-mail address or a phone number.'));
         }
 
         $audit_before = pg_audit_fetch('contacts', $contact_id);
