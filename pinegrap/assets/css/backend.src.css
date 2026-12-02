@@ -41734,6 +41734,7 @@ main#content.pg-install {
 .pg-pic-marks {
   position: absolute;
   left: .5rem;
+  right: .5rem;
   bottom: .5rem;
   z-index: 2;
   display: flex;
@@ -41757,6 +41758,16 @@ main#content.pg-install {
 }
 .pg-pic-mark i {
   font-size: var(--pg-text-count);
+}
+/* A small tile (a phone's) cuts a long mark rather than letting it run
+   past its edge. */
+.pg-pic-mark {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-pic-mark i {
+  flex: none;
 }
 .pg-pic-mark-warn i {
   color: var(--pg-media-mark-warn);
@@ -42067,9 +42078,124 @@ main#content.pg-install {
   list-style: none;
 }
 
+/* A picture's marks past "Cover" and "Small": "Address" for a picture kept
+   as its address, "File is gone" (rose) when its file was deleted, the
+   icon then standing in place of a broken picture. */
+.pg-pic.is-gone {
+  background: var(--pg-surface-1);
+}
+.pg-pic-gone {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--pg-fg-3);
+  font-size: 2rem;
+}
+
+/* Its menu open: an accent ring says which picture the menu is about, and
+   its tools stay up. */
+.pg-pic.is-menu {
+  box-shadow: 0 0 0 2px var(--pg-accent), 0 0 0 5px color-mix(in srgb, var(--pg-accent) 22%, transparent);
+}
+.pg-pic.is-menu .pg-pic-tools {
+  opacity: 1;
+}
+.pg-pic-menu[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--pg-media-mark-fg) 16%, transparent);
+}
+
+/* A picture's menu (pg_pics_menu.js): the panel's menu, fixed beside the
+   three dots; its head the file's name and its facts. */
+.menu.pg-pics-menu {
+  position: fixed;
+  z-index: 1080;
+  width: 17.875rem;
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 1rem);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pg-pics-menu-head {
+  display: grid;
+  gap: .125rem;
+  margin-bottom: .3125rem;
+  padding: .4375rem .625rem .5625rem;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+}
+.pg-pics-menu-head > b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--pg-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-pics-menu-head > small {
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+.pg-pics-menu .menu-item {
+  gap: .625rem;
+}
+/* Drawn in place on the Design examples screen. */
+.menu.pg-pics-menu-example {
+  position: static;
+}
+.pg-pics-menu .menu-item > .bi {
+  width: 1rem;
+  text-align: center;
+}
+
+/* On a phone: a sheet from the foot of the screen over the scrim, rows of
+   44 px, a handle at its top. */
+.pg-pics-menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1079;
+  background: var(--pg-scrim);
+}
+.menu.pg-pics-menu-sheet {
+  inset: auto 0 0;
+  width: auto;
+  max-width: none;
+  max-height: 85vh;
+  padding: 1.375rem .625rem calc(.875rem + env(safe-area-inset-bottom));
+  border-radius: var(--pg-radius-sheet) var(--pg-radius-sheet) 0 0;
+}
+.menu.pg-pics-menu-sheet::before {
+  content: "";
+  position: absolute;
+  top: .625rem;
+  left: 50%;
+  width: 2.25rem;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pg-fg-3);
+  opacity: .5;
+  transform: translateX(-50%);
+}
+.pg-pics-menu-sheet .menu-item {
+  min-height: 2.75rem;
+  font-size: .9375rem;
+}
+.pg-pics-menu-open,
+.pg-pics-menu-open body {
+  overflow: hidden;
+}
+
 @media (max-width: 991.98px) {
   .pg-pics-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* A phone: nothing is pointed at, so the menu button always shows and
+   holds the moves and Remove; a tile is carried after a short hold. */
+@media (max-width: 575.98px) {
+  .pg-pic-tools-start,
+  .pg-pic-tools .pg-pic-remove {
+    display: none;
   }
 }
 @media (max-width: 575.98px) {

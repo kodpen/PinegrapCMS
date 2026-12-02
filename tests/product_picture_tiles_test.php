@@ -82,3 +82,130 @@ function test_picture_uploads_no_longer_use_the_bar_and_notice_under_the_card()
 	pg_assert_true(strpos($script, 'pg_pb_image_notice') === false, 'no notice box under the card');
 	pg_assert_true(strpos($script, 'pg-pic-busy') !== false && strpos($script, 'pg-pic-fail') !== false, 'a file is a tile while it goes up, and when refused');
 }
+
+// A tile's facts come with the tile: a stored file's are its files row's,
+// a picture kept as its address has none, a name whose row was deleted is
+// "gone".
+function test_picture_facts_of_a_present_file()
+{
+	$facts = pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg', 'folder' => '4', 'size' => '2936012', 'image_width' => '4000', 'image_height' => '3000', 'optimized' => '0'));
+
+	pg_assert_same(array('state' => 'file', 'id' => 12, 'folder' => 4, 'width' => 4000, 'height' => 3000, 'bytes' => 2936012, 'type' => 'jpg', 'optimized' => false), $facts);
+	pg_assert_same(true, pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg', 'optimized' => '1'))['optimized'], 'an optimised file says so');
+	pg_assert_same(0, pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg'))['width'], 'a size not measured yet is 0');
+}
+
+function test_picture_facts_of_a_missing_file()
+{
+	$facts = pg_pb_picture_facts('gone.jpg', null);
+
+	pg_assert_same('gone', $facts['state'], 'a name with no files row is gone');
+	pg_assert_same(0, $facts['id']);
+	pg_assert_same('jpg', $facts['type'], 'its kind is still read from the name');
+}
+
+function test_picture_facts_of_an_outside_address()
+{
+	$facts = pg_pb_picture_facts('https://images.example.com/photo.jpg?w=1200', null);
+
+	pg_assert_same('address', $facts['state'], 'a picture kept as its address');
+	pg_assert_same(0, $facts['id']);
+	pg_assert_same(0, $facts['bytes']);
+}
+
+function test_picture_tile_prints_its_facts_and_marks()
+{
+	$file = pg_pb_render_picture_tile('lamp.jpg', false, '/', pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg', 'folder' => '4', 'size' => '2048', 'image_width' => '800', 'image_height' => '600', 'optimized' => '1')));
+
+	pg_assert_true(strpos($file, 'data-pg-state="file"') !== false && strpos($file, 'data-pg-id="12"') !== false && strpos($file, 'data-pg-folder="4"') !== false, 'the id and folder are printed');
+	pg_assert_true(strpos($file, 'data-pg-w="800"') !== false && strpos($file, 'data-pg-h="600"') !== false && strpos($file, 'data-pg-bytes="2048"') !== false && strpos($file, 'data-pg-opt="1"') !== false, 'the size, weight and optimised are printed');
+	pg_assert_true(strpos($file, 'pg-pic-menu') !== false, 'the menu button is drawn');
+	pg_assert_true(strpos($file, 'pg-pic-mark-bad') === false && strpos($file, 'bi-link-45deg') === false, 'a present file has no mark');
+
+	$gone = pg_pb_render_picture_tile('gone.jpg', false, '/', pg_pb_picture_facts('gone.jpg', null));
+
+	pg_assert_true(strpos($gone, 'pg-pic-mark-bad') !== false, 'a deleted file is marked "File is gone"');
+	pg_assert_true(strpos($gone, '<img') === false && strpos($gone, 'pg-pic-gone') !== false, 'its icon stands in place of a broken picture');
+	pg_assert_true(strpos($gone, 'value="gone.jpg"') !== false, 'the name is still posted, so a Save changes nothing');
+
+	$address = pg_pb_render_picture_tile('https://images.example.com/photo.jpg', false, '/', pg_pb_picture_facts('https://images.example.com/photo.jpg', null));
+
+	pg_assert_true(strpos($address, 'data-pg-state="address"') !== false && strpos($address, 'bi-link-45deg') !== false, 'a picture at an address is marked "Address"');
+}
+
+// The menu's entries by state (pg_pics_menu.js), run in node.
+function picture_menu_js_run($body)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$script = "var window = {};\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_pics_menu.js') . "\n"
+		. "var P = window.pgPicsMenu.pure;\n"
+		. 'process.stdout.write(JSON.stringify((function () {' . $body . '})()));';
+
+	$file = tempnam(sys_get_temp_dir(), 'pgpics') . '.js';
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+function test_picture_menu_entries_by_state()
+{
+	$out = picture_menu_js_run('return [
+		P.entries({ state: "file", folder: 4 }, { index: 1, total: 3 }, false),
+		P.entries({ state: "file", folder: 4 }, { index: 0, total: 3 }, false),
+		P.entries({ state: "address" }, { index: 1, total: 3 }, false),
+		P.entries({ state: "gone" }, { index: 2, total: 3 }, false),
+		P.entries({ state: "file", folder: 4 }, { index: 1, total: 3 }, true),
+		P.entries({ state: "file", folder: 4 }, { index: 0, total: 1 }, true)
+	];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('cover', 'view', '-', 'replace', 'files', '-', 'remove'), $out[0], 'a file past the cover');
+	pg_assert_same(array('view', '-', 'replace', 'files', '-', 'remove'), $out[1], 'the cover has no Make cover');
+	pg_assert_same(array('cover', 'view', '-', 'replace', '-', 'remove'), $out[2], 'an address has no File Manager');
+	pg_assert_same(array('cover', '-', 'replace', '-', 'remove'), $out[3], 'a gone file is replaced or removed');
+	pg_assert_same(array('cover', 'earlier', 'later', 'view', '-', 'replace', 'files', '-', 'remove'), $out[4], 'the phone sheet adds the two moves');
+	pg_assert_same(array('view', '-', 'replace', 'files', '-', 'remove'), $out[5], 'no move where there is nowhere to go');
+}
+
+function test_picture_menu_facts_line()
+{
+	$out = picture_menu_js_run('var L = function (k) { return { px: "{w} × {h} px", gone: "File is gone", address: "Address" }[k] || k; };
+		var size = function (b) { return (b / 1048576).toFixed(1) + " MB"; };
+		return [
+			P.factsLine({ state: "file", width: 4000, height: 3000, bytes: 2936012, type: "jpg" }, L, size),
+			P.factsLine({ state: "file", width: 0, height: 0, bytes: 2936012, type: "png" }, L, size),
+			P.factsLine({ state: "file", width: 10, height: 10, bytes: 0, type: "webp" }, L, size),
+			P.factsLine({ state: "gone", type: "jpg" }, L, size),
+			P.factsLine({ state: "address", host: "images.example.com" }, L, size)
+		];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('4000 × 3000 px · 2.8 MB · JPEG', $out[0]);
+	pg_assert_same('2.8 MB · PNG', $out[1], 'a size not measured is left out');
+	pg_assert_same('10 × 10 px · WEBP', $out[2]);
+	pg_assert_same('File is gone', $out[3]);
+	pg_assert_same('Address · images.example.com', $out[4]);
+}

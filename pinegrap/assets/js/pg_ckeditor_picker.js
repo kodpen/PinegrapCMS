@@ -103,7 +103,21 @@
         list.forEach(function (item) {
             var name = item ? (item.text || item.value) : '';
             if (name !== undefined && name !== null && String(name) !== '') {
-                out.push({ name: String(name), id: parseInt(item.id, 10) || 0 });
+                var pick = { name: String(name), id: parseInt(item.id, 10) || 0 };
+                // The file's facts the dialog listed it with, for a screen
+                // that shows them (the product screens' picture menu).
+                ['folder', 'size', 'width', 'height'].forEach(function (key) {
+                    if (item[key] !== undefined) {
+                        pick[key] = parseInt(item[key], 10) || 0;
+                    }
+                });
+                if (item.type !== undefined) {
+                    pick.type = String(item.type);
+                }
+                if (item.optimized !== undefined) {
+                    pick.optimized = !!item.optimized;
+                }
+                out.push(pick);
             }
         });
         return out.length ? out : null;

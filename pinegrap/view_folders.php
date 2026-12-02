@@ -145,6 +145,9 @@ $explorer_messages = array_values(array_intersect_key($explorer_messages, array_
 // Deep link support: view_folders.php?folder=123 opens that folder;
 // ?view=files opens the flat all-files view.
 $initial_folder_id = isset($_GET['folder']) ? (int) $_GET['folder'] : 0;
+// ?file=N chooses that file once its folder is listed (Show in File
+// Manager on a product's picture).
+$initial_file_id = isset($_GET['file']) ? (int) $_GET['file'] : 0;
 $initial_group_id = isset($_GET['group']) ? (int) $_GET['group'] : 0;
 $initial_mode = 'browse';
 
@@ -2403,6 +2406,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         sort: { key: 'name', dir: 'asc' },
         filter: '',
         pendingRename: null,
+        pendingSelect: <?php echo ($initial_file_id > 0) ? "{ kind: 'file', id: " . $initial_file_id . ' }' : 'null'; ?>,
         diskUsage: '',
         progress: null,
         recycle: { available: false, folder_id: 0, retention_days: 0, inside: false, count: 0 },
@@ -2892,6 +2896,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 if (item) {
                     setSelection([item], item);
                     beginRename(item);
+                }
+            }
+
+            if (state.pendingSelect) {
+                var wanted = findItem(state.pendingSelect.kind, state.pendingSelect.id);
+                state.pendingSelect = null;
+                if (wanted) {
+                    setSelection([wanted], wanted);
+                    state.cursor = state.ordered.indexOf(wanted);
+                    revealCursor();
                 }
             }
 

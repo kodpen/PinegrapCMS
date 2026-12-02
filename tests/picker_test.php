@@ -281,11 +281,11 @@ function test_picker_items_and_states()
 	$kinds = pg_picker_kinds();
 
 	pg_assert_same(
-		array('id' => 7, 'value' => 7, 'text' => 'a.pdf', 'type' => 'pdf', 'folder' => 3, 'size' => 0, 'width' => 0, 'height' => 0, 'modified' => 0),
+		array('id' => 7, 'value' => 7, 'text' => 'a.pdf', 'type' => 'pdf', 'folder' => 3, 'size' => 0, 'width' => 0, 'height' => 0, 'optimized' => false, 'modified' => 0),
 		pg_picker_item($kinds['file'], array('id' => '7', 'name' => 'a.pdf', 'type' => 'pdf', 'folder' => '3')));
 	pg_assert_same(
-		array('size' => 2048, 'width' => 1200, 'height' => 900, 'modified' => 1762700000),
-		array_intersect_key(pg_picker_item($kinds['image'], array('id' => '8', 'name' => 'mug.jpg', 'type' => 'jpg', 'folder' => '3', 'size' => '2048', 'image_width' => '1200', 'image_height' => '900', 'timestamp' => '1762700000')), array_flip(array('size', 'width', 'height', 'modified'))),
+		array('size' => 2048, 'width' => 1200, 'height' => 900, 'optimized' => true, 'modified' => 1762700000),
+		array_intersect_key(pg_picker_item($kinds['image'], array('id' => '8', 'name' => 'mug.jpg', 'type' => 'jpg', 'folder' => '3', 'size' => '2048', 'image_width' => '1200', 'image_height' => '900', 'optimized' => '1', 'timestamp' => '1762700000')), array_flip(array('size', 'width', 'height', 'optimized', 'modified'))),
 		'a file item carries what the dialog shows beside the name');
 	pg_assert_same('logo.png', pg_picker_item($kinds['image'], array('id' => '7', 'name' => 'logo.png', 'type' => 'png', 'folder' => '3'))['value'], 'a name kind stores the name');
 	pg_assert_same(

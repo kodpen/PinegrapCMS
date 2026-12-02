@@ -523,7 +523,7 @@ function pg_look_examples_picture_tiles_pattern()
         return '<div class="pg-pic"><img class="pg-pic-img" src="' . h($base . $file) . '" alt="" draggable="false">'
             . ($tools
                 ? '<span class="pg-pic-tools pg-pic-tools-start"><button type="button" class="pg-pic-tool pg-pic-grip" aria-label="' . h(lang('Move photo')) . '"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></span>'
-                . '<span class="pg-pic-tools pg-pic-tools-end"><button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' . h(lang('Remove')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
+                . '<span class="pg-pic-tools pg-pic-tools-end"><button type="button" class="pg-pic-tool pg-pic-menu" aria-label="' . h(lang('Picture menu')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button><button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' . h(lang('Remove')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
                 : '')
             . '<span class="pg-pic-marks">' . $marks . '</span></div>';
     };
@@ -566,6 +566,23 @@ function pg_look_examples_picture_tiles_pattern()
         . '<p class="pg-pics-foot"><i class="bi bi-x-lg" aria-hidden="true"></i><span><b>' . h(str_replace('{file}', 'plug.jpg', lang('{file} removed from this product.'))) . '</b> ' . h(lang('The file stays in the File Manager.')) . '</span>'
         . '<button type="button" class="pg-button pg-button-ghost pg-button-sm pg-pics-foot-action">' . h(lang('Undo')) . '</button></p>'
         . '</div>'
+        // A picture's menu open on its tile, a picture kept as its address
+        // and one whose file was deleted.
+        . '<div class="pg-card pg-pics pg-look-pad mt-3"><div class="pg-pics-grid">'
+        . str_replace('class="pg-pic"', 'class="pg-pic is-menu"', $tile('icon-512.png', '', true))
+        . $tile('person1.png', '<span class="pg-pic-mark pg-pic-mark-address"><i class="bi bi-link-45deg" aria-hidden="true"></i>' . h(lang('Address')) . '</span>')
+        . '<div class="pg-pic is-gone"><span class="pg-pic-gone" aria-hidden="true"><i class="bi bi-image-alt"></i></span><span class="pg-pic-marks"><span class="pg-pic-mark pg-pic-mark-bad"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>' . h(lang('File is gone')) . '</span></span></div>'
+        . '</div>'
+        . '<div class="menu show pg-pics-menu pg-pics-menu-example mt-3" role="menu" aria-label="' . h(lang('Picture menu')) . '">'
+        . '<div class="pg-pics-menu-head"><b>desk-lamp-side.jpg</b><small>' . h(str_replace(array('{w}', '{h}'), array('4000', '3000'), lang('{w} × {h} px'))) . ' · 2.8 MB · JPEG</small></div>'
+        . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-star" aria-hidden="true"></i><span>' . h(lang('Make cover')) . '</span></button>'
+        . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-eye" aria-hidden="true"></i><span>' . h(lang('View')) . '</span></button>'
+        . '<div class="menu-divider" role="separator"></div>'
+        . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-arrow-left-right" aria-hidden="true"></i><span>' . h(lang('Replace…')) . '</span></button>'
+        . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-folder2-open" aria-hidden="true"></i><span>' . h(lang('Show in File Manager')) . '</span></button>'
+        . '<div class="menu-divider" role="separator"></div>'
+        . '<button type="button" class="menu-item fg-emphasis-danger" role="menuitem"><i class="bi bi-x-lg" aria-hidden="true"></i><span>' . h(lang('Remove from product')) . '</span></button>'
+        . '</div></div>'
         . '<div class="pg-card pg-pics is-empty pg-look-pad mt-3">' . $head(0, '')
         . '<div class="pg-pics-empty"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-images"></i></span>'
         . '<div class="pg-pics-empty-title">' . h(lang('No pictures yet')) . '</div>'
@@ -576,9 +593,10 @@ function pg_look_examples_picture_tiles_pattern()
     return array(
         'id'      => 'pattern-picture-tiles',
         'title'   => lang('Picture tiles'),
-        'classes' => array('.pg-pics', '.is-empty', '.pg-pics-head', '.pg-pics-count', '.pg-pics-head-add', '.pg-pics-grid', '.pg-pic', '.pg-pic-img', '.pg-pic-tools', '.pg-pic-tools-start', '.pg-pic-tools-end', '.pg-pic-tool', '.pg-pic-grip', '.pg-pic-remove', '.pg-pic-marks', '.pg-pic-mark', '.pg-pic-mark-warn', '.pg-pic-add', '.pg-pic-add-icon', '.pg-pics-foot', '.pg-pics-empty', '.pg-pic-busy', '.pg-pic-prog', '.pg-pic-fail', '.pg-pic-fail-close', '.pg-pics-foot-action'),
+        'classes' => array('.pg-pics', '.is-empty', '.pg-pics-head', '.pg-pics-count', '.pg-pics-head-add', '.pg-pics-grid', '.pg-pic', '.pg-pic-img', '.pg-pic-tools', '.pg-pic-tools-start', '.pg-pic-tools-end', '.pg-pic-tool', '.pg-pic-grip', '.pg-pic-remove', '.pg-pic-marks', '.pg-pic-mark', '.pg-pic-mark-warn', '.pg-pic-add', '.pg-pic-add-icon', '.pg-pics-foot', '.pg-pics-empty', '.pg-pic-busy', '.pg-pic-prog', '.pg-pic-fail', '.pg-pic-fail-close', '.pg-pics-foot-action', '.pg-pic-menu', '.is-menu', '.pg-pic-mark-bad', '.is-gone', '.pg-pic-gone', '.pg-pics-menu', '.pg-pics-menu-head'),
         'html'    => $html
-            . '<p class="pg-text-meta">' . h(lang('From the product screen\'s Pictures card: six tiles across, four from 992 px down, three on a phone; the first is the cover, two by two. The tools show on the tile pointed at or in focus, always on a touch screen; files dropped on the card upload.')) . '</p>',
+            . '<p class="pg-text-meta">' . h(lang('From the product screen\'s Pictures card: six tiles across, four from 992 px down, three on a phone; the first is the cover, two by two. The tools show on the tile pointed at or in focus, always on a touch screen; files dropped on the card upload.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('A picture\'s menu opens from its three dots or a right click; its head says the file\'s size, weight and kind. On a phone it is a sheet from the foot of the screen with Move earlier and Move later.')) . '</p>',
     );
 }
 

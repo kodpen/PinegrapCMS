@@ -714,6 +714,7 @@ function pg_picker_item($kind, $row)
         'size' => (int) ($row['size'] ?? 0),
         'width' => (int) ($row['image_width'] ?? 0),
         'height' => (int) ($row['image_height'] ?? 0),
+        'optimized' => !empty($row['optimized']),
         'modified' => (int) ($row['timestamp'] ?? 0),
     );
 }
@@ -1218,7 +1219,7 @@ function pg_picker_select($kind, $where)
             WHERE " . $where;
     }
 
-    return "SELECT id, name, type, folder, size, image_width, image_height, timestamp FROM files WHERE " . $where;
+    return "SELECT id, name, type, folder, size, image_width, image_height, optimized, timestamp FROM files WHERE " . $where;
 }
 
 /**
@@ -1459,7 +1460,7 @@ function pg_picker_resolve_answer($request, $user)
             : "'" . implode("', '", array_map('e', $request['values'])) . "'";
 
         $rows = db_items(
-            "SELECT files.id, files.name, files.type, files.folder, files.size, files.image_width, files.image_height, files.timestamp, recycle_bin.original_parent_id
+            "SELECT files.id, files.name, files.type, files.folder, files.size, files.image_width, files.image_height, files.optimized, files.timestamp, recycle_bin.original_parent_id
             FROM files
             LEFT JOIN recycle_bin ON (recycle_bin.item_type = 'file') AND (recycle_bin.item_id = files.id)
             WHERE (files." . $column . " IN (" . $list . ")) AND (files.attachment = 0) AND (files.name != '')");
@@ -1683,7 +1684,7 @@ function pg_picker_upload_answer($request, $user, $file)
         return array(400, array('error' => $stored['message']));
     }
 
-    $row = db_item("SELECT id, name, type, folder, size, image_width, image_height, timestamp FROM files WHERE id = '" . (int) $stored['file']['id'] . "'");
+    $row = db_item("SELECT id, name, type, folder, size, image_width, image_height, optimized, timestamp FROM files WHERE id = '" . (int) $stored['file']['id'] . "'");
 
     return array(200, array('item' => pg_picker_file_details($kind, array(pg_picker_item($kind, is_array($row) ? $row : array())), true, pg_picker_granted_folders($user, $kind))[0]));
 }

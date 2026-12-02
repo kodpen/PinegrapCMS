@@ -1667,7 +1667,8 @@ function pg_upload_limit_hint($app_max = 0)
  *                            image_settings (pg_image_settings()), file_max
  *                            (0: no limit)
  * @return array ok, message (when refused), file (when stored: id, name,
- *               type, size, original_size, width, height, resized, too_small)
+ *               type, size, original_size, width, height, resized,
+ *               too_small, folder, optimized)
  */
 function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 {
@@ -1842,7 +1843,10 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         'width'         => $image_report ? (int) $image_report['width'] : 0,
         'height'        => $image_report ? (int) $image_report['height'] : 0,
         'resized'       => (bool) ($image_report && $image_report['resized']),
-        'too_small'     => (bool) ($image_report && $image_report['too_small'])));
+        'too_small'     => (bool) ($image_report && $image_report['too_small']),
+        // The rest of a picture tile's facts (the product screens' menu).
+        'folder'        => (int) ($options['folder'] ?? 0),
+        'optimized'     => (bool) ($image_report && ($image_report['status'] === 'success'))));
 }
 
 /**

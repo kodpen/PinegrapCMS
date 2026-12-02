@@ -19,7 +19,8 @@ module: contacts
 
 ## And product thumbs?
 - The two screens print the `<img>` only when `is_file(FILE_DIRECTORY_PATH . '/' . basename($image_name))`, else their icon (`bi-exclamation-diamond` / `bi-box-seam`).
-- Not changed: the order view and print order product columns (an empty `alt=""` image draws nothing there), `output.php`, `widget_3.php`, `welcome.php`, `product_builder.php`.
+- The Pictures card of the product screens marks such a tile "File is gone" with an icon in its place (`picture-tiles-menu.md`).
+- Not changed: the order view and print order product columns (an empty `alt=""` image draws nothing there), `output.php`, `widget_3.php`, `welcome.php`.
 
 ## How is it pinned?
 - `tests/contact_picture_fallback_test.php`: the helper, and source checks on each branch. Not rendered in a browser.

@@ -232,7 +232,8 @@ function test_editor_bridge_picture_items()
 		B.pictureItems({value: "a.png", text: "a.png", id: 7}),
 		B.pictureItems([{value: "b c.jpg", text: "b c.jpg", id: "12"}, {value: "", text: ""}, {value: "d.webp", id: 3}]),
 		B.pictureItems(null),
-		B.pictureItems([])
+		B.pictureItems([]),
+		B.pictureItems({value: "e.jpg", text: "e.jpg", id: 9, folder: 4, size: 2048, width: "800", height: 600, type: "jpg", optimized: true})
 	];');
 
 	if ($out === null) {
@@ -243,6 +244,7 @@ function test_editor_bridge_picture_items()
 	pg_assert_same(array(array('name' => 'b c.jpg', 'id' => 12), array('name' => 'd.webp', 'id' => 3)), $out[1]);
 	pg_assert_same(null, $out[2]);
 	pg_assert_same(null, $out[3]);
+	pg_assert_same(array(array('name' => 'e.jpg', 'id' => 9, 'folder' => 4, 'size' => 2048, 'width' => 800, 'height' => 600, 'type' => 'jpg', 'optimized' => true)), $out[4], 'the file\'s facts go along for a screen that shows them');
 }
 
 // The image window is gone: the product builder's pictures and a contact's
