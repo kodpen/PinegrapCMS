@@ -64,3 +64,30 @@ function test_dashboard_greeting_baskets_link_holds_the_week()
 	pg_assert_same(false, strpos($source, "'view_orders.php?reset=true&status=incomplete'"), 'no link without the week');
 	pg_assert_same(1, preg_match("/greeting_carts_link = \\\$greeting_link\\(pg_dashboard_list_url\\('view_orders\\.php', array\\(\\s*'reset'\\s*=> 'true',\\s*'status' => 'incomplete',\\s*'type'\\s*=> 'any'\\), \\\$greeting_week_start, \\\$greeting_now\\)/", $source), 'the link carries the week counted');
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+
+// A left cart has no billing name until the checkout's billing step, but
+// it often holds a contact (a signed-in shopper, the address the reminder
+// goes to): the Orders list names that contact instead of an empty cell.
+function test_order_list_customer_falls_back_to_the_contact()
+{
+	pg_assert_same('Ece Demir', pg_order_list_customer_text('', '', '', 'Ece', 'Demir'), 'a cart with no billing name: the contact');
+	pg_assert_same('Elif Kara', pg_order_list_customer_text('Elif', 'Kara', '', 'Ece', 'Demir'), 'a billing name wins');
+	pg_assert_same('Kodpen Ltd.', pg_order_list_customer_text('', '', 'Kodpen Ltd.', 'Ece', 'Demir'), 'a billing company wins');
+	pg_assert_same('', pg_order_list_customer_text('', '', '', null, null), 'nothing known: empty');
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+	pg_assert_contains("contacts.first_name AS contact_first_name", $list, 'the list reads the contact\'s name');
+	pg_assert_contains("pg_order_list_customer_text(\$billing_first_name, \$billing_last_name, \$row['billing_company'], \$row['contact_first_name'], \$row['contact_last_name'])", $list, 'the Customer cell falls back to it');
+}
+
+// The order screen of a cart lists and counts only the lines in the cart: a
+// line saved for later was listed as bought and counted in "2 items, 3 units".
+function test_order_screen_lists_a_carts_active_lines()
+{
+	$source = preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php'));
+	pg_assert_contains('WHERE order_items.order_id = ?" . pg_order_item_active_sql() . " ORDER BY ship_to_id', $source, 'a recipient holding only saved lines is not listed');
+	pg_assert_contains('WHERE order_id = ? AND ship_to_id = ?" . pg_order_item_active_sql();', $source, 'a recipient\'s lines leave a saved line out');
+	pg_assert_contains('WHERE order_id = ?" . pg_order_item_active_sql(); $result = db_q($query, array((string) $_GET[\'id\']))', $source, 'the lines of an order without recipients leave a saved line out');
+}

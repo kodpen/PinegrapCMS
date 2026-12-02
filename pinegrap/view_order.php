@@ -718,7 +718,7 @@ if (!$_POST) {
              FROM order_items
              LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
              LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
-             WHERE order_items.order_id = ?
+             WHERE order_items.order_id = ?" . pg_order_item_active_sql() . "
              ORDER BY ship_to_id";
     $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
 
@@ -1373,7 +1373,7 @@ if (!$_POST) {
                         products.custom_field_4
                      FROM order_items
                      LEFT JOIN products ON order_items.product_id = products.id
-                     WHERE order_id = ? AND ship_to_id = ?";
+                     WHERE order_id = ? AND ship_to_id = ?" . pg_order_item_active_sql();
             $result = db_q($query, array((string) $_GET['id'], (string) $ship_tos[$key]['ship_to_id'])) or output_error('Query failed.');
             
             $order_items = array();
@@ -1700,7 +1700,7 @@ if (!$_POST) {
                     products.custom_field_4
                  FROM order_items
                  LEFT JOIN products ON order_items.product_id = products.id
-                 WHERE order_id = ?";
+                 WHERE order_id = ?" . pg_order_item_active_sql();
         $result = db_q($query, array((string) $_GET['id'])) or output_error('Query failed.');
         
         $order_items = array();
