@@ -136,7 +136,9 @@ function test_db_q_get_page_value_queries_use_db_q()
 			'get_page.php line ' . $call['line'] . ' writes a value into a raw query');
 	}
 
-	pg_assert_true($db_q >= 29, 'get_page.php runs ' . $db_q . ' queries through db_q()');
+	// The form feed's media field and file queries moved into
+	// pg_sw_feed_media_field_ids() / pg_sw_feed_record_pictures().
+	pg_assert_true($db_q >= 27, 'get_page.php runs ' . $db_q . ' queries through db_q()');
 }
 
 function test_db_q_get_page_calendar_list_binds_as_before()
