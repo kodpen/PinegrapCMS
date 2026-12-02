@@ -356,3 +356,15 @@ function test_cart_quote_plan_brings_a_gift_card_within_its_unit_limit()
 	), $plan['add'], 'a gift card cut to the cards one line issues');
 	pg_assert_true(pg_gift_card_line_quantity_allowed($plan['add'][0]['quantity']), 'the cart takes the line');
 }
+
+// The list's Items column counts the quote's products, as the new cart quote
+// screen's Summary, the Workspace tag and the customer card do: one product
+// of 100 units read "100 product(s)".
+function test_cart_quote_list_counts_products_not_units()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
+
+	pg_assert_contains("\$products = count(\$row['lines']);", $source, 'the products are the lines');
+	pg_assert_contains("'{var:1} product(s)', 'vars' => array(\$products)", $source, 'the cell names them');
+	pg_assert_false(strpos($source, "\$quantity += \$line['quantity'];") !== false, 'units are not added up as products');
+}
