@@ -308,19 +308,22 @@ function api_app_mail_send_script($person) {
 	}
 
 	// The row\'s line and buttons from its hidden fields; the switch is
-	// disabled while the form gives no Write to "Send e-mail".
+	// disabled while the form gives no Write to "Send e-mail". Without it the
+	// save writes the columns off, so the row reads Off; the fields keep the
+	// choice for Write chosen again.
 	function paint(section) {
 		var on = field(section, "on").value === "1";
 		var form = section.closest("form");
 		var scope = form ? form.querySelector("[name=\'scope[workspace_mail]\']:checked") : null;
 		var may = !!scope && scope.value === "write";
+		var shown = on && may;
 		var toggle = section.querySelector("[data-mail-switch]");
-		toggle.checked = on;
+		toggle.checked = shown;
 		toggle.disabled = !may || section.dataset.locked === "1";
 		section.querySelector("[data-mail-reason]").hidden = may;
-		section.querySelector("[data-mail-change]").hidden = !on || toggle.disabled;
+		section.querySelector("[data-mail-change]").hidden = !shown || toggle.disabled;
 		var line = section.querySelector("[data-mail-line]");
-		line.textContent = on
+		line.textContent = shown
 			? fill(TEXT.on, [boxIds(field(section, "boxes").value).map(function (id) { return BOXES[id]; }).join(", "),
 				section.dataset.sent || "0", field(section, "daily").value])
 			: TEXT.off;
