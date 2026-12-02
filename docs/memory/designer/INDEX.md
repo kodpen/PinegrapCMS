@@ -575,6 +575,7 @@
 - designer-panels-numbers.md: Plan designer-panels' feature numbers D1 to D62 and K1 to K12: which PR built each, the memory file and the test that hold it; checked against the code at the close-out (#10760)
 - designer-panels-on-demand.md: The designer draws only the panels that can be seen, debounces them while a field is typed into, and redraws one node's Layers rows (D3, PR #8075)
 - designer-panels-overview.md: Start file of the Page Design Studio's redrawn chrome (plan designer-panels, ended #10760): Options panel, Overview tree, page strip, canvas bar; what binds them, which file holds what [decision: decisions-made-product-69.md, decisions-made-product-71.md]
+- designer-part-typed-keys.md: Keys typed while a designer part that opens a window with a text field still loads: _sdPartCallTyped() keeps them for the field, no canvas shortcut runs (#12809, Find and Replace)
 - designer-parts-on-demand.md: The designer's parts not needed to open a page: one file each in includes/designer_parts/, their conditions, the loader _sdPartLoad(), definePart and the sorted kit for parts cut from the core [decision: here]
 - designer-paste-clipboard.md: Designer Ctrl+V: node clipboard vs outside markup, /*pinegrap-nodes*/ prefix, conditional preventDefault, text sinks, where pastes land (into, or beside a node that looks like the paste).
 - designer-performance.md: How the visual designer's speed is measured (the ?sd_perf=1 probe, the paint table, the big fixture page and its Node timing) and the numbers measured so far
