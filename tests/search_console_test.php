@@ -247,3 +247,25 @@ function test_gsc_comparable_needs_the_whole_period_before()
 	pg_assert_true(!pg_gsc_comparable('', '2026-07-14'), 'nothing read');
 	pg_assert_true(!pg_gsc_comparable('2026-04-01', ''), 'no period');
 }
+
+// Google publishes a day two or three days late, sometimes later. The day the
+// download has reached is the last one Google gave figures for, not the last
+// one asked for: otherwise a day published after the three-day re-read is
+// never downloaded and counts as zero in every report.
+function test_gsc_synced_day_is_the_last_day_with_figures()
+{
+	$rows = pg_gsc_rows_from_api('site', array(
+		array('keys' => array('2026-10-08'), 'clicks' => 4, 'impressions' => 50),
+		array('keys' => array('2026-10-09'), 'clicks' => 2, 'impressions' => 40),
+	));
+
+	pg_assert_same('2026-10-09', pg_gsc_synced_day($rows, '2026-10-05'), 'the last day Google gave');
+	pg_assert_same('2026-10-09', pg_gsc_synced_day(array_reverse($rows), ''), 'in any order');
+	pg_assert_same('2026-10-05', pg_gsc_synced_day(array(), '2026-10-05'), 'no figures yet: where it was');
+	pg_assert_same('', pg_gsc_synced_day(array(), ''), 'never any figures');
+	pg_assert_same('2026-10-09', pg_gsc_synced_day($rows, '2026-10-12'), 'an older run that wrote the day asked for');
+	pg_assert_same(
+		array('from' => '2026-10-06', 'to' => '2026-10-12'),
+		pg_gsc_sync_range('2026-10-13', pg_gsc_synced_day($rows, '2026-10-05')),
+		'the next run reads the days Google had not published yet');
+}

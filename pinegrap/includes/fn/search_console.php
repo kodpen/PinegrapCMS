@@ -313,6 +313,32 @@ function pg_gsc_resume_day($synced_to, $has_rows)
 }
 
 /**
+ * The day a download has reached: the last day Google gave the site's totals
+ * for, or where it was when Google gave none.
+ *
+ * Google publishes a day two or three days late, sometimes later. A download
+ * that marked the last day it asked for as read would re-read only three days
+ * before it next time, so a day published later than that was never read and
+ * counted as zero in every report.
+ *
+ * @param array  $site_rows pg_gsc_rows_from_api('site', ...)
+ * @param string $previous  the last day read so far, '' for none
+ * @return string Y-m-d or ''
+ */
+function pg_gsc_synced_day($site_rows, $previous)
+{
+    $latest = '';
+
+    foreach ((array) $site_rows as $row) {
+        if (isset($row['day']) && ((string) $row['day'] > $latest)) {
+            $latest = (string) $row['day'];
+        }
+    }
+
+    return ($latest !== '') ? $latest : (string) $previous;
+}
+
+/**
  * The reporting period ending on the last day with figures, and the one of
  * the same length before it.
  *
@@ -748,9 +774,7 @@ function pg_gsc_link($account, $budget = 40)
 
     $sync = pg_gsc_sync($budget);
 
-    $notices[] = $sync['ok']
-        ? lang(array('string' => 'The search figures up to {var:1} were downloaded.', 'vars' => prepare_form_data_for_output($sync['to'], 'date', false)))
-        : lang(array('string' => 'The search figures could not be downloaded yet: {var:1}', 'vars' => $sync['error']));
+    $notices[] = pg_gsc_sync_notice($sync);
 
     pg_gsc_job_switch_on();
 
@@ -759,6 +783,26 @@ function pg_gsc_link($account, $budget = 40)
     }
 
     return array('ok' => true, 'error' => '', 'notices' => $notices);
+}
+
+/**
+ * What a download did, in a line: the last day with figures, that Google has
+ * none yet, or why it stopped.
+ *
+ * @param array $sync pg_gsc_sync()
+ * @return string
+ */
+function pg_gsc_sync_notice($sync)
+{
+    if (!$sync['ok']) {
+        return lang(array('string' => 'The search figures could not be downloaded yet: {var:1}', 'vars' => $sync['error']));
+    }
+
+    if ($sync['latest'] === '') {
+        return lang('Google has no search figures for the site yet.');
+    }
+
+    return lang(array('string' => 'The search figures up to {var:1} were downloaded.', 'vars' => prepare_form_data_for_output($sync['latest'], 'date', false)));
 }
 
 /**
@@ -844,13 +888,14 @@ function pg_gsc_job_switch_on()
  *
  * @param int $budget seconds; a level that would start after it is left for
  *                    the next run, which reads the same days again
- * @return array ok, skipped, error, from, to, rows
+ * @return array ok, skipped, error, from, to (the days asked for), latest (the
+ *               last day with figures, '' for none), rows
  */
 function pg_gsc_sync($budget = 120)
 {
     $started = time();
 
-    $answer = array('ok' => false, 'skipped' => false, 'error' => '', 'from' => '', 'to' => '', 'rows' => 0);
+    $answer = array('ok' => false, 'skipped' => false, 'error' => '', 'from' => '', 'to' => '', 'latest' => '', 'rows' => 0);
 
     if (!pg_gsc_schema_ready()) {
         $answer['skipped'] = true;
@@ -874,6 +919,8 @@ function pg_gsc_sync($budget = 120)
 
     $answer['from'] = $range['from'];
     $answer['to'] = $range['to'];
+
+    $synced_to = $settings['synced_to'];
 
     $levels = array(
         'site'  => array('date'),
@@ -899,7 +946,13 @@ function pg_gsc_sync($budget = 120)
             return $answer;
         }
 
-        $answer['rows'] += pg_gsc_store($kind, $range, pg_gsc_rows_from_api($kind, $fetched['rows']));
+        $rows = pg_gsc_rows_from_api($kind, $fetched['rows']);
+
+        if ($kind === 'site') {
+            $synced_to = pg_gsc_synced_day($rows, $synced_to);
+        }
+
+        $answer['rows'] += pg_gsc_store($kind, $range, $rows);
     }
 
     // Search Console keeps sixteen months; so does this table.
@@ -907,11 +960,12 @@ function pg_gsc_sync($budget = 120)
 
     pg_gsc_settings_save(array(
         'synced_at'  => time(),
-        'synced_to'  => $range['to'],
+        'synced_to'  => $synced_to,
         'sync_error' => '',
     ));
 
     $answer['ok'] = true;
+    $answer['latest'] = $synced_to;
 
     return $answer;
 }
