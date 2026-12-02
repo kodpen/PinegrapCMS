@@ -22,17 +22,21 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/render.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calc.php');
 
-// Runs $test with the site writing decimals with a comma (Turkish) or a dot,
-// then puts the site's own way back.
-function ws_calc_numbers_test_in($comma, $test)
+// Runs $test with the site writing decimals with a comma or a dot, in Turkish
+// or not (Turkish by default when the decimal is a comma), then puts the
+// site's own way back.
+function ws_calc_numbers_test_in($comma, $test, $turkish = null)
 {
 	$own = ws_calc_decimal_comma();
+	$own_turkish = ws_calc_turkish();
 	ws_calc_decimal_comma($comma);
+	ws_calc_turkish(($turkish === null) ? $comma : $turkish);
 
 	try {
 		$test();
 	} finally {
 		ws_calc_decimal_comma($own);
+		ws_calc_turkish($own_turkish);
 	}
 }
 
@@ -213,5 +217,35 @@ function test_workspace_calc_numbers_negative_dollars_in_a_sum()
 	ws_calc_numbers_test_in(false, function () {
 		$grid = ws_calc_grid(array(array('Amount'), array('$100.00'), array('-$40.00'), array('=SUM(A2:A3)')));
 		pg_assert_same('60', $grid[3][0]['display']);
+	});
+}
+
+// The decimal comma follows the panel's number separators, so a German panel
+// (1.234,5) reads 1,5 as one and a half; the Turkish function names and the
+// leading % stay Turkish.
+function test_workspace_calc_numbers_decimal_comma_from_separators()
+{
+	pg_assert_same(true, ws_calc_separators_comma(array('decimal' => ',', 'thousands' => '.')), 'German');
+	pg_assert_same(true, ws_calc_separators_comma(array('decimal' => ',', 'thousands' => "\u{00A0}")), 'French');
+	pg_assert_same(false, ws_calc_separators_comma(array('decimal' => '.', 'thousands' => ',')), 'English');
+	pg_assert_same(false, ws_calc_separators_comma(array()), 'nothing known');
+}
+
+function test_workspace_calc_numbers_german_site()
+{
+	ws_calc_numbers_test_in(true, function () {
+		pg_assert_same(1.5, ws_calc_number('1,5'), 'a lone figure');
+		pg_assert_same(3.0, ws_calc_numbers_test_formula('1,5*2'), 'in a formula');
+		pg_assert_same(3.5, ws_calc_numbers_test_formula('SUM(1,5; 2)'), 'an argument');
+		pg_assert_same(2469.0, ws_calc_numbers_test_formula('1.234,5*2'), 'grouped thousands');
+		pg_assert_same('SUM', ws_calc_local_name('SUM'), 'the function names stay English');
+		pg_assert_same('20%', ws_calc_format_percent(0.2), 'a share is written 20%');
+		pg_assert_same('12,5%', ws_calc_format_percent(0.125), 'with its decimal comma');
+		pg_assert_same('1.234,50', ws_calc_format(1234.5), 'a result');
+	}, false);
+
+	ws_calc_numbers_test_in(true, function () {
+		pg_assert_same('TOPLA', ws_calc_local_name('SUM'), 'Turkish names');
+		pg_assert_same('%20', ws_calc_format_percent(0.2), 'Turkish share');
 	});
 }

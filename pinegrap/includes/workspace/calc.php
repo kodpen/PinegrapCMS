@@ -107,7 +107,9 @@ function ws_calc_error_help($code)
 }
 
 /**
- * Does the site write 1.234,5 (Turkish) rather than 1,234.5?
+ * Does the site write 1.234,5 rather than 1,234.5? It follows the panel's
+ * number separators (pg_number_separators()), so every language whose
+ * decimal is a comma (Turkish, German, ...) reads 1,5 as one and a half.
  *
  * @param bool|null $set a value to use from now on (tests read both ways)
  * @return bool
@@ -119,10 +121,44 @@ function ws_calc_decimal_comma($set = null)
     if ($set !== null) {
         $comma = (bool) $set;
     } elseif ($comma === null) {
-        $comma = (lang(array('info' => '')) === 'tr');
+        $comma = function_exists('pg_number_separators')
+            ? ws_calc_separators_comma(pg_number_separators())
+            : (lang(array('info' => '')) === 'tr');
     }
 
     return $comma;
+}
+
+/**
+ * Is the decimal mark of these separators a comma?
+ *
+ * @param array $separators as pg_number_separators() returns them
+ * @return bool
+ */
+function ws_calc_separators_comma($separators)
+{
+    return (($separators['decimal'] ?? '.') === ',');
+}
+
+/**
+ * Is the site's language Turkish? Only Turkish writes a share %20 and puts
+ * TOPLA, EĞER and the other Turkish function names into a formula; the
+ * decimal comma is ws_calc_decimal_comma()'s.
+ *
+ * @param bool|null $set a value to use from now on (tests read both ways)
+ * @return bool
+ */
+function ws_calc_turkish($set = null)
+{
+    static $turkish = null;
+
+    if ($set !== null) {
+        $turkish = (bool) $set;
+    } elseif ($turkish === null) {
+        $turkish = (lang(array('info' => '')) === 'tr');
+    }
+
+    return $turkish;
 }
 
 /**
@@ -328,7 +364,7 @@ function ws_calc_format_percent($value)
 
     $text = rtrim(rtrim(number_format($value, 4, ws_calc_decimal_comma() ? ',' : '.', ws_calc_decimal_comma() ? '.' : ','), '0'), '.,');
 
-    if (!ws_calc_decimal_comma()) {
+    if (!ws_calc_turkish()) {
         return $text . '%';
     }
 
@@ -2246,7 +2282,7 @@ function ws_calc_local_name($name)
         'PMT' => 'DEVRESEL_ÖDEME', 'INSTALLMENT' => 'TAKSİT',
     );
 
-    return ws_calc_decimal_comma() ? ($turkish[$name] ?? $name) : $name;
+    return ws_calc_turkish() ? ($turkish[$name] ?? $name) : $name;
 }
 
 /**
