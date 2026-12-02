@@ -30666,6 +30666,11 @@ html.ws-flow-layer-on body {
   flex: none;
   gap: 2px;
 }
+/* What the dry check found a step lacks, under its line. */
+.wsf-quick-event-words .wsf-quick-lack {
+  color: var(--pg-tone-amber);
+  overflow-wrap: anywhere;
+}
 .wsf-quick-add {
   margin: 0 0 12px 47px;
 }

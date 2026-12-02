@@ -8,9 +8,9 @@ description: Flows quick setup server (flow_quick.php): catalogue of areas, star
 - It only creates: `ws_flow_quick_setup()` saves a new draft (`ws_flow_save()`), with publish also `ws_flow_publish()`; a refused publish keeps the draft (`publish_error`).
 
 ## What does the catalogue give?
-- `ws_flow_quick_catalogue($fill)` (pure; `ws_flow_quick_for($viewer)` fills it): `areas` (key, label, icon, part top/site/other for the rail's lines, starts), `starts` by key, `groups` (key, label, kinds), `recipes`, `limits` (60 boxes, 5 conditions, depth 3).
+- `ws_flow_quick_catalogue($fill)` (pure, filled by `ws_flow_quick_for()`): `areas` (key, label, icon, part top/site/other for the rail's lines, starts), `starts` by key, `groups` (key, label, kinds), `recipes`, `limits` (60 boxes, 5 conditions, depth 3).
 - A start key is `event:<event>` or a start box kind. A start: kind, event, label (the "when" sentence or box label), name, record, read (Read a record's record and id, or null), fields `trigger.<key>` / `record.<key>` for "Only when" (none for row and web).
-- Areas (`ws_flow_quick_areas()`): every catalogue event and start box in one site/other area, Often used repeats six (the test fails for a new event or start without one). Groups (`ws_flow_quick_groups()`): every step kind in one group or in `ws_flow_quick_kinds_left_out()` (End, End for each, value boxes); a new box kind (WA7's `whatsapp`) gets its line there.
+- Areas (`ws_flow_quick_areas()`): every catalogue event and start box in one site/other area, Often used repeats six (a test fails for a new one without). Groups (`ws_flow_quick_groups()`): every step kind in one group or in `ws_flow_quick_kinds_left_out()` (End, End for each, value boxes); a new box kind (WA7's `whatsapp`) gets its line there.
 - Recipes (`ws_flow_quick_recipes()`): key, title, icon, fits (start keys, or `record` for any start about a record), steps in the dialog's shape; one whose kinds the person cannot add is left out. `ws_flow_quick_recipes_for($catalogue, $key)` filters by start.
 - The dialog drops what the palette drops (`PGWsFlow.boxOffered()`).
 
@@ -30,5 +30,5 @@ description: Flows quick setup server (flow_quick.php): catalogue of areas, star
 - Whoever builds flows (`ws_flow_builder()`); a role-3 member only `ws_flow_member_kinds()` (starts manual, schedule, event, no_order); staff also join, row (a table to start on), mention, web; no_order by `ws_flow_no_order_refusal()`.
 
 ## Where is it wired?
-- Panel action `ws_flow_quick_setup` (`workspace/actions.php`, listed in `panel/actions.php`): answers the flow (`ws_flow_detail()`), `published`, `publish_error`.
+- Panel action `ws_flow_quick_setup` (`workspace/actions.php`, `panel/actions.php`): answers the flow, `published`, `publish_error`; `ws_flow_quick_check` saves nothing (`…-summary.md`).
 - `ws_flow_js_config()` mode flows serves the catalogue as `quick` to builders. The dialog and its ways in: `workspace-flows-quick-setup-rules.md`.

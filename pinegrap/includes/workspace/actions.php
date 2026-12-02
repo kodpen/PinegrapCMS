@@ -407,7 +407,7 @@ function ws_flow_actions_without_workspace()
         'ws_bootstrap', 'ws_tick', 'ws_ref_search',
         'ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save',
         'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin',
-        'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_ai_sketch',
+        'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check', 'ws_flow_ai_sketch',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
         'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
@@ -1100,6 +1100,22 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('flow' => ws_flow_detail($viewer, ws_flow_for($viewer, $result['flow_id'], 'edit')),
                 'published' => $result['published'], 'publish_error' => $result['publish_error']));
+
+        // The Summary's dry check: what the same choices would leave
+        // unfinished in the draft, each with its box; nothing is saved.
+        case 'ws_flow_quick_check':
+            $result = ws_flow_quick_check($viewer, array(
+                'start'     => (string) ($request['start'] ?? ''),
+                'config'    => is_array($request['config'] ?? null) ? $request['config'] : array(),
+                'only_when' => is_array($request['only_when'] ?? null) ? $request['only_when'] : array(),
+                'steps'     => is_array($request['steps'] ?? null) ? $request['steps'] : array(),
+            ));
+
+            if (!$result['ok']) {
+                return ws_action_flow_refused($result);
+            }
+
+            return ws_action_ok(array('problems' => $result['problems']));
 
         // "Describe it to AI" in New flow: a draft flow from one sentence.
         case 'ws_flow_ai_sketch':

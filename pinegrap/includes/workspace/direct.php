@@ -455,6 +455,7 @@ function ws_direct_action_classes()
         'ws_mail_new'          => 'item',
         'ws_flow_run_start'    => 'item',
         'ws_flow_quick_setup'  => 'item',
+        'ws_flow_quick_check'  => 'item',
 
         // Managing a channel: a direct message has no settings, members,
         // pins, groups, versions, assistants or links of its own.

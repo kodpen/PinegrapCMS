@@ -22,9 +22,11 @@
  * The third stage, the summary: the start and the steps in order, a
  * condition's or loop's steps indented under it, each moved, put into the
  * condition or loop above it or taken out, or opened in its setting; the
- * flow's name and "Start working when saved". It sends the choices to
- * ws_flow_quick_setup, which makes a normal draft, and hands what it made
- * to the opener once the dialog has closed.
+ * flow's name and "Start working when saved". It asks ws_flow_quick_check
+ * what the choices would leave unfinished and marks those steps: the flow
+ * is then saved as a draft. It sends the choices to ws_flow_quick_setup,
+ * which makes a normal draft, and hands what it made to the opener once
+ * the dialog has closed.
  *
  * window.PGWsFlowQuick.open(kit, quick, options) opens the dialog: kit is
  * window.PGWsKit, quick the catalogue ws_flow_js_config() serves as
@@ -375,6 +377,58 @@
         });
     }
 
+    // What the Summary's dry check is asked about: the choices that make
+    // the graph (ws_flow_quick_check), not the name or the switch. The
+    // same key is asked once; an answer for another key is late.
+    function checkKey(quick, chosen) {
+        var picked = choices(quick, chosen);
+
+        return picked ? JSON.stringify([picked.start, picked.config, picked.only_when, sentSteps(chosen.steps)]) : '';
+    }
+
+    // The dry check's problems laid on the Summary's lines: steps (a
+    // step's id => its texts), start (the start's line: the start, its
+    // Read a record box and its "Only when" boxes, or a box no step is),
+    // and draft (true with any problem: the flow is saved as a draft). A
+    // loop's End box (loop_end1…, numbered in the order of the loops) is
+    // its loop's.
+    function marks(steps, problems) {
+        var out = { steps: {}, start: [], draft: false };
+        var all = flat(steps);
+        var ids = {};
+        var loops = all.filter(function (step) { return step.kind === 'for_each'; });
+        var add = function (list, text) {
+            if (text && (list.indexOf(text) === -1)) {
+                list.push(text);
+            }
+        };
+
+        all.forEach(function (step) {
+            ids[step.id] = true;
+        });
+
+        (Array.isArray(problems) ? problems : []).forEach(function (problem) {
+            var node = String((problem && problem.node) || '');
+            var text = String((problem && problem.text) || '');
+            var end = /^loop_end(\d+)$/.exec(node);
+
+            if (!ids[node] && end && loops[parseInt(end[1], 10) - 1]) {
+                node = loops[parseInt(end[1], 10) - 1].id;
+            }
+
+            out.draft = true;
+
+            if (ids[node]) {
+                out.steps[node] = out.steps[node] || [];
+                add(out.steps[node], text);
+            } else {
+                add(out.start, text);
+            }
+        });
+
+        return out;
+    }
+
     // The graph a step's setting reads its values from, laid as
     // ws_flow_quick_graph() lays the flow: the start, its Read a record box
     // (the server places it only when a value of it is used), then the steps
@@ -452,6 +506,8 @@
         rows: rows,
         emptyLoop: emptyLoop,
         sent: sent,
+        checkKey: checkKey,
+        marks: marks,
         fold: fold,
         firstArea: firstArea,
         areaOfStart: areaOfStart,
@@ -641,7 +697,16 @@
         ui.save.classList.toggle('d-none', state.stage !== 'summary');
         ui.canvas.disabled = state.busy;
         ui.save.disabled = state.busy || !state.chosen.steps.length;
-        ui.save.lastChild.textContent = state.chosen.publish ? t('fl_quick_start_flow') : t('fl_quick_save_flow');
+        // With a step the dry check found unfinished the flow is saved as a
+        // draft, whatever the switch says.
+        var draft = drafted(state);
+
+        ui.save.lastChild.textContent = draft ? t('fl_quick_save_draft') : (state.chosen.publish ? t('fl_quick_start_flow') : t('fl_quick_save_flow'));
+
+        if (ui.save.firstChild && ui.save.firstChild.classList) {
+            ui.save.firstChild.classList.toggle('bi-play-fill', !draft);
+            ui.save.firstChild.classList.toggle('bi-file-earmark', draft);
+        }
         ui.back.disabled = state.busy;
     }
 
@@ -1165,12 +1230,16 @@
         var startTile = el('span', 'pg-icon-tile pg-icon-tile-lg');
 
         startTile.appendChild(K.icon(area ? area.icon : 'bi-lightning'));
-        line.appendChild(summaryLine(startTile, start.label, whenLines(start), 0, [
+
+        var startItem = summaryLine(startTile, start.label, whenLines(start), 0, [
             tool('bi-pencil', t('fl_quick_change_start'), 'start', function () {
                 state.stage = 'start';
                 draw();
             })
-        ]));
+        ]);
+
+        startItem.setAttribute('data-step', 'start');
+        line.appendChild(startItem);
 
         rows(state.chosen.steps).forEach(function (row) {
             var step = row.step;
@@ -1235,6 +1304,87 @@
         }
 
         ui.body.appendChild(pane);
+
+        if (state.check.key === checkKey(state.quick, state.chosen)) {
+            markSummary(state.check.marks);
+        } else {
+            askCheck(state);
+        }
+    }
+
+    // Whether the flow will be saved as a draft: the dry check of the
+    // choices as they are now found a step unfinished.
+    function drafted(state) {
+        return !!(state && state.check && state.check.marks && state.check.marks.draft
+            && (state.check.key === checkKey(state.quick, state.chosen)));
+    }
+
+    // Asks the dry check (ws_flow_quick_check) once for the choices as they
+    // are; the answer marks the Summary only while it still shows the same
+    // choices. A late or refused answer changes nothing drawn.
+    function askCheck(state) {
+        var key = checkKey(state.quick, state.chosen);
+
+        if (!key || (state.check.asked === key)) {
+            return;
+        }
+
+        state.check.asked = key;
+
+        K.api('ws_flow_quick_check', sent(state.quick, state.chosen, { home: state.home })).then(function (answer) {
+            if ((ui.state !== state) || (checkKey(state.quick, state.chosen) !== key)) {
+                return;
+            }
+
+            state.check.key = key;
+            state.check.marks = marks(state.chosen.steps, answer && answer.problems);
+
+            if (state.stage === 'summary') {
+                markSummary(state.check.marks);
+                updateNext();
+            }
+        }).catch(function () {
+            // The Summary stays as drawn; the save reports what it lacks.
+        });
+    }
+
+    // The dry check's marks on the drawn Summary: under a line its
+    // problems in the warning tone; with any, the lead says the flow is
+    // saved as a draft until the marked steps are filled.
+    function markSummary(found) {
+        if (!found || !found.draft) {
+            return;
+        }
+
+        var lead = ui.body.querySelector('.wsf-quick-lead');
+        var sub = ui.body.querySelector('.wsf-quick-lead-sub');
+
+        if (lead) {
+            lead.textContent = t('fl_quick_draft');
+        }
+
+        if (sub) {
+            sub.textContent = t('fl_quick_draft_help');
+        }
+
+        Array.prototype.forEach.call(ui.body.querySelectorAll('.wsf-quick-event[data-step]'), function (item) {
+            var id = item.getAttribute('data-step');
+            var texts = (id === 'start') ? found.start : (found.steps[id] || []);
+            var words = item.querySelector('.wsf-quick-event-words');
+
+            if (!texts.length || !words || item.classList.contains('is-lacking')) {
+                return;
+            }
+
+            item.classList.add('is-lacking');
+            texts.forEach(function (text) {
+                var lack = el('span', 'pg-text-meta wsf-quick-lack');
+
+                lack.appendChild(K.icon('bi-exclamation-triangle'));
+                lack.appendChild(document.createTextNode(' ' + text));
+                words.appendChild(lack);
+            });
+        });
     }
 
     // One line of the summary: its tile, title, the lines under it, its
@@ -1356,7 +1506,7 @@
             return;
         }
 
-        var data = sent(state.quick, state.chosen, { home: state.home, publish: !open && state.chosen.publish });
+        var data = sent(state.quick, state.chosen, { home: state.home, publish: !open && state.chosen.publish && !drafted(state) });
 
         state.busy = true;
         state.error = '';
@@ -1476,6 +1626,9 @@
             onDone: (typeof options.onDone === 'function') ? options.onDone : null,
             busy: false,
             error: '',
+            // The Summary's dry check: the key of the choices it answered
+            // (checkKey()), its marks (marks()) and the key last asked.
+            check: { key: '', marks: null, asked: '' },
             chosen: { start: chosen, config: {}, only_when: [], steps: [], name: '', publish: true }
         };
 
