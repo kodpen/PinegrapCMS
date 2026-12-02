@@ -699,14 +699,18 @@ function test_privacy_erase_holds_for_an_open_request()
 }
 
 // A request never proven holds nothing back and goes with the person: the
-// erasure deletes it; proven rows are anonymised.
+// entry counts and anonymises proven rows only, the erasure then deletes the
+// unproven ones.
 function test_privacy_erase_deletes_unproven_requests()
 {
-	$apply = pg_test_function_source('_pg_privacy_erase_apply_privacy_requests');
+	$unproven = pg_test_function_source('_pg_privacy_erase_unproven_requests');
+	$erase = pg_test_function_source('pg_privacy_erase');
 
-	pg_assert_contains('db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");', $apply, 'unproven rows deleted');
-	pg_assert_contains("_pg_privacy_erase_write('privacy_requests', \$where, \$fields, \$name);", $apply, 'the rest anonymised');
-	pg_assert_true(strpos($apply, 'DELETE FROM privacy_requests') < strpos($apply, '_pg_privacy_erase_write('), 'deleted first');
+	pg_assert_same('(received_at > 0)', pg_privacy_erase_tables()['privacy_requests']['where'], 'proven rows are the request entry\'s');
+	pg_assert_contains("\$where = '(' . \$where . ') AND ' . \$spec['where'];", pg_test_function_source('pg_privacy_erase_run'), 'an entry narrows its rows');
+	pg_assert_contains('db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");', $unproven, 'unproven rows deleted');
+	pg_assert_contains("pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], \$scope)", $unproven, 'found as the entry finds them');
+	pg_assert_true(strpos($erase, '_pg_privacy_erase_unproven_requests($scope);') > strpos($erase, 'pg_privacy_erase_run($scope, true)'), 'on the apply only');
 }
 
 // The erase screen shows the open requests and no Erase card.

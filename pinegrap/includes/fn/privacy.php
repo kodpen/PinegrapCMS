@@ -977,8 +977,11 @@ function pg_privacy_erase_tables()
         )),
         // A request about the person's data stays as the record that it was
         // answered (its kind, dates and status); whom it came from and what
-        // was written go. The closed-requests rule finds it by id.
-        'privacy_requests' => array('find' => array('id' => 'request_ids', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+        // was written go. The closed-requests rule finds it by id. A request
+        // whose address was never proven is not a request yet: it is not
+        // counted here and the erasure deletes it
+        // (_pg_privacy_erase_unproven_requests()).
+        'privacy_requests' => array('find' => array('id' => 'request_ids', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'where' => '(received_at > 0)', 'action' => 'anonymise', 'fields' => array(
             'name'       => '{name}',
             'email'      => '{token}',
             'message'    => '',
@@ -1978,6 +1981,11 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         $where = pg_privacy_erase_where($spec['find'], $scope);
 
+        // An entry may narrow the rows its find columns match.
+        if (($where !== '') && isset($spec['where'])) {
+            $where = '(' . $where . ') AND ' . $spec['where'];
+        }
+
         if (($where === '') || (($spec['action'] === 'anonymise') && !$spec['fields'])) {
             continue;
         }
@@ -2066,6 +2074,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
+        _pg_privacy_erase_unproven_requests($scope);
         pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables']), '');
     }
 
@@ -2180,10 +2189,8 @@ function _pg_privacy_erase_write($table, $where, array $fields, $name)
  * An erasure's step for privacy_requests: an answered information request
  * keeps the person's export as a file behind its signed link for 7 days
  * (includes/fn/privacy_request_link.php). The files of the rows found are
- * deleted before the rows lose the address that finds them. A request whose
- * address was never proven goes with the person, so its proof link pressed
- * later opens no request without an address; the other rows are anonymised
- * as every other table.
+ * deleted before the rows lose the address that finds them, then the rows
+ * are anonymised as every other table.
  *
  * @param string $where
  * @param array  $fields
@@ -2198,8 +2205,24 @@ function _pg_privacy_erase_apply_privacy_requests($where, array $fields, array $
         pg_privacy_link_delete((int) $id);
     }
 
-    db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");
     _pg_privacy_erase_write('privacy_requests', $where, $fields, $name);
+}
+
+/**
+ * An erasure's last step for privacy_requests: a request whose address was
+ * never proven holds nothing back (anybody can type an address into the
+ * site's form) and goes with the person, so its proof link pressed later
+ * opens no request without an address but answers as a swept one does.
+ *
+ * @param array $scope  see pg_privacy_erase_scope()
+ */
+function _pg_privacy_erase_unproven_requests(array $scope)
+{
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+
+    if (($where !== '') && pg_schema_has('privacy_requests', 'received_at')) {
+        db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");
+    }
 }
 
 /**
