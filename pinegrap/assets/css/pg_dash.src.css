@@ -1672,8 +1672,11 @@
     }
   }
 
+  /* The body fills the card, so a foot pushed down with margin-top: auto
+     sits at the bottom of a card stretched to its row's height. */
   .pg-dash-card-body {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: .875rem;
     min-width: 0;
@@ -6344,8 +6347,12 @@
      in the chart colour and returning orders in the second, as the drawing
      pairs them; a key under them. The marketplace rows reuse the shop list
      and its toned tags. */
+  .pg-dash-cust-figs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .pg-dash-cust-chart {
-    margin-top: .75rem;
+    margin-top: .25rem;
   }
 
   .pg-dash-cust-bars {

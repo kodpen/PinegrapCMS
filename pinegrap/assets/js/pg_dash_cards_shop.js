@@ -463,7 +463,9 @@
             return;
         }
 
-        body.appendChild(pgDash.tiles(data.tiles));
+        var tiles = pgDash.tiles(data.tiles);
+        tiles.classList.add("pg-dash-cust-figs");
+        body.appendChild(tiles);
 
         var months = data.months || [];
         if (months.length) {

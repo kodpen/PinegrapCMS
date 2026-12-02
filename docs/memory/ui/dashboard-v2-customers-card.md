@@ -16,10 +16,13 @@ module: customer_values
 - No value, no name, no order number: the top lists are never read, so nothing of a person reaches the card.
 
 ## What does it show?
-- Tiles: "Customers" (customers who ordered in the last twelve whole months), "Came back" (the share of them with two orders or more, `pg_customer_value_share()`, "–" with none), "First order" (first orders in those months: one a new customer).
+- Tiles, three to a row at every width (`.pg-dash-cust-figs`, as drawn): "Customers" (customers who ordered in the last twelve whole months), "Came back" (the share of them with two orders or more, `pg_customer_value_share()`, "–" with none), "First order" (first orders in those months: one a new customer).
 - Under them a pair of bars a month, oldest first: first orders in `--pgd-chart-1`, returning orders in `--pgd-chart-2` at 60%, as the drawing pairs them; a key under them; each month names itself in the figure box ("Kas 2025: First order 12 · Came back 30"). The SVG's title lists every month.
 - Foot: "New and returning, 12 months" (its title "As of …", the summary's moment) and "Customers Report" to `view_customer_report.php`. The drawing's "Customer report" is the screen's own name.
 - Before the first rebuild: the report's own line, "The figures are being worked out from your orders: N of M orders read…" while a pass runs (`pg_customer_value_pass_read()`), else "…They appear here after the next run.", with the foot's link.
+
+## What did DG8 fix on the dashboard?
+- `.pg-dash-card-body` grows to fill its card (`flex: 1 1 auto`). Before, a card stretched to its row's height left its foot (`.pg-dash-found-foot`, `margin-top: auto`) in the middle with empty space under it; seen on the Customers card beside a taller neighbour, true of the DG6 and DG7 feet too.
 
 ## Tests?
 - `tests/dashboard_v2_customers_markets_cards_test.php` (entry, gate, waiting line, view and its bound, no person); the id in `tests/dashboard_v2_cards_test.php`.
