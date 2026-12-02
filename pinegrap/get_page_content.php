@@ -2433,6 +2433,29 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
             }
 
+            // A page with several lists announces each list's feed
+            // (pg_sw_list_feed_links()): the one ?rss=true answers from
+            // first, the others at ?list=<widget id>&rss=true. A record
+            // page and a product page keep the one feed they announce.
+            $_pg_sw_first_list_id = ($_pg_sw_form_feed && $_pg_sw_form_feed['type'] === 'form_list_view')
+                ? (int)$_pg_sw_form_feed['widget']['id']
+                : ((!$_pg_sw_form_feed && $_pg_sw_listing_widget) ? (int)$_pg_sw_listing_widget['widget_id'] : 0);
+            if ($_pg_sw_first_list_id > 0 && count($rss_feeds) === 1 && function_exists('pg_sw_page_list_feeds')) {
+                $_pg_sw_lists = array();
+                foreach (pg_sw_page_list_feeds($page_id) as $_pg_sw_list) {
+                    $_pg_sw_list['path'] = OUTPUT_PATH . h(encode_url_path($page_name));
+                    if ($_pg_sw_list['kind'] === 'form') {
+                        $_pg_sw_list['query'] = function_exists('pg_sw_url_filter_query') ? pg_sw_url_filter_query(pg_sw_url_filter_state(), false) : '';
+                    } else {
+                        // A catalog list's drill segment stays in its address.
+                        $_pg_sw_list['path'] .= ($_pg_sw_sub_path !== '' ? '/' . h($_pg_sw_sub_path) : '');
+                        $_pg_sw_list['query'] = '';
+                    }
+                    $_pg_sw_lists[] = $_pg_sw_list;
+                }
+                $rss_feeds = pg_sw_list_feed_links($_pg_sw_lists, array('id' => $_pg_sw_first_list_id) + $rss_feeds[0], h(HOSTNAME));
+            }
+
             if (is_array($_pg_sw_product) && $_pg_sw_product_widget) {
                 $_pg_sw_product_id = isset($_pg_sw_product['id']) ? $_pg_sw_product['id'] : 0;
                 // The page that lists the product and opens it here: the

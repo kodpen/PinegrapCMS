@@ -5832,6 +5832,133 @@ function pg_sw_page_form_feed_widget($page_id)
     return null;
 }
 
+// The lists of a page that may each have a feed, in page order, from
+// pg_sw_page_widgets(): every form list (under any of its type names) that
+// shows the same records to every visitor (pg_sw_form_widget_public()) and
+// every catalog list. Each as array('id' => widget id, 'kind' => 'form' or
+// 'catalog', 'cfg' => its config). Pure.
+function pg_sw_list_feed_candidates($widgets)
+{
+    $form_types = array('form_list_view', 'submitted_forms_list', 'form_list', 'blog_list');
+    $out = array();
+    foreach (is_array($widgets) ? $widgets : array() as $w) {
+        $id = isset($w['id']) ? (int)$w['id'] : 0;
+        if ($id <= 0 || !isset($w['cfg']) || !is_array($w['cfg']) || !isset($w['cfg']['regionType'])) continue;
+        $type = $w['cfg']['regionType'];
+        if (in_array($type, $form_types, true)) {
+            if (!pg_sw_form_widget_public($w['cfg'])) continue;
+            $out[] = array('id' => $id, 'kind' => 'form', 'cfg' => $w['cfg']);
+        } elseif ($type === 'catalog_listing') {
+            $out[] = array('id' => $id, 'kind' => 'catalog', 'cfg' => $w['cfg']);
+        }
+    }
+    return $out;
+}
+
+// The list a feed address names with ?list=<widget id>, among $lists (as
+// pg_sw_page_list_feeds() gives them), or null: no value, not a plain
+// number, or an id the page does not carry. Pure.
+function pg_sw_list_feed_pick($lists, $param)
+{
+    if (!is_string($param) && !is_int($param)) return null;
+    $param = (string)$param;
+    if (!preg_match('/^[1-9][0-9]{0,9}$/', $param)) return null;
+    foreach (is_array($lists) ? $lists : array() as $list) {
+        if ((int)$list['id'] === (int)$param) return $list;
+    }
+    return null;
+}
+
+// The <link rel="alternate"> entries of a page that carries lists: $first
+// is the entry the page announced before (array('id' => the widget its
+// ?rss=true answers from, 'sort', 'output_title', 'output_url')); $lists the
+// page's feeds in page order, each with 'id', 'name' (not escaped), 'path'
+// (the escaped address without query) and 'query' ('' or the list's URL
+// filter query, not escaped). With one list, or when $first is not among
+// them, the answer is $first alone, unchanged. With several, $first comes
+// first under its list's name and each other list follows in page order at
+// its path with list=<id>&rss=true, named after its list: the titles read
+// "<$host> - <name>", $host escaped; a list without a name keeps the
+// title $first had. Pure.
+function pg_sw_list_feed_links($lists, $first, $host)
+{
+    $entry = array('sort' => $first['sort'], 'output_title' => $first['output_title'], 'output_url' => $first['output_url']);
+    $lists = is_array($lists) ? array_values($lists) : array();
+    $found = false;
+    foreach ($lists as $list) {
+        if ((int)$list['id'] === (int)$first['id']) $found = $list;
+    }
+    if (count($lists) < 2 || $found === false) return array($entry);
+
+    if (trim((string)$found['name']) !== '') $entry['output_title'] = $host . ' - ' . h(trim((string)$found['name']));
+    $out = array($entry);
+    $n = 0;
+    foreach ($lists as $list) {
+        if ((int)$list['id'] === (int)$first['id']) continue;
+        $n++;
+        $name  = trim((string)$list['name']);
+        $query = ((string)$list['query'] !== '' ? $list['query'] . '&' : '') . 'list=' . (int)$list['id'] . '&rss=true';
+        $out[] = array(
+            // After the first, in page order: sort() orders by this first.
+            'sort'         => $first['sort'] + $n / 1000,
+            'output_title' => ($name !== '') ? $host . ' - ' . h($name) : $first['output_title'],
+            'output_url'   => $list['path'] . '?' . h($query),
+        );
+    }
+    return $out;
+}
+
+// The feeds of a page's lists (pg_sw_list_feed_candidates()), in page
+// order: a form list whose form has a field with an RSS element, and every
+// catalog list. Each as array('id', 'kind', 'name' => the form's name or
+// the active group's feed title (_pg_catalog_group_channel()), and
+// 'feed' => what the feed is built from: for a form list the shape of
+// pg_sw_page_form_feed_widget(), for a catalog list that of
+// _pg_find_system_widget_on_page()).
+function pg_sw_page_list_feeds($page_id)
+{
+    static $cache = array();
+    $page_id = (int)$page_id;
+    if ($page_id <= 0) return array();
+    if (isset($cache[$page_id])) return $cache[$page_id];
+
+    $out = array();
+    foreach (pg_sw_list_feed_candidates(pg_sw_page_widgets($page_id)) as $list) {
+        $cfg = $list['cfg'];
+        if ($list['kind'] === 'form') {
+            $form_page_id = pg_sw_form_widget_form_page_id($cfg);
+            if ($form_page_id <= 0) continue;
+            if (!(int)db_value("SELECT COUNT(*) FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field != ''")) continue;
+            $form = db_item(
+                "SELECT custom_form_pages.form_name, page.page_title, page.page_name
+                 FROM page
+                 LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+                 WHERE page.page_id = '" . $form_page_id . "' LIMIT 1");
+            $name = '';
+            if (is_array($form)) {
+                foreach (array('form_name', 'page_title', 'page_name') as $key) {
+                    if (trim((string)$form[$key]) !== '') { $name = trim((string)$form[$key]); break; }
+                }
+            }
+            $out[] = array('id' => $list['id'], 'kind' => 'form', 'name' => $name, 'feed' => array(
+                'type'                => 'form_list_view',
+                'widget'              => array('id' => $list['id'], 'cfg' => $cfg),
+                'custom_form_page_id' => $form_page_id,
+            ));
+        } else {
+            $group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
+            $active   = _pg_catalog_listing_resolve_active_group($group_id, isset($_GET['page']) ? (string)$_GET['page'] : '');
+            $channel  = _pg_catalog_group_channel($active, '');
+            $out[] = array('id' => $list['id'], 'kind' => 'catalog', 'name' => $channel['title'], 'feed' => array(
+                'widget_id'        => $list['id'],
+                'cfg'              => $cfg,
+                'product_group_id' => $group_id,
+            ));
+        }
+    }
+    return $cache[$page_id] = $out;
+}
+
 // The ItemList of the records the page's first form list showed on this
 // request (pg_jsonld_list_shown()), each named by the form's RSS title
 // fields: only for a list every visitor sees alike (pg_sw_form_widget_public())
@@ -6525,6 +6652,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
         $page_name             = $list['page_name'];
         $page_title            = $list['page_title'];
         $page_meta_description = $list['page_meta_description'];
+    }
+    // A further list's feed (?list=) is named after its list.
+    if ($feed['type'] !== 'form_item_view' && isset($feed['channel_title']) && trim((string)$feed['channel_title']) !== '') {
+        $page_title = $feed['channel_title'];
     }
     $channel_title = trim((string)$page_title) !== '' ? trim((string)$page_title) : $page_name;
     $channel_desc  = trim((string)$page_meta_description) !== '' ? trim((string)$page_meta_description) : $channel_title;

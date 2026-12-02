@@ -7612,6 +7612,30 @@ function _pg_catalog_listing_product_url($product, $listing_page_name, $detail_p
     return URL_SCHEME . HOSTNAME_SETTING . $base_path . encode_url_path($listing_page_name) . '?pid=' . (int)$product['id'];
 }
 
+// The name and description a catalog list's feed takes from its active
+// group: title, else short description, else name; meta description, else
+// the full description as text, else the name. $page_name for both when
+// the group is 0 or gone. Returns array('title' => , 'description' => ),
+// neither escaped.
+function _pg_catalog_group_channel($group_id, $page_name)
+{
+    $out = array('title' => (string)$page_name, 'description' => (string)$page_name);
+    if ((int)$group_id <= 0) return $out;
+    $grp = db_item(
+        "SELECT name, title, short_description, meta_description, full_description
+         FROM product_groups WHERE id = '" . (int)$group_id . "' LIMIT 1"
+    );
+    if (!is_array($grp)) return $out;
+    if (!empty($grp['title']))                  $out['title'] = trim($grp['title']);
+    elseif (!empty($grp['short_description']))  $out['title'] = trim($grp['short_description']);
+    elseif (!empty($grp['name']))               $out['title'] = trim($grp['name']);
+
+    if (!empty($grp['meta_description']))       $out['description'] = trim($grp['meta_description']);
+    elseif (!empty($grp['full_description']))   $out['description'] = trim(convert_html_to_text($grp['full_description']));
+    else                                        $out['description'] = $out['title'];
+    return $out;
+}
+
 // Build the RSS channel pieces (title/link/description/items) for a
 // catalog_listing system widget's page. Returned as an array rather than a
 // full <rss> document because the caller (get_page.php) needs to slot these
@@ -7649,23 +7673,9 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
     // the host page — same precedence chain the legacy catalog feed uses
     // (group title → group short_description → page title → page name;
     //  group meta_description → plain-text full_description → page name).
-    $channel_title = $page_name;
-    $channel_desc  = $page_name;
-    if ($active_group_id > 0) {
-        $_grp = db_item(
-            "SELECT name, title, short_description, meta_description, full_description
-             FROM product_groups WHERE id = '" . (int)$active_group_id . "' LIMIT 1"
-        );
-        if (is_array($_grp)) {
-            if (!empty($_grp['title']))                  $channel_title = trim($_grp['title']);
-            elseif (!empty($_grp['short_description']))  $channel_title = trim($_grp['short_description']);
-            elseif (!empty($_grp['name']))               $channel_title = trim($_grp['name']);
-
-            if (!empty($_grp['meta_description']))       $channel_desc = trim($_grp['meta_description']);
-            elseif (!empty($_grp['full_description']))   $channel_desc = trim(convert_html_to_text($_grp['full_description']));
-            else                                        $channel_desc = $channel_title;
-        }
-    }
+    $_channel      = _pg_catalog_group_channel($active_group_id, $page_name);
+    $channel_title = $_channel['title'];
+    $channel_desc  = $_channel['description'];
 
     // Offer prices + category trails, resolved once for the whole feed.
     $_disc  = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();

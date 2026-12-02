@@ -1,0 +1,97 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the feeds of a page that carries several lists
+ * (includes/fn/widgets.php): which lists get a feed
+ * (pg_sw_list_feed_candidates()), the <link rel="alternate"> entries the
+ * page announces (pg_sw_list_feed_links()) and the list a ?list= address
+ * names (pg_sw_list_feed_pick()).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function _list_feeds_test_first()
+{
+	return array('id' => 11, 'sort' => 0, 'output_title' => 'example.com - Home', 'output_url' => '/home?rss=true');
+}
+
+function _list_feeds_test_list($id, $name, $path = '/home', $query = '')
+{
+	return array('id' => $id, 'kind' => 'form', 'name' => $name, 'path' => $path, 'query' => $query);
+}
+
+function test_list_feed_candidates_in_page_order()
+{
+	$widgets = array(
+		array('id' => 30, 'cfg' => array('regionType' => 'catalog_listing', 'product_group_id' => 4)),
+		array('id' => 11, 'cfg' => array('regionType' => 'form_list_view')),
+		array('id' => 12, 'cfg' => array('regionType' => 'blog_list', 'access_control' => 'public')),
+		array('id' => 13, 'cfg' => array('regionType' => 'form_item_view')),
+		array('id' => 14, 'cfg' => array('regionType' => 'menu')),
+	);
+	pg_assert_same(array(30, 11, 12), array_column(pg_sw_list_feed_candidates($widgets), 'id'), 'lists only, in page order');
+	pg_assert_same(array('catalog', 'form', 'form'), array_column(pg_sw_list_feed_candidates($widgets), 'kind'), 'their kinds');
+}
+
+function test_list_feed_candidates_skip_a_list_that_is_not_public()
+{
+	$widgets = array(
+		array('id' => 11, 'cfg' => array('regionType' => 'form_list_view', 'access_control' => 'members')),
+		array('id' => 12, 'cfg' => array('regionType' => 'form_list_view', 'viewer_filter' => 1)),
+		array('id' => 13, 'cfg' => array('regionType' => 'form_list_view')),
+	);
+	pg_assert_same(array(13), array_column(pg_sw_list_feed_candidates($widgets), 'id'), 'a private or viewer filtered list gets no feed');
+	pg_assert_same(array(), pg_sw_list_feed_candidates('x'), 'no widgets');
+}
+
+function test_list_feed_links_two_lists()
+{
+	$lists = array(_list_feeds_test_list(11, 'Rooms'), _list_feeds_test_list(12, 'Journal & news'));
+	pg_assert_same(array(
+		array('sort' => 0, 'output_title' => 'example.com - Rooms', 'output_url' => '/home?rss=true'),
+		array('sort' => 0.001, 'output_title' => 'example.com - Journal &amp; news', 'output_url' => '/home?list=12&amp;rss=true'),
+	), pg_sw_list_feed_links($lists, _list_feeds_test_first(), 'example.com'), 'the first keeps ?rss=true, each is named after its list');
+}
+
+function test_list_feed_links_first_first_others_in_page_order()
+{
+	$lists = array(
+		_list_feeds_test_list(30, 'Office', '/home/office'),
+		_list_feeds_test_list(11, 'Rooms'),
+		_list_feeds_test_list(12, '', '/home', 'tag=a b'),
+	);
+	$links = pg_sw_list_feed_links($lists, _list_feeds_test_first(), 'example.com');
+	pg_assert_same(array('/home?rss=true', '/home/office?list=30&amp;rss=true', '/home?tag=a b&amp;list=12&amp;rss=true'), array_column($links, 'output_url'), 'drill segment and filter query stay');
+	pg_assert_same('example.com - Home', $links[2]['output_title'], 'a list without a name keeps the page title');
+	$sorted = $links;
+	sort($sorted);
+	pg_assert_same($links, $sorted, 'sort() keeps the order');
+}
+
+function test_list_feed_links_one_list_unchanged()
+{
+	$first = _list_feeds_test_first();
+	$same = array(array('sort' => 0, 'output_title' => 'example.com - Home', 'output_url' => '/home?rss=true'));
+	pg_assert_same($same, pg_sw_list_feed_links(array(_list_feeds_test_list(11, 'Rooms')), $first, 'example.com'), 'one list announces what it announced');
+	pg_assert_same($same, pg_sw_list_feed_links(array(), $first, 'example.com'), 'no list');
+	pg_assert_same($same, pg_sw_list_feed_links(array(_list_feeds_test_list(12, 'A'), _list_feeds_test_list(13, 'B')), $first, 'example.com'), 'the first not among them');
+}
+
+function test_list_feed_pick_unknown_id()
+{
+	$lists = array(_list_feeds_test_list(11, 'Rooms'), _list_feeds_test_list(12, 'Journal'));
+	pg_assert_same(12, pg_sw_list_feed_pick($lists, '12')['id'], 'a list of the page');
+	pg_assert_same(null, pg_sw_list_feed_pick($lists, '99'), 'an id the page does not carry');
+	pg_assert_same(null, pg_sw_list_feed_pick($lists, '12abc'), 'not a plain number');
+	pg_assert_same(null, pg_sw_list_feed_pick($lists, '012'), 'a leading zero');
+	pg_assert_same(null, pg_sw_list_feed_pick($lists, array('12')), 'an array');
+	pg_assert_same(null, pg_sw_list_feed_pick($lists, ''), 'empty');
+}
