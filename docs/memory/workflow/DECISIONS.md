@@ -315,6 +315,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-151.md: Is a site whose design is left for later open? (owner, 2026-12-01, agent question)
 - decisions-made-product-151.md: Does "Standard installation" stay? (owner, 2026-12-01, agent question)
 - decisions-made-product-151.md: Is the screen drawn anew? (owner, 2026-12-01, message 177)
+- decisions-made-product-152.md: Where are the rules and the earlier parts?
+- decisions-made-product-152.md: How do an opened System Status chip's rows and the Alerts chip read? (owner, 2026-12-02, said to the architect)
 - decisions-made-product-16.md: Where are the rules and the earlier parts?
 - decisions-made-product-16.md: Design templates finished: comment threads, events, testimonials (2026-11-01)
 - decisions-made-product-16.md: Turkish address fields: İl and İlçe (2026-11-01)

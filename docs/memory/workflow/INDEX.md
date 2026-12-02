@@ -413,6 +413,7 @@
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
 - decisions-made-product-150.md: Decisions made, product part 150 (2026-12-02): the System Status gauge's bar is a flow of data under a slit, its pace by score and its colour in steps; red flares while a security check fails
 - decisions-made-product-151.md: Decisions made, product part 151 (2026-12-01): a new site's design chosen in the installer and the New design window; five steps; classic sample site a small choice; closed until a design
+- decisions-made-product-152.md: Decisions made, product part 152 (2026-12-02): System Status chip rows wrap inside the card; the Alerts chip records what was sent, Still open or Resolved where the site can tell
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
