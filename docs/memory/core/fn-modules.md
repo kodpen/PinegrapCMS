@@ -251,6 +251,7 @@ description: Generated from the module field of the memory files: each includes/
 - `innodb`: [[innodb-conversion-marker]], [[panel-script-number-format]]
 - `install_first_day`: [[dashboard-v2-new-site-default]], [[first-day]], [[first-day-sign-in]], [[install-design-step]], [[install-five-steps]], [[install-other-states]], [[install-run-screen]], [[install-screen-frame]], [[install-site-name]], [[new-site-shipping-mail]]
 - `install_owed`: [[install-owed-design-day]], [[install-owed-panel]], [[install-owed-steps]]
+- `install_starter_leftovers`: [[install-starter-leftovers]]
 - `integrations_settings_fold`: [[settings-integrations]]
 - `kb_votes`: [[kb-votes-helpful]]
 - `key_code_list_edit`: [[list-table-quick-edit-key-codes]]
