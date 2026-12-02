@@ -102,7 +102,7 @@ function test_panel_session_refusal_exempt_handlers_refuse_before_validate_user(
 	// an ended session with a redirect to the sign-in page, which XHR and
 	// fetch follow and hand over as HTML, so the JSON refusal must come first.
 	$handlers = array(
-		'includes/panel/explorer.php' => array('pg_panel_file_explorer'),
+		'includes/panel/explorer.php' => array('pg_panel_file_explorer', 'pg_panel_picture_file'),
 		'includes/panel/explorer_side.php' => array('pg_panel_explorer_side'),
 		'includes/panel/software.php' => array('pg_panel_software_backup', 'pg_panel_software_update'),
 		'includes/panel/dashboard.php' => array('pg_panel_contact_quick_save', 'pg_panel_tour_seen', 'pg_panel_user_pinned_app_update', 'pg_panel_dashboard_layout_save', 'pg_panel_dashboard_personal_save'),
