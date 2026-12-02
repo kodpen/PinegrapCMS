@@ -61,7 +61,7 @@ function test_commerce_delete_confirm_state()
 		array(
 			'WARNING: This {var:1} will be permanently deleted.',
 			'It will also be removed from {var:1} shipping zone{suffix:1} and {var:2} tax zone{suffix:2}.',
-			'{var:1} shipping zone{suffix:1} will have no state or country left and will match no address, and {var:2} tax zone{suffix:2} will have no state or country left and will charge no tax.',
+			'{var:1} shipping zone{suffix:1} will have no country left and will match no address, and {var:2} tax zone{suffix:2} will have no country left and will charge no tax.',
 		),
 		commerce_delete_confirm_keys($zoned),
 		'the zones it leaves and those left empty are named');
@@ -79,18 +79,23 @@ function test_commerce_delete_confirm_zone_members()
 		'shipping zones only, none emptied');
 
 	pg_assert_same(
-		array('It will also be removed from {var:1} tax zone{suffix:1}.', '{var:1} tax zone{suffix:1} will have no state or country left and will charge no tax.'),
+		array('It will also be removed from {var:1} tax zone{suffix:1}.', '{var:1} tax zone{suffix:1} will have no country left and will charge no tax.'),
 		commerce_delete_confirm_keys(pg_zone_form_member_delete_sentences(0, 2, 0, 1)),
 		'a tax zone left without tax');
 
 	$zones = pg_zone_form_member_delete_sentences(4, 1, 2, 0);
 	pg_assert_same(
-		array('It will also be removed from {var:1} shipping zone{suffix:1} and {var:2} tax zone{suffix:2}.', '{var:1} shipping zone{suffix:1} will have no state or country left and will match no address.'),
+		array('It will also be removed from {var:1} shipping zone{suffix:1} and {var:2} tax zone{suffix:2}.', '{var:1} shipping zone{suffix:1} will have no country left and will match no address.'),
 		commerce_delete_confirm_keys($zones),
 		'a shipping zone left matching nothing');
 	pg_assert_same(array(4, 1), $zones[0]['vars'], 'linked counts in order');
 	pg_assert_same(array('s', ''), $zones[0]['suffix'], 'each count picks its own ending');
 	pg_assert_same(array('s'), $zones[1]['suffix'], 'emptied ending');
+
+	pg_assert_same(
+		array('It will also be removed from {var:1} shipping zone{suffix:1} and {var:2} tax zone{suffix:2}.', '{var:1} shipping zone{suffix:1} will have no country left and will match no address, and {var:2} tax zone{suffix:2} will have no country left and will charge no tax.'),
+		commerce_delete_confirm_keys(pg_zone_form_member_delete_sentences(2, 2, 1, 1)),
+		'both kinds emptied');
 }
 
 function test_commerce_delete_confirm_country()
@@ -104,7 +109,7 @@ function test_commerce_delete_confirm_country()
 		array(
 			'WARNING: This country and all states and verified shipping addresses in this country will be permanently deleted.',
 			'It will also be removed from {var:1} shipping zone{suffix:1} and {var:2} tax zone{suffix:2}.',
-			'{var:1} tax zone{suffix:1} will have no state or country left and will charge no tax.',
+			'{var:1} tax zone{suffix:1} will have no country left and will charge no tax.',
 		),
 		commerce_delete_confirm_keys(pg_country_form_delete_confirm(2, 1, 0, 1)),
 		'the zones of the country and its states');
@@ -116,8 +121,12 @@ function test_commerce_delete_confirm_member_count_queries()
 	// state's own rows and, for a country, its rows and its states' rows.
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
 	pg_assert_contains('s.state_id = ? OR s.state_id IN (SELECT id FROM states WHERE country_id = ?)', $source, 'the deleted state rows');
-	pg_assert_contains('s.state_id != ? AND s.state_id NOT IN (SELECT id FROM states WHERE country_id = ?)', $source, 'the other state rows');
 	pg_assert_contains('c.country_id != ?', $source, 'the other country rows');
+	// A zone's states match only inside its countries
+	// (get_valid_zones_for_destination(), get_tax_rate_for_address()): a zone
+	// left with states but no country matches no address, so only the other
+	// countries keep it.
+	pg_assert_true(strpos($source, 's.state_id != ? AND s.state_id NOT IN') === false, 'the states left do not keep a zone');
 	pg_assert_contains("array('zones_states_xref', 'zones_countries_xref', 'zone_id')", $source, 'shipping zones');
 	pg_assert_contains("array('tax_zones_states_xref', 'tax_zones_countries_xref', 'tax_zone_id')", $source, 'tax zones');
 }
