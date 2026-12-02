@@ -2979,7 +2979,7 @@ function pg_office_object_key($object)
         return spl_object_id($object); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.spl_object_idFound -- guarded by function_exists()
     }
 
-    return spl_object_hash($object); // phpcs:ignore -- PHP 7.1 only, where spl_object_id() is missing and this is not deprecated
+    return spl_object_hash($object); // phpcs:ignore PHPCompatibility.FunctionUse.RemovedFunctions.spl_object_hashDeprecated -- PHP 7.1 only, where spl_object_id() is missing and this is not deprecated
 }
 
 /**
