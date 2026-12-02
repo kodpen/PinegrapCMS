@@ -12,6 +12,7 @@ module: order_currency
 - The receipt and plain-text receipt (their `get_*_content()` bodies) and the HTML receipt e-mail (`order_completion.php`) run inside `pg_order_display_begin($order_id)` / `pg_order_display_end($before)`; the order preview runs inside `pg_market_cart_display_begin()`, which first moves the cart to the visitor's market (`market-cart.md`, #12360).
 - While an order in another currency than the base is drawn, `prepare_price_for_output()`, `pg_visitor_amount()` and `pg_visitor_money()` use rate 1 and its symbol plus ` CODE` (`pg_visitor_currency_parts()`), and `pg_order_display_converts()` is false, so the "(base total) *" note and its disclaimer are left out.
 - The receipt, the preview and, since #12360, the express order's four totals ask `pg_order_display_converts()`; before, the express order asked `VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE` and named a EUR cart's total as a base amount.
+- The express order widget's "Amount charged" row (`has_foreign_currency`) and `_eo_currency_disclaimer()` (also the order preview widget's note) ask it too since #12844.
 - An order in base keeps the visitor's display currency, as before; one with `market_id` in the base currency prints as it is (rate 1, base symbol), never rounded again by the market (`market-cart.md`).
 - The order view widget, order_invoice_print.php and the account order history call `pg_order_money()` for such an order.
 
