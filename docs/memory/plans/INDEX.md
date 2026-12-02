@@ -25,8 +25,6 @@
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
-- cancel-stock-put-back-steps.md: Steps CK1 to CK3 of cancel-stock-put-back: the stock_returned record and the put-back and take-again functions, the cancel's and the restore's callers, the order screen's switch
-- cancel-stock-put-back.md: Plan (owner 2026-12-02, polls 22 and 23): a cancelled order's stock is put back, asked in the order screen's cancel box, and taken again on restore; steps CK1-CK3
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
 - contact-opt-in-default.md: Plan (owner 2026-12-01): Create Contact opens with "Opt-In Status" off; one step, OD1, done with CT1 of create-screens-first-use on the same screen
@@ -43,7 +41,6 @@
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - designer-use-round.md: Plan (owner 2026-11-26): the Page Design Studio's features of 2026-11 used in a browser as a first-time person, their faults fixed, their look brought to the chrome's rules; steps UR1 to UR8
-- email-preferences-address-proof.md: Plan, step EP1: a visitor not signed in changes the address on the e-mail preferences page through a confirmation link mailed to the new address (poll 30)
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - file-bin-confirm-word.md: Plan (owner 2026-12-01): moving plain files to the File Manager's Recycle Bin asks with a button only; the typed word stays for folders, pages and the rest; one step, BW1
@@ -78,10 +75,6 @@
 - offer-editor-first-use.md: Plan (owner 2026-12-02): what a first offer meets on Create Offer: the empty code named under its field, the template choice kept reachable, a Copy button for new key codes; one step, OE1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
-- privacy-centre-first-use-pc4.md: Step PC4 of privacy-centre-first-use: the dry run and the sections table of Contacts › Personal data erasure and export, the export's button; PC5 follows it
-- privacy-centre-first-use-pc5.md: Step PC5 of privacy-centre-first-use: a person with an open privacy request is not erased (owner, poll 28): the erase screen, "Erase and send", the passive contacts rule, an unproven request
-- privacy-centre-first-use-steps.md: Steps PC1 to PC3 of privacy-centre-first-use: the Retention rules view and which rules show; a request's Answer tab, list and words; the export's section
-- privacy-centre-first-use.md: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC5: the Rules view, a request's Answer tab and words, the export's requests, the erasure and export tables
 - product-attributes-first-use.md: Plan, step PA1: Commerce › Product Attributes on first use: an attribute without a Label prints no heading in three places; nothing says what Name, Label and 'No Thanks' Option do
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
