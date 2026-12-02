@@ -41163,6 +41163,11 @@ button.pg-var-chip:focus-visible {
 .pg-pics-head .pg-title-section {
   margin: 0;
 }
+.pg-pics-head-add {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
 .pg-pics-count {
   margin-right: auto;
   color: var(--pg-fg-3);

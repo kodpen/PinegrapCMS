@@ -1,16 +1,16 @@
 ---
 name: look-mark-over-picture
-description: A mark laid over a picture (the poll's picture count, #10037): its own class, colours as the tokens --pg-media-mark-bg / -fg, the same in both themes; a recipe when a second is built
+description: A mark laid over a picture: the tokens --pg-media-mark-bg / -fg / -line / -warn / -bad, one value in both themes; the poll's count (#10037) and the picture tiles' marks and tools (#12924)
 ---
 
 ## How is a mark over a picture drawn?
-- As the part's own class for now: `.ws-poll-count`, the count of a poll's or an agent question's pictures (#10037). One use is no recipe.
-- Its surface and its text are the tokens `--pg-media-mark-bg` and `--pg-media-mark-fg` in the token block of `backend.src.css` (`panel-css-tokens.md`), one value for both themes, not `light-dark()`: a picture does not flip with the theme, so the mark on it does not either.
+- Its surface, text and hairline are the tokens `--pg-media-mark-bg`, `--pg-media-mark-fg` and `--pg-media-mark-line`, an icon's warning and fault tones `--pg-media-mark-warn` and `--pg-media-mark-bad`, in the token block of `backend.src.css` (`panel-css-tokens.md`): one value for both themes, not `light-dark()`, because a picture does not flip with the theme.
 - Not custom properties of the screen's class: `check_look` skips custom properties because they define tokens, and a token lives in the token block.
-- Type from the scale (`--pg-text-meta`, `--pg-weight-medium`, tabular figures where the number changes) and a hairline light border, so the mark stands on a dark picture.
+- Type from the scale (`--pg-text-meta`, `--pg-weight-medium` or `-strong`, tabular figures where the number changes).
 
-## When does it become a recipe?
-- When a second mark over a picture is built; the gallery caption is the next one. The recipe is cut from these two tokens then.
+## Which parts use it?
+- `.ws-poll-picture-count`, the count of a poll's or an agent question's pictures (#10037).
+- The picture tiles recipe (#12924, `picture-tiles-card.md`): `.pg-pic-mark` ("Cover", "Small") and the tool bars `.pg-pic-tools` over a tile.
 
 ## What was decided?
 - Architect (2026-11-17, agent channel message 8559), asked by the worker of #10037 whether the mark should be a shared recipe at once.

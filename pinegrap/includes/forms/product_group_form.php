@@ -205,16 +205,10 @@ function pg_product_group_form_cards($liveform, $values, $form)
                                 </div>
                             </div>
 
-                            <div class="card mb-7">
-                                <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Image Options') . '
-                                </h2>
-                                <div class="card-body">
-                                    <div class="row">
-                                        <div class="col-12 mt-5">
-                                            ' . pg_pb_render_image_picker(
-                                                    $v['images'],
-                                                    '<button type="button" class="btn btn-sm btn-outline theme-secondary ms-auto" data-bs-toggle="dialog" data-bs-target="#image_code" title="' . lang('Code') . '"><i class="bi bi-code-slash"></i></button>') . '
+                            <div class="mb-7">
+                                ' . pg_pb_render_image_picker(
+                                        $v['images'],
+                                        array('tags_dialog' => 'image_code', 'user' => isset($GLOBALS['user']) ? $GLOBALS['user'] : null)) . '
 
                                             <dialog class="dialog dialog-lg" id="image_code" aria-labelledby="image_code_title">
                                                         <div class="dialog-header">
@@ -233,9 +227,6 @@ function pg_product_group_form_cards($liveform, $values, $form)
                                                             </div>
                                                         </div>
                                             </dialog>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
 
                             <div class="card mb-7">

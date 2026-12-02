@@ -87,49 +87,71 @@
 
     /* --------------------------------------------------- main image picker */
 
-    /* The cover image is the first one in the list, which is invisible unless
-       we say so — and the list is sortable, so "first" changes. */
+    /* The cover is the first tile (twice the size, by CSS) and the list is
+       sortable, so "first" changes: the cover mark, the cover's full picture
+       against the other tiles' panel thumbs, the grip's label, the count and
+       the empty state all follow the order here. */
     function refreshCoverBadge() {
 
-        var $items = $('#software_image_picker_container .item');
+        var $container = $('#software_image_picker_container');
+        var $items = $container.find('.item');
 
-        /* Tiles the picker appends arrive without this. Firefox ignores the
-           -webkit-user-drag rule in the stylesheet, so the attribute is what
-           actually stops the browser tearing the picture out as a drag payload
-           when the operator meant to reorder the list. */
+        /* Firefox ignores -webkit-user-drag, so the attribute is what stops
+           the browser tearing the picture out as a drag payload when the
+           operator meant to reorder the list. */
         $items.find('img').attr('draggable', 'false');
 
-        $items.find('.pg-pb-cover-badge').remove();
+        /* The Add tile stays last: the picker appends after it. Moved only
+           when it is not last already, or the container's observer would
+           call this again for ever. */
+        var add = $container.children('.pg-pic-add')[0];
 
-        /* The keyboard path: a grip button on every tile, the arrow keys on it
-           move the tile (moveImage below). Added here because the picker
-           appends tiles from backend.src.js; kept rather than redrawn, so a
-           grip that has focus keeps it while the tiles move. */
+        if (add && add !== $container[0].lastElementChild) {
+            $container[0].appendChild(add);
+        }
+
+        $items.find('.pg-pic-mark-cover').remove();
+
         $items.each(function(index) {
             var $grip = $(this).find('.pg-pb-move');
+            var $img = $(this).find('.pg-pic-img');
+            var want = (index === 0) ? $img.attr('data-pg-full') : $img.attr('data-pg-thumb');
 
-            if (!$grip.length) {
-                $grip = $('<button type="button" class="pg-pb-move btn btn-link p-0 me-auto fg-secondary bi bi-arrows-move"></button>')
-                    .attr('title', label('reorder_hint'));
-                var $header = $(this).find('.card-header').first();
-                ($header.length ? $header : $(this)).prepend($grip);
+            if (want && ($img.attr('src') !== want)) {
+                $img.attr('src', want);
             }
 
+            $grip.attr('title', label('reorder_hint'));
             $grip.attr('aria-label', label('move_photo')
                 .replace('{position}', index + 1)
                 .replace('{total}', $items.length));
         });
 
         if ($items.length) {
-            $items.first().append(
-                '<span class="badge theme-primary pg-pb-cover-badge">' + esc(label('Cover')) + '</span>');
+            $items.first().find('.pg-pic-marks').prepend(
+                '<span class="pg-pic-mark pg-pic-mark-cover"><i class="bi bi-star-fill" aria-hidden="true"></i>' + esc(label('Cover')) + '</span>');
         }
 
-        $('#pg_pb_image_empty').toggleClass('d-none', $items.length > 0);
+        $('#pg_pb_pics_count').text($items.length);
+        $('#pg_pb_image_drop').toggleClass('is-empty', $items.length === 0);
 
         if (typeof updatePreview === 'function') {
             updatePreview();
         }
+    }
+
+    /* The "Small" mark on a tile uploaded here under the shop's minimum
+       (add_file.php's too_small). A picture chosen from the library is never
+       measured. */
+    function markSmall(name) {
+
+        $('#software_image_picker_container input[name="selected_images[]"]').filter(function () {
+            return this.value === name;
+        }).closest('.item').find('.pg-pic-marks').each(function () {
+            if (!$(this).find('.pg-pic-mark-warn').length) {
+                $(this).append('<span class="pg-pic-mark pg-pic-mark-warn"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>' + esc(label('Small')) + '</span>');
+            }
+        });
     }
 
     (function mainImages() {
@@ -150,14 +172,25 @@
                 draggable: '.item',
                 animation: 100,
                 forceFallback: true,
-                /* Otherwise a press on the remove button starts a sort, and
-                   the click that was meant to delete the tile never lands.
-                   preventOnFilter stays off so that click still goes through. */
-                filter: 'button, a, input',
+                /* Otherwise a press on Remove starts a sort, and the click
+                   that was meant to take the tile out never lands. The grip
+                   is a button too but is where a tile is held, so it is let
+                   through. preventOnFilter stays off so the click still goes
+                   through. */
+                filter: 'button:not(.pg-pb-move), a, input',
                 preventOnFilter: false,
+                /* Nothing goes after the Add tile. */
+                onMove: function (event) {
+                    return !(event.related && event.related.classList.contains('pg-pic-add'));
+                },
                 onUpdate: refreshCoverBadge
             });
         }
+
+        /* Remove takes the picture off the product; the file stays. */
+        $container.on('click', '.pg-pic-remove', function () {
+            $(this).closest('.item').remove();
+        });
 
         /* The picker appends tiles from outside this file and the remove button
            is an inline onclick, so neither fires anything we can hook. Watch the
@@ -837,6 +870,10 @@
                                 'image_name': encodeURIComponent(file.name),
                                 'file_id':    file.id
                             });
+
+                            if (file.too_small) {
+                                markSmall(file.name);
+                            }
                         });
 
                         $.each(response.failed || [], function (position, failure) {
@@ -899,8 +936,7 @@
 
         function hideOverlay() {
             depth = 0;
-            $zone.removeClass('pg-pb-dragging');
-            $('#pg_pb_image_overlay').addClass('d-none');
+            $zone.removeClass('is-over');
         }
 
         /* dragenter/dragleave fire for every child the pointer crosses, so a
@@ -919,8 +955,7 @@
                 depth++;
             }
 
-            $zone.addClass('pg-pb-dragging');
-            $('#pg_pb_image_overlay').removeClass('d-none');
+            $zone.addClass('is-over');
         });
 
         $zone.on('dragleave', function (event) {
@@ -966,8 +1001,13 @@
             event.preventDefault();
         });
 
-        $('#pg_pb_image_upload').on('click', function () {
+        /* The head's Upload, the empty state's and the Add tile. */
+        $zone.on('click', '[data-pg-pics-upload]', function () {
             $('#pg_pb_image_file').trigger('click');
+        });
+
+        $zone.on('click', '[data-pg-pics-choose]', function () {
+            window.software_image_picker({ initialize: true });
         });
 
         $('#pg_pb_image_file').on('change', function () {

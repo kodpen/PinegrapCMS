@@ -698,6 +698,7 @@
     "Template name": "Şablon adı",
     "Template preview": "Şablon önizlemesi",
     "Template saved.": "Şablon kaydedildi.",
+    "Template tags": "Şablon etiketleri",
     "Template version": "Şablon sürümü",
     "Template {var:1} stopped half way: {var:2} Made before it stopped: {var:3}.": "{var:1} şablonu yarıda kaldı: {var:2} Durmadan önce açılanlar: {var:3}.",
     "Template's palette": "Şablonun paleti",
