@@ -359,3 +359,22 @@ function test_bundle_discount_bp_from_input_with_the_sign()
 	pg_assert_same(0, pg_bundle_discount_bp_from_input('%'));
 	pg_assert_same(0, pg_bundle_discount_bp_from_input('10%%5'), 'two signs are no number');
 }
+
+// A product in the Recycle Bin cannot go into a bundle: the bundle would sell
+// a product taken out of the shop, and the bin could never empty it.
+function test_bundle_component_problem_in_the_bin()
+{
+	pg_assert_same('A product in the Recycle Bin cannot be part of a bundle.', pg_bundle_component_problem(array('bundle' => '0', 'recycled' => '1')), 'binned');
+	pg_assert_same('', pg_bundle_component_problem(array('bundle' => '0', 'recycled' => '0')), 'live');
+	pg_assert_same('', pg_bundle_component_problem(array('bundle' => '0')), 'a row read before the bin columns');
+}
+
+// The stock moves of a bundle's components carry the order number, as a
+// plain line's do; the order id stands in only when there is none.
+function test_bundle_sale_ref()
+{
+	pg_assert_same('10045', pg_bundle_sale_ref(array('order_id' => '31', 'order_number' => '10045')), 'the order number');
+	pg_assert_same('31', pg_bundle_sale_ref(array('order_id' => '31', 'order_number' => '')), 'no number: the id');
+	pg_assert_same('31', pg_bundle_sale_ref(array('order_id' => '31', 'order_number' => null)), 'no orders row: the id');
+	pg_assert_same('', pg_bundle_sale_ref(null), 'no line');
+}

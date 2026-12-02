@@ -120,13 +120,19 @@ function pg_bundle_items_normalize($items, $bundle_id = 0)
  * Why a product cannot go into a bundle, '' when it can.
  *
  * @param array $product products row: bundle, selection_type, gift_card, recurring,
- *                       grant_private_access
+ *                       grant_private_access, recycled when the column exists
  * @return string the reason, in English for lang()
  */
 function pg_bundle_component_problem($product)
 {
     if (!empty($product['bundle'])) {
         return 'A bundle cannot hold another bundle.';
+    }
+
+    // The bundle would go on selling a product taken out of the shop, and
+    // the bin could never empty it (a component is never deleted).
+    if (!empty($product['recycled'])) {
+        return 'A product in the Recycle Bin cannot be part of a bundle.';
     }
 
     if (isset($product['selection_type']) && ($product['selection_type'] === 'donation')) {
@@ -277,7 +283,8 @@ function pg_bundle_items($bundle_id)
             products.selection_type,
             products.gift_card,
             products.recurring,
-            products.grant_private_access
+            products.grant_private_access" . (pg_schema_has('products', 'recycled') ? ',
+            products.recycled' : '') . "
         FROM product_bundle_items
         INNER JOIN products ON products.id = product_bundle_items.product_id
         WHERE product_bundle_items.bundle_id = ?
@@ -323,7 +330,8 @@ function pg_bundle_items_problem($bundle_id, $items)
     }
 
     $found = db_items(
-        "SELECT id, bundle, selection_type, gift_card, recurring, grant_private_access
+        "SELECT id, bundle, selection_type, gift_card, recurring, grant_private_access"
+            . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
         FROM products
         WHERE id IN (" . implode(',', $ids) . ")");
 
