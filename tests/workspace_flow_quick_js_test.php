@@ -387,6 +387,72 @@ function test_workspace_flow_quick_js_ways_in()
 	}
 }
 
+// The Summary's marks: a problem under the step whose box it names, the
+// start's line holding what no step is, a loop's End box its loop's; any
+// problem makes the flow a draft. The dry check's key leaves out the name
+// and the switch.
+function test_workspace_flow_quick_js_marks()
+{
+	$out = workspace_flow_quick_js_test_run('
+		var steps = [
+			{ id: "tell", kind: "notify", config: { text: "Hi" }, steps: [] },
+			{ id: "each", kind: "for_each", config: {}, steps: [{ id: "post", kind: "post", config: {}, steps: [] }] }
+		];
+		var found = Q.marks(steps, [
+			{ node: "tell", code: "bad_config", text: "The box Let people know needs the people to tell." },
+			{ node: "tell", code: "bad_config", text: "The box Let people know needs the people to tell." },
+			{ node: "post", code: "bad_config", text: "Needs a channel." },
+			{ node: "only_when1", code: "bad_config", text: "Needs a value." },
+			{ node: "loop_end1", code: "bad_config", text: "Collects nothing." }
+		]);
+		var chosen = { start: "manual", config: {}, only_when: [], steps: steps, name: "A", publish: true };
+		var renamed = JSON.parse(JSON.stringify(chosen));
+
+		renamed.name = "B";
+		renamed.publish = false;
+
+		var changed = JSON.parse(JSON.stringify(chosen));
+
+		changed.steps[0].config.user_ids = [5];
+
+		return {
+			found: found,
+			none: Q.marks(steps, []),
+			same: Q.checkKey(C, chosen) === Q.checkKey(C, renamed),
+			changed: Q.checkKey(C, chosen) !== Q.checkKey(C, changed),
+			empty: Q.checkKey(C, { start: "", config: {}, only_when: [], steps: [] })
+		};
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['found']['draft']);
+	pg_assert_same(array('The box Let people know needs the people to tell.'), $out['found']['steps']['tell'], 'once under its step');
+	pg_assert_same(array('Needs a channel.'), $out['found']['steps']['post']);
+	pg_assert_same(array('Collects nothing.'), $out['found']['steps']['each'], 'the End box is its loop\'s');
+	pg_assert_same(array('Needs a value.'), $out['found']['start']);
+	pg_assert_same(array('steps' => array(), 'start' => array(), 'draft' => false), $out['none']);
+	pg_assert_true($out['same'], 'name and switch are not asked about');
+	pg_assert_true($out['changed'], 'a setting is');
+	pg_assert_same('', $out['empty']);
+}
+
+// The Summary asks the dry check and draws what it says: the lead and the
+// main button speak of a draft, a late answer is dropped, and a drafted
+// flow is not sent to be published.
+function test_workspace_flow_quick_js_summary_check()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+
+	pg_assert_contains("K.api('ws_flow_quick_check',", $source);
+	pg_assert_contains("(checkKey(state.quick, state.chosen) !== key)", $source);
+	pg_assert_contains("draft ? t('fl_quick_save_draft')", $source);
+	pg_assert_contains("lead.textContent = t('fl_quick_draft');", $source);
+	pg_assert_contains("publish: !open && state.chosen.publish && !drafted(state)", $source);
+}
+
 // The dialog is served in the flow bundle after the canvas, and every text
 // it asks for is one of the flow strings.
 function test_workspace_flow_quick_js_wiring()

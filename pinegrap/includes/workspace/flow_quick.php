@@ -807,6 +807,54 @@ function ws_flow_quick_setup($viewer, $data)
 }
 
 /**
+ * What the choices would leave unfinished, before anything is saved: the
+ * graph ws_flow_quick_setup() would make (ws_flow_quick_graph()) and the
+ * draft problems its save reports (ws_flow_problems(), with the Workspace
+ * off also ws_flow_workspace_problems()), each with the id of its box.
+ * The Summary marks the steps by them. Pure.
+ *
+ * @param array $catalogue    ws_flow_quick_catalogue()
+ * @param array $choices      see the file's docblock
+ * @param bool  $workspace_on ws_enabled()
+ * @return array ok, error, status, field, problems (node, code, text)
+ */
+function ws_flow_quick_problems($catalogue, $choices, $workspace_on = true)
+{
+    $built = ws_flow_quick_graph($catalogue, $choices);
+
+    if (!$built['ok']) {
+        return ws_flow_refusal($built['error'], 422, $built['field']) + array('problems' => array());
+    }
+
+    $problems = array();
+
+    foreach (array_merge(ws_flow_problems($built['graph']), ws_flow_workspace_problems($workspace_on, $built['graph'])) as $problem) {
+        $problems[] = array('node' => (string) ($problem['node'] ?? ''), 'code' => (string) ($problem['code'] ?? ''), 'text' => (string) ($problem['text'] ?? ''));
+    }
+
+    return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'problems' => $problems);
+}
+
+/**
+ * The quick setup's dry check for a person: what ws_flow_quick_setup()
+ * would save as draft problems for the same choices, nothing saved.
+ *
+ * @param array $viewer
+ * @param array $data   the choices
+ * @return array ok, error, status, field, problems
+ */
+function ws_flow_quick_check($viewer, $data)
+{
+    $fill = ws_flow_quick_fill($viewer);
+
+    if ($fill === null) {
+        return ws_flow_refusal(lang('Only people in the team can build flows.'), 403) + array('problems' => array());
+    }
+
+    return ws_flow_quick_problems(ws_flow_quick_catalogue($fill), $data, ws_enabled());
+}
+
+/**
  * The catalogue the quick setup dialog reads, filled for the person; null
  * for whoever does not build flows.
  *
