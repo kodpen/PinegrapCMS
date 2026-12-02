@@ -64,3 +64,25 @@ function test_currency_erp_select_and_order_report_use_the_label()
 	pg_assert_contains("' - ' . pg_currency_label(\$names[\$code])", $fx, 'the allowed currencies name by label');
 	pg_assert_contains("pg_currency_label(\$row['name']) . ' (' . \$row['code'] . ')'", $report, 'the report filter names by label');
 }
+
+// The site's currency pickers (classic pages, custom layouts, the cart and
+// checkout widgets) and the note under a converted total name a currency
+// through the label, as the classic picker did: before, a Turkish site read
+// "US Dollar (USD)" in one picker and "ABD Doları (USD)" in the other, and
+// "...exchange rate to US Dollar" under the total. The order list's and the
+// visitor report's currency filters likewise.
+function test_currency_site_pickers_and_total_note_use_the_label()
+{
+	$files = array('get_catalog.php', 'get_catalog_detail.php', 'get_order_preview.php', 'get_order_form.php',
+		'get_express_order.php', 'get_shipping_method.php', 'get_shopping_cart.php', 'get_order_receipt.php',
+		'get_order_receipt_in_plain_text.php', 'get_view_order_screen_content.php', 'view_visitor_report.php',
+		'includes/fn/widgets_cart.php', 'includes/fn/widgets_express_order.php', 'includes/fn/forms.php');
+
+	foreach ($files as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_true(preg_match('/\$(currency|currency_row|c|row)\[\'name\'\] \. \' \(\'/', $source) === 0, $file . ' names no currency by its stored name');
+		pg_assert_true(strpos($source, 'h($row[\'name\']) . \' (\'') === false, $file . ' names no filter option by its stored name');
+		pg_assert_true(strpos($source, "SELECT name FROM currencies WHERE id = '\" . BASE_CURRENCY_ID") === false, $file . ' reads the base name through pg_base_currency_label()');
+	}
+}

@@ -1604,7 +1604,7 @@ function get_shipping_method_content($properties) {
                 $currency_options = array();
 
                 foreach ($currencies as $currency_row) {
-                    $label = h($currency_row['name'] . ' (' . $currency_row['code'] . ')');
+                    $label = h(pg_currency_label($currency_row['name']) . ' (' . $currency_row['code'] . ')');
 
                     $currency_options[$label] = $currency_row['id'];
                 }

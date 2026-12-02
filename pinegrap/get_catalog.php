@@ -1362,7 +1362,7 @@ function get_catalog($properties) {
                 $currency_options = array();
 
                 foreach ($currencies as $currency) {
-                    $label = h($currency['name'] . ' (' . $currency['code'] . ')');
+                    $label = h(pg_currency_label($currency['name']) . ' (' . $currency['code'] . ')');
 
                     $currency_options[$label] = $currency['id'];
                 }

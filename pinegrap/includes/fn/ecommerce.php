@@ -9173,6 +9173,21 @@ function pg_currency_label($name)
 }
 
 /**
+ * The base currency's name as a visitor or the panel reads it
+ * (pg_currency_label()), for the note under a converted total: "based on
+ * our current exchange rate to {name}". A store without a base row is
+ * priced in USD (init.php), so it is named as that.
+ *
+ * @return string plain text
+ */
+function pg_base_currency_label()
+{
+    $name = defined('BASE_CURRENCY_ID') ? (string) db_value("SELECT name FROM currencies WHERE id = '" . (int) BASE_CURRENCY_ID . "'") : '';
+
+    return pg_currency_label(($name !== '') ? $name : 'US Dollar');
+}
+
+/**
  * The rows of the currency list (view_currencies.php) in the order of its
  * sort levels, as the screen shows them: the name by its displayed label
  * (pg_currency_label()) and the symbol by its character, not the stored

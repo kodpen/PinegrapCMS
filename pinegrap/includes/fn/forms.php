@@ -4640,7 +4640,7 @@ function get_currency_options($currency_code = '')
         } else {
             $selected = '';
         }
-        $output .= '<option value="' . h($row['code']) . '"' . $selected . '>' . h($row['name']) . ' (' . h($row['code']) . ')</option>';
+        $output .= '<option value="' . h($row['code']) . '"' . $selected . '>' . h(pg_currency_label($row['name'])) . ' (' . h($row['code']) . ')</option>';
     }
     return $output;
 }

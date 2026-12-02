@@ -1138,13 +1138,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     if (pg_order_display_converts()) {
         $output_unconverted_total = '* (' . prepare_amount($grand_total) . ' ' . h(BASE_CURRENCY_CODE) . ')';
 
-        $base_currency_name = db_value("SELECT name FROM currencies WHERE id = '" . BASE_CURRENCY_ID . "'");
-
-        // If a base currency name was not found (e.g. no currencies),
-        // then set to US dollar.
-        if ($base_currency_name == '') {
-            $base_currency_name = 'US Dollar';
-        }
+        $base_currency_name = pg_base_currency_label();
 
         $output_multicurrency_disclaimer =
             lang(array('string' => '*This amount is based on our current currency exchange rate to {var:1} and may differ from the exact charges (displayed above in {var:1}).', 'vars' => $base_currency_name)) . "\n" .
