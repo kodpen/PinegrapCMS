@@ -109,3 +109,86 @@ function test_workspace_flow_problems_name_boxes_as_the_canvas()
 	pg_assert_true(in_array('The box Post a message (1) reads a value of a box that is not in the flow.', $texts, true), 'a box gone: ' . implode(' | ', $texts));
 	pg_assert_true(in_array('The box Post a message (1) reads Post a message (2) › Message, but the box Post a message (2) does not come before it.', $texts, true), 'a value by its box and label: ' . implode(' | ', $texts));
 }
+
+// Where only the box is at hand: its title, else its kind's name, never its
+// id; a task box by its task title.
+function test_workspace_flow_box_kind_name()
+{
+	pg_assert_same('Started by hand', ws_flow_box_kind_name(ws_flow_names_test_node('start', 'manual')), 'untitled: the kind');
+	pg_assert_same('Post a message', ws_flow_box_kind_name(ws_flow_names_test_node('step1', 'post')), 'untitled: the kind');
+	pg_assert_same('Tell the team', ws_flow_box_kind_name(ws_flow_names_test_node('step1', 'post', array(), 'Tell the team')), 'the label');
+	pg_assert_same('Call back', ws_flow_box_kind_name(ws_flow_names_test_node('step2', 'task', array('title' => 'Call back'))), 'the task title');
+	pg_assert_same('mystery', ws_flow_box_kind_name(ws_flow_names_test_node('step3', 'mystery')), 'an unknown kind: its key');
+	pg_assert_same('step1', ws_flow_box_name(ws_flow_names_test_node('step1', 'post')), 'ids are still compared by ws_flow_box_name()');
+}
+
+// A graph's box by the canvas's name, numbered among untitled boxes of one
+// kind; a box the graph lacks by its kind.
+function test_workspace_flow_graph_box_name()
+{
+	$graph = array('nodes' => array(
+		ws_flow_names_test_node('start', 'manual'),
+		ws_flow_names_test_node('step1', 'post'),
+		ws_flow_names_test_node('step2', 'post'),
+	));
+
+	pg_assert_same('Started by hand', ws_flow_graph_box_name($graph, $graph['nodes'][0]));
+	pg_assert_same('Post a message (2)', ws_flow_graph_box_name($graph, $graph['nodes'][2]));
+	pg_assert_same('Post a message', ws_flow_graph_box_name(array('nodes' => array()), $graph['nodes'][1]), 'not in the graph: the kind');
+}
+
+// What people read of a run names no box by its id: the trial's steps, the
+// activity log, the failure notice, events, the API's steps, the dashboard.
+function test_workspace_flow_run_texts_name_boxes_by_kind()
+{
+	$sources = array(
+		'ws_flow_trial'                   => 'ws_flow_box_names($graph[\'nodes\'])',
+		'ws_flow_step_task'               => 'ws_flow_graph_box_name($graph, $node)',
+		'ws_flow_run_failure'             => 'ws_flow_graph_box_name($graph, $node)',
+		'ws_flow_run_event_box'           => 'ws_flow_graph_box_name($graph, $node)',
+		'ws_api_flow_run_step_present'    => 'ws_flow_graph_box_name($graph, $node)',
+		'ws_flow_loop_try'                => 'ws_flow_graph_box_name($graph, $node)',
+		'ws_flow_box_try'                 => 'ws_flow_graph_box_name($graph, $node)',
+	);
+
+	foreach (array('trial', 'run_chain_notice', 'run_events', 'api_flows', 'draft', 'split', 'failure_reason') as $file) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . (($file === 'api_flows') ? '' : 'flow_') . $file . '.php');
+	}
+
+	foreach ($sources as $name => $call) {
+		$function = new ReflectionFunction($name);
+		$source = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+		pg_assert_contains($call, $source, $name . ' names boxes as the canvas');
+		pg_assert_true(strpos($source, 'ws_flow_box_name(') === false, $name . ' shows no id for an untitled box');
+	}
+}
+
+// A trial of a graph whose boxes have no title names none of them by its id.
+function test_workspace_flow_trial_names_untitled_boxes_by_kind()
+{
+	$graph = ws_flow_graph_normalize(array(
+		'nodes' => array(
+			ws_flow_names_test_node('start', 'manual'),
+			ws_flow_names_test_node('step1', 'post', array('channel_id' => 5, 'body' => 'A')),
+			ws_flow_names_test_node('step2', 'post', array('channel_id' => 5, 'body' => 'B')),
+		),
+		'edges' => array(
+			array('from' => 'start', 'to' => 'step1', 'on' => 'next'),
+			array('from' => 'step1', 'to' => 'step2', 'on' => 'done'),
+		),
+	));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_trial.php');
+	$walk = ws_flow_trial_walk($graph, ws_flow_graph_node($graph, 'start'), array(), array(), function ($node) {
+		return array('ok' => true, 'error' => '', 'outcome' => ((string) $node['kind'] === 'manual') ? 'next' : 'done', 'refusal' => '', 'said' => '', 'texts' => array(), 'empty' => array(), 'next' => array());
+	});
+	$names = ws_flow_box_names($graph['nodes']);
+	$shown = array();
+
+	foreach ($walk['steps'] as $step) {
+		$shown[] = $names[(string) $step['node_id']] ?? ws_flow_box_kind_name(ws_flow_graph_node($graph, $step['node_id']));
+	}
+
+	pg_assert_same(array('Started by hand', 'Post a message (1)', 'Post a message (2)'), $shown);
+	pg_assert_same(array(), preg_grep('/^(start|step\d)$/', $shown), 'no id');
+}

@@ -847,9 +847,10 @@ function ws_flow_graph_normalize($graph)
 }
 
 /**
- * How a box is called where its id is a fair stand-in (run records, an AI
- * draft's lines): its label, or its id when it has none. Problems and
- * refusals name boxes with ws_flow_box_names().
+ * How a box is called where its id is a fair stand-in (comparing boxes, an
+ * AI draft's own lines): its label, or its id when it has none. What people
+ * read names boxes with ws_flow_box_names(), or ws_flow_box_kind_name() when
+ * only the box is at hand.
  *
  * @param array $node
  * @return string
@@ -857,6 +858,58 @@ function ws_flow_graph_normalize($graph)
 function ws_flow_box_name($node)
 {
     return ((string) $node['label'] !== '') ? (string) $node['label'] : (string) $node['id'];
+}
+
+/**
+ * How a box is called where only the box is at hand and people read the
+ * name: its title (ws_flow_box_raw_title()), else its kind's name, never its
+ * id. Without the graph a title holding a value stays as written and
+ * untitled boxes of one kind are not numbered; with the graph at hand
+ * ws_flow_box_names() names them.
+ *
+ * @param array      $node
+ * @param array|null $kinds ws_flow_kinds()
+ * @return string
+ */
+function ws_flow_box_kind_name($node, $kinds = null)
+{
+    $title = ws_flow_box_raw_title($node);
+
+    if ($title !== '') {
+        return $title;
+    }
+
+    $kinds = $kinds ?? ws_flow_kinds();
+    $kind = (string) ($node['kind'] ?? '');
+
+    return (string) ($kinds[$kind]['label'] ?? (($kind !== '') ? $kind : (string) ($node['id'] ?? '')));
+}
+
+/**
+ * How a box of a graph is called where people read it, the way the canvas
+ * names it (ws_flow_box_names()). The names are worked out once per graph:
+ * a run's steps read one by one share them.
+ *
+ * @param array $graph nodes of the graph
+ * @param array $node  one of its boxes
+ * @return string
+ */
+function ws_flow_graph_box_name($graph, $node)
+{
+    static $cache = array();
+
+    $nodes = (array) ($graph['nodes'] ?? array());
+    $key = md5(serialize($nodes));
+
+    if (!isset($cache[$key])) {
+        if (count($cache) >= 32) {
+            $cache = array();
+        }
+
+        $cache[$key] = ws_flow_box_names($nodes);
+    }
+
+    return $cache[$key][(string) ($node['id'] ?? '')] ?? ws_flow_box_kind_name($node);
 }
 
 /**

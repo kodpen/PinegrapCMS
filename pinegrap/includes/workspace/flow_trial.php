@@ -464,6 +464,7 @@ function ws_flow_trial($viewer, $flow, $data)
     });
 
     $steps = array();
+    $names = ws_flow_box_names($graph['nodes']);
 
     foreach ($walk['steps'] as $step) {
         $tried = $step['tried'];
@@ -474,7 +475,7 @@ function ws_flow_trial($viewer, $flow, $data)
             'node_id' => $step['node_id'],
             'kind'    => $kind,
             'label'   => (string) (ws_flow_kinds()[$kind]['label'] ?? $kind),
-            'name'    => ws_flow_box_name($node),
+            'name'    => $names[(string) $node['id']] ?? ws_flow_box_kind_name($node),
             'status'  => $step['status'],
             'outcome' => $step['outcome'],
             'choices' => $step['choices'],

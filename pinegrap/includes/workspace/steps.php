@@ -2645,7 +2645,7 @@ function ws_flow_box_try($viewer, $flow, $data)
     // A split takes one arm by its shares; a try takes the first.
     if ($kind === 'split') {
         $split = ws_flow_split_normalize($node['config']);
-        $problems = ws_flow_split_problems($split, ws_flow_box_name($node));
+        $problems = ws_flow_split_problems($split, ws_flow_graph_box_name($graph, $node));
 
         if (!empty($problems)) {
             return array('refusal' => (string) $problems[0]) + $answer;
@@ -2709,7 +2709,7 @@ function ws_flow_box_try($viewer, $flow, $data)
         // What it would wait, and when the boxes after it would start were
         // it reached now; nothing waits.
         case 'delay':
-            $problems = ws_flow_delay_problems($node['config'], ws_flow_box_name($node));
+            $problems = ws_flow_delay_problems($node['config'], ws_flow_graph_box_name($graph, $node));
 
             if (!empty($problems)) {
                 return array('refusal' => (string) $problems[0]) + $answer;

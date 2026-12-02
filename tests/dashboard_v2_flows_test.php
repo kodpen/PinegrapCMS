@@ -20,6 +20,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 	define('PG_DASHBOARD_V2', true);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/flows.php');
 
 function test_dashboard_v2_flow_node_states()
@@ -55,7 +56,8 @@ function test_dashboard_v2_flow_path_follows_the_arrow_taken()
 
 	pg_assert_same(array('s', 'c', 'a', 't'), array_column($path, 'id'), 'the taken arrow, a loop stops');
 	pg_assert_same(array('done', 'done', 'waiting', 'todo'), array_column($path, 'state'), 'states');
-	pg_assert_same('c', $path[1]['name'], 'a box without a label shows its id');
+	pg_assert_same('Condition', $path[1]['name'], 'a box without a label shows its kind');
+	pg_assert_same('Form arrived', $path[0]['name'], 'a label stays');
 
 	pg_assert_same(array('s', 'c', 'x'), array_column(pg_dashboard_v2_flow_path($graph, 's', array('s' => 'done')), 'id'), 'not reached: the first arrow drawn');
 	pg_assert_same(array(), pg_dashboard_v2_flow_path($graph, 'missing', array()), 'no start box');

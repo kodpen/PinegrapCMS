@@ -149,7 +149,7 @@ function ws_flow_run_event_box($step, $graph, $words)
     return array(
         'node_id'     => (string) $step['node_id'],
         'kind'        => $kind,
-        'name'        => $words ? ($node ? ws_flow_box_name($node) : (string) $step['node_id']) : null,
+        'name'        => $words ? ($node ? ws_flow_graph_box_name($graph, $node) : (string) $step['node_id']) : null,
         'status'      => (string) $step['status'],
         'outcome'     => ((string) $step['outcome'] !== '') ? (string) $step['outcome'] : null,
         'task_id'     => ($task_id > 0) ? $task_id : null,

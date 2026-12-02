@@ -1348,7 +1348,7 @@ function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = nu
         'node_id'     => (string) $step['node_id'],
         'pass'        => (int) ($step['pass'] ?? 0),
         'kind'        => $kind,
-        'name'        => $node ? ws_flow_box_name($node) : (string) $step['node_id'],
+        'name'        => $node ? ws_flow_graph_box_name($graph, $node) : (string) $step['node_id'],
         'status'      => (string) $step['status'],
         'outcome'     => ((string) $step['outcome'] !== '') ? (string) $step['outcome'] : null,
         'task_id'     => ($task_id > 0) ? $task_id : null,

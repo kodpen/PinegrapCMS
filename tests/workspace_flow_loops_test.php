@@ -564,17 +564,17 @@ function test_workspace_flow_loops_box_try()
 	pg_assert_same('Choose a run to read the list with the values it gave.', ws_flow_loop_try($graph, $each, array(), false)['said']);
 
 	$each['config']['list'] = '{{node.webhook_1.body|[]}}';
-	pg_assert_same('The list of for_each_1 cannot have a “When empty, write” text: remove it, the list is read as it is.', ws_flow_loop_try($graph, $each, array(), true)['said']);
+	pg_assert_same('The list of For each cannot have a “When empty, write” text: remove it, the list is read as it is.', ws_flow_loop_try($graph, $each, array(), true)['said']);
 
 	$tried = ws_flow_loop_try($graph, $nodes['for_each_end_1'], array(), false);
-	pg_assert_same('For each item of the loop of for_each_1, gathers Let people know › People told into its list and counts the items done and failed.', $tried['said']);
+	pg_assert_same('For each item of the loop of For each, gathers Let people know › People told into its list and counts the items done and failed.', $tried['said']);
 	pg_assert_same('done', $tried['outcome']);
 
 	$end = $nodes['for_each_end_1'];
 	$end['config']['collect'] = '';
-	pg_assert_same('Counts the items of the loop of for_each_1 done and failed; it gathers no value.', ws_flow_loop_try($graph, $end, array(), false)['said']);
+	pg_assert_same('Counts the items of the loop of For each done and failed; it gathers no value.', ws_flow_loop_try($graph, $end, array(), false)['said']);
 	$end['config']['for_each'] = 'nothing';
-	pg_assert_same('The box for_each_end_1 ends no loop: choose the loop it ends.', ws_flow_loop_try($graph, $end, array(), false)['said']);
+	pg_assert_same('The box End for each ends no loop: choose the loop it ends.', ws_flow_loop_try($graph, $end, array(), false)['said']);
 
 	pg_assert_same(null, ws_flow_loop_try($graph, $nodes['notify_1'], array(), false), 'other kinds are not answered here');
 

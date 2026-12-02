@@ -103,18 +103,20 @@ function ws_flow_empty_entries($empty, $nodes, $values, $label)
 {
     $out = array();
     $kinds = ws_flow_kinds();
+    $names = null;
 
     foreach ((array) $empty as $item) {
         $giver = ws_flow_value_giver((string) $item['box'], (array) $nodes, $kinds);
         $given = $values[ws_step_value_box(array(1 => (string) $item['box']))] ?? array();
         $name = $giver ? (string) $label($giver, (string) $item['key']) : '';
         $nothing = $giver && ((string) $giver['kind'] === 'row_get') && ((string) ($given['found'] ?? '') === '0');
+        $names = ($giver && ($names === null)) ? ws_flow_box_names((array) $nodes, $kinds) : $names;
 
         $out[] = array(
             'node_id' => $giver ? (string) $giver['id'] : '',
             'token'   => ((string) $item['box'] === '') ? '{{trigger.' . $item['key'] . '}}' : '{{node.' . $item['box'] . '.' . $item['key'] . '}}',
             'key'     => (string) $item['key'],
-            'box'     => $giver ? ws_flow_box_name($giver) : (string) $item['box'],
+            'box'     => $giver ? ($names[(string) $giver['id']] ?? ws_flow_box_kind_name($giver, $kinds)) : (string) $item['box'],
             'name'    => ($name !== '') ? $name : (string) $item['key'],
             'said'    => $nothing ? (string) ($given['text'] ?? '') : '',
         );

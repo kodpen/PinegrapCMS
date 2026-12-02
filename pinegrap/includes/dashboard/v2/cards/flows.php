@@ -63,7 +63,7 @@ function pg_dashboard_v2_flow_node_state($status)
 /**
  * The path of a run as a line of boxes: from the start box along the arrows
  * the run took, else the first arrow drawn, then a window of at most $limit
- * boxes around the first box not done. Pure.
+ * boxes around the first box not done, each named by ws_flow_box_names().
  *
  * @param array  $graph    nodes (id, label, kind), edges (from, to)
  * @param string $start_id the start box
@@ -104,12 +104,13 @@ function pg_dashboard_v2_flow_path($graph, $start_id, $steps, $limit = PG_DASHBO
         $current = $next;
     }
 
+    // Named as the canvas names them: an untitled box by its kind.
+    $names = ws_flow_box_names($nodes);
     $out = array();
     foreach ($path as $id) {
-        $label = (string) ($nodes[$id]['label'] ?? '');
         $out[] = array(
             'id'    => $id,
-            'name'  => ($label !== '') ? $label : $id,
+            'name'  => $names[$id] ?? $id,
             'state' => pg_dashboard_v2_flow_node_state(array_key_exists($id, $steps) ? $steps[$id] : null),
         );
     }
@@ -353,8 +354,9 @@ function pg_dashboard_v2_card_flows($user, $period, $compare)
         if ((string) $run['status'] === 'failed') {
             $step = db_item("SELECT node_id FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY id DESC LIMIT 1");
             if (is_array($step)) {
-                $node = ws_flow_graph_node(ws_flow_run_graph($run), $step['node_id']);
-                $failed = array('node_id' => (string) $step['node_id'], 'name' => $node ? ws_flow_box_name($node) : (string) $step['node_id']);
+                $graph = ws_flow_run_graph($run);
+                $node = ws_flow_graph_node($graph, $step['node_id']);
+                $failed = array('node_id' => (string) $step['node_id'], 'name' => $node ? ws_flow_graph_box_name($graph, $node) : (string) $step['node_id']);
             }
         }
 

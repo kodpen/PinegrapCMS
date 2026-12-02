@@ -3152,9 +3152,9 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
         return ws_scheduled_fill($text, $fill);
     });
 
-    // A title that was only values the run left empty: the box's name; a
-    // run about a customer adds their name.
-    $title = ws_flow_task_title_customer(($texts['title'] !== '') ? $texts['title'] : ws_flow_box_name($node), (string) ($context['subject_name'] ?? ''));
+    // A title that was only values the run left empty: the box's name as the
+    // canvas names it; a run about a customer adds their name.
+    $title = ws_flow_task_title_customer(($texts['title'] !== '') ? $texts['title'] : ws_flow_graph_box_name($graph, $node), (string) ($context['subject_name'] ?? ''));
     $marker = ws_flow_task_marker((string) ($context['flow_name'] ?? $flow['name']), (int) $run['id'], ws_flow_box_unique_name($graph, $node));
     $channel_id = ws_flow_run_channel_id($run);
     $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
@@ -4081,8 +4081,9 @@ function ws_flow_step_mend($viewer, $run, $node_id, $how)
     ws_flow_run_refresh((int) $run['id']);
 
     $flow = ws_flow($run['flow_id']);
-    $node = ws_flow_graph_node(ws_flow_run_graph($run), $step['node_id']);
-    $box = $node ? ws_flow_box_name($node) : (string) $step['node_id'];
+    $graph = ws_flow_run_graph($run);
+    $node = ws_flow_graph_node($graph, $step['node_id']);
+    $box = $node ? ws_flow_graph_box_name($graph, $node) : (string) $step['node_id'];
 
     $vars = array($flow ? $flow['name'] : '', (int) $run['id'], $box);
 

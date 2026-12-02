@@ -247,7 +247,7 @@ function ws_flow_split_text($config)
 function ws_flow_split_run($step, $node)
 {
     $config = ws_flow_split_normalize((array) ($node['config'] ?? array()));
-    $problems = ws_flow_split_problems($config, ws_flow_box_name($node));
+    $problems = ws_flow_split_problems($config, ws_flow_box_kind_name($node));
 
     if (!empty($problems)) {
         ws_flow_step_settle($step, 'running', 'failed', '', (string) $problems[0]);
