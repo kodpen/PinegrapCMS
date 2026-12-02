@@ -88463,7 +88463,7 @@ const StyleDesigner = (function () {
                 window.pgConfirm({
                     title: _sdT('Load revision #{var}?', no),
                     message: _sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'),
-                    confirmText: _sdT('Load'), cancelText: _sdT('Cancel')
+                    confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
                 }).then(function (ok) { if (ok) go(); });
             } else if (window.confirm(_sdT('The page on the canvas is replaced by this revision. Nothing is published until you save.'))) {
                 go();
