@@ -333,6 +333,21 @@ function pg_payment_driver($key)
 }
 
 /**
+ * A driver's label for a sentence or a line, '' when the key names no driver
+ * (an order placed without a gateway, a driver no longer installed), so a
+ * caller never indexes pg_payment_driver()'s null.
+ *
+ * @param string $key driver key
+ * @return string
+ */
+function pg_payment_driver_label($key)
+{
+    $definition = pg_payment_driver($key);
+
+    return is_array($definition) ? (string) $definition['label'] : '';
+}
+
+/**
  * The card driver that serves a Payment Gateway value.
  *
  * @param string $gateway config.ecommerce_payment_gateway
