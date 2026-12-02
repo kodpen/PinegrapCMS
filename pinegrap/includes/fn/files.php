@@ -1645,6 +1645,29 @@ function pg_upload_limit_hint($app_max = 0)
 }
 
 /**
+ * The rules an upload sent to add_file.php is held to: 'product' (compressed,
+ * scaled down to the shop's product ceiling, checked against its minimum)
+ * only when the caller asked for it and the shop's product pipeline
+ * (image_product_optimize) is on; '' otherwise, and the file is stored as
+ * sent (but for the site's upload cap). The product and variant set screens
+ * ask; the Pictures card does not while its "Compress and scale down"
+ * switch is off.
+ *
+ * @param mixed $posted   the posted image_profile field
+ * @param array $settings pg_image_settings()
+ * @return string 'product' or ''
+ */
+function pg_upload_image_profile($posted, $settings)
+{
+    if (!is_string($posted) || ($posted !== 'product')) {
+        return '';
+    }
+
+    return empty($settings['product_optimize']) ? '' : 'product';
+}
+
+
+/**
  * Stores one file that arrived for the file library: the rules every file
  * of the Upload File screen goes through (add_file.php), whether the browser
  * sent it or the server downloaded it from the person's cloud storage
