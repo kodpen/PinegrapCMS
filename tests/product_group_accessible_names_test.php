@@ -76,9 +76,11 @@ function test_product_group_accessible_names_image_tile_and_barcode_dialogs()
 	$js = product_group_accessible_names_source('assets/js/backend.src.js');
 
 	pg_assert_false(strpos($js, 'title="remove"') !== false, 'image tile remove still named by title="remove"');
-	pg_assert_contains('bi bi-x-lg p-0" aria-label="\' + h(pgLang(\'Remove\')) + \'"', $js);
-	pg_assert_contains('<img class="object-fit-contain w-100 h-100" alt="" src="', $js);
-	pg_assert_contains('title="\' + h(decodeURIComponent(properties.image_name)) + \'"', $js);
+	// Every pick is a picture tile (pgPicsTile()): Remove named, the
+	// picture decorative beside the tile's name.
+	pg_assert_contains('<button type="button" class="pg-pic-tool pg-pic-remove" aria-label="\' + h(pgLang(\'Remove\')) + \'"', $js);
+	pg_assert_contains('<img class="pg-pic-img" src="\' + h(thumb) + \'"', $js);
+	pg_assert_contains('alt="" draggable="false"', $js);
 
 	pg_assert_false(strpos($js, '<button type="button" class="btn-close" data-bs-dismiss="dialog"></button>') !== false, 'a dialog close button without aria-label');
 	pg_assert_contains('<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="\' + h(_L(\'Close\')) + \'"></button>', $js);

@@ -74,27 +74,12 @@ if (!$_POST) {
                                 </div>
                             </div>
                             ' . pg_contact_form_detail_cards($values, true, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent))),
-                        pg_contact_form_picture_card(true, ''),
+                        pg_contact_form_picture_card($values),
                         '
                                         <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
                     ), pg_contact_form_error_field('add_contact')) . '
                 </form>
 
-    <script>
-        // The photo x removes its item from an inline handler. This listener
-        // runs first, in the capture phase, and moves focus to Change Image,
-        // so focus does not fall to the page top with the removed button.
-        (function () {
-            var photos = document.getElementById("software_image_picker_container");
-            if (photos) {
-                photos.addEventListener("click", function (event) {
-                    if (event.target.closest(".item .card-header button[onclick]")) {
-                        photos.closest(".card").querySelector(".card-footer button").focus();
-                    }
-                }, true);
-            }
-        }());
-    </script>
 </main>' .
         output_footer();
 

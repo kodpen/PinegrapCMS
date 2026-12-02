@@ -42,13 +42,12 @@ function test_focus_after_removal_bundle_row()
 
 function test_focus_after_removal_contact_photo()
 {
-	foreach (array('add_contact.php', 'edit_contact.php') as $file) {
-		$php = focus_after_removal_source($file);
+	$js = focus_after_removal_source('assets/js/pg_contact_photo.js');
 
-		pg_assert_contains('photos.addEventListener("click", function (event) {', $php, $file . ' listens on the photo container');
-		pg_assert_contains('}, true);', $php, $file . ' listens in the capture phase, before the inline remove');
-		pg_assert_contains('photos.closest(".card").querySelector(".card-footer button").focus();', $php, $file . ' focuses Change Image');
-	}
+	// Remove takes the tile out and the dashed tile, shown in its place,
+	// takes the focus; Undo gives it back to the tile's menu button.
+	pg_assert_contains("announce(label('pics_removed').replace('{file}', name));\n            \$choose.trigger('focus');", $js, 'Remove focuses the dashed tile');
+	pg_assert_contains("\$item.find('.pg-pic-menu').trigger('focus');", $js, 'Undo focuses the tile\'s menu');
 }
 
 function test_focus_after_removal_api_sheet()

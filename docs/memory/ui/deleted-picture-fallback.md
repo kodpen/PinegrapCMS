@@ -13,7 +13,7 @@ module: contacts
 
 ## How do screens read a contact picture now?
 - `pg_contact_picture_name($file_id, $names = null)` in `includes/fn/contacts.php` returns the files row's name, or `''` when the id is 0 or the row is gone; `$names` is an id => name map a list already read (`pg_contact_list_rows()`).
-- On `''` each screen takes its own no-picture branch: the letters (`pg_avatar_markup_for()`) on the order view, Edit Contact and the Contacts list; the initial or the person icon on Edit User. `contacts.image` (an address) counts only when `file_id` is 0, as before.
+- On `''` each screen takes its own no-picture branch: the letters (`pg_avatar_markup_for()`) on the order view, Edit Contact (in the photo card's empty tile, `pg_contact_form_photo_facts()` state `gone`) and the Contacts list; the initial or the person icon on Edit User. `contacts.image` (an address) counts only when `file_id` is 0, as before.
 - Edit Contact keeps a dangling id in its hidden `file_id` input, so a Save changes nothing.
 - `print_order.php` no longer builds a contact picture: it was never printed, read a column its query lacked (`$row['image']`) and decoded the whole picture.
 

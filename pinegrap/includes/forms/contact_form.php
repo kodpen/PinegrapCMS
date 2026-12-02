@@ -515,33 +515,247 @@ function pg_contact_form_name_card($values, $is_new)
 }
 
 /**
- * The picture card of the status column.
+ * What the picture card knows of a contact's photo. Pure: the caller reads
+ * the files row (pg_contact_form_photo()).
  *
- * @param bool $is_new
- * @param string $image_html The current picture's markup, '' for none
+ * A file id with its files row is a file, drawn from the site with the
+ * change stamp and its facts printed for the tile's menu; a file id whose
+ * row was deleted in the File Manager is gone: the letters are drawn and
+ * the id is posted again, so a Save changes nothing
+ * (ui/deleted-picture-fallback.md); with no file id, contacts.image (an
+ * Unsplash pick's address, a bare name on older rows) is an address.
+ *
+ * @param array      $values   the contact's raw values (file_id, image)
+ * @param array|null $row      the files row of file_id (id, name, folder,
+ *                             type, size, image_width, image_height,
+ *                             optimized, timestamp), null when there is none
+ * @param bool       $may_edit the person may change the file (the File
+ *                             Manager's rule), so the menu offers its file
+ *                             actions
+ * @param string     $base     the site's root address
+ * @return array state ('file', 'address', 'gone' or 'none'), file_id,
+ *               image, name, src, facts (id, folder, width, height, bytes,
+ *               type, optimized, edit)
+ */
+function pg_contact_form_photo_facts($values, $row, $may_edit, $base)
+{
+    $file_id = (int) ($values['file_id'] ?? 0);
+    $image = (string) ($values['image'] ?? '');
+    $row = (is_array($row) && ((string) ($row['name'] ?? '') !== '')) ? $row : null;
+    $photo = array('state' => 'none', 'file_id' => $file_id, 'image' => '', 'name' => '', 'src' => '', 'facts' => array());
+
+    if ($file_id > 0) {
+        if (!$row) {
+            $photo['state'] = 'gone';
+
+            return $photo;
+        }
+
+        $name = (string) $row['name'];
+
+        $photo['state'] = 'file';
+        $photo['name'] = $name;
+        $photo['src'] = pg_file_stamped_address($base, encode_url_path($name), $row['timestamp'] ?? 0);
+        $photo['facts'] = array(
+            'id'        => (int) $row['id'],
+            'folder'    => (int) ($row['folder'] ?? 0),
+            'width'     => (int) ($row['image_width'] ?? 0),
+            'height'    => (int) ($row['image_height'] ?? 0),
+            'bytes'     => (int) ($row['size'] ?? 0),
+            'type'      => strtolower((string) (($row['type'] ?? '') !== '' ? $row['type'] : pathinfo($name, PATHINFO_EXTENSION))),
+            'optimized' => !empty($row['optimized']),
+            'edit'      => (bool) $may_edit);
+
+        return $photo;
+    }
+
+    if ($image !== '') {
+        $photo['state'] = 'address';
+        $photo['image'] = $image;
+        $photo['name'] = $image;
+        $photo['src'] = pg_contact_image_address($image, $base);
+    }
+
+    return $photo;
+}
+
+/**
+ * A contact's photo as the picture card draws it: the files row of its
+ * file id read once (a size not measured yet is measured once), the edit
+ * right the File Manager's (edit rights on the folder, Designer for a
+ * design file); the picture_file endpoint checks it again.
+ *
+ * @param array $values the contact's raw values (file_id, image)
+ * @return array pg_contact_form_photo_facts()
+ */
+function pg_contact_form_photo($values)
+{
+    $file_id = (int) ($values['file_id'] ?? 0);
+    $row = null;
+
+    if ($file_id > 0) {
+        $result = db_q('SELECT id, name, folder, type, size, design, image_width, image_height, optimized, timestamp FROM files WHERE id = ?', array($file_id));
+        $row = $result ? mysqli_fetch_assoc($result) : null;
+
+        if ($row && !(int) $row['image_width'] && function_exists('pg_file_image_dimensions') && in_array(strtolower((string) $row['type']), array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'), true)) {
+            list($row['image_width'], $row['image_height']) = pg_file_image_dimensions(array('id' => $row['id'], 'name' => $row['name'], 'type' => $row['type'], 'image_width' => null, 'image_height' => null));
+        }
+    }
+
+    $may_edit = $row
+        && check_edit_access($row['folder'])
+        && (empty($row['design']) || (defined('USER_ROLE') && ((int) USER_ROLE <= 1)));
+
+    return pg_contact_form_photo_facts($values, $row, $may_edit, PATH);
+}
+
+/**
+ * The contact photo's one picture tile (the "picture tiles" recipe of
+ * backend.src.css, as pgPicsTile() draws a pick in backend.src.js): the
+ * picture whole in the square, the menu's dots and Remove at its top right,
+ * "Address" at its foot for a picture kept as its address. No grip and no
+ * cover: there is one picture and no order. It posts what the save reads:
+ * file_id, and image_url for an address. A gone file posts its id alone
+ * and draws no tile. Pure.
+ *
+ * @param array $photo pg_contact_form_photo_facts()
  * @return string
  */
-function pg_contact_form_picture_card($is_new, $image_html)
+function pg_contact_form_photo_tile($photo)
 {
-    // Both screens post the picked file under file_id (and an Unsplash
-    // image under image_url), the names the save reads: under the picker's
-    // own name, selected_images[], the create screen dropped the picture.
-    $picker = 'software_image_picker({initialize:true,SingleImage:true,file_input_name:\'file_id\'});';
+    $state = (string) ($photo['state'] ?? 'none');
 
-    // Change Image opens the picture picker (software_image_picker() in
-    // backend.src.js through pgEditorPicker); its scripts are printed once.
-    return pg_editor_bridge_script() . '
-                                <div class="card mb-7 display-on-hover overflow-hidden position-relative">
-                                    <h2 class="card-header bg-reset border-0 pg-title-section">
-                                        ' . lang('Picture') . '
-                                    </h2>
-                                    <div class="card-body py-0">
-                                        <div id="software_image_picker_container" ondblclick="' . $picker . '" class="user-select-none sortable-list img-list bg-1 rounded-4 p-3 mx-0 mt-0 row g-7">' . $image_html . '</div>
+    if ($state === 'gone') {
+        return '<input type="hidden" name="file_id" value="' . (int) $photo['file_id'] . '" />';
+    }
+
+    if (($state !== 'file') && ($state !== 'address')) {
+        return '';
+    }
+
+    $facts = (array) ($photo['facts'] ?? array());
+    $name = (string) $photo['name'];
+    $attributes = ' data-pg-state="' . $state . '"';
+
+    foreach (array('id' => 'id', 'folder' => 'folder', 'width' => 'w', 'height' => 'h', 'bytes' => 'bytes') as $key => $attribute) {
+        if (!empty($facts[$key])) {
+            $attributes .= ' data-pg-' . $attribute . '="' . (int) $facts[$key] . '"';
+        }
+    }
+
+    if (!empty($facts['type']) && preg_match('/^[a-z0-9]+$/', (string) $facts['type'])) {
+        $attributes .= ' data-pg-type="' . $facts['type'] . '"';
+    }
+
+    if (!empty($facts['optimized'])) {
+        $attributes .= ' data-pg-opt="1"';
+    }
+
+    if (!empty($facts['edit'])) {
+        $attributes .= ' data-pg-edit="1"';
+    }
+
+    $inputs = ($state === 'file')
+        ? '<input type="hidden" name="file_id" value="' . (int) $facts['id'] . '" />'
+        : '<input type="hidden" name="file_id" value="0" /><input type="hidden" name="image_url" value="' . h($photo['image']) . '" />';
+
+    $marks = ($state === 'address')
+        ? '<span class="pg-pic-mark pg-pic-mark-address"><i class="bi bi-link-45deg" aria-hidden="true"></i>' . h(lang('Address')) . '</span>'
+        : '';
+
+    return
+        '<div class="item pg-pic" data-pg-name="' . h($name) . '"' . $attributes . '>'
+        . $inputs
+        . '<img class="pg-pic-img" src="' . h($photo['src']) . '" data-pg-full="' . h($photo['src']) . '" data-pg-thumb="' . h($photo['src']) . '" alt="" draggable="false" loading="lazy" />'
+        . '<span class="pg-pic-tools pg-pic-tools-end">'
+        . '<button type="button" class="pg-pic-tool pg-pic-menu" aria-haspopup="menu" aria-expanded="false" aria-label="' . h(lang('Picture menu')) . '" title="' . h(lang('Picture menu')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
+        . '<button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' . h(lang('Remove')) . '" title="' . h(lang('Remove')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
+        . '<span class="pg-pic-marks">' . $marks . '</span>'
+        . '</div>';
+}
+
+/**
+ * The words the contact photo's script says (pg_contact_photo.js): the
+ * picture's menu (pg_pics_menu.js, 'pic_menu_' and its own key) and the
+ * line under the tile.
+ *
+ * @return array
+ */
+function pg_contact_form_photo_labels()
+{
+    return array(
+        'pic_menu_menu'         => lang('Picture menu'),
+        'pic_menu_px'           => lang('{w} × {h} px'),
+        'pic_menu_gone'         => lang('File is gone'),
+        'pic_menu_address'      => lang('Address'),
+        'pic_menu_view'         => lang('View'),
+        'pic_menu_replace'      => lang('Replace…'),
+        'pic_menu_files'        => lang('Show in File Manager'),
+        'pic_menu_remove'       => lang('Remove'),
+        'pic_menu_edit'         => lang('Edit in Artifact Canvas'),
+        'pic_menu_optimize'     => lang('Optimize'),
+        'pic_menu_not_yet'      => lang('not yet'),
+        'pic_menu_optimized'    => lang('Optimized'),
+        'pic_menu_rotate_left'  => lang('Rotate left'),
+        'pic_menu_rotate_right' => lang('Rotate right'),
+        'Undo'                  => lang('Undo'),
+        'pics_removed'          => lang('{file} removed from this contact.'),
+        'pics_removed_kept'     => lang('The file stays in the File Manager.'),
+        'pics_put_back'         => lang('{file} put back.'),
+        'pics_replaced'         => lang('{file} replaced.'),
+        'pics_optimizing'       => lang('Working on {file}…'),
+        'pics_optimized'        => lang('{file} optimized.'),
+        'pics_scaled'           => lang('{file} scaled down to {w} × {h} px.'),
+        'pics_as_small'         => lang('{file} is already as small as we can make it.'),
+        'pics_turned_left'      => lang('{file} turned left.'),
+        'pics_turned_right'     => lang('{file} turned right.'),
+        'pics_bytes'            => lang('{before} → {after}'),
+        'pics_failed'           => lang('Sorry, we could not accept your request.'),
+        'no_picker'             => lang('The picker is not loaded on this screen.'));
+}
+
+/**
+ * The picture card of the status column: the contact's one photo on a
+ * picture tile with its menu (View, Replace, Remove, the file actions), or
+ * a dashed tile that opens the picker, holding the contact's letters on
+ * the edit screen. One line under the tile says what the last action did,
+ * with Undo after Remove. pg_contact_photo.js drives it.
+ *
+ * Both screens post the picture under file_id (and an Unsplash photo's
+ * address under image_url), the names the save reads; a removed photo
+ * posts neither, so the contact is saved without one.
+ *
+ * @param array      $values the contact's raw values (file_id, image), array() for none
+ * @param string     $avatar the letters drawn in the empty tile, '' for the plus
+ * @param array|null $photo  pg_contact_form_photo_facts(); null reads it
+ * @return string
+ */
+function pg_contact_form_picture_card($values, $avatar = '', $photo = null)
+{
+    $photo = is_array($photo) ? $photo : pg_contact_form_photo((array) $values);
+    $tile = pg_contact_form_photo_tile($photo);
+    $empty = !in_array($photo['state'] ?? 'none', array('file', 'address'), true);
+
+    $empty_mark = ($avatar !== '')
+        ? $avatar
+        : '<span class="pg-pic-add-icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>';
+
+    // The picker, the picture viewer and the menu come with the card; each
+    // is printed once per request.
+    return pg_editor_bridge_script()
+        . (function_exists('_pg_lightbox_assets_once') ? _pg_lightbox_assets_once() : '') . '
+                                <section class="card mb-7 pg-pics pg-pics-single' . ($empty ? ' is-none' : '') . '" id="pg_contact_photo" aria-labelledby="pg_contact_photo_title" data-pg-labels="' . h(encode_json(pg_contact_form_photo_labels())) . '">
+                                    <div class="card-body">
+                                        <div class="pg-pics-head">
+                                            <h2 class="pg-title-section" id="pg_contact_photo_title">' . h(lang('Picture')) . '</h2>
+                                        </div>
+                                        <div id="software_image_picker_container" class="pg-pics-one">' . $tile . '</div>
+                                        <button type="button" class="pg-pic pg-pic-add pg-pics-one-add" data-pg-contact-photo-choose>' . $empty_mark . '<span>' . h(lang('Choose from Files')) . '</span></button>
+                                        <p class="pg-pics-foot" id="pg_contact_photo_foot" aria-live="polite"></p>
                                     </div>
-                                    <div class="card-footer border-0 bg-transparent">
-                                        <button type="button" class="btn"  onclick="' . $picker . '"><span class="material-icons me-3" aria-hidden="true">image_search</span>' . lang('Change Image') . '</button>
-                                    </div>
-                                </div>';
+                                </section>
+                                <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_pics_menu.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_pics_menu.js') . '" defer></script>
+                                <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_contact_photo.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_contact_photo.js') . '" defer></script>';
 }
 
 /**

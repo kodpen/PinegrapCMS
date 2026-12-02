@@ -44,9 +44,11 @@ function test_contact_screens_take_the_no_picture_branch_for_a_deleted_file()
 	pg_assert_true(strpos($view_order, "\$file['name']") === false, 'the order view never reads a missing files row');
 
 	$edit_contact = contact_picture_fallback_source('edit_contact.php');
-	pg_assert_contains("pg_contact_picture_name(\$row['file_id'])", $edit_contact, 'Edit Contact asks the helper');
-	pg_assert_true(strpos($edit_contact, "\$file['name']") === false, 'Edit Contact never reads a missing files row');
-	pg_assert_contains('<input type="hidden" name="file_id" id="file_id" value="\' . (int) $row[\'file_id\'] . \'"/>', $edit_contact, 'Edit Contact keeps the stored id so a Save changes nothing');
+	$contact_form = contact_picture_fallback_source('includes/forms/contact_form.php');
+	pg_assert_contains('pg_contact_form_picture_card($row, $avatar)', $edit_contact, 'Edit Contact draws the picture card with the letters');
+	pg_assert_true(strpos($edit_contact . $contact_form, "\$file['name']") === false, 'Edit Contact never reads a missing files row');
+	pg_assert_contains("\$photo['state'] = 'gone';", $contact_form, 'a deleted files row is gone: the letters are drawn');
+	pg_assert_contains('<input type="hidden" name="file_id" value="\' . (int) $photo[\'file_id\'] . \'" />', $contact_form, 'Edit Contact keeps the stored id so a Save changes nothing');
 
 	$edit_user = contact_picture_fallback_source('edit_user.php');
 	pg_assert_contains('pg_contact_picture_address($contact_file_id)', $edit_user, 'Edit User asks the helper, which gives \'\' for a missing files row');
@@ -78,9 +80,9 @@ function test_contact_image_address()
 	pg_assert_same('', pg_contact_image_address('', '/site/'), 'no address');
 	pg_assert_same('', pg_contact_image_address(null, '/site/'), 'a missing address');
 
-	$edit_contact = contact_picture_fallback_source('edit_contact.php');
-	pg_assert_contains("data-src=\"' . h(pg_contact_image_address(\$row['image'])) . '\"", $edit_contact, 'Edit Contact draws the address through the helper');
-	pg_assert_true(strpos($edit_contact, "PATH . h(\$row['image'])") === false, 'Edit Contact no longer puts PATH before an address');
+	$contact_form = contact_picture_fallback_source('includes/forms/contact_form.php');
+	pg_assert_contains("\$photo['src'] = pg_contact_image_address(\$image, \$base);", $contact_form, 'the contact photo draws the address through the helper');
+	pg_assert_true(strpos($contact_form, "PATH . h(\$row['image'])") === false, 'no PATH before an address');
 
 	$list = contact_picture_fallback_source('includes/fn/contact_list.php');
 	pg_assert_contains("\$lazy . h(pg_contact_image_address(\$contact['image']))", $list, 'the Contacts list draws the address through the helper');

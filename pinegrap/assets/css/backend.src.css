@@ -42126,6 +42126,26 @@ main#content.pg-install {
   font-size: 2rem;
 }
 
+/* The contact photo (Add and Edit Contact): one tile, no grid and no cover,
+   the dashed tile in its place while there is none (holding the contact's
+   letters on Edit Contact); the line under it only once something happened. */
+.pg-pics-single .pg-pic {
+  width: 100%;
+  max-width: 20rem;
+  margin-inline: auto;
+}
+.pg-pics-single .pg-pics-one-add,
+.pg-pics-single.is-none .pg-pics-one {
+  display: none;
+}
+.pg-pics-single.is-none .pg-pics-one-add {
+  display: grid;
+  gap: .625rem;
+}
+.pg-pics-single .pg-pics-foot:empty {
+  display: none;
+}
+
 /* Its menu open: an accent ring says which picture the menu is about, and
    its tools stay up. */
 .pg-pic.is-menu {

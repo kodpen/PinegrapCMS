@@ -11,7 +11,7 @@ description: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_imag
 ## What is a tile?
 - `.item.pg-pic`: the hidden `selected_images[]`, `img.pg-pic-img` with `data-pg-full` and `data-pg-thumb`, the grip `.pg-pb-move` (arrow keys, read-out place) in `.pg-pic-tools-start`, the menu's dots and Remove in `.pg-pic-tools-end`, `.pg-pic-marks`; the facts as `data-pg-*` (`picture-tiles-menu.md`).
 - Two twins draw it: `pg_pb_render_picture_tile()` (stored pictures) and `window.pgPicsTile()` in `backend.src.js` (a pick or an upload, through `software_image_picker()`). A change to one is made in the other.
-- The contact photo (`SingleImage`) keeps the old markup until PT7.
+- The contact photo (`SingleImage`) is one tile of the same recipe, with no grip and no cover (PT7, `ui/contact-shared-form.md`).
 - The cover draws the picture itself, the other tiles the 320 px thumb (`pg_image_panel_thumb_url()`, JS twin `window.pgPanelThumbUrl()`); `refreshCoverBadge()` in `product_builder.js` swaps the `src` when the order changes, moves the "Cover" mark, the count and the empty state, and keeps the Add tile last.
 - A stock photo kept as its address is drawn as it is, never through the thumb.
 

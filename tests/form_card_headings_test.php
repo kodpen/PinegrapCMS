@@ -55,7 +55,8 @@ function test_form_card_titles_are_h2_with_the_same_look()
 		'ad_form.php' => 4,
 		'arrival_date_form.php' => 5,
 		'calendar_event_form.php' => 5,
-		'contact_form.php' => 8,
+		// The picture card's title stands in the picture tiles head.
+		'contact_form.php' => 7,
 		'email_campaign_profile_form.php' => 6,
 		'page_form.php' => 2,
 		'product_group_form.php' => 5,
@@ -66,6 +67,8 @@ function test_form_card_titles_are_h2_with_the_same_look()
 		$src = form_card_headings_source($file);
 		pg_assert_true(preg_match_all('/<h2 class="card-header[^"]*\b(h5|pg-title-section)\b[^"]*">/', $src) === $count, $file . ': ' . $count . ' card titles are h2.h5');
 	}
+
+	pg_assert_contains('<h2 class="pg-title-section" id="pg_contact_photo_title">', form_card_headings_source('contact_form.php'), 'the contact picture card title is an h2 section title');
 
 	$user = form_card_headings_source('user_form.php');
 	pg_assert_true(substr_count($user, '<h2 class="pg-title-section mb-0">\' . lang(\'User Rights\') . \'</h2>') === 2, 'user rights card titles are h2 section titles');

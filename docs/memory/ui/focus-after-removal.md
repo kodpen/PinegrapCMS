@@ -10,7 +10,7 @@ description: Where focus goes when a panel control removes, hides or replaces th
 ## Where is it applied?
 - ERP invoice and waybill lines (`assets/js/erp_invoice_editor.js`, `removeLine()`): the next line's product name, else the previous line's. The last line is only emptied and keeps focus.
 - Product bundle rows (`assets/js/product_bundle.js`): the next row's quantity, else `#pg_pb_bundle_search`.
-- Contact photo x (`add_contact.php`, `edit_contact.php`): the inline `onclick` removes the `.item`, so a capture-phase click listener on `#software_image_picker_container` focuses the card's Change Image button before the removal. `includes/forms/contact_form.php` and `backend.src.js` stay unchanged.
+- Contact photo Remove (`assets/js/pg_contact_photo.js`): the tile is detached and the dashed "Choose from Files" tile shown in its place takes the focus; Undo gives it to the tile's menu button.
 - API applications result sheet (`api_settings.php`): a `<dialog open>` inside a fixed `.pg-open-sheet` layer. On `DOMContentLoaded` everything beside the sheet, level by level up to `<body>`, gets `inert`, and the sheet's first control takes focus. Close lifts `inert`, removes the sheet and focuses New Application (`[data-bs-target="#api_new"]`). The secret sheet still waits for its acknowledgement box; `inert` was chosen over `showModal()` so Escape cannot close it.
 - API application drawer delete confirm: Delete this application focuses Yes, delete; Cancel focuses Delete this application again.
 - Modify Selected (`includes/templates/edit_products.php`): the Price Change Method select keeps the focus; the price box below it is already shown.

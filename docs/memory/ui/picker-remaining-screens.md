@@ -7,10 +7,11 @@ module: editor, picker
 ## What opens when a screen asks for pictures?
 - `software_image_picker({initialize: true, SingleImage, file_input_name})` (`backend.src.js`) opens `pgEditorPicker.pictures()` (`pg_ckeditor_picker.js`): kind `image`, several pictures unless `SingleImage`; with an Unsplash key a small dialog asks "From the site" or Unsplash first.
 - Each pick comes back as before through `window.software_image_picker({return: true, image_name, file_id, …})`, looked up at call time, so the product builder's variant strips (`product_builder.js`, its wrapper) still get theirs. An Unsplash photo is its address with `file_id` 0 (the contact save reads `image_url`, `contact-form-checks.md`).
+- Every pick is drawn as a picture tile (`pgPicsTile()`); with `SingleImage` (the contact photo) the box is emptied first, the grip dropped and `image_url` added for an address (`ui/contact-shared-form.md`).
 - Without the picker on the screen it says "The picker is not loaded on this screen."; no window opens any more.
 
 ## Which screens print the picker?
-- The product builder prints `pg_editor_bridge_script()` (picker, bridge settings, Unsplash); `pg_contact_form_picture_card()` prints it for Add Contact and Edit Contact. It is printed once per request.
+- The product builder prints `pg_editor_bridge_script()` (picker, bridge settings, Unsplash); `pg_contact_form_picture_card()` prints it for Add Contact and Edit Contact, whose photo is one picture tile with its menu (PT7); the dashed tile and Replace… open the picker for one picture. It is printed once per request.
 - The label editor's Image element (`LabelEditor` in `backend.src.js`, Browse) uses `pgEditorPicker.pictures()` itself: one picture, its name or the Unsplash address; without the picker it keeps the local file reader.
 
 ## What about the theme designer?
