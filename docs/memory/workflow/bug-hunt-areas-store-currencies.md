@@ -20,5 +20,4 @@ module: store_currencies
 - On a sandbox at 1440 and 390 px, light and dark: All Currencies with a 100-character name, Add Currency, Edit Currency of the base and of another currency; a catalog page's picker, a pick of EUR and a forged post of a 0-rate id. No PHP notice or script error.
 
 ## What was left?
-- Deleting a currency, or changing its code, that an enabled market uses leaves the market without its currency: its visitors are priced in base while the Markets screen names the old code. Refusing it, as for the base, is a product question for the architect.
-- Making another currency the base does not rebase the others' rates (the old base keeps 1.00000) until the next refresh.
+- Nothing of the two left faults: deleting a currency, or changing its code, that a market is priced in is refused, and a new base rebases the rates in the same save (`commerce/currency-form-rules.md`), both by the architect's call of 2026-12-02.

@@ -247,6 +247,12 @@ function api_store_currency_prepare($params, $row) {
 
 	}
 
+	if (($row !== null) && (($message = pg_store_currency_market_refusal($id, $values['code'])) !== '')) {
+
+		api_fail(409, 'market_currency', $message, 'code');
+
+	}
+
 	$values['exchange_rate'] = api_store_currency_rate_stored($values['exchange_rate'], $values['base']);
 
 	return array('id' => $id, 'values' => $values, 'kept' => api_store_currency_kept($row, $values));
@@ -305,6 +311,13 @@ function api_store_currencies_delete($params) {
 	if (($message = pg_currency_form_delete_error((int)$row['base'])) !== '') {
 
 		api_fail(409, 'base_currency', $message);
+
+	}
+
+	// A market priced in it would be left in a currency nobody chose.
+	if (($message = pg_store_currency_market_refusal((int)$row['id'], null)) !== '') {
+
+		api_fail(409, 'market_currency', $message);
 
 	}
 

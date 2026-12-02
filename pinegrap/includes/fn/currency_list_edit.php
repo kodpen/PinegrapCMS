@@ -370,6 +370,10 @@ function pg_currency_quick_update($currency_id, $field, $value, $user_id, array 
         return array('ok' => false, 'code' => 'invalid', 'message' => lang('The code that you entered is already in use by another currency, please enter a different code.'));
     }
 
+    if (($field === 'code') && (($market_error = pg_store_currency_market_refusal($currency_id, $values['code'])) !== '')) {
+        return array('ok' => false, 'code' => 'invalid', 'message' => $market_error);
+    }
+
     $changed = false;
 
     foreach ($values as $column => $new) {

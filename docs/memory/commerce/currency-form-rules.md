@@ -1,6 +1,6 @@
 ---
 name: currency-form-rules
-description: What the currency create/edit screens refuse and how the currency list sorts
+description: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts
 module: ecommerce
 ---
 
@@ -12,6 +12,20 @@ No (#5699). Without a `currencies.base = 1` row `init.php` falls back to
 `pg_currency_form_base_error()`; the base currency's form shows the switch
 on and disabled (a hidden field posts 1) and no Delete button. The base
 moves by making another currency the base.
+
+## Can a currency a market is priced in be deleted or get another code?
+
+No (architect, 2026-12-02, after the hunt of PR #12920; follows `workflow/decisions-made-product-125.md`: a market is never left priced in a currency nobody chose). Before, its visitors were priced in base while the Markets screen named the old code.
+- Every market counts, enabled or not: a disabled market keeps its currency, sells in it once switched on, and the Markets screen would not save it until another currency was picked.
+- The error names the markets and the way out: on the Markets screen give them another currency, or delete them. A code changed only in case is not refused.
+- `pg_store_currency_market_refusal($id, $new_code)` (null for a delete) reads the markets; `pg_store_currency_markets_naming()` and `pg_store_currency_market_error()` are pure (`includes/fn/store_currencies.php`). Edit Currency (Delete and Save), the list's quick edit of Code and the API ask it.
+
+## What happens to the rates when another currency becomes the base?
+
+They are rebased in the same save, no wait for the next refresh: each rate divided by the new base's old rate, rounded (never cut) to five decimals, the new base 1.00000; the old base gets 1 / that rate. `pg_store_currency_rebased_rates()` (pure) works them out, `pg_store_currency_rebase()` writes them from `pg_store_currency_save()`, announces `currency.updated` for each moved rate and queues supplier feeds in a moved currency, as a refresh does.
+- A rate the column cannot keep on the new base (above 99999.99999 or under 0.00001) keeps its old value; Edit Currency's save says so on the list (`pg_store_currency_rebase_unwritten()`).
+- A new currency created as the base has no old rate to divide by: nothing is rebased, the refresh does it.
+- Tests: `tests/store_currency_market_rebase_test.php`.
 
 ## Which codes are accepted?
 
