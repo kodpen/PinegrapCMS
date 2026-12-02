@@ -54,7 +54,8 @@ if ((defined('EMAIL_CAMPAIGN_JOB_NUMBER_OF_EMAILS') == true) && (EMAIL_CAMPAIGN_
 
 // Cancel all order abandoned auto campaigns that would have been sent now,
 // if the order has been deleted or the order does not have any enabled
-// products in it, so we don't annoy the customer with a worthless email.
+// products in it (a line saved for later does not count), so we don't annoy
+// the customer with a worthless email.
 
 db(
     "UPDATE email_campaigns
@@ -71,14 +72,7 @@ db(
         (
             (orders.id IS NULL)
             OR
-            NOT EXISTS (
-                SELECT 1
-                FROM order_items
-                LEFT JOIN products ON order_items.product_id = products.id
-                WHERE
-                    (order_items.order_id = orders.id)
-                    AND (products.enabled = '1')
-                LIMIT 1)
+            NOT " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()) . "
         )");
 
 // Mail merge and footer for one recipient: everything that happens between

@@ -65,6 +65,7 @@ function pg_dashboard_widget_8($request, $user)
         $carts = array();
         $query = "SELECT
                 orders.id,
+                orders.status,
                 user.user_username as username,
                 contacts.first_name,
                 contacts.last_name,
@@ -82,18 +83,18 @@ function pg_dashboard_widget_8($request, $user)
             $carts[] = $row;
         }
 
+        // The carts' totals as the Orders list prints them, one read for the
+        // card: a line saved for later is left out (pg_order_item_active_sql()).
+        $cart_totals = pg_order_list_cart_totals($carts);
+
         $output_cart_rows = '';
         if (!empty($carts)) {
             // loop through the carts, in order to output rows
             foreach ($carts as $cart) {
 
-                // Cart total: every line's price times its own
-                // quantity, summed. Prices are stored in kurus.
-                $cart_total = db_value(
-                    "SELECT SUM(order_items.price * order_items.quantity)
-                    FROM order_items
-                    WHERE order_id = '" . (int) $cart['id'] . "'");
-                $total = pg_format_money(round((float) $cart_total) / 100, BASE_CURRENCY_SYMBOL);
+                // Cart total in minor units; an empty cart has no row.
+                $cart_total = $cart_totals[(int) $cart['id']] ?? 0;
+                $total = pg_format_money($cart_total / 100, BASE_CURRENCY_SYMBOL);
 
                 $output_link_url = 'view_order.php?id=' . $cart['id'];
 

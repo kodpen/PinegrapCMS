@@ -752,9 +752,14 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
         // reset=true first, because this screen keeps its filters in the session
         // and a month-old date range left behind from the last visit would hide
-        // the very rows the sentence just promised.
+        // the very rows the sentence just promised. The range is the week that
+        // was counted: the list's default month listed more baskets than the
+        // sentence named.
         $greeting_carts_one = (((int) $sig['carts_week']) === 1);
-        $greeting_carts_link = $greeting_link('view_orders.php?reset=true&status=incomplete', lang(array(
+        $greeting_carts_link = $greeting_link(pg_dashboard_list_url('view_orders.php', array(
+                'reset'  => 'true',
+                'status' => 'incomplete',
+                'type'   => 'any'), $greeting_week_start, $greeting_now), lang(array(
             'string' => '{var:1} basket{suffix:1}', 'vars' => pg_format_number($sig['carts_week'], 0),
             'suffix' => $greeting_carts_one ? '' : 's')));
 

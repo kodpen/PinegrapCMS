@@ -2609,6 +2609,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 orders.billing_first_name,
                 orders.billing_last_name,
                 orders.billing_company,
+                contacts.first_name AS contact_first_name,
+                contacts.last_name AS contact_last_name,
                 orders.status,
                 orders.payment_method,
                 orders.transaction_id,
@@ -2783,15 +2785,15 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 '<button type="button" class="btn-data-control m-1 btn btn-outline theme-danger border-2 pg-admin-cancel-btn no-submit" data-order-id="' . $id . '" data-order-number="' . h($order_number) . '" title="' . lang('Cancel Order') . '"><i class="bi bi-x-octagon"></i></button>';
         }
 
+        $output_customer = pg_order_list_customer_text($billing_first_name, $billing_last_name, $row['billing_company'], $row['contact_first_name'], $row['contact_last_name']);
+
         // An incomplete order has no number yet: the row's link is named by
-        // the billing name, else by the id.
-        $output_row_name = (trim((string) $order_number) !== '') ? $order_number : trim($billing_first_name . ' ' . $billing_last_name);
+        // the customer, else by the id.
+        $output_row_name = (trim((string) $order_number) !== '') ? $order_number : $output_customer;
 
         if ($output_row_name === '') {
             $output_row_name = '#' . $id;
         }
-
-        $output_customer = pg_order_list_customer_text($billing_first_name, $billing_last_name, $row['billing_company']);
 
         $list_rows[] = array(
             'id' => (int) $id,

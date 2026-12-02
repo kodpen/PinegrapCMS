@@ -41,6 +41,28 @@ const PG_CART_RECOVERY_WINDOW = 604800;
 const PG_CART_RECOVERY_LEFT_HORIZON = 2592000;
 
 /**
+ * The condition the abandoned-order mail asks of a cart's lines, pure: at
+ * least one line of an enabled product that is not saved for later. The
+ * general job makes the mail only for such a cart and the e-mail campaign
+ * job cancels a due mail of a cart that has none left; a cart whose lines
+ * were all saved for later holds nothing the mail's link would bring back.
+ *
+ * @param string $active_sql pg_order_item_active_sql() of order_items ('' before the column exists)
+ * @return string SQL over the outer query's `orders`
+ */
+function pg_abandoned_order_lines_sql($active_sql)
+{
+    return "EXISTS (
+                SELECT 1
+                FROM order_items
+                LEFT JOIN products ON order_items.product_id = products.id
+                WHERE
+                    (order_items.order_id = orders.id)
+                    AND (products.enabled = '1')" . (string) $active_sql . "
+                LIMIT 1)";
+}
+
+/**
  * Whether the table exists. Asked once a request.
  *
  * @return bool

@@ -402,7 +402,7 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             $left = (int) db_value("SELECT COUNT(*) FROM orders WHERE status = 'incomplete' AND order_date >= " . (int) $start);
             return pg_dashboard_v2_pipeline_box($key, lang('Carts'), $points,
                 $count('{var:1} left without ordering', $left),
-                'view_orders.php?reset=true&status=incomplete');
+                pg_dashboard_v2_pipeline_carts_url($start, $stop));
 
         case 'orders':
             $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', pg_dashboard_v2_pipeline_orders_sql(), $edges);
@@ -492,6 +492,19 @@ function pg_dashboard_v2_pipeline_orders_sql()
 function pg_dashboard_v2_pipeline_orders_url($start, $stop)
 {
     return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'complete_or_exported', 'type' => 'any'), $start, $stop);
+}
+
+/**
+ * The Carts box's link: a fresh view of the orders list on the carts started
+ * in the period and still open, the ones the box counts. Pure.
+ *
+ * @param int $start
+ * @param int $stop
+ * @return string
+ */
+function pg_dashboard_v2_pipeline_carts_url($start, $stop)
+{
+    return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'incomplete', 'type' => 'any'), $start, $stop);
 }
 
 /**
