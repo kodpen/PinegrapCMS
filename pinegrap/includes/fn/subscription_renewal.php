@@ -357,7 +357,8 @@ function pg_subscription_renewal_status_after($row, $plan)
  * @param array $io lock, unlock, read, first_order, charge, seal, save,
  *                  write_order, log, event, mail, paid_count (the row's
  *                  'renewed' events); price_notice (the latest price
- *                  notice) when price changes are applied
+ *                  notice) when price changes are applied; commission (the
+ *                  affiliate's commission of a written renewal order)
  * @return string the outcome, 'skipped' when another run holds the row or
  *                it is no longer due, 'refused' when it cannot be charged,
  *                'ended' when the line's number of payments was reached
@@ -445,6 +446,11 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
 
     $order_id = ($outcome === 'paid') ? (int) call_user_func($io['write_order'], $row, $first, $answer, $now) : 0;
 
+    // The affiliate's recurring commission follows the paid renewal order.
+    if (($order_id > 0) && isset($io['commission'])) {
+        call_user_func($io['commission'], $row, $order_id);
+    }
+
     if (($outcome === 'paid') && ($order_id <= 0)) {
         // The money was taken: staff must see that no order holds it.
         $plan['detail'] = lang('Paid, but the renewal order could not be written.') . ' ' . (string) ($answer['transaction_id'] ?? '');
@@ -487,6 +493,7 @@ function pg_subscription_renewal_io()
         },
         'seal' => 'pg_subscription_card_ref_seal',
         'write_order' => 'pg_subscription_renewal_order_write',
+        'commission' => 'pg_subscription_renewal_commission_write',
         'save' => 'pg_subscription_renewal_save',
         'log' => function ($message) {
             log_activity($message, 'UNKNOWN');
@@ -741,6 +748,86 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
 }
 
 /**
+ * The affiliate commission a paid renewal order earns from its line's
+ * recurring commission profile: the profile's affiliate code and amount, the
+ * renewal order's id. Null when there is no profile, it is switched off, its
+ * amount is nothing, there is no order, or the order already holds a
+ * commission of the profile. Pure.
+ *
+ * @param array|null $profile recurring_commission_profiles row: id,
+ *                            affiliate_code, amount (minor units), enabled
+ * @param int        $order_id the renewal order
+ * @param int        $written  commissions of the profile on that order
+ * @return array|null affiliate_code, order_id, amount,
+ *                    recurring_commission_profile_id
+ */
+function pg_subscription_renewal_commission_values($profile, $order_id, $written)
+{
+    if (!is_array($profile) || ((int) ($profile['enabled'] ?? 0) !== 1)
+        || ((int) $order_id <= 0) || ((int) $written > 0)) {
+        return null;
+    }
+
+    $amount = (int) round((float) ($profile['amount'] ?? 0));
+
+    if (($amount <= 0) || ((string) ($profile['affiliate_code'] ?? '') === '') || ((int) ($profile['id'] ?? 0) <= 0)) {
+        return null;
+    }
+
+    return array(
+        'affiliate_code'                  => (string) $profile['affiliate_code'],
+        'order_id'                        => (int) $order_id,
+        'amount'                          => $amount,
+        'recurring_commission_profile_id' => (int) $profile['id'],
+    );
+}
+
+/**
+ * Writes the pending affiliate commission of a paid renewal order from the
+ * recurring commission profile of the subscription's line. The calendar job
+ * (update_recurring_commissions()) skips these profiles, so one commission is
+ * written per payment taken. Runs under the row's renewal lock.
+ *
+ * @param array $row      the subscriptions row
+ * @param int   $order_id the renewal order, completed
+ * @return bool true when a commission was written
+ */
+function pg_subscription_renewal_commission_write($row, $order_id)
+{
+    $order_id = (int) $order_id;
+    $item_id = (int) ($row['order_item_id'] ?? 0);
+
+    if (($order_id <= 0) || ($item_id <= 0)) {
+        return false;
+    }
+
+    $result = db_q("SELECT id, affiliate_code, amount, enabled FROM recurring_commission_profiles
+        WHERE (order_id = ?) AND (order_item_id = ?)
+        ORDER BY id LIMIT 1", array((int) ($row['order_id'] ?? 0), $item_id));
+    $profile = $result ? mysqli_fetch_assoc($result) : null;
+
+    if (!is_array($profile)) {
+        return false;
+    }
+
+    $result = db_q("SELECT COUNT(*) AS written FROM commissions
+        WHERE (recurring_commission_profile_id = ?) AND (order_id = ?)", array((int) $profile['id'], $order_id));
+    $count = $result ? mysqli_fetch_assoc($result) : null;
+    $values = pg_subscription_renewal_commission_values($profile, $order_id, is_array($count) ? (int) $count['written'] : 1);
+
+    if ($values === null) {
+        return false;
+    }
+
+    return (bool) db_q("INSERT INTO commissions (
+            reference_code, affiliate_code, order_id, amount, status,
+            recurring_commission_profile_id, created_timestamp, last_modified_timestamp)
+        VALUES (?, ?, ?, ?, 'pending', ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())",
+        array((string) generate_commission_reference_code(), $values['affiliate_code'], $values['order_id'],
+            $values['amount'], $values['recurring_commission_profile_id']));
+}
+
+/**
  * Whether a row waits for an outcome the service reports later: held
  * (next_charge_at 0) by a confirmation link, a pending or an unclear answer,
  * and still running, through this driver.
@@ -817,6 +904,10 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
     call_user_func($io['save'], $row, $plan);
 
     $order_id = (int) call_user_func($io['write_order'], $row, $first, $answer, $now);
+
+    if (($order_id > 0) && isset($io['commission'])) {
+        call_user_func($io['commission'], $row, $order_id);
+    }
 
     $event_id = call_user_func($io['event'], $id, 'renewed', $order_id, (int) $row['amount'], '', (string) ($answer['transaction_id'] ?? ''));
     call_user_func($io['unlock'], $id);

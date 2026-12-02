@@ -16,6 +16,7 @@ module: subscription_renewal
 - Symptom fixed: a product sold for N payments renewed until cancelled.
 
 ## How do the legacy gateways count it?
-- Their profiles keep their own reading, untouched: Authorize.Net ARB (`totalOccurrences`), Payflow Pro (`TERM`), PayPal Payments Pro (`TOTALBILLINGCYCLES`), Sage and First Data (`installments`) take N on a profile that starts one period after an order that charged the line, so a today-start line is charged N+1 times; ClearCommerce (`TotalNumberPayments`) never charges the line in the order and takes N. Only the store-run path follows the receipt.
+- Their profiles keep their own reading, untouched: Authorize.Net ARB (`totalOccurrences`), Payflow Pro (`TERM`), PayPal Payments Pro (`TOTALBILLINGCYCLES`), Sage and First Data (`installments`) take N on a profile that starts one period after an order that charged the line, so a today-start line is charged N+1 times; ClearCommerce (`TotalNumberPayments`) never charges the line in the order and takes N.
+- Only the store-run path follows the receipt; so does its affiliate commission, one per paid renewal (`subscriptions-affiliate-commission.md`), while legacy profiles keep the calendar's count.
 
 Related: docs/memory/commerce/subscriptions-renewal.md, docs/memory/commerce/subscriptions-later-start.md, docs/memory/commerce/subscriptions.md

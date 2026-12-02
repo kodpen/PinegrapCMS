@@ -275,3 +275,10 @@ function test_commission_status_label_translated()
 	pg_assert_contains("pg_commission_status_label(\$commission['status'])", $source, 'My Account uses it');
 	pg_assert_false(strpos($source, "ucwords(\$commission['status'])") !== false, 'no untranslated label');
 }
+
+function test_commission_profile_count_label()
+{
+	pg_assert_same('Unlimited', pg_commission_profile_count_label(array('number_of_commissions' => '0')));
+	pg_assert_same('12', pg_commission_profile_count_label(array('number_of_commissions' => '12', 'store_run' => '0')));
+	pg_assert_same('Follows paid renewals', pg_commission_profile_count_label(array('number_of_commissions' => '12', 'store_run' => '1')), 'a store-run line ignores the count');
+}

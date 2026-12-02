@@ -319,7 +319,7 @@ function pg_commission_edit_summary($record)
             . (((string) ($record['product_short_description'] ?? '') !== '') ? ' - ' . $record['product_short_description'] : ''));
         $rows[lang('Start Date')] = prepare_form_data_for_output($record['start_date'] ?? '', 'date');
         $rows[lang('Frequency')] = h(pg_commission_list_periods()[(string) ($record['period'] ?? '')] ?? lang(ucwords((string) ($record['period'] ?? ''))));
-        $rows[lang('Commissions')] = ((int) ($record['number_of_commissions'] ?? 0) === 0) ? h(lang('Unlimited')) : pg_format_number($record['number_of_commissions'], 0);
+        $rows[lang('Commissions')] = h(pg_commission_profile_count_label($record));
     }
 
     $output = '';
@@ -545,6 +545,23 @@ function pg_commission_profile_list_search_columns()
 }
 
 /**
+ * What a profile's Commissions shows: for a store-run subscription's line
+ * that its commissions follow the subscription's paid renewals (the count is
+ * not read), else the number of commissions or Unlimited for 0. Pure.
+ *
+ * @param array $profile number_of_commissions, store_run
+ * @return string unescaped
+ */
+function pg_commission_profile_count_label($profile)
+{
+    if (!empty($profile['store_run'])) {
+        return lang('Follows paid renewals');
+    }
+
+    return ((int) ($profile['number_of_commissions'] ?? 0) === 0) ? lang('Unlimited') : pg_format_number($profile['number_of_commissions'], 0);
+}
+
+/**
  * One row of the recurring commission profiles list.
  *
  * @param array $profile
@@ -554,7 +571,7 @@ function pg_commission_profile_list_row($profile)
 {
     $product = (string) $profile['product_name']
         . (((string) $profile['product_short_description'] !== '') ? ' - ' . $profile['product_short_description'] : '');
-    $commissions = ((int) $profile['number_of_commissions'] === 0) ? lang('Unlimited') : pg_format_number($profile['number_of_commissions'], 0);
+    $commissions = pg_commission_profile_count_label($profile);
 
     return array('id' => (int) $profile['id'], 'class' => '', 'cells' => pg_commission_list_edit_cells('edit_recurring_commission_profile.php?id=' . (int) $profile['id'], $profile['affiliate_name']) + array(
         'affiliate_code' => pg_list_cell(h($profile['affiliate_code'])),
@@ -596,6 +613,7 @@ function pg_commission_profile_list_source($user, $params)
         'select' => 'recurring_commission_profiles.id, recurring_commission_profiles.affiliate_code, recurring_commission_profiles.enabled,
             recurring_commission_profiles.amount, recurring_commission_profiles.start_date, recurring_commission_profiles.period,
             recurring_commission_profiles.number_of_commissions, recurring_commission_profiles.product_name,
+            ' . pg_recurring_commission_store_run_sql(pg_schema_has('subscriptions')) . ' AS store_run,
             recurring_commission_profiles.product_short_description, recurring_commission_profiles.created_timestamp,
             recurring_commission_profiles.last_modified_timestamp, contacts.affiliate_name, orders.order_number, orders.status AS order_status,
             created_user.user_username AS created_username, last_modified_user.user_username AS last_modified_username',

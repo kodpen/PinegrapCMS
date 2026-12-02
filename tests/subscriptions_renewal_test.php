@@ -878,3 +878,117 @@ function test_subscription_renewal_confirmed_flags_a_payment_no_order_holds()
 	$io = pg_subscription_renewal_io();
 	pg_assert_true(is_callable($io['recorded']), 'the real io looks the payment up');
 }
+
+function test_subscription_renewal_commission_values()
+{
+	$profile = array('id' => '31', 'affiliate_code' => 'AFF1', 'amount' => '1499', 'enabled' => '1');
+
+	pg_assert_same(array('affiliate_code' => 'AFF1', 'order_id' => 880, 'amount' => 1499, 'recurring_commission_profile_id' => 31),
+		pg_subscription_renewal_commission_values($profile, 880, 0));
+	pg_assert_same(null, pg_subscription_renewal_commission_values(null, 880, 0), 'no profile');
+	pg_assert_same(null, pg_subscription_renewal_commission_values(array('enabled' => '0') + $profile, 880, 0), 'switched off');
+	pg_assert_same(null, pg_subscription_renewal_commission_values($profile, 0, 0), 'no order');
+	pg_assert_same(null, pg_subscription_renewal_commission_values($profile, 880, 1), 'never twice for the same order');
+	pg_assert_same(null, pg_subscription_renewal_commission_values(array('amount' => '0') + $profile, 880, 0), 'nothing to pay');
+	pg_assert_same(1500, pg_subscription_renewal_commission_values(array('amount' => '1499.5') + $profile, 880, 0)['amount'], 'rounded, never cut');
+}
+
+// Runs the renewal job on one row until it stops being due, the row's paid
+// renewals counted as the job's paid_count reads them; the commission writes
+// of the renewal orders are returned.
+function subscriptions_renewal_test_commission_series($payments, $start, $answer, array $over = array())
+{
+	$store = subscriptions_renewal_test_row($over);
+	$calls = array();
+	$renewed = 0;
+	$commissions = array();
+	$now = (int) $store['next_charge_at'];
+	$io = subscriptions_renewal_test_payments_io($store, $calls, $answer, $payments, $renewed, $start);
+	$io['paid_count'] = function ($id) use (&$renewed) {
+		return $renewed;
+	};
+	$order_id = 880;
+	$io['write_order'] = function () use (&$order_id) {
+		return ++$order_id;
+	};
+	$io['commission'] = function ($row, $order) use (&$commissions) {
+		$commissions[] = $order;
+	};
+
+	for ($run = 0; $run < 12; $run++) {
+		$outcome = pg_subscription_renewal_run_row(7, $now, $io);
+
+		if ($outcome === 'paid') {
+			$renewed++;
+		}
+
+		if ((int) $store['next_charge_at'] <= 0) {
+			break;
+		}
+
+		$now = max($now, (int) $store['next_charge_at']);
+	}
+
+	return array('commissions' => $commissions, 'store' => $store);
+}
+
+function test_subscription_renewal_commission_per_paid_renewal()
+{
+	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_9');
+	$GLOBALS['subscriptions_renewal_test_mails'] = array();
+
+	// Today-start line, N = 3: the order's own commission covers payment 1,
+	// the two renewal orders write one each: 3 in all.
+	$series = subscriptions_renewal_test_commission_series(3, '', $paid);
+	pg_assert_same(array(881, 882), $series['commissions'], 'one commission per renewal order, on that order');
+	pg_assert_same('ended', $series['store']['status']);
+
+	// N = 1: nothing renews, so no commission beyond the order's.
+	pg_assert_same(array(), subscriptions_renewal_test_commission_series(1, '', $paid)['commissions']);
+
+	// Later-start line, N = 2: the order charged nothing for the line and its
+	// commission leaves the line out; both charges write their own.
+	$charged = pg_order_lines_charged(array(array('recurring' => '1', 'recurring_start_date' => '2099-01-01', 'price' => '14990', 'quantity' => '1')), '2027-01-31', false);
+	pg_assert_same(array(), $charged['nonrecurring'], 'a later-start line earns nothing in the order');
+	pg_assert_same(array(881, 882), subscriptions_renewal_test_commission_series(2, '2027-03-01', $paid)['commissions']);
+}
+
+function test_subscription_renewal_commission_stops_with_the_subscription()
+{
+	$paid = array('success' => true, 'status' => 'paid', 'transaction_id' => 'pi_9');
+	$failed = array('success' => false, 'error' => 'Your card was declined.');
+	$GLOBALS['subscriptions_renewal_test_mails'] = array();
+
+	foreach (array('cancelled', 'ended') as $status) {
+		pg_assert_same(array(), subscriptions_renewal_test_commission_series(0, '', $paid, array('status' => $status))['commissions'], $status);
+	}
+
+	// Refused every time: the ladder ends the row and no commission is written.
+	$series = subscriptions_renewal_test_commission_series(0, '', $failed);
+	pg_assert_same(array(), $series['commissions'], 'a refused card earns nothing');
+	pg_assert_same('ended', $series['store']['status']);
+
+	// A held row the customer confirms later: the paid report writes it.
+	$store = subscriptions_renewal_test_row(array('status' => 'past_due', 'next_charge_at' => '0'));
+	$calls = array();
+	$commissions = array();
+	$io = subscriptions_renewal_test_payments_io($store, $calls, $paid, 0, 0);
+	$io['commission'] = function ($row, $order) use (&$commissions) {
+		$commissions[] = $order;
+	};
+	pg_assert_same('paid', pg_subscription_renewal_confirmed('stripe', 7, $paid + array('amount' => 17688), mktime(12, 0, 0, 4, 2, 2027), $io));
+	pg_assert_same(array(880), $commissions);
+}
+
+function test_subscription_renewal_commission_calendar_skips_store_run_lines()
+{
+	$sql = pg_recurring_commission_calendar_sql(true);
+	pg_assert_contains("(enabled = '1')", $sql);
+	pg_assert_contains('AND NOT ((recurring_commission_profiles.order_item_id > 0) AND EXISTS (SELECT 1 FROM subscriptions', $sql);
+	pg_assert_contains('subscriptions.order_item_id = recurring_commission_profiles.order_item_id', $sql);
+	pg_assert_same(1, substr_count($sql, '?'), 'today is the only placeholder');
+
+	// Without the table every profile is a legacy one and keeps the calendar.
+	pg_assert_false(strpos(pg_recurring_commission_calendar_sql(false), 'subscriptions') !== false);
+	pg_assert_same('(1 = 0)', pg_recurring_commission_store_run_sql(false));
+}
