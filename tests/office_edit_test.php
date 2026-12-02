@@ -1078,3 +1078,21 @@ function test_office_edit_docx_hyphens_drawn()
 	pg_assert_same(array('0' => "Ali\u{2011}Veli bilgi\u{00AD}sayar"), (array) $read['edit']['paragraphs'], 'and in the text the same');
 	unlink($path);
 }
+
+function test_office_edit_object_key_tells_nodes_apart()
+{
+	$document = new DOMDocument();
+	$document->loadXML('<w><p/><p/></w>');
+	$paragraphs = $document->getElementsByTagName('p');
+	$first = $paragraphs->item(0);
+	$second = $paragraphs->item(1);
+	$changed = array();
+	$changed[pg_office_object_key($first)] = true;
+	$changed[pg_office_object_key($first)] = true;
+	$changed[pg_office_object_key($second)] = true;
+	$changed['table:0'] = true;
+
+	pg_assert_same(pg_office_object_key($first), pg_office_object_key($first));
+	pg_assert_true(pg_office_object_key($first) !== pg_office_object_key($second), 'two nodes, two keys');
+	pg_assert_same(3, count($changed));
+}

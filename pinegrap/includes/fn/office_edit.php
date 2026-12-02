@@ -2966,6 +2966,23 @@ function pg_office_xlsx_save_step($path, $step, $version, $directory, $fail)
 }
 
 /**
+ * A key that tells live objects apart, for a set of the nodes a save
+ * changed. spl_object_id() where PHP has it (7.2+); spl_object_hash(),
+ * deprecated in 8.6, only on PHP 7.1, which lacks the other.
+ *
+ * @param object $object
+ * @return int|string
+ */
+function pg_office_object_key($object)
+{
+    if (function_exists('spl_object_id')) {
+        return spl_object_id($object); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.spl_object_idFound -- guarded by function_exists()
+    }
+
+    return spl_object_hash($object); // phpcs:ignore -- PHP 7.1 only, where spl_object_id() is missing and this is not deprecated
+}
+
+/**
  * Writes the parts a save changed into the package, for a workbook and a
  * document alike, under the file's lock: the version the person opened must
  * still be the file's, $prepare works out the changed parts from the open
@@ -4572,7 +4589,7 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
         $budget -= ($cost <= $budget) ? $cost : 0;
 
         pg_office_docx_paragraph_write($paragraphs[$position], $edit, $text, $limit);
-        $changed[spl_object_hash($paragraphs[$position])] = true;
+        $changed[pg_office_object_key($paragraphs[$position])] = true;
     }
 
     // Formats go on the texts as they now stand.
@@ -4587,13 +4604,13 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
             return $fail($code, (string) ($position + 1));
         }
 
-        $changed[spl_object_hash($paragraphs[$position])] = true;
+        $changed[pg_office_object_key($paragraphs[$position])] = true;
     }
 
     // Alignments (includes/fn/office_docx_format.php).
     foreach ($wanted as $position => $change) {
         if (empty($change['delete']) && ($change['align'] !== null) && pg_office_docx_paragraph_align_set($paragraphs[$position], $change['align'])) {
-            $changed[spl_object_hash($paragraphs[$position])] = true;
+            $changed[pg_office_object_key($paragraphs[$position])] = true;
         }
     }
 
@@ -4629,7 +4646,7 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
         }
 
         foreach ($result['added'] as $index => $paragraph) {
-            $changed[spl_object_hash($paragraph)] = true;
+            $changed[pg_office_object_key($paragraph)] = true;
         }
     }
 
@@ -4656,7 +4673,7 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
         }
 
         foreach ($deletes as $position) {
-            $changed[spl_object_hash($paragraphs[$position])] = true;
+            $changed[pg_office_object_key($paragraphs[$position])] = true;
         }
     }
 
@@ -4689,7 +4706,7 @@ function pg_office_docx_save_parts($zip, $wanted, $fail, $spool, $added = array(
 
         foreach ($kinds as $index => $item) {
             if (pg_office_docx_paragraph_kind($context, $item[0], $item[1])) {
-                $changed[spl_object_hash($item[0])] = true;
+                $changed[pg_office_object_key($item[0])] = true;
             }
         }
 
