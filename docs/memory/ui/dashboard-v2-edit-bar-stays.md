@@ -23,6 +23,6 @@ description: New dashboard edit mode: the edit bar sticks under the top bar, the
 - See `dashboard-v2-phone-look.md`: the band sticks with the short title, the status line, Cancel and Save; Preset and Back to default are a row of the page under it.
 
 ## What checks it?
-- `tests/dashboard_v2_layout_test.php` (`test_dashboard_v2_edit_bar_and_side_panel_stay`), `tests/dashboard_v2_phone_test.php`. Seen on the sandbox at 1440 and 390 px, light and dark (#PR).
+- `tests/dashboard_v2_layout_test.php` (`test_dashboard_v2_edit_bar_and_side_panel_stay`), `tests/dashboard_v2_phone_test.php`. Seen on the sandbox at 1440 and 390 px, light and dark (#12830).
 
 Related: docs/memory/ui/dashboard-v2-edit-mode.md, docs/memory/ui/dashboard-v2-side-panel.md
