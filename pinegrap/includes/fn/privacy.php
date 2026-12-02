@@ -1157,6 +1157,66 @@ function pg_privacy_erase_revision_form_ids(array $form_ids, array $cell_form_id
 }
 
 /**
+ * What a kept section of the erasure replaces, in words: the labels of the
+ * personal data inventory's categories for the section's table, as the
+ * Privacy centre's Personal data table names them ("Identity, Contact,
+ * Messages and notes"). A deleted section, or a table the inventory lacks,
+ * gets ''. Never column names. Pure.
+ *
+ * @param string   $key        a key of pg_privacy_erase_tables()
+ * @param array    $spec       its entry
+ * @param array    $inventory  table => line (pg_privacy_inventory())
+ * @param array    $categories key => label (pg_privacy_inventory_categories())
+ * @param callable $translate  English source text => shown text
+ * @return string plain text
+ */
+function pg_privacy_erase_section_words($key, array $spec, array $inventory, array $categories, $translate)
+{
+    if (($spec['action'] ?? '') !== 'anonymise') {
+        return '';
+    }
+
+    $table = isset($spec['table']) ? (string) $spec['table'] : (string) $key;
+
+    if (empty($inventory[$table]['categories'])) {
+        return '';
+    }
+
+    $words = array();
+
+    foreach ((array) $inventory[$table]['categories'] as $category) {
+        if (isset($categories[$category])) {
+            $words[] = (string) call_user_func($translate, $categories[$category]);
+        }
+    }
+
+    return implode(', ', $words);
+}
+
+/**
+ * The export screen's sections split in two: those holding a record, in the
+ * file's order, and the count of those holding nothing. Pure.
+ *
+ * @param array $sections key => section with 'count' (the document's)
+ * @return array array('listed' => key => section, 'empty' => int)
+ */
+function pg_privacy_export_screen_sections(array $sections)
+{
+    $listed = array();
+    $empty = 0;
+
+    foreach ($sections as $key => $section) {
+        if ((int) ($section['count'] ?? 0) > 0) {
+            $listed[$key] = $section;
+        } else {
+            $empty++;
+        }
+    }
+
+    return array('listed' => $listed, 'empty' => $empty);
+}
+
+/**
  * The name each table of pg_privacy_erase_tables() is shown under.
  *
  * @return array  table => label
