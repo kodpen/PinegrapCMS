@@ -1068,3 +1068,180 @@ function pg_order_list_change_html($now, $before)
 
     return '<span class="pg-figure-note pg-tabular' . $class . '" title="' . h($title) . '">' . h($text) . '<span class="visually-hidden"> ' . h($title) . '</span></span>';
 }
+
+/**
+ * The Type the Orders list opens on while its session holds none: every
+ * type, so a counter sale or a marketplace order is never hidden behind a
+ * filter nobody set. The Type filter still narrows it.
+ *
+ * @return string a value of the list's Type filter
+ */
+function pg_order_list_default_type()
+{
+    return 'any';
+}
+
+/**
+ * A filter fragment of the Orders list ("AND (…)", or '' for none) as a
+ * condition of its own, for a count that takes it apart: "1 = 1" for none.
+ * Pure.
+ *
+ * @param string $fragment
+ * @return string SQL
+ */
+function pg_order_list_condition_sql($fragment)
+{
+    $condition = trim(preg_replace('/^\s*AND\s+/i', '', (string) $fragment));
+
+    return ($condition === '') ? '1 = 1' : '(' . $condition . ')';
+}
+
+/**
+ * The one count of what the Type and Status filters hide: the orders of the
+ * list's dates and search (its joins and WHERE, other filters kept) with
+ * Type off, with Status off and with both off, each order once.
+ *
+ * @param string $from_where  "FROM orders … WHERE …" with the list's joins
+ * @param string $sql_status  the Status fragment ("AND (…)" or '')
+ * @param string $sql_type    the Type fragment ("AND (…)" or '')
+ * @param string $sql_other   the other filters' fragments, kept in all three
+ * @return string SQL answering without_type, without_status, without_both
+ */
+function pg_order_list_hidden_counts_sql($from_where, $sql_status, $sql_type, $sql_other = '')
+{
+    return "SELECT
+            COUNT(DISTINCT IF(" . pg_order_list_condition_sql($sql_status) . ", orders.id, NULL)) AS without_type,
+            COUNT(DISTINCT IF(" . pg_order_list_condition_sql($sql_type) . ", orders.id, NULL)) AS without_status,
+            COUNT(DISTINCT orders.id) AS without_both
+        $from_where
+        $sql_other";
+}
+
+/**
+ * What the Orders list says about the orders its filters hide. Pure.
+ *
+ * - "none": no order at all in the dates and search; the empty state with
+ *   "Add order".
+ * - "empty": the filters hide every order; the empty state carries the line.
+ * - "note": rows are shown and more are hidden; a quiet line above them.
+ * - "": nothing is hidden, nothing is said.
+ *
+ * A link is offered only when it would add rows: "all_types" when the list
+ * without Type has more, "every_status" when the list without Status has
+ * more, "all" (both off) only when neither one alone adds any.
+ *
+ * @param int $shown          the orders the list shows
+ * @param int $without_type   the same with the Type filter off
+ * @param int $without_status the same with the Status filter off
+ * @param int $without_both   the same with both off
+ * @return array array('state' => string, 'hidden' => int, 'all_types' => bool,
+ *               'every_status' => bool, 'all' => bool)
+ */
+function pg_order_list_hidden_note($shown, $without_type, $without_status, $without_both)
+{
+    $shown = max(0, (int) $shown);
+    $hidden = max(0, (int) $without_both - $shown);
+    $all_types = ((int) $without_type > $shown);
+    $every_status = ((int) $without_status > $shown);
+    $note = array('state' => '', 'hidden' => $hidden, 'all_types' => false, 'every_status' => false, 'all' => false);
+
+    if ($hidden === 0) {
+        $note['state'] = ($shown === 0) ? 'none' : '';
+
+        return $note;
+    }
+
+    $note['state'] = ($shown === 0) ? 'empty' : 'note';
+    $note['all_types'] = $all_types;
+    $note['every_status'] = $every_status;
+    $note['all'] = (!$all_types && !$every_status);
+
+    return $note;
+}
+
+/**
+ * The links of the hidden line, each keeping the dates and the search (both
+ * live in the list's session): "Show all types", "Show every status", or
+ * "Show all types and statuses" when only both together add rows. Pure.
+ *
+ * @param array  $note  pg_order_list_hidden_note()'s answer
+ * @param string $class the links' class
+ * @return string[] HTML links
+ */
+function pg_order_list_hidden_links(array $note, $class)
+{
+    $links = array();
+
+    if (!empty($note['all_types'])) {
+        $links[] = '<a class="' . h($class) . '" href="view_orders.php?type=any">' . h(lang('Show all types')) . '</a>';
+    }
+
+    if (!empty($note['every_status'])) {
+        $links[] = '<a class="' . h($class) . '" href="view_orders.php?status=any">' . h(lang('Show every status')) . '</a>';
+    }
+
+    if (!empty($note['all'])) {
+        $links[] = '<a class="' . h($class) . '" href="view_orders.php?type=any&amp;status=any">' . h(lang('Show all types and statuses')) . '</a>';
+    }
+
+    return $links;
+}
+
+/**
+ * The hidden line's sentence. Pure.
+ *
+ * @param int $hidden
+ * @return string text
+ */
+function pg_order_list_hidden_text($hidden)
+{
+    return ((int) $hidden === 1)
+        ? lang('One order of these dates is hidden by the filters.')
+        : lang(array('string' => '{var:1} orders of these dates are hidden by the filters.', 'vars' => array(pg_format_number((int) $hidden, 0))));
+}
+
+/**
+ * What stands in place of the Orders table when it has no row, or above it
+ * when the filters hide some: the look's empty screen (Design examples,
+ * "Empty screen") or a quiet line. '' when there is nothing to say. Pure.
+ *
+ * With nothing in the dates the empty screen says so and offers "Add order";
+ * when a quick filter, the profit filter or an advanced filter narrowed the
+ * dates, it names them instead, as they are what to change.
+ *
+ * @param array $note      pg_order_list_hidden_note()'s answer
+ * @param bool  $can_add   whether the viewer may open the counter (add_order.php)
+ * @param bool  $narrowed  whether a filter other than Type and Status is set
+ * @return string HTML
+ */
+function pg_order_list_hidden_html(array $note, $can_add, $narrowed = false)
+{
+    $empty = function ($tone, $icon, $title, $text, $actions) {
+        return '<div class="pg-card pg-orders-empty"><div class="ws-empty-screen">'
+            . '<span class="pg-icon-tile ws-empty-screen-tile pg-tone-' . $tone . '" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
+            . '<div class="pg-title-section ws-empty-screen-title">' . h($title) . '</div>'
+            . '<p class="pg-text-2 ws-empty-screen-text">' . h($text) . '</p>'
+            . (($actions !== '') ? '<div class="d-flex flex-wrap justify-content-center gap-2 mt-2">' . $actions . '</div>' : '')
+            . '</div></div>';
+    };
+
+    switch ($note['state'] ?? '') {
+        case 'none':
+            if ($narrowed) {
+                return $empty('gray', 'bi-funnel', lang('No order matches the filters'), lang('No order of these dates matches the search and the filters.'), '');
+            }
+
+            return $empty('blue', 'bi-receipt', lang('No orders in these dates'), lang('Orders from the site, the marketplaces and the counter show here.'),
+                $can_add ? '<a class="pg-button pg-button-quiet pg-button-sm" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . h(lang('Add order')) . '</a>' : '');
+
+        case 'empty':
+            return $empty('gray', 'bi-funnel', lang('No order matches the filters'), pg_order_list_hidden_text($note['hidden']),
+                implode('', pg_order_list_hidden_links($note, 'pg-button pg-button-quiet pg-button-sm')));
+
+        case 'note':
+            return '<p class="pg-text-meta pg-orders-hidden-note"><i class="bi bi-funnel" aria-hidden="true"></i> ' . h(pg_order_list_hidden_text($note['hidden']))
+                . ' ' . implode(' · ', pg_order_list_hidden_links($note, 'pg-link-secondary')) . '</p>';
+    }
+
+    return '';
+}
