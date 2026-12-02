@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
 // The sections and their order are what the JSON file promises its reader; a
 // change here is a change of the file's format.
 function test_privacy_export_sections_are_pinned()
@@ -28,6 +30,7 @@ function test_privacy_export_sections_are_pinned()
 			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'refunds', 'gift_cards', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
 			'mail', 'mail_bounces', 'sms', 'chats', 'support_requests', 'erp_accounts', 'erp_documents', 'workspace',
+			'privacy_requests',
 		),
 		array_keys(pg_privacy_export_sections()),
 		'section keys'
@@ -403,4 +406,55 @@ function test_privacy_export_request_row()
 	pg_assert_same('Support', $row['box']);
 	pg_assert_same(array(9, 11), array_column($row['mails'], 'id'), 'the mails, in and out, as a list');
 	pg_assert_same(array(), pg_privacy_export_request_row(array('id' => 1), '', array())['mails'], 'no mails');
+}
+
+// The person's own privacy requests are found by contact and user (and by
+// address, escaped with the connection, so seen in a sandbox); an unproven
+// row is never read, nor staff's own columns.
+function test_privacy_export_requests_sql()
+{
+	pg_assert_same('', pg_privacy_export_requests_sql(array(), array(), array()), 'nothing to find the person by');
+
+	$sql = pg_privacy_export_requests_sql(array(9, 9), array(4), array());
+
+	pg_assert_contains('FROM privacy_requests', $sql, 'table');
+	pg_assert_contains("(status <> 'unproven') AND (received_at > 0)", $sql, 'proven rows only');
+	pg_assert_contains('(`contact_id` IN (4) OR `user_id` IN (9))', $sql, 'contact and user ids');
+
+	foreach (array('kind', 'status', 'result', 'message', 'answer', 'received_at', 'closed_at') as $column) {
+		pg_assert_contains($column, $sql, 'reads ' . $column);
+	}
+
+	foreach (array('assigned_user_id', 'created_by', 'verified_at', 'reminded') as $column) {
+		pg_assert_false(strpos($sql, $column) !== false, 'staff column ' . $column . ' not read');
+	}
+}
+
+// A person whose only record is a privacy request is found: the pack counts
+// it, and an information request's gather lists it, so the prepared answer
+// does not say the site keeps nothing.
+function test_privacy_export_only_a_request()
+{
+	$request = array('id' => '3', 'kind' => 'information', 'status' => 'open', 'result' => '', 'name' => 'Ali', 'email' => 'ali@example.com', 'message' => 'What do you keep?', 'answer' => '', 'received_at' => '1760961600');
+	$document = pg_privacy_export_document(
+		array('emails' => array('ali@example.com')),
+		array('privacy_requests' => array('rows' => array($request))),
+		array('time' => 1760961600, 'site' => 'example.com', 'prepared_by' => 'admin')
+	);
+
+	pg_assert_same(1, array_sum(pg_privacy_export_counts($document)), 'counted');
+	pg_assert_same('What do you keep?', $document['sections']['privacy_requests']['rows'][0]['message'], 'the person\'s text');
+
+	$lists = pg_privacy_request_gather_lists('export', array('counts' => pg_privacy_export_counts($document)));
+
+	pg_assert_same(array(lang('Privacy requests') => 1), $lists['found'], 'gathered');
+
+	$text = pg_privacy_request_answer_text('information', 'Ali', 'example.com', $lists);
+
+	pg_assert_false(strpos($text, lang('We keep no personal data about you.')) !== false, 'the answer does not say nothing is kept');
+
+	$html = pg_privacy_export_summary_html($document);
+
+	pg_assert_contains(h(lang('Information')), $html, 'the kind in words in the summary');
+	pg_assert_contains('2025-10-20', $html, 'received');
 }
