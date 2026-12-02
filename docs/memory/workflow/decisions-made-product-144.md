@@ -16,6 +16,6 @@ description: Decisions made, product part 144 (2026-12-02): a list's phone card 
 - This replaces "every column on the card" of #2255. The card's drawing stays: a block of the frame's surface, a label and the whole value.
 - Not changed: a list from 768 px, the details panel and its rule, the Columns menu.
 - Running sites: no stored value changes; a user's kept column order now also says what a phone card shows.
-- Plan: `plans/phone-width-fixes.md`, step PW4 (`plans/phone-width-fixes-pw4.md`).
+- Built: PW4 (#12967), `ui/list-table-phone.md`.
 
-Related: docs/memory/workflow/decisions-made-product-143.md, docs/memory/plans/phone-width-fixes-pw4.md, docs/memory/ui/list-table-phone.md, docs/memory/ui/details-panel-rule.md
+Related: docs/memory/workflow/decisions-made-product-143.md, docs/memory/ui/list-table-phone.md, docs/memory/ui/details-panel-rule.md

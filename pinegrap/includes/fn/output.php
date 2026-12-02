@@ -3120,6 +3120,10 @@ function output_header($properties = false)
     // room left; the account menu is the way there.
     $output_help_button = '';
     // In the drawer the row has room at every width.
+    // Below 768px the bar draws no heading: the screen's name stands in one
+    // line under the breadcrumb strip instead.
+    $output_phone_name = pg_header_phone_name($properties['heading'] ?? '', $properties['breadcrumb'] ?? array(), $bar_in_drawer);
+
     $help_nav_class = $bar_in_drawer ? 'navbar-nav' : 'navbar-nav d-none sm:d-flex';
 
     if (($help_url !== '') && ($toolbar != true)) {
@@ -3324,9 +3328,52 @@ function output_header($properties = false)
         <div class="software-content' . ($output_section_nav_slot !== '' ? ' pg-awaiting-rail' : '') . '">
         ' . $output_section_nav_slot . '
         ' . $output_breadcrumb . '
+        ' . $output_phone_name . '
         ';
 
     return $output;
+}
+
+/**
+ * The line that names a screen below 768px, where the top bar draws no
+ * heading (ui/panel-top-bar-phone.md): the heading's words alone, as plain
+ * text, in a rank-1 heading the stylesheet draws only below 768px, so one
+ * h1 shows at every width. No line for a screen with no heading, for one
+ * whose breadcrumb trail already ends in the same words (compared as plain
+ * text) or for one with no top bar (the main menu's drawer holds its
+ * controls).
+ *
+ * @param string $heading    the heading output_header() was given; may hold markup
+ * @param array  $breadcrumb output_header()'s breadcrumb, [['label' => …], …]
+ * @param bool   $no_bar     true when the screen prints no top bar
+ * @return string the markup, or ''
+ */
+function pg_header_phone_name($heading, $breadcrumb, $no_bar = false)
+{
+    $plain = function ($text) {
+        $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8');
+
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
+    };
+    $name = $plain($heading);
+
+    if ($no_bar || ($name === '')) {
+        return '';
+    }
+
+    $last = '';
+
+    foreach (is_array($breadcrumb) ? $breadcrumb : array() as $crumb) {
+        if (is_array($crumb) && isset($crumb['label'])) {
+            $last = $plain($crumb['label']);
+        }
+    }
+
+    if ($last === $name) {
+        return '';
+    }
+
+    return '<h1 class="pg-phone-name pg-print-none">' . h($name) . '</h1>';
 }
 
 /**

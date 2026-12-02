@@ -8,7 +8,7 @@ priority: 6
 - Create Offer opens with its button "Create · 1 to fix" disabled. The one thing to fix is the empty Offer Code (`hardErrorCount()` in `assets/js/offer_editor.js` counts it) and nothing says so: a condition, a result, the dates and the up-sell each show their line, the code field none. The "?" in the summary is its only trace.
 - Once a template is chosen the "Template" card is gone for good (`templateChosen`): whoever picked the wrong one reloads the page and answers the unsaved-changes question.
 - "Generate codes" puts the new key codes in a read-only box, "The codes just created", with no Copy button, though they are handed to customers from there.
-- Seen and left as it is: "Manage key codes" opens All Key Codes whole, not this offer's codes (the list's search does not read the address); the Offers list on a phone is PW1's of `phone-width-fixes.md`.
+- Seen and left as it is: "Manage key codes" opens All Key Codes whole, not this offer's codes (the list's search does not read the address); the Offers list on a phone follows `ui/list-table-phone.md`.
 
 ## Which steps?
 - OE1 (S) the offer editor: the three points above. It shares no file with an open step. Opened on a sandbox.

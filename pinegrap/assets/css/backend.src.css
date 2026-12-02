@@ -3989,6 +3989,27 @@ body.workspace #header .pg-searchbar-kbd {
   background: var(--pg-tint-hover);
   color: var(--pg-primary-ink);
 }
+/* The screen's name in one line under the breadcrumb strip
+   (pg_header_phone_name()), drawn below 768px only, where the top bar draws
+   no heading: one h1 shows at every width. The name alone, cut with an
+   ellipsis. */
+.pg-phone-name {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .pg-phone-name {
+    display: block;
+    margin: 0;
+    padding: 6px 1rem;
+    overflow: hidden;
+    font-size: var(--pg-text-status-title);
+    font-weight: var(--pg-weight-title);
+    line-height: 1.25rem;
+    color: var(--pg-fg-body);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
 /* A finger needs more than the 26px the strip gives a mouse, so the bar grows
    with the control rather than the control overflowing the bar. */
 @media (hover: none), (pointer: coarse) {
@@ -33363,6 +33384,11 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     box-shadow: var(--pg-shadow-float);
   }
 }
+/* The phone card's "Details" cell (pg_list_table.js markCard()) is drawn
+   below 768 px only. */
+.pg-list-table-grid > tbody > tr > td.pg-list-table-card-more {
+  display: none;
+}
 /* Below 768 px a row is a block of the frame's one surface, rows split by
    a line (no rounded card inside the rounded frame): every shown cell is a
    line with its column's name at the left and its value in one column at
@@ -33399,6 +33425,18 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
      never the name, the row's buttons or a quick edit field. */
   .pg-list-table-grid > tbody > tr > td[data-pg-empty] {
     display: none;
+  }
+  /* A card shows the name, the first four shown columns and the row's
+     buttons (owner, poll 26); the other columns are behind "Details",
+     which opens the details sheet. pg_list_table.js marks a cell off the
+     card, never one while quick edit is on. */
+  .pg-list-table-grid > tbody > tr > td[data-pg-off-card] {
+    display: none;
+  }
+  /* "Details" sits right under the row's buttons, in their value column. */
+  .pg-list-table-grid > tbody > tr > td.pg-list-table-card-more:not([hidden]) {
+    display: flow-root;
+    padding-top: 0;
   }
   .pg-list-table-grid > thead {
     position: absolute;

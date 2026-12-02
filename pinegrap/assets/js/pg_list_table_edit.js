@@ -406,6 +406,9 @@
             self.quickRow(row);
         });
 
+        // A phone card shows every column while the mode is on.
+        this.markCard(this.tbody.rows);
+
         if (!on) {
             this.applyPending = null;
             this.drawApply();

@@ -501,3 +501,68 @@ JS
 	pg_assert_same('2051px', $result['held'], 'the box keeps its width');
 	pg_assert_same('1731px', $result['heldOpen'], 'an open details panel is not part of the kept width');
 }
+
+// Below 768 px a card shows the name, the first four shown columns in the
+// user's order (a picture and the SEO score count) and the row's buttons;
+// while quick edit is on, every shown column. Which ones depends only on
+// the order, the hidden set and the count, never on a row's values.
+function test_list_table_js_card_columns()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var T = window.PGListTable;
+var model = [{ key: 'name' }, { key: 'pic', kind: 'image' }, { key: 'sku' }, { key: 'price', kind: 'money' }, { key: 'stock' }, { key: 'seo', kind: 'badge' }, { key: 'note' }, { key: 'actions', kind: 'actions' }];
+function card(state, quick, cols) {
+    var on = T.cardColumns(T.columnsView(cols || model, T.prefsClean(state)), quick);
+    return Object.keys(on).filter(function (key) { return on[key]; }).sort().join(',');
+}
+var out = {};
+out.count = T.CARD_COLUMNS;
+out.model = card({}, false);
+out.moved = card({ order: ['note', 'pic', 'sku', 'price', 'stock', 'seo', 'actions'] }, false);
+out.hidden = card({ hidden: { pic: true, sku: true } }, false);
+out.few = card({}, false, [{ key: 'name' }, { key: 'date' }, { key: 'actions', kind: 'actions' }]);
+out.quick = card({ hidden: { note: true } }, true);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(4, $result['count'], 'four columns, one constant');
+	pg_assert_same('actions,name,pic,price,sku,stock', $result['model'], 'the model order: the picture counts, the buttons always show');
+	pg_assert_same('actions,name,note,pic,price,sku', $result['moved'], 'a column moved up comes onto the card');
+	pg_assert_same('actions,name,note,price,seo,stock', $result['hidden'], 'a hidden column is skipped, the next shown ones fill the four');
+	pg_assert_same('actions,date,name', $result['few'], 'fewer than four columns: all of them');
+	pg_assert_same('actions,name,pic,price,seo,sku,stock', $result['quick'], 'quick edit: every shown column, a hidden one stays off');
+}
+
+// "Details" is drawn on a card when the row has a value the card does not
+// show (a hidden column's too, as the details sheet lists it); an empty
+// column off the card and the row's buttons do not count.
+function test_list_table_js_card_more()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var T = window.PGListTable;
+var cols = T.columnsView([{ key: 'name' }, { key: 'a' }, { key: 'b' }, { key: 'c' }, { key: 'd' }, { key: 'e' }, { key: 'f', hidden: true }, { key: 'actions', kind: 'actions' }], T.prefsClean({}));
+var on = T.cardColumns(cols, false);
+function more(filled, onCard) {
+    return T.cardMore(cols, onCard || on, function (key) { return filled.indexOf(key) >= 0; });
+}
+var out = {};
+out.allOnCard = more(['name', 'a', 'b', 'c', 'd', 'actions']);
+out.fifth = more(['name', 'a', 'e']);
+out.hiddenValue = more(['name', 'f']);
+out.emptyOff = more(['name', 'a', 'b']);
+out.quick = more(['name', 'e'], T.cardColumns(cols, true));
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('allOnCard' => false, 'fifth' => true, 'hiddenValue' => true, 'emptyOff' => false, 'quick' => false), $result, 'Details only for a value the card leaves out');
+}

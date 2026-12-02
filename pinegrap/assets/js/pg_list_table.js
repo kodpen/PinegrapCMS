@@ -560,6 +560,51 @@
         return !cellShows(cell);
     }
 
+    /** How many columns a phone card shows after the record's name. */
+    var CARD_COLUMNS = 4;
+
+    /** Whether a column holds the row's buttons. */
+    function actionsColumn(column) {
+        return (column.kind === 'actions') || (column.key === 'actions');
+    }
+
+    /**
+     * The columns a phone card (below 768 px) shows, as { key: true }: the
+     * record's name, the first CARD_COLUMNS shown columns in the user's
+     * order (a picture and the SEO score count) and the row's buttons.
+     * While quick edit is on, every shown column: a field off the card
+     * could not be typed in. It reads the order and the hidden set only,
+     * never a row's values, so every card of a list shows the same columns.
+     * columns: columnsView()'s result.
+     */
+    function cardColumns(columns, quick) {
+        var on = {};
+        var taken = 0;
+
+        columns.forEach(function (column, index) {
+            if ((index === 0) || actionsColumn(column)) {
+                on[column.key] = true;
+            } else if (!column.hidden && (quick || (taken < CARD_COLUMNS))) {
+                on[column.key] = true;
+                taken++;
+            }
+        });
+
+        return on;
+    }
+
+    /**
+     * Whether a card draws its "Details" button: the row has a value the
+     * card does not show, a hidden column's too, as the details sheet lists
+     * it. onCard: cardColumns()'s result; hasValue(key): whether the row's
+     * cell shows anything.
+     */
+    function cardMore(columns, onCard, hasValue) {
+        return columns.some(function (column) {
+            return !onCard[column.key] && !actionsColumn(column) && hasValue(column.key);
+        });
+    }
+
     /**
      * The root of the observers that load rows and pictures: below 768 px
      * the page scrolls (null, the window), from 768 px the rows' box.
@@ -752,6 +797,17 @@
                 return;
             }
 
+            // A card's "Details" picks its row and opens the details sheet.
+            if (row && event.target.closest('[data-pg-card-more]')) {
+                self.pick(row, {});
+
+                if (!self.detailsPressed()) {
+                    self.setDetails(true);
+                }
+
+                return;
+            }
+
             // A link, button or field inside a row does its own job.
             if (!row || event.target.closest('a, button, input, select, textarea, label')) {
                 return;
@@ -907,6 +963,7 @@
             self.arrange(row, labels);
         });
 
+        this.markCard(this.tbody.rows);
         this.drawMenu();
         this.showDetails();
     };
@@ -1333,6 +1390,59 @@
         }
     };
 
+    /**
+     * The phone card's marks on the given rows: a cell off the card gets
+     * data-pg-off-card, and a last cell holds the "Details" button, shown
+     * when the row has a value the card leaves out. Set again when rows
+     * load, when the columns menu changes and when quick edit turns on or
+     * off (pg_list_table_edit.js). The stylesheet reads both below 768 px
+     * only.
+     */
+    Driver.prototype.markCard = function (rows) {
+        var columns = this.columns;
+        var onCard = cardColumns(columns, !!this.quickOn);
+        var label = this.texts.details || '';
+
+        Array.prototype.forEach.call(rows, function (row) {
+            var cells = {};
+            var more = null;
+
+            Array.prototype.forEach.call(row.cells, function (cell) {
+                var key = cell.getAttribute('data-pg-col');
+
+                if (cell.hasAttribute('data-pg-card-more')) {
+                    more = cell;
+                } else if ((cell.tagName === 'TD') && key) {
+                    cells[key] = cell;
+
+                    if (onCard[key]) {
+                        cell.removeAttribute('data-pg-off-card');
+                    } else {
+                        cell.setAttribute('data-pg-off-card', '');
+                    }
+                }
+            });
+
+            if (!more) {
+                var button = document.createElement('button');
+
+                more = document.createElement('td');
+                more.className = 'pg-list-table-card-more';
+                more.setAttribute('data-pg-card-more', '');
+                button.type = 'button';
+                button.className = 'pg-button pg-button-quiet pg-button-sm';
+                button.textContent = label;
+                more.appendChild(button);
+            }
+
+            // Last, after the columns menu put the cells in order.
+            row.appendChild(more);
+            more.hidden = !cardMore(columns, onCard, function (key) {
+                return !!cells[key] && cellShows(cells[key]);
+            });
+        });
+    };
+
     /** The list fills the window from where it starts. */
     Driver.prototype.fit = function () {
         var top = this.root.getBoundingClientRect().top + window.pageYOffset;
@@ -1741,6 +1851,7 @@
 
         // After quick edit made its fields: a field is a value.
         this.markEmpty(rows);
+        this.markCard(rows);
 
         this.say(text(this.texts.loaded, this.tbody.rows.length));
         this.paint();
@@ -2103,7 +2214,8 @@
             var tag = String(child.tagName).toUpperCase();
             var className = String(child.getAttribute('class') || '');
 
-            if ((tag === 'SCRIPT') || (tag === 'STYLE') || (tag === 'TEMPLATE')) {
+            // The phone card's "Details" button is not part of the record.
+            if ((tag === 'SCRIPT') || (tag === 'STYLE') || (tag === 'TEMPLATE') || (child.getAttribute('data-pg-card-more') !== null)) {
                 return;
             }
 
@@ -2281,6 +2393,9 @@
         detailsSections: detailsSections,
         detailsOpen: detailsOpen,
         cellEmpty: cellEmpty,
+        CARD_COLUMNS: CARD_COLUMNS,
+        cardColumns: cardColumns,
+        cardMore: cardMore,
         watchRoot: watchRoot,
         init: init
     };
