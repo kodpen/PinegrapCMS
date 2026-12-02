@@ -3159,7 +3159,8 @@ function test_proto_hotspots_layout_as_a_site_map()
 		. ' shown: [shown.frames.map(function (x) { return x.id; }), shown.chips.length, shown.edges.map(function (e) { return e.id + ">" + e.to; })],'
 		. ' lines: l.tree.lines.map(function (x) { return x.from + ">" + x.to; }), under: [l.tree.under["p:p1"], l.tree.under["p:p2"], l.tree.parent["p:p4"]],'
 		. ' fit: [H.fitStart(l), H.fitStart(flow)],'
-		. ' folded: [at(f), f.tree.stacks, f.tree.folded], counts: [counts(flow), counts(l), counts(f)], emails: l.emails, flowArrange: flow.arrange === undefined };');
+		. ' folded: [at(f), f.tree.stacks, f.tree.folded], counts: [counts(flow), counts(l), counts(f)], emails: l.emails, flowArrange: flow.arrange === undefined,'
+		. ' widgetPath: [H.pathOf(l, "p:p1", "p:p8"), H.pathOf(flow, "p:p1", "p:p8")] };');
 
 	if ($out === null) {
 		return;
@@ -3186,6 +3187,18 @@ function test_proto_hotspots_layout_as_a_site_map()
 	pg_assert_same(array(array('x' => 0, 'y' => 0), array('x' => 408, 'y' => 0)), $out['fit'], 'Fit on a map too large starts at the site map\'s top left, not at its centred start; the flow at the start frame');
 	pg_assert_same(null, $out['emails'], 'no e-mail band in the site map');
 	pg_assert_true($out['flowArrange'], 'the flow arrangement is unchanged');
+	// The Links tab's "N clicks from Start" and Shortest path read pathOf():
+	// a page a system widget's settings lead to is as many clicks away as
+	// its row in the site map says, through the part placing the widget.
+	$widget = array(
+		'frames' => array('p:p1', 'p:p2', 'p:p8'),
+		'edges' => array('p:p1|h0', ''),
+		'hops' => array(
+			array('from' => 'p:p1', 'to' => 'p:p2', 'edge' => 'p:p1|h0', 'via' => ''),
+			array('from' => 'p:p2', 'to' => 'p:p8', 'edge' => '', 'via' => 's:9'),
+		),
+	);
+	pg_assert_same(array($widget, $widget), $out['widgetPath'], 'a widget\'s page is reached through the part placing it, in both arrangements');
 }
 
 // The view's side of the site map: View › Arrange by with Flow and Site
