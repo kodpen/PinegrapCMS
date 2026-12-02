@@ -213,3 +213,17 @@ function test_shipping_address_handler_errors_are_translated()
 	}
 	pg_assert_true(strpos($handler, "lang(array('string' => 'A custom arrival date is required, because you selected {var:1}.'") !== false, 'the custom day message names its choice through lang()');
 }
+
+// The custom day box takes today as its first day and the date's latest
+// allowed day as its last, as the express checkout's box does; the list is
+// the window the handler accepts.
+function test_shipping_address_widget_custom_day_bounds()
+{
+	pg_assert_same(array('min' => '2026-12-02', 'max' => '2027-01-15'), pg_sa_custom_day_bounds('2027-01-15', '2026-12-02'), 'today to the latest day');
+	pg_assert_same(array('min' => '2026-12-02'), pg_sa_custom_day_bounds('0000-00-00', '2026-12-02'), 'no latest day');
+	pg_assert_same(array('min' => '2026-12-02'), pg_sa_custom_day_bounds('', '2026-12-02'), 'an empty latest day');
+	pg_assert_same(array(), pg_sa_custom_day_bounds('2027-02-31', ''), 'nothing real, no bound');
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_address.php');
+	pg_assert_true(strpos($php, 'WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME)') !== false, 'the list is the offered window');
+	pg_assert_true(strpos($php, 'custom_maximum_arrival_date') !== false, 'the latest day is read');
+}
