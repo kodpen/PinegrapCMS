@@ -14,12 +14,13 @@ description: Installer wizard (install/index.php) from the keyboard and a screen
 - Field faults: the line under the field (`#<field>_error`, named in the field's `aria-describedby`) and `aria-invalid` on the field; a problem without a field is a `.pg-step-problem` `role=alert` line (`platform/install-screen-frame.md`).
 
 ## How is the install run announced?
-- The run: Install/upgrade start focuses `#pg_run_area` (`pg_install_focus_run()`, the start buttons are hidden); `#pg_run_now` is `role=status`, the bar `aria-hidden` beside its percent; console ▲/✗ carry hidden 'Warning'/'Error' in both `pg_install_stream_step()` copies; every result put into `#pg_run_result` is focused (`pg_install_focus_result()`). `#pg_reinstall_message` is `role=alert` and the reinstall box takes focus.
+- The run: Install/upgrade start focuses `#pg_run_area` (`pg_install_focus_run()`, the start buttons are hidden); `#pg_run_now` is `role=status`, the bar `aria-hidden` beside its percent; a step row's warning/error icon carries a hidden "Warning"/"Error" in both `pg_install_stream_step()` copies (ND6); every result put into `#pg_run_result` is focused (`pg_install_focus_result()`). `#pg_reinstall_message` is `role=alert` and the reinstall box takes focus.
 
 ## How are the choice cards chosen from the keyboard?
-- The source cards on the Language step ('A new site', 'A backup on the server', 'Upload a backup from my computer') and the design cards each hold a visually hidden `input.pg-choice-input` radio (`pg_source_choice`, `pg_design_choice`, labelled by the card title) inside a `role=radiogroup` (the source group named by its heading "A new site or a backup", `pg_source_heading`).
+- The backups on the Language step's restore way are radio rows (`input.pg-choice-input.radio`, `pg_source_choice`, labelled by the backup's name, described by its date, size and version) in a `role=radiogroup` named "Backups on this server" (`pg_backups_heading`, ND6, `platform/install-run-screen.md`); the new site is a hidden holder chosen by the toggle.
+- The design cards each hold a visually hidden `input.pg-choice-input` radio (`pg_design_choice`, labelled by the card title) inside a `role=radiogroup`.
 - Tab reaches the chosen card, Space and the arrows choose (`change` clicks the card), Enter is taken over so it does not submit the form.
-- `pg_install_select_source()`/`pg_install_select_design()` check the card's radio; a template that cannot be used is a disabled radio, so the arrows skip it. Changing the backup `select` chooses its card. `#pg_zip_area` is built apart (`$output_upload_area`), after the group.
+- `pg_install_select_source()`/`pg_install_select_design()` check the card's radio; a template that cannot be used is a disabled radio, so the arrows skip it. A backup row that cannot be restored is a disabled radio. `#pg_zip_area`, the upload drop area, comes after the rows (`$output_upload_area`).
 - A focused card: `.pg-source:has(> .pg-choice-input:focus-visible)` draws a 2px `--pg-primary-ink` outline. A focused palette swatch gets an outline (offset 3px), so the chosen swatch keeps its `--pg-fg-emphasis` ring while the arrows move.
 
 ## What pins it?

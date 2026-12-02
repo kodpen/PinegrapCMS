@@ -3371,7 +3371,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			panel.addClass("pg-install-running");
 			panel.find(".pg-install-lead").removeClass("d-none");
 			panel.find(".pg-install-heading").text("' . escape_javascript(lang('The installation is running')) . '");
-			panel.find(".pg-install-lead").text("' . escape_javascript(lang('Please do not close this window. Depending on the server this takes between ten seconds and a minute, and the steps are listed when it is done.')) . '");
+			panel.find(".pg-install-lead").text("' . escape_javascript(lang('Please do not close this window. Each step is listed as it is done.')) . '");
 		}
 
 		function pg_install_run_heading(stopped) {

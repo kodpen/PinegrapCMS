@@ -40900,6 +40900,15 @@ button.pg-var-chip:focus-visible {
 #pg_run_result:empty {
   display: none;
 }
+/* Once the run has its result, the result leads and the steps follow; what
+   ran last and the full bar have nothing more to say. */
+#pg_run_result {
+  order: -1;
+}
+.pg-install-run:has(> #pg_run_result:not(:empty)) > .pg-install-run-now,
+.pg-install-run:has(> #pg_run_result:not(:empty)) > .pg-install-run-bar {
+  display: none;
+}
 #pg_run_result:focus {
   outline: none;
 }
