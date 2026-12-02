@@ -11,6 +11,8 @@ module: blog_form
 
 ## Who writes `blog_form_page_id`?
 - `pg_design_template_install()` (`includes/fn/designer.php`) on success, from its returned key-to-id map: the page keyed `blog_new` (`pg_blog_form_record_template()`). A template without that key leaves the row as it was.
+- A template published from the editor's Choose a Template: `pg_design_template_prepare()` gives the `blog_new` page's form settings the mark `blog_form` (`pg_blog_form_template_form_settings()`), and `pg_cf_reconcile_page_form()` records the page when the save creates its form (`pg_blog_form_record_settings()`).
+- Before, the editor's path recorded nothing, so "Write a post" opened the starter's BLOG form, whose posts the template's blog pages never list (bug hunt "blog writing path", 2026-12-02). Test: `tests/blog_form_test.php`.
 - Sites installed from a template before this step have no row and fall back to the form named BLOG.
 
 ## Where does "Write a post" lead?

@@ -4019,6 +4019,14 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
         $res['seeded'] = pg_cf_seed_sample_records($page_id, is_array($sample) ? $sample : (string)$sample, (int)$user_id);
     }
 
+    // A design template's blog form (the mark pg_design_template_prepare()
+    // gives it) becomes the site's blog, for the dashboard's "Write a post",
+    // when this save created it: the editor's Publish knows no page keys.
+    if (!$had_form && empty($res['read_only'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+        pg_blog_form_record_settings($page_id, $settings);
+    }
+
     // The BlogPosting author (`schema_author`, 'field:<field name>' for a
     // field): the designer's Schema Author choice, or a template's on the
     // form Publish makes. Written after the fields, so a field added in this
