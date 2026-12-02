@@ -5924,30 +5924,129 @@ function pg_sw_feed_guid_xml($permalink, $page_url, $reference_code)
     return '<guid isPermaLink="false">' . h((string)$page_url . '#' . rawurlencode((string)$reference_code)) . '</guid>';
 }
 
-// The <enclosure> of an address typed into a media field (not an upload):
-// its size is not known here, so length is 0 as RSS allows, and its type
-// comes from the extension of the address's path. A site path is made
-// absolute with $site (scheme and host). '' when the type cannot be known
-// or the text is not a web address or site path, rather than a made-up type.
-function pg_sw_feed_url_enclosure_xml($url, $site = '')
+// A picture of a record's media field for a feed: array(url, length, type,
+// width, height), url not escaped. This one is an address typed into the
+// field (not an upload): its size is not known here, so length is 0 as RSS
+// allows, and its type comes from the extension of the address's path. A
+// site path is made absolute with $site (scheme and host). Null when the
+// type cannot be known or the text is not a web address or site path,
+// rather than a made-up type. Pure.
+function pg_sw_feed_url_picture($url, $site = '')
 {
     $url = trim((string)$url);
     if (preg_match('~^/(?!/)~', $url)) {
         $url = (string)$site . $url;
     }
     if (!preg_match('~^https?://~i', $url)) {
-        return '';
+        return null;
     }
     $path = (string)parse_url($url, PHP_URL_PATH);
     $ext  = strtolower((string)pathinfo($path, PATHINFO_EXTENSION));
     if ($ext === '') {
-        return '';
+        return null;
     }
     $type = get_mime_type($ext);
     if ($type === '' || $type === 'application/octet-stream') {
+        return null;
+    }
+    return array('url' => $url, 'length' => 0, 'type' => $type, 'width' => 0, 'height' => 0);
+}
+
+// The <enclosure> of an address typed into a media field
+// (pg_sw_feed_url_picture()); '' when it gives no picture.
+function pg_sw_feed_url_enclosure_xml($url, $site = '')
+{
+    $picture = pg_sw_feed_url_picture($url, $site);
+    return $picture ? pg_sw_feed_enclosure_xml($picture) : '';
+}
+
+// The <enclosure> of a feed picture (pg_sw_feed_url_picture() shape). Pure.
+function pg_sw_feed_enclosure_xml($picture)
+{
+    return '<enclosure url="' . h((string)$picture['url']) . '" length="' . (int)$picture['length'] . '" type="' . h((string)$picture['type']) . '"/>';
+}
+
+// The Media RSS medium of a MIME type: image, video or audio by its top
+// level, any other file a document. Pure.
+function pg_feed_media_medium($type)
+{
+    $top = strtolower((string)strtok((string)$type, '/'));
+    return in_array($top, array('image', 'video', 'audio'), true) ? $top : 'document';
+}
+
+// The <media:content> of a feed picture: url, type, medium, and width and
+// height only when both are known. Pure.
+function pg_sw_feed_media_content_xml($picture)
+{
+    $size = '';
+    if ((int)$picture['width'] > 0 && (int)$picture['height'] > 0) {
+        $size = ' width="' . (int)$picture['width'] . '" height="' . (int)$picture['height'] . '"';
+    }
+    return '<media:content url="' . h((string)$picture['url']) . '" type="' . h((string)$picture['type']) . '" medium="' . pg_feed_media_medium($picture['type']) . '"' . $size . '/>';
+}
+
+// The media of a feed item from its pictures in field order: the first is
+// the <enclosure> (RSS allows one); with $media_rss each is also a
+// <media:content>, which the channel declares (pg_feed_namespaces_xml()).
+// '' for none. Pure.
+function pg_sw_feed_pictures_xml($pictures, $media_rss)
+{
+    $pictures = array_values(array_filter((array)$pictures, 'is_array'));
+    if (!$pictures) {
         return '';
     }
-    return '<enclosure url="' . h($url) . '" length="0" type="' . h($type) . '"/>';
+    $xml = pg_sw_feed_enclosure_xml($pictures[0]);
+    if ($media_rss) {
+        foreach ($pictures as $picture) {
+            $xml .= pg_sw_feed_media_content_xml($picture);
+        }
+    }
+    return $xml;
+}
+
+// The ids of form page $form_page_id's fields with the media role, in field
+// order (pg_record_media_field_ids()).
+function pg_sw_feed_media_field_ids($form_page_id)
+{
+    return pg_record_media_field_ids(db_items(
+        "SELECT id, type, rss_field FROM form_fields
+         WHERE page_id = '" . (int)$form_page_id . "' AND rss_field = 'media'
+         ORDER BY sort_order ASC, id ASC"));
+}
+
+// The pictures of record $form_id in its media fields $field_ids, in that
+// order: an upload only when a visitor who is not signed in may open it
+// (pg_file_open_to_everyone()), as the enclosure's address must not answer
+// with the sign-in screen; an address typed into the field by
+// pg_sw_feed_url_picture(). $site is scheme and host.
+function pg_sw_feed_record_pictures($form_id, $field_ids, $site)
+{
+    $pictures = array();
+    foreach ((array)$field_ids as $field_id) {
+        $media = db_item("SELECT data, file_id FROM form_data WHERE form_id = '" . (int)$form_id . "' AND form_field_id = '" . (int)$field_id . "' LIMIT 1");
+        if (!is_array($media)) {
+            continue;
+        }
+        if (!empty($media['file_id'])) {
+            if (!pg_file_open_to_everyone($media['file_id'])) {
+                continue;
+            }
+            // SELECT *: image_width and image_height came with a later upgrade.
+            $file = db_item("SELECT * FROM files WHERE id = '" . (int)$media['file_id'] . "' LIMIT 1");
+            if (is_array($file) && (string)$file['name'] !== '') {
+                $pictures[] = array(
+                    'url'    => $site . PATH . rawurlencode($file['name']),
+                    'length' => (int)$file['size'],
+                    'type'   => get_mime_type($file['type']),
+                    'width'  => (int)($file['image_width'] ?? 0),
+                    'height' => (int)($file['image_height'] ?? 0),
+                );
+            }
+        } elseif (trim((string)$media['data']) !== '' && ($picture = pg_sw_feed_url_picture($media['data'], $site))) {
+            $pictures[] = $picture;
+        }
+    }
+    return $pictures;
 }
 
 // The <category> elements of a record's category field $field_id of form
@@ -6095,7 +6194,8 @@ function pg_sw_feed_creator_xml($name)
 
 // The namespace declarations a feed's <rss> element needs for the elements
 // its channel and items carry: atom for the self link, dc when an item
-// names its author. $declared is what the element already declares (the
+// names its author, media when an item carries Media RSS pictures.
+// $declared is what the element already declares (the
 // Google namespace of a product feed). Pure.
 function pg_feed_namespaces_xml($declared, $items_xml)
 {
@@ -6106,6 +6206,9 @@ function pg_feed_namespaces_xml($declared, $items_xml)
     }
     if (strpos((string)$items_xml, '<dc:creator>') !== false && strpos($declared, 'xmlns:dc=') === false) {
         $out .= ' xmlns:dc="http://purl.org/dc/elements/1.1/"';
+    }
+    if (strpos((string)$items_xml, '<media:content ') !== false && strpos($declared, 'xmlns:media=') === false) {
+        $out .= ' xmlns:media="http://search.yahoo.com/mrss/"';
     }
     return $out;
 }
@@ -6268,7 +6371,8 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     // The category and media fields, read once; title and description per
     // record through pg_sw_submitted_form_rss_text().
     $category_field_id = (int)db_value("SELECT id FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category' ORDER BY sort_order ASC LIMIT 1");
-    $media_field_id    = (int)db_value("SELECT id FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'media' ORDER BY sort_order ASC LIMIT 1");
+    $media_field_ids   = pg_sw_feed_media_field_ids($form_page_id);
+    $media_rss         = pg_feed_structured_data_on();
 
     $items = '';
     foreach ((array)$records as $record) {
@@ -6286,21 +6390,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             $categories = pg_sw_feed_category_xml($form_page_id, $category_field_id, array_column((array)$values, 'data'));
         }
 
-        $enclosure = '';
-        if ($media_field_id > 0 && !$teaser) {
-            $media = db_item("SELECT data, file_id FROM form_data WHERE form_id = '" . $form_id . "' AND form_field_id = '" . $media_field_id . "' LIMIT 1");
-            // An upload only when a visitor who is not signed in may open it: the
-            // enclosure's address must not answer with the sign-in screen.
-            if (is_array($media) && !empty($media['file_id']) && pg_file_open_to_everyone($media['file_id'])) {
-                $file = db_item("SELECT name, type, size FROM files WHERE id = '" . (int)$media['file_id'] . "' LIMIT 1");
-                if (is_array($file)) {
-                    $enclosure = '<enclosure url="' . $site . PATH . h(rawurlencode($file['name'])) . '" length="' . (int)$file['size'] . '" type="' . h(get_mime_type($file['type'])) . '"/>';
-                }
-            } elseif (is_array($media) && trim((string)$media['data']) !== '') {
-                // An address typed into the field: size unknown, type from its extension.
-                $enclosure = pg_sw_feed_url_enclosure_xml($media['data'], $site);
-            }
-        }
+        // Every media field's picture; a teaser carries none.
+        $enclosure = ($media_field_ids && !$teaser)
+            ? pg_sw_feed_pictures_xml(pg_sw_feed_record_pictures($form_id, $media_field_ids, $site), $media_rss)
+            : '';
 
         $items .= pg_sw_feed_item_xml(array(
             'title'       => $text['title'] !== '' ? $text['title'] : lang('There is not an RSS title specified in the form.'),

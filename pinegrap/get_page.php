@@ -944,27 +944,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						$sql_select_title = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $title_field['id'] . "') LIMIT 1) AS title,";
 					}
 
-					$sql_select_media = "";
-					// Get info about media field, if one exists, so we know how to select it.
-					$query = "SELECT id
-                            FROM form_fields
-                            WHERE
-                                (page_id = ?)
-                                AND (rss_field = 'media')";
-					$result = db_q($query, array((string) $custom_form_page_id)) or output_error(lang('Query failed.'));
-					// if there is a title field, then select it
-					if (mysqli_num_rows($result) > 0)
-					{
-                        // media field informations
-						$media_field = mysqli_fetch_assoc($result);
-
-                        // Select both the uploaded file id and the text value for every
-                        // submitted form; which one is used is decided per row below,
-                        // because one form may hold a file and another a URL.
-                        $sql_select_media =
-                            "(SELECT form_data.file_id FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $media_field['id'] . "') LIMIT 1) AS media_file, " .
-                            "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $media_field['id'] . "') LIMIT 1) AS media_text,";
-					}
+					// The fields with the media role, in field order; each record's
+					// pictures are read from them per item below.
+					$rss_media_field_ids = pg_sw_feed_media_field_ids($custom_form_page_id);
+					$rss_media_rss = pg_feed_structured_data_on();
 
 					$sql_select_description = "";
 					// Get info about description field, if one exists, so we know how to select it.
@@ -1287,7 +1270,6 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					$query = "SELECT 
                                 " . $sql_select_category . "
                                 " . $sql_select_title . "
-                                " . $sql_select_media . "
                                 " . $sql_select_description . "
                                 forms.id,
                                 forms.reference_code,
@@ -1341,43 +1323,10 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 							$output_rss_description = lang('There is not an RSS description specified in the form.');
 						}
 						
-						$output_rss_media = '';
-						// If there is a media_file, then output it.
-                        // it mean file is uploaded we check files
-                        if(!empty($submitted_form['media_file'])){
-                          // Only an upload a visitor who is not signed in may open: the
-                          // enclosure's address must not answer with the sign-in screen.
-                          if (pg_file_open_to_everyone($submitted_form['media_file'])) {
-                            $query = "SELECT 
-                            id,
-                            name,
-                            type,
-                            size
-                            FROM files 
-                            WHERE files.id = ?
-                            LIMIT 1";
-
-                            $result = db_q($query, array((string) $submitted_form['media_file'])) or output_error(lang('Query failed.'));
-
-                            if (mysqli_num_rows($result) > 0)
-                            {
-                                // media data informations
-                                $media = mysqli_fetch_assoc($result);
-                                $output_media_type = '';
-                                // check media mime types 
-                                // I add common mime types here no time to add full of list
-                                $output_media_type = get_mime_type($media['type']);
-                                $output_rss_media = '<enclosure url="' . URL_SCHEME . HOSTNAME_SETTING . PATH  . h(urlencode($media['name'])) . '" length="' . $media['size'] . '" type="' . $output_media_type . '"/>';
-                            }
-                          }
-                        } elseif (!empty($submitted_form['media_text'])) {
-                            // An address typed into the field: size unknown, type from its extension.
-                            $output_rss_media = pg_sw_feed_url_enclosure_xml($submitted_form['media_text'], URL_SCHEME . HOSTNAME_SETTING);
-                        }
-						if ($rss_teaser)
-						{
-							$output_rss_media = '';
-						}
+						// Every media field's picture; a teaser carries none.
+						$output_rss_media = ($rss_media_field_ids && !$rss_teaser)
+							? pg_sw_feed_pictures_xml(pg_sw_feed_record_pictures($submitted_form['id'], $rss_media_field_ids, URL_SCHEME . HOSTNAME_SETTING), $rss_media_rss)
+							: '';
 						$output_form_item_view_page_link = '';
 						$output_rss_guid = '';
 						// if there is a form item view page, then add link to it
@@ -2281,9 +2230,13 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				$products = get_products_in_product_group($product_group['id'], $multilevel);
 				// Get prices for products that have been discounted by offers, so we can include sale price in RSS.
 				$discounted_product_prices = get_discounted_product_prices(false);
+				// The products' gallery pictures, read once (empty under the
+				// Structured data switch turned off).
+				$rss_product_galleries = _pg_product_rss_galleries(array_column((array) $products, 'id'));
 				// loop through all products in order to prepare RSS
 				foreach ($products as $product)
 				{
+					$rss_product_gallery = $rss_product_galleries[(int) $product['id']] ?? array();
 					// get product information
 					$query = "SELECT
 
@@ -2452,6 +2405,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 						{
 							$output_image_link = '<g:image_link>' . URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . h(encode_url_path($image_name)) . '</g:image_link>';
 						}
+						// The gallery after the picture, ten at most.
+						$output_image_link .= _pg_product_rss_additional_images_xml($image_name, $rss_product_gallery, URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH);
 						$output_sale_price = '';
 						// get all of the currency information. For RSS Feed Prices
 						$query = "SELECT currencies.base,currencies.code FROM currencies WHERE currencies.base = '1'";

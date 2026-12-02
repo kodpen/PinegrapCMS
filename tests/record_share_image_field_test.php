@@ -141,3 +141,32 @@ function test_record_share_image_panel_value_checks_the_field()
 	pg_assert_contains("\$properties['share_image_field_id'] = pg_page_form_share_image_value(\$field('custom_form_share_image_field_id'), \$page_id);", $form);
 	pg_assert_contains("AND (type = 'file upload')", $form);
 }
+
+// Every media field in field order: the list feeds, og:image and the
+// record's JSON-LD image read.
+function test_record_media_field_ids_in_field_order()
+{
+	$fields = pg_test_share_image_fields();
+	$fields[1]['rss_field'] = 'media';
+	pg_assert_same(array(12, 14), pg_record_media_field_ids($fields));
+	pg_assert_same(array(), pg_record_media_field_ids('not a list'));
+	pg_assert_same(array(14), pg_record_media_field_ids(array(array('id' => 0, 'rss_field' => 'media'), array('id' => 14, 'rss_field' => 'media'), array('id' => 14, 'rss_field' => 'media'))), 'no id, no repeat');
+}
+
+// Several media fields: each is read after the chosen field, in field order;
+// a chosen media field comes first and is read once, by the media rule.
+function test_record_share_image_sources_several_media_fields()
+{
+	$fields = pg_test_share_image_fields();
+	$fields[1]['rss_field'] = 'media';
+	pg_assert_same(
+		array(array('id' => 12, 'file_only' => false), array('id' => 14, 'file_only' => false)),
+		pg_record_share_image_sources(0, $fields));
+	pg_assert_same(
+		array(array('id' => 13, 'file_only' => true), array('id' => 12, 'file_only' => false), array('id' => 14, 'file_only' => false)),
+		pg_record_share_image_sources(13, $fields));
+	$fields[3]['type'] = 'file upload';
+	pg_assert_same(
+		array(array('id' => 14, 'file_only' => false), array('id' => 12, 'file_only' => false)),
+		pg_record_share_image_sources(14, $fields));
+}
