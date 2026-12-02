@@ -65,7 +65,7 @@ function pg_mcp_prompt_kinds() {
 				array('name' => 'topic', 'description' => 'What the post is about, in a few words.', 'required' => false, 'kind' => 'text')
 			),
 			'needs'       => array('form_fields'),
-			'tools'       => array('forms.get', 'forms.submission_create'),
+			'tools'       => array('forms.get', 'forms.record_view', 'forms.submission_create'),
 			'embed'       => array('resource' => 'form_fields', 'arguments' => array('id' => 'form_id'))
 		),
 
@@ -122,9 +122,7 @@ function pg_mcp_prompt_is_offered($name, $routes) {
 
 	foreach ((isset($kinds[$name]['tools']) ? $kinds[$name]['tools'] : array()) as $route_id) {
 
-		$tool = pg_mcp_tool_name($route_id);
-
-		if (!isset($routes[$tool]['id']) || ($routes[$tool]['id'] !== $route_id)) {
+		if (!pg_mcp_prompt_offers($routes, $route_id)) {
 
 			return false;
 
@@ -376,36 +374,57 @@ function pg_mcp_prompt_result($name, $values, $site, $routes, $embedded) {
 
 }
 
-// blog_post's text. $attached says whether the form's fields follow as an
-// embedded resource. The picture step names files_create only when it is one
-// of the caller's tools.
+// blog_post's text: the whole road in order (the form, its fields, its record
+// page, the pictures, a rehearsal, the create, the answer to the person) and
+// what not to do. $attached says whether the form's fields follow as an
+// embedded resource. The picture step names files_create, and the reply line
+// forms_submission_reply, only when it is one of the caller's tools.
 function pg_mcp_prompt_blog_post_text($values, $site, $routes, $attached) {
 
 	$form = array('id' => $values['form_id']);
 
+	$id = ' (id ' . $values['form_id'] . ')';
+
 	$about = isset($values['topic']) ? ' about: ' . $values['topic'] : '';
 
 	$fields = $attached
-		? 'The form\'s fields are attached below as the resource ' . pg_mcp_resource_uri('form_fields', $form) . '.'
-		: 'Read the form\'s fields from ' . pg_mcp_prompt_read_line('form_fields', $form) . '.';
+		? 'its fields are attached below as the resource ' . pg_mcp_resource_uri('form_fields', $form) . ', the same answer as the tool ' . pg_mcp_tool_name('forms.fields') . $id
+		: 'read them from ' . pg_mcp_prompt_read_line('form_fields', $form);
 
-	$files = pg_mcp_tool_name('files.create');
+	$pictures = pg_mcp_prompt_offers($routes, 'files.create')
+		? '4. Pictures: upload each one with the tool ' . pg_mcp_tool_name('files.create') . ' with form_id ' . $values['form_id'] . ' and put the url it answers in an <img src="..."> with an alt text. The cover is the field whose role is cover: upload it with form_id and field (its name), within that field\'s upload types and max_bytes, and answer it as {name, file_id}.'
+		: '4. Pictures: this connection cannot upload files, so leave the pictures and the cover out and say so.';
 
-	$pictures = (isset($routes[$files]['id']) && ($routes[$files]['id'] === 'files.create'))
-		? '- Pictures: upload each one with the tool ' . $files . ' and put the url it answers in an <img src="..."> with an alt text. A picture from another site is removed, since html_allowed lists the image hosts kept; a field of type file upload cannot be sent at all.'
-		: '- Pictures: this connection cannot upload files, so leave pictures out and say so; a picture from another site is removed, since html_allowed lists the image hosts kept.';
-
-	$create = pg_mcp_tool_name('forms.submission_create');
+	$reply = pg_mcp_prompt_offers($routes, 'forms.submission_reply')
+		? '- A reply to someone who filled in a form is another job: ' . pg_mcp_tool_name('forms.submission_reply') . ' e-mails them at once in the person\'s name and cannot be taken back; use it only when asked, with dry_run true first.' . "\n"
+		: '';
 
 	return 'Write a blog post for the person who asked' . $about . ', and send it as one record of form ' . $values['form_id'] . ' on ' . $site . '.' . "\n\n"
-		. $fields . ' Each field has a name (what an answer is addressed by), a label, a type, whether it is required, and the option values of a choice field. Read the form itself with the tool ' . pg_mcp_tool_name('forms.get') . ' (id ' . $values['form_id'] . '): is_collection says whether it is a collection, record_url_pattern where a record is read on the site, framework the page design (bootstrap5, custom, or legacy for a classic style moved into the editor).' . "\n\n"
-		. 'Then:' . "\n"
-		. '- Put the post on the fields by their labels: the title in the title field, the body in the field whose rich_text is true, and an answer in every required field. A choice field (a status, a category) takes one of its option values exactly as listed. Choose a status that publishes only when the person asked to publish; otherwise a draft one, if the field offers it.' . "\n"
-		. '- Write the body as HTML that field keeps: only the tags, attributes, style properties and address schemes its html_allowed lists, within its max_length characters. No class attribute is kept, whatever the framework, so do not lean on a framework\'s classes; use headings, paragraphs, lists, links and emphasis.' . "\n"
+		. 'Go in this order:' . "\n"
+		. '1. Read the form with the tool ' . pg_mcp_tool_name('forms.get') . $id . ': is_collection says whether it is a collection, record_url_pattern where a record is read on the site, framework the page design (bootstrap5, custom, or legacy for a classic style moved into the editor).' . "\n"
+		. '2. Read the fields: ' . $fields . '. Each field has a name (what an answer is addressed by), a label, a type, required, a role on a collection (title, summary, category, cover, slug, status), a format (a date as YYYY-MM-DD, a number as decimal), multiple, the upload limits of a file field, and the option values of a choice field; publishes on a status option says which value puts the record on the site. The body is the field whose rich_text is true; it says html_allowed and max_length.' . "\n"
+		. '3. Read the record page with the tool ' . pg_mcp_tool_name('forms.record_view') . $id . ': its parts in the order drawn, each heading\'s heading_level, the cover\'s width and ratio, the body field and its width, and live_when, the conditions a record must meet to be shown.' . "\n"
 		. $pictures . "\n"
-		. '- Send it with the tool ' . $create . ' with dry_run true first and read the answer; then send it again without dry_run. Report the record\'s id, its reference code and its url, the address it is read at on the site (null when no public page shows the form\'s records).' . "\n"
+		. '5. Write the record: the title in the title field, the body in the body field, an answer in every required field, a choice by its option value exactly as listed. The body is HTML within html_allowed and max_length: headings below the title\'s heading_level, paragraphs, lists, links, emphasis, tables. Fit the cover to its ratio and the pictures to the body\'s width.' . "\n"
+		. '6. Send it with the tool ' . pg_mcp_tool_name('forms.submission_create') . ' with dry_run true first, fix what it refuses, then send it again without dry_run. Send it as a draft (a status option whose publishes is false) unless the person asked to publish.' . "\n"
+		. '7. Tell the person the record\'s id and reference code; visible, whether the site shows it now; preview_url, where they can see it (preview_kind page: the public page; panel: the panel, signed in); its url; and what removed lists, the parts the filter took out of the body.' . "\n\n"
+		. 'Do not:' . "\n"
+		. '- Use framework classes or any class attribute in the body: none is kept, whatever the framework.' . "\n"
+		. '- Use a picture from another host: html_allowed lists the image hosts kept, and a field of type file upload takes only an uploaded file.' . "\n"
+		. '- Put an h1 in the body: the record page draws the title as the page\'s heading.' . "\n"
+		. '- Publish on your own: only when the person asked to publish.' . "\n"
+		. $reply
 		. 'Write in the language the person writes in. If the form has no field for the body, or the fields cannot be read, say so and stop.' . "\n\n"
 		. pg_mcp_prompt_rules_text();
+
+}
+
+// Whether the route $route_id is one of the caller's tools.
+function pg_mcp_prompt_offers($routes, $route_id) {
+
+	$tool = pg_mcp_tool_name($route_id);
+
+	return isset($routes[$tool]['id']) && ($routes[$tool]['id'] === $route_id);
 
 }
 

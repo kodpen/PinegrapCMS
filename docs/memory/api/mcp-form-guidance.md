@@ -1,6 +1,6 @@
 ---
 name: mcp-form-guidance
-description: What MCP tells a model before it writes a form record (PR #8042): guidance on the form write tools, the pinegrap://forms/{id}/fields resource, the blog_post prompt and its text argument
+description: What MCP tells a model before it writes a form record: form tool guidance, the pinegrap://forms/{id}/fields resource, the blog_post prompt's road in order, the guide's forms road
 ---
 
 ## What do the form tools say beyond their route's description?
@@ -13,11 +13,17 @@ description: What MCP tells a model before it writes a form record (PR #8042): g
 - `pinegrap://forms/{id}/fields` (`form_fields` in `pg_mcp_resource_kinds()`) over `forms.fields` (GET /forms/{id}/fields, `forms:read`), with every rule of `mcp-resources-prompts.md`. The route test there reads `api_schema()` beside the Workspace routes.
 
 ## What does blog_post do?
-- Arguments: `form_id` (required id), `topic` (optional text). Offered when the caller may read `form_fields` and `forms.get` and `forms.submission_create` are among its tools (the kind's `tools` list, checked by `pg_mcp_prompt_is_offered()`).
-- It embeds the fields resource when the route answers the caller (as channel_summary embeds the context). The text: read the form with `forms_get` (`is_collection`, `record_url_pattern`, `framework`); put the post on the fields by label; a status that publishes only when the person asked to publish; the body as HTML within `html_allowed` and `max_length`, no framework classes; pictures through `files_create` when the caller holds that tool (its `url` is on the site's host, which `html_allowed` keeps), else leave them out and say so; send with `dry_run` true, then for real; report the id, reference code and the submission's `url` (`api/api-form-rich-text-in.md`). Ends with `pg_ai_prompt_rules('assistant')`.
+- Arguments: `form_id` (required id), `topic` (optional text). Offered when the caller may read `form_fields` and `forms.get`, `forms.record_view` and `forms.submission_create` are among its tools (the kind's `tools` list, checked by `pg_mcp_prompt_is_offered()` through `pg_mcp_prompt_offers()`).
+- It embeds the fields resource when the route answers the caller (as channel_summary embeds the context).
+- The text tells the road in numbered order (FP6): 1 `forms_get` (`is_collection`, `record_url_pattern`, `framework`); 2 the fields (role, format, multiple, upload limits, option values, a status option's `publishes`, `html_allowed`, `max_length`).
+- 3 `forms_record_view` (parts in drawn order, `heading_level`, the cover's width and ratio, the body's width, `live_when`); 4 pictures by `files_create` with `form_id`, the cover with `field` and `{name, file_id}`; 5 the record; 6 `dry_run` true, then for real, as a draft unless the person asked to publish; 7 tell the person `visible`, `preview_url`/`preview_kind`, `url` and what `removed` lists.
+- Then "Do not": no class attribute or framework classes, no picture from another host, no `h1` in the body (the record page draws the title as the heading), no publishing on its own. `files_create` and `forms_submission_reply` (a reply e-mails at once, `dry_run` first, only when asked) are named only when the caller holds them. Ends with `pg_ai_prompt_rules('assistant')`.
+
+## What does the guide's forms topic say?
+- Section `writes` ("Writing a record, in order", `includes/fn/agent_guide_forms.php`) carries the same seven steps and the reply line; `mistakes` adds the `h1` and publishing on one's own. 3,552 bytes with every module on (limit 4,096, `agent-guide-engine.md`).
 
 ## How is a text argument checked?
 - An argument with `'kind' => 'text'` is the person's words: control characters become spaces, trimmed, 1 to `pg_mcp_prompt_text_max()` (500) characters, else -32602 "Invalid argument: topic must be text of 1 to 500 characters." (never cut). Empty or null is "not given". Every other argument is an id.
 
 ## Where is it tested?
-- `tests/mcp_blog_post_test.php`.
+- `tests/mcp_blog_post_test.php`: the order of the road, each named tool held by the caller, the forms topic's order and size.

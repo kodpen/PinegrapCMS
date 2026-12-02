@@ -125,6 +125,82 @@ function test_mcp_blog_post_is_offered_with_what_it_uses()
 	}
 
 	pg_assert_false(pg_mcp_prompt_is_offered('blog_post', pg_mcp_routes_for($schema, array('forms:read', 'forms:write'))), 'not when the create route is no tool');
+
+	pg_assert_contains('forms.record_view', pg_mcp_prompt_kinds()['blog_post']['tools'], 'the record page tool is one it needs');
+
+	$schema = array();
+
+	foreach (api_schema() as $route) {
+		$schema[] = ($route['id'] === 'forms.record_view') ? array_merge($route, array('mcp' => false)) : $route;
+	}
+
+	pg_assert_false(pg_mcp_prompt_is_offered('blog_post', pg_mcp_routes_for($schema, array('forms:read', 'forms:write'))), 'not when the record page route is no tool');
+}
+
+// The road is told in order, each step by the tool that does it, and the
+// prompt says what not to do.
+function test_mcp_blog_post_text_tells_the_road_in_order()
+{
+	$routes = mcp_blog_post_test_routes(array('forms:read', 'forms:write', 'files:write', 'forms:reply'));
+	$text = pg_mcp_prompt_result('blog_post', array('form_id' => '12'), 'Acme Store', $routes, null)['messages'][0]['content']['text'];
+
+	$road = array(
+		pg_mcp_tool_name('forms.get'),
+		pg_mcp_tool_name('forms.fields'),
+		pg_mcp_tool_name('forms.record_view'),
+		pg_mcp_tool_name('files.create'),
+		pg_mcp_tool_name('forms.submission_create'),
+		'preview_url',
+		'Do not:'
+	);
+	$last = -1;
+
+	foreach ($road as $needle) {
+		$at = strpos($text, $needle);
+
+		pg_assert_true($at !== false, 'names ' . $needle);
+		pg_assert_true($at > $last, $needle . ' comes after the step before it');
+		$last = (int)$at;
+	}
+
+	// Each tool named is a tool the caller holds.
+	foreach (array('forms.get', 'forms.fields', 'forms.record_view', 'files.create', 'forms.submission_create', 'forms.submission_reply') as $route_id) {
+		pg_assert_same($route_id, $routes[pg_mcp_tool_name($route_id)]['id'], $route_id . ' is the caller\'s tool');
+	}
+
+	foreach (array('role', 'format', 'publishes', 'heading_level', 'ratio', 'live_when', 'form_id and field', 'file_id', 'as a draft', 'visible', 'preview_kind', 'removed', 'class attribute', 'another host', 'an h1 in the body', 'Publish on your own', 'forms_submission_reply') as $needle) {
+		pg_assert_contains($needle, $text, $needle);
+	}
+
+	$no_reply = pg_mcp_prompt_result('blog_post', array('form_id' => '12'), 'Acme Store', mcp_blog_post_test_routes(array('forms:read', 'forms:write')), null)['messages'][0]['content']['text'];
+
+	pg_assert_false(strpos($no_reply, 'forms_submission_reply') !== false, 'no reply tool named without forms:reply');
+}
+
+// The guide's forms topic carries the same road, in the same order, within
+// the topic size the guide holds.
+function test_mcp_blog_post_guide_forms_topic_carries_the_road()
+{
+	$text = (string)pg_agent_guide_topic_text(pg_agent_guide_registry(), 'forms', array('store', 'workspace', 'erp'), 'writes');
+	$last = -1;
+
+	foreach (array('forms_get', 'forms_fields', 'forms_record_view', 'files_create', 'dry_run', 'draft', 'preview_url', 'forms_submission_reply') as $needle) {
+		$at = strpos($text, $needle);
+
+		pg_assert_true($at !== false, 'the guide names ' . $needle);
+		pg_assert_true($at > $last, $needle . ' in order');
+		$last = (int)$at;
+	}
+
+	$mistakes = (string)pg_agent_guide_topic_text(pg_agent_guide_registry(), 'forms', array('store', 'workspace', 'erp'), 'mistakes');
+
+	foreach (array('framework classes', 'another site', 'An h1 in the body', 'Publishing on one') as $needle) {
+		pg_assert_contains($needle, $mistakes, $needle);
+	}
+
+	$sizes = pg_agent_guide_sizes();
+
+	pg_assert_true(strlen((string)pg_agent_guide_topic_text(pg_agent_guide_registry(), 'forms', array('store', 'workspace', 'erp'))) <= $sizes['topic'], 'the forms topic within the topic size');
 }
 
 function test_mcp_blog_post_arguments()

@@ -19,7 +19,7 @@ module: agent_guide_content, agent_guide_forms, agent_guide_store
 - The topic covers stock and variants, so `inventory.` and `product_groups.` sit beside `products.`, `orders.`, `store.` in `pg_agent_guide_registry()`: those tools also end with "Guide: store." over MCP.
 
 ## How large are they?
-- Measured at AG3 with every module on: content 2,562 bytes, forms 2,520, store 2,375 (limit 4,096).
+- Measured at AG3 with every module on: content 2,562 bytes, forms 2,520 (3,552 after FP6), store 2,375 (limit 4,096).
 - "Guide: <topic>." on the tool list (a space and the line, MCP only): store 82 tools, 1,148 bytes; content 14 tools, 224; forms 11 tools, 154; 1,526 bytes in all. The opening instructions are unchanged (2,859 bytes).
 
 ## What is a test-runner trap here?
