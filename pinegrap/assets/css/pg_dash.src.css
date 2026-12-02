@@ -6225,4 +6225,61 @@
   @media (min-width: 576px) {
     .pg-dash-launch-purposes { grid-template-columns: 1fr 1fr; }
   }
+
+  /* Site search and Not found (404) cards: a term or an address to a row,
+     its count or Redirect at the end, and a foot with a note at the start
+     and the screen's link at the end. */
+  .pg-dash-found-list .pg-dash-item {
+    min-height: 2rem;
+  }
+
+  .pg-dash-found-path {
+    font-family: var(--pg-font-mono);
+    font-size: .8125rem;
+  }
+
+  .pg-dash-found-tag {
+    flex: none;
+    padding: 0 .4375rem;
+    border: 1px solid var(--pgd-warn-line);
+    border-radius: .5rem;
+    background: var(--pgd-warn-bg);
+    font-size: .75rem;
+    color: var(--pgd-warn);
+  }
+
+  .pg-dash-found-redirect {
+    font-size: .8125rem;
+    color: var(--pgd-accent);
+    text-decoration: none;
+  }
+
+  .pg-dash-found-redirect:hover {
+    color: var(--pgd-strong);
+    text-decoration: underline;
+  }
+
+  .pg-dash-found-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    margin-top: auto;
+    padding-top: .5rem;
+  }
+
+  .pg-dash-found-foot-note {
+    font-size: .75rem;
+    color: var(--pgd-muted);
+  }
+
+  /* A phone: Redirect and the foot's link are 44 px targets. */
+  @media (max-width: 639.98px) {
+    .pg-dash-found-redirect,
+    .pg-dash-found-foot .pg-dash-card-more {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+  }
 }
