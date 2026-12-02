@@ -1506,13 +1506,7 @@ function api_form_submission_update($params) {
 
 		$fields = pg_submitted_form_fields((int)$row['page_id']);
 
-		$choices = array();
-
-		foreach (api_rows("SELECT form_field_id, value FROM form_field_options WHERE page_id = '" . (int)$row['page_id'] . "'") as $option) {
-
-			$choices[(int)$option['form_field_id']][] = (string)$option['value'];
-
-		}
+		$choices = api_form_answer_choices((int)$row['page_id'], $fields);
 
 		$answers = api_form_submission_answers($params['values'], $fields, $choices, null, $uploads, $removed);
 
@@ -2077,6 +2071,59 @@ function api_form_fields($params) {
 function api_form_unsendable_field_types() {
 
 	return array('file upload', 'signature');
+
+}
+
+// The option values each choice field of a form takes, field id => list:
+// the options drawn for it (form_field_options), except a collection's
+// reference, product or page field, which offers the records, products or
+// pages of its kind instead (api_form_kind_choices()).
+function api_form_answer_choices($page_id, $fields) {
+
+	$choices = array();
+
+	foreach (api_rows("SELECT form_field_id, value FROM form_field_options WHERE page_id = '" . (int)$page_id . "' ORDER BY sort_order ASC, id ASC") as $option) {
+
+		$choices[(int)$option['form_field_id']][] = (string)$option['value'];
+
+	}
+
+	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$page_id) : array();
+
+	return api_form_kind_choices($choices, $fields, $kinds, 'pg_coll_kind_options');
+
+}
+
+// $choices with the choice fields that have a reference, product or page kind
+// offering what their kind offers, as the site form and the submission
+// screens draw them (pg_cf_reference_choices_for()): the keys of
+// $options_of($kind) as strings (a record's reference code, a product id, a
+// page id). A kind whose list is null (a reference whose form is gone) keeps
+// the drawn options. Pure: $kinds is pg_coll_field_kinds(), $options_of
+// pg_coll_kind_options().
+function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		if (!isset($kinds[$key]) || !pg_cf_type_has_options((string)$field['type']) || !in_array($kinds[$key]['kind'], array('reference', 'product', 'page'), true)) {
+
+			continue;
+
+		}
+
+		$options = call_user_func($options_of, $kinds[$key]);
+
+		if (is_array($options)) {
+
+			$choices[$key] = array_map('strval', array_keys($options));
+
+		}
+
+	}
+
+	return $choices;
 
 }
 
@@ -2665,13 +2712,7 @@ function api_form_submission_create($params) {
 
 	$fields = pg_submitted_form_fields($id);
 
-	$choices = array();
-
-	foreach (api_rows("SELECT form_field_id, value FROM form_field_options WHERE page_id = '" . $id . "'") as $option) {
-
-		$choices[(int)$option['form_field_id']][] = (string)$option['value'];
-
-	}
+	$choices = api_form_answer_choices($id, $fields);
 
 	$uploads = array();
 

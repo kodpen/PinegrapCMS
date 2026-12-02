@@ -860,3 +860,49 @@ function test_api_forms_submission_value_names_the_file()
 	pg_assert_same(null, api_form_value_file_url('', 'https://example.com/'), 'no file');
 	pg_assert_same('https://example.com/cover%20one.jpg', api_form_value_file_url('cover one.jpg', 'https://example.com/'), 'the file\'s address');
 }
+
+// A reference, product or page choice field offers the records, products or
+// pages of its kind (pg_coll_kind_options()), not the options drawn for it:
+// the write checks a sent answer against those, as kind_target tells the
+// client what to send. A reference whose form is gone keeps the drawn ones.
+function test_api_forms_kind_choices_replace_the_drawn_options()
+{
+	$fields = array(
+		array('id' => 31, 'name' => 'author', 'type' => 'pick list', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 32, 'name' => 'product', 'type' => 'pick list', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 33, 'name' => 'gone', 'type' => 'radio button', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 34, 'name' => 'colour', 'type' => 'pick list', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 35, 'name' => 'code', 'type' => 'text box', 'multiple' => 0, 'wysiwyg' => 0),
+	);
+	$kinds = array(
+		31 => array('kind' => 'reference', 'reference_page_id' => 7),
+		32 => array('kind' => 'product', 'reference_page_id' => 0),
+		33 => array('kind' => 'reference', 'reference_page_id' => 8),
+		35 => array('kind' => 'reference', 'reference_page_id' => 7),
+	);
+	$drawn = array(33 => array('x'), 34 => array('red', 'blue'));
+	$options_of = function ($kind) {
+		if ($kind['kind'] === 'product') return array(12 => 'Mug', 14 => 'Cap');
+		return ((int)$kind['reference_page_id'] === 7) ? array('AB12' => 'Ada', 'CD34' => 'Bo') : null;
+	};
+
+	$choices = api_form_kind_choices($drawn, $fields, $kinds, $options_of);
+
+	pg_assert_same(array('AB12', 'CD34'), $choices[31], 'a reference pick list offers the records');
+	pg_assert_same(array('12', '14'), $choices[32], 'a product pick list offers product ids');
+	pg_assert_same(array('x'), $choices[33], 'a reference whose form is gone keeps the drawn options');
+	pg_assert_same(array('red', 'blue'), $choices[34], 'a plain pick list keeps its options');
+	pg_assert_false(isset($choices[35]), 'a text box has no choices');
+
+	$answers = api_form_submission_answers(array(
+		array('name' => 'author', 'value' => 'CD34'),
+		array('name' => 'product', 'value' => '14'),
+	), $fields, $choices, api_forms_test_site());
+	pg_assert_true(is_array($answers), 'a record code and a product id are taken');
+
+	pg_assert_true(is_string(api_form_submission_answers(array(array('name' => 'author', 'value' => 'ZZ99')), $fields, $choices, api_forms_test_site())), 'a code the form does not have is refused');
+
+	foreach (array('api_form_submission_create', 'api_form_submission_update') as $handler) {
+		pg_assert_contains('api_form_answer_choices(', api_forms_test_function_source($handler), $handler . ' reads the kinds\' choices');
+	}
+}
