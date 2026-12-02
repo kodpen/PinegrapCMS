@@ -109,9 +109,10 @@ if (isset($_SESSION['software']['ecommerce']['view_orders']['status']) == false)
     $_SESSION['software']['ecommerce']['view_orders']['status'] = 'complete_or_exported';
 }
 
-// Default: show only online orders; local orders are shown when explicitly selected.
+// The list opens on every type (pg_order_list_default_type()); the Type
+// filter still narrows it.
 if (isset($_SESSION['software']['ecommerce']['view_orders']['type']) == false) {
-    $_SESSION['software']['ecommerce']['view_orders']['type'] = 'online';
+    $_SESSION['software']['ecommerce']['view_orders']['type'] = pg_order_list_default_type();
 }
 
 // The refund columns arrive with the 2026.1.27 upgrade. Probed once and reused
@@ -215,6 +216,9 @@ switch (($_SESSION['software']['ecommerce']['view_orders']['type'] ?? '')) {
         break;
 }
 
+// The Type filter alone, taken apart by the count of what the filters hide.
+$sql_type_only = $sql_type;
+
 // The order's net profit (includes/erp/order_profit_view.php): the column
 // and the "Sold at a loss" filter only with Accounting on and ERP access,
 // as product cost is seen nowhere else. Without it neither is drawn and a
@@ -243,6 +247,9 @@ $sql_quick = pg_order_list_quick_sql($quick_filter, $quick_today, $paid_at_colum
 if ($sql_quick !== '') {
     $sql_type .= ' AND ' . $sql_quick;
 }
+
+// The filters after Type (profit, quick filter): kept by that count.
+$sql_type_rest = (string) substr($sql_type, strlen($sql_type_only));
 
 $decrease_year['start_month'] = '01';
 $decrease_year['start_day'] = '01';
@@ -2572,6 +2579,27 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $row = mysqli_fetch_assoc($result);
     $number_of_results = $row['count'];
 
+    // What the Type and Status filters hide: one count over the same joins,
+    // dates and search, the other filters kept (pg_order_list_hidden_note()).
+    $hidden_counts = (array) db_item(pg_order_list_hidden_counts_sql("FROM orders
+             LEFT JOIN user ON orders.user_id = user.user_id
+             LEFT JOIN contacts on orders.contact_id = contacts.id
+             $join_order_items
+             $join_ship_tos
+             $join_billing_states
+             $join_billing_countries
+             $join_shipping_states
+             $join_shipping_countries
+             $where", $sql_status, $sql_type_only, $sql_type_rest));
+    $hidden_note = pg_order_list_hidden_note((int) $number_of_results, (int) ($hidden_counts['without_type'] ?? 0), (int) ($hidden_counts['without_status'] ?? 0), (int) ($hidden_counts['without_both'] ?? 0));
+
+    // Narrowed past Type and Status: a quick filter, the profit filter or an
+    // advanced filter, so "no order in these dates" would not be true.
+    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '')
+        || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
+            && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
+    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed);
+
   
     
 
@@ -3373,14 +3401,14 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . get_token_field() . '
                     <input type="hidden" name="action">
                     <span id="pg_orders_selected" hidden></span>
-                    ' . pg_list_table_html($list['source'], $list['page'], lang('View Orders'), '
+                    ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list['source'], $list['page'], lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
                                         <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
                                         ' . $output_shipment_label_buttons . '
                                         <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-content="' . h(lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.')) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
                                         <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>
-                    ') . '
+                    ')) . '
                     ' . $output_xlsl_setup_modal . '
                     ' . $output_shipment_pickup_dialog . '
                 </form>
