@@ -6067,8 +6067,9 @@ function pg_sw_feed_page_access($page_id)
 }
 
 // One <item> of a form feed. $item holds title, link and description as
-// text, guid, categories and enclosure as XML, pubDate as RFC 2822. A teaser
-// leaves out the description and the enclosure. Pure.
+// text, guid, categories and enclosure as XML, pubDate as RFC 2822, and
+// optionally creator as text (the record's author). A teaser leaves out the
+// description, the enclosure and the author. Pure.
 function pg_sw_feed_item_xml($item, $teaser)
 {
     return '
@@ -6078,8 +6079,103 @@ function pg_sw_feed_item_xml($item, $teaser)
             ' . $item['guid'] . '
             ' . ($teaser ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
             <pubDate>' . $item['pubDate'] . '</pubDate>
-            ' . $item['categories'] . ($teaser ? '' : $item['enclosure']) . '
+            ' . $item['categories'] . ($teaser ? '' : $item['enclosure'] . pg_sw_feed_creator_xml(isset($item['creator']) ? $item['creator'] : '')) . '
         </item>';
+}
+
+// The <dc:creator> of a form feed item: the name the record's JSON-LD
+// author gives (pg_submitted_form_author_name()); '' when it names none,
+// as when the form names the site as author. The channel declares the dc
+// namespace (pg_feed_namespaces_xml()). Pure.
+function pg_sw_feed_creator_xml($name)
+{
+    $name = trim(is_scalar($name) ? (string)$name : '');
+    return ($name !== '') ? '<dc:creator>' . h($name) . '</dc:creator>' : '';
+}
+
+// The namespace declarations a feed's <rss> element needs for the elements
+// its channel and items carry: atom for the self link, dc when an item
+// names its author. $declared is what the element already declares (the
+// Google namespace of a product feed). Pure.
+function pg_feed_namespaces_xml($declared, $items_xml)
+{
+    $declared = (string)$declared;
+    $out = $declared;
+    if (strpos($declared, 'xmlns:atom=') === false) {
+        $out .= ' xmlns:atom="http://www.w3.org/2005/Atom"';
+    }
+    if (strpos((string)$items_xml, '<dc:creator>') !== false && strpos($declared, 'xmlns:dc=') === false) {
+        $out .= ' xmlns:dc="http://purl.org/dc/elements/1.1/"';
+    }
+    return $out;
+}
+
+// The newest <pubDate> among a feed's items, as a timestamp, leaving out
+// dates after $now (an event that has not started yet); 0 when no item
+// carries a date. Pure.
+function pg_feed_newest_date($items_xml, $now)
+{
+    $newest = 0;
+    if (preg_match_all('~<pubDate>([^<]*)</pubDate>~i', (string)$items_xml, $m)) {
+        foreach ($m[1] as $value) {
+            $time = strtotime(html_entity_decode(trim($value), ENT_QUOTES, 'UTF-8'));
+            if ($time !== false && $time > 0 && $time <= (int)$now && $time > $newest) {
+                $newest = $time;
+            }
+        }
+    }
+    return $newest;
+}
+
+// The address a feed answers at: its channel link ($channel_link, escaped
+// once as the channel writes it) with rss=true added to the query. Pure.
+function pg_feed_self_url($channel_link)
+{
+    $url = html_entity_decode((string)$channel_link, ENT_QUOTES, 'UTF-8');
+    $fragment = strpos($url, '#');
+    if ($fragment !== false) $url = substr($url, 0, $fragment);
+    return $url . ((strpos($url, '?') === false) ? '?' : '&') . 'rss=true';
+}
+
+// The channel elements every feed carries after its description: the
+// atom self link to $self_url and, when an item has a date ($newest, a
+// timestamp), lastBuildDate. Pure.
+function pg_feed_channel_extra_xml($self_url, $newest)
+{
+    $xml = '<atom:link href="' . h((string)$self_url) . '" rel="self" type="application/rss+xml"/>';
+    if ((int)$newest > 0) {
+        $xml .= "\n        " . '<lastBuildDate>' . gmdate('D, d M Y H:i:s', (int)$newest) . ' +0000</lastBuildDate>';
+    }
+    return $xml;
+}
+
+// The validator of a feed's answer: a strong ETag over the bytes written.
+// Pure.
+function pg_feed_etag($content)
+{
+    return '"' . md5((string)$content) . '"';
+}
+
+// Whether a reader that sent back the feed's validators gets 304: an
+// If-None-Match header decides alone when sent (a listed tag, weak or not,
+// or *); otherwise If-Modified-Since at or after $last_modified (a
+// timestamp, 0 when the feed has no date). Pure.
+function pg_feed_not_modified($if_none_match, $if_modified_since, $etag, $last_modified)
+{
+    $if_none_match = trim((string)$if_none_match);
+    if ($if_none_match !== '') {
+        if ($if_none_match === '*') return true;
+        foreach (explode(',', $if_none_match) as $tag) {
+            $tag = trim($tag);
+            if (strncmp($tag, 'W/', 2) === 0) $tag = substr($tag, 2);
+            if ($tag !== '' && $tag === (string)$etag) return true;
+        }
+        return false;
+    }
+    $if_modified_since = trim((string)$if_modified_since);
+    if ($if_modified_since === '' || (int)$last_modified <= 0) return false;
+    $since = strtotime($if_modified_since);
+    return $since !== false && $since >= (int)$last_modified;
 }
 
 // The channel and the items of a form widget page's feed: the newest fifty
