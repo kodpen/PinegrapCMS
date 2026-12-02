@@ -24,8 +24,8 @@ description: Decisions made, product part 126 (2026-11-29): Excel editor formula
 ## What may a connected assistant do with a form? (owner, 2026-11-29, the architect's window)
 - His words: "mcp ile bağladığım claude uygulaması form alanlarını doldurup gönderebilsin. … form gövdesi richtext editorse html giriliyorsa bunu görsün, sitenin o formunun bulunduğu çerçeve de kendisine gösterilsin, ve claude desktop uygulamasından kusursuz bir blog yayını geçilebilsin."
 - And: "bir forma yanıt ekledik ama api tarafı yeterli mi? mcp den form a yanıt ver desem bu başarılı olur mu?"
-- Decided by those words: the API writes a form whole, tells each field's kind and limits and the frame a record is drawn in. Plan: `plans/mcp-form-posting.md`.
+- Decided by those words: the API writes a form whole, tells each field's kind and limits and the frame a record is drawn in. Built: `api/api-form-submission-writes.md` and its links.
 - The architect's, told to him in the same window: the rich text filter is not loosened for an API caller; the frame is facts and an address, not a picture of the page; the reply is sent only by a person's connection under a scope of its own, by his rule for mail (2026-11-14, `decisions-made-workspace-26.md`).
 - Running sites: nothing changes until a step lands; no existing key gains the reply.
 
-Related: docs/memory/workflow/decisions-made-product-125.md, docs/memory/platform/office-sheet-formulas.md, docs/memory/plans/canvas-presentations.md, docs/memory/plans/mcp-form-posting.md
+Related: docs/memory/workflow/decisions-made-product-125.md, docs/memory/platform/office-sheet-formulas.md, docs/memory/plans/canvas-presentations.md, docs/memory/api/api-form-submission-writes.md
