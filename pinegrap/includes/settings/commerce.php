@@ -449,7 +449,7 @@ if ($ecommerce_credit_debit_card == 1) {
             $commerce_unconnected = $commerce_gateway_name;
         }
     } elseif ($commerce_gateway_driver !== '') {
-        $commerce_gateway_name = pg_payment_driver($commerce_gateway_driver)['label'];
+        $commerce_gateway_name = pg_payment_driver_label($commerce_gateway_driver);
 
         if (pg_payment_driver_has_page($commerce_gateway_driver)
             && !pg_payment_driver_keys_complete(pg_payment_fields($commerce_gateway_driver), pg_payment_settings($commerce_gateway_driver))) {

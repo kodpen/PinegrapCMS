@@ -2052,7 +2052,7 @@ if (!$_POST) {
     // The CANCEL modal is built further down and is gateway-independent.
     $output_payment_refund_modal = '';
     if ($refund_offered) {
-        $refund_service = pg_payment_driver($refund_driver)['label'];
+        $refund_service = pg_payment_driver_label($refund_driver);
         // The input takes the machine format; the text shows the site's.
         $refund_remaining_value = number_format($refund_remaining_cents / 100, 2, '.', '');
         $refund_remaining_formatted = $order_amount($refund_remaining_cents / 100);
@@ -2312,7 +2312,7 @@ if (!$_POST) {
         $cancel_effects = pg_order_cancel_effects(array(
             'payment' => $cancel_payment_plan,
             'transfer' => $cancel_by_transfer,
-            'driver_label' => h((string) pg_payment_driver($cancel_driver)['label']),
+            'driver_label' => h(pg_payment_driver_label($cancel_driver)),
             'refunded_text' => $order_amount($cancel_payment_plan['refunded'] / 100),
             'remaining_text' => $order_amount($cancel_payment_plan['remaining'] / 100),
             'mails' => $cancel_mails,
