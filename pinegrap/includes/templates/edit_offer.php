@@ -43,9 +43,11 @@ if (!defined('PG_INIT_LOADED')) {
 
         <?php
 
-        // The picker only shows on an offer that has nothing in it yet; a
-        // template fills the rows below, it does not save anything.
-        
+        // The picker opens on an offer not saved yet that has nothing in it;
+        // once a template is chosen (or rows are added) it folds to the row
+        // "Start from another template". A template fills the rows below, it
+        // does not save anything.
+
         $templates = array(
             array('key' => 'code',     'icon' => 'bi-tag',      'title' => lang('Discount with a code'),          'text' => lang('The customer types a code and a percentage comes off the order.')),
             array('key' => 'basket',   'icon' => 'bi-cart3',    'title' => lang('Discount over a cart amount'),   'text' => lang('The order is discounted once the cart passes an amount.')),
@@ -73,15 +75,20 @@ if (!defined('PG_INIT_LOADED')) {
         }
         $templates[] = array('key' => 'blank', 'icon' => 'bi-file-earmark', 'title' => lang('Blank offer'), 'text' => lang('Add the condition and the result yourself.'));
         ?>
+        <div class="mb-5 d-none" id="pg-if-quick-again">
+            <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-on="quick-again" aria-controls="pg-if-quick"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><?=lang('Start from another template')?></button>
+        </div>
         <div class="mb-5 d-none" id="pg-if-quick">
             <div class="d-flex flex-wrap align-items-baseline gap-3 mb-3">
                 <span class="small fw-bold text-uppercase fg-secondary"><?=lang('Template')?></span>
                 <span class="fg-secondary small"><?=lang('Pick a template, or start from scratch.')?></span>
+                <?php // Shown only when the card was opened again over a chosen template. ?>
+                <button type="button" class="pg-button pg-button-quiet pg-button-sm ms-auto d-none" id="pg-if-quick-cancel" data-on="quick-cancel"><?=lang('Cancel')?></button>
             </div>
             <div class="row row-cols-1 sm:row-cols-2 lg:row-cols-4 2xl:row-cols-5 g-5 overflow-x-scroll flex-nowrap pb-5 pt-5">
                 <?php foreach ($templates as $t): ?>
                 <div class="col">
-                    <button type="button" class="list-group-item list-group-item-action rounded-4 border h-100 text-start p-3" data-on="quick" data-template="<?=$t['key']?>">
+                    <button type="button" class="list-group-item list-group-item-action rounded-4 border h-100 d-flex flex-column text-start p-3" data-on="quick" data-template="<?=$t['key']?>">
                         <span class="d-flex align-items-center gap-3 fw-semibold"><i class="bi <?=$t['icon']?> fg-primary" aria-hidden="true"></i><?=h($t['title'])?></span>
                         <span class="d-block small fg-secondary mt-1"><?=h($t['text'])?></span>
                     </button>
@@ -107,8 +114,8 @@ if (!defined('PG_INIT_LOADED')) {
                         <div class="row g-5">
                             <div class="col-12 lg:col-5 2xl:col-4">
                                 <label for="pg-if-code" class="form-label"><?=lang('Offer Code')?> <span class="fg-secondary small">· <?=lang('the name shown in reports and at checkout')?></span></label>
-                                <input type="text" class="form-control" id="pg-if-code" maxlength="50" data-on="code">
-                                <div class="small fg-emphasis-danger mt-1 d-none" id="pg-if-code-error"></div>
+                                <input type="text" class="form-control" id="pg-if-code" maxlength="50" data-on="code" aria-describedby="pg-if-code-error">
+                                <div class="pg-field-help pg-field-error d-none" id="pg-if-code-error"></div>
                                 <div class="small fg-secondary mt-1 d-none" id="pg-if-code-follow" aria-live="polite"></div>
                             </div>
                             <div class="col-12 lg:col-7 2xl:col-8">
@@ -151,7 +158,10 @@ if (!defined('PG_INIT_LOADED')) {
                                     </div>
                                     <div class="col-12 xl:col small fg-secondary"><?=lang('single-use or per-customer aliases of this code')?></div>
                                     <div class="col-12 d-none" id="pg-if-keycodes-new">
-                                        <label class="form-label small" for="pg-if-keycodes-list"><?=lang('The codes just created')?></label>
+                                        <div class="d-flex align-items-center gap-2 mb-1">
+                                            <label class="form-label small mb-0" for="pg-if-keycodes-list"><?=lang('The codes just created')?></label>
+                                            <span class="pg-copy"><?=pg_copy_button('', lang('Copy the codes'), 'pg-if-keycodes-list', true)?></span>
+                                        </div>
                                         <textarea class="form-control form-control-sm" id="pg-if-keycodes-list" rows="4" readonly></textarea>
                                     </div>
                                 </div>

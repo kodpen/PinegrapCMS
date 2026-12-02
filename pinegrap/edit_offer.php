@@ -1,10 +1,10 @@
 <?php
 /**
- * PineGrap - Enterprise Website Platform
+ * Pinegrap - Enterprise Website Platform
  *
  * Originally developed as LiveSite by Camelback Web Architects.
- * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name PineGrap.
- * The final LiveSite update (2019) has been integrated into PineGrap.
+ * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name Pinegrap.
+ * The final LiveSite update (2019) has been integrated into Pinegrap.
  * LiveSite remains available as a separate downloadable legacy version.
  *
  * @author      Camelback Web Architects
@@ -174,6 +174,10 @@ $editor = array(
         'dateOrder'              => lang('The end date must not be before the start date.'),
         'requestFailed'          => lang('Sorry, we could not accept your request.'),
         'saveFirstCodes'         => lang('Save the offer first to generate codes.'),
+        'enterCode'              => lang('Please enter an offer code.'),
+        'templateReplaceTitle'   => lang('Replace the conditions and results?'),
+        'templateReplaceMessage' => lang('The template takes the place of this offer\'s conditions and results. The code, the message and the options stay as they are.'),
+        'templateReplaceButton'  => lang('Replace'),
         'keyCodesDeleteTitle'    => lang('Delete Key Codes'),
         'keyCodesDeleteConfirm'  => lang('WARNING: The {var:1} key code(s) of this offer will be permanently deleted.'),
         'deleteTitle'            => lang('Delete Offer'),

@@ -2243,22 +2243,27 @@ function pg_figure_grid_cell($label, $value, $note = '', $tone = '')
  * fills with "Copied" or the refusal. The text is what the screen shows,
  * with no label.
  *
- * @param string $text      the text copied; '' prints nothing
+ * @param string $text      the text copied; '' prints nothing, unless $from_field
  * @param string $label     the button's name, translated ("Copy the order number")
  * @param string $source_id the id of the element showing the text, selected
  *                          when the browser refuses the copy
+ * @param bool   $from_field true: $source_id is an input or a textarea whose
+ *                          value is copied at the press (a box a script fills
+ *                          later, such as the offer editor's new key codes)
  * @return string
  */
-function pg_copy_button($text, $label, $source_id = '')
+function pg_copy_button($text, $label, $source_id = '', $from_field = false)
 {
     $text = (string) $text;
+    $from_field = $from_field && ((string) $source_id !== '');
 
-    if ($text === '') {
+    if ($text === '' && !$from_field) {
         return '';
     }
 
     return '<button type="button" class="pg-icon-button pg-icon-button-sm" data-pg-copy="' . h($text) . '"'
         . (((string) $source_id !== '') ? ' data-pg-copy-source="' . h((string) $source_id) . '"' : '')
+        . ($from_field ? ' data-pg-copy-field' : '')
         . ' title="' . h($label) . '" aria-label="' . h($label) . '"><i class="bi bi-copy" aria-hidden="true"></i></button>'
         . '<span class="visually-hidden" role="status" aria-live="polite" data-copied="' . h(lang('Copied')) . '" data-refused="' . h(lang('The browser did not let the text be copied. Select it and copy it from here.')) . '"></span>';
 }
