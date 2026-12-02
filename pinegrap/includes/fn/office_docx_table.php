@@ -1024,7 +1024,7 @@ function pg_office_docx_tables_change($paragraphs, $changes, &$kinds, &$links)
         $entry = $plan[$table];
         $rows = pg_office_docx_table_children($table, 'tr');
         $columns = count(pg_office_docx_table_cells($rows[0]));
-        $rows_left = count($rows) - count(array_unique(array_map('spl_object_hash', $entry['rows'])));
+        $rows_left = count($rows) - count(array_unique(array_map('pg_office_object_key', $entry['rows'])));
 
         // A table left with no row or no column goes whole.
         if ($entry['whole'] || ($rows_left < 1) || (count(array_unique($entry['columns'])) >= $columns)) {

@@ -166,6 +166,12 @@ function deprecated_calls_test_scan($source)
 			if (in_array($cast, array('(boolean)', '(integer)', '(double)', '(binary)'), true)) {
 				$what = 'the cast ' . $cast . ' (8.5)';
 			}
+		} elseif (is_array($token) && ($token[0] === T_CONSTANT_ENCAPSED_STRING)) {
+			$callback = deprecated_calls_test_string_callback($tokens, $i, $functions);
+
+			if ($callback !== '') {
+				$what = $callback . ' as a callback (' . $functions[$callback] . ')';
+			}
 		} elseif (is_array($token) && (($token[0] === T_STRING) || deprecated_calls_test_is_global_name($token))) {
 			$name = ltrim($token[1], '\\');
 			$previous = deprecated_calls_test_neighbour($tokens, $i, -1);
@@ -222,6 +228,64 @@ function deprecated_calls_test_scan($source)
 	}
 
 	return $found;
+}
+
+/**
+ * The deprecated function a quoted string names as a callback
+ * (array_map('spl_object_hash', ...), usort($a, 'strcoll'),
+ * call_user_func('\\utf8_encode', ...)), or '' for any other string. Only a
+ * string that is the function's whole name counts, so a log line or a
+ * message that mentions it is text. An array key, a name in an array literal
+ * (a list of names) and the argument of a call that only reads the name
+ * (function_exists(), is_callable(), lang(), _sdT()) are text too.
+ *
+ * @param array<int,mixed> $tokens
+ * @param int $i a T_CONSTANT_ENCAPSED_STRING token
+ * @param array<string,string> $functions deprecated_calls_test_functions()
+ * @return string the lower-case function name, or ''
+ */
+function deprecated_calls_test_string_callback($tokens, $i, $functions)
+{
+	$name = strtolower(ltrim(substr($tokens[$i][1], 1, -1), '\\'));
+
+	if (!isset($functions[$name]) || (deprecated_calls_test_neighbour($tokens, $i, 1) === '=>')) {
+		return '';
+	}
+
+	// The bracket the string stands in: a name in an array literal is a
+	// list of names, not a callback.
+	$depth = 0;
+
+	for ($before = $i - 1; $before >= 0; $before--) {
+		$text = is_array($tokens[$before]) ? $tokens[$before][1] : $tokens[$before];
+
+		if (in_array($text, array(')', ']', '}'), true)) {
+			$depth++;
+		} elseif (in_array($text, array('(', '[', '{'), true) || (is_array($tokens[$before]) && in_array($tokens[$before][0], array(T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), true))) {
+			if ($depth === 0) {
+				break;
+			}
+
+			$depth--;
+		} elseif ((($text === ';') && ($depth === 0))) {
+			$before = -1;
+			break;
+		}
+	}
+
+	if (($before >= 0) && ($tokens[$before] === '[')) {
+		return '';
+	}
+
+	if (($before >= 0) && ($tokens[$before] === '(')) {
+		$call = strtolower(ltrim(deprecated_calls_test_neighbour($tokens, $before, -1), '\\'));
+
+		if (in_array($call, array('array', 'function_exists', 'is_callable', 'lang', '_sdt'), true)) {
+			return '';
+		}
+	}
+
+	return $name;
 }
 
 /**
@@ -439,7 +503,9 @@ function test_deprecated_calls_scan_finds_each_family()
 		. "sort(\$a, SORT_LOCALE_STRING);\n"
 		. "\$c = \$db->get_charset();\n"
 		. "define('A', 1, true);\n"
-		. "try { f(); } finally { return 1; }\n";
+		. "try { f(); } finally { return 1; }\n"
+		. "\$n = count(array_unique(array_map('spl_object_hash', \$rows)));\n"
+		. "usort(\$a, \"strcoll\"); call_user_func('\\\\UTF8_ENCODE', \$s);\n";
 
 	pg_assert_same(array(
 		'2: curl_close() (8.5)',
@@ -458,6 +524,9 @@ function test_deprecated_calls_scan_finds_each_family()
 		'13: ->get_charset() (8.6)',
 		'14: define() with a third argument (8.6)',
 		'15: return in a finally block (8.6)',
+		'16: spl_object_hash as a callback (8.6)',
+		'17: strcoll as a callback (8.6)',
+		'17: utf8_encode as a callback (8.2)',
 	), deprecated_calls_test_scan($source));
 }
 
@@ -480,7 +549,10 @@ function test_deprecated_calls_scan_lets_through_what_is_not_deprecated()
 		. "define('B', array(1, 2));\n"
 		. "\$id = spl_object_id(\$o) + is_int(\$x) + is_float(\$y);\n"
 		. "try { f(); } finally { \$g = function () { return 1; }; }\n"
-		. "function h() { try { return 1; } finally { log_it(); } }\n";
+		. "function h() { try { return 1; } finally { log_it(); } }\n"
+		. "error_log('spl_object_hash failed'); \$m = lang('spl_object_hash');\n"
+		. "\$v = array('utf8_encode' => '8.2'); \$ok = function_exists('curl_close') && is_callable('strftime');\n"
+		. "\$k = array_map('spl_object_id', \$rows); \$l = in_array(\$n, array('curl_close', 'finfo_close'), true) || in_array(\$n, ['strftime']);\n";
 
 	pg_assert_same(array(), deprecated_calls_test_scan($source));
 }

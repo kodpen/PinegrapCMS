@@ -14,7 +14,7 @@ description: The PHP 8.6 runtime audit (2026-12-02): the 8.6.0 build, lint and t
 - On both sites, with php.ini at E_ALL (`SET_ERROR_REPORTING` false, Debug on): panel home, products list, a product screen, catalog, add to cart, cart, shipping, shipping method, billing, preview and a placed card order, and all 19 Settings dialog panes; no `php_errors.log` line, no script error.
 
 ## What failed on 8.6?
-- #13034: `spl_object_hash()` is deprecated; docx saves in `office_edit.php` and `office_docx_table.php` call it (19 unit test errors). dompdf's bundled html5-php calls it on every PDF, caught silently by dompdf's own handler.
+- #13034: `spl_object_hash()` is deprecated; docx saves in `office_edit.php` and `office_docx_table.php` called it (19 unit test errors). Fixed: `pg_office_object_key()` in both (PR #13039; the table save's string callback in PR #13049, issue #13040). dompdf's bundled html5-php calls it on every PDF, caught silently by dompdf's own handler.
 - #13035: bundled GD reads an animated WebP's first frame; `image_webp_read_test.php` fails twice (`gd-webp-read.md` describes the old answer).
 - #13036: `file_put_contents()` answers false when the stream's flush fails; the lang cache test's wrapper has no `stream_flush()`. Test only.
 - #13037: classic Stripe's `Stripe_Charge::create()` logs `get_class()` without arguments and a dynamic `$_apiKey` (also on 8.3).
