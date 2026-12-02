@@ -334,6 +334,7 @@
 - orders-list-bulk-actions.md: Orders list bulk actions and exports: Paraşüt export (scope, end, refusals), Cancel Selected (open carts, refunds), CSV empty cells, Country and Product Name filters, phone bar
 - orders-list-columns.md: All Orders (view_orders.php) columns: the default set, Customer, Status, Payment and Shipping pills from View Order's functions, Products by name with "+N more", one query each (#11142, #11208)
 - orders-list-figure-strip.md: All Orders (view_orders.php) one bar with the short period, the figure strip with the change against the period before, and Summary: closed until opened, read when it opens, kept per person [decision: decisions-made-panel-15.md]
+- orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1) [decision: here]
 - orders-list-quick-filters.md: All Orders quick filters (Awaiting payment, To ship, Shipped, Delivered): SQL held equal to the pills by an SQLite test, counts over the other filters (#11208) [decision: decisions-made-panel-15.md]
 - orders-list-state-filter.md: The orders list's Billing and Shipping State filters join states by code inside the address's own country (pg_order_list_state_join()), since a state code is unique only per country
 - orders-table-columns.md: Real column names of orders and order_items (tax, shipping, user_id, order_date, no SKU column), optional columns, status enum, and the shape the external API returns for an order.
@@ -536,6 +537,8 @@
 - tiktok-shop-categories.md: TikTok Shop categories and attributes on the Listings view: a shop's tree under tiktok:<region>, v2 or v1 by market, unusable leaves left out, sales attributes as variant rows
 - tiktok-shop-connection.md: TikTok Shop marketplace accounts: the tiktok_shop connect provider (service ID, own authorize page and token address), the signed call, shop and warehouse selects
 - tiktok-shop-listings.md: TikTok Shop listings: refusals before any call, pictures as files, one product with a SKU a product, price in the shop's currency, weight in kg, audit read back as listing status
+- tiktok-shop-orders.md: TikTok Shop orders by the scheduled pull (Get Order List by update time, details 50 a call) into mp_import_order(), one package a TikTok package, UNPAID and ON_HOLD left waiting [decision: here]
+- tiktok-shop-shipment.md: TikTok Shop parcel reported with Ship Package (self_shipment): the package's delivery option, its shipping provider matched from the parcel's carrier, the refusals and their reasons
 - tiktok-shop-stock-price.md: TikTok Shop stock and price through the queue: SKU ids looked up by seller SKU, Update Inventory and Update Price one product a call, paced by 429 and Retry-After
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]

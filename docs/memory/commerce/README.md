@@ -32,7 +32,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `order-completion-*`: 10 files; start at `order-completion.md`.
 - `order-returns-*`: 14 files; start at `order-returns.md`.
 - `order-screen-*`: 8 files.
-- `orders-list-*`: 6 files.
+- `orders-list-*`: 7 files.
 - `payment-driver-*`: 9 files; start at `payment-drivers.md`.
 - `pick-pack-*`: 9 files; start at `pick-pack.md`.
 - `product-price-*`: 6 files.
@@ -41,6 +41,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `stock-locations-*`: 7 files.
 - `store-credit-*`: 9 files.
 - `supplier-feed-*`: 10 files; start at `supplier-feed.md`.
+- `tiktok-shop-*`: 6 files.
 - `walk-in-*`: 13 files; start at `walk-in-overview.md`.
 
 ## Files
