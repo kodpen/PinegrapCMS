@@ -317,7 +317,8 @@
 - bug-hunt-site-from-brief.md: Bug hunt of code area site-from-brief (2026-11-29): what was read, the three faults fixed (Home and Contact chips in Turkish, focus on the first marked field, a page named __proto__)
 - bug-hunt-wishlist.md: Bug hunt of the wishlist (Favourites), visitor and member side (architect, agent channel message 10334, 2026-11-20): the two faults fixed, no issue opened, what was read clean
 - bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); it fixes its finds in its own PR [decision: here]
-- ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions the checks run on (8.3, 7.1), action versions (major tags, node24) and how to bump them, the Node line, runner labels
+- ci-runners.md: GitHub Actions runner labels: ubuntu-latest (26.04 since 2026-11-19) for the checks, ubuntu-24.04 and its arm twin for the Docker publish builds, nothing pinned
+- ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions the checks run on (8.3, 7.1, 8.6 on trial), action versions (major tags, node24) and how to bump them, the Node line
 - claim-work.md: How a session claims work before starting it: the open-PR check, the claiming draft PR and its title, the race between two drafts, finishing without a mark in the plan file, marking ready
 - claude-context-reader.md: tools/claude_context.php reads a Claude Code session's used context from its newest transcript; ws_profile.php --context=auto sends it (#11871)
 - coordinator-context.md: Keeping a coordinator's context small (2026-11-04): what its first turn and each check-in read, tools/free_work.php for free work, what it never reads whole
