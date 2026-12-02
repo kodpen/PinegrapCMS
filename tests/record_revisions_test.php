@@ -177,6 +177,19 @@ function test_record_revisions_erasure_value_patterns()
 	pg_assert_true(strpos($json, '"ada_l@example.com"') !== false, 'the pattern matches what values_json stores');
 }
 
+// The daily sweep picks only items that hold a revision past the age
+// limit: an item whose extra revisions are all young is not picked again
+// every day, where it took a place of the 1,000 an item with old rows
+// needed.
+function test_record_revisions_sweep_items_sql()
+{
+	$sql = pg_record_revisions_sweep_items_sql(30, 1700000000);
+
+	pg_assert_true(strpos($sql, 'HAVING COUNT(*) > 30 AND MIN(created_at) < 1700000000') !== false, $sql);
+	pg_assert_true(strpos($sql, 'LIMIT 1000') !== false, 'still 1,000 items a day');
+	pg_assert_true(strpos(pg_record_revisions_sweep_items_sql('5 OR 1', '9; x'), 'COUNT(*) > 5 AND MIN(created_at) < 9') !== false, 'numbers only');
+}
+
 // An erasure removes the revisions of records it deletes and of those it
 // blanks a field of.
 function test_record_revisions_erasure()

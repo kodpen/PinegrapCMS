@@ -535,6 +535,26 @@ function pg_record_revisions_sweep_due()
 }
 
 /**
+ * The items the daily sweep trims: more revisions than the count rule keeps
+ * and one older than the age rule's cutoff. Revision numbers follow time,
+ * so the oldest row is past the kept ones; an item whose rows past them are
+ * all young has nothing to remove and is not picked, which would keep it
+ * among the first 1,000 every day and leave the items after it untrimmed.
+ *
+ * @param int $keep   pg_page_revisions_retention()['keep']
+ * @param int $cutoff rows created before this go
+ * @return string SQL
+ */
+function pg_record_revisions_sweep_items_sql($keep, $cutoff)
+{
+    return "SELECT form_id
+         FROM record_revisions
+         GROUP BY form_id
+         HAVING COUNT(*) > " . (int) $keep . " AND MIN(created_at) < " . (int) $cutoff . "
+         LIMIT 1000";
+}
+
+/**
  * The daily pass (job.php): the rows of items and forms that no longer
  * exist go, then every item holding more revisions than the count rule
  * keeps is trimmed by the age rule. Writes the state file when through.
@@ -565,12 +585,7 @@ function pg_record_revisions_sweep()
 
     $retention = pg_page_revisions_retention();
 
-    $items = db_items(
-        "SELECT form_id
-         FROM record_revisions
-         GROUP BY form_id
-         HAVING COUNT(*) > " . (int) $retention['keep'] . "
-         LIMIT 1000");
+    $items = db_items(pg_record_revisions_sweep_items_sql($retention['keep'], time() - $retention['days'] * 86400));
 
     foreach ((array) $items as $row) {
         $removed = pg_record_revisions_trim((int) $row['form_id']);
