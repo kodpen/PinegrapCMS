@@ -98,6 +98,21 @@ function test_ap_inbox_undo_of_another_actors_follow_is_ignored()
 	pg_assert_same('ignore', $plan[0]['do']);
 }
 
+function test_ap_inbox_undo_of_a_follow_of_another_account_is_ignored()
+{
+	// Alice's server sends this to the account she stops following; signed,
+	// it may be passed on to this inbox, where she still follows the site.
+	$undo = ap_inbox_test_fixture('undo_follow.json');
+	$undo['object']['object'] = 'https://mastodon.example/users/bob';
+
+	pg_assert_same('ignore', pg_ap_inbox_plan($undo, ap_inbox_test_site())[0]['do']);
+
+	// One that names the Follow by its id alone is still taken.
+	$undo = ap_inbox_test_fixture('undo_follow.json');
+	unset($undo['object']['object']);
+	pg_assert_same('unfollow', pg_ap_inbox_plan($undo, ap_inbox_test_site())[0]['do']);
+}
+
 function test_ap_inbox_like_and_announce_are_reactions()
 {
 	$like = pg_ap_inbox_plan(ap_inbox_test_fixture('like.json'), ap_inbox_test_site());

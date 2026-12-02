@@ -263,6 +263,12 @@ function pg_ap_inbox_plan($activity, $site)
             }
 
             if ($inner_type === 'Follow') {
+                // Only the end of a Follow of this actor; the sender's Undo of
+                // a Follow of another account, passed on here, is not one.
+                if (isset($object['object']) && (pg_ap_id($object['object']) !== $urls['id'])) {
+                    return $ignore('an Undo of a Follow of another actor');
+                }
+
                 return array(array('do' => 'unfollow', 'actor' => $actor));
             }
 
