@@ -42224,6 +42224,193 @@ main#content.pg-install {
   overflow: hidden;
 }
 
+/* A variant row's strip (product screen): the tile small, 38 px rounded
+   9, the picture whole inside it; a grip over the whole tile takes the
+   focus and the drag; the cross, 18 px on the media mark surface, comes up
+   on the tile pointed at or holding the focus, always on a touch screen.
+   The dashed plus last, lit while its sheet is open. */
+.pg-pics-vt {
+  position: relative;
+  flex: none;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: .5625rem;
+  background: var(--pg-surface-inset);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+}
+.pg-pics-vt > .pg-pic-img {
+  border-radius: inherit;
+}
+.pg-pics-vt-grip {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: grab;
+}
+.pg-pics-vt-grip:active {
+  cursor: grabbing;
+}
+.pg-pics-vt-grip:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 1px;
+}
+.pg-pics-vt-x {
+  position: absolute;
+  top: -.375rem;
+  right: -.375rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 1px solid var(--pg-media-mark-line);
+  border-radius: 50%;
+  background: var(--pg-media-mark-bg);
+  color: var(--pg-media-mark-fg);
+  font-size: .5625rem;
+  opacity: 0;
+  transition: opacity .12s ease;
+  cursor: pointer;
+}
+.pg-pics-vt:hover .pg-pics-vt-x,
+.pg-pics-vt:focus-within .pg-pics-vt-x {
+  opacity: 1;
+}
+@media (hover: none) {
+  .pg-pics-vt-x {
+    opacity: 1;
+  }
+}
+.pg-pics-vt-x:hover {
+  color: var(--pg-media-mark-bad);
+}
+.pg-pics-vt-x:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 1px;
+}
+.pg-pics-vt.sortable-ghost {
+  background: color-mix(in srgb, var(--pg-accent) 7%, transparent);
+  outline: 1.5px dashed var(--pg-accent);
+  outline-offset: -1.5px;
+  box-shadow: none;
+}
+.pg-pics-vt.sortable-ghost > * {
+  visibility: hidden;
+}
+.pg-pics-vt.sortable-drag,
+.pg-pics-vt.sortable-fallback {
+  box-shadow: var(--pg-shadow-float);
+  opacity: 1;
+}
+.pg-pics-vt-add {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  outline: 1.5px dashed var(--pg-field-line);
+  outline-offset: -1.5px;
+  box-shadow: none;
+  background: none;
+  color: var(--pg-fg-2);
+  font-size: .875rem;
+  cursor: pointer;
+}
+.pg-pics-vt-add:hover {
+  background: var(--pg-hover);
+  color: var(--pg-fg-body);
+}
+.pg-pics-vt-add.is-menu {
+  outline-color: var(--pg-accent);
+  color: var(--pg-accent);
+}
+.pg-pics-vt-add:focus-visible {
+  outline: 2px solid var(--pg-accent);
+}
+/* An upload from the sheet: its bar in the tile it will become. */
+.pg-pics-vt-prog {
+  position: absolute;
+  left: .25rem;
+  right: .25rem;
+  bottom: .25rem;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--pg-fg-3) 25%, transparent);
+}
+
+/* The plus's sheet "Pictures of <variant>": the product's pictures in
+   rows of five, a ticked one ringed with the accent and its tick; under
+   them "Choose from Files" and "Upload". */
+.menu.pg-pics-vsheet {
+  width: 19rem;
+  padding: .75rem;
+}
+.menu.pg-pics-vsheet.pg-pics-menu-sheet {
+  width: auto;
+  padding-top: 1.375rem;
+}
+.pg-pics-vsheet-title {
+  margin: 0 0 .1875rem;
+}
+.pg-pics-vsheet-sub {
+  margin: 0 0 .625rem;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.pg-pics-vsheet-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .4375rem;
+}
+.pg-pics-vsheet-pt {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: .5625rem;
+  background: var(--pg-surface-inset);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  cursor: pointer;
+}
+.pg-pics-vsheet-pt > .pg-pic-img {
+  border-radius: inherit;
+}
+.pg-pics-vsheet-pt.is-on {
+  box-shadow: 0 0 0 2px var(--pg-accent);
+}
+.pg-pics-vsheet-pt.is-on::after {
+  content: "\F26E";
+  position: absolute;
+  top: .25rem;
+  right: .25rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
+  color: var(--pg-on-accent-fill);
+  font-family: "bootstrap-icons";
+  font-size: .6875rem;
+}
+.pg-pics-vsheet-pt:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-pics-vsheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  margin-top: .75rem;
+  padding-top: .625rem;
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+
 @media (max-width: 991.98px) {
   .pg-pics-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -164,7 +164,77 @@
         return (!sw || (sw.checked && !sw.disabled)) ? 'product' : '';
     }
 
-    var pure = { kindLabel: kindLabel, entries: entries, factsLine: factsLine, said: said, uploadProfile: uploadProfile };
+    /* A variant row's strip on the product screen: the names of its
+       pictures in order, the first its cover. Each returns a new list. */
+
+    // One picture moved from one place to another (a drag's old and new
+    // index, or an arrow key); a place outside the list moves nothing.
+    function variantMove(list, from, to) {
+        var out = list.slice();
+
+        if (from < 0 || from >= out.length || to < 0 || to >= out.length || from === to) {
+            return out;
+        }
+
+        out.splice(to, 0, out.splice(from, 1)[0]);
+
+        return out;
+    }
+
+    // A click in the plus's sheet: off when the variant has it, otherwise
+    // on at the end.
+    function variantToggle(list, name) {
+        var out = list.slice();
+        var at = out.indexOf(name);
+
+        if (!name) {
+            return out;
+        }
+
+        if (at === -1) {
+            out.push(name);
+        } else {
+            out.splice(at, 1);
+        }
+
+        return out;
+    }
+
+    // Pictures chosen from Files or uploaded in the sheet join the variant
+    // only, each once, at the end.
+    function variantBring(list, names) {
+        var out = list.slice();
+
+        (names || []).forEach(function (name) {
+            if (name && out.indexOf(name) === -1) {
+                out.push(name);
+            }
+        });
+
+        return out;
+    }
+
+    // The sheet's rows: the product's pictures in the card's order, ticked
+    // when the variant has them, then the variant's own (brought in the
+    // sheet, not on the product), ticked, so they can be unticked too.
+    function variantSheet(product, list) {
+        var rows = product.map(function (name) {
+            return { name: name, on: list.indexOf(name) !== -1, own: false };
+        });
+
+        list.forEach(function (name) {
+            if (product.indexOf(name) === -1) {
+                rows.push({ name: name, on: true, own: true });
+            }
+        });
+
+        return rows;
+    }
+
+    var pure = {
+        kindLabel: kindLabel, entries: entries, factsLine: factsLine, said: said, uploadProfile: uploadProfile,
+        variantMove: variantMove, variantToggle: variantToggle, variantBring: variantBring, variantSheet: variantSheet
+    };
     var doc = root.document;
 
     if (!doc || !doc.createElement) {
@@ -225,8 +295,10 @@
         };
     }
 
+    // The rows the arrow keys walk: a menu's items, or a variant sheet's
+    // pictures and its two buttons.
     function items() {
-        return current ? Array.prototype.slice.call(current.menu.querySelectorAll('.menu-item:not([disabled])')) : [];
+        return current ? Array.prototype.slice.call(current.menu.querySelectorAll('.menu-item:not([disabled]), [data-pg-sheet-item]')) : [];
     }
 
     function close(focusOpener) {
@@ -289,12 +361,27 @@
                 close(true);
                 return;
             case 'Tab':
+                // A sheet gives the focus back to its plus, so the next Tab
+                // goes on along the variant row.
+                if (current.sheet) {
+                    event.preventDefault();
+                    close(true);
+                    return;
+                }
                 close(false);
                 return;
             case 'ArrowDown':
+            case 'ArrowRight':
+                if (event.key === 'ArrowRight' && !current.sheet) {
+                    return;
+                }
                 to = (at + 1) % list.length;
                 break;
             case 'ArrowUp':
+            case 'ArrowLeft':
+                if (event.key === 'ArrowLeft' && !current.sheet) {
+                    return;
+                }
                 to = (at <= 0) ? list.length - 1 : at - 1;
                 break;
             case 'Home':
@@ -441,5 +528,105 @@
         }
     }
 
-    root.pgPicsMenu = { pure: pure, open: open, close: close, readFacts: readFacts };
+    /**
+     * Opens the sheet of a variant row's plus: "Pictures of <variant>", the
+     * product's pictures to tick on and off, then "Choose from Files" and
+     * "Upload" for a picture the product lacks. Below 576 px it is the
+     * phone sheet, like the menu.
+     *
+     * opts: opener (the plus), title, sub (the line under it), rows
+     * ({name, on, own, src} from pure.variantSheet() with the picture's
+     * address), label(key), toggle(name) (returns whether it is now on),
+     * choose() and upload().
+     */
+    function sheet(opts) {
+        close(false);
+
+        var opener = opts.opener;
+        var label = opts.label;
+        var phone = !!(root.matchMedia && root.matchMedia('(max-width: 575.98px)').matches);
+        var html = '<h3 class="pg-title-status pg-pics-vsheet-title">' + esc(opts.title) + '</h3>'
+            + '<p class="pg-pics-vsheet-sub">' + esc(opts.sub) + '</p>';
+
+        if (opts.rows.length) {
+            html += '<div class="pg-pics-vsheet-grid">';
+            opts.rows.forEach(function (row) {
+                html += '<button type="button" class="pg-pics-vsheet-pt' + (row.on ? ' is-on' : '') + '" data-pg-sheet-item data-pg-name="' + esc(row.name) + '"'
+                    + ' aria-pressed="' + (row.on ? 'true' : 'false') + '" aria-label="' + esc(row.name) + '" title="' + esc(row.name) + '">'
+                    + '<img class="pg-pic-img" src="' + esc(row.src) + '" alt="" draggable="false" onerror="this.style.visibility=\'hidden\'" /></button>';
+            });
+            html += '</div>';
+        }
+
+        html += '<div class="pg-pics-vsheet-foot">'
+            + '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-sheet-item data-pg-key="choose"><i class="bi bi-images" aria-hidden="true"></i>' + esc(label('Choose from Files')) + '</button>'
+            + '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-sheet-item data-pg-key="upload"><i class="bi bi-upload" aria-hidden="true"></i>' + esc(label('Upload')) + '</button>'
+            + '</div>';
+
+        var menu = doc.createElement('div');
+        menu.className = 'menu show pg-pics-menu pg-pics-vsheet' + (phone ? ' pg-pics-menu-sheet' : '');
+        menu.setAttribute('role', 'dialog');
+        menu.setAttribute('aria-label', opts.title);
+        menu.innerHTML = html;
+
+        var scrim = null;
+
+        if (phone) {
+            scrim = doc.createElement('div');
+            scrim.className = 'pg-pics-menu-scrim';
+            doc.body.appendChild(scrim);
+            doc.documentElement.classList.add('pg-pics-menu-open');
+        }
+
+        doc.body.appendChild(menu);
+
+        if (!phone) {
+            place(menu, opener, null);
+        }
+
+        current = { menu: menu, scrim: scrim, tile: opener, opener: opener, phone: phone, sheet: true };
+        opener.classList.add('is-menu');
+        opener.setAttribute('aria-expanded', 'true');
+
+        menu.addEventListener('click', function (event) {
+            var item = event.target.closest('[data-pg-sheet-item]');
+
+            if (!item) {
+                return;
+            }
+
+            var key = item.getAttribute('data-pg-key');
+
+            // A picture stays in the sheet, ticked or not; the two buttons
+            // close it before the picker or the file chooser opens.
+            if (!key) {
+                var on = !!opts.toggle(item.getAttribute('data-pg-name'));
+
+                item.classList.toggle('is-on', on);
+                item.setAttribute('aria-pressed', on ? 'true' : 'false');
+                return;
+            }
+
+            close(true);
+
+            if (key === 'choose') {
+                opts.choose();
+            } else {
+                opts.upload();
+            }
+        });
+
+        doc.addEventListener('pointerdown', outside, true);
+        root.addEventListener('keydown', keys, true);
+        root.addEventListener('resize', closeQuietly);
+        root.addEventListener('scroll', closeOnScroll, true);
+
+        var first = menu.querySelector('[data-pg-sheet-item]');
+
+        if (first) {
+            first.focus();
+        }
+    }
+
+    root.pgPicsMenu = { pure: pure, open: open, sheet: sheet, close: close, readFacts: readFacts };
 }(typeof window !== 'undefined' ? window : this));

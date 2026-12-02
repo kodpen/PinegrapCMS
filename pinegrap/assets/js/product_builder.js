@@ -1677,17 +1677,90 @@
 
     /* -------------------------------------------------- per-variant images */
 
+    /* A variant row's strip: the small picture tile, 38 px (backend.src.css
+       "variant strip"). The tile is a grip over the whole picture, so the
+       keyboard path stays (arrow keys within the strip, the place read
+       out); the cross comes up on the tile pointed at or holding the focus.
+       The hidden input's value is what the save posts, in the strip's
+       order, the first the variant's cover. */
     function imageChip(filename) {
-        return '<span class="pg-pb-chip" title="' + esc(filename) + '">' +
-            '<img src="' + esc(imagePath(filename)) + '" alt="" onerror="this.style.visibility=\'hidden\'" />' +
-            '<button type="button" class="pg-pb-chip-remove" aria-label="' + esc(label('Remove image')) + '" title="' + esc(label('Remove')) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>' +
+        return '<span class="pg-pics-vt pg-pb-chip" title="' + esc(filename) + '">' +
+            '<img class="pg-pic-img" src="' + esc(stripThumb(filename)) + '" alt="" draggable="false" onerror="this.style.visibility=\'hidden\'" />' +
+            '<button type="button" class="pg-pics-vt-grip pg-pb-chip-move" aria-label="' + esc(filename) + '" aria-describedby="pg_pb_strip_hint"></button>' +
+            '<button type="button" class="pg-pics-vt-x pg-pb-chip-remove" aria-label="' + esc(label('Remove image')) + '" title="' + esc(label('Remove')) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>' +
             '<input type="hidden" class="pg-pb-chip-input" value="' + esc(filename) + '" />' +
             '</span>';
     }
 
-    function imageAddChip() {
-        return '<button type="button" class="btn btn-sm btn-outline theme-secondary pg-pb-chip-add" title="' + esc(label('Add Image')) + '">' +
-            '<i class="bi bi-plus-lg"></i></button>';
+    /* The 320 px thumb of a stored picture; an address is drawn as it is. */
+    function stripThumb(filename) {
+        var url = imagePath(filename);
+
+        return (!/^https?:\/\//i.test(filename || '') && (typeof window.pgPanelThumbUrl === 'function'))
+            ? window.pgPanelThumbUrl(url)
+            : url;
+    }
+
+    /* What a tile's grip says after its name: how to move it. */
+    $('<span id="pg_pb_strip_hint" class="visually-hidden"></span>').text(label('reorder_hint')).appendTo(document.body);
+
+    /* The plus at the strip's end opens the sheet "Pictures of <variant>". */
+    function imageAddChip(variant) {
+        var title = label('pics_variant_title').replace('{variant}', variant || '');
+
+        return '<button type="button" class="pg-pics-vt pg-pics-vt-add pg-pb-chip-add" aria-haspopup="dialog" aria-expanded="false"' +
+            ' data-pg-variant="' + esc(variant || '') + '" aria-label="' + esc(title) + '" title="' + esc(title) + '">' +
+            '<i class="bi bi-plus-lg" aria-hidden="true"></i></button>';
+    }
+
+    /* The names in a strip, in its order. */
+    function stripImages($strip) {
+        return $strip.find('.pg-pb-chip-input').map(function () {
+            return $(this).val();
+        }).get();
+    }
+
+    /* Draws a strip from a list of names, the plus kept last. */
+    function drawStrip($strip, names) {
+        $strip.children('.pg-pb-chip').remove();
+        $strip.children('.pg-pb-chip-add').before(names.map(imageChip).join(''));
+    }
+
+    function stripPure() {
+        return (window.pgPicsMenu && window.pgPicsMenu.pure) || null;
+    }
+
+    /* SortableJS on every strip drawn: a tile drags within its own strip
+       (no group, so never into another row), the plus staying last. */
+    function initStrips() {
+
+        if (typeof Sortable === 'undefined') {
+            return;
+        }
+
+        $('#pg_pb_matrix .pg-pb-strip').each(function () {
+
+            if (this.getAttribute('data-pg-sortable')) {
+                return;
+            }
+
+            this.setAttribute('data-pg-sortable', '1');
+
+            Sortable.create(this, {
+                draggable: '.pg-pb-chip',
+                animation: 100,
+                forceFallback: true,
+                delay: 250,
+                delayOnTouchOnly: true,
+                /* The cross takes its click; the grip is where a tile is
+                   held. */
+                filter: '.pg-pb-chip-remove',
+                preventOnFilter: false,
+                onMove: function (event) {
+                    return !(event.related && event.related.classList.contains('pg-pb-chip-add'));
+                }
+            });
+        });
     }
 
     /* The shared picker returns its result to whichever list last asked for it.
@@ -1740,14 +1813,212 @@
         };
     }());
 
-    $('#pg_pb_matrix').on('click', '.pg-pb-chip-add', function () {
-        pickerTarget  = $(this).closest('.pg-pb-strip');
+    /* The picker for one strip: what is chosen joins that variant only. */
+    function chooseForStrip($strip) {
+        pickerTarget  = $strip;
         pickerClaimed = true;
         window.software_image_picker({ initialize: true });
+    }
+
+    /* "Upload" in the sheet: the files go up like the card's (add_file.php,
+       the options sheet's switch read once) and join the variant only; a
+       busy tile stands in the strip while they go. */
+    var $variantFile = $('<input type="file" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,image/tiff" multiple />')
+        .appendTo(document.body);
+    var uploadTarget = null;
+
+    $variantFile.on('change', function () {
+        var files = this.files ? Array.prototype.slice.call(this.files) : [];
+        var $strip = uploadTarget;
+
+        this.value = '';
+        uploadTarget = null;
+
+        if (files.length && $strip && $strip.length) {
+            uploadToStrip($strip, files);
+        }
     });
 
+    function uploadToStrip($strip, files) {
+
+        var entries = [];
+        var refused = [];
+
+        files.forEach(function (file) {
+            if (isUploadable(file)) {
+                entries.push({ file: file, $tile: $() });
+            } else {
+                refused.push(label('pic_not_picture').replace('{file}', file.name || ''));
+            }
+        });
+
+        if (refused.length) {
+            notifyError(refused.join(' '));
+        }
+
+        if (!entries.length) {
+            return;
+        }
+
+        var $busy = $('<span class="pg-pics-vt is-busy" role="status"><span class="pg-pics-vt-prog" aria-hidden="true"><span class="pg-pic-prog-bar"></span></span>' +
+            '<span class="visually-hidden">' + esc(label('pic_uploading').replace('{file}', entries[0].file.name || '')) + '</span></span>');
+
+        $strip.children('.pg-pb-chip-add').before($busy);
+
+        var profile = uploadProfile();
+
+        prepareFiles(entries, function (prepared) {
+
+            var batches = uploadBatches(prepared.ready);
+            var stored = [];
+            var failed = [];
+
+            if (prepared.ready.length < entries.length) {
+                failed.push(label('pic_too_big')
+                    .replace('{file}', '')
+                    .replace('{limit}', readableBytes(Number(uploadLimits.fileMax) || 0)).trim());
+            }
+
+            function next(index) {
+
+                if (index >= batches.length) {
+                    $busy.remove();
+
+                    var pure = stripPure();
+                    var now = stripImages($strip);
+
+                    drawStrip($strip, pure ? pure.variantBring(now, stored) : now.concat(stored));
+
+                    if (failed.length) {
+                        notifyError(failed.join(' '));
+                    }
+                    return;
+                }
+
+                sendBatch(batches[index], function (loaded, sent) {
+                    $busy.find('.pg-pic-prog-bar').css('width', (sent ? Math.round(((index + loaded / sent) / batches.length) * 100) : 0) + '%');
+                }, profile).always(function (response) {
+
+                    response = response || {};
+
+                    (response.files || []).forEach(function (file) {
+                        if (file && file.name) {
+                            stored.push(file.name);
+                        }
+                    });
+
+                    (response.failed || []).forEach(function (failure) {
+                        failed.push((failure && failure.message) ? failure.message : label('request_failed'));
+                    });
+
+                    next(index + 1);
+                });
+            }
+
+            next(0);
+        });
+    }
+
+    /* The plus: the sheet of the card's pictures of this moment, the row's
+       ticked; a click ticks one on or off for this variant. */
+    $('#pg_pb_matrix').on('click', '.pg-pb-chip-add', function () {
+
+        var opener = this;
+        var $strip = $(this).closest('.pg-pb-strip');
+        var menu = window.pgPicsMenu;
+
+        if (!menu || !menu.sheet) {
+            chooseForStrip($strip);
+            return;
+        }
+
+        if (opener.getAttribute('aria-expanded') === 'true') {
+            menu.close(true);
+            return;
+        }
+
+        var product = mainImages();
+        var rows = menu.pure.variantSheet(product, stripImages($strip)).map(function (row) {
+            row.src = stripThumb(row.name);
+            return row;
+        });
+
+        menu.sheet({
+            opener: opener,
+            title: label('pics_variant_title').replace('{variant}', opener.getAttribute('data-pg-variant') || ''),
+            sub: product.length ? label('pics_variant_from') : label('pics_variant_none'),
+            rows: rows,
+            label: label,
+            toggle: function (name) {
+                var list = menu.pure.variantToggle(stripImages($strip), name);
+
+                drawStrip($strip, list);
+
+                return list.indexOf(name) !== -1;
+            },
+            choose: function () {
+                chooseForStrip($strip);
+            },
+            upload: function () {
+                uploadTarget = $strip;
+                $variantFile.trigger('click');
+            }
+        });
+    });
+
+    /* The cross takes the picture off this variant; the focus goes to the
+       next tile, or the plus. */
     $('#pg_pb_matrix').on('click', '.pg-pb-chip-remove', function () {
-        $(this).closest('.pg-pb-chip').remove();
+        var $chip = $(this).closest('.pg-pb-chip');
+        var $next = $chip.next();
+
+        $chip.remove();
+        $next.find('.pg-pb-chip-move').addBack('.pg-pb-chip-add').first().trigger('focus');
+    });
+
+    /* Arrow keys on a tile: Left and Up earlier, Right and Down later,
+       Home the variant's cover, within this strip; the place read out.
+       Delete takes the picture off, like the cross. */
+    $('#pg_pb_matrix').on('keydown', '.pg-pb-chip-move', function (event) {
+
+        var $chip = $(this).closest('.pg-pb-chip');
+        var $strip = $chip.closest('.pg-pb-strip');
+
+        if (event.key === 'Delete') {
+            event.preventDefault();
+            $chip.find('.pg-pb-chip-remove').trigger('click');
+            return;
+        }
+
+        var step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: 'cover' }[event.key];
+        var pure = stripPure();
+
+        if (!step || !pure) {
+            return;
+        }
+
+        event.preventDefault();
+
+        var names = stripImages($strip);
+        var from = $strip.children('.pg-pb-chip').index($chip);
+        var to = (step === 'cover') ? 0 : from + step;
+        var list = pure.variantMove(names, from, to);
+        var at = list.length ? Math.max(0, Math.min(to, list.length - 1)) : 0;
+
+        if (list.join('\n') !== names.join('\n')) {
+            drawStrip($strip, list);
+            $strip.children('.pg-pb-chip').eq(at).find('.pg-pb-chip-move').trigger('focus');
+        } else {
+            at = from;
+        }
+
+        var text = label('reorder_position')
+            .replace('{position}', at + 1)
+            .replace('{total}', list.length);
+
+        if (typeof window.pgAnnounce === 'function') {
+            window.pgAnnounce(at === 0 ? text + '. ' + label('Cover') : text);
+        }
     });
 
     /* ------------------------------------------------- reading the picker */
@@ -2679,7 +2950,7 @@
 
             '<td class="d-block lg:d-table-cell align-middle">' +
             cellLabel(label('Images')) +
-            '<div class="pg-pb-strip">' + chips + imageAddChip() + '</div>' +
+            '<div class="pg-pb-strip">' + chips + imageAddChip(comboLabel(combo)) + '</div>' +
             '</td>' +
 
             '</tr>' +
@@ -2817,6 +3088,7 @@
         }
 
         $('#pg_pb_matrix').html(html);
+        initStrips();
         $('#pg_pb_variant_count').text(combos.length);
         $('#pg_pb_matrix_wrapper').removeClass('d-none');
         updatePreview();
@@ -3392,13 +3664,10 @@
             return;
         }
 
-        var chips = images.map(function (filename) { return imageChip(filename); }).join('');
         var rows  = 0;
 
         $('#pg_pb_matrix .pg-pb-strip').each(function () {
-            var $strip = $(this);
-            $strip.find('.pg-pb-chip').remove();
-            $strip.find('.pg-pb-chip-add').before(chips);
+            drawStrip($(this), images);
             rows++;
         });
 

@@ -10767,6 +10767,7 @@
     "This product group is in the Recycle Bin. Restore it from the Recycle Bin in the Catalog Manager before changing it.": "Bu ürün grubu Geri Dönüşüm Kutusunda. Değiştirmeden önce Katalog Yöneticisi'ndeki Geri Dönüşüm Kutusundan geri yükleyin.",
     "This product has been switched off; remove it from the cart.": "Bu ürün kapatıldı; sepetten çıkarın.",
     "This product has no barcode. Type the barcode it is listed under on {var:1}.": "Bu ürünün barkodu yok. {var:1} üzerindeki ilanının barkodunu yazın.",
+    "This product has no pictures yet.": "Bu ürünün henüz resmi yok.",
     "This product has variants": "Bu ürünün varyantları var",
     "This product is a bundle": "Bu ürün bir paket",
     "This product is a bundle: it has no shelf address. Give the products in it theirs.": "Bu ürün bir pakettir: raf adresi yoktur. İçindeki ürünlere kendi adreslerini verin.",
