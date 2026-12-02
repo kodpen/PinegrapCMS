@@ -729,7 +729,8 @@ function ws_home_js_strings()
 /**
  * The card face Today draws in: the person's new-dashboard look (style and
  * calm), so both pages match. The backdrop and the dense switch are left
- * out: the Workspace keeps its own background and density button. An
+ * out: the Workspace keeps its own background and density button. Any of
+ * the dashboard's eight styles (pg_dashboard_v2_styles()) is kept; an
  * unknown style falls back to flat.
  *
  * @param array|null $look pg_dashboard_v2_look()'s answer
@@ -737,11 +738,11 @@ function ws_home_js_strings()
  */
 function ws_today_look($look)
 {
-    $styles = pg_dashboard_appearance_choices()['widget_theme'];
+    $styles = pg_dashboard_v2_styles();
     $style = (is_array($look) && isset($look['style']) && is_string($look['style'])) ? $look['style'] : '';
 
     return array(
-        'style' => in_array($style, $styles, true) ? $style : 'flat',
+        'style' => isset($styles[$style]) ? $style : 'flat',
         'calm'  => (is_array($look) && !empty($look['calm'])) ? 1 : 0,
     );
 }

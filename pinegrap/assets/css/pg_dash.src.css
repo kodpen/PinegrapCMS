@@ -73,6 +73,17 @@
     --pgd-note: #713f12;
     --pgd-amber: #d97706;
     --pgd-map-top: #a21caf;
+    /* The new dashboard's own card styles (Look: card style) and the
+       backdrops their faces stand on in the side panel. */
+    --pgd-paper: #fff;
+    --pgd-paper-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 10px 26px -8px rgba(15, 23, 42, .14);
+    --pgd-outline-line: rgba(15, 23, 42, .2);
+    --pgd-sunset-face: linear-gradient(180deg, #fff, #fffaf6);
+    --pgd-sunset-edge: linear-gradient(140deg, rgba(245, 158, 11, .55), rgba(244, 63, 94, .28) 38%, rgba(15, 23, 42, .06) 62%, rgba(139, 92, 246, .36));
+    --pgd-sunset-lit: inset 0 1px 0 rgba(255, 255, 255, .6);
+    --pgd-face-mesh: radial-gradient(260px 180px at 10% 0%, rgba(6, 182, 212, .13), transparent 70%), radial-gradient(260px 200px at 100% 8%, rgba(217, 70, 239, .1), transparent 70%), radial-gradient(300px 220px at 50% 115%, rgba(99, 102, 241, .12), transparent 70%);
+    --pgd-face-dusk: linear-gradient(180deg, #e6e3f7, #f1f4f9);
+    --pgd-face-ember: radial-gradient(300px 210px at 15% 115%, rgba(249, 115, 22, .15), transparent 70%), radial-gradient(300px 210px at 92% 112%, rgba(244, 63, 94, .12), transparent 70%);
   }
 
   html[data-bs-theme="dark"] .pg-dash,
@@ -126,6 +137,15 @@
     --pgd-note: #fef3c7;
     --pgd-amber: #f59e0b;
     --pgd-map-top: #f0abfc;
+    --pgd-paper: #151e2d;
+    --pgd-paper-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 12px 28px -10px rgba(0, 0, 0, .6);
+    --pgd-outline-line: rgba(148, 163, 184, .3);
+    --pgd-sunset-face: linear-gradient(180deg, rgba(30, 21, 25, .94), rgba(17, 13, 22, .94));
+    --pgd-sunset-edge: linear-gradient(140deg, rgba(251, 191, 36, .45), rgba(244, 63, 94, .24) 38%, rgba(255, 255, 255, .05) 62%, rgba(139, 92, 246, .32));
+    --pgd-sunset-lit: inset 0 1px 0 rgba(255, 255, 255, .04);
+    --pgd-face-mesh: radial-gradient(260px 180px at 10% 0%, rgba(34, 211, 238, .17), transparent 70%), radial-gradient(260px 200px at 100% 8%, rgba(217, 70, 239, .15), transparent 70%), radial-gradient(300px 220px at 50% 115%, rgba(99, 102, 241, .2), transparent 70%);
+    --pgd-face-dusk: linear-gradient(180deg, #1b1440, #070b12);
+    --pgd-face-ember: radial-gradient(300px 210px at 15% 115%, rgba(249, 115, 22, .24), transparent 70%), radial-gradient(300px 210px at 92% 112%, rgba(244, 63, 94, .22), transparent 70%);
   }
 
   /* The drawings' button: 40 px, an 11 px corner, a quiet border; the main one
@@ -1066,12 +1086,16 @@
   }
 
   /* ── Look: card style ─────────────────────────────────────────────────
-     The drawings' four faces, each with a light twin. The page root carries
-     the old dashboard's data-widget-theme; the backdrop is drawn by
-     backend.src.css on #content[data-panel-backdrop]. Flat is the card as
-     .pg-dash-card draws it. */
+     The drawings' eight faces, each with a light twin: the site's four
+     (Flat, Neon, Glass, Aurora) and the new dashboard's own four (Paper,
+     Outline, Tinted, Sunset). The page root carries the old dashboard's
+     data-widget-theme; the backdrop is drawn under "Look: backdrop". Flat
+     is the card as .pg-dash-card draws it. Each rule also draws its face in
+     the side panel's Card style grid (.pg-dash-face-card under its own
+     data-face), which never takes the page's style. */
 
-  [data-widget-theme="aurora"] .pg-dash-card {
+  [data-widget-theme="aurora"] .pg-dash-card,
+  .pg-dash-face-f[data-face="aurora"] > .pg-dash-face-card {
     border-color: transparent;
     background:
       linear-gradient(180deg, #fff, #fbfcfe) padding-box,
@@ -1079,14 +1103,16 @@
     box-shadow: var(--pgd-shadow), inset 0 1px 0 rgba(255, 255, 255, .6);
   }
 
-  html[data-bs-theme="dark"] [data-widget-theme="aurora"] .pg-dash-card {
+  html[data-bs-theme="dark"] [data-widget-theme="aurora"] .pg-dash-card,
+  html[data-bs-theme="dark"] .pg-dash-face-f[data-face="aurora"] > .pg-dash-face-card {
     background:
       linear-gradient(180deg, rgba(18, 26, 38, .92), rgba(12, 18, 28, .92)) padding-box,
       linear-gradient(140deg, rgba(34, 211, 238, .38), rgba(99, 102, 241, .16) 35%, rgba(255, 255, 255, .05) 60%, rgba(217, 70, 239, .22)) border-box;
     box-shadow: var(--pgd-shadow), inset 0 1px 0 rgba(255, 255, 255, .04);
   }
 
-  [data-widget-theme="neon"] .pg-dash-card {
+  [data-widget-theme="neon"] .pg-dash-card,
+  .pg-dash-face-f[data-face="neon"] > .pg-dash-face-card {
     border-color: transparent;
     background:
       linear-gradient(#fff, #fff) padding-box,
@@ -1094,36 +1120,77 @@
     box-shadow: 0 0 18px rgba(6, 182, 212, .1), 0 0 32px rgba(217, 70, 239, .08);
   }
 
-  html[data-bs-theme="dark"] [data-widget-theme="neon"] .pg-dash-card {
+  html[data-bs-theme="dark"] [data-widget-theme="neon"] .pg-dash-card,
+  html[data-bs-theme="dark"] .pg-dash-face-f[data-face="neon"] > .pg-dash-face-card {
     background:
       linear-gradient(#0b111b, #0b111b) padding-box,
       linear-gradient(120deg, #22d3ee, #6366f1 50%, #d946ef) border-box;
     box-shadow: 0 0 22px rgba(34, 211, 238, .1), 0 0 40px rgba(217, 70, 239, .08);
   }
 
-  [data-widget-theme="glass"] .pg-dash-card {
+  [data-widget-theme="glass"] .pg-dash-card,
+  .pg-dash-face-f[data-face="glass"] > .pg-dash-face-card {
     border-color: rgba(15, 23, 42, .08);
     background: rgba(255, 255, 255, .62);
     box-shadow: 0 10px 30px rgba(15, 23, 42, .08);
     backdrop-filter: blur(14px);
   }
 
-  html[data-bs-theme="dark"] [data-widget-theme="glass"] .pg-dash-card {
+  html[data-bs-theme="dark"] [data-widget-theme="glass"] .pg-dash-card,
+  html[data-bs-theme="dark"] .pg-dash-face-f[data-face="glass"] > .pg-dash-face-card {
     border-color: rgba(255, 255, 255, .1);
     background: rgba(255, 255, 255, .045);
     box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  }
+
+  /* Paper: no line; a soft shadow lifts the card off the page. */
+  [data-widget-theme="paper"] .pg-dash-card,
+  .pg-dash-face-f[data-face="paper"] > .pg-dash-face-card {
+    border-color: transparent;
+    background: var(--pgd-paper);
+    box-shadow: var(--pgd-paper-shadow);
+  }
+
+  /* Outline: no face of its own, a stronger line; the backdrop shows
+     through. */
+  [data-widget-theme="outline"] .pg-dash-card,
+  .pg-dash-face-f[data-face="outline"] > .pg-dash-face-card {
+    border-color: var(--pgd-outline-line);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* Tinted: face and line take 6% and 30% of the card's category colour
+     (.pg-dash-cardbox[data-category]); a card with no category, the side
+     panel and the face take the accent, the drawing's Visitors cyan. The
+     light and dark twins are the category colour's own. */
+  [data-widget-theme="tinted"] .pg-dash-card,
+  .pg-dash-face-f[data-face="tinted"] > .pg-dash-face-card {
+    border-color: color-mix(in srgb, var(--pgd-cat-fg, var(--pgd-accent)) 30%, transparent);
+    background: color-mix(in srgb, var(--pgd-cat-fg, var(--pgd-accent)) 6%, var(--pgd-card));
+  }
+
+  /* Sunset: Aurora's warm twin, an amber to rose to violet line and a lit
+     top edge. */
+  [data-widget-theme="sunset"] .pg-dash-card,
+  .pg-dash-face-f[data-face="sunset"] > .pg-dash-face-card {
+    border-color: transparent;
+    background: var(--pgd-sunset-face) padding-box, var(--pgd-sunset-edge) border-box;
+    box-shadow: var(--pgd-shadow), var(--pgd-sunset-lit);
   }
 
   /* ── Look: the gauge by card style ────────────────────────────────────
      The System Status gauge is lit the way its card is. What changes is
      the light around the bar (the bloom and glow layers of backend.src.css)
      and the groove; the squares, their twinkle and the colours of the score
-     are the same in all four.
+     are the same in all eight.
 
      Flat    the layers as widget 2 draws them. It is the style a dashboard
      Aurora  opens in, and the bar without its light is not the same gauge:
-             the squares stand sharp on the card instead of glowing out of
-             it, and the groove shows through them where the bar ends.
+     Paper   the squares stand sharp on the card instead of glowing out of
+     Outline it, and the groove shows through them where the bar ends.
+     Tinted  Paper, Outline and Tinted draw it as Flat, Sunset as Aurora:
+     Sunset  no rule of their own below.
      Neon    the card glows at its edge, and so does the bar: both layers
              stronger than widget 2 draws them.
      Glass   light through frosted glass: both layers softer, and the groove
@@ -1319,9 +1386,18 @@
     gap: .75rem;
   }
 
-  .pg-dash-calm .pg-dash-card {
+  /* As specific as a style's dark twin (html[data-bs-theme="dark"]
+     [data-widget-theme] .pg-dash-card) and after it, or lights off would
+     keep Neon's, Glass's, Aurora's and Sunset's shadows in dark. */
+  html .pg-dash.pg-dash-calm .pg-dash-card {
     box-shadow: none;
     backdrop-filter: none;
+  }
+
+  /* Paper's edge is its shadow; with the lights off it keeps the card's
+     hairline instead, or the card has no edge on a page of its colour. */
+  html .pg-dash.pg-dash-calm[data-widget-theme="paper"] .pg-dash-card {
+    border-color: var(--pgd-line);
   }
 
   #content.pg-dash.pg-dash-calm[data-panel-backdrop] {
@@ -3188,6 +3264,8 @@
     .pg-dash-editing .pg-dash-cardbox { outline-color: CanvasText; }
     .pg-dash .pg-dash-segment { border-color: CanvasText; }
     .pg-dash .pg-dash-segment > [aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    .pg-dash .pg-dash-face { border-color: CanvasText; }
+    .pg-dash .pg-dash-face[aria-checked="true"] { forced-color-adjust: none; outline: 2px solid Highlight; outline-offset: -2px; }
   }
 
 
@@ -4174,6 +4252,80 @@
 
   .pg-dash-side .pg-dash-segment {
     align-self: flex-start;
+  }
+
+  /* Card style as the drawing's grid of faces (board 4): four to a row,
+     each a small card in its style on the backdrop Auto gives it, its name
+     under it; the chosen one ringed in the pick colour. One radio group
+     (pg_dash_panel.js). The face's own style comes from "Look: card
+     style"; its backdrop is the drawing's, drawn here at the face's size. */
+  .pg-dash-faces {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .4375rem;
+    align-self: stretch;
+  }
+
+  .pg-dash .pg-dash-face {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    padding: .3125rem .3125rem .4375rem;
+    border: 1px solid var(--pgd-line);
+    border-radius: .6875rem;
+    background: transparent;
+    color: var(--pgd-soft);
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .pg-dash .pg-dash-face:hover {
+    background: var(--pgd-fill);
+    color: var(--pgd-strong);
+  }
+
+  .pg-dash .pg-dash-face[aria-checked="true"] {
+    border-color: var(--pgd-pick-line);
+    background: var(--pgd-pick);
+    color: var(--pgd-strong);
+    font-weight: 650;
+  }
+
+  .pg-dash .pg-dash-face:focus-visible {
+    outline: 2px solid var(--pg-primary-ink);
+    outline-offset: 2px;
+  }
+
+  .pg-dash-face-f {
+    display: block;
+    margin-bottom: .375rem;
+    padding: .4375rem .5rem;
+    border-radius: .4375rem;
+    background-color: var(--pg-bg-body);
+    box-shadow: inset 0 0 0 1px var(--pgd-line);
+  }
+
+  .pg-dash-face-f[data-backdrop="mesh"] {
+    background-image: var(--pgd-face-mesh);
+  }
+
+  .pg-dash-face-f[data-backdrop="dusk"] {
+    background-image: var(--pgd-face-dusk);
+  }
+
+  .pg-dash-face-f[data-backdrop="ember"] {
+    background-image: var(--pgd-face-ember);
+  }
+
+  .pg-dash-face-card {
+    display: block;
+    height: 1.5rem;
+    border: 1px solid var(--pgd-line);
+    border-radius: .4375rem;
+    background: var(--pgd-card);
   }
 
   .pg-dash-side-hint {

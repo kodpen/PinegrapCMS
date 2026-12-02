@@ -36,6 +36,34 @@ function pg_dashboard_appearance_choices()
 }
 
 /**
+ * The new dashboard's card styles, each with the backdrop "Auto" draws for
+ * it: the four of pg_dashboard_appearance_choices() first, as they are, then
+ * the four only the new dashboard's Look offers (Paper, Outline, Tinted,
+ * Sunset). Those four live in a person's dashboard_layout.look alone; the
+ * site's widget_theme column and the old dashboard keep the first four.
+ *
+ * Flat maps to none: a dashboard nobody has restyled must look exactly as
+ * it did. Glass maps to mesh, because glass over a flat colour is a tint;
+ * the wash is what it refracts. Outline has no face of its own, so it
+ * stands on the mesh too; Paper and Tinted carry their own lift and colour
+ * and stand on the page; Sunset, Aurora's warm twin, stands on ember.
+ *
+ * @return array style => backdrop
+ */
+function pg_dashboard_v2_styles()
+{
+    return array(
+        'flat'    => 'none',
+        'neon'    => 'dusk',
+        'glass'   => 'mesh',
+        'aurora'  => 'mesh',
+        'paper'   => 'none',
+        'outline' => 'mesh',
+        'tinted'  => 'none',
+        'sunset'  => 'ember');
+}
+
+/**
  * The dashboard's appearance as stored, cleaned, and the backdrop it draws.
  *
  * An installation that has not run 2026.4.4 has neither column and gets the
@@ -44,9 +72,7 @@ function pg_dashboard_appearance_choices()
  *
  * "auto" means "whatever the card style needs", a mapping CSS cannot express
  * (an attribute selector cannot read a second attribute), so it is resolved
- * here. Flat maps to none: a dashboard nobody has restyled must look exactly
- * as it did, and flat is the style it is already on. Glass maps to mesh,
- * because glass over a flat colour is a tint; the wash is what it refracts.
+ * here from pg_dashboard_v2_styles(), whose first four are the site's.
  *
  * @param array|null $row the dashboard row (SELECT * FROM dashboard)
  * @return array widget_theme, panel_backdrop (the stored choice, "auto"
@@ -70,14 +96,7 @@ function pg_dashboard_appearance($row)
     $backdrop = $panel_backdrop;
 
     if ($backdrop == 'auto') {
-
-        $backdrop_for_theme = array(
-            'flat'   => 'none',
-            'neon'   => 'dusk',
-            'glass'  => 'mesh',
-            'aurora' => 'mesh');
-
-        $backdrop = $backdrop_for_theme[$widget_theme];
+        $backdrop = pg_dashboard_v2_styles()[$widget_theme];
     }
 
     return array(

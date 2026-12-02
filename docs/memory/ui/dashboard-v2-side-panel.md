@@ -16,7 +16,7 @@ description: New dashboard side panel (#4888): gallery.php data, pg_dash_panel.j
 
 ## What do Top section and Look do?
 - Top section switches set `state.top`; a greeting part switched off stays drawn but `hidden` (a part the server did not draw shows after Save's reload).
-- Look picks show at once (`data-widget-theme`, `data-panel-backdrop` with Auto resolved from `choices.auto`, `pg-dash-compact`, `pg-dash-calm`). The look is sent with the layout only once the person picked one, so the site's Appearance values keep reaching them until then; Cancel restores it.
+- Look: Card style is a grid of faces, one radio group (`dashboard-v2-looks.md`); backdrop, density and lights are segments. Picks show at once (`data-widget-theme`, `data-panel-backdrop` with Auto resolved from `choices.auto`, `pg-dash-compact`, `pg-dash-calm`). The look is sent with the layout only once the person picked one, so the site's Appearance values keep reaching them until then; Cancel restores it.
 
 ## How do edit mode and the panel look (V3, #8222)?
 - From the drawings (pictures 05-11) on the `--pgd-*` palette: `--pgd-pick` / `-pick-line` (pressed option, cyan), `--pgd-edit-bg` / `-edit-line` / `-edit-dash` (bar, tool row, dashed card frame), `--pgd-check`, `--pgd-tag-new` (fuchsia NEW), `--pgd-live`.

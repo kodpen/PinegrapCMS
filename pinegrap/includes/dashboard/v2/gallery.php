@@ -101,25 +101,24 @@ function pg_dashboard_v2_recommended($recommended, $visible)
 
 /**
  * The look section's choices and the backdrop "Auto" draws for each card
- * style (pg_dashboard_appearance()'s map), so the script shows a pick at
- * once.
+ * style (pg_dashboard_v2_styles()), so the script shows a pick at once. The
+ * styles are the new dashboard's eight; Site Settings > Appearance keeps
+ * its four.
  *
  * @return array style, backdrop (value => title), auto (style => backdrop)
  */
 function pg_dashboard_v2_look_choices()
 {
-    $auto = array();
-
-    foreach (pg_dashboard_appearance_choices()['widget_theme'] as $style) {
-        $auto[$style] = pg_dashboard_appearance(array('widget_theme' => $style, 'panel_backdrop' => 'auto'))['backdrop'];
-    }
-
     return array(
         'style' => array(
-            'flat'   => lang('Flat'),
-            'neon'   => lang('Neon'),
-            'glass'  => lang('Glass'),
-            'aurora' => lang('Aurora'),
+            'flat'    => lang('Flat'),
+            'neon'    => lang('Neon'),
+            'glass'   => lang('Glass'),
+            'aurora'  => lang('Aurora'),
+            'paper'   => lang('Paper'),
+            'outline' => lang('Outline'),
+            'tinted'  => lang('Tinted'),
+            'sunset'  => lang('Sunset'),
         ),
         'backdrop' => array(
             'auto'  => lang('Auto'),
@@ -128,7 +127,7 @@ function pg_dashboard_v2_look_choices()
             'dusk'  => lang('Dusk'),
             'ember' => lang('Ember'),
         ),
-        'auto' => $auto,
+        'auto' => pg_dashboard_v2_styles(),
     );
 }
 

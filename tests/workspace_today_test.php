@@ -36,6 +36,7 @@ function test_workspace_today_look_from_the_dashboard()
 {
 	pg_assert_same(array('style' => 'aurora', 'calm' => 1), ws_today_look(array('style' => 'aurora', 'backdrop' => 'mesh', 'drawn' => 'mesh', 'dense' => true, 'calm' => true)), 'the face and calm are the dashboard\'s');
 	pg_assert_same(array('style' => 'flat', 'calm' => 0), ws_today_look(array('style' => 'bogus')), 'an unknown face falls back to flat');
+	pg_assert_same(array('style' => 'sunset', 'calm' => 0), ws_today_look(array('style' => 'sunset')), 'a style of the new dashboard alone is kept');
 	pg_assert_same(array('style' => 'flat', 'calm' => 0), ws_today_look(null), 'no look, flat');
 	pg_assert_false(array_key_exists('dense', ws_today_look(array('style' => 'neon', 'dense' => true))), 'the Workspace keeps its own density');
 }

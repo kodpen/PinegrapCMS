@@ -88,9 +88,9 @@ function test_dashboard_v2_look_choices_follow_appearance()
 	$choices = pg_dashboard_v2_look_choices();
 	$appearance = pg_dashboard_appearance_choices();
 
-	pg_assert_same($appearance['widget_theme'], array_keys($choices['style']));
+	pg_assert_same(array_keys(pg_dashboard_v2_styles()), array_keys($choices['style']));
 	pg_assert_same($appearance['panel_backdrop'], array_keys($choices['backdrop']));
-	pg_assert_same(array('flat' => 'none', 'neon' => 'dusk', 'glass' => 'mesh', 'aurora' => 'mesh'), $choices['auto']);
+	pg_assert_same(pg_dashboard_v2_styles(), $choices['auto']);
 }
 
 // The panel's texts come from the page: every S.key the script reads is in

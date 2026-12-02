@@ -112,6 +112,16 @@ function test_dashboard_v2_look_clean()
 		array('style' => 'glass', 'dense' => 1, 'calm' => 0),
 		pg_dashboard_v2_look_clean(array('style' => 'glass', 'backdrop' => 'neon', 'dense' => true, 'extra' => 1))
 	);
+	pg_assert_same(
+		array('style' => 'sunset', 'backdrop' => 'ember', 'dense' => 0, 'calm' => 1),
+		pg_dashboard_v2_look_clean(array('style' => 'sunset', 'backdrop' => 'ember', 'calm' => 1)),
+		'a style of the new dashboard alone is kept'
+	);
+	pg_assert_same(
+		array('dense' => 0, 'calm' => 0),
+		pg_dashboard_v2_look_clean(array('style' => 'velvet', 'backdrop' => 'sunset')),
+		'an unknown style is dropped, and a style is no backdrop'
+	);
 }
 
 // The edit mode's script reads only texts the page sends, and is in the
