@@ -373,6 +373,123 @@ function pg_order_stock_put_back($order_id, $source)
 }
 
 /**
+ * The units pg_order_stock_put_back() would give, from the rows it reads:
+ * an untracked product gives none, each other row pg_stock_taken_put_back()
+ * of what it took. Pure.
+ *
+ * @param array $rows list of ['inventory', 'stock_taken', 'asked'], a plain
+ *                    line or a bundle component (asked: per bundle ×
+ *                    the line's quantity)
+ * @return int
+ */
+function pg_order_stock_put_back_preview(array $rows)
+{
+    $units = 0;
+
+    foreach ($rows as $row) {
+        if ((string) ($row['inventory'] ?? '') !== '1') {
+            continue;
+        }
+
+        $units += pg_stock_taken_put_back($row['stock_taken'] ?? null, $row['asked'] ?? 0);
+    }
+
+    return $units;
+}
+
+/**
+ * The units a cancel of the order would put back now, for the cancel box:
+ * the rows pg_order_stock_put_back() reads (lines in the order; a bundle
+ * line by its stored components), counted by
+ * pg_order_stock_put_back_preview().
+ *
+ * @param int $order_id
+ * @return int
+ */
+function pg_order_stock_put_back_units($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id <= 0) {
+        return 0;
+    }
+
+    $taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken' : 'NULL AS stock_taken';
+    $items = (array) db_items("SELECT order_items.id, order_items.quantity, " . $taken_column . ", products.inventory
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql());
+
+    if (!$items) {
+        return 0;
+    }
+
+    $components = array();
+
+    if (pg_bundles_ready()) {
+        $component_taken = pg_stock_taken_ready('order_item_components') ? 'order_item_components.stock_taken' : 'NULL AS stock_taken';
+        $component_rows = (array) db_items("SELECT order_item_components.order_item_id, order_item_components.quantity, " . $component_taken . ", products.inventory
+            FROM order_item_components
+            INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
+            INNER JOIN products ON products.id = order_item_components.product_id
+            WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql());
+
+        foreach ($component_rows as $component) {
+            $components[(int) $component['order_item_id']][] = $component;
+        }
+    }
+
+    $rows = array();
+
+    foreach ($items as $item) {
+        $quantity = max(1, (int) $item['quantity']);
+
+        if (isset($components[(int) $item['id']])) {
+            foreach ($components[(int) $item['id']] as $component) {
+                $rows[] = array(
+                    'inventory'   => $component['inventory'],
+                    'stock_taken' => $component['stock_taken'],
+                    'asked'       => max(1, (int) $component['quantity']) * $quantity,
+                );
+            }
+            continue;
+        }
+
+        $rows[] = array('inventory' => $item['inventory'], 'stock_taken' => $item['stock_taken'], 'asked' => $quantity);
+    }
+
+    return pg_order_stock_put_back_preview($rows);
+}
+
+/**
+ * The units a cancel of the order put back and a restore takes again: the
+ * stock_returned of its lines and bundle components. 0 before the step that
+ * adds the column.
+ *
+ * @param int $order_id
+ * @return int
+ */
+function pg_order_stock_returned_units($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_stock_returned_ready('order_items')) {
+        return 0;
+    }
+
+    $units = (int) db_value("SELECT COALESCE(SUM(stock_returned), 0) FROM order_items WHERE order_id = '" . $order_id . "'");
+
+    if (pg_stock_returned_ready('order_item_components')) {
+        $units += (int) db_value("SELECT COALESCE(SUM(order_item_components.stock_returned), 0)
+            FROM order_item_components
+            INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
+            WHERE order_items.order_id = '" . $order_id . "'");
+    }
+
+    return $units;
+}
+
+/**
  * Whether a cancel puts the order's stock back. A caller that asked (the
  * order screen's switch, the API's put_stock_back, a marketplace's own
  * cancel) is followed; without a choice an order with a tracking number

@@ -16,7 +16,7 @@ description: The stock a tracked Paraşüt product card opens with: Pinegrap's c
 ## Which orders took their stock? (`parasut_order_took_stock()`)
 - Every placed order; not a cart (`incomplete`).
 - Not a cancelled order whose lines carry `stock_returned` (the cancel put its stock back, `commerce/order-stock-taken.md`): the order reads add `parasut_order_stock_returned_sql()`. A restore takes the stock again and clears the record.
-- Orders cancelled before that record (plan `cancel-stock-put-back` CK2) read by `cancelled_by`: only a marketplace's own cancel (user 0) put back.
+- Orders cancelled before that record (`commerce/order-cancel-stock.md`) read by `cancelled_by`: only a marketplace's own cancel (user 0) put back.
 
 ## What is still counted out twice, or not at all?
 - Only the opening document's units are added. Another order placed before the card opened and documented after it is taken out at Paraşüt from a card that never held it: stock 10, order A 2 (8), order B 3 (5); Create Invoice A opens the card at 7 and leaves 5, Create Invoice B leaves 2 while Pinegrap shows 5 (before #1630: 0). Which earlier orders will ever be documented at Paraşüt cannot be told; adding every undocumented one would overstate the card by all orders never sent there.

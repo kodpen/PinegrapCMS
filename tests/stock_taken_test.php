@@ -281,3 +281,28 @@ function test_stock_taken_cancel_and_restore_call_the_put_back()
 	pg_assert_contains(', null, $put_stock_back)', $api);
 	pg_assert_contains("array('name' => 'put_stock_back',      'in' => 'body', 'type' => 'bool'", stock_taken_test_source('includes/api/schema.php'));
 }
+
+// What the cancel box counts before the cancel: the units the put-back would
+// give, the same rule per row (untracked skipped, a row with no figure gives
+// what was asked).
+function test_stock_taken_put_back_preview_counts_as_the_put_back()
+{
+	pg_assert_same(0, pg_order_stock_put_back_preview(array()), 'no rows');
+	pg_assert_same(5, pg_order_stock_put_back_preview(array(
+		array('inventory' => '1', 'stock_taken' => '2', 'asked' => 3),
+		array('inventory' => '1', 'stock_taken' => null, 'asked' => 3),
+		array('inventory' => '0', 'stock_taken' => '4', 'asked' => 4),
+		array('inventory' => '1', 'stock_taken' => '0', 'asked' => 2),
+	)), 'short line 2, not recorded 3, untracked and nothing taken 0');
+}
+
+// The order screen's cancel hands the switch to the cancel; the full-refund
+// cancel, with no box, keeps the default.
+function test_stock_taken_order_screen_passes_the_switch()
+{
+	$view = stock_taken_test_source('view_order.php');
+	pg_assert_contains("pg_order_cancel_stock_asked(\$liveform->get_field_value('put_stock_back_shown'), \$liveform->get_field_value('put_stock_back'))", $view, 'the switch is read');
+	pg_assert_contains('$cancel_put_stock_back', $view);
+	pg_assert_contains('name="put_stock_back"', $view, 'the switch is drawn');
+	pg_assert_false(strpos($view, 'The stock is not put back') !== false, 'the old line is gone');
+}

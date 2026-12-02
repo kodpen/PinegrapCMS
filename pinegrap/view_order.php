@@ -234,6 +234,10 @@ if (!$_POST) {
     // explains; the reason is a row only when one was typed. A cancel with
     // no user (a marketplace's own, the unpaid transfer sweep) names nobody.
     $output_cancellation_rows = '';
+    // What the cancel put back (stock_returned), a row of its own and the
+    // units Restore takes again.
+    $order_stock_returned = ($status == 'cancelled') ? pg_order_stock_returned_units((int) $_GET['id']) : 0;
+    $order_stock_put_back_text = pg_order_view_stock_put_back_text($order_stock_returned);
     if ($status == 'cancelled') {
         $order_cancelled_by = (int) ($row['cancelled_by'] ?? 0);
         $order_cancelled_by_name = ($order_cancelled_by > 0)
@@ -245,7 +249,8 @@ if (!$_POST) {
         $output_cancellation_rows = pg_order_view_kv(lang('Cancelled'), ($order_cancelled_when !== '')
                 ? $order_cancelled_when . (($order_cancelled_who !== '') ? '<span class="pg-kv-note">' . $order_cancelled_who . '</span>' : '')
                 : $order_cancelled_who)
-            . (($order_cancellation_reason !== '') ? pg_order_view_kv(lang('Cancellation reason'), h($order_cancellation_reason)) : '');
+            . (($order_cancellation_reason !== '') ? pg_order_view_kv(lang('Cancellation reason'), h($order_cancellation_reason)) : '')
+            . (($order_stock_put_back_text !== null) ? pg_order_view_kv(lang('Stock put back'), h(lang($order_stock_put_back_text))) : '');
     }
     $order_refund_reference = isset($row['refund_reference']) ? (string) $row['refund_reference'] : '';
     $order_customer_id = (int) $row['user_id'];
@@ -1921,7 +1926,7 @@ if (!$_POST) {
     // A cancelled order goes back to complete with or without a shipping
     // address: built after both branches above, so an order of downloads,
     // gift cards or a counter sale without shipping gets the button too.
-    $output_restore_button = pg_order_view_restore_button($status);
+    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned);
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {
@@ -2294,14 +2299,10 @@ if (!$_POST) {
                 WHERE (order_items.order_id = '" . $cancel_order_id . "') AND (order_items.quantity > 0)
                     AND (calendar_events.reservations = 1) AND (calendar_events.limit_reservations = 1)" . pg_order_item_active_sql())
             : 0;
-        $cancel_stock_lines = (pg_schema_has('order_items', 'stock_taken')
-                ? (int) db_value("SELECT COUNT(*) FROM order_items WHERE (order_id = '" . $cancel_order_id . "') AND (stock_taken > 0)" . pg_order_item_active_sql())
-                : 0)
-            + (pg_schema_has('order_item_components', 'stock_taken')
-                ? (int) db_value("SELECT COUNT(*) FROM order_item_components
-                    INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
-                    WHERE (order_items.order_id = '" . $cancel_order_id . "') AND (order_item_components.stock_taken > 0)" . pg_order_item_active_sql())
-                : 0);
+        // The "Put the stock back" switch: only when the cancel would put
+        // units back; on unless the order has a tracking number, the default
+        // of a cancel with no box (pg_order_cancel_stock_switch()).
+        $cancel_stock_switch = pg_order_cancel_stock_switch(pg_order_stock_put_back_units($cancel_order_id), _order_has_shipped($cancel_order_id), $order_is_local);
 
         // The invoice is the ERP's, and cancelling the order leaves it alone:
         // an official document is taken back with a return, not deleted. The
@@ -2316,7 +2317,6 @@ if (!$_POST) {
             'gift_cards' => (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (order_id = '" . $cancel_order_id . "') AND ((expiration_date = '0000-00-00') OR (expiration_date > '" . $cancel_yesterday . "'))"),
             'commissions' => $cancel_commissions,
             'event_places' => $cancel_event_places,
-            'stock_lines' => $cancel_stock_lines,
             'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
         ));
 
@@ -2327,6 +2327,23 @@ if (!$_POST) {
         $cancel_payment_note = ($cancel_payment_note !== '')
             ? '<p class="fw-semibold mb-2">' . h(lang('Cancelling this order:')) . '</p><ul class="pg-cancel-effects">' . $cancel_payment_note . '</ul>'
             : '';
+
+        // The switch row as the look's form drawer draws one (title, its
+        // line, the switch at the end); the hidden field tells the handler
+        // the box asked, so an unchecked switch is read as off.
+        $output_cancel_stock = '';
+        if ($cancel_stock_switch !== null) {
+            $output_cancel_stock =
+                '<input type="hidden" name="put_stock_back_shown" value="1">
+                <div class="pg-card-inner mt-3"><div class="pg-card-inner-row">
+                    <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+                    <div class="flex-grow-1 min-w-0">
+                        <label class="pg-list-row-title d-block" for="put_stock_back">' . h(lang('Put the stock back')) . '</label>
+                        <div class="pg-text-meta" id="put_stock_back_line">' . h(lang($cancel_stock_switch['line'])) . (($cancel_stock_switch['counter'] !== null) ? ' ' . h(lang($cancel_stock_switch['counter'])) : '') . '</div>
+                    </div>
+                    <input type="checkbox" class="pg-switch" id="put_stock_back" name="put_stock_back" value="1" aria-describedby="put_stock_back_line"' . ($cancel_stock_switch['on'] ? ' checked' : '') . '>
+                </div></div>';
+        }
 
         $output_cancel_button =
             '<button type="button" class="btn btn-sm btn-outline theme-warning" data-bs-toggle="dialog" data-bs-target="#order-cancel-modal"><i class="bi bi-x-circle me-1"></i>' . lang('Cancel Order') . '</button>';
@@ -2344,12 +2361,13 @@ if (!$_POST) {
                             <div class="dialog-body">
                                 <p>' . lang('Are you sure you want to cancel this order?') . '</p>
                                 ' . $cancel_payment_note . '
+                                ' . $output_cancel_stock . '
                                 <label class="form-label fw-semibold mt-3" for="cancellation_reason">' . lang('Cancellation reason') . ' <span class="fg-secondary fw-normal">(' . lang('optional') . ')</span></label>
                                 <textarea class="form-control" id="cancellation_reason" name="cancellation_reason" rows="2" maxlength="500"></textarea>
                             </div>
                             <div class="dialog-footer">
-                                <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Close') . '</button>
-                                <button type="submit" name="submit_cancel_order" value="cancel" class="btn btn-solid theme-danger">' . lang('Cancel Order') . '</button>
+                                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Close') . '</button>
+                                <button type="submit" name="submit_cancel_order" value="cancel" class="pg-button pg-button-danger">' . lang('Cancel Order') . '</button>
                             </div>
                     </form>
             </dialog>';
@@ -2893,6 +2911,10 @@ if (!$_POST) {
 
         $order_id = (int)$liveform->get('id');
 
+        // The box's "Put the stock back" switch; with no switch drawn (no
+        // units to put back) the cancel's default.
+        $cancel_put_stock_back = pg_order_cancel_stock_asked($liveform->get_field_value('put_stock_back_shown'), $liveform->get_field_value('put_stock_back'));
+
         // One shared implementation for every cancel entry point (customer
         // self-service, admin per-row, admin bulk, this screen). Passing
         // attempt_refund=true forces the iyzico void the operator just
@@ -2903,7 +2925,8 @@ if (!$_POST) {
             (string) $liveform->get_field_value('cancellation_reason'),
             true,                                   // admin context (page is admin-gated)
             (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
-            true                                    // attempt the gateway void
+            true,                                   // attempt the gateway void
+            $cancel_put_stock_back                  // the box's switch, null when it drew none
         );
 
         if ($response['status'] == 'already') {
