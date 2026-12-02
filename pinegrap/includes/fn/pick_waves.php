@@ -523,13 +523,13 @@ function pg_pick_wave_lines($wave_id)
         }
 
         foreach (db_items(
-            "SELECT xref.product_id, product_attributes.label AS attribute, product_attribute_options.label AS choice
+            "SELECT xref.product_id, product_attributes.label AS attribute, product_attributes.name, product_attribute_options.label AS choice
             FROM products_attributes_xref AS xref
             INNER JOIN product_attributes ON product_attributes.id = xref.attribute_id
             INNER JOIN product_attribute_options ON product_attribute_options.id = xref.option_id
             WHERE xref.product_id IN (" . $in . ") AND product_attribute_options.no_value = 0
             ORDER BY xref.product_id, xref.sort_order") as $row) {
-            $options[(int) $row['product_id']][] = $row['attribute'] . ': ' . $row['choice'];
+            $options[(int) $row['product_id']][] = pg_product_attribute_choice_text($row['attribute'], $row['name'], $row['choice']);
         }
     }
 

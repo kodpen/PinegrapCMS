@@ -134,8 +134,7 @@ function pg_sw_list_product_attr_rows($rows)
         if (!is_array($row) || !empty($row['no_value'])) continue;
         $value = isset($row['option_label']) ? trim((string)$row['option_label']) : '';
         if ($value === '') continue;
-        $label = isset($row['label']) ? trim((string)$row['label']) : '';
-        if ($label === '' && isset($row['name'])) $label = trim((string)$row['name']);
+        $label = pg_product_attribute_title(isset($row['label']) ? $row['label'] : '', isset($row['name']) ? $row['name'] : '');
         $out[] = array('__attr_name' => $label, '__attr_value' => $value);
     }
     return $out;

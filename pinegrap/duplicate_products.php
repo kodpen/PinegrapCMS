@@ -787,7 +787,7 @@ if (!$_POST) {
             foreach ($attribute_options as $attribute_option) {
                 if ($attribute_option['product_attribute_id'] !== $attribute_id) {
                     $output_option_groups .= (($attribute_id !== null) ? '</optgroup>' : '')
-                        . '<optgroup label="' . h(($attribute_option['attribute_label'] !== '') ? $attribute_option['attribute_label'] : $attribute_option['attribute_name']) . '">';
+                        . '<optgroup label="' . h(pg_product_attribute_title($attribute_option['attribute_label'], $attribute_option['attribute_name'])) . '">';
                     $attribute_id = $attribute_option['product_attribute_id'];
                 }
 

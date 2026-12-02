@@ -2635,10 +2635,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             foreach ($_af_rows as $_ar) {
                 $_af_id = (int)$_ar['attr_id'];
                 if (!isset($available_attrs[$_af_id])) {
-                    // Prefer label (human-readable) over name (programmatic slug).
-                    $_af_lbl = (isset($_ar['attr_label']) && (string)$_ar['attr_label'] !== '')
-                                ? (string)$_ar['attr_label']
-                                : (string)$_ar['attr_name'];
+                    $_af_lbl = pg_product_attribute_title(isset($_ar['attr_label']) ? $_ar['attr_label'] : '', $_ar['attr_name']);
                     $available_attrs[$_af_id] = array('attr_label' => $_af_lbl, 'options' => array());
                 }
                 $available_attrs[$_af_id]['options'][] = array(
@@ -6050,9 +6047,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 if ($_aid > 0 && $_oid > 0) {
                     $vproducts[$_pid]['attrs'][$_aid] = $_oid;
                     if (!isset($vattrs[$_aid])) {
-                        $_albl = (isset($_vr['attr_label']) && (string)$_vr['attr_label'] !== '')
-                                    ? (string)$_vr['attr_label']
-                                    : (string)$_vr['attr_name'];
+                        $_albl = pg_product_attribute_title(isset($_vr['attr_label']) ? $_vr['attr_label'] : '', $_vr['attr_name']);
                         $vattrs[$_aid] = array('label' => $_albl, 'options' => array());
                     }
                     if (!isset($vattrs[$_aid]['options'][$_oid])) {

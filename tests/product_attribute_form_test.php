@@ -155,3 +155,25 @@ function test_product_attribute_form_long_label()
 	pg_assert_same('', pg_product_attribute_form_long_label(array()), 'no options, nothing too long');
 	pg_assert_same('abcd', pg_product_attribute_form_long_label(array(array('label' => 'abc'), array('label' => 'abcd')), 3), 'the limit can be given');
 }
+
+function test_product_attribute_form_help_lines()
+{
+	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+	$builder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$start = strpos($builder, 'function pg_pb_render_attribute_modal(');
+	$dialog = substr($builder, $start, strpos($builder, "\n}", $start) - $start);
+
+	foreach (array('the form' => $form, 'the dialog' => $dialog) as $where => $source) {
+		$name = strpos($source, "lang('Shown in the panel only.')");
+		$label = strpos($source, "lang('Shown to the customer on the product page. Left empty, the name is shown.')");
+		$options = strpos($source, "lang('Turn on \\'No Thanks\\' Option for the choice that means none of the others, such as \"No gift wrap\". The shop offers it when a product of the group has no option of this attribute.')");
+
+		pg_assert_true($name !== false, $where . ' says what Name is for');
+		pg_assert_true($label !== false && $label > $name, $where . ' says what Label is for, under Name');
+		pg_assert_true($options !== false && $options > $label, $where . ' says what the No Thanks option means, under the options');
+		pg_assert_same(3, substr_count($source, 'class="form-text"'), $where . ' draws the three lines as field help');
+	}
+
+	pg_assert_contains("placeholder=\"' + h(label['Option']) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'), 'the form\'s option box reads Option');
+	pg_assert_contains("placeholder=\"' + esc(label('Option')) + '\"", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js'), 'the dialog\'s option box reads Option');
+}
