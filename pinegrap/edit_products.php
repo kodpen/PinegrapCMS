@@ -615,6 +615,10 @@ if (!$_POST) {
                     if ($assigned > 0) {
                         log_activity(lang(array('string' => '{var:1} barcode(s) assigned.', 'vars' => array($assigned))), $_SESSION['sessionusername']);
                         $liveform->add_notice(lang(array('string' => '{var:1} barcode(s) assigned.', 'vars' => array($assigned))));
+                    } elseif ($product_ids) {
+                        // Each product already had one (it keeps it): the
+                        // list does not come back without a word.
+                        $liveform->add_error(lang('No barcode was assigned: a product that already has a barcode keeps it.'));
                     }
                 }
                 break;

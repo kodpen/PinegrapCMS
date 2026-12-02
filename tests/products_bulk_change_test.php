@@ -85,3 +85,14 @@ function test_products_mass_change_skips_binned_and_refused()
 	pg_assert_contains('$number_of_price_changed_products > 0', $screen, 'price changed only when one moved');
 	pg_assert_same(false, strpos($screen, "if (\$edit_change_price_method != '') {\n                            pg_price_history_queue("), 'no history queued for a refused price');
 }
+
+// Assign Barcodes in Modify Selected says so when no product got one (each
+// already had a barcode); before, the list came back with no word.
+function test_products_mass_assign_barcodes_says_when_none_was_assigned()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_products.php');
+	$case = substr($screen, (int) strpos($screen, "case 'assign_barcodes':"), 4000);
+
+	pg_assert_contains("lang('No barcode was assigned: a product that already has a barcode keeps it.')", $case, 'the message');
+	pg_assert_contains('} elseif ($product_ids) {', $case, 'when nothing was assigned');
+}
