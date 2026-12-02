@@ -1077,6 +1077,10 @@ function api_design_proposal_fail($check, $field) {
 			api_fail(422, 'design_keep_inside', $message, $field);
 			break;
 
+		case 'design_text_not_found':
+			api_fail(422, 'design_text_not_found', $message, $field);
+			break;
+
 		case 'design_op_invalid':
 			api_fail(422, 'design_op_invalid', $message, $field);
 			break;
@@ -1096,7 +1100,7 @@ function api_design_proposal_fail($check, $field) {
 // validation_failed for any other.
 function api_design_proposal_code($code) {
 
-	return in_array($code, array('design_node_unknown', 'design_keep_inside', 'design_op_invalid', 'design_page_invalid'), true) ? $code : 'validation_failed';
+	return in_array($code, array('design_node_unknown', 'design_keep_inside', 'design_text_not_found', 'design_op_invalid', 'design_page_invalid'), true) ? $code : 'validation_failed';
 
 }
 

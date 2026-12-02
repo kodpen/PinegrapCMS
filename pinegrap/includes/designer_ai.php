@@ -2216,7 +2216,7 @@ function pg_design_ai_css_set($tree, $css)
  */
 function pg_design_ai_op_names()
 {
-    return array('update', 'set_props', 'replace', 'insert', 'remove', 'move', 'page', 'css');
+    return array('update', 'set_props', 'replace', 'replace_text', 'insert', 'remove', 'move', 'page', 'css');
 }
 
 /**
@@ -2495,7 +2495,7 @@ function pg_design_ai_op_fields($op)
         $op[$key] = implode(' ', $words);
     }
 
-    foreach (array('op', 'node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'html', 'css', 'name') as $key) {
+    foreach (array('op', 'node', 'parent', 'before', 'after', 'index', 'text', 'classes', 'add_classes', 'remove_classes', 'style', 'html', 'css', 'name', 'find', 'replace', 'match_case', 'whole_word') as $key) {
         if (isset($op[$key]) && !is_scalar($op[$key])) {
             return array('op' => $op, 'error' => $key . ': a string, not a list or an object.');
         }
@@ -2553,6 +2553,9 @@ function _pg_dai_op($tree, $op)
     }
 
     switch ($name) {
+        case 'replace_text':
+            return _pg_dai_replace_text($tree, $index, $op);
+
         case 'css':
             $clean = pg_design_ai_clean_css(isset($op['css']) ? (string) $op['css'] : '');
 
@@ -2893,6 +2896,349 @@ function pg_design_ai_ops_in($ops)
     }
 
     return array_values($ops);
+}
+
+/**
+ * The operation replace_text: words found and replaced in the texts of the
+ * page, or of one element and what it holds, read as the Find and Replace
+ * screens read a tree (pg_tr_node_fields()): only words a visitor reads,
+ * never a class, an id, an address, a bound text or the inside of a
+ * <pg-keep> part. In an element's markup only the words between tags are
+ * read, entities decoded, and the replacement goes in encoded.
+ *
+ * @param array $tree
+ * @param array $index pg_design_ai_index()
+ * @param array $op    find, replace, node, match_case (default true), whole_word
+ * @return array ok, error, code, tree, line, dropped
+ */
+function _pg_dai_replace_text($tree, $index, $op)
+{
+    $fail = function ($error, $code = 'design_op_invalid') {
+        return array('ok' => false, 'error' => $error, 'code' => $code, 'tree' => null, 'line' => '', 'dropped' => array());
+    };
+
+    $find = isset($op['find']) ? (string) $op['find'] : '';
+    $replace = isset($op['replace']) ? (string) $op['replace'] : '';
+
+    if ($find === '') {
+        return $fail('find: the words to find.');
+    }
+
+    if (!array_key_exists('replace', $op)) {
+        return $fail('replace: the words that take their place ("" removes them).');
+    }
+
+    if (!mb_check_encoding($find, 'UTF-8') || !mb_check_encoding($replace, 'UTF-8')) {
+        return $fail('find, replace: text in UTF-8.');
+    }
+
+    if ((mb_strlen($find) > 1000) || (mb_strlen($replace) > 1000)) {
+        return $fail('find, replace: at most 1000 characters each.');
+    }
+
+    $match_case = !isset($op['match_case']) || pg_design_ai_flag($op['match_case']);
+    $whole_word = isset($op['whole_word']) && pg_design_ai_flag($op['whole_word']);
+
+    if ($match_case && ($find === $replace)) {
+        return $fail('replace: the same as find; nothing would change.');
+    }
+
+    $id = isset($op['node']) ? trim((string) $op['node']) : '';
+    $path = array();
+
+    if ($id !== '') {
+        if (!isset($index[$id])) {
+            return $fail('node: no node ' . $id . ' on the page.', 'design_node_unknown');
+        }
+
+        $path = $index[$id];
+
+        // The element itself or one around it may be a kept part.
+        foreach (array_merge(array(null), array_keys($path)) as $depth) {
+            $node = _pg_dai_at($tree, ($depth === null) ? array() : array_slice($path, 0, $depth + 1));
+
+            if (pg_design_ai_island_kind($node) !== '') {
+                return $fail('node: ' . $id . ' is inside a part the page runs (' . pg_design_ai_island_label($node) . '); its words are not written here.', 'design_keep_inside');
+            }
+        }
+    }
+
+    $pattern = pg_design_ai_find_pattern($find, $match_case, $whole_word);
+
+    if (@preg_match($pattern, '') === false) {
+        return $fail('find: these words cannot be searched.');
+    }
+
+    $changes = array();
+    $total = 0;
+    $slot = &_pg_dai_at($tree, $path);
+    _pg_dai_replace_text_walk($slot, $pattern, $replace, $changes, $total);
+    unset($slot);
+
+    if ($total === 0) {
+        return $fail('find: "' . pg_design_ai_cut($find) . '" is not in the words of ' . (($id !== '') ? $id . ' and what it holds' : 'the page') . ' (classes, addresses, bound words and <pg-keep> parts are not searched).', 'design_text_not_found');
+    }
+
+    $shown = array();
+
+    foreach (array_slice($changes, 0, 10) as $change) {
+        $shown[] = $change['id'] . (($change['field'] !== 'text') ? ' ' . $change['field'] : '') . ': "' . pg_design_ai_cut($change['before']) . '" -> "' . pg_design_ai_cut($change['after']) . '"';
+    }
+
+    if (count($changes) > 10) {
+        $shown[] = 'and ' . (count($changes) - 10) . ' more';
+    }
+
+    $line = 'replace_text: ' . $total . ' ' . (($total === 1) ? 'match' : 'matches') . ' in ' . count($changes) . ' ' . ((count($changes) === 1) ? 'text' : 'texts') . '; ' . implode('; ', $shown);
+
+    return array('ok' => true, 'error' => '', 'code' => '', 'tree' => $tree, 'line' => $line, 'dropped' => array());
+}
+
+/**
+ * replace_text through one node and what it holds; a <pg-keep> part is left
+ * whole, its inside included.
+ *
+ * @param array  $node
+ * @param string $pattern
+ * @param string $replace
+ * @param array  $changes id, field, before, after of each text changed
+ * @param int    $total   matches replaced
+ */
+function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$total)
+{
+    if (!is_array($node) || (pg_design_ai_island_kind($node) !== '')) {
+        return;
+    }
+
+    if (!empty($node['props']) && is_array($node['props']) && isset($node['type'])) {
+        if (!function_exists('pg_tr_node_fields')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
+        }
+
+        foreach (pg_tr_node_fields((string) $node['type'], $node['props']) as $spec) {
+            // A condition's compared value is wiring, not words.
+            if (strpos($spec[0], '_cond:') === 0) {
+                continue;
+            }
+
+            $value = pg_tr_field_get($node['props'], $spec[0]);
+
+            if ($value === '') {
+                continue;
+            }
+
+            $markup = ($spec[1] === 'inline');
+            $count = 0;
+            $new = $markup ? pg_design_ai_replace_in_markup($value, $pattern, $replace, $count) : pg_design_ai_replace_in_words($value, $pattern, $replace, false, $count);
+
+            if (($count > 0) && ($new !== $value)) {
+                pg_tr_field_set($node['props'], $spec[0], $new);
+                $total += $count;
+                $changes[] = array(
+                    'id'     => isset($node['_id']) ? (string) $node['_id'] : '',
+                    'field'  => $spec[0],
+                    'before' => $markup ? pg_design_ai_markup_words($value) : $value,
+                    'after'  => $markup ? pg_design_ai_markup_words($new) : $new,
+                );
+            }
+        }
+    }
+
+    if (!empty($node['children']) && is_array($node['children'])) {
+        foreach (array_keys($node['children']) as $key) {
+            _pg_dai_replace_text_walk($node['children'][$key], $pattern, $replace, $changes, $total);
+        }
+    }
+}
+
+/**
+ * The PCRE pattern replace_text searches with: the words as written, any
+ * letter case when match_case is off (Turkish i, I, İ, ı alike, as the Find
+ * and Replace screen reads them), and with whole_word no letter, digit or _
+ * on either side. A typed space also finds a no-break space. No regular
+ * expression: every character is literal.
+ *
+ * @param string $find
+ * @param bool   $match_case
+ * @param bool   $whole_word
+ * @return string
+ */
+function pg_design_ai_find_pattern($find, $match_case, $whole_word)
+{
+    if ($match_case) {
+        $body = preg_quote((string) $find, '/');
+        $flags = 'u';
+    } else {
+        // pg_search_ci_pattern() answers /body/iu.
+        $ci = pg_search_ci_pattern($find);
+        $body = substr($ci, 1, strrpos($ci, '/') - 1);
+        $flags = 'iu';
+    }
+
+    $body = str_replace(' ', '[ \x{00A0}]', $body);
+
+    if ($whole_word) {
+        $body = '(?<![\p{L}\p{N}_])(?:' . $body . ')(?![\p{L}\p{N}_])';
+    }
+
+    return '/' . $body . '/' . $flags;
+}
+
+/**
+ * Replaces in the words of an element's markup: between tags only, never in
+ * a tag, an attribute, a comment or a <script> / <style> block, so a match
+ * never crosses a tag.
+ *
+ * @param string $html
+ * @param string $pattern pg_design_ai_find_pattern()
+ * @param string $replace written as is, encoded for markup
+ * @param int    $count   set to the number of replacements
+ * @return string
+ */
+function pg_design_ai_replace_in_markup($html, $pattern, $replace, &$count = 0)
+{
+    $count = 0;
+    $parts = preg_split('~(<script\b.*?</script\s*>|<style\b.*?</style\s*>|<!--.*?-->|<[^>]*>)~is', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    if (!is_array($parts)) {
+        return (string) $html;
+    }
+
+    foreach ($parts as $i => $part) {
+        if (($i % 2 === 1) || ($part === '')) {
+            continue;
+        }
+
+        $n = 0;
+        $parts[$i] = pg_design_ai_replace_in_words($part, $pattern, $replace, true, $n);
+        $count += $n;
+    }
+
+    return implode('', $parts);
+}
+
+/**
+ * Replaces in one run of words. In markup ($encoded) an entity is read as
+ * the letter it stands for ("&" finds "&amp;"), a match never starts or
+ * ends inside one, only the matched letters change and the replacement goes
+ * in encoded (< as &lt;, a no-break space as &nbsp;). Outside markup the
+ * text is read and written as it is.
+ *
+ * @param string $text
+ * @param string $pattern
+ * @param string $replace
+ * @param bool   $encoded
+ * @param int    $count set to the number of replacements
+ * @return string the text unchanged when nothing matched or it is not valid UTF-8
+ */
+function pg_design_ai_replace_in_words($text, $pattern, $replace, $encoded, &$count = 0)
+{
+    $count = 0;
+    $text = (string) $text;
+
+    if (!$encoded) {
+        $new = @preg_replace_callback($pattern, function () use ($replace) {
+            return $replace;
+        }, $text, -1, $count);
+
+        if ($new === null) {
+            $count = 0;
+            return $text;
+        }
+
+        return $new;
+    }
+
+    if (!preg_match_all('/&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);|./isu', $text, $units)) {
+        return $text;
+    }
+
+    $units = $units[0];
+    $decoded = '';
+    $at = array();
+
+    foreach ($units as $u => $unit) {
+        $at[strlen($decoded)] = $u;
+        $decoded .= (strlen($unit) > 1 && $unit[0] === '&') ? html_entity_decode($unit, ENT_QUOTES | ENT_HTML5, 'UTF-8') : $unit;
+    }
+
+    $at[strlen($decoded)] = count($units);
+
+    if (!@preg_match_all($pattern, $decoded, $found, PREG_OFFSET_CAPTURE)) {
+        return $text;
+    }
+
+    $into = str_replace("\u{00A0}", '&nbsp;', htmlspecialchars($replace, ENT_NOQUOTES, 'UTF-8'));
+    $starts = array();
+
+    foreach ($found[0] as $match) {
+        $from = $match[1];
+        $to = $from + strlen($match[0]);
+
+        if (($match[0] === '') || !isset($at[$from]) || !isset($at[$to])) {
+            continue;
+        }
+
+        $starts[$at[$from]] = $at[$to];
+    }
+
+    $out = '';
+
+    for ($u = 0, $n = count($units); $u < $n;) {
+        if (isset($starts[$u])) {
+            $out .= $into;
+            $count++;
+            $u = $starts[$u];
+            continue;
+        }
+
+        $out .= $units[$u];
+        $u++;
+    }
+
+    return $out;
+}
+
+/**
+ * The words of an element's markup as a visitor reads them: tags removed,
+ * entities decoded, spaces folded.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_design_ai_markup_words($html)
+{
+    $html = preg_replace('~<script\b.*?</script\s*>|<style\b.*?</style\s*>|<!--.*?-->~is', '', (string) $html);
+
+    return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+}
+
+/**
+ * A text cut to 200 characters for a step line.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_design_ai_cut($text)
+{
+    $text = (string) $text;
+
+    return (mb_strlen($text) > 200) ? mb_substr($text, 0, 199) . '…' : $text;
+}
+
+/**
+ * An operation's yes-or-no field: true, 1, "1", "true", "yes", "on".
+ *
+ * @param mixed $value
+ * @return bool
+ */
+function pg_design_ai_flag($value)
+{
+    if (is_bool($value)) {
+        return $value;
+    }
+
+    return in_array(strtolower(trim((string) $value)), array('1', 'true', 'yes', 'on'), true);
 }
 
 /* ---------------------------------------------------------------------------
@@ -4102,14 +4448,15 @@ function pg_design_ai_tools_guide()
 function pg_design_ai_ops_guide()
 {
     return array(
-        'update'    => '{"op":"update","node":"ID","text":"…","classes":"…","add_classes":"…","remove_classes":"…","style":"…","attrs":{"href":"…"},"name":"…"}: a small change of one element. Give only what changes. "classes" replaces all its classes; add_classes / remove_classes change some; name is its editor name.',
-        'set_props' => '{"op":"set_props","node":"ID","props":{…}}: the settings of a <pg-keep> part, from its data-pg-props.',
+        'update'    => '{"op":"update","node":"ID","text":"…","classes":"…","add_classes":"…","remove_classes":"…","style":"…","attrs":{"href":"…"},"name":"…"}: one element; give only what changes. classes replaces them all, add_classes / remove_classes change some; name: its editor name.',
+        'set_props' => '{"op":"set_props","node":"ID","props":{…}}: a <pg-keep> part\'s settings (its data-pg-props).',
         'replace'   => '{"op":"replace","node":"ID","html":"…"}: the element and everything inside it, rewritten.',
+        'replace_text' => '{"op":"replace_text","find":"…","replace":"…"}: words wherever shown; + "node":"ID", "match_case":false, "whole_word":true.',
         'insert'    => '{"op":"insert","parent":"ID","index":0,"html":"…"}, or "before":"ID" / "after":"ID" instead of parent: new elements.',
         'remove'    => '{"op":"remove","node":"ID"}.',
         'move'      => '{"op":"move","node":"ID","before":"ID"} (or "after", or "parent" with "index").',
-        'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: the whole page, only when the request asks to redo the page.',
-        'css'       => '{"op":"css","css":"…"}: the page\'s own CSS, replacing what it had; "" removes it. It applies to this page only.',
+        'page'      => '{"op":"page","html":"<body class=\\"…\\">…</body>"}: the whole page, only to redo the page.',
+        'css'       => '{"op":"css","css":"…"}: this page\'s own CSS, replacing what it had; "" removes it.',
         'html'      => 'In html: keep data-pg="ID" on each element you keep (it stays that element, with its settings), none on new ones, and each <pg-keep data-pg="ID"></pg-keep> where it belongs; one left out is removed. <script>, event handlers, <iframe>, <form> and <style> are removed (use css).',
     );
 }
