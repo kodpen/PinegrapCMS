@@ -1042,7 +1042,8 @@ function pg_tr_render_finalize($content)
  * <language>, unless it already does, and given a rewrite the addresses of
  * the channel and of its items - <link> and a permalink <guid> - are passed
  * through it. An enclosure is a file and keeps its address. Content that is
- * not an RSS document comes back unchanged.
+ * not an RSS document comes back unchanged. The self link
+ * (atom:link href) is rewritten like the channel's link.
  *
  * @param string        $content
  * @param string        $language language code
@@ -1059,6 +1060,11 @@ function pg_tr_rss_localize($content, $language, $rewrite = null)
 
     if ($rewrite !== null) {
         $content = preg_replace_callback('~(<link>)([^<]*)(</link>)~i', function ($m) use ($rewrite) {
+            return $m[1] . call_user_func($rewrite, $m[2]) . $m[3];
+        }, $content);
+
+        // The feed's own address (atom:link rel="self").
+        $content = preg_replace_callback('~(<atom:link\b[^>]*\bhref=")([^"]*)(")~i', function ($m) use ($rewrite) {
             return $m[1] . call_user_func($rewrite, $m[2]) . $m[3];
         }, $content);
 

@@ -640,6 +640,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 	$output_channel_link = '';
 	$output_channel_description = '';
 	$output_rss_items = '';
+	// The feed's own address when its channel link is another page's.
+	$output_channel_self = '';
 	// if this page is a catalog or catalog detail page,
 	// and there is an address name in the path,
 	// then prepare the channel link with the page name and address name
@@ -1287,6 +1289,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
                                 " . $sql_select_title . "
                                 " . $sql_select_media . "
                                 " . $sql_select_description . "
+                                forms.id,
                                 forms.reference_code,
                                 forms.address_name,
                                 forms.submitted_timestamp
@@ -1408,7 +1411,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
             ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . $output_rss_guid . '
-            ' . $output_rss_media . '
+            ' . $output_rss_media . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . '
             <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
         </item>';
 					}
@@ -1649,6 +1652,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
             <title>' . $output_rss_title . '</title>
             ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
+            ' . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . '
             <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
         </item>';
 					}
@@ -2551,6 +2555,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 	elseif ($access_control_type == 'public' && function_exists('pg_sw_page_form_feed_widget') && ($_pg_rss_form_feed = pg_sw_page_form_feed_widget($page_id)))
 	{
 		$_pg_rss_parts = pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_description, $_pg_rss_form_feed);
+		$output_channel_self = $_pg_rss_parts['self'];
 		$output_channel_title = $_pg_rss_parts['title'];
 		$output_channel_link = $_pg_rss_parts['link'];
 		$output_channel_description = $_pg_rss_parts['description'];
@@ -2582,13 +2587,24 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 	}
 	// set content type header for XML
 	header('Content-type: application/rss+xml; charset=UTF-8');
+	// Under the Structured data switch every feed names its own address
+	// (atom:link rel="self") and the date of its newest item
+	// (lastBuildDate), which is also its Last-Modified below.
+	$output_channel_extra = '';
+	if (pg_feed_structured_data_on())
+	{
+		$pg_feed_newest = pg_feed_newest_date($output_rss_items, time());
+		$output_google_declaration = pg_feed_namespaces_xml($output_google_declaration, $output_rss_items);
+		$output_channel_extra = '
+        ' . pg_feed_channel_extra_xml(($output_channel_self !== '') ? $output_channel_self : pg_feed_self_url($output_channel_link), $pg_feed_newest);
+	}
 	// output RSS XML
 	$content = '<?xml version="1.0" encoding="utf-8" ?>
 <rss version="2.0"' . $output_google_declaration . '>
     <channel>
         <title>' . $output_channel_title . '</title>
         <link>' . $output_channel_link . '</link>
-        <description>' . $output_channel_description . '</description>
+        <description>' . $output_channel_description . '</description>' . $output_channel_extra . '
         ' . $output_rss_items . '
     </channel>
 </rss>';
@@ -3406,6 +3422,12 @@ if (function_exists('pg_page_cache_apply')) {
 // own address (includes/fn/page_cache.php).
 if (function_exists('pg_page_cache_store_page')) {
 	pg_page_cache_store_page($content, $page_id, $page_name);
+}
+
+// A feed answered to a reader who is not signed in carries its validators,
+// and a reader that sends them back unchanged gets 304 with no body.
+if (isset($pg_feed_newest)) {
+	$content = pg_feed_conditional_answer($content, $pg_feed_newest);
 }
 
 echo $content;
