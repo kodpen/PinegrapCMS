@@ -1120,27 +1120,19 @@
      and the groove; the squares, their twinkle and the colours of the score
      are the same in all four.
 
-     Flat    a plain card, so the bar is drawn, not lit: no bloom, no glow,
-             only the squares and the faint halo that joins them.
+     Flat    the layers as widget 2 draws them. It is the style a dashboard
+     Aurora  opens in, and the bar without its light is not the same gauge:
+             the squares stand sharp on the card instead of glowing out of
+             it, and the groove shows through them where the bar ends.
      Neon    the card glows at its edge, and so does the bar: both layers
              stronger than widget 2 draws them.
      Glass   light through frosted glass: both layers softer, and the groove
              a pale band instead of a channel cut into the card.
-     Aurora  the layers as widget 2 draws them.
 
      Each strength is the rest value a reduced-motion visitor sees; the
      breath is literal keyframes either side of it, as in backend.src.css.
      Light theme: backend.src.css already drops the bloom there and keeps a
-     trace of glow; Flat drops that trace too and Neon doubles it. */
-
-  .pg-dash[data-widget-theme="flat"] .pg-health-layer-bloom,
-  .pg-dash[data-widget-theme="flat"] .pg-health-layer-glow {
-    display: none;
-  }
-
-  html[data-bs-theme="dark"] .pg-dash[data-widget-theme="flat"] .pg-health-cell-glow {
-    opacity: .34;
-  }
+     trace of glow; Neon doubles it. */
 
   html[data-bs-theme="dark"] .pg-dash[data-widget-theme="neon"] .pg-health-layer-glow {
     opacity: .68;

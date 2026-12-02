@@ -13,10 +13,9 @@ description: New dashboard System Status card's look (2026-11-10): dash palette,
 
 ## How does the gauge follow the card style?
 - Rules under "Look: the gauge by card style" in `pg_dash.src.css`, on `.pg-dash[data-widget-theme]`. Only the light around the bar and the groove change; the squares, their twinkle and the colours are the same in all four.
-  - Flat: no bloom and no glow layer; the halo at .34 on a dark card.
+  - Flat and Aurora: no rule, the layers as widget 2 draws them. Until #12982 Flat hid the bloom and glow layers and held the halo at .34 on a dark card, so the style a dashboard opens in showed a hard, unlit bar where widget 2 shows a soft, lit one. Owner (2026-12-02): the gauge differing in blur and sharpness between the old and the new dashboard is a fault.
   - Neon: glow .68 and bloom .62 on a dark card, glow .32 on a light one. The bloom is raised more than the glow: the glow sits under the squares, and a strong one washes their twinkle out.
   - Glass: glow .44, bloom .26 and a pale groove (white at .1; on a light card slate at .1).
-  - Aurora: the layers as widget 2 draws them.
 - Each strength is the rest value; its breath is literal keyframes `pg-dash-gauge-<layer>-<style>` inside `prefers-reduced-motion: no-preference` (`system-status-gauge-layers.md`).
 
 ## What does "Lights and shadows: Off" do to the gauge?
@@ -29,5 +28,5 @@ description: New dashboard System Status card's look (2026-11-10): dash palette,
 - The header button reads "Changes" and opens the Release Notes dialog.
 
 ## How is it checked?
-- `tests/dashboard_v2_status_test.php` pins the rules and the chips. No unit test sees the look: it was compared in a browser in the four styles, light and dark, lights on and off.
+- `tests/dashboard_v2_status_test.php` pins the rules (none for Flat and Aurora) and the chips. No unit test sees the look: it was compared in a browser in the four styles, light and dark, lights on and off.
 - Decisions: `workflow/decisions-made-product-41.md`.

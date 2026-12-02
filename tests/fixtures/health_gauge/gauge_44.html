@@ -103,9 +103,9 @@
                                 -->
                                 <filter id="pg_health_cell_glow" x="-40%" y="-40%" width="180%" height="180%">
                                     <feGaussianBlur stdDeviation="2.1"/>
-                                </filter>
+                                </filter><clipPath id="pg_health_track_clip" clipPathUnits="userSpaceOnUse"><path clip-rule="evenodd" d="M0 0H140V90H0ZM65.256 18.921a5 5 0 1 0 -10 0a5 5 0 1 0 10 0Z"/></clipPath>
                             </defs>
-                            <circle class="pg-health-track" cx="70" cy="70" r="52" stroke-width="10" stroke-dasharray="91.48 326.73" stroke-dashoffset="-71.88"></circle>
+                            <g clip-path="url(#pg_health_track_clip)"><circle class="pg-health-track" cx="70" cy="70" r="52" stroke-width="10" stroke-dasharray="91.48 326.73" stroke-dashoffset="-71.88"></circle></g>
                         </svg>
                         <svg class="pg-health-layer pg-health-layer-bloom" viewBox="8 8 124 72" aria-hidden="true" focusable="false">
                             <circle class="pg-health-bloom" cx="70" cy="70" r="52" stroke-width="10" stroke="url(#pg_health_gradient)"

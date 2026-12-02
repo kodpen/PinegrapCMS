@@ -413,19 +413,48 @@ function pg_health_gauge($health_score, $palette = 'classic')
     // quieter half of the animation with it.
     //
     // A negative dash offset walks the pattern along the path, so
-    // the groove starts where the fill stops. The round cap it
-    // starts with reaches back under the fill's own cap, which
-    // covers it.
+    // the groove starts where the fill stops.
+    //
+    // Where the two meet, both are round: the groove's cap
+    // reaches five units back under the fill, and the fill's own
+    // cap reaches five units forward over the groove. Together
+    // that is a whole disc about the fill's end point with the
+    // groove under the squares, and the squares have gaps -- so
+    // wherever nothing is lit over it (a card style without the
+    // two arc glows, the light theme's pale groove) the disc is
+    // seen through them as a circle at the end of the bar. The
+    // disc is therefore cut out of the groove, which then starts
+    // on the hollow edge the fill's round end fits into and lies
+    // under no square at all.
+    //
+    // The cut is a clip on a group around the circle, not on the
+    // circle: the stylesheet turns every circle of the dial half
+    // a turn, and a clip on a turned element is resolved in the
+    // space it was written in. The group is not turned, so its
+    // clip is in the final coordinates the squares are written
+    // in.
     //
     // At a hundred there is nothing to groove, and a zero-length
     // dash with a round cap paints a dot -- so nothing is drawn.
     $health_dash   = round($health_arc * $health_score / 100, 2);
     $health_empty  = round($health_arc - $health_dash, 2);
-    $health_groove = ($health_empty > 0.5)
-        ? '<circle class="pg-health-track" cx="70" cy="70" r="52" stroke-width="10"'
+    $health_groove = '';
+    $health_groove_clip = '';
+
+    if ($health_empty > 0.5) {
+
+        $health_groove_clip = '<clipPath id="pg_health_track_clip" clipPathUnits="userSpaceOnUse">'
+            . '<path clip-rule="evenodd" d="M0 0H140V90H0Z'
+            . 'M' . round($health_p1x + 5, 3) . ' ' . round($health_p1y, 3)
+            . 'a5 5 0 1 0 -10 0a5 5 0 1 0 10 0Z"/>'
+            . '</clipPath>';
+
+        $health_groove = '<g clip-path="url(#pg_health_track_clip)">'
+            . '<circle class="pg-health-track" cx="70" cy="70" r="52" stroke-width="10"'
             . ' stroke-dasharray="' . $health_empty . ' 326.73"'
             . ' stroke-dashoffset="-' . $health_dash . '"></circle>'
-        : '';
+            . '</g>';
+    }
 
     // The big score keeps its small % sign, on the side the
     // language's '{var:1}%' wording puts it (Turkish: %87).
@@ -538,7 +567,7 @@ function pg_health_gauge($health_score, $palette = 'classic')
                                 -->
                                 <filter id="pg_health_cell_glow" x="-40%" y="-40%" width="180%" height="180%">
                                     <feGaussianBlur stdDeviation="2.1"/>
-                                </filter>
+                                </filter>' . $health_groove_clip . '
                             </defs>
                             ' . $health_groove . '
                         </svg>

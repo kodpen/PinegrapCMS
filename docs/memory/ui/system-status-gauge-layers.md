@@ -13,6 +13,10 @@ description: System Status gauge (widget 2) as five stacked SVGs: paint order, w
 - Layers 1-4 carry `pg-health-layer`, `aria-hidden="true"`, `focusable="false"` and sit `position:absolute; inset:0` with `overflow:visible`. The top SVG stays in the flow (it gives the dial its height; the readout keeps `top:80%`) and is `position:relative` so it paints over them.
 - Ids are unchanged: `url(#id)` resolves across inline SVGs of one document.
 
+## Why is the groove cut where the bar ends?
+- The groove's round start reached five units back under the bar and the bar's round end five forward over the groove: a disc of groove lay under the last squares and showed through their gaps as a dark circle, plainest where no glow covers it.
+- `#pg_health_track_clip` (base layer's defs) cuts the disc out, on a `<g>` round the groove circle: the stylesheet turns circles, not groups. A full bar has no groove and no clip. #12982; pinned in `tests/dashboard_v2_status_test.php`.
+
 ## Why five SVGs instead of one?
 - A filter in the same SVG as animating content is redrawn with it every frame. With the three blurs and 235 twinkling rects in one SVG the dashboard kept the main thread busy about 207 ms per second (#3592). Now only the top SVG, which holds no filter, repaints as the cells twinkle; it has `will-change: transform`, so its repaint never invalidates the layers under it.
 
