@@ -221,3 +221,24 @@ function test_shipment_label_pickup_rows_skip_cancelled_orders()
 	pg_assert_contains('JOIN orders AS o ON o.id = sl.order_id', $body);
 	pg_assert_contains("o.status NOT IN ('incomplete', 'cancelled')", $body);
 }
+
+// A refused request names the service and says the driver's reason once:
+// the drivers' reasons are whole sentences ("The carrier refused the pickup
+// request. (...)", "could not be reached"), which the panel wrapped in "The
+// service refused the pickup request: ..." again.
+function test_shipment_label_pickup_failure_text()
+{
+	$name = pg_shipment_label_driver_name('shippo');
+	$refused = pg_shipment_label_pickup_failure('shippo', array('success' => false, 'unclear' => false, 'error' => 'The carrier refused the pickup request. (No pickup on Sunday)', 'reference' => ''));
+
+	pg_assert_same($name . ': The carrier refused the pickup request. (No pickup on Sunday)', $refused);
+	pg_assert_same(0, substr_count($refused, 'refused the pickup request:'), 'no second refusal around the reason');
+
+	$unclear = pg_shipment_label_pickup_failure('shippo', array('success' => false, 'unclear' => true, 'error' => 'The carrier label service could not be reached.', 'reference' => ''));
+	pg_assert_contains('did not say whether the pickup was booked', $unclear);
+	pg_assert_contains($name . ': ', $unclear);
+
+	pg_assert_contains('did not say whether the pickup was booked', pg_shipment_label_pickup_failure('shippo', array('success' => true, 'unclear' => false, 'error' => '', 'reference' => str_repeat('x', 65))), 'a confirmation too long to keep');
+	pg_assert_contains('refused the pickup request.', pg_shipment_label_pickup_failure('shippo', array('success' => false, 'unclear' => false, 'error' => '', 'reference' => '')), 'no reason given');
+	pg_assert_same('', pg_shipment_label_pickup_failure('shippo', array('success' => true, 'unclear' => false, 'error' => '', 'reference' => 'PU-1')));
+}

@@ -2380,6 +2380,34 @@ function pg_shipment_label_pickup_rows($order_ids, $ship_to_id = 0)
 }
 
 /**
+ * What a pickup answer that booked nothing says, with the service's name:
+ * the driver's own reason (a whole sentence, said once), or that the
+ * service did not say whether it booked one. Pure but for the names.
+ *
+ * @param string $driver
+ * @param array  $answer pg_label_answer() of pickup()
+ * @return string '' for a booking with a confirmation that can be kept
+ */
+function pg_shipment_label_pickup_failure($driver, $answer)
+{
+    $reference = isset($answer['reference']) ? (string) $answer['reference'] : '';
+
+    if (!empty($answer['success']) && ($reference !== '') && (strlen($reference) <= 64)) {
+        return '';
+    }
+
+    $error = isset($answer['error']) ? trim((string) $answer['error']) : '';
+
+    if (!empty($answer['success']) || !empty($answer['unclear'])) {
+        $text = lang('The service did not say whether the pickup was booked. Check it there before asking again.');
+    } else {
+        $text = ($error !== '') ? $error : lang('The carrier refused the pickup request.');
+    }
+
+    return pg_shipment_label_driver_name($driver) . ': ' . $text;
+}
+
+/**
  * Books a pickup for the labels: one request per label service and carrier
  * for the chosen date and window; each confirmation is written on every
  * label its request took. Labels with a pickup booked stop the whole
@@ -2430,10 +2458,10 @@ function pg_shipment_label_pickup_request($rows, $date, $from, $to, $again)
         $account = pg_label_account(pg_label_fields($driver), pg_label_settings($driver));
         $answer = pg_label_call($driver, 'pickup', array(array('references' => $references, 'start' => $window['start'], 'end' => $window['end']), $account));
 
-        if (!$answer['success'] || ($answer['reference'] === '') || (strlen($answer['reference']) > 64)) {
-            $out['failed'][] = (!$answer['success'] && !$answer['unclear'])
-                ? lang(array('string' => 'The service refused the pickup request: {var:1}', 'vars' => array($answer['error'])))
-                : lang('The service did not say whether the pickup was booked. Check it there before asking again.');
+        $failure = pg_shipment_label_pickup_failure($driver, $answer);
+
+        if ($failure !== '') {
+            $out['failed'][] = $failure;
             continue;
         }
 
