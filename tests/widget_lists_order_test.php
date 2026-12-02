@@ -242,3 +242,14 @@ function test_widget_lists_order_account_end_to_end()
 	$out = _widget_ord_finished($tree, 'my_account', 'account', $rows, array('account_id' => '8'));
 	pg_assert_same(array(), _widget_ord_texts($out, 'ono'));
 }
+
+// A recipient row's one-line address names the country as the order view's
+// own shipping address does (pg_geo_country_label_site()), not by its stored
+// code; __shipping_country keeps the code.
+function test_widget_lists_order_shipment_row_country_name()
+{
+	$row = pg_sw_list_order_shipment_row(array('id' => 5, 'first_name' => 'Ayşe', 'last_name' => 'Kaya', 'city' => 'Izmir',
+		'zip_code' => '35000', 'country' => 'TR', 'country_label' => 'Türkiye', 'address_1' => 'Çiçek Sk. 1'), null);
+	pg_assert_same('Ayşe Kaya, Çiçek Sk. 1, 35000 Izmir, Türkiye', $row['__shipping_full_address']);
+	pg_assert_same('TR', $row['__shipping_country']);
+}

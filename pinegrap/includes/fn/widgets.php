@@ -9032,6 +9032,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                  ORDER BY ship_tos.id ASC"
             );
             foreach ((array)$_ov_st_rows as $_ov_st) {
+                $_ov_st['country_label'] = pg_geo_country_label_site($_ov_st['country']);
                 $_ov_shipments[] = pg_sw_list_order_shipment_row($_ov_st, $fmt_gc_date);
             }
         }

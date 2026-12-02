@@ -482,7 +482,9 @@ function pg_sw_list_order_entity_tokens($entity)
 // One recipient's row from its ship_tos row (first_name, last_name,
 // company, phone_number, address_1, address_2, city, state, zip_code,
 // country, arrival_date, shipping_method: the order view's shipping
-// columns) as the order view's shipping tokens print them. $arrival
+// columns) as the order view's shipping tokens print them; 'country_label'
+// (pg_geo_country_label_site()) names the country in the one-line address,
+// as the order view's own shipping address does. $arrival
 // formats a Y-m-d arrival date, and the shipped and delivered dates of its
 // allow-listed values (pg_sw_entity_fields('ship_to')), which ride along.
 // The item count is set by pg_sw_list_order_rows().
@@ -492,7 +494,8 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     $name = implode(' ', array_filter(array(trim($g('first_name')), trim($g('last_name')))));
     $full = implode(', ', array_filter(array(
         $name, $g('company'), $g('address_1'), $g('address_2'),
-        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')), $g('country'),
+        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')),
+        isset($st['country_label']) ? (string)$st['country_label'] : $g('country'),
     )));
     $date = $g('arrival_date');
     return array(
