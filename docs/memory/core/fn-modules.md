@@ -373,7 +373,7 @@ description: Generated from the module field of the memory files: each includes/
 - `page_facts`: [[page-conditions]]
 - `page_home`: [[single-home-page]]
 - `page_list`: [[page-list-paging]]
-- `page_revisions`: [[page-history-editor-revision]]
+- `page_revisions`: [[page-history-editor-revision]], [[page-revisions-retention]]
 - `page_versions`: [[designer-new-version]], [[designer-new-version-publish]], [[designer-new-version-server]]
 - `page_vitals`: [[page-vitals-beacon]], [[page-vitals-figures]]
 - `panel_screens`: [[agent-guide-panel]]
