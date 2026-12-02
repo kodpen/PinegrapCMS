@@ -9056,7 +9056,7 @@ $(function () {
 
                 // A Fix that worked takes its line out of the Tools row (the
                 // line is drawn only while its Fix is offered): the answer
-                // goes to the dialog's notice instead.
+                // goes to the dialog's toast instead.
                 if (!fresh && (typeof tell === 'function')) {
                     tell(message);
                 }
@@ -14203,8 +14203,9 @@ var pgSettingsModal = (function () {
      * a Fix that is no longer needed. Only while nothing would be lost: with
      * an unsaved change, a request in flight or the dialog closed it reads
      * nothing and answers false. after() runs either way, once; after a read
-     * it is given tell(text), which writes a sentence into the dialog's
-     * notice, for an answer whose line the fresh pane no longer draws.
+     * it is given tell(text), which shows a sentence in the toast under the
+     * pane's head (in view at any scroll), for an answer whose line the fresh
+     * pane no longer draws.
      */
     function refresh(after) {
 
@@ -14219,7 +14220,7 @@ var pgSettingsModal = (function () {
         load(pane, spot(null), function () {
             if (typeof after === 'function') {
                 after(function (text) {
-                    notice(text, false);
+                    confirmSave([text]);
                 });
             }
         });

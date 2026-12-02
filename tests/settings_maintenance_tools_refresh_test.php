@@ -65,7 +65,7 @@ function test_settings_modal_refresh_reads_only_a_clean_open_pane()
 	pg_assert_contains('dirty', $body, 'an unsaved change is never thrown away');
 	pg_assert_contains('working()', $body, 'nor a pane on its way in');
 	pg_assert_contains('load(pane, spot(null), function', $body, 'the same pane, kept where the person is (scroll, open rows)');
-	pg_assert_contains('notice(text, false)', $body, 'an answer whose line has gone is told in the dialog\'s notice');
+	pg_assert_contains('confirmSave([text])', $body, 'an answer whose line has gone is told in the toast under the pane\'s head');
 }
 
 function test_settings_modal_load_calls_back_after_the_paint()
