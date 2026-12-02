@@ -2640,9 +2640,12 @@ function pgChatMount(options) {
     // The frame's talk: the one it was mounted for; a talk not found says
     // so in its place.
     if (frame) {
+        // The Workspace list puts the root in place once its draw ends.
         if (hasList) {
-            refreshLists();
-            startListLoop();
+            setTimeout(function () {
+                refreshLists();
+                startListLoop();
+            }, 0);
         }
 
         if (hasTalk) {
