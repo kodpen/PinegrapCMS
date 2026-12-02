@@ -84,7 +84,9 @@ function test_binned_folders_left_out_of_live_readers()
 	pg_assert_contains('pg_folder_binned($folder_id)', $page, 'page answers 410 in the bin');
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
 
-	pg_assert_same(1, substr_count($pages, 'pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)'), 'SEO summary');
+	// The SEO summary's rows are a shared read (pg_seo_pages_summary_rows()).
+	pg_assert_contains('pg_seo_pages_summary(pg_seo_pages_summary_rows())', $pages, 'SEO summary');
+	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php'), 'pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)'), 'SEO summary rows');
 	pg_assert_contains('pg_pages_bin_sql($bin, false)', $list, 'live list');
 	pg_assert_contains('pg_pages_bin_sql($bin, true)', $list, 'archive list');
 	pg_assert_contains('pg_recycle_bin_folder_ids(),', $list, 'the list reads the bin');
