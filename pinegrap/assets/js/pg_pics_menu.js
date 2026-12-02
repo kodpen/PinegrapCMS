@@ -171,7 +171,7 @@
         current = null;
 
         doc.removeEventListener('pointerdown', outside, true);
-        doc.removeEventListener('keydown', keys, true);
+        root.removeEventListener('keydown', keys, true);
         root.removeEventListener('resize', closeQuietly);
         root.removeEventListener('scroll', closeOnScroll, true);
 
@@ -242,6 +242,7 @@
 
         if (current.menu.contains(doc.activeElement) || at === -1) {
             event.preventDefault();
+            event.stopPropagation();
             if (list[to]) {
                 list[to].focus();
             }
@@ -349,7 +350,9 @@
         });
 
         doc.addEventListener('pointerdown', outside, true);
-        doc.addEventListener('keydown', keys, true);
+        // On the window's capture phase: Bootstrap binds its .menu keys on
+        // the document's, and would move the focus a second time.
+        root.addEventListener('keydown', keys, true);
         root.addEventListener('resize', closeQuietly);
         root.addEventListener('scroll', closeOnScroll, true);
 

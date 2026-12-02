@@ -41734,6 +41734,7 @@ main#content.pg-install {
 .pg-pic-marks {
   position: absolute;
   left: .5rem;
+  right: .5rem;
   bottom: .5rem;
   z-index: 2;
   display: flex;
@@ -41757,6 +41758,16 @@ main#content.pg-install {
 }
 .pg-pic-mark i {
   font-size: var(--pg-text-count);
+}
+/* A small tile (a phone's) cuts a long mark rather than letting it run
+   past its edge. */
+.pg-pic-mark {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-pic-mark i {
+  flex: none;
 }
 .pg-pic-mark-warn i {
   color: var(--pg-media-mark-warn);

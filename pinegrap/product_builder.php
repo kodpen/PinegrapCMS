@@ -3238,6 +3238,7 @@ function pg_pb_render_image_picker_assets()
             window.PinegrapProductBuilder = {
                 token: ' . str_replace('</', '<\/', encode_json($_SESSION['software']['token'])) . ',
                 uploadLimits: ' . str_replace('</', '<\/', encode_json(pg_pb_upload_limits())) . ',
+                moneySeparators: ' . str_replace('</', '<\/', encode_json(pg_number_separators())) . ',
                 labels: ' . str_replace('</', '<\/', encode_json($labels)) . '
             };
         </script>
