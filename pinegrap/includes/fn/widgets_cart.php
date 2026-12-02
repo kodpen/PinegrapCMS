@@ -3722,9 +3722,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             'has_shipping_cost'  => (bool)$needs_shipping,
             'has_gift_card'      => $gc_disc_cents > 0,
             'has_surcharge'      => $surcharge_cents > 0,
-            // The visitor reads the page in another currency than the base
-            // one the gateway charges: the "amount charged" row and its note.
-            'has_foreign_currency' => (defined('VISITOR_CURRENCY_CODE') && defined('BASE_CURRENCY_CODE') && VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE),
+            // The page's amounts are converted from the base currency the
+            // gateway charges: the "amount charged" row and its note. Never
+            // in a market cart kept in its own currency, charged as printed.
+            'has_foreign_currency' => pg_order_display_converts(),
         );
         // A classic layout's own lines: its tables, totals, payment part and
         // the billing extras the classic page offered.

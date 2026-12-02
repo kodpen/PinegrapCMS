@@ -420,11 +420,12 @@ function _eo_installment_sync_js()
         . '}';
 }
 
-// The note under the totals when the visitor reads the page in another
-// currency than the one charged; '' otherwise.
+// The note under the totals while the page's amounts are converted from the
+// base currency charged (pg_order_display_converts()); '' otherwise, and in
+// a market cart kept in its own currency, which is charged as printed.
 function _eo_currency_disclaimer()
 {
-    if (!defined('VISITOR_CURRENCY_CODE') || !defined('BASE_CURRENCY_CODE') || VISITOR_CURRENCY_CODE == BASE_CURRENCY_CODE) {
+    if (!pg_order_display_converts()) {
         return '';
     }
     $name = defined('BASE_CURRENCY_ID') ? (string)db_value("SELECT name FROM currencies WHERE id = '" . (int)BASE_CURRENCY_ID . "'") : '';
