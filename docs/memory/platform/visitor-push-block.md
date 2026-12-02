@@ -26,7 +26,7 @@ module: site_push_block
 - The order pages' button (`data-pg-push-order`) runs on this script too (`visitor-push-order.md`).
 
 ## What does the worker do?
-- `site_push_sw.php` (no session) answers `assets/js/pg_site_push_sw.js` after `self.pgSitePushWorker` (door, `TITLE`, the fixed text "Open the site to see what is new.", the site icon's `apple-touch-icon.png` when one is set), with `Service-Worker-Allowed: PATH` and `Cache-Control: private, no-cache`. It is answered while the switch is off too.
+- `site_push_sw.php` (no session) answers `assets/js/pg_site_push_sw.js` after `self.pgSitePushWorker` (door, `TITLE`, the fixed text "Open the site to see what is new.", `pg_site_icon_notification_icon()`), with `Service-Worker-Allowed: PATH` and `Cache-Control: private, no-cache`. It is answered while the switch is off too.
 - Handlers: install (skipWaiting), push, notificationclick; fetch in App mode only (`visitor-push-app-mode.md`). A push posts `message` with the secret and shows title, body and the link; with no secret or no message it shows the fixed notice named after the site (tag `pg-site-push`).
 - A click opens the link resolved on the scope (another origin or a path outside it opens the scope), in an open tab of the site, else a new window.
 

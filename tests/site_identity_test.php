@@ -17,6 +17,37 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+// The manifest carries the site's name: a renamed site is a new validator,
+// or a browser's revalidation gets 304 and keeps the old name.
+function test_site_icon_etag_follows_the_name()
+{
+	$stamp = str_repeat('ab', 20);
+	$before = pg_site_icon_etag($stamp, 0, 'browser', 'Old name');
+
+	pg_assert_true($before !== pg_site_icon_etag($stamp, 0, 'browser', 'New name'), 'a renamed site changes the manifest validator');
+	pg_assert_true($before !== pg_site_icon_etag($stamp, 0, 'standalone', 'Old name'), 'app mode changes it');
+	pg_assert_contains('-app"', pg_site_icon_etag($stamp, 0, 'standalone', 'Old name'));
+	pg_assert_same('"' . substr($stamp, 0, 16) . '-48"', pg_site_icon_etag($stamp, 48, 'browser', 'Any'), 'a picture does not carry the name');
+	pg_assert_same(pg_site_icon_etag($stamp, 192, 'browser', 'A'), pg_site_icon_etag($stamp, 192, 'browser', 'B'));
+
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_site_icon.php');
+	pg_assert_contains('pg_site_icon_etag($site_icon_stamp, $site_icon_size, $site_icon_display, $site_icon_title)', $php);
+}
+
+// An SVG site icon has no apple-touch-icon.png (get_site_icon.php answers
+// 404): the visitor notification gets no icon address then.
+function test_site_icon_notification_icon()
+{
+	pg_assert_same('/apple-touch-icon.png', pg_site_icon_notification_icon('png', '/'));
+	pg_assert_same('/site/apple-touch-icon.png', pg_site_icon_notification_icon('png', '/site/'));
+	pg_assert_same('', pg_site_icon_notification_icon('svg', '/'), 'no PNG for an SVG');
+	pg_assert_same('', pg_site_icon_notification_icon('', '/'));
+
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/site_push_sw.php');
+	pg_assert_contains('pg_site_icon_notification_icon(', $php);
+	pg_assert_false(strpos($php, "PATH . 'apple-touch-icon.png'") !== false, 'no fixed address for any kind');
+}
+
 // A picture renamed in the File Manager keeps the settings that name it.
 function test_file_rename_setting_changes()
 {

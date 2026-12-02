@@ -38,8 +38,9 @@ if ($site_push_sw_script === '') {
 }
 
 $site_push_sw_settings = pg_site_push_block_settings(PATH, SOFTWARE_DIRECTORY, '');
-$site_push_sw_icon = (function_exists('pg_site_icon_kind') && (pg_site_icon_kind(pg_site_icon_name()) !== ''))
-    ? PATH . 'apple-touch-icon.png'
+// Only a PNG site icon has the apple-touch-icon; an SVG one has no PNG size.
+$site_push_sw_icon = function_exists('pg_site_icon_notification_icon')
+    ? pg_site_icon_notification_icon(pg_site_icon_kind(pg_site_icon_name()), PATH)
     : '';
 
 header('Content-Type: application/javascript; charset=utf-8');
