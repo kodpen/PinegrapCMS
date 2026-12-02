@@ -147,7 +147,30 @@ function pg_record_revision_json($value)
 {
     $json = json_encode($value ? $value : new stdClass(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+    // A byte that is not UTF-8 (text stored before the database spoke
+    // UTF-8) makes json_encode() fail for the whole array: the bad bytes
+    // become '?' instead, so the item is never recorded as {}, which a
+    // restore would empty every field from.
+    if (!is_string($json) && $value) {
+        $json = json_encode(pg_record_revision_utf8($value), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
     return is_string($json) ? $json : '{}';
+}
+
+/**
+ * Every string of a value made valid UTF-8, an invalid byte replaced.
+ *
+ * @param mixed $value
+ * @return mixed
+ */
+function pg_record_revision_utf8($value)
+{
+    if (is_array($value)) {
+        return array_map('pg_record_revision_utf8', $value);
+    }
+
+    return (is_string($value) && !mb_check_encoding($value, 'UTF-8')) ? mb_convert_encoding($value, 'UTF-8', 'UTF-8') : $value;
 }
 
 /**

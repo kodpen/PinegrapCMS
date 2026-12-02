@@ -42,6 +42,23 @@ function test_record_revisions_values_from_rows()
 	pg_assert_same('{"3":["Çay"]}', pg_record_revision_json(array('3' => array('Çay'))), 'unicode kept as is');
 }
 
+// A value that is not valid UTF-8 (text saved before the database spoke
+// UTF-8) keeps its field and the other fields: the whole item is never
+// stored as {}, which a restore would empty every field from.
+function test_record_revisions_invalid_utf8_value()
+{
+	$values = pg_record_revision_values(array(
+		array('form_field_id' => 3, 'data' => 'Title', 'file_id' => 0),
+		array('form_field_id' => 4, 'data' => "Caf\xE9", 'file_id' => 0),
+	));
+	$json = pg_record_revision_json($values);
+
+	pg_assert_true($json !== '{}', 'the item is not stored as {}');
+	pg_assert_same(array('Title'), pg_record_revision_decode($json)['3'], 'the valid field is kept');
+	pg_assert_true(isset(pg_record_revision_decode($json)['4']), 'the field with the broken byte is kept');
+	pg_assert_true(pg_record_revision_json(pg_record_revision_record_fields(array('address_name' => "caf\xE9", 'complete' => 0))) !== '{}', 'the record columns are not stored as {}');
+}
+
 // A blank row where there was none reads as the same state.
 function test_record_revisions_blank_rows_do_not_count()
 {
