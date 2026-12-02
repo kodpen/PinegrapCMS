@@ -107,6 +107,9 @@
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
+- shop-desk-first-use-steps-2.md: Steps SM1, SZ1 and CS1 of shop-desk-first-use: the shipping method with no zone, help for the fee fields, the zone form, the product's weight points, the counter's product box
+- shop-desk-first-use-steps.md: Steps OL1 and OS1 of shop-desk-first-use: the Orders list's empty state, the order screen of a counter sale, what the cancel box says and the cancelled order's rows
+- shop-desk-first-use.md: Plan (owner 2026-12-02): what a first counter sale, its cancel and a first shipping method meet in the panel; five steps that share no file, OL1, OS1, SM1, SZ1, CS1
 - site-units-setting.md: Plan (owner 2026-12-01): a site-wide choice of units, kilograms and centimetres or pounds and inches, for the boxes that take a weight or a size; one config column; steps UN1, UN2
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
