@@ -373,6 +373,54 @@ function pg_order_stock_put_back($order_id, $source)
 }
 
 /**
+ * Whether a cancel puts the order's stock back. A caller that asked (the
+ * order screen's switch, the API's put_stock_back, a marketplace's own
+ * cancel) is followed; without a choice an order with a tracking number
+ * keeps its stock, since its goods have left. Pure.
+ *
+ * @param bool|null $asked   the caller's choice, null for none
+ * @param bool      $shipped the order has a tracking number (_order_has_shipped())
+ * @return bool
+ */
+function pg_order_cancel_puts_stock_back($asked, $shipped)
+{
+    if ($asked === null) {
+        return !$shipped;
+    }
+
+    return (bool) $asked;
+}
+
+/**
+ * The log line of a restore that took stock again: the units taken and the
+ * units the stock could not give. '' when the cancel put nothing back.
+ *
+ * @param string $order_log_number pg_order_log_number()
+ * @param int    $taken
+ * @param int    $short
+ * @return string
+ */
+function pg_order_restore_stock_line($order_log_number, $taken, $short)
+{
+    $taken = max(0, (int) $taken);
+    $short = max(0, (int) $short);
+
+    if (($taken === 0) && ($short === 0)) {
+        return '';
+    }
+
+    if ($short === 0) {
+        return pg_log_lang(array(
+            'string' => 'Order #{var:1} restored: {var:2} units taken from the stock again.',
+            'vars'   => array((string) $order_log_number, $taken)));
+    }
+
+    return pg_log_lang(array(
+        'string' => 'Order #{var:1} restored: {var:2} units taken from the stock again; {var:3} units were not in stock.',
+        'vars'   => array((string) $order_log_number, $taken, $short)));
+}
+
+/**
  * How many units a restore takes again for a row a cancel put back: the
  * smaller of what was put back and the stock now, never below 0. Pure.
  *

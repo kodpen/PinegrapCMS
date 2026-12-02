@@ -494,12 +494,11 @@ function mp_order_mark_dates($order_id, $stage) {
 // here ever took this money - the marketplace did - so asking one to give it
 // back would at best fail and at worst refund a different order.
 //
-// It also does not restock, anywhere in this software. For a sale made in the
-// shop that is a defensible default, because the goods may have gone out
-// already or come back damaged. For a marketplace cancellation it is not: the
-// buyer changed their mind, the goods never moved, and every other marketplace
-// is still being told there is one fewer than there is. So the stock is put
-// back here, and pushed out.
+// Its stock is put back always (put_stock_back true): the shop's own cancel
+// keeps the stock of an order with a tracking number, but a marketplace
+// cancel means the buyer changed their mind and the goods never moved, and
+// every other marketplace is still being told there is one fewer than there
+// is. The put-back pushes the stock out (pg_order_stock_put_back()).
 function mp_order_cancel($account, $package, $map) {
 
 	$order_id = (int) $map['order_id'];
@@ -518,7 +517,7 @@ function mp_order_cancel($account, $package, $map) {
 	));
 
 	$outcome = function_exists('process_order_cancellation')
-		? process_order_cancellation($order_id, $reason, true, 0, false)
+		? process_order_cancellation($order_id, $reason, true, 0, false, true)
 		: array('status' => 'error', 'message' => '');
 
 	if ($outcome['status'] === 'shipped') {
@@ -548,7 +547,7 @@ function mp_order_cancel($account, $package, $map) {
 
 	}
 
-	// Only a cancellation this call made puts the stock back and is announced:
+	// Only a cancellation this call made put the stock back and is announced:
 	// 'already' means somebody else cancelled the order between the status
 	// read above and the call, and a shipped one returned above.
 	if (!mp_order_cancel_returns_stock($outcome['status'])) {
@@ -557,30 +556,19 @@ function mp_order_cancel($account, $package, $map) {
 
 	}
 
-	mp_order_return_stock($order_id);
-
 	mp_order_announce('marketplace.order.cancelled', $account, (int)$map['id'], (string)$package['remote_status']);
 
 }
 
 // Whether a marketplace cancellation answered $status by
-// process_order_cancellation() gives the order's stock back. Only 'success',
-// the call that changed the row. 'already' is a cancel that landed in between:
-// a webhook delivery and the job's pull applying the same cancelled package
-// at once (the other pass gave the stock back), or the shop's own cancel,
-// which puts nothing back (parasut_order_took_stock()). Returning it again
-// counted the goods twice and pushed that number to every marketplace.
+// process_order_cancellation() gave the order's stock back, and is announced.
+// Only 'success', the call that changed the row: the put-back runs inside it.
+// 'already' is a cancel that landed in between: a webhook delivery and the
+// job's pull applying the same cancelled package at once, or the shop's own
+// cancel, each of which made its own put-back decision.
 function mp_order_cancel_returns_stock($status) {
 
 	return $status === 'success';
-
-}
-
-// Put back what the cancelled order took (pg_order_stock_put_back(): active
-// lines only, what each took, at the order's location, recorded on the line).
-function mp_order_return_stock($order_id) {
-
-	return pg_order_stock_put_back($order_id, 'marketplace');
 
 }
 

@@ -97,7 +97,7 @@ function test_marketplace_order_events_cancelled_only_when_applied_now()
 	pg_assert_true($announce !== false, 'the cancellation announces');
 	pg_assert_true($announce > strpos($cancel, "=== 'shipped'"), 'not for an order that had shipped');
 	pg_assert_true($announce > strpos($cancel, "!== 'success'"), 'only after the cancellation went through');
-	pg_assert_true($announce > strpos($cancel, 'mp_order_return_stock('), 'once the stock is back');
+	pg_assert_true($announce > strpos($cancel, 'process_order_cancellation('), 'once the cancel put the stock back');
 }
 
 function test_marketplace_order_events_shipped_only_by_the_own_carrier_report()

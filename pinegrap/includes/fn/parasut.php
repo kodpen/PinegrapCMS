@@ -2607,16 +2607,18 @@ function parasut_product_attributes($product, $taken_out = 0, $currency = null, 
  * the stock leaves 0, and a card opened at 0 plus the quantity ends at 0
  * after the document too. A cart (incomplete) took nothing.
  *
- * A cancel through process_order_cancellation() puts nothing back, so a
- * cancelled order still took its stock. The one exception is a marketplace
- * order cancelled on the marketplace: mp_order_cancel() cancels it with no
- * user (cancelled_by 0) and then puts its stock back
- * (mp_order_return_stock()). The shop's own cancel of a marketplace order
- * (order screen, order list, API, workspace) names the user and puts
- * nothing back. A restored order has cancelled_by 0 again and reads as
- * having taken its stock; one the marketplace cancelled was not taken again.
+ * A cancel through process_order_cancellation() puts the stock back
+ * (unless the order had a tracking number or the person said no) and
+ * records the units on the lines: a cancelled order whose lines carry
+ * stock_returned (parasut_order_stock_returned_sql()) holds no stock. A
+ * restore takes it again and clears the record.
  *
- * @param array $order  orders row: status, type, cancelled_by
+ * Orders cancelled before that record read as before: a cancel put nothing
+ * back, but a marketplace's own cancel (mp_order_cancel(), no user,
+ * cancelled_by 0) did. A restored order has cancelled_by 0 again and reads
+ * as having taken its stock.
+ *
+ * @param array $order  orders row: status, type, cancelled_by, stock_returned
  * @return bool
  */
 function parasut_order_took_stock($order)
@@ -2627,11 +2629,38 @@ function parasut_order_took_stock($order)
         return false;
     }
 
+    if (($status === 'cancelled') && !empty($order['stock_returned'])) {
+        return false;
+    }
+
     if (($status === 'cancelled') && ((string) ($order['type'] ?? '') === 'marketplace')) {
         return (int) ($order['cancelled_by'] ?? 0) > 0;
     }
 
     return true;
+}
+
+/**
+ * The select column stock_returned for parasut_order_took_stock(): 1 when a
+ * line or bundle component of the order carries units a cancel put back,
+ * else 0. '' (no column) before the stock_returned step has run.
+ *
+ * @param string $orders the orders table's name or alias in the query
+ * @return string ", <expression> AS stock_returned" or ''
+ */
+function parasut_order_stock_returned_sql($orders = 'orders')
+{
+    if (!function_exists('pg_stock_returned_ready') || !pg_stock_returned_ready('order_items')) {
+        return '';
+    }
+
+    $sql = "EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = " . $orders . ".id AND order_items.stock_returned > 0)";
+
+    if (pg_stock_returned_ready('order_item_components')) {
+        $sql .= " OR EXISTS (SELECT 1 FROM order_item_components WHERE order_item_components.order_id = " . $orders . ".id AND order_item_components.stock_returned > 0)";
+    }
+
+    return ", (" . $sql . ") AS stock_returned";
 }
 
 /**
@@ -2704,7 +2733,7 @@ function parasut_order_stock_taken($order, $lines)
  * @param array         $invoice  erp_invoices row (id, order_id, order_shipment_id), or 'stock_taken'
  * @param array         $lines    The invoice's lines: product_id, quantity
  * @param callable|null $read     function (string $what, int $id): 'order' => the orders row (status,
- *                                type, cancelled_by) or null, 'moves' => the invoice's applied sale moves
+ *                                type, cancelled_by, stock_returned) or null, 'moves' => the invoice's applied sale moves
  *                                (product_id, quantity); null reads the database
  * @return array [product id => units]
  */
@@ -2740,8 +2769,8 @@ function parasut_invoice_stock_taken($invoice, $lines, $read = null)
 }
 
 /**
- * The rows parasut_invoice_stock_taken() reads: an order's status, type and
- * cancelled_by, or the sale moves of a typed invoice that changed the count.
+ * The rows parasut_invoice_stock_taken() reads: an order's status, type,
+ * cancelled_by and stock_returned, or the sale moves of a typed invoice that changed the count.
  * No stock tables (before 2026.4.4), no moves.
  *
  * @param string $what  'order' | 'moves'
@@ -2751,7 +2780,7 @@ function parasut_invoice_stock_taken($invoice, $lines, $read = null)
 function _parasut_stock_taken_read($what, $id)
 {
     if ($what === 'order') {
-        return db_item("SELECT status, type, cancelled_by FROM orders WHERE id = '" . (int) $id . "' LIMIT 1");
+        return db_item("SELECT status, type, cancelled_by" . parasut_order_stock_returned_sql() . " FROM orders WHERE id = '" . (int) $id . "' LIMIT 1");
     }
 
     if (($id <= 0) || !function_exists('erp_stock_ready') || !erp_stock_ready()) {
@@ -4476,7 +4505,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
     // Fetch full order.
     $query = "SELECT
                 orders.*,
-                contacts.company AS contact_company
+                contacts.company AS contact_company" . parasut_order_stock_returned_sql() . "
               FROM orders
               LEFT JOIN contacts ON orders.contact_id = contacts.id
               WHERE orders.id = '" . escape($order_id) . "'
@@ -4983,7 +5012,7 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
     $notices = array();
 
     // Fetch full order.
-    $query = "SELECT orders.*
+    $query = "SELECT orders.*" . parasut_order_stock_returned_sql() . "
               FROM orders
               WHERE orders.id = '" . escape($order_id) . "'
               LIMIT 1";

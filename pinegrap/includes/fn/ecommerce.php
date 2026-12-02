@@ -12413,9 +12413,15 @@ function get_protected_shipping_method_filter()
  *                                 detail-screen modal, where the operator has
  *                                 explicitly confirmed "void the payment".
  *                                 Pass FALSE to suppress it.
- * @return array
+ * @param bool|null $put_stock_back NULL (default) puts back what the sale
+ *                                 took unless the order has a tracking
+ *                                 number (pg_order_cancel_puts_stock_back());
+ *                                 TRUE / FALSE force it. A marketplace's own
+ *                                 cancel passes TRUE.
+ * @return array also 'stock_put_back' => units put back (0 on every answer
+ *               but 'success')
  */
-function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null)
+function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -12592,6 +12598,24 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
 
+    // ── Put the order's stock back ─────────────────────────────────────
+    // Only what the sale took, once: the guarded status write above lets one
+    // request through, and the put-back records the units on the line
+    // (stock_returned), which a restore takes again. Without a caller's
+    // choice an order with a tracking number keeps its stock: its goods left.
+    $stock_put_back = 0;
+    if (pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))) {
+        // A marketplace's own cancel (no user) keeps its source, so the
+        // other marketplaces hear of the stock first in their queue.
+        $stock_source = (((string) $order['type'] === 'marketplace') && ((int) $user_id === 0)) ? 'marketplace' : 'cancel';
+        $stock_put_back = (int) pg_order_stock_put_back($order_id, $stock_source);
+    }
+    if ($stock_put_back > 0) {
+        log_activity(pg_log_lang(array(
+            'string' => 'Order #{var:1}: stock put back: {var:2} units.',
+            'vars'   => array($order_log_number, $stock_put_back))));
+    }
+
     // ── Automatic refund (opt-in) ───────────────────────────────────────
     // Default OFF. When ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true and the
     // order's payment has a driver that can cancel (pg_payment_cancel_driver():
@@ -12726,6 +12750,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
         'message'       => lang('Order cancelled.'),
         'refund_status' => $refund_status_outcome,
         'order_id'      => $order_id,
+        'stock_put_back' => $stock_put_back,
     );
 }
 
@@ -13065,6 +13090,14 @@ function pg_order_restore_cancelled($order_id, $status = 'complete')
 
     // The event places the cancellation gave back are taken again.
     pg_order_event_places_restored($order_id);
+
+    // The stock the cancellation put back is taken again, as far as the
+    // stock holds (pg_order_stock_take_again(): never more than went back).
+    $stock_again = pg_order_stock_take_again($order_id, 'panel');
+    $stock_line = pg_order_restore_stock_line(pg_order_log_number($cancelled_order), $stock_again['taken'], $stock_again['short']);
+    if ($stock_line !== '') {
+        log_activity($stock_line);
+    }
 
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
 
