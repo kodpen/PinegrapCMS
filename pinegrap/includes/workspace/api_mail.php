@@ -1234,9 +1234,9 @@ function ws_api_mail_send_gate($box_id = 0)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/app_mail_send.php');
 
-    // The two columns arrive with the 2026.11.0 upgrade; before it the read
-    // fails and the key is not allowed.
-    $allowed = db_item("SELECT mail_send_boxes, mail_send_daily FROM api_apps WHERE id = '" . $app_id . "'");
+    // The columns arrive with the 2026.11.0 upgrade; before it the key is
+    // not allowed (a failed read would end the request).
+    $allowed = ws_api_mail_app_send_ready() ? db_item("SELECT mail_send_boxes, mail_send_daily FROM api_apps WHERE id = '" . $app_id . "'") : null;
     $allowed = is_array($allowed) ? $allowed : array();
     $verdict = pg_app_mail_send_verdict($allowed, $box_id, $allowed ? ws_api_mail_app_sent_today($app_id) : 0);
 
@@ -1249,6 +1249,20 @@ function ws_api_mail_send_gate($box_id = 0)
         api_fail(429, 'rate_limited', lang(array('string' => 'This application has reached its daily limit of {var:1} e-mails set in Application Access; keep a draft, or send again tomorrow.',
             'vars' => (int) ($allowed['mail_send_daily'] ?? 0))));
     }
+}
+
+/**
+ * Whether the 2026.11.0 step that lets a key send by itself (11.0.295) has
+ * added its columns: api_apps.mail_send_boxes and mail_send_daily, and
+ * ws_mail_items.sent_app_id, which may follow in a later pass of the step.
+ * A failed query ends the request, so nothing reads them before.
+ *
+ * @return bool
+ */
+function ws_api_mail_app_send_ready()
+{
+    return function_exists('pg_schema_has') && pg_schema_has('api_apps', 'mail_send_boxes') && pg_schema_has('api_apps', 'mail_send_daily')
+        && pg_schema_has('ws_mail_items', 'sent_app_id');
 }
 
 /**
@@ -1279,7 +1293,7 @@ function ws_api_mail_mark_sent_app($item_id)
     $app = function_exists('api_current_app') ? api_current_app() : null;
     $app_id = is_array($app) ? (int) ($app['id'] ?? 0) : 0;
 
-    if ($app_id > 0) {
+    if (($app_id > 0) && ws_api_mail_app_send_ready()) {
         db("UPDATE ws_mail_items SET sent_app_id = '" . $app_id . "' WHERE id = '" . (int) $item_id . "'");
 
         // The mail that reaches the limit tells the person at once, before
@@ -1338,8 +1352,8 @@ function ws_api_mail_app_limit_tell($app_id, $daily)
 /**
  * What GET /auth/me says about sending e-mail (pg_app_mail_send_reach()):
  * for an application key, the mailboxes it may send from by itself, its
- * daily limit and the day's mails. Before the 2026.11.0 upgrade the
- * columns' read fails and a key may send from none.
+ * daily limit and the day's mails. Before the 2026.11.0 upgrade a key may
+ * send from none.
  *
  * @return array
  */
@@ -1350,7 +1364,7 @@ function ws_api_mail_send_reach()
     $person = function_exists('api_current_device') && (api_current_device() !== null);
     $app = function_exists('api_current_app') ? api_current_app() : null;
     $app_id = is_array($app) ? (int) ($app['id'] ?? 0) : 0;
-    $row = (!$person && ($app_id > 0)) ? db_item("SELECT mail_send_boxes, mail_send_daily FROM api_apps WHERE id = '" . $app_id . "'") : null;
+    $row = (!$person && ($app_id > 0) && ws_api_mail_app_send_ready()) ? db_item("SELECT mail_send_boxes, mail_send_daily FROM api_apps WHERE id = '" . $app_id . "'") : null;
     $row = is_array($row) ? $row : array();
     $boxes = array();
 

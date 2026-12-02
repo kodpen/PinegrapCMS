@@ -216,3 +216,32 @@ function test_app_mail_send_auth_me()
 	pg_assert_contains("'mail_send'   => 'object?'", $account, 'in the schema');
 	pg_assert_contains('pg_app_mail_send_reach(', app_mail_send_test_source('ws_api_mail_send_reach'));
 }
+
+// A failed query ends the request (pg_db_run()), so the columns of the
+// 2026.11.0 step (11.0.295, whose ws_mail_items column may follow in a later
+// pass) are asked for before they are read: before, a key's send route and
+// its GET /auth/me stopped at "Query failed" instead of not being allowed,
+// and so did Application Access and the removal of a mailbox.
+function test_app_mail_send_waits_for_the_columns()
+{
+	$ready = app_mail_send_test_source('ws_api_mail_app_send_ready');
+	pg_assert_contains("pg_schema_has('api_apps', 'mail_send_boxes')", $ready, 'the application\'s columns');
+	pg_assert_contains("pg_schema_has('ws_mail_items', 'sent_app_id')", $ready, 'the item\'s column');
+
+	foreach (array('ws_api_mail_send_gate' => 'SELECT mail_send_boxes', 'ws_api_mail_send_reach' => 'SELECT mail_send_boxes',
+		'ws_api_mail_mark_sent_app' => 'UPDATE ws_mail_items SET sent_app_id') as $function => $read) {
+		$source = app_mail_send_test_source($function);
+		$guard = strpos($source, 'ws_api_mail_app_send_ready()');
+
+		pg_assert_true(($guard !== false) && ($guard < strpos($source, $read)), $function . ': asked before the read');
+	}
+
+	$view = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/app_mail_send_view.php');
+	$count = substr($view, strpos($view, 'function api_app_mail_send_sent_today('));
+	pg_assert_true(strpos($count, "pg_schema_has('ws_mail_items', 'sent_app_id')") < strpos($count, 'SELECT sent_app_id'), 'Application Access\'s count');
+
+	$settings = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+	$drop = strpos($settings, 'pg_app_mail_send_drop_box_queries(');
+	$guard = strrpos(substr($settings, 0, $drop), "pg_schema_has('api_apps', 'mail_send_boxes')");
+	pg_assert_true(($guard !== false) && ($drop - $guard < 300), 'the removal of a mailbox');
+}
