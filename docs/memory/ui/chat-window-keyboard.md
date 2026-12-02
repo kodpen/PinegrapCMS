@@ -7,6 +7,7 @@ description: The panel chat page (chat_backend.src.js) from the keyboard: rows a
 - `activatable(node, key, handler)` gives a `div.pg-chat-row` `role="button"`, `tabindex="0"`, a `data-pg-chat-key` and Enter/Space beside the click. Keys: `user:<id>`, `conversation:<id>`, `ai`; the list head's buttons `new` (New conversation), `back` (from the people list) and `sound`, and the search field `search`.
 - The rows had only a click listener: a keyboard user could reach the list but not open a conversation.
 - `#pg-chat-root .pg-chat-row:focus-visible` in `chat.php` draws the ring on `--pg-focus-ring-*` (`panel-focus-ring.md`).
+- In the Workspace frame's "Site visitors" the rows are links (`a.ws-channel-link`, `workspace/direct-messages-site-visitors.md`), reached and opened as a channel's.
 
 ## Where does focus go?
 - The page holds no window to open or close (#12558, `chat-page.md`). Escape in the talk closes an open emoji palette and nothing else.

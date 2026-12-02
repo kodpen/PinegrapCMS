@@ -12,7 +12,7 @@ description: Panel chat send rules (body check before the row, 2000-character li
 - `pg_chat_max_length()` in `chat.php`; the chat page's config carries it as `max_length`, the composer sets it as `textarea.maxLength` and shows "Characters left" in the last 100 characters. The error text names the limit (#5965).
 
 ## How are the header icon buttons drawn?
-- Back, contact/user edit links, close and delete carry `.pg-chat-head-btn`: at least 24x24 px, 32x32 px on a phone, and an `aria-label`; the list head's bell and "+" are look A's `pg-icon-button`. The bell has `aria-pressed` for its state; the unread count is the main menu's "Chat" row (`chat-page.md`). Emoji tabs take their names from `STR.emoji_groups`, in the order of `EMOJI` (#5961, #5962).
+- Back, contact/user edit links, close and delete carry `.pg-chat-head-btn`: at least 24x24 px, 32x32 px on a phone, and an `aria-label`; the list head's bell and "+" are look A's `pg-icon-button`. The bell has `aria-pressed` for its state; the unread count is the main menu's row, "Chat" or the Workspace's (`chat-page.md`). Emoji tabs take their names from `STR.emoji_groups`, in the order of `EMOJI` (#5961, #5962).
 
 ## What happens on a closed conversation?
 - Closing asks first (`confirmClose()`, like `confirmDelete()`): it cannot be undone. A closed conversation has no close button and carries a "Closed" chip in the list. List rows carry `peer.username`, so the header shows `@username` wherever the conversation is opened from (#5962, #5963).

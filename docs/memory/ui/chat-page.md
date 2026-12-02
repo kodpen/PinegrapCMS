@@ -11,7 +11,7 @@ description: The panel chat's own page (conversations.php, #12558): no launcher,
 ## What does the page show?
 - `#pg-chat-root.ws-app.pg-chat-page`: the Workspace frame's box with two parts, the list column (`.pg-chat-list`) and the talk (`.pg-chat-talk`), down to the window's bottom (the foot is hidden).
 - The list: head "Chat", the bell (sound) and a round "+" (New conversation: the people list with presence, a back arrow); the field "Search a person or a conversation" filters the drawn rows; groups "Direct messages" (`channel` backend) and "Site visitors" (site); staff's "AI Chat" last.
-- The talk (lines in a Workspace channel's classes): head with Close, Delete conversation, Make a support request by the old rules; lines, typing line, composer). Nothing chosen: "Choose a conversation or start one."
+- The talk (lines in a Workspace channel's classes, as in the frame: `PGChat.mount` with `both`): head with Close, Delete conversation, Make a support request by the old rules; lines, typing line, composer). Nothing chosen: "Choose a conversation or start one."
 - Below 576 px one part fills the screen: `.pg-chat-talking` on the root shows the talk, whose back arrow (`.pg-chat-back`, a phone's only) returns to the list.
 - The list refreshes every 15 s, also beside an open talk; an open talk polls every 5 s.
 
@@ -30,4 +30,4 @@ description: The panel chat's own page (conversations.php, #12558): no launcher,
 - `view_folders.php` still adds `has-chat-launcher` when `#pg-chat-root` exists (never there now); left while #12485 held the file.
 - `chat_backend.min.js` is a `pg_js_bundles()` bundle; the landing builds it (`core/js-bundles.md`).
 
-Tests: `tests/chat_page_test.php`. Related: docs/memory/ui/chat-entry-drawing.md, docs/memory/plans/chat-direct-messages.md
+Tests: `tests/chat_page_test.php`. Related: docs/memory/ui/chat-entry-drawing.md, docs/memory/workspace/direct-messages-site-visitors.md

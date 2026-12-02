@@ -20,7 +20,7 @@ description: A support request's priority and source on its mail conversation (h
 ## Where is the source written and shown?
 - `ws_mail_ingest()` option `source` / `source_id`, written only for a conversation the mail opened (`ws_mail_source_set()`): a support form passes form and the record id, the chat window's request chat and the chat id, My Account's Reply account (only when the answer did not thread back). WhatsApp and SMS write their transport in `ws_mail_phone_ingest()`.
 - List row: a plain label Form, Live chat or My Account (the row is a link, so no link inside).
-- Reading pane head: "Opened from" and the label; Form opens `edit_submitted_form.php?id=`, Live chat opens the chat in the panel's chat window (`data-ws-mail-source-chat`, `pgChatOpenConversation()`), only while live chat is on (`CHAT_ENABLED`); off, the window's script is not printed and the label is plain (`ws_mail_source_html()`'s `$chat_on`). Mail, WhatsApp and SMS draw none (the transport badge says the last two).
+- Reading pane head: "Opened from" and the label; Form opens `edit_submitted_form.php?id=`, Live chat opens the talk (`data-ws-mail-source-chat`, `pgChatOpenConversation()`: `conversations.php?chat=N`, which sends a team member on to `workspace.php?chat=N`), only while live chat is on (`CHAT_ENABLED`); off, the label is plain (`ws_mail_source_html()`'s `$chat_on`). Mail, WhatsApp and SMS draw none (the transport badge says the last two).
 
 ## Tests?
 - `tests/workspace_mail_priority_test.php`; the box form's names in `tests/workspace_mail_drawer_test.php`. The step, the save, the list and the pane against a database and in a browser were not run in the cloud session (PR #12218).
