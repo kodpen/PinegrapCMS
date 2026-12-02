@@ -722,6 +722,26 @@ function pg_bundle_sale_takes_components($product_id, $order_item_id, $bundle_id
 }
 
 /**
+ * The ref the stock moves of a sold bundle line carry: the order number, as
+ * a plain line's moves carry it (pg_order_complete_lines(), the marketplace
+ * import), so the stock history names the same order for both; the order id
+ * only when the order has no number. Pure.
+ *
+ * @param array|null $line order_id and order_number of the order item
+ * @return string
+ */
+function pg_bundle_sale_ref($line)
+{
+    if (!is_array($line)) {
+        return '';
+    }
+
+    $number = trim((string) ($line['order_number'] ?? ''));
+
+    return ($number !== '') ? $number : (string) (int) ($line['order_id'] ?? 0);
+}
+
+/**
  * Take a sold bundle line off its components' stock and keep the contents
  * it was sold with in order_item_components, so a later edit of the bundle
  * never changes this order, its return or its invoice.
@@ -745,7 +765,14 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, &$
 {
     $order_item_id = (int) $order_item_id;
     $quantity = max(0, (int) $quantity);
-    $order_id = (int) db_value("SELECT order_id FROM order_items WHERE id = '" . $order_item_id . "'");
+    $order = db_item(
+        "SELECT order_items.order_id, orders.order_number
+        FROM order_items
+        LEFT JOIN orders ON orders.id = order_items.order_id
+        WHERE order_items.id = '" . $order_item_id . "'
+        LIMIT 1");
+    $order_id = is_array($order) ? (int) $order['order_id'] : 0;
+    $ref = pg_bundle_sale_ref($order);
     $costs = pg_schema_has('erp_product_costs');
 
     foreach (pg_bundle_items($bundle_id) as $component) {
@@ -778,7 +805,7 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, &$
             continue;
         }
 
-        $sale = pg_stock_sale_take($product_id, $per_bundle * $quantity, $location_id, $source, (string) $order_id);
+        $sale = pg_stock_sale_take($product_id, $per_bundle * $quantity, $location_id, $source, $ref);
 
         if ($sale === null) {
             db("UPDATE products SET inventory_quantity = (inventory_quantity - '" . ($per_bundle * $quantity) . "') WHERE id = '" . $product_id . "'");
