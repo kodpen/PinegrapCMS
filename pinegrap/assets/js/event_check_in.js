@@ -352,6 +352,14 @@
 
             undoButton.disabled = true;
             post('undo', { ticket_id: String(lastTicketId) }).then(function (data) {
+                // The pill said "Checked in" or "Used" over "Check-in undone.".
+                if (data && data.undone) {
+                    var pill = document.getElementById('check_in_answer_pill');
+
+                    pill.className = 'pg-pill pg-tone-gray';
+                    pill.textContent = texts.undone;
+                }
+
                 document.getElementById('check_in_answer_title').textContent = data.message || texts.failed;
                 document.getElementById('check_in_answer_detail').textContent = '';
                 undoButton.classList.add('d-none');
