@@ -7,6 +7,7 @@ module: etsy
 ## How does a site sign in to Etsy?
 - Each site registers its own Etsy app (architect rule, as eBay): Connections › Etsy takes the keystring as Client ID and the shared secret as client secret; connect.php is the app's callback URL. Provider `includes/connect/providers/etsy.php`, built by `pg_etsy_provider()` in `includes/fn/etsy.php`; purpose `etsy` (`includes/connect/purposes/etsy.php`). No sandbox, so no second provider.
 - Authorization code with PKCE (the connect layer always sends S256). Scopes `listings_r listings_w shops_r transactions_r transactions_w` (`pg_etsy_scopes()`), the ones ET2 to ET5 need. Access token one hour, refresh token 90 days.
+- The provider lists Etsy's redirect issuer `https://openapi.etsy.com` (RFC 9207, from its metadata): `api/api-connected-accounts-redirect-issuer.md`.
 - The token request sends `client_id` and the verifier, no secret: the provider says `'client_auth' => 'none'`, which `pg_connect_token_request()` honours like a public app.
 - Every request, the token's included, carries `x-api-key: keystring:shared_secret` (Etsy since 9 February 2026). The provider names `'app_headers' => 'pg_etsy_app_headers'`; `pg_connect_app_headers()` adds it to token requests. `pg_connect_api()` does not add it: the connector's `mp_etsy_api_call()` puts it on each call.
 

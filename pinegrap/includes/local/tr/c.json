@@ -5324,6 +5324,7 @@
     "connected the {var:1} account {var:2} ({var:3})": "{var:1} hesabı {var:2} bağladı ({var:3})",
     "connected {var:1}": "bağlandı: {var:1}",
     "connecting a {var:1} account failed ({var:2})": "{var:1} hesabı bağlanamadı ({var:2})",
+    "connecting a {var:1} account failed: the redirect named another issuer ({var:2})": "{var:1} hesabı bağlanamadı: yönlendirme başka bir yayıncı adı verdi ({var:2})",
     "connection from": "bağlantı şuradan",
     "connections": "bağlantı",
     "conservation, wild, field project, endangered species, protect": "koruma, doğa, saha projesi, nesli tükenmekte olan türler, korumak",
