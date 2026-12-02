@@ -32714,7 +32714,6 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .wsf-flow-table th,
   .wsf-flow-table td { display: block; padding: .2rem 0; border: 0; }
   .wsf-flow-table td::before { content: attr(data-label); display: block; font-size: .72rem; color: var(--pg-fg-2); }
-  .wsf-flow-table .wsf-flow-start-in { display: block; }
 }
 /* ── /Workspace ── */
 /* A scheduled action drawn read-only in the Scheduled actions section of
