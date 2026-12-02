@@ -68,6 +68,13 @@ if ($contact_ids) {
             // Who actually moved, by group, announced once per group below.
             $moved = array();
 
+            // A User keeps each contact in one of their groups; the contacts
+            // whose removals were not made are counted for the notice.
+            $may_edit = function ($group_id) use ($user) {
+                return validate_contact_group_access($user, $group_id) == true;
+            };
+            $kept_in_group = 0;
+
             foreach ($contact_ids as $contact_id) {
                 // if user has access to contact, then continue
                 if (validate_contact_access($user, $contact_id) == true) {
@@ -102,8 +109,16 @@ if ($contact_ids) {
                         }
                     }
                     
+                    $contact_removals = $remove_from_contact_groups
+                        ? pg_contact_list_organize_removals($user, pg_contact_quick_member_ids($contact_id), $remove_from_contact_groups, $may_edit)
+                        : array();
+
+                    if ($remove_from_contact_groups && !$contact_removals) {
+                        $kept_in_group++;
+                    }
+
                     // loop through all contact groups that contact should be removed from
-                    foreach ($remove_from_contact_groups as $contact_group_id) {
+                    foreach ($contact_removals as $contact_group_id) {
                         // only a group the user may manage, as on the single save
                         if (validate_contact_group_access($user, $contact_group_id) == false) {
                             continue;
@@ -143,6 +158,12 @@ if ($contact_ids) {
 
             if ($refused_by_rule) {
                 $liveform_view_contacts->add_notice(pg_audience_door_message());
+            }
+
+            if ($kept_in_group > 0) {
+                $liveform_view_contacts->add_warning(h(lang(array(
+                    'string' => '{var:1} contact(s) were not taken out of their groups: a contact must stay in at least one of your contact groups.',
+                    'vars' => pg_format_number($kept_in_group, 0)))));
             }
             
             break;
