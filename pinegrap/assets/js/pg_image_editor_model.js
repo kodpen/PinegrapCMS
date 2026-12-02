@@ -8227,6 +8227,123 @@
         return out;
     }
 
+    // ---- a plain scene as PowerPoint's own boxes (CP3c) ----
+
+    // The family a system stack is written as in a .pptx: the name only,
+    // no font goes into the file.
+    var SLIDE_FONTS = { sans: 'Arial', serif: 'Georgia', hand: 'Comic Sans MS', display: 'Impact', mono: 'Consolas' };
+
+    // Fields a layer may carry and still be a box, by type; any other field
+    // that is set (an effect, a mask, a warp, an attachment, a motion) keeps
+    // the scene one picture.
+    var SLIDE_COMMON = ['id', 'type', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'hidden', 'locked', 'name', 'grp', 'gfx', 'credit', 'fileId', 'fileName'];
+    var SLIDE_FIELDS = {
+        text: ['text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'color', 'bg', 'pad', 'radius', 'outline', 'shadow', 'corrections', 'maxW'],
+        image: ['src'],
+        rect: ['color', 'fill', 'stroke', 'radius', 'mirror', 'dash'],
+        ellipse: ['color', 'fill', 'stroke', 'mirror', 'dash']
+    };
+
+    function slideSet(v) {
+        if ((v === undefined) || (v === null) || (v === false) || (v === 0) || (v === '')) {
+            return false;
+        }
+
+        return (typeof v !== 'object') || (Array.isArray(v) ? v.length > 0 : Object.keys(v).length > 0);
+    }
+
+    function slideNumber(v) {
+        return (typeof v === 'number') && isFinite(v);
+    }
+
+    // One layer as a box, or null when the slide cannot say it.
+    function slideBox(o) {
+        var l = groupLook(o), own = SLIDE_FIELDS[l.type], alpha = (l.opacity === undefined) ? 1 : Number(l.opacity), box, fx, font, stroke;
+
+        if (!own || !slideNumber(l.x) || !slideNumber(l.y) || !slideNumber(l.w) || !slideNumber(l.h) || (l.w <= 0) || (l.h <= 0)
+                || !(alpha >= 0) || (alpha > 1) || (Math.abs((((Number(l.rot) || 0) % 360) + 360) % 360) > 0.001)) {
+            return null;
+        }
+
+        if (Object.keys(l).some(function (k) { return (SLIDE_COMMON.indexOf(k) < 0) && (own.indexOf(k) < 0) && slideSet(l[k]); })) {
+            return null;
+        }
+
+        // A group's keys move it: a motion the slide does not say.
+        if (l.gfx && Object.keys(l.gfx).some(function (g) { return l.gfx[g] && slideSet(l.gfx[g].keys); })) {
+            return null;
+        }
+
+        box = { x: l.x, y: l.y, w: l.w, h: l.h, opacity: alpha };
+
+        if (l.type === 'text') {
+            fx = textEffects(l);
+            font = String(l.font || 'sans');
+            font = (font.slice(0, 2) === 'g:') ? textFamilyName(font.slice(2)) : SLIDE_FONTS[font];
+
+            if (fx.outline || fx.shadow || slideSet(l.bg) || !font || !slideNumber(l.size) || (l.size <= 0) || !/^#[0-9a-f]{6}$/i.test(l.color || '')
+                    || (typeof l.text !== 'string') || !l.text.trim()) {
+                return null;
+            }
+
+            return Object.assign(box, {
+                kind: 'text', text: l.text, font: font, size: l.size, bold: (Number(l.weight) || 400) >= 600, italic: !!l.italic,
+                align: (['center', 'right'].indexOf(l.align) >= 0) ? l.align : 'left', lineHeight: slideNumber(l.lineHeight) ? l.lineHeight : 1.2,
+                spacing: slideNumber(l.spacing) ? l.spacing : 0, color: l.color.toLowerCase()
+            });
+        }
+
+        if (l.type === 'image') {
+            return (typeof l.src === 'string') && l.src ? Object.assign(box, { kind: 'picture', src: l.src }) : null;
+        }
+
+        if (slideSet(l.dash) && (l.dash !== 'solid')) {
+            return null;
+        }
+
+        if (!/^#[0-9a-f]{6}$/i.test(l.color || '#000000')) {
+            return null;
+        }
+
+        stroke = (l.stroke === 0) ? 0 : (Number(l.stroke) || 1);
+
+        return Object.assign(box, {
+            kind: l.type, fill: (fillFor(l) === 'none') ? '' : (l.color || '#000000').toLowerCase(), fillAlpha: (l.fill === 'soft') ? 0.28 : 1,
+            line: stroke ? (l.color || '#000000').toLowerCase() : '', lineWidth: stroke,
+            radius: (l.type === 'rect') ? clamp(Number(l.radius) || 0, 0, maxRadius(l)) : 0
+        });
+    }
+
+    // A scene (M.sceneView()) as PowerPoint's own boxes: { background,
+    // items } with its visible layers in order, each a text, a picture
+    // (src, which the editor turns into the picture's data), a rect or an
+    // ellipse in board pixels; null when any layer or the board is more
+    // than the slide can say, so the scene stays one picture, whole.
+    function slideBoxes(view) {
+        var a = view && view.artboard, bg = a ? (a.background || '') : null, items = [], adjust = (view && view.adjust) || {}, i, box;
+
+        if (!a || ((bg !== '') && (bg !== 'transparent') && !/^#[0-9a-f]{6}$/i.test(bg)) || slideSet(view.frame)
+                || (view.filter && (view.filter !== 'none')) || Object.keys(adjust).some(function (k) { return slideSet(adjust[k]); })) {
+            return null;
+        }
+
+        for (i = 0; i < (view.layers || []).length; i++) {
+            if (view.layers[i].hidden) {
+                continue;
+            }
+
+            box = slideBox(view.layers[i]);
+
+            if (!box) {
+                return null;
+            }
+
+            items.push(box);
+        }
+
+        return items.length ? { background: ((bg === '') || (bg === 'transparent')) ? '#ffffff' : bg.toLowerCase(), items: items } : null;
+    }
+
     // What a still picture of a canvas took: the open scene's number and the
     // count, or null for one scene (a picture's output says nothing).
     function sceneStillNote(doc) {
@@ -8237,7 +8354,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
-        canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows,
+        canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,

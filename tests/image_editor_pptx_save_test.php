@@ -6,7 +6,8 @@
  * the open option and the scene count, the server's kind and names, a
  * replace refused across kinds, the slides taken from the browser and
  * written as a .pptx read back, the Save arrow's rows in their order, the
- * notice for a .png canvas that gained a scene, the open path.
+ * notice for a .png canvas that gained a scene, the open path; a plain
+ * scene told from a rich one and its boxes taken with their pictures.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -214,4 +215,105 @@ function test_image_editor_pptx_open_path()
 
 	pg_assert_contains("'document'  => pg_image_editor_canvas_open_doc((int) \$office_file['id']) !== null,", $media, 'the preview says whether it holds a canvas');
 	pg_assert_contains('if (source.document && source.id) {', $folders, 'Edit in Artifact Canvas opens its document');
+}
+
+// A plain scene as boxes: texts, pictures, rectangles and ellipses,
+// unturned, nothing the slide cannot say; anything else keeps it a picture.
+function test_image_editor_pptx_slide_boxes()
+{
+	$r = image_editor_pptx_node(
+		'var text = { id: "t", type: "text", x: 10, y: 20, w: 300, h: 60, rot: 0, opacity: 0.5, text: "Hi\nthere", font: "g:Roboto", size: 48, weight: 700,'
+		. ' italic: true, align: "center", lineHeight: 1.25, spacing: 0, color: "#FFFFFF", bg: "", pad: 0.3, radius: 0.16, outline: null, shadow: null };'
+		. ' var rect = { id: "r", type: "rect", x: 0, y: 0, w: 100, h: 50, rot: 360, opacity: 1, color: "#ff0000", fill: "soft", stroke: 2, radius: 80 };'
+		. ' var pic = { id: "p", type: "image", src: "/files/a.jpg", fileId: 4, x: 5, y: 5, w: 20, h: 20, rot: 0, opacity: 1 };'
+		. ' var oval = { id: "o", type: "ellipse", x: 5, y: 5, w: 20, h: 20, rot: 0, opacity: 1, color: "#00ff00", fill: "none", stroke: 0, mirror: true };'
+		. ' var hid = { id: "h", type: "star", x: 0, y: 0, w: 9, h: 9, hidden: true };'
+		. ' function view(layers, bg) { return { artboard: { width: 1920, height: 1080, background: bg }, filter: "none", adjust: {}, frame: null, layers: layers }; }'
+		. ' function one(change) { return M.slideBoxes(view([Object.assign({}, text, change)], "#ffffff")) === null; }'
+		. ' function oneShape(change) { return M.slideBoxes(view([Object.assign({}, rect, change)], "#ffffff")) === null; }'
+		. ' var plain = M.slideBoxes(view([rect, text, pic, oval, hid], ""));'
+		. ' var doc = { artboard: { width: 1920, height: 1080, background: "#000000" }, layers: [text], scenes: [{ id: "a", name: "A" }, { id: "b", name: "B", layers: [rect], background: "#123456" }], scene: "a" };'
+		. ' console.log(JSON.stringify({ plain: plain, sceneB: M.slideBoxes(M.sceneView(doc, 1)),'
+		. ' turned: one({ rot: 12 }), shadow: one({ shadow: { color: "#000000", blur: 0.1 } }), outline: one({ outline: { color: "#000000", width: 0.05 } }),'
+		. ' bg: one({ bg: "#ffff00" }), moving: one({ anim: { in: { kind: "fade" } } }), groupKeys: one({ grp: ["g1"], gfx: { g1: { keys: [{ t: 0 }] } } }),'
+		. ' groupFade: M.slideBoxes(view([Object.assign({}, text, { grp: ["g1"], gfx: { g1: { opacity: 0.5 } } })], "#ffffff")).items[0].opacity,'
+		. ' system: M.slideBoxes(view([Object.assign({}, text, { font: "serif", weight: 400 })], "#ffffff")).items[0],'
+		. ' empty: one({ text: "  " }), star: M.slideBoxes(view([{ id: "s", type: "star", x: 0, y: 0, w: 9, h: 9 }], "#ffffff")) === null,'
+		. ' dashed: oneShape({ dash: "dashed" }), ink: oneShape({ ink: "#000000" }), erased: oneShape({ erase: [{ pts: [[0, 0]], r: 2 }] }),'
+		. ' warped: oneShape({ warp: { kind: "arc", bend: 0.3 } }), solidDash: oneShape({ dash: "solid" }),'
+		. ' gradientBoard: M.slideBoxes(view([rect], "linear-gradient(red, blue)")) === null, filtered: M.slideBoxes(Object.assign(view([rect], "#ffffff"), { filter: "mono" })) === null,'
+		. ' none: M.slideBoxes(view([hid], "#ffffff")), picture: M.slideBoxes({ layers: [rect] }) }));'
+	);
+
+	if ($r === null) {
+		pg_assert_true(true, 'no Node: the model is not run');
+		return;
+	}
+
+	pg_assert_true(!isset($r['error']), 'the model runs' . (isset($r['error']) ? ': ' . $r['error'] : ''));
+	pg_assert_same('#ffffff', $r['plain']['background'], 'a clear board is white, as the JPEG is');
+	pg_assert_same(array('rect', 'text', 'picture', 'ellipse'), array_column($r['plain']['items'], 'kind'), 'the visible layers in order, a hidden one left out');
+	pg_assert_same(array('x' => 0, 'y' => 0, 'w' => 100, 'h' => 50, 'opacity' => 1, 'kind' => 'rect', 'fill' => '#ff0000', 'fillAlpha' => 0.28, 'line' => '#ff0000', 'lineWidth' => 2, 'radius' => 25),
+		$r['plain']['items'][0], 'a soft fill as its tint, the outline in its colour, the radius kept to the box');
+	pg_assert_same(array('x' => 10, 'y' => 20, 'w' => 300, 'h' => 60, 'opacity' => 0.5, 'kind' => 'text', 'text' => "Hi\nthere", 'font' => 'Roboto', 'size' => 48, 'bold' => true,
+		'italic' => true, 'align' => 'center', 'lineHeight' => 1.25, 'spacing' => 0, 'color' => '#ffffff'), $r['plain']['items'][1], 'a text by its family\'s name');
+	pg_assert_same(array('x' => 5, 'y' => 5, 'w' => 20, 'h' => 20, 'opacity' => 1, 'kind' => 'picture', 'src' => '/files/a.jpg'), $r['plain']['items'][2], 'a picture by its address');
+	pg_assert_same(array('', 0), array($r['plain']['items'][3]['fill'], $r['plain']['items'][3]['lineWidth']), 'an ellipse mirrored looks the same');
+	pg_assert_same('#123456', $r['sceneB']['background'], 'a closed scene by its own background');
+	pg_assert_same(array('Georgia', false), array($r['system']['font'], $r['system']['bold']), 'a system stack by one family, 400 not bold');
+	pg_assert_same(0.25, $r['groupFade'], 'a group\'s opacity on its member\'s');
+
+	foreach (array('turned', 'shadow', 'outline', 'bg', 'moving', 'groupKeys', 'empty', 'star', 'dashed', 'ink', 'erased', 'warped', 'gradientBoard', 'filtered') as $key) {
+		pg_assert_true($r[$key], 'stays a picture: ' . $key);
+	}
+
+	pg_assert_false($r['solidDash'], 'a solid dash is no dash');
+	pg_assert_same(null, $r['none'], 'nothing visible: a picture');
+	pg_assert_same(null, $r['picture'], 'no board: a picture');
+}
+
+// The server takes a plain scene's boxes with their pictures on the disk;
+// anything refused leaves the scene its picture.
+function test_image_editor_pptx_slides_boxes_taken()
+{
+	$url = image_editor_pptx_jpeg_url(64, 36);
+
+	if ($url === '') {
+		return;
+	}
+
+	$stem = tempnam(sys_get_temp_dir(), 'pgiepptx');
+	$board = array('width' => 64, 'height' => 36);
+	$boxes = array('background' => '#ffffff', 'items' => array(
+		array('kind' => 'text', 'x' => 2, 'y' => 2, 'w' => 40, 'h' => 10, 'text' => 'Title', 'font' => 'Arial', 'size' => 8, 'align' => 'left', 'color' => '#000000'),
+		array('kind' => 'picture', 'x' => 10, 'y' => 10, 'w' => 20, 'h' => 10, 'data' => image_editor_pptx_jpeg_url(20, 10)),
+	));
+	$bad = $boxes;
+	$bad['items'][1]['data'] = 'data:image/jpeg;base64,AAAA';
+	$slides = pg_image_editor_take_slides(array(array('name' => 'Plain', 'data' => $url, 'boxes' => $boxes), array('name' => 'Bad', 'data' => $url, 'boxes' => $bad),
+		array('name' => 'Rich', 'data' => $url)), $board, $stem);
+
+	pg_assert_true(is_array($slides), 'taken');
+	pg_assert_same('jpeg', $slides[0]['boxes']['items'][1]['ext'], 'a picture box on the disk');
+	pg_assert_true(is_file($slides[0]['boxes']['items'][1]['file']), 'its file');
+	pg_assert_false(isset($slides[0]['boxes']['items'][1]['data']), 'its data dropped');
+	pg_assert_same(null, $slides[1]['boxes'], 'a picture that is no JPEG: the scene stays its picture');
+	pg_assert_same(null, $slides[2]['boxes'], 'a scene without boxes is its picture');
+
+	$path = $stem . '.pptx';
+
+	pg_assert_true(pg_pptx_write_slides($path, 64, 36, $slides, 'Deck'), 'written');
+
+	$file = $slides[0]['boxes']['items'][1]['file'];
+	pg_image_editor_drop_slides($slides);
+	pg_assert_false(is_file($file), 'the box pictures deleted with the slides');
+
+	$read = pg_pptx_design_read($path);
+
+	pg_assert_same(array(array('text', 'picture'), array('picture'), array('picture')), array_map(function ($slide) {
+		return array_column($slide['elements'], 'type');
+	}, $read['slides']), 'the plain scene as boxes, the others as pictures');
+
+	@unlink($path);
+	@unlink($stem);
 }

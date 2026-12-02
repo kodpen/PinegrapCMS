@@ -2,9 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A PowerPoint presentation written from pictures, without a library: one
- * slide per picture, each picture filling its slide. The Artifact Canvas
- * saves a presentation through it, a slide per scene.
+ * A PowerPoint presentation written without a library: a slide per scene of
+ * the Artifact Canvas, either one picture filling the slide or, for a plain
+ * scene, PowerPoint's own boxes (text boxes, pictures, rectangles and
+ * ellipses) in the scene's layer order.
  *
  * A .pptx is a zip of XML parts. The writer builds the few parts PowerPoint,
  * Keynote, Google Slides and LibreOffice need - the presentation, one slide
@@ -27,6 +28,9 @@ define('PG_PPTX_WRITE_EMU_PX', 9525);
 // PowerPoint's limits on a slide's side: 1 inch to 56 inches.
 define('PG_PPTX_WRITE_SIDE_MIN', 914400);
 define('PG_PPTX_WRITE_SIDE_MAX', 51206400);
+// The most boxes a plain slide takes, and the most letters a text box.
+define('PG_PPTX_WRITE_MAX_BOXES', 500);
+define('PG_PPTX_WRITE_MAX_TEXT', 20000);
 
 /**
  * A slide's size in EMU for a picture of width x height pixels: a pixel is
@@ -69,14 +73,17 @@ function pg_pptx_write_xml($value)
 
 /**
  * The parts of the presentation, as path => XML, without the pictures.
- * Pure.
+ * A slide is its name (one picture filling it, ppt/media/imageN.jpeg) or
+ * array(name, boxes) with boxes of pg_pptx_write_boxes_clean() at the
+ * board's width (its pictures pg_pptx_write_box_media()). Pure.
  *
- * @param array  $size  cx, cy (pg_pptx_write_size())
- * @param array  $names each slide's name, in order
- * @param string $title the presentation's title ('' for none)
+ * @param array  $size   cx, cy (pg_pptx_write_size())
+ * @param array  $slides each slide, in order
+ * @param string $title  the presentation's title ('' for none)
+ * @param int    $width  the board's width in pixels (boxes' scale)
  * @return array
  */
-function pg_pptx_write_parts($size, $names, $title = '')
+function pg_pptx_write_parts($size, $slides, $title = '', $width = 0)
 {
     $ns = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
     $head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
@@ -86,11 +93,15 @@ function pg_pptx_write_parts($size, $names, $title = '')
     $cx = (int) $size['cx'];
     $cy = (int) $size['cy'];
     $parts = array();
-    $count = count($names);
+    $slides = array_values($slides);
+    $count = count($slides);
+    // EMU in one of the board's pixels, the slide's size over the board's.
+    $emu = ($width > 0) ? $cx / $width : PG_PPTX_WRITE_EMU_PX;
 
     $types = '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
         . '<Default Extension="xml" ContentType="application/xml"/>'
         . '<Default Extension="jpeg" ContentType="image/jpeg"/>'
+        . '<Default Extension="png" ContentType="image/png"/>'
         . '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>'
         . '<Override PartName="/ppt/presProps.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presProps+xml"/>'
         . '<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>'
@@ -159,18 +170,31 @@ function pg_pptx_write_parts($size, $names, $title = '')
     $parts['ppt/theme/theme1.xml'] = $head . pg_pptx_write_theme();
 
     for ($n = 1; $n <= $count; $n++) {
-        $name = pg_pptx_write_xml($names[$n - 1]);
+        $slide = is_array($slides[$n - 1]) ? $slides[$n - 1] : array('name' => $slides[$n - 1]);
+        $name = pg_pptx_write_xml(isset($slide['name']) ? $slide['name'] : '');
+        $links = '<Relationship Id="rId1" Type="' . $rel . 'slideLayout" Target="../slideLayouts/slideLayout1.xml"/>';
+
+        if (!empty($slide['boxes'])) {
+            $drawn = pg_pptx_write_boxes_xml($slide['boxes'], $emu, $n);
+            $background = '<p:bg><p:bgPr><a:solidFill><a:srgbClr val="' . substr($slide['boxes']['background'], 1) . '"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>';
+            $tree = $drawn['tree'];
+
+            foreach ($drawn['media'] as $id => $target) {
+                $links .= '<Relationship Id="' . $id . '" Type="' . $rel . 'image" Target="../media/' . $target . '"/>';
+            }
+        } else {
+            $background = '';
+            $tree = '<p:pic><p:nvPicPr><p:cNvPr id="2" name="' . $name . '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>'
+                . '<p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>'
+                . '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' . $cx . '" cy="' . $cy . '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
+            $links .= '<Relationship Id="rId2" Type="' . $rel . 'image" Target="../media/image' . $n . '.jpeg"/>';
+        }
 
         $parts['ppt/slides/slide' . $n . '.xml'] = $head . '<p:sld ' . $ns . '>'
-            . '<p:cSld name="' . $name . '"><p:spTree>' . $group
-            . '<p:pic><p:nvPicPr><p:cNvPr id="2" name="' . $name . '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>'
-            . '<p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>'
-            . '<p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' . $cx . '" cy="' . $cy . '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'
+            . '<p:cSld name="' . $name . '">' . $background . '<p:spTree>' . $group . $tree
             . '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
         $parts['ppt/slides/_rels/slide' . $n . '.xml.rels'] = $head . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="' . $rel . 'slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
-            . '<Relationship Id="rId2" Type="' . $rel . 'image" Target="../media/image' . $n . '.jpeg"/>'
-            . '</Relationships>';
+            . $links . '</Relationships>';
     }
 
     return $parts;
@@ -207,12 +231,16 @@ function pg_pptx_write_theme()
 }
 
 /**
- * Writes a presentation of one slide per picture, each filling its slide.
+ * Writes a presentation of a slide per scene: one picture filling the
+ * slide, or a plain scene's boxes when the slide has them (its pictures on
+ * the disk), else its picture.
  *
  * @param string $path   where to write it; anything there is replaced
- * @param int    $width  the pictures' width in pixels (the slide's shape)
+ * @param int    $width  the board's width in pixels (the slide's shape)
  * @param int    $height
- * @param array  $slides each array('name' => string, 'jpeg' => a JPEG file's path), in order
+ * @param array  $slides each array('name' => string, 'jpeg' => a JPEG
+ *                       file's path, 'boxes' => pg_pptx_write_boxes_clean()
+ *                       with each picture's 'file' and 'ext'), in order
  * @param string $title  the presentation's title
  * @return bool
  */
@@ -222,14 +250,36 @@ function pg_pptx_write_slides($path, $width, $height, $slides, $title = '')
         return false;
     }
 
-    $names = array();
+    $parts = array();
+    $media = array();
 
-    foreach ($slides as $slide) {
-        if (!is_array($slide) || empty($slide['jpeg']) || !is_file($slide['jpeg'])) {
+    foreach (array_values($slides) as $index => $slide) {
+        if (!is_array($slide)) {
             return false;
         }
 
-        $names[] = isset($slide['name']) ? (string) $slide['name'] : '';
+        $name = isset($slide['name']) ? (string) $slide['name'] : '';
+        $boxes = pg_pptx_write_boxes_on_disk(isset($slide['boxes']) ? $slide['boxes'] : null);
+
+        if ($boxes) {
+            $parts[] = array('name' => $name, 'boxes' => $boxes);
+            $k = 0;
+
+            foreach ($boxes['items'] as $item) {
+                if ($item['kind'] === 'picture') {
+                    $media[pg_pptx_write_box_media($index + 1, ++$k, $item['ext'])] = $item['file'];
+                }
+            }
+
+            continue;
+        }
+
+        if (empty($slide['jpeg']) || !is_file($slide['jpeg'])) {
+            return false;
+        }
+
+        $parts[] = $name;
+        $media['image' . ($index + 1) . '.jpeg'] = $slide['jpeg'];
     }
 
     $zip = new ZipArchive();
@@ -238,13 +288,246 @@ function pg_pptx_write_slides($path, $width, $height, $slides, $title = '')
         return false;
     }
 
-    foreach (pg_pptx_write_parts(pg_pptx_write_size($width, $height), $names, $title) as $part => $xml) {
+    foreach (pg_pptx_write_parts(pg_pptx_write_size($width, $height), $parts, $title, $width) as $part => $xml) {
         $zip->addFromString($part, $xml);
     }
 
-    foreach (array_values($slides) as $index => $slide) {
-        $zip->addFile($slide['jpeg'], 'ppt/media/image' . ($index + 1) . '.jpeg');
+    foreach ($media as $target => $file) {
+        $zip->addFile($file, 'ppt/media/' . $target);
     }
 
     return $zip->close() && is_file($path);
+}
+
+// A plain slide's boxes when every picture's file is on the disk as the
+// kind it names; null otherwise (the slide is then its picture).
+function pg_pptx_write_boxes_on_disk($boxes)
+{
+    if (!is_array($boxes) || empty($boxes['items']) || !isset($boxes['background'])) {
+        return null;
+    }
+
+    foreach ($boxes['items'] as $item) {
+        if ($item['kind'] !== 'picture') {
+            continue;
+        }
+
+        $size = (!empty($item['file']) && is_file($item['file'])) ? @getimagesize($item['file']) : false;
+        $type = (isset($item['ext']) && ($item['ext'] === 'png')) ? IMAGETYPE_PNG : IMAGETYPE_JPEG;
+
+        if (!$size || ((int) $size[2] !== $type)) {
+            return null;
+        }
+    }
+
+    return $boxes;
+}
+
+// The media part of plain slide n's k-th picture. Pure.
+function pg_pptx_write_box_media($n, $k, $ext)
+{
+    return 'slide' . (int) $n . '-' . (int) $k . '.' . (($ext === 'png') ? 'png' : 'jpeg');
+}
+
+// A number from the browser, finite and within [min, max]; null otherwise.
+// Pure.
+function pg_pptx_write_number($value, $min, $max)
+{
+    if (!is_int($value) && !is_float($value) && !(is_string($value) && is_numeric($value))) {
+        return null;
+    }
+
+    $value = (float) $value;
+
+    return (is_finite($value) && ($value >= $min) && ($value <= $max)) ? $value : null;
+}
+
+// A #rrggbb colour in lower case, '' for none when allowed; null otherwise.
+// Pure.
+function pg_pptx_write_colour($value, $none = false)
+{
+    if ($none && (($value === '') || ($value === null))) {
+        return '';
+    }
+
+    return (is_string($value) && preg_match('/^#[0-9a-f]{6}$/i', $value)) ? strtolower($value) : null;
+}
+
+/**
+ * A plain scene's boxes as the browser sent them, checked: the board's
+ * background and the boxes in layer order, each text, picture, rect or
+ * ellipse with its box in the board's pixels. Anything out of place
+ * refuses the whole scene (false), which then stays one picture: never half
+ * of a scene as boxes. A picture keeps its data: address for the caller.
+ * Pure.
+ *
+ * @param mixed $boxes  background, items
+ * @param int   $width  the board's
+ * @param int   $height
+ * @return array|false background, items
+ */
+function pg_pptx_write_boxes_clean($boxes, $width, $height)
+{
+    $boxes = is_object($boxes) ? json_decode(json_encode($boxes), true) : $boxes;
+
+    if (!is_array($boxes) || !isset($boxes['items']) || !is_array($boxes['items']) || !$boxes['items']
+        || (count($boxes['items']) > PG_PPTX_WRITE_MAX_BOXES)) {
+        return false;
+    }
+
+    $background = pg_pptx_write_colour(isset($boxes['background']) ? $boxes['background'] : null);
+    $far = 10 * max((int) $width, (int) $height, 1);
+    $items = array();
+
+    if ($background === null) {
+        return false;
+    }
+
+    foreach ($boxes['items'] as $item) {
+        if (!is_array($item) || !isset($item['kind'], $item['x'], $item['y'], $item['w'], $item['h'])) {
+            return false;
+        }
+
+        $box = array(
+            'kind'    => (string) $item['kind'],
+            'x'       => pg_pptx_write_number($item['x'], -$far, $far),
+            'y'       => pg_pptx_write_number($item['y'], -$far, $far),
+            'w'       => pg_pptx_write_number($item['w'], 0.01, $far),
+            'h'       => pg_pptx_write_number($item['h'], 0.01, $far),
+            'opacity' => pg_pptx_write_number(isset($item['opacity']) ? $item['opacity'] : 1, 0, 1),
+        );
+
+        if (in_array(null, $box, true)) {
+            return false;
+        }
+
+        if ($box['kind'] === 'text') {
+            $font = isset($item['font']) ? trim(preg_replace('/\s+/', ' ', preg_replace('/[^A-Za-z0-9 _\-.]/', '', (string) $item['font']))) : '';
+            $box += array(
+                'text'       => (isset($item['text']) && is_string($item['text']) && (mb_strlen($item['text']) <= PG_PPTX_WRITE_MAX_TEXT)) ? str_replace("\r", '', $item['text']) : null,
+                'font'       => ($font !== '') ? mb_substr($font, 0, 60) : null,
+                'size'       => pg_pptx_write_number(isset($item['size']) ? $item['size'] : null, 1, 4000),
+                'bold'       => !empty($item['bold']),
+                'italic'     => !empty($item['italic']),
+                'align'      => (isset($item['align']) && in_array($item['align'], array('left', 'center', 'right'), true)) ? $item['align'] : null,
+                'lineHeight' => pg_pptx_write_number(isset($item['lineHeight']) ? $item['lineHeight'] : 1.2, 0.5, 3),
+                'spacing'    => pg_pptx_write_number(isset($item['spacing']) ? $item['spacing'] : 0, -1, 2),
+                'color'      => pg_pptx_write_colour(isset($item['color']) ? $item['color'] : null),
+            );
+        } elseif ($box['kind'] === 'picture') {
+            $data = isset($item['data']) ? $item['data'] : '';
+            $box['data'] = (is_string($data) && preg_match('#^data:image/(png|jpeg);base64,#', substr($data, 0, 32))) ? $data : null;
+        } elseif (($box['kind'] === 'rect') || ($box['kind'] === 'ellipse')) {
+            $box += array(
+                'fill'      => pg_pptx_write_colour(isset($item['fill']) ? $item['fill'] : '', true),
+                'fillAlpha' => pg_pptx_write_number(isset($item['fillAlpha']) ? $item['fillAlpha'] : 1, 0, 1),
+                'line'      => pg_pptx_write_colour(isset($item['line']) ? $item['line'] : '', true),
+                'lineWidth' => pg_pptx_write_number(isset($item['lineWidth']) ? $item['lineWidth'] : 0, 0, $far),
+                'radius'    => pg_pptx_write_number(isset($item['radius']) ? $item['radius'] : 0, 0, $far),
+            );
+        } else {
+            return false;
+        }
+
+        if (in_array(null, $box, true)) {
+            return false;
+        }
+
+        $items[] = $box;
+    }
+
+    return array('background' => $background, 'items' => $items);
+}
+
+// An EMU length from board pixels. Pure.
+function pg_pptx_write_emu($px, $emu)
+{
+    return (int) round($px * $emu);
+}
+
+// A colour fill with its alpha (0-1) when not whole. Pure.
+function pg_pptx_write_fill($colour, $alpha)
+{
+    $amount = (int) round($alpha * 100000);
+
+    return '<a:solidFill><a:srgbClr val="' . strtoupper(substr($colour, 1)) . '"'
+        . (($amount < 100000) ? '><a:alpha val="' . $amount . '"/></a:srgbClr>' : '/>') . '</a:solidFill>';
+}
+
+/**
+ * A plain slide's shape tree: each box as PowerPoint's own, in order (the
+ * first under the rest): a text box of one paragraph per line, without
+ * insets, wrap or autofit, its first run's font by family name only; a
+ * picture stretched to its box; a rect (roundRect with a radius) or an
+ * ellipse with its fill and outline. Pure.
+ *
+ * @param array $boxes pg_pptx_write_boxes_clean()
+ * @param float $emu   EMU in a board pixel
+ * @param int   $n     the slide's number (its pictures' media names)
+ * @return array tree (XML), media (relationship id => media name)
+ */
+function pg_pptx_write_boxes_xml($boxes, $emu, $n)
+{
+    $tree = '';
+    $media = array();
+    $id = 1;
+    $picture = 0;
+    $aligns = array('left' => 'l', 'center' => 'ctr', 'right' => 'r');
+
+    foreach ($boxes['items'] as $item) {
+        $id++;
+        $place = '<a:xfrm><a:off x="' . pg_pptx_write_emu($item['x'], $emu) . '" y="' . pg_pptx_write_emu($item['y'], $emu) . '"/>'
+            . '<a:ext cx="' . max(1, pg_pptx_write_emu($item['w'], $emu)) . '" cy="' . max(1, pg_pptx_write_emu($item['h'], $emu)) . '"/></a:xfrm>';
+
+        if ($item['kind'] === 'text') {
+            // Points from px (96 a inch, 72 points), in hundredths.
+            $sz = (int) min(400000, max(100, round($item['size'] * $emu / 12700 * 100)));
+            $face = pg_pptx_write_xml($item['font']);
+            $run = '<a:rPr lang="en-US" sz="' . $sz . '" b="' . ($item['bold'] ? 1 : 0) . '" i="' . ($item['italic'] ? 1 : 0) . '"'
+                . (round($item['spacing'] * $sz) ? ' spc="' . (int) round($item['spacing'] * $sz) . '"' : '') . ' dirty="0">'
+                . pg_pptx_write_fill($item['color'], $item['opacity'])
+                . '<a:latin typeface="' . $face . '"/><a:ea typeface="' . $face . '"/><a:cs typeface="' . $face . '"/></a:rPr>';
+            // PowerPoint's single spacing is 1.2 times the size.
+            $props = '<a:pPr algn="' . $aligns[$item['align']] . '"><a:lnSpc><a:spcPct val="' . (int) round($item['lineHeight'] / 1.2 * 100000) . '"/></a:lnSpc></a:pPr>';
+            $body = '';
+
+            foreach (explode("\n", $item['text']) as $line) {
+                $body .= '<a:p>' . $props . (($line !== '') ? '<a:r>' . $run . '<a:t>' . pg_pptx_write_xml($line) . '</a:t></a:r>' : '')
+                    . str_replace('<a:rPr ', '<a:endParaRPr ', str_replace('</a:rPr>', '</a:endParaRPr>', $run)) . '</a:p>';
+            }
+
+            $tree .= '<p:sp><p:nvSpPr><p:cNvPr id="' . $id . '" name="Text ' . $id . '"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>'
+                . '<p:spPr>' . $place . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'
+                . '<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>'
+                . $body . '</p:txBody></p:sp>';
+        } elseif ($item['kind'] === 'picture') {
+            $rid = 'rId' . (++$picture + 1);
+            $media[$rid] = pg_pptx_write_box_media($n, $picture, isset($item['ext']) ? $item['ext'] : 'jpeg');
+            $amount = (int) round($item['opacity'] * 100000);
+
+            $tree .= '<p:pic><p:nvPicPr><p:cNvPr id="' . $id . '" name="Picture ' . $id . '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>'
+                . '<p:blipFill><a:blip r:embed="' . $rid . '"' . (($amount < 100000) ? '><a:alphaModFix amt="' . $amount . '"/></a:blip>' : '/>')
+                . '<a:stretch><a:fillRect/></a:stretch></p:blipFill>'
+                . '<p:spPr>' . $place . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
+        } else {
+            $short = min($item['w'], $item['h']);
+            $geometry = '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>';
+
+            if ($item['kind'] === 'rect') {
+                $geometry = ($item['radius'] > 0) && ($short > 0)
+                    ? '<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ' . (int) round(min(0.5, $item['radius'] / $short) * 100000) . '"/></a:avLst></a:prstGeom>'
+                    : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
+            }
+
+            $fill = ($item['fill'] !== '') ? pg_pptx_write_fill($item['fill'], $item['fillAlpha'] * $item['opacity']) : '<a:noFill/>';
+            $line = (($item['line'] !== '') && ($item['lineWidth'] > 0))
+                ? '<a:ln w="' . max(1, pg_pptx_write_emu($item['lineWidth'], $emu)) . '">' . pg_pptx_write_fill($item['line'], $item['opacity']) . '<a:round/></a:ln>'
+                : '<a:ln><a:noFill/></a:ln>';
+
+            $tree .= '<p:sp><p:nvSpPr><p:cNvPr id="' . $id . '" name="Shape ' . $id . '"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
+                . '<p:spPr>' . $place . $geometry . $fill . $line . '</p:spPr></p:sp>';
+        }
+    }
+
+    return array('tree' => $tree, 'media' => $media);
 }
