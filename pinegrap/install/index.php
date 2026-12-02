@@ -311,6 +311,7 @@ require_once(dirname(__FILE__) . '/../includes/install/administrator.php');
 require_once(dirname(__FILE__) . '/../includes/install/design.php');
 require_once(dirname(__FILE__) . '/../includes/install/summary.php');
 require_once(dirname(__FILE__) . '/../includes/install/run.php');
+require_once(dirname(__FILE__) . '/../includes/install/states.php');
 
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
 // goes through pg_login_throttle_guard() and pg_login_record_failure() like the sign-in

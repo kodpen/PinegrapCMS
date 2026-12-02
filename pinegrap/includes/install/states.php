@@ -1,0 +1,230 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The installer's other states in its frame (install/index.php): the lock
+ * screen an existing site asks an administrator through, the warning that a
+ * site is in the database, the upgrade with its checks, its failure and the
+ * update's roll-back, and the demonstration site's notice. Each is one
+ * column with one primary button and the rest quiet. What the forms post is
+ * unchanged.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// One state in the frame's column: its heading (focused first), one line
+// saying what it is for, its body and its foot. $id names the section.
+function pg_install_ui_state($id, $heading, $lead, $body, $foot = '', $hidden = false)
+{
+    return '<section class="pg-install-column pg-install-state' . ($hidden ? ' d-none' : '') . '" id="' . h($id) . '" aria-labelledby="' . h($id) . '_heading">'
+        . '<h1 class="pg-install-heading" id="' . h($id) . '_heading" tabindex="-1">' . h($heading) . '</h1>'
+        . '<p class="pg-install-lead">' . h($lead) . '</p>'
+        . '<div class="pg-install-body">' . $body . '</div>'
+        . $foot
+        . '</section>';
+}
+
+// A notice of the installer: $tone is primary, warning, danger or success;
+// $body is markup.
+function pg_install_ui_notice($tone, $icon, $body, $id = '', $role = 'note')
+{
+    return '<div class="alert theme-' . h($tone) . ' d-flex gap-3 align-items-start py-3 px-5 small pg-install-notice"'
+        . (($id !== '') ? ' id="' . h($id) . '"' : '') . ' role="' . h($role) . '">'
+        . '<i class="bi ' . h($icon) . '" aria-hidden="true"></i><div class="flex-grow-1">' . $body . '</div></div>';
+}
+
+// The lock screen: a site exists and this session has not shown that an
+// administrator is here. $args: token (the token field), error, wait (the
+// minutes of a lock-out, 0 for none), remaining (attempts left).
+function pg_install_ui_lock($args)
+{
+    $disabled = ($args['wait'] > 0) ? ' disabled' : '';
+    $notices = '';
+
+    if ((string) $args['error'] !== '') {
+        $notices .= pg_install_ui_notice('danger', 'bi-exclamation-triangle-fill', h($args['error']), '', 'alert');
+    }
+
+    if ($args['wait'] > 0) {
+        $notices .= pg_install_ui_notice('warning', 'bi-hourglass-split', h(lang(array('string' => 'Too many failed attempts. Please try again in {var:1} minutes.', 'vars' => (int) $args['wait']))), '', 'alert');
+    }
+
+    $body = $notices
+        . $args['token']
+        . pg_install_ui_field(lang('Email'), '<input type="text" class="pg-input" id="install_unlock_username" name="install_unlock_username" autocomplete="username" spellcheck="false"' . $disabled . '>', 'install_unlock_username')
+        . pg_install_ui_field(lang('Password'), pg_install_ui_password('<input type="password" id="install_unlock_password" name="install_unlock_password" autocomplete="current-password"' . $disabled . '>'), 'install_unlock_password', lang('Attempts remaining') . ': ' . (int) $args['remaining'])
+        . '<p class="pg-field-help"><i class="bi bi-shield-lock" aria-hidden="true"></i> <b>' . h(lang('Why this screen?')) . '</b> ' . h(lang('The install script is always public. The names of the backups on your server, the database fields and the restore button are not shown to anyone until an administrator has authenticated. The screen stays unlocked for 30 minutes.')) . ' ' . h(lang('If you can sign in to the control panel, this step is never asked, because your session is recognized automatically.')) . '</p>';
+
+    $foot = '<div class="pg-install-foot">'
+        . '<a class="pg-button pg-button-quiet" href="../forgot_password.php" target="_blank">' . h(lang('forgot password')) . '</a>'
+        . '<button type="submit" class="pg-button pg-button-fill" name="install_unlock" value="1"' . $disabled . '><i class="bi bi-unlock" aria-hidden="true"></i>' . h(lang('Unlock')) . '</button>'
+        . '</div>';
+
+    return '<form method="post" autocomplete="on" class="pg-install-lock">'
+        . pg_install_ui_state('pg_install_lock', lang('A Pinegrap site is already installed on this server'), lang('Verify your identity with an administrator account of the existing site to see the installation and restore options.'), $body, $foot)
+        . '</form>';
+}
+
+// The answer a demonstration site gives to a submitted form.
+function pg_install_ui_demo()
+{
+    $foot = '<div class="pg-install-foot"><span></span>'
+        . '<a class="pg-button pg-button-fill" href="index.php"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back to the installer')) . '</a>'
+        . '</div>';
+
+    return pg_install_ui_state('pg_install_demo', lang('This is a demonstration site'), lang('The installer can be walked through to its last step here, but it does not install anything. The demonstration site is restored every hour.'), '', $foot);
+}
+
+// Above the first step when the database holds a Pinegrap site: going on
+// deletes it. Hidden while the upgrade of that site is the chosen action.
+function pg_install_ui_existing_site($hidden)
+{
+    return '<div class="pg-install-column' . ($hidden ? ' d-none' : '') . '" id="pg_existing_site_warning">'
+        . pg_install_ui_notice('warning', 'bi-exclamation-triangle-fill', '<b>' . h(lang('A site is already installed in this database.')) . '</b>'
+            . '<div>' . h(lang('Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.')) . '</div>'
+            . '<a class="pg-button pg-button-quiet pg-button-sm mt-3" href="../welcome.php"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back to the control panel')) . '</a>')
+        . '</div>';
+}
+
+// The version in the database is not in this package's list: no upgrade.
+function pg_install_ui_version_warning($version)
+{
+    return pg_install_ui_notice('danger', 'bi-exclamation-octagon-fill', h(lang(array(
+        'string' => 'The version in the database ({var:1}) is not part of this package, so the upgrade is not offered. Correct the version in the config table, or install the site again.',
+        'vars' => $version,
+    ))));
+}
+
+// A row of the upgrade's lists: a mark, the name, a line under it and a
+// value at the end. $state is ok, warning, error or info.
+function pg_install_ui_upgrade_row($icon, $state, $label, $detail = '', $value = '')
+{
+    return '<li class="pg-install-check pg-install-check-' . h($state) . '">'
+        . '<i class="bi ' . h($icon) . '" aria-hidden="true"></i>'
+        . '<div class="pg-install-check-text"><span>' . h($label) . '</span>'
+        . (((string) $detail !== '') ? '<div class="pg-field-help">' . h($detail) . '</div>' : '')
+        . '</div>'
+        . (((string) $value !== '') ? '<span class="pg-text-meta">' . h($value) . '</span>' : '')
+        . '</li>';
+}
+
+// The roll-back of an update whose upgrade failed: the archives the update
+// took of the files it replaced, one chosen, and the quiet button that puts
+// them back. $offers: name, version, created.
+function pg_install_ui_rollback($offers)
+{
+    if (!$offers) {
+        return '';
+    }
+
+    $rows = '';
+
+    foreach (array_values($offers) as $index => $offer) {
+        $id = 'update_rollback_' . $index;
+
+        $rows .= '<div class="pg-source pg-mode-card pg-install-backup">'
+            . '<input type="radio" class="pg-choice-input radio" name="update_rollback_name" id="' . $id . '" value="' . h($offer['name']) . '" aria-describedby="' . $id . '_line"' . (($index === 0) ? ' checked' : '') . '>'
+            . '<label class="pg-install-backup-text" for="' . $id . '">'
+            . '<span class="pg-list-row-title">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array($offer['version'])))) . '</span>'
+            . '<span class="pg-text-meta" id="' . $id . '_line">' . h(date('d.m.Y H:i', (int) $offer['created'])) . ' · ' . h($offer['name']) . '</span>'
+            . '</label>'
+            . '</div>';
+    }
+
+    return '<div class="pg-install-group" id="pg_update_rollback">'
+        . '<div class="pg-group-label" id="pg_update_rollback_heading">' . h(lang('Roll back the update')) . '</div>'
+        . '<p class="pg-field-help">' . h(lang('The update took a copy of the files it replaced. If the upgrade fails, put them back and the site runs on its earlier version again. The database is not changed.')) . '</p>'
+        . '<div class="pg-card-inner pg-install-backups" role="radiogroup" aria-labelledby="pg_update_rollback_heading">' . $rows . '</div>'
+        . '<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="update_rollback" formnovalidate><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Roll back the update')) . '</button>'
+        . '</div>';
+}
+
+// The upgrade state. $args: from, to, count (versions applied), versions
+// and checks (rows of pg_install_ui_upgrade_row()), backup (true when the
+// server can write one), touches (a version changes the database), changes
+// (rows of what is new), rollback (markup), radios (the hidden install_type
+// fields), software (this package's version).
+function pg_install_ui_upgrade($args, $hidden)
+{
+    $backup = '';
+
+    if (!empty($args['backup'])) {
+        $backup = '<div class="pg-install-upgrade-backup" id="pg_upgrade_backup_row">'
+            . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_upgrade_backup"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Back up the database now')) . '</button>'
+            . '<span class="pg-field-help" id="pg_upgrade_backup_result" role="status">' . h(lang('Writes sql.sql into a pre_upgrade folder under data/backups, which this screen can restore later.')) . '</span>'
+            . '</div>';
+    }
+
+    $notice = empty($args['touches'])
+        ? pg_install_ui_notice('primary', 'bi-info-circle', h(lang('This upgrade does not change your database. Your pages, files and settings stay exactly as they are.')))
+        : pg_install_ui_notice('warning', 'bi-exclamation-triangle', h(lang('This version touches your database. It is recommended that you make a backup from the Backups area of the File Manager before you upgrade.')));
+
+    $changes = '';
+
+    if ((string) $args['changes'] !== '') {
+        $changes = '<details class="pg-install-checks pg-install-upgrade-new">'
+            . '<summary>' . h(lang(array('string' => 'Added since {var:1}', 'vars' => $args['from']))) . '</summary>'
+            . '<ul class="pg-install-check-list">' . $args['changes'] . '</ul>'
+            . '</details>';
+    }
+
+    $body = '<div class="pg-install-upgrade-versions">'
+        . '<span class="pg-pill">' . h($args['from']) . '</span><i class="bi bi-arrow-right" aria-hidden="true"></i><span class="pg-pill pg-tone-blue">' . h($args['to']) . '</span>'
+        . '<span class="pg-text-meta">' . h(lang(array('string' => '{var:1} versions are applied', 'vars' => (int) $args['count']))) . '</span>'
+        . '</div>'
+        . '<ul class="pg-install-check-list" aria-label="' . h(lang('Software upgrade')) . '">' . $args['versions'] . '</ul>'
+        . '<div class="pg-install-group" id="pg_upgrade_preflight">'
+        . '<div class="pg-group-label">' . h(lang('Before you start')) . '</div>'
+        . '<ul class="pg-install-check-list">' . $args['checks'] . '</ul>'
+        . $backup
+        . '</div>'
+        . $notice
+        . $changes
+        . $args['radios'];
+
+    $foot = '<div class="pg-install-foot" id="pg_upgrade_actions">'
+        . '<a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/') . '"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Give up')) . '</a>'
+        . '</div>'
+        . '<div id="pg_upgrade_run"></div>'
+        . $args['rollback']
+        . '<div class="pg-install-group" id="pg_upgrade_reinstall">'
+        . '<div class="pg-group-label">' . h(lang('If you want to reinstall instead')) . '</div>'
+        . '<p class="pg-field-help" id="pg_install_mode_line">' . h(lang('All site data is permanently deleted. This option asks for a written confirmation.')) . '</p>'
+        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_install_mode_card" aria-describedby="pg_install_mode_line"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>' . h(lang(array('string' => 'Install version {var:1} and replace existing site', 'vars' => $args['software']))) . '</button>'
+        . $args['install_radio']
+        . '</div>';
+
+    return pg_install_ui_state('pg_upgrade_panel', lang('A new version is ready'), lang('The content of your site stays where it is. The upgrade only updates the database schema and the software files.'), $body, $foot, $hidden);
+}
+
+// The upgrade's success block, with {from}, {to} and {count} filled in by
+// the page's script.
+function pg_install_ui_upgrade_done()
+{
+    return '<div class="pg-install-result">'
+        . '<div class="pg-result" role="status">'
+        . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-teal" aria-hidden="true"><i class="bi bi-check-lg"></i></span>'
+        . '<div><span class="pg-result-title">' . h(lang('The upgrade is complete')) . '</span><span class="pg-result-line">{from} → {to} · {count}</span></div>'
+        . '</div>'
+        . pg_install_ui_result_actions(
+            '<a class="pg-button pg-button-fill" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/') . '"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>',
+            '<a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH) . '" target="_blank"><i class="bi bi-eye" aria-hidden="true"></i>' . h(lang('View Site')) . '</a>'
+        )
+        . '</div>';
+}
+
+// Another run holds the upgrade's lock: what it said and Refresh.
+function pg_install_ui_upgrade_locked($message)
+{
+    return '<div class="pg-install-fault">'
+        . pg_install_ui_notice('warning', 'bi-hourglass-split', '<b>' . h(lang('Another upgrade is running')) . '</b><div>' . h($message) . '</div>', '', 'alert')
+        . pg_install_ui_result_actions('<a class="pg-button pg-button-fill" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/') . '"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Refresh')) . '</a>')
+        . '</div>';
+}
