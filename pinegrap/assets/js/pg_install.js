@@ -4,7 +4,8 @@
  * The installer's frame (install/index.php, includes/install/): a field's
  * fault said under it (when it is left, and again on Continue), the
  * password's show/hide, the language tiles and the top bar's language menu
- * kept as one choice, and the quiet way to a backup on the Language step.
+ * kept as one choice, the quiet way to a backup on the Language step, and
+ * the Design step's purpose chips and search, which narrow the templates.
  * The steps themselves are driven by the page's own script, which sets
  * PGInstall.onLeave to check a field it knows.
  *
@@ -171,7 +172,78 @@
         }
     }
 
+    // The Design step's tiles narrowed to the purpose pressed and the words
+    // searched. A purpose no template is made for shows them all, and says
+    // so. A chosen template the narrowing hides gives way to the first one
+    // left, so the preview above shows a template in sight; "later" and the
+    // classic sample site stay chosen.
+    PGInstall.filterDesigns = function () {
+        var tiles = document.querySelectorAll('#pg_design_tiles .pg-design-tile');
+        var note = document.getElementById('pg_design_filter_note');
+        var count = document.getElementById('pg_design_count');
+        var search = document.getElementById('pg_design_search');
+        var purpose = (document.getElementById('site_purpose') || {}).value || '';
+        var query = search ? search.value.trim().toLocaleLowerCase() : '';
+        var made = Array.prototype.some.call(tiles, function (tile) {
+            return tile.getAttribute('data-purpose') === purpose;
+        });
+        var shown = [];
+
+        Array.prototype.forEach.call(tiles, function (tile) {
+            var text = (tile.textContent + ' ' + (tile.getAttribute('data-description') || '') + ' ' + (tile.getAttribute('data-highlights') || '')).toLocaleLowerCase();
+            var show = ((purpose === '') || !made || (tile.getAttribute('data-purpose') === purpose)) && ((query === '') || (text.indexOf(query) !== -1));
+
+            tile.classList.toggle('d-none', !show);
+
+            if (show) {
+                shown.push(tile);
+            }
+        });
+
+        if (count) {
+            count.textContent = String(shown.length);
+        }
+
+        if (note) {
+            note.textContent = (shown.length === 0)
+                ? note.getAttribute('data-pg-none')
+                : (((purpose !== '') && !made) ? note.getAttribute('data-pg-all') : '');
+        }
+
+        var chosen = document.querySelector('#pg_design_tiles .pg-design-tile.selected');
+
+        if (chosen && chosen.classList.contains('d-none') && (shown.length > 0)) {
+            shown[0].click();
+        }
+    };
+
+    // A purpose chip pressed is the answer; pressed again it is taken back.
+    function choosePurpose(chip) {
+        var field = document.getElementById('site_purpose');
+        var purpose = (chip.getAttribute('aria-pressed') === 'true') ? '' : chip.getAttribute('data-pg-purpose');
+
+        if (field) {
+            field.value = purpose;
+        }
+
+        Array.prototype.forEach.call(document.querySelectorAll('[data-pg-purpose]'), function (other) {
+            other.setAttribute('aria-pressed', (other.getAttribute('data-pg-purpose') === purpose) ? 'true' : 'false');
+        });
+
+        PGInstall.filterDesigns();
+    }
+
     onReady(function () {
+        if (document.getElementById('pg_design_tiles')) {
+            PGInstall.filterDesigns();
+        }
+
+        document.addEventListener('input', function (event) {
+            if (event.target.id === 'pg_design_search') {
+                PGInstall.filterDesigns();
+            }
+        });
+
         document.addEventListener('change', function (event) {
             if (event.target.matches('input[name="pg_language_choice"]') && event.target.checked) {
                 chooseLanguage(event.target.value);
@@ -199,6 +271,14 @@
                 reveal.setAttribute('aria-label', label);
                 reveal.setAttribute('title', label);
                 reveal.querySelector('.bi').className = 'bi ' + (shown ? 'bi-eye-slash' : 'bi-eye');
+
+                return;
+            }
+
+            var chip = event.target.closest('[data-pg-purpose]');
+
+            if (chip) {
+                choosePurpose(chip);
 
                 return;
             }

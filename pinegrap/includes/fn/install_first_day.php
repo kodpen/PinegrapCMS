@@ -202,6 +202,59 @@ function pg_install_mark_new_site($now)
     return pg_config_text_claim(pg_session_new_installation_name(), '', (string) (int) $now);
 }
 
+// A purpose posted by the Design step's chips: one of the launch journey's
+// purposes, '' for none or anything else. Pure.
+function pg_install_site_purpose($value)
+{
+    return (is_string($value) && in_array($value, pg_launch_journey_purposes(), true)) ? $value : '';
+}
+
+// The config_text row that says the installing person chose the design later
+// in the panel; its value is the time of the installation.
+function pg_install_design_later_name()
+{
+    return 'install_design_later';
+}
+
+// What the Design step answered for the first day, kept with the owed last
+// steps: the purpose ('' for none) and whether the design is chosen later
+// ($design: the posted design_template, 'template' for a template taken).
+// Pure.
+function pg_install_first_day_answers($purpose, $design)
+{
+    return array(
+        'purpose' => pg_install_site_purpose($purpose),
+        'design_later' => ((string) $design === 'later'),
+    );
+}
+
+// Keep the purpose the Design step's chips gave in the launch journey's row:
+// the purpose dialog of the first day then stays shut and the set-up card
+// follows it. Returns the result line, array(label, detail, state), or null.
+function pg_install_site_purpose_write($purpose)
+{
+    $purpose = pg_install_site_purpose($purpose);
+
+    if (($purpose === '') || !pg_launch_journey_store(array('purpose' => $purpose))) {
+        return null;
+    }
+
+    $cards = pg_launch_journey_purpose_cards();
+
+    return array(lang('Kept what the site is for'), $cards[$purpose]['name'], 'ok');
+}
+
+// Mark the site as installed with its design chosen later in the panel, once
+// (pg_install_design_later_name()). Returns the result line or null.
+function pg_install_design_later_write($now)
+{
+    if (!pg_config_text_claim(pg_install_design_later_name(), '', (string) (int) $now)) {
+        return null;
+    }
+
+    return array(lang('The design is chosen later in the panel'), lang('New design'), 'ok');
+}
+
 // What a new installation does for the "Order Shipped" e-mail, from the
 // site's order_shipped profiles (id, enabled, action_item_id, format,
 // page_name: null when the page row is gone): 'keep' when one already sends,
