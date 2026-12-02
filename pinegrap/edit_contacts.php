@@ -275,12 +275,13 @@ if ($contact_ids) {
             
             $selected_contacts = array();
             
-            // get contacts to be merged information
+            // One row per contact: merge_contacts() reads the groups itself,
+            // and a group join made a contact in two groups a duplicate of
+            // itself (merged with itself, a merge line in the Audit Trail).
             $query = 
                 "SELECT " . pg_contact_merge_select(pg_contact_merge_optional_columns(pg_contact_merge_schema_columns())) . "
                 FROM contacts
                 LEFT JOIN user AS contact_user ON contacts.id = contact_user.user_contact
-                LEFT JOIN contacts_contact_groups_xref ON contacts.id = contacts_contact_groups_xref.contact_id
                 $where
                 ORDER BY contacts.email_address ASC";
             $result = mysqli_query(db::$con, $query) or output_error('Query failed.');

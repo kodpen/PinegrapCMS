@@ -493,3 +493,16 @@ function test_contact_list_organize_removals_keep_a_group()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
 	pg_assert_contains('pg_contact_list_organize_removals($user, pg_contact_quick_member_ids($contact_id), $remove_from_contact_groups, $may_edit)', $screen, 'the organize asks it per contact');
 }
+
+// Merge Selected reads each selected contact once: joined to its groups,
+// a contact in two groups was a "duplicate" of itself and was merged with
+// itself (a merge line in the Audit Trail, nothing merged).
+function test_contact_list_merge_selected_reads_each_contact_once()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	$start = strpos($screen, "case 'merge':");
+	$merge = substr($screen, $start, strpos($screen, '= merge_contacts(', $start) - $start);
+
+	pg_assert_true(strpos($merge, 'contacts_contact_groups_xref') === false, 'the merge read has no group join');
+	pg_assert_contains('LEFT JOIN user AS contact_user ON contacts.id = contact_user.user_contact', $merge, 'the account join stays');
+}
