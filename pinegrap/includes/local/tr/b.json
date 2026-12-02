@@ -2051,6 +2051,7 @@
     "By value": "Değere göre",
     "By volunteer": "Gönüllüye göre",
     "By week": "Haftaya göre",
+    "By {var:1}": "{var:1} tarafından",
     "By {var}": "Yazan: {var}",
     "Byline": "İmza Satırı",
     "Byline and Activity": "Yazar ve Son Hareket",

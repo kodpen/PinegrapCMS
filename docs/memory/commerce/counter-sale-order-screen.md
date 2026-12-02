@@ -1,0 +1,23 @@
+---
+name: counter-sale-order-screen
+description: Order screen of a counter sale (type local): Walk-in customer, no Opt-In or IP row, the operator as "Sold by", Payment from the ERP receipts or "Paid at the counter"
+module: order_view
+---
+
+## What does the Customer card show for a counter sale?
+- Only for `orders.type = 'local'` (view_order.php, `$order_is_local`); other types keep their rows.
+- No contact: "Walk-in customer" (person icon) in place of "No contact".
+- No "Opt-In" row (nobody is asked at the till) and no "IP Address" row (it is the till's).
+- No "User" row: `orders.user_id` of a counter sale is the operator (`pg_local_order_complete()`), named on Order Information as "Sold by".
+
+## What does its Payment card show?
+- Only what the sale recorded, from `pg_order_view_counter_payment()` (includes/fn/order_view.php, pure, `tests/order_cancel_effects_test.php`).
+- ERP off (or not set up): "Paid at the counter"; nothing records the method.
+- ERP on: the receipts settled against `orders.erp_invoice_id` (erp_settlements → erp_account_transactions `collection` → erp_cash_transactions, a receipt with a `cancel` reversal left out), one row each: method · till, amount; the amount links to `erp_receipt.php` for whoever holds the ERP cash right.
+- ERP on and no receipt (Collect later, a failed invoice): "No payment recorded", and the head's pill says "Unpaid"; receipts short of the total: "Partially paid". Before, a Collect later sale was called "Paid".
+
+## What does a cancelled counter sale say?
+- One that took money: "Paid at the counter: give the money back by hand."; with the ERP on it adds "Receipt #N stays in the ERP." (the receipt is not reversed by the cancel).
+- A sale with no receipt, or a total of 0, says nothing about money.
+
+Related: commerce/order-cancel-box-effects.md, erp/erp-counter-sale-completion.md, commerce/counter-sale-cart-session.md

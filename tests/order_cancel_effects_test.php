@@ -1,0 +1,157 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what the order screen's cancel box says a cancel does
+ * (pg_order_cancel_effects()) and what a counter sale's Payment card says
+ * (pg_order_view_counter_payment()), both in includes/fn/order_view.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function _order_cancel_effects_keys(array $effects)
+{
+	return array_map(function ($effect) {
+		return $effect['key'];
+	}, $effects);
+}
+
+function _order_cancel_effects_text(array $effects, $key)
+{
+	foreach ($effects as $effect) {
+		if ($effect['key'] === $key) {
+			return is_array($effect['text']) ? $effect['text']['string'] : $effect['text'];
+		}
+	}
+
+	return null;
+}
+
+function test_order_cancel_effects_bare_order_names_only_the_mail()
+{
+	$effects = pg_order_cancel_effects(array());
+	pg_assert_same(array('mail'), _order_cancel_effects_keys($effects), 'an order with nothing to undo: only the mail line');
+	pg_assert_same('No e-mail is sent.', _order_cancel_effects_text($effects, 'mail'), 'no mail by default');
+
+	$effects = pg_order_cancel_effects(array('mails' => true, 'payment' => array('action' => 'none', 'remaining' => 0, 'refunded' => 0)));
+	pg_assert_same(array('mail'), _order_cancel_effects_keys($effects), 'a payment with nothing to do gives no line');
+	pg_assert_same('The customer gets an e-mail.', _order_cancel_effects_text($effects, 'mail'), 'the customer is mailed');
+}
+
+function test_order_cancel_effects_every_line_in_the_cancel_order()
+{
+	$effects = pg_order_cancel_effects(array(
+		'payment' => array('action' => 'void', 'remaining' => 5000, 'refunded' => 0),
+		'driver_label' => 'iyzico',
+		'mails' => true,
+		'gift_cards' => 2,
+		'commissions' => 1,
+		'event_places' => 3,
+		'stock_lines' => 4,
+		'invoice' => 'SAT2026000012',
+	));
+
+	pg_assert_same(array('payment', 'mail', 'gift_cards', 'commissions', 'event_places', 'stock', 'invoice'), _order_cancel_effects_keys($effects), 'each effect once, in the steps\' order');
+	pg_assert_same('This will void the payment via {var:1}.', _order_cancel_effects_text($effects, 'payment'), 'a void names the service');
+	pg_assert_same(array('iyzico'), $effects[0]['text']['vars'], 'the service is the var');
+	pg_assert_same(array(2), $effects[2]['text']['vars'], 'the gift cards are counted');
+	pg_assert_same(array('s'), $effects[2]['text']['suffix'], 'two cards: plural');
+	pg_assert_same('The stock is not put back: correct it by hand.', _order_cancel_effects_text($effects, 'stock'), 'a line that took stock is not given back');
+	pg_assert_same('warning', $effects[5]['tone'], 'the stock line is a warning');
+	pg_assert_same(array('SAT2026000012'), $effects[6]['text']['vars'], 'the invoice is named');
+
+	foreach ($effects as $effect) {
+		pg_assert_true(in_array($effect['tone'], array('secondary', 'warning', 'info'), true), $effect['key'] . ': a known tone');
+		pg_assert_true(strpos($effect['icon'], 'bi-') === 0, $effect['key'] . ': a Bootstrap icon');
+	}
+}
+
+function test_order_cancel_effects_one_gift_card_is_singular()
+{
+	$effects = pg_order_cancel_effects(array('gift_cards' => 1));
+	pg_assert_same(array(''), $effects[1]['text']['suffix'], 'one card: no plural');
+}
+
+function test_order_cancel_effects_payment_lines()
+{
+	$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 5000, 'refunded' => 0), 'transfer' => true));
+	pg_assert_same('The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.', _order_cancel_effects_text($manual, 'payment'), 'a received transfer goes back by transfer');
+
+	$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 5000, 'refunded' => 0)));
+	pg_assert_same('The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.', _order_cancel_effects_text($manual, 'payment'), 'a card payment in the provider\'s panel');
+
+	$partial = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 3000, 'refunded' => 2000), 'refunded_text' => '20', 'remaining_text' => '30'));
+	pg_assert_same(array('20', '30'), $partial[0]['text']['vars'], 'a partly refunded payment names both amounts');
+
+	$done = pg_order_cancel_effects(array('payment' => array('action' => 'none', 'remaining' => 0, 'refunded' => 5000)));
+	pg_assert_same('The payment was already refunded in full. Cancelling the order does not touch it.', _order_cancel_effects_text($done, 'payment'), 'refunded in full');
+}
+
+function test_order_view_counter_payment_without_erp()
+{
+	$sale = pg_order_view_counter_payment(array('erp' => false, 'total' => 12000));
+	pg_assert_same('Paid at the counter', $sale['title']['string'], 'no ERP: paid at the counter');
+	pg_assert_same(null, $sale['paid'], 'nothing records the amount');
+	pg_assert_same(null, $sale['pill'], 'the head keeps its pill');
+	pg_assert_same(null, $sale['note'], 'no note while the sale stands');
+
+	$sale = pg_order_view_counter_payment(array('erp' => false, 'total' => 12000, 'cancelled' => true));
+	pg_assert_same('Paid at the counter: give the money back by hand.', $sale['note']['string'], 'cancelled: the money goes back by hand');
+
+	$sale = pg_order_view_counter_payment(array('erp' => false, 'total' => 0, 'cancelled' => true));
+	pg_assert_same(null, $sale['note'], 'a sale of nothing gives nothing back');
+}
+
+function test_order_view_counter_payment_with_erp()
+{
+	$receipts = array(
+		array('id' => 41, 'method' => 'cash', 'till' => 'Till 1', 'amount' => 7000),
+		array('id' => 42, 'method' => 'card', 'till' => 'Bank', 'amount' => 5000),
+	);
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 12000));
+	pg_assert_same('Paid at the counter', $sale['title']['string'], 'receipts: paid at the counter');
+	pg_assert_same(12000, $sale['paid'], 'the receipts add up');
+	pg_assert_same(null, $sale['pill'], 'paid in full keeps the pill');
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array($receipts[0]), 'total' => 12000));
+	pg_assert_same(array(array('string' => 'Partially paid'), 'amber'), $sale['pill'], 'a split with an open rest is partly paid');
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000));
+	pg_assert_same('No payment recorded', $sale['title']['string'], 'Collect later: nothing recorded');
+	pg_assert_same(array(array('string' => 'Unpaid'), 'amber'), $sale['pill'], 'and not called paid');
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array(), 'total' => 12000, 'cancelled' => true));
+	pg_assert_same(null, $sale['note'], 'cancelled with nothing taken: nothing to give back');
+	pg_assert_same(null, $sale['pill'], 'a cancelled sale gets no unpaid pill');
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => array($receipts[0]), 'total' => 7000, 'cancelled' => true));
+	pg_assert_same('Paid at the counter: give the money back by hand. Receipt {var:1} stays in the ERP.', $sale['note']['string'], 'one receipt is named');
+	pg_assert_same(array('#41'), $sale['note']['vars'], 'by its number');
+
+	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 12000, 'cancelled' => true));
+	pg_assert_same('Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.', $sale['note']['string'], 'two receipts');
+	pg_assert_same(array('#41, #42'), $sale['note']['vars'], 'both named');
+}
+
+function test_order_view_counter_method_words()
+{
+	pg_assert_same(array('string' => 'Cash'), pg_order_view_counter_method('cash'), 'cash');
+	pg_assert_same(array('string' => 'Bank transfer'), pg_order_view_counter_method('transfer'), 'transfer');
+	pg_assert_same(array('string' => 'Other'), pg_order_view_counter_method(''), 'an empty or unknown method is Other');
+}
+
+function test_order_cancel_effects_view_order_wires_them()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/view_order.php');
+	pg_assert_contains('pg_order_cancel_effects(array(', $source, 'the cancel box reads the effects');
+	pg_assert_contains('pg_order_view_counter_payment(array(', $source, 'a counter sale\'s Payment card reads its receipts');
+	pg_assert_contains("lang('Sold by')", $source, 'the operator is named as the seller');
+}

@@ -599,6 +599,7 @@
     "Cancelled; nothing to pay.": "İptal edildi; ödenecek bir şey yok.",
     "Cancelling": "İptal ediliyor",
     "Cancelling a paid expense needs the right to the tills.": "Ödenmiş bir gideri iptal etmek kasa hakkı ister.",
+    "Cancelling this order:": "Bu sipariş iptal edilince:",
     "Cancelling tries to refund the payment and e-mails the customer.": "İptal, ödemeyi iade etmeyi dener ve müşteriye e-posta gönderir.",
     "Candidate": "Aday",
     "Candidates": "Adaylar",
