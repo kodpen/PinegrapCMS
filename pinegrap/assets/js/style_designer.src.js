@@ -2760,7 +2760,7 @@ const StyleDesigner = (function () {
 
         html += row(_sdT('RSS / list role'),
             _cfSel('sd-cf-rss', rec.rss_field || '', rss, null) +
-            _cfHint(_sdT('<strong>Title</strong> is the submission\'s name, address and RSS title; <strong>Description</strong> is the meta description; <strong>Media</strong> is the image (og:image). Each role belongs to one field in the form.')));
+            _cfHint(_sdT('<strong>Title</strong> is the submission\'s name, address and RSS title; <strong>Description</strong> is the meta description; <strong>Media</strong> is a picture (og:image, the feed). Several fields may hold Media, read in field order; every other role belongs to one field.')));
 
         if (isText) {
             html += row(_sdT('Format rule'),
