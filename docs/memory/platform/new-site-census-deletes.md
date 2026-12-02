@@ -26,6 +26,6 @@ description: Census ND1, fixed by ND2 (#12621): pages with submitted forms, thei
 - Before #12621 the screen counted binned pages with a plain `page_style` query and drew a disabled Delete the post would have accepted; the message named nothing among 181 pages.
 
 ## What is not a deletion fault?
-- What a template leaves of the starter site and a second template of the first (`new-site-census-leftovers.md`): what to do with those is the architect's, with the plan's three answers.
+- What a template leaves of the starter site and a second template of the first (`new-site-census-leftovers.md`): at installation the leftovers are taken (`install-starter-leftovers.md`); a second template of the first is left as it is.
 
 Related: docs/memory/platform/new-site-census-starts.md, docs/memory/platform/new-site-census-leftovers.md, docs/memory/platform/design-template-install-at-setup.md

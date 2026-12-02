@@ -26,4 +26,4 @@ module: install_first_day
 - Unchanged: the command line installation posts its own `install_from_folder` (`install-command-line.md`), the continued run and the owed-steps result (`install-owed-steps.md`).
 - Test: `tests/installer_five_steps_test.php`, `tests/install_first_day_test.php`.
 
-Related: docs/memory/platform/install-design-step.md, docs/memory/ui/installer-wizard-a11y.md
+Related: docs/memory/platform/install-overview.md, docs/memory/platform/install-design-step.md, docs/memory/ui/installer-wizard-a11y.md
