@@ -79,6 +79,7 @@ function pg_dashboard_v2_cards()
     $built[] = 'launch';
     $built = array_merge($built, array('firstweek', 'starthere'));
     $built = array_merge($built, array('sitesearch', 'notfound'));
+    $built = array_merge($built, array('seo', 'forms'));
 
     $card = function ($title, $icon, $category, $width, $period, $gate) {
         return array(
@@ -112,6 +113,8 @@ function pg_dashboard_v2_cards()
         'content'    => $card(lang('Content and design'), 'bi-layout-text-window', 'content', 'M', null, 'files'),
         'comments'   => $card(lang('Comment Moderation'), 'bi-chat-square-quote', 'content', 'S', null, 'files'),
         'files'      => $card(lang('File Management'), 'bi-hdd-stack', 'content', 'S', null, 'files'),
+        'seo'        => $card(lang('SEO health'), 'bi-clipboard2-pulse', 'content', 'S', null, 'seo'),
+        'forms'      => $card(lang('Form submissions'), 'bi-ui-checks', 'content', 'S', 1, 'submitted_forms'),
         // Visitors
         'visitors'   => $card(lang('Visitor Summaries'), 'bi-graph-up', 'visitors', 'M', 0, 'visitors'),
         'visitmap'   => $card(lang('Visitor map'), 'bi-geo-alt', 'visitors', 'S', 2, 'visitors'),
@@ -298,7 +301,7 @@ function pg_dashboard_v2_parts_config($id)
  */
 function pg_dashboard_v2_gates()
 {
-    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound');
+    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound', 'seo', 'submitted_forms');
 }
 
 /**
@@ -328,6 +331,38 @@ function pg_dashboard_v2_sitesearch_gate($visitors, $ready)
 function pg_dashboard_v2_notfound_gate($role, $ready)
 {
     return ((int) $role < 3) && (bool) $ready;
+}
+
+/**
+ * May the person see the SEO health card: staff (role < 3), who see the
+ * Pages screen's SEO summary it repeats, while the SEO columns are there
+ * (pg_seo_schema_ready()). A user (role 3) never: their Pages list is cut to
+ * their folders, so a site-wide count would tell of pages they cannot open.
+ * Pure.
+ *
+ * @param int  $role
+ * @param bool $ready pg_seo_schema_ready()
+ * @return bool
+ */
+function pg_dashboard_v2_seo_gate($role, $ready)
+{
+    return ((int) $role < 3) && (bool) $ready;
+}
+
+/**
+ * May the person see the Form submissions card: whoever may open Submitted
+ * Forms (validate_forms_access(): role < 3, or a user who manages forms),
+ * while the Forms module is on. A user's card counts their folders' forms
+ * only, as the list does. Pure.
+ *
+ * @param int  $role
+ * @param bool $manage_forms the user row's manage_forms
+ * @param bool $module       FORMS is on
+ * @return bool
+ */
+function pg_dashboard_v2_forms_gate($role, $manage_forms, $module)
+{
+    return (bool) $module && (((int) $role < 3) || (bool) $manage_forms);
 }
 
 /**
@@ -512,6 +547,14 @@ function pg_dashboard_v2_gate($gate, $user)
             return pg_dashboard_v2_sitesearch_gate($visitors, $visitors && pg_site_search_stats_ready());
         case 'notfound':
             return pg_dashboard_v2_notfound_gate($role, ($role < 3) && pg_not_found_log_ready());
+        case 'seo':
+            if ($role >= 3) {
+                return false;
+            }
+            require_once(PG_FUNCTIONS_DIR . '/seo.php');
+            return pg_dashboard_v2_seo_gate($role, pg_seo_schema_ready());
+        case 'submitted_forms':
+            return pg_dashboard_v2_forms_gate($role, !empty($user['manage_forms']), defined('FORMS') && (FORMS === true));
     }
 
     return false;

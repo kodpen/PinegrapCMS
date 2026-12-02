@@ -214,7 +214,8 @@ if (pg_seo_schema_ready()) {
 // condition of the list it links to: archived pages are left out everywhere,
 // as every list but the archive leaves them out, and the site map counts
 // only public pages, as its lists do (only those can be in sitemap.xml).
-// The access type is read once per folder.
+// The rows are pg_seo_pages_summary_rows(), which the dashboard's SEO health
+// card reads too.
 //
 // Not shown to basic users. Their list below is filtered to the folders they
 // can reach, so a site-wide total would both disagree with what they see and
@@ -223,31 +224,7 @@ if (pg_seo_schema_ready()) {
 $seo_summary = null;
 
 if ((USER_ROLE < 3) && pg_seo_schema_ready()) {
-    $seo_summary_rows = db_items(
-        "SELECT
-            page.page_folder,
-            page.sitemap,
-            page.page_search,
-            page.seo_flags,
-            page.seo_checked_at,
-            page.seo_analysis_current
-        FROM page
-        LEFT JOIN folder ON page.page_folder = folder.folder_id
-        WHERE ((folder.folder_archived = '0') OR (folder.folder_archived IS NULL))" . pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false));
-
-    $seo_summary_public_folders = array();
-
-    foreach ((array) $seo_summary_rows as $key => $row) {
-        $folder_id = (int) $row['page_folder'];
-
-        if (!isset($seo_summary_public_folders[$folder_id])) {
-            $seo_summary_public_folders[$folder_id] = (get_access_control_type($folder_id) == 'public');
-        }
-
-        $seo_summary_rows[$key]['public'] = $seo_summary_public_folders[$folder_id];
-    }
-
-    $seo_summary = pg_seo_pages_summary((array) $seo_summary_rows);
+    $seo_summary = pg_seo_pages_summary(pg_seo_pages_summary_rows());
 }
 
 $output_seo_summary = '';

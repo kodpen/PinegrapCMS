@@ -6282,4 +6282,58 @@
       min-height: 2.75rem;
     }
   }
+
+  /* SEO health and Form submissions cards: under the SEO figure a bar as
+     long as the average score, then a row per Pages filter with its count
+     in bold; the forms card's unanswered tag is a link to that list. */
+  .pg-dash-seo-bar {
+    display: block;
+    height: .375rem;
+    margin: .5rem 0 .625rem;
+    overflow: hidden;
+    border-radius: .1875rem;
+    background: var(--pgd-track);
+  }
+
+  .pg-dash-seo-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--pgd-chart-1);
+  }
+
+  .pg-dash-seo-list .pg-dash-item {
+    min-height: 2rem;
+  }
+
+  .pg-dash-seo-count {
+    flex: none;
+    font-size: .875rem;
+    color: var(--pgd-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  a.pg-dash-forms-waiting {
+    text-decoration: none;
+  }
+
+  a.pg-dash-forms-waiting:hover,
+  a.pg-dash-forms-waiting:focus-visible {
+    border-color: var(--pgd-warn);
+    color: var(--pgd-warn);
+    text-decoration: underline;
+  }
+
+  /* A phone: the SEO rows and the unanswered tag are 44 px targets. */
+  @media (max-width: 639.98px) {
+    .pg-dash-seo-list .pg-dash-item {
+      min-height: 2.75rem;
+    }
+
+    a.pg-dash-forms-waiting {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+  }
 }

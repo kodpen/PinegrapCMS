@@ -61,6 +61,8 @@ function pg_dashboard_v2_gallery_cards()
         'content'    => $g(lang('Pages edited lately, drafts, scheduled ones'), 1, 'boxes'),
         'comments'   => $g(lang('Comments waiting for approval, like a chat'), 0, 'chat'),
         'files'      => $g(lang('Storage ring and the files uploaded lately'), 0, 'rings'),
+        'seo'        => $g(lang('The average SEO score and what pages miss, each a Pages filter'), 1, 'gauge'),
+        'forms'      => $g(lang('Submissions form by form, and the ones not answered yet'), 1, 'bars'),
         'visitors'   => $g(lang('Visit chart, most read pages, sources'), 0, 'line'),
         'visitmap'   => $g(lang('Visitors city by city on a map'), 1, 'map'),
         'engagement' => $g(lang('Who is on the site now, the last 30 minutes, and when users were last online'), 0, 'live'),
