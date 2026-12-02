@@ -14,7 +14,7 @@ module: site_search_stats
 ## What does it read and show?
 - `pg_site_search_figures($from, $to, 5)`: the Site Search section's read (`visitors/site-search-rollup.md`) with five terms of each list instead of the section's 100. The period's days from `pg_site_search_period_start()`, today included.
 - Tiles: Searches and Found nothing (the summary's `searches` and `zero_results`), as the section counts them; nothing else is counted.
-- "Top searches": at most five terms (`PG_DASHBOARD_V2_SITESEARCH_ROWS`): the three most searched, then the terms that found nothing most often not yet listed, then the next most searched while there is room. A term from the second list, or one whose every search found nothing, shows the "Found nothing" tag in the warning tone instead of its count; its searches are in the title.
+- "Most searched terms": at most five terms (`PG_DASHBOARD_V2_SITESEARCH_ROWS`): the three most searched, then the terms that found nothing most often not yet listed, then the next most searched while there is room. A term from the second list, or one whose every search found nothing, shows the "Found nothing" tag in the warning tone instead of its count; its searches are in the title.
 - No search: the tiles at 0 and "Nobody searched the site in this period."
 - Foot: "Site search" to `visitors.php?p=<today|7d|30d>#site_search`, the overview on the card's period.
 

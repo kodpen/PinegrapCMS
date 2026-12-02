@@ -123,7 +123,7 @@ function pg_dashboard_v2_card_sitesearch($user, $period, $compare)
             array('label' => lang('Searches'), 'text' => pg_format_number((int) $figures['summary']['searches'], 0)),
             array('label' => lang('Found nothing'), 'text' => pg_format_number((int) $figures['summary']['zero_results'], 0)),
         ),
-        'rows_title' => lang('Top searches'),
+        'rows_title' => lang('Most searched terms'),
         'rows'       => $rows,
         'nothing'    => lang('Found nothing'),
         'none'       => lang('Nobody searched the site in this period.'),
