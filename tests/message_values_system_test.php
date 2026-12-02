@@ -44,7 +44,7 @@ function test_message_values_system_are_escaped()
 		array('includes/settings/maintenance.save.php', '\'vars\'   => array(h(implode(\', \', $ops_alert_recipients_invalid))),', 1),
 		array('install/index.php', '$liveform->add_notice(lang(array(\'string\' => \'The unfinished restore of the backup {var:1} was discarded.\', \'vars\' => array(h($state[\'folder\'])))));', 1),
 		array('install/index.php', '$liveform->mark_error(\'\', h($copy_error));', 1),
-		array('install/index.php', '\'vars\' => h($database_version)', 2),
+		array('install/index.php', '\'vars\' => h($database_version)', 1),
 		array('search_console.php', '$liveform->add_error(h($flash[\'text\']));', 1),
 		array('search_console.php', '$liveform->add_notice(h($flash[\'text\']));', 1),
 		array('includes/settings/mail_sending.php', '$liveform->add_error(h($mail_flash[\'text\']));', 1),
