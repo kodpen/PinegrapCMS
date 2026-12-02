@@ -410,7 +410,7 @@ description: Generated from the module field of the memory files: each includes/
 - `product_insights`: [[bug-hunt-product-insights]], [[product-insights]], [[product-insights-card]], [[product-insights-module]]
 - `product_list`: [[main-menu-products-out-of-stock]], [[product-list-paging]], [[product-list-stock-views]], [[product-modify-dialog]]
 - `product_questions`: [[comments-widget-two-forms]], [[product-questions]], [[product-questions-output]]
-- `prototype`: [[designer-prototype-viewer]], [[designer-prototype-viewer-links]], [[prototype-flow-viewer]], [[prototype-viewer-missed-click]], [[release-bundle-preview]]
+- `prototype`: [[designer-prototype-viewer]], [[designer-prototype-viewer-links]], [[prototype-flow-viewer]], [[prototype-viewer-missed-click]], [[prototype-viewer-sizes]], [[release-bundle-preview]]
 - `prototype_approval`: [[prototype-approval-fingerprints]]
 - `prototype_comments`: [[designer-prototype-comments-door]], [[designer-prototype-comments-list]], [[designer-prototype-comments-task]], [[prototype-comments]], [[prototype-comments-ping]], [[prototype-comments-place]]
 - `prototype_events`: [[prototype-approval-events]]
