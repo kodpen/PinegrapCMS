@@ -3341,6 +3341,34 @@ function pg_catalog_list_jsonld($products, $base, $listing_page_name, $detail_pa
 }
 
 /**
+ * The ItemList of a product group shown on a classic catalog detail page:
+ * its products at /<detail page>/<address name>, named as the list names
+ * them (short description, else the stock name). A product without an
+ * address name has no page of its own there and is left out. null for none.
+ *
+ * @param array  $products          rows with name, short_description, address_name
+ * @param string $base              the site's address with its path ("https://host/")
+ * @param string $detail_page_name  the catalog detail page
+ * @return array|null
+ */
+function pg_catalog_group_list_jsonld($products, $base, $detail_page_name)
+{
+    $entries = array();
+
+    foreach ((array) $products as $product) {
+        $address = trim((string) ($product['address_name'] ?? ''));
+        $name = trim((string) ($product['short_description'] ?? ''));
+
+        $entries[] = array(
+            'url'  => ($address !== '') ? $base . encode_url_path((string) $detail_page_name) . '/' . encode_url_path($address) : '',
+            'name' => ($name !== '') ? $name : (string) ($product['name'] ?? ''),
+        );
+    }
+
+    return pg_item_list_jsonld($entries);
+}
+
+/**
  * A form list's ItemList: the records as the list shows them, each at its
  * record page's address (pg_sw_record_url()), named by its title. null
  * without a record page: a record without an address of its own is no list
