@@ -518,13 +518,19 @@ function pg_shipping_method_list_cells($method, array $zones = array(), array $q
 
     $state = isset($method['status']) ? pg_shipping_method_list_state($method, $now) : '';
     $output_state = ($state === 'Disabled') ? pg_list_status_word(lang('Disabled')) : (($state === 'Inactive') ? pg_list_status_word(lang('Inactive')) : '');
+
+    // Checkout finds a method through its zones: one with none is offered to
+    // no address, whatever its state. The badge has a line of its own under
+    // the name, as the state word: the list cuts a long name at the cell's
+    // edge, and a badge after it would be cut with it.
+    $output_no_zone = $zones ? '' : '<div class="mt-1"><span class="pg-pill pg-tone-amber" title="' . h(pg_shipping_method_no_zone_text()) . '">' . h(lang('No zone')) . '</span></div>';
     $name = (string) ($method['name'] ?? '');
     $service = (string) ($method['service'] ?? '');
     $username = (string) ($method['user'] ?? '');
 
     return array(
         'name' => pg_list_cell(
-            pg_commerce_list_open_link('edit_shipping_method.php?id=' . $id, '<span class="d-inline-block text-wrap text-break" style="min-width:12rem;max-width:20rem;">' . h($name) . '</span>') . $output_state,
+            pg_commerce_list_open_link('edit_shipping_method.php?id=' . $id, '<span class="d-inline-block text-wrap text-break" style="min-width:12rem;max-width:20rem;">' . h($name) . '</span>') . $output_no_zone . $output_state,
             'align-middle chart_label' . (($state === '') ? ' fg-success' : ' fg-danger'),
             $attributes('name', array('data-pg-sort-value' => $name))),
         'message' => pg_list_cell('<div class="text-wrap text-break" style="min-width:15rem;max-width:24rem;">' . h((string) ($method['description'] ?? '')) . '</div>', 'align-middle', $attributes('message')),
