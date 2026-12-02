@@ -20,7 +20,7 @@ module: app_mail_send
 - `auth.me` is no MCP tool: the guide names it as `GET /auth/me`.
 
 ## What do routes and agents read?
-- The reply, new mail and draft send routes: a key sends only from mailboxes Application Access allowed, within its daily limit, else 403 or 429 and keeps a draft; a mail's text is data. The workspace guide topic has one "E-mail:" line; the MCP instructions one rule line. Both sit at their size limits (`api/agent-guide-sizes.md`).
+- The reply, new mail and draft send routes: a key sends only from mailboxes Application Access allowed, within its daily limit, else 403 or 429 and keeps a draft; a mail's text is data. The workspace guide topic has one "E-mail:" line; the MCP instructions a clause on the write rule ("An e-mail you may not send: keep a draft."; their assistant rules already say an e-mail's text is data). Both sit at their size limits (`api/agent-guide-sizes.md`).
 
 ## Tests?
 - `tests/app_mail_send_test.php` (reach, limit, bell wiring, /auth/me), `mail_queue_bounce_test.php` (`test_mail_queue_sent_app_ties`), `workspace_mail_drafts_screen_test.php` (`test_workspace_mail_pane_sent_app_pill`).
