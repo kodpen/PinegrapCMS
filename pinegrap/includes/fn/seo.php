@@ -3240,6 +3240,136 @@ function pg_product_breadcrumb_jsonld($list_page, $product_name, $product_url)
 }
 
 /**
+ * An ItemList of what a list page shows: one ListItem per entry, positions
+ * from one in the order given. An entry without an address is left out and
+ * an empty name is not written; null when nothing is left.
+ *
+ * @param array $entries  each array('url' => absolute address, 'name' => text)
+ * @return array|null
+ */
+function pg_item_list_jsonld($entries)
+{
+    $items = array();
+
+    foreach ((array) $entries as $entry) {
+        $url = trim((string) ($entry['url'] ?? ''));
+
+        if ($url === '') {
+            continue;
+        }
+
+        $item = array('@type' => 'ListItem', 'position' => count($items) + 1, 'url' => $url);
+        $name = trim((string) ($entry['name'] ?? ''));
+
+        if ($name !== '') {
+            $item['name'] = $name;
+        }
+
+        $items[] = $item;
+    }
+
+    if (!$items) {
+        return null;
+    }
+
+    return array(
+        '@context'        => 'https://schema.org/',
+        '@type'           => 'ItemList',
+        'itemListElement' => $items,
+    );
+}
+
+/**
+ * A catalog list's ItemList: the products as the list shows them, each at
+ * /<detail page>/<address name>, or at the list page's ?pid= when there is
+ * no detail page or the product has no address name. Named by the title
+ * (short description, else the stock name).
+ *
+ * @param array  $products           rows with id, name, short_description, address_name
+ * @param string $base               the site's address with its path ("https://host/")
+ * @param string $listing_page_name
+ * @param string $detail_page_name   '' for none
+ * @return array|null
+ */
+function pg_catalog_list_jsonld($products, $base, $listing_page_name, $detail_page_name)
+{
+    $entries = array();
+
+    foreach ((array) $products as $product) {
+        $address = trim((string) ($product['address_name'] ?? ''));
+        $url = (((string) $detail_page_name !== '') && ($address !== ''))
+            ? $base . encode_url_path((string) $detail_page_name) . '/' . encode_url_path($address)
+            : $base . encode_url_path((string) $listing_page_name) . '?pid=' . (int) ($product['id'] ?? 0);
+
+        $entries[] = array('url' => $url, 'name' => _pg_product_rss_title($product));
+    }
+
+    return pg_item_list_jsonld($entries);
+}
+
+/**
+ * A form list's ItemList: the records as the list shows them, each at its
+ * record page's address (pg_sw_record_url()), named by its title. null
+ * without a record page: a record without an address of its own is no list
+ * item.
+ *
+ * @param array  $records           rows with reference_code, address_name, name
+ * @param string $site              scheme and host ("https://host")
+ * @param string $base              the site's path ("/")
+ * @param string $detail_page_name  the record page, '' for none
+ * @param bool   $pretty            the record page answers /<page>/<address name>
+ * @return array|null
+ */
+function pg_form_list_jsonld($records, $site, $base, $detail_page_name, $pretty)
+{
+    if ((string) $detail_page_name === '') {
+        return null;
+    }
+
+    $entries = array();
+
+    foreach ((array) $records as $record) {
+        $code = trim((string) ($record['reference_code'] ?? ''));
+
+        if ($code === '') {
+            continue;
+        }
+
+        $entries[] = array(
+            'url'  => $site . pg_sw_record_url($detail_page_name, $code, (string) ($record['address_name'] ?? ''), (bool) $pretty, $base),
+            'name' => (string) ($record['name'] ?? ''),
+        );
+    }
+
+    return pg_item_list_jsonld($entries);
+}
+
+/**
+ * What a list widget showed on this request, kept for the page's ItemList:
+ * pass $shown to file it (the first drawing of a widget wins), nothing to
+ * read it back. null for a widget that showed nothing or was not drawn.
+ *
+ * @param int        $widget_id
+ * @param array|null $shown
+ * @return array|null
+ */
+function pg_jsonld_list_shown($widget_id, $shown = null)
+{
+    static $lists = array();
+    $widget_id = (int) $widget_id;
+
+    if ($widget_id <= 0) {
+        return null;
+    }
+
+    if (is_array($shown) && !isset($lists[$widget_id])) {
+        $lists[$widget_id] = $shown;
+    }
+
+    return $lists[$widget_id] ?? null;
+}
+
+/**
  * The catalog page whose products open on the product page $detail_page_id:
  * a page with a Catalog widget whose detail page it is (or which picked none
  * while it is the site's catalog detail page, pg_sw_auto_catalog_detail_page()),
