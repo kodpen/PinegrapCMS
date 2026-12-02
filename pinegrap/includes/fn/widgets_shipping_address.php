@@ -189,6 +189,26 @@ function pg_sa_date_input_value($value)
 }
 
 /**
+ * The bounds of a custom arrival day box: today as its first day and the
+ * arrival date's latest allowed day as its last, when each is a real date.
+ * The handler refuses a day outside them; the box keeps the visitor from
+ * picking one.
+ *
+ * @param string $max   arrival_dates.custom_maximum_arrival_date ('0000-00-00' for none)
+ * @param string $today Y-m-d in the site's time zone
+ * @return array 'min' and 'max' => Y-m-d, each only when real
+ */
+function pg_sa_custom_day_bounds($max, $today)
+{
+    $bounds = array();
+    $today = pg_shipment_date((string)$today);
+    $max = pg_shipment_date((string)$max);
+    if ($today !== '') $bounds['min'] = $today;
+    if ($max !== '') $bounds['max'] = $max;
+    return $bounds;
+}
+
+/**
  * The widget's visibility flags.
  *
  * @param bool $has_recipient    a recipient of the visitor's order is being edited
@@ -447,16 +467,14 @@ function _pg_sa_page_settings($page_id, $cfg)
     return $row;
 }
 
-// The arrival dates a visitor may request now, in the classic page's order.
+// The arrival dates a visitor may request now, in the classic page's order:
+// the window the handler accepts a posted id in.
 function _pg_sa_arrival_dates()
 {
     return (array)db_items(
-        "SELECT id, name, description, default_selected, custom
+        "SELECT id, name, description, default_selected, custom, custom_maximum_arrival_date
         FROM arrival_dates
-        WHERE
-            (status = 'enabled')
-            AND (start_date <= CURRENT_DATE())
-            AND (concat(end_date, ' " . ECOMMERCE_END_OF_DAY_TIME . "') > NOW())
+        WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
         ORDER BY sort_order, arrival_date");
 }
 
@@ -501,12 +519,30 @@ function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
             if ($chosen['custom']) $values['custom_arrival_date'] = (string)$chosen['arrival_date'];
         }
     }
-    if ($values['arrival_date'] === '') {
-        foreach ($arrival_dates as $d) {
-            if ($d['default_selected']) { $values['arrival_date'] = (string)$d['id']; break; }
-        }
-    }
+    $chosen_id = $values['arrival_date'];
+    $values['arrival_date'] = pg_sa_start_arrival_choice($chosen_id, $arrival_dates);
+    if ($values['arrival_date'] !== $chosen_id) $values['custom_arrival_date'] = '';
     return $values;
+}
+
+/**
+ * The arrival choice the form starts with: the recipient's stored one while
+ * the list still offers it, else the list's default, else none. A stored
+ * choice that has ended or been switched off has no radio to check.
+ *
+ * @param string $chosen_id     ship_tos.arrival_date_id, '' for none
+ * @param array  $arrival_dates rows of _pg_sa_arrival_dates() (id, default_selected)
+ * @return string
+ */
+function pg_sa_start_arrival_choice($chosen_id, $arrival_dates)
+{
+    $chosen_id = (string)$chosen_id;
+    $default = '';
+    foreach ((array)$arrival_dates as $d) {
+        if ($chosen_id !== '' && (string)$d['id'] === $chosen_id) return $chosen_id;
+        if ($default === '' && !empty($d['default_selected'])) $default = (string)$d['id'];
+    }
+    return $default;
 }
 
 // Put the stored answers of a custom shipping or billing form into the
@@ -838,7 +874,15 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
             _pg_acct_check_value($t, 'arrival_date', $values['arrival_date']);
             if ($d['custom']) {
                 $day = ($values['arrival_date'] === (string)$did) ? pg_sa_date_input_value($values['custom_arrival_date']) : '';
+                $bounds = pg_sa_custom_day_bounds((string)$d['custom_maximum_arrival_date'], date('Y-m-d'));
+                // A day that has passed is not filled back: below the box's
+                // first day it would stop the form's submit with no choice of
+                // its own picked.
+                if ($day !== '' && isset($bounds['min']) && $day < $bounds['min']) $day = '';
                 _pg_member_fill_control($t, 'custom_arrival_date_' . $did, $day);
+                _pg_member_edit_control($t, 'custom_arrival_date_' . $did, function (&$node) use ($bounds) {
+                    foreach ($bounds as $attr => $v) _pg_member_set_attr($node, $attr, $v);
+                });
             } else {
                 _pg_member_drop_control($t, 'custom_arrival_date_' . $did);
             }

@@ -92,11 +92,11 @@ pg_liveform_single_values($liveform, array('salutation', 'first_name', 'last_nam
 pg_liveform_single_values($liveform, array('custom_arrival_date_' . $liveform->get_field_value('arrival_date')));
 pg_liveform_salutation_values($liveform, array('salutation'));
 
-$liveform->validate_required_field('first_name', 'First Name is required.');
-$liveform->validate_required_field('last_name', 'Last Name is required.');
-$liveform->validate_required_field('address_1', 'Address 1 is required.');
-$liveform->validate_required_field('city', 'City is required.');
-$liveform->validate_required_field('country', 'Country is required.');
+$liveform->validate_required_field('first_name', lang('First Name is required.'));
+$liveform->validate_required_field('last_name', lang('Last Name is required.'));
+$liveform->validate_required_field('address_1', lang('Address 1 is required.'));
+$liveform->validate_required_field('city', lang('City is required.'));
+$liveform->validate_required_field('country', lang('Country is required.'));
 
 // If a country has been selected and then determine if state and zip code are required.
 if ($liveform->get('country')) {
@@ -108,7 +108,7 @@ if ($liveform->get('country')) {
         WHERE countries.code = '" . e($liveform->get('country')) . "'
         LIMIT 1")
     ) {
-        $liveform->validate_required_field('state', 'State/Province is required.');
+        $liveform->validate_required_field('state', lang('State/Province is required.'));
     }
 
     // If this country requires a zip code, then require it.
@@ -117,13 +117,13 @@ if ($liveform->get('country')) {
             "SELECT zip_code_required FROM countries
             WHERE code = '" . e($liveform->get('country')) . "'")
     ) {
-        $liveform->validate_required_field('zip_code', 'Zip/Postal Code is required.');
+        $liveform->validate_required_field('zip_code', lang('Zip/Postal Code is required.'));
     }
 }
 
 // if the shipping address and arrival page has the address type field enabled, then require the field
 if ($address_type == 1) {
-    $liveform->validate_required_field('address_type', 'Address Type is required.');
+    $liveform->validate_required_field('address_type', lang('Address Type is required.'));
 }
 
 // If a custom shipping form is enabled, then submit form.
@@ -147,7 +147,7 @@ $row = mysqli_fetch_row($result);
 
 // if there was at least one active arrival date, require arrival date
 if ($row[0] > 0) {
-    $liveform->validate_required_field('arrival_date', 'Requested Arrival Date is required.');
+    $liveform->validate_required_field('arrival_date', lang('Requested Arrival Date is required.'));
 }
 
 // Written to the ship_tos row below even when no arrival date was submitted.
@@ -187,7 +187,7 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
     // if selected arrival date has a custom field, set arrival date to custom arrival date and require custom field
     if ($arrival_date_custom == 1) {
         $arrival_date = prepare_form_data_for_input($liveform->get_field_value('custom_arrival_date_' . $liveform->get_field_value('arrival_date')), 'date');
-        $liveform->validate_required_field('custom_arrival_date_' . $liveform->get_field_value('arrival_date'), 'A custom arrival date is required, because you selected ' . h($arrival_date_name) . '.');
+        $liveform->validate_required_field('custom_arrival_date_' . $liveform->get_field_value('arrival_date'), lang(array('string' => 'A custom arrival date is required, because you selected {var:1}.', 'vars' => array(h($arrival_date_name)))));
         
         // if there is not already an error for the custom date field, then validate date
         if ($liveform->check_field_error('custom_arrival_date_' . $liveform->get_field_value('arrival_date')) == false) {
@@ -221,6 +221,16 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
             && ($arrival_date > $arrival_date_custom_maximum_arrival_date)
         ) {
             $liveform->mark_error('custom_arrival_date_' . $liveform->get_field_value('arrival_date'), lang(array('string' => 'The custom arrival date that you entered is after the latest allowed arrival date. Please enter a date that is on or before {var:1}.', 'vars' => array(prepare_form_data_for_output($arrival_date_custom_maximum_arrival_date, 'date')))));
+            $arrival_date = '';
+        }
+
+        // A day before today: no method can meet it, and the address is not
+        // the problem, so it is not left to the shipping method check below.
+        if (
+            ($liveform->check_field_error('custom_arrival_date_' . $liveform->get_field_value('arrival_date')) == false)
+            && pg_arrival_date_passed($arrival_date, date('Y-m-d'))
+        ) {
+            $liveform->mark_error('custom_arrival_date_' . $liveform->get_field_value('arrival_date'), lang('Sorry, the requested arrival date has already passed. Please choose a later date.'));
             $arrival_date = '';
         }
     }
