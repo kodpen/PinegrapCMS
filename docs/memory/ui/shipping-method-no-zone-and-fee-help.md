@@ -20,6 +20,7 @@ description: Shipping methods: a method with no zone is marked No zone on the fo
 - `tests/shipping_method_form_test.php` pins the sum's lines in `shipping.php`: a change to the sum fails it, and the help is rewritten with it.
 
 ## What else was fixed?
+- The list's Name and Message cells carry only a `max-width` (#12937): a fixed `min-width` of 12rem and 15rem was wider than a phone card's value column, so at 390 px the message ran past the card and was cut.
 - The shipping methods list's headings are whole: "Primary Weight Rate", "Secondary Weight Rate" (`pg_shipping_method_list_columns()`, the sort menu).
 - The Turkish starter's "ABC Kargo" had Start Time `0000-00-00`; the edit screen shows a zero date empty and refuses to save it, so the method could not be edited without typing one. The dump has `2017-01-01 00:00:00`, as the other methods; installed sites keep theirs.
 

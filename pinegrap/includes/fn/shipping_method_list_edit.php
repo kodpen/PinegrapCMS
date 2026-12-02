@@ -531,10 +531,10 @@ function pg_shipping_method_list_cells($method, array $zones = array(), array $q
 
     return array(
         'name' => pg_list_cell(
-            pg_commerce_list_open_link('edit_shipping_method.php?id=' . $id, '<span class="d-inline-block text-wrap text-break" style="min-width:12rem;max-width:20rem;">' . h($name) . '</span>') . $output_no_zone . $output_state,
+            pg_commerce_list_open_link('edit_shipping_method.php?id=' . $id, '<span class="d-inline-block text-wrap text-break" style="max-width:20rem;">' . h($name) . '</span>') . $output_no_zone . $output_state,
             'align-middle chart_label' . (($state === '') ? ' fg-success' : ' fg-danger'),
             $attributes('name', array('data-pg-sort-value' => $name))),
-        'message' => pg_list_cell('<div class="text-wrap text-break" style="min-width:15rem;max-width:24rem;">' . h((string) ($method['description'] ?? '')) . '</div>', 'align-middle', $attributes('message')),
+        'message' => pg_list_cell('<div class="text-wrap text-break" style="max-width:24rem;">' . h((string) ($method['description'] ?? '')) . '</div>', 'align-middle', $attributes('message')),
         'code' => pg_list_cell('<span class="badge fg-body fw-light">' . h((string) ($method['code'] ?? '')) . '</span>', 'align-middle', $attributes('code', array('data-pg-sort-value' => (string) ($method['code'] ?? '')))),
         'service' => pg_list_cell(h(($service !== '') ? get_shipping_service_name($service) : ''), 'align-middle', $attributes('service')),
         'realtime_rate' => $check('realtime_rate', 'realtime_rate'),

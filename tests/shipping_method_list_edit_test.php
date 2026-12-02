@@ -202,3 +202,14 @@ function test_shipping_method_no_zone_notice_reads_the_stored_links()
 		pg_assert_contains('pg_shipping_method_no_zone_notice(pg_shipping_method_stored_zone_ids($saved_id))', $source, $file);
 	}
 }
+
+function test_shipping_list_name_and_message_fit_a_phone_card()
+{
+	// On a phone a row is a card whose value column is narrower than 15rem:
+	// a fixed min-width pushed the message past the card's edge, where it
+	// was cut. The list caps and wraps every cell itself.
+	$cells = pg_shipping_method_list_cells(pg_test_shipping_quick_method(), array('<Zone>'), array());
+
+	pg_assert_true(strpos($cells['name']['html'], 'min-width') === false, 'the name has no fixed min-width');
+	pg_assert_true(strpos($cells['message']['html'], 'min-width') === false, 'the message has no fixed min-width');
+}
