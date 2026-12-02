@@ -9488,6 +9488,8 @@ function pg_design_template_prepare($template_id, $user)
     $widget_out = array_values($widget_out);
     $shared_out = array_values($shared_out);
 
+    // The blog form page's settings carry the mark that records it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
     $pages = array();
     foreach ($tpl_pages as $p) {
         $key  = (string)$p['key'];
@@ -9505,7 +9507,7 @@ function pg_design_template_prepare($template_id, $user)
             'page_search'           => isset($p['search']) ? (int)(bool)$p['search'] : 1,
             'page_sitemap'          => isset($p['sitemap']) ? (int)(bool)$p['sitemap'] : 1,
             'page_noindex'          => !empty($p['noindex']) ? 1 : 0,
-            'formSettings'          => (isset($p['form']) && is_array($p['form'])) ? _pg_tpl_fill($p['form'], $vars) : null,
+            'formSettings'          => pg_blog_form_template_form_settings($key, (isset($p['form']) && is_array($p['form'])) ? _pg_tpl_fill($p['form'], $vars) : null),
             'tree'                  => $tree,
         ) + pg_design_template_page_comments($c, $vars);
     }

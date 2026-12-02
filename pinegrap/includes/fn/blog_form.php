@@ -57,6 +57,53 @@ function pg_blog_form_template_page_id($pages)
 }
 
 /**
+ * A template page's form settings as the editor's Choose a Template hands
+ * them out: the blog form page's carry the mark blog_form, which the form
+ * save that creates the form records (pg_blog_form_record_settings()), since
+ * a design published from the editor never passes the template's page keys
+ * to the server. Pure.
+ *
+ * @param string     $page_key the template's page key
+ * @param array|null $form     the page's form settings, null for none
+ * @return array|null
+ */
+function pg_blog_form_template_form_settings($page_key, $form)
+{
+    if (!is_array($form) || ((string) $page_key !== pg_blog_form_template_key())) {
+        return $form;
+    }
+    $form['blog_form'] = 1;
+
+    return $form;
+}
+
+/**
+ * Do these form settings carry the blog form mark? Pure.
+ *
+ * @param mixed $settings
+ * @return bool
+ */
+function pg_blog_form_settings_marked($settings)
+{
+    return is_array($settings) && !empty($settings['blog_form']);
+}
+
+/**
+ * Record the form a save has just created as the site's blog form when its
+ * settings carry the mark.
+ *
+ * @param int   $page_id
+ * @param array $settings
+ * @return void
+ */
+function pg_blog_form_record_settings($page_id, $settings)
+{
+    if (((int) $page_id > 0) && pg_blog_form_settings_marked($settings)) {
+        pg_config_text_save(pg_blog_form_config_name(), (string) (int) $page_id);
+    }
+}
+
+/**
  * The blog form among the candidates: the recorded template form when it is
  * still a form, else the form named BLOG, else none. Pure.
  *

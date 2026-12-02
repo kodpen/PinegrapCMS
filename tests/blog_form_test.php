@@ -67,3 +67,18 @@ function test_add_submitted_form_heading()
 {
 	pg_assert_same('Blog: New', pg_add_submitted_form_heading('Blog'));
 }
+
+// A template's blog form page carries the mark the form save records it by,
+// so a design published from the editor's Choose a Template records it too;
+// other pages and a page without a form are left as they are.
+function test_blog_form_template_form_settings_marks_blog_new()
+{
+	$marked = pg_blog_form_template_form_settings('blog_new', array('form_name' => 'Blog'));
+	pg_assert_same(array('form_name' => 'Blog', 'blog_form' => 1), $marked);
+	pg_assert_true(pg_blog_form_settings_marked($marked));
+	pg_assert_same(array('form_name' => 'Shop'), pg_blog_form_template_form_settings('shop_new', array('form_name' => 'Shop')));
+	pg_assert_same(null, pg_blog_form_template_form_settings('blog_new', null));
+	pg_assert_true(!pg_blog_form_settings_marked(array('form_name' => 'Blog')));
+	pg_assert_true(!pg_blog_form_settings_marked(array('blog_form' => 0)));
+	pg_assert_true(!pg_blog_form_settings_marked('blog'));
+}
