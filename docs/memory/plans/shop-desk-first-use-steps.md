@@ -4,7 +4,8 @@ description: Steps OL1 and OS1 of shop-desk-first-use: the Orders list's empty s
 ---
 
 ## OL1: what does the Orders list say when its filters hide orders?
-- `view_orders.php`. Type (`online` at first, about line 113) and Status (`complete_or_exported`, 109) are kept in the session.
+- `view_orders.php`. Order Type and Status (`complete_or_exported` at first, about line 109) are kept in the session.
+- With no Order Type in the session the list opens on `any` (owner, poll 21, `workflow/decisions-made-product-140.md`): the default written at about line 113, with its comment. `ui/dashboard-list-links.md` calls the list's own default online orders and is corrected.
 - One more count: the orders of the same dates and search with the Type and Status filters taken off, through the list's own WHERE builder (one bounded query, no new index).
 - When it is higher than the rows shown, one line says so: "N orders of these dates are hidden by the filters." with the links "Show all types" and "Show every status", each offered only when it would add rows; both keep the dates and the search. On an empty table the line stands in the empty state; above a table with rows it is a quiet line.
 - With no order at all in the dates the empty state is the look's (`ui/screen-composition-rules.md`): "Add order" for whoever may open the counter.
@@ -17,6 +18,7 @@ description: Steps OL1 and OS1 of shop-desk-first-use: the Orders list's empty s
 
 ## OS1: what does the cancel box say?
 - The box (`#order-cancel-modal`) lists what `process_order_cancellation()` does to this order, a line only where it applies: the payment line it has today; "The customer gets an e-mail" or "No e-mail is sent" (`pg_order_cancellation_mails_customer()`); gift cards the order issued end; commissions are voided; event places are freed; for a line that took stock (`order_items.stock_taken`) "The stock is not put back: correct it by hand"; the ERP invoice line it has today.
+- The stock line stands until `cancel-stock-put-back.md`, step CK3, puts a switch in its place; CK3 starts after OS1 has landed.
 - The lines come from one function, `pg_order_cancel_effects()`, pure over the rows it is given and tested; the list's and the bulk cancel's confirm may read it later, this step wires the order screen only.
 
 ## OS1: what does a cancelled order show?
