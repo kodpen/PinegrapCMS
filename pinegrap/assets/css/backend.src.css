@@ -23812,14 +23812,20 @@ button.ws-file-name {
   background: var(--bs-gray-800);
   color: var(--bs-gray-300);
 }
-.office-slides-present-close {
+.office-slides-present-close,
+.office-slides-present-play {
   position: absolute;
   top: .75rem;
   right: .75rem;
   color: var(--bs-gray-050);
   background: var(--pg-scrim);
 }
-.office-slides-present-close:focus-visible {
+/* A canvas's Play or Pause, left of Close. */
+.office-slides-present-play {
+  right: 3.75rem;
+}
+.office-slides-present-close:focus-visible,
+.office-slides-present-play:focus-visible {
   outline: var(--pg-focus-ring-width) solid var(--bs-gray-050);
   outline-offset: var(--pg-focus-ring-offset);
 }

@@ -939,7 +939,18 @@
             img.loading = 'lazy';
             link.appendChild(img);
             link.addEventListener('click', function (event) {
-                if (opts.showImage && !(event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1)) {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1) {
+                    return;
+                }
+
+                // A drawing of two scenes or more opens as Slides.
+                if (opts.scenes && (drawingFile.scenes >= 2)) {
+                    event.preventDefault();
+                    opts.scenes(drawingFile, false);
+                    return;
+                }
+
+                if (opts.showImage) {
                     event.preventDefault();
                     opts.showImage(drawingFile.drawn || joinedCard.drawing.url);
                 }
@@ -951,13 +962,25 @@
                 window.PGWsCanvasPicture.mount({ id: message.id, file: drawingFile }, img, link, h);
             }
 
-            // A drawing with data layers: drawn again from the rows this
-            // reader may read.
-            if (joinedCard.drawing.data && window.PGWsCanvasPicture) {
+            stage.appendChild(link);
+
+            // A drawing with a list of scenes: from two scenes on, its first
+            // scene, the pill and Present under it; with data layers drawn
+            // again from the rows this reader may read.
+            if (joinedCard.drawing.scenes && opts.scenes && opts.scenesBar && window.PGWsCanvasPicture && window.PGWsCanvasPicture.scenes) {
+                var scenesBar = null;
+
+                window.PGWsCanvasPicture.scenes({ id: message.id, file: drawingFile }, img, h, function (count) {
+                    drawingFile.scenes = count;
+
+                    if (!scenesBar && link.parentNode) {
+                        scenesBar = opts.scenesBar(count, function () { opts.scenes(drawingFile, true); });
+                        link.parentNode.insertBefore(scenesBar, link.nextSibling);
+                    }
+                });
+            } else if (joinedCard.drawing.data && window.PGWsCanvasPicture) {
                 window.PGWsCanvasPicture.follow({ id: message.id, file: drawingFile }, img, h);
             }
-
-            stage.appendChild(link);
         }
 
         [['drawing', 'bi-vector-pen'], ['page', 'bi-window']].forEach(function (pair) {

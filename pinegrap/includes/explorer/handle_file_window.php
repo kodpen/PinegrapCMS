@@ -90,6 +90,10 @@ function pg_explorer_handle_file_get($type, $request, $user)
         }
     }
 
+    // A canvas of two scenes or more opens as Slides: its reader may edit
+    // the file, so may already open this document in the Artifact Canvas.
+    $payload['canvas_doc'] = $payload['on_disk'] ? pg_image_editor_canvas_slides_doc((int) $file['id']) : null;
+
     $payload['editor_max_label'] = convert_bytes_to_string(pg_explorer_editor_max_bytes());
     $payload['webp_copy'] = pg_explorer_file_webp_copy($file, $extension, $path);
 
