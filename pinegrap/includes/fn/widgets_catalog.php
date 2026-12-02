@@ -7760,16 +7760,15 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
 function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array(), $category_root = 0)
 {
     $currency_code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
-    $description = trim(strip_tags((string)_pg_product_rss_description($product)));
-    if ($description === '') $description = (string)lang('No Description');
+    $description = pg_product_jsonld_description($product);
 
     $data = array(
         '@context'    => 'https://schema.org/',
         '@type'       => 'Product',
         'name'        => _pg_product_rss_title($product),
-        'description' => $description,
-        'sku'         => isset($product['name']) ? $product['name'] : '',
     );
+    if ($description !== '') $data['description'] = $description;
+    $data['sku'] = isset($product['name']) ? $product['name'] : '';
     if (!empty($product['brand']))  $data['brand'] = array('@type' => 'Brand', 'name' => $product['brand']);
     if (!empty($product['mpn']))    $data['mpn']  = $product['mpn'];
     if (!empty($product['gtin']))   $data['gtin'] = $product['gtin'];

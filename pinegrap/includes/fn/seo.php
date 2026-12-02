@@ -3044,6 +3044,22 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
 }
 
 /**
+ * The description of a Product block: its meta description, else its full
+ * description as text (_pg_product_rss_description(), entities decoded),
+ * without tags; '' when the product has neither, and the block then leaves
+ * description out rather than state a stand-in text.
+ *
+ * @param array $product meta_description, full_description
+ * @return string
+ */
+function pg_product_jsonld_description($product)
+{
+    $text = function_exists('_pg_product_rss_description') ? (string) _pg_product_rss_description((array) $product) : '';
+
+    return trim(strip_tags($text));
+}
+
+/**
  * The image of a Product: its picture, then its gallery, each address once,
  * only files every visitor can open. $public_names lists those file names
  * (null: no check). One address as a string, several as a list, '' for none.

@@ -2867,9 +2867,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 'name'     => ($item['short_description'] != '') ? $item['short_description'] : $item['name'],
                             );
 
-                            $jsonld['description'] = ($item['meta_description'] != '')
-                                ? strip_tags($item['meta_description'])
-                                : lang('No Description');
+                            // The meta description, else the full one as
+                            // text, as the Catalog Detail widget writes it.
+                            if (($jsonld_description = pg_product_jsonld_description($item)) !== '') {
+                                $jsonld['description'] = $jsonld_description;
+                            }
 
                             if ($item['name'] != '') {
                                 $jsonld['sku'] = $item['name'];
