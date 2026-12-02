@@ -11,7 +11,7 @@ priority: 6
 
 ## Which rule holds after it?
 - A number the list or the menu shows has a place that explains it and goes when that place is opened. No count without a place; no place whose opening leaves its count.
-- A notification of a channel is a `ws_inbox` line with `channel_id` above zero. A discussion's line counts on the discussion's row when the reader's "My discussions" lists it, else on its parent channel's row.
+- A notification of a channel is a `ws_inbox` line with `channel_id` above zero. A discussion's line counts on the discussion's row; one "My discussions" does not list gets a row of its own while the line stands (`workspace/workspace-notice-places.md`).
 - A line with no channel counts on the cell of the tool whose screen it opens (My Tasks, My Notes, Data, Flows, Work Calendar, My calendar) while the reader's list draws that cell. It falls when its record is opened; a line that names no record, when its tool's screen is opened.
 - An e-mail's line and a scheduled message's have no place in the list: the bell alone, and not in the menu's count.
 - Accent in the list means a notification. A place's own count (unread messages, tasks due) is quiet.

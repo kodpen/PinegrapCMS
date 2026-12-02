@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-workspace-notice-counts
-description: The bug hunt of the Workspace's notification places (2026-12-01): the menu's Workspace count that did not fall or lost its direct messages, what was read clean, the open question
+description: The bug hunt of the Workspace's notification places (2026-12-01): the menu's Workspace count that did not fall or lost its direct messages, what was read clean, the discussion question and its answer
 ---
 
 ## Which area was hunted?
@@ -17,7 +17,7 @@ description: The bug hunt of the Workspace's notification places (2026-12-01): t
 - My Tasks' group: its number equals the Tasks cell, it leaves with its last row, every dot of an opened task goes (list and Board).
 - On the sandbox, two staff accounts, 1,440 and 390 px, light and dark: the counts, the group and the dots fall together without a reload; no visual fault met.
 
-## What is left as a question?
-- A discussion's line counts on its parent channel's row when "My discussions" does not list it (closed, or beyond its 50), yet opening the parent reads only the parent's lines (`ws_channel_notices_condition()`): the row's count goes on opening and comes back with the next sync. Which place reads it is the architect's call.
+## What became of the open question?
+- A discussion's line counted on its parent channel's row when "My discussions" did not list it, yet opening the parent read only the parent's lines: the count went on opening and came back with the next sync. The architect decided (agent channel message 272): such a discussion gets its own row while the notice stands (`workspace/workspace-notice-places.md`).
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-notifications-bell.md, docs/memory/plans/workspace-notification-places.md

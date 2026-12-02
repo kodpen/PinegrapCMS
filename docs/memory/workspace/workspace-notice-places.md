@@ -1,13 +1,18 @@
 ---
 name: workspace-notice-places
-description: Where a Workspace notification is counted in the main menu's list: on a channel or discussion row, or on a tools dock cell (ws_notice_tool_kinds), what reads a cell's line, the payload's sum
+description: Where a Workspace notification counts in the main menu's list: a channel or discussion row (an unlisted discussion gets its own), or a tools dock cell; what reads a cell's line
 ---
 
 ## Which functions count notifications by place?
 - `includes/workspace/notice_places.php` (loaded by `bootstrap.php`). `ws_notice_lines($user_id)`: one grouped read of the reader's unread `ws_inbox` lines with `channel_id > 0`, channel id to count.
-- `ws_notice_places($lines, $channels, $threads, $parents, $tools, $cells)` is pure: a line of a channel row counts there, of a discussion row there, of a discussion the list does not draw on its parent's row; a line with no channel on its tool cell (below). `sum` is only what was placed.
+- `ws_notice_places($lines, $channels, $threads, $parents, $tools, $cells)` is pure: a line of a channel row counts there, of a discussion row there; a line with no channel on its tool cell (below). `sum` is only what was placed.
 - `ws_notice_apply($viewer, $channels, $threads, $tools)` puts `notices` on every row and every `nav.tools` cell (0 when none) and gives `tool_notices` and the sum.
 - `ws_notice_count($user_id, $viewer)` (static cache): one `SELECT` for a page that draws no list, the channel lines plus the cells' (`ws_notice_tool_count_sql()`). A channel line counts by the rule of `ws_channels_for()`.
+
+## Where does a discussion outside "My discussions" count?
+- On its own row: one with an unread line that `ws_threads_for()` does not give (closed, past 50, reader not in it) is added to `threads` by `ws_notice_apply()` (`ws_notice_thread_rows()`, `unread` 0, `ws_notice_thread_order()`) when its parent is a channel row and it is not archived. A non-member's row (`mine` false, `can_join`) is staff-only: opening it joins first (`threadGo()`), from the list or `?thread=`.
+- The parent counts only its own lines. Opening the discussion reads its lines; the next sync drops the row. `ws_notice_count()`'s total is unchanged.
+- Before PR #12828 it counted on the parent: gone on opening it, back on the next sync.
 
 ## Which cell takes a line with no channel?
 - `ws_notice_tool_kinds()` maps every kind `ws_notify()` writes to a cell key or `''` (bell alone: `mail_*`, `scheduled_message`, …). It lives in `notice_places.php`, not `notify.php`: the menu's slot loads only that file. A kind placed nowhere fails `tests/workspace_notice_places_test.php`.

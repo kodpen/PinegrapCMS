@@ -117,6 +117,9 @@ function workspace_mail_room_hidden_test_readers()
 		// The menu's count of placed notifications: a line's channel, or a
 		// discussion's parent, as ws_channels_for() lists them.
 		'includes/workspace/notice_places.php::ws_notice_count'            => array('hidden', 'hidden', 'hidden'),
+		// A noticed discussion's name by its id; its row is drawn only under
+		// a parent ws_channels_for() lists (ws_notice_thread_rows()).
+		'includes/workspace/notice_places.php::ws_notice_apply'            => array('id'),
 		'includes/workspace/refs.php::ws_ref_search'                       => array('hidden'),
 		'includes/workspace/refs.php::ws_refs_resolve'                     => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_execute'           => array('id'),
