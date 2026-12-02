@@ -91,6 +91,8 @@
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
 - phone-width-fixes-steps.md: Steps PW1 to PW3 of phone-width-fixes: the list table below 768 px (page scroll, sticky bar, rows on scroll, empty cells), the save bar's disabled button, the counter sale on a phone
 - phone-width-fixes.md: Plan (owner 2026-12-02): what the toured screens show at 375 px; steps PW1-PW3: a list scrolls with the page, its card leaves out empty values; the save bar's disabled button; the counter sale
+- privacy-centre-first-use-steps.md: Steps PC1 to PC3 of privacy-centre-first-use: the Retention rules view and which rules show; a request's Answer tab, list and words; the export's section
+- privacy-centre-first-use.md: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC3: Retention rules as a view of its own, a request's Answer tab and words, the export's requests
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
@@ -103,6 +105,7 @@
 - sales-channels-global-census-unread.md: Census (2026-11-27): the TikTok Shop developer pages that could not be read (missing, refused, behind a sign-in) and the points the pages leave unclear or contradict
 - sales-channels-global-census.md: Census (2026-11-27) for selling on Amazon, eBay, Etsy and TikTok Shop: what the marketplace connector base gives a new marketplace, what n11 and Trendyol each added, where the census's other files are
 - sales-channels-global-steps.md: Plan part (architect 2026-12-01): TikTok Shop's steps TT1 to TT6 and what was settled for them, no table and no column; claim as [plan:sales-channels-global] <step>
+- sales-channels-global-tt5b.md: Step TT5b of sales-channels-global (architect 2026-12-02): the Privacy centre rule "TikTok Shop orders", built as Amazon's; a revoked authorization starts nothing; TikTok's clause
 - sales-channels-global.md: Plan (owner 2026-11-27, poll 246): products listed and orders taken from eBay and Etsy (built), then Amazon and TikTok Shop; Amazon's steps AZ1 to AZ8 need no table and no column
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
