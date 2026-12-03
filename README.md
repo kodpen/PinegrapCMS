@@ -106,6 +106,59 @@ A short overview; the full list is on [pinegrap.com/features](https://pinegrap.c
 </p>
 <p align="center"><sub>On a phone: the store, its products, the dashboard and Workspace</sub></p>
 
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/dashboard-visitor-map.webp" alt="The dashboard: the day&#039;s figures, a visitor map, goals and the latest orders">
+      <p align="center"><sub>Dashboard with the visitor map</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/agent-chat.webp" alt="Claude answering a question from the team in a Workspace channel">
+      <p align="center"><sub>Claude in a channel</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/erp-dashboard.webp" alt="The ERP overview: receivables, payables, the month&#039;s sales and profit, cash and bank, aging">
+      <p align="center"><sub>ERP: cash, bank and receivables</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/erp-invoices.webp" alt="The invoice list: number, dates, account, status and the amount still due">
+      <p align="center"><sub>ERP invoices</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/workspace-calendar.webp" alt="The Workspace calendar: the month&#039;s tasks, plan items and each person&#039;s load">
+      <p align="center"><sub>Workspace calendar</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/workspace-board.webp" alt="The planning board: each team member&#039;s week and how full it is">
+      <p align="center"><sub>Planning board</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/automation-flow.webp" alt="An automation flow: a time trigger, a low-stock condition and a notification">
+      <p align="center"><sub>Automation flows</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/connections.webp" alt="The Connections screen: outside services the site works with and their state">
+      <p align="center"><sub>Connections</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/page-design-studio.webp" alt="The visual page editor: components on the left, a store page in the middle, the selected heading&#039;s options on the right">
+      <p align="center"><sub>Visual page editor</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/artifact-canvas.webp" alt="Artifact Canvas: text layers over a photo, with font pairs to choose from">
+      <p align="center"><sub>Artifact Canvas</sub></p>
+    </td>
+  </tr>
+</table>
+
 ---
 
 ## System requirements
