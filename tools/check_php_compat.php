@@ -236,7 +236,7 @@ if ($fixed) {
 }
 
 if ($new > 0) {
-	echo "$new finding(s) beyond tools/phpcs-baseline.json. The product runs on PHP 7.1 to 8.5: use what every one of them has, or guard it and mark the line with // phpcs:ignore <sniff> -- <the guard>.\n";
+	echo "$new finding(s) beyond tools/phpcs-baseline.json. The product runs on PHP 7.1 to 8.6: use what every one of them has, or guard it and mark the line with // phpcs:ignore <sniff> -- <the guard>.\n";
 	exit(1);
 }
 

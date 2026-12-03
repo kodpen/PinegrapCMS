@@ -2,7 +2,7 @@
 
 [English](README.md) | **Türkçe**
 
-![PHP Sürümü](https://img.shields.io/badge/PHP-7.1%20--%208.5-777BB4?style=flat-square&logo=php)
+![PHP Sürümü](https://img.shields.io/badge/PHP-7.1%20--%208.6-777BB4?style=flat-square&logo=php)
 ![Veritabanı](https://img.shields.io/badge/MySQL%205.7%2B%20%7C%20MariaDB%2010.2%2B-4479A1?style=flat-square&logo=mysql&logoColor=white)
 ![Lisans](https://img.shields.io/badge/Lisans-MIT-green?style=flat-square)
 ![Durum](https://img.shields.io/badge/Durum-Aktif%20Geli%C5%9Ftirme-success?style=flat-square)
@@ -112,7 +112,7 @@ Kısa bir özet; tam liste [pinegrap.com/features](https://pinegrap.com/features
 
 | | |
 |---|---|
-| **PHP** | 7.1'den 8.5'e kadar |
+| **PHP** | 7.1'den 8.6'ya kadar |
 | **Veritabanı** | MySQL 5.7 veya üstü ya da MariaDB 10.2 veya üstü (kurulum MySQL 5.6 ve MariaDB 10.1'i kabul etmez) |
 | **Web sunucusu** | `mod_rewrite` ile Apache ya da LiteSpeed, URL Rewrite ile Microsoft IIS ya da nginx |
 | **PHP eklentileri** | `mysqli`, `mbstring`, `openssl`, `curl`; görseller için GD ya da Imagick; güncelleme, yedek ve içe aktarma için `zip` |
