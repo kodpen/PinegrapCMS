@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Workspace Flows: the "Complete with an assistant" box, design (2026-12-03)</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<style>
+.stage { width: 1512px; }
+.board { margin-bottom: 40px; }
+.cap small { display: block; margin-top: 2px; color: var(--fg3); font-size: 12.5px; }
+.cols { display: flex; gap: 28px; align-items: flex-start; }
+.col { flex: none; }
+.part { margin: 0 4px 16px; padding: 0 0 10px; border-bottom: 1px solid var(--line); font: 650 20px/1.3 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
+.part em { font-style: normal; font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--fg2); margin-left: 10px; }
+.notes { margin: 14px 4px 0; padding: 0; list-style: none; font-size: 13px; color: var(--fg2); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 28px; }
+.notes.one { grid-template-columns: 1fr; }
+.notes b { color: var(--fg); font-weight: 600; }
+.sp { flex: 1; }
+
+/* the editor: a bar, and under it the canvas from edge to edge */
+.ed { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow-card); background: var(--page); }
+.bar { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--surf2); font-size: 13px; }
+.bar b { font-weight: 600; font-size: 14px; }
+.bar .st { height: 20px; font-size: 11.5px; }
+.bar .q { color: var(--fg3); font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; }
+.bar .mid { position: absolute; left: 50%; transform: translateX(-50%); }
+.bar .test { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 550; color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 26%, transparent); }
+.cv { position: relative; overflow: hidden; background-color: var(--page); background-image: radial-gradient(var(--line) 1px, transparent 1.3px); background-size: 18px 18px; }
+.cv.lone { border-radius: 14px; border: 1px solid var(--line); }
+.cv svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.arrow { fill: none; stroke: #7d8696; stroke-width: 1.75; }
+.arrow.took { stroke: var(--teal); } .arrow.not { opacity: .3; }
+
+/* a box as a card: the kind's colour on its tile and its port, not on the whole border */
+.nb { --c: var(--gray); position: absolute; width: 196px; height: 72px; display: flex; gap: 10px; padding: 11px 12px; border-radius: 13px; background: linear-gradient(180deg, var(--surf1), var(--surf2)); border: 1px solid var(--line); box-shadow: var(--shadow-card); }
+.nb .tile { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; }
+.nb div { min-width: 0; flex: 1; }
+.nb small { display: block; font-size: 10px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--c); line-height: 1.3; white-space: nowrap; }
+.nb b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb span.m { display: block; font-size: 12px; color: var(--fg2); line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nb::after { content: ""; position: absolute; right: -5px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--page); }
+.nb.end::after { display: none; }
+.nb.sel { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--violet), var(--shadow-card); }
+.nb.dim { opacity: .4; }
+.nb.now { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--accent), var(--shadow-card); }
+.g-start { --c: var(--teal); } .g-logic { --c: var(--amber); } .g-msg { --c: var(--blue); } .g-ppl { --c: var(--violet); }
+.out { position: absolute; display: inline-flex; align-items: center; height: 18px; padding: 0 8px; border-radius: 9px; font-size: 11px; font-weight: 550; color: var(--fg2); background: var(--page); box-shadow: inset 0 0 0 1px var(--line); }
+.out.took { color: var(--teal); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teal) 40%, transparent); }
+.plus { position: absolute; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: var(--fg2); background: var(--surf1); box-shadow: inset 0 0 0 1px var(--line), var(--thumb-shadow); }
+.plus.on { color: var(--on-accent); background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent); }
+.plus.ghost { background: none; box-shadow: none; border: 1px dashed var(--fg3); color: var(--fg3); }
+.flag { position: absolute; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 600; color: var(--c); background: var(--page); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
+.flag.ok { --c: var(--teal); } .flag.skip { --c: var(--amber); } .flag.cur { --c: var(--accent); }
+
+/* what floats over the canvas: the add rail, the tools, the map, a box's panel */
+.glass { position: absolute; border-radius: 14px; background: var(--float); border: 1px solid var(--line); box-shadow: var(--shadow-float); backdrop-filter: blur(14px); }
+.rail { left: 14px; top: 14px; width: 48px; padding: 8px; display: grid; gap: 4px; justify-items: center; }
+.rail .add { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 17px; color: var(--on-accent); background: linear-gradient(180deg, var(--a1), var(--a2)); margin-bottom: 4px; }
+.rail hr { width: 20px; margin: 2px 0 4px; border: 0; border-top: 1px solid var(--line); }
+.dock { bottom: 16px; left: 50%; transform: translateX(-50%); height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+.dock hr { height: 20px; margin: 0 6px; border: 0; border-left: 1px solid var(--line); }
+.dock .z { font-size: 12.5px; color: var(--fg2); padding: 0 4px; font-variant-numeric: tabular-nums; }
+.dock .w { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 9px; font-size: 12.5px; font-weight: 550; color: var(--fg2); }
+.map { left: 14px; bottom: 16px; width: 172px; height: 104px; }
+.map i { position: absolute; height: 9px; width: 24px; border-radius: 3px; background: var(--sk); }
+.map u { position: absolute; left: 6px; top: 22px; width: 150px; height: 62px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+
+/* the add list, a frame, a note, the tools of several boxes */
+.pop { padding: 8px; font-size: 12.5px; }
+.pop .in { height: 32px; font-size: 13px; padding: 0 10px; border-radius: 9px; }
+.pop h6 { margin: 10px 6px 3px; font-size: 10.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--fg3); }
+.pop a { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 6px; border-radius: 9px; }
+.pop a.hov { background: var(--hover); }
+.pop a .tile { width: 24px; height: 24px; border-radius: 7px; font-size: 12px; }
+.pop a span { font-weight: 550; }
+.pop a small { margin-left: auto; color: var(--fg3); font-size: 11.5px; }
+.pop .grp { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 6px 4px; }
+.pop .grp span { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 8px; background: var(--quiet); color: var(--fg2); font-size: 12px; }
+.pop .grp em { font-style: normal; color: var(--fg3); }
+.pop p { margin: 8px 6px 2px; color: var(--fg3); font-size: 11.5px; }
+.frame { position: absolute; border-radius: 16px; background: color-mix(in srgb, var(--blue) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 26%, transparent); }
+.frame b { position: absolute; left: 14px; top: 10px; font-size: 12px; font-weight: 600; color: var(--blue); }
+.sticky { position: absolute; width: 188px; padding: 10px 12px; border-radius: 4px 14px 14px 14px; font-size: 12.5px; line-height: 1.45; color: var(--fg); background: color-mix(in srgb, var(--amber) 16%, var(--surf1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber) 30%, transparent), var(--shadow-card); }
+.sticky small { display: block; margin-top: 6px; color: var(--fg3); font-size: 11.5px; }
+.tools { height: 38px; padding: 0 6px 0 12px; display: flex; align-items: center; gap: 2px; font-size: 12.5px; white-space: nowrap; }
+.tools b { font-weight: 600; margin-right: 6px; }
+.tools span { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: 8px; color: var(--fg2); font-weight: 500; }
+.tools span.bad { color: var(--rose); }
+
+/* panels */
+.side { position: relative; flex: none; width: 320px; padding: 14px 14px 12px; }
+.side .hd { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.side .hd div { flex: 1; min-width: 0; }
+.side .hd small { display: block; font-size: 10.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--fg3); }
+.side .hd b { display: block; font-weight: 600; font-size: 14px; line-height: 1.3; }
+.side .lab { margin-top: 13px; }
+.side .in { height: 34px; font-size: 13px; padding: 0 10px; }
+.side .help { margin-top: 6px; }
+.steps { margin: 14px 0 0; padding: 0; list-style: none; }
+.steps li { position: relative; padding: 0 0 14px 28px; font-size: 13px; }
+.steps li::before { content: ""; position: absolute; left: 8px; top: 20px; bottom: 0; border-left: 1px solid var(--line); }
+.steps li:last-child::before { display: none; }
+.steps li > i { position: absolute; left: 0; top: 1px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 34%, transparent); }
+.steps li b { display: block; font-weight: 600; }
+.steps li span { display: block; color: var(--fg2); font-size: 12.5px; line-height: 1.45; }
+.steps li a { color: var(--accent); font-weight: 550; }
+.steps .ok { --c: var(--teal); } .steps .skip { --c: var(--amber); } .steps .cur { --c: var(--accent); }
+.btns { display: flex; gap: 8px; margin-top: 4px; }
+.days { display: flex; gap: 5px; }
+.days span { flex: 1; height: 30px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 550; color: var(--fg3); background: var(--quiet); }
+.days span.on { color: var(--on-accent); background: var(--accent); }
+.two { display: flex; gap: 8px; align-items: center; color: var(--fg3); } .two .in { flex: 1; }
+.rule { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 8px 0 6px; margin-top: 6px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; }
+.rule .tile { width: 24px; height: 24px; border-radius: 7px; font-size: 12px; }
+.rule i.x { margin-left: auto; color: var(--fg3); font-size: 12px; }
+.link { color: var(--accent); font-size: 12.5px; font-weight: 550; }
+</style>
+<style>
+.g-ai { --c: var(--violet); }
+.nb.ai { background: linear-gradient(180deg, color-mix(in srgb, var(--violet) 9%, var(--surf1)), var(--surf2)); border-color: color-mix(in srgb, var(--violet) 30%, transparent); }
+.tabs { display:flex; gap:2px; margin:0 -2px 12px; padding:3px; border-radius:11px; background:var(--quiet); }
+.tabs span { flex:1; height:28px; display:grid; place-items:center; border-radius:8px; font-size:12.5px; font-weight:550; color:var(--fg2); }
+.tabs span.on { color:var(--fg); background:var(--thumb); box-shadow:var(--thumb-shadow); }
+.side .seg, .pc .seg { display:flex; width:100%; }
+.side .seg span, .pc .seg span { flex:1; justify-content:center; font-size:12px; }
+.in.area { display:block; height:auto; min-height:70px; padding:9px 12px; white-space:normal; font-size:13px; line-height:1.5; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 9px; border-radius:8px; font-size:12px; font-weight:550; background:var(--quiet); color:var(--fg2); white-space:nowrap; }
+.chip.on { color:var(--fg); background:color-mix(in srgb, var(--violet) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet) 40%, transparent); }
+.chip.on i { color:var(--violet); }
+.chip.red { color:var(--rose); background:color-mix(in srgb, var(--rose) 12%, transparent); }
+.vchip { display:inline-flex; align-items:center; height:20px; padding:0 7px; border-radius:6px; font-size:11.5px; font-weight:600; color:var(--teal); background:color-mix(in srgb, var(--teal) 13%, transparent); }
+.row2 { display:flex; align-items:center; gap:10px; font-size:12.5px; color:var(--fg2); margin-top:9px; }
+.row2 .sw { transform: scale(.82); margin:0 -3px; }
+.row2 b { color:var(--fg); font-weight:550; }
+.row2 .sp { flex:1; }
+.mini { font-size:11.5px; color:var(--fg3); }
+.lk { color:var(--accent); font-size:12px; font-weight:550; }
+.labr { display:flex; align-items:baseline; margin-top:13px; margin-bottom:6px; } .labr .lab { margin:0; } .labr .lk { margin-left:auto; } .labr .lk + .lk { margin-left:12px; }
+.radio { display:grid; gap:6px; }
+.radio div { display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border-radius:10px; background:var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size:12.5px; }
+.radio div.on { box-shadow: inset 0 0 0 1.5px var(--violet); background: color-mix(in srgb, var(--violet) 7%, transparent); }
+.radio div i.r { flex:none; width:14px; height:14px; margin-top:2px; border-radius:50%; box-shadow: inset 0 0 0 1.5px var(--fg3); }
+.radio div.on i.r { box-shadow: inset 0 0 0 4px var(--violet); }
+.radio b { display:block; font-weight:600; color:var(--fg); }
+.radio span { color:var(--fg2); font-size:12px; }
+.radio p { margin:0; }
+/* panel cards laid side by side */
+.pc { position:relative; width:468px; padding:16px 16px 14px; border-radius:14px; background:var(--float); border:1px solid var(--line); box-shadow:var(--shadow-float); }
+.pc .hd { display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; }
+.pc .hd div { flex:1; min-width:0; }
+.pc .hd small { display:block; font-size:10.5px; font-weight:650; letter-spacing:.06em; text-transform:uppercase; color:var(--fg3); }
+.pc .hd b { display:block; font-weight:600; font-size:14px; line-height:1.3; }
+.pc .lab { margin-top:13px; }
+.pc .in { height:34px; font-size:13px; padding:0 10px; }
+.mx { width:100%; border-collapse:collapse; font-size:12.5px; }
+.mx th { font-size:10.5px; font-weight:650; letter-spacing:.04em; text-transform:uppercase; color:var(--fg3); padding:0 0 6px; text-align:center; width:58px; }
+.mx th:first-child { text-align:left; width:auto; }
+.mx td { padding:6px 0; border-top:1px solid var(--line); text-align:center; }
+.mx td:first-child { text-align:left; } .mx td small { display:block; color:var(--fg3); font-size:11px; }
+.dot { display:inline-block; width:14px; height:14px; border-radius:50%; box-shadow: inset 0 0 0 1.5px var(--fg3); opacity:.55; }
+.dot.on { opacity:1; box-shadow: inset 0 0 0 4px var(--violet); }
+.dot.on.g { box-shadow: inset 0 0 0 4px var(--gray); } .dot.on.b { box-shadow: inset 0 0 0 4px var(--blue); } .dot.on.a { box-shadow: inset 0 0 0 4px var(--amber); } .dot.on.t { box-shadow: inset 0 0 0 4px var(--teal); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.fld small { display:block; font-size:11.5px; color:var(--fg3); margin-bottom:4px; }
+.outl { display:grid; gap:0; font-size:12.5px; }
+.outl div { display:flex; gap:10px; align-items:baseline; padding:6px 0; border-top:1px solid var(--line); }
+.outl code { flex:none; width:104px; font:600 11.5px/1.2 ui-monospace, monospace; color:var(--teal); }
+.outl span { color:var(--fg2); }
+.arrows { display:grid; gap:5px; font-size:12.5px; }
+.arrows div { display:flex; gap:9px; align-items:center; } .arrows i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--c); } .arrows span { color:var(--fg2); }
+/* channel */
+.chan { border-radius:16px; border:1px solid var(--line); background:var(--page); box-shadow:var(--shadow-card); overflow:hidden; }
+.chan .hdr { height:44px; display:flex; align-items:center; gap:10px; padding:0 16px; border-bottom:1px solid var(--line); background:var(--surf2); font-size:13.5px; }
+.msg { display:flex; gap:11px; padding:14px 14px 16px; }
+.msg .avv { width:34px; height:34px; border-radius:11px; display:grid; place-items:center; flex:none; color:#fff; background:linear-gradient(135deg,#9a7bff,#5a90f6); font-size:15px; }
+.msg .body { flex:1; min-width:0; font-size:13px; }
+.msg .who b { font-weight:650; } .msg .who span { color:var(--fg3); font-size:11.5px; margin-left:6px; }
+.rc { margin-top:8px; border-radius:13px; border:1px solid var(--line); background:linear-gradient(180deg,var(--surf1),var(--surf2)); padding:12px 13px; }
+.rc h5 { margin:0 0 2px; font-size:13.5px; font-weight:650; display:flex; align-items:center; gap:8px; }
+.rc p.s { margin:0 0 10px; color:var(--fg2); font-size:12.5px; }
+.ch { display:flex; align-items:center; gap:9px; padding:7px 0; border-top:1px solid var(--line); font-size:12.5px; }
+.ch .tile { width:24px; height:24px; border-radius:7px; font-size:11px; }
+.ch > div { flex:1; min-width:0; }
+.ch > div b { font-weight:600; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ch > div span { display:block; color:var(--fg3); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ch a { color:var(--accent); font-size:12px; font-weight:550; white-space:nowrap; }
+.stt { font-size:11px; font-weight:600; padding:2px 7px; border-radius:7px; white-space:nowrap; }
+.stt.ok { color:var(--teal); background:color-mix(in srgb,var(--teal) 13%,transparent); }
+.stt.wait { color:var(--amber); background:color-mix(in srgb,var(--amber) 13%,transparent); }
+.stt.run { color:var(--accent); background:color-mix(in srgb,var(--accent) 13%,transparent); }
+.stt.no { color:var(--rose); background:color-mix(in srgb,var(--rose) 13%,transparent); }
+.stt.q { color:var(--violet); background:color-mix(in srgb,var(--violet) 15%,transparent); }
+.btns2 { display:flex; gap:8px; margin-top:10px; align-items:center; flex-wrap:wrap; }
+.prog { height:6px; border-radius:3px; background:var(--quiet); overflow:hidden; margin:8px 0 6px; } .prog i { display:block; height:100%; width:35%; border-radius:3px; background:linear-gradient(90deg,var(--violet),var(--accent)); }
+.qbox { margin-top:8px; padding:9px 10px; border-radius:10px; background:color-mix(in srgb,var(--violet) 8%,transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--violet) 28%,transparent); font-size:12.5px; }
+.qbox b { font-weight:600; }
+.rep { display:flex; gap:9px; padding:8px 0 0 0; font-size:12.5px; } .rep .a { width:22px; height:22px; border-radius:7px; flex:none; display:grid; place-items:center; font-size:10px; font-weight:700; color:#fff; background:#3b6fd6; } .rep .a.ai { background:linear-gradient(135deg,#9a7bff,#5a90f6); }
+.rep b { font-weight:600; } .rep span { color:var(--fg2); }
+.foot { display:flex; gap:14px; margin-top:10px; padding-top:9px; border-top:1px solid var(--line); font-size:11.5px; color:var(--fg3); flex-wrap:wrap; }
+.learn { margin-top:10px; padding:9px 10px; border-radius:10px; background:color-mix(in srgb,var(--amber) 8%,transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--amber) 26%,transparent); font-size:12.5px; display:flex; gap:10px; align-items:center; }
+/* diff drawer */
+.drawer { border-radius:16px; border:1px solid var(--line); background:var(--surf2); box-shadow:var(--shadow-float); overflow:hidden; }
+.drawer .dh { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line); }
+.drawer .dh b { font-size:15px; font-weight:650; } .drawer .dh small { display:block; color:var(--fg3); font-size:12px; }
+.dtabs { display:flex; gap:18px; padding:0 16px; border-bottom:1px solid var(--line); font-size:13px; }
+.dtabs span { padding:10px 0; color:var(--fg2); font-weight:550; } .dtabs span.on { color:var(--fg); box-shadow: inset 0 -2px 0 var(--violet); } .dtabs em { font-style:normal; color:var(--fg3); font-size:11.5px; margin-left:4px; }
+.dcols { display:grid; grid-template-columns:1fr 1fr; }
+.dcol { padding:14px 16px; font-size:13px; line-height:1.6; } .dcol + .dcol { border-left:1px solid var(--line); }
+.dcol h6 { margin:0 0 8px; font-size:10.5px; font-weight:650; letter-spacing:.06em; text-transform:uppercase; color:var(--fg3); }
+.dcol p { margin:0 0 10px; color:var(--fg2); }
+del { text-decoration:line-through; color:var(--rose); background:color-mix(in srgb,var(--rose) 12%,transparent); border-radius:3px; padding:0 2px; }
+ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(--teal) 13%,transparent); border-radius:3px; padding:0 2px; }
+.why { padding:12px 16px; border-top:1px solid var(--line); font-size:12.5px; color:var(--fg2); display:grid; gap:5px; }
+.why b { color:var(--fg); font-weight:600; }
+.dfoot { display:flex; gap:8px; align-items:center; padding:12px 16px; border-top:1px solid var(--line); background:var(--surf1); }
+/* run log */
+.log { font-size:12.5px; }
+.log .li { display:flex; gap:10px; padding:6px 0; border-top:1px solid var(--line); align-items:baseline; }
+.log .t { flex:none; width:58px; color:var(--fg3); font-variant-numeric:tabular-nums; font-size:11.5px; }
+.log .k { flex:none; width:20px; text-align:center; color:var(--c, var(--fg3)); }
+.log .d { flex:1; min-width:0; } .log .d span { color:var(--fg3); }
+.log .n { flex:none; color:var(--fg3); font-size:11.5px; font-variant-numeric:tabular-nums; }
+.stats { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-bottom:10px; }
+.stats div { padding:9px 10px; border-radius:10px; background:var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.stats b { display:block; font:650 17px/1.2 "Inter Display", Inter, sans-serif; } .stats span { font-size:11.5px; color:var(--fg3); }
+.setrow { display:flex; gap:12px; align-items:center; padding:10px 0; border-top:1px solid var(--line); font-size:13px; }
+.setrow > div { flex:1; min-width:0; } .setrow b { font-weight:600; display:block; } .setrow span { color:var(--fg3); font-size:12px; display:block; }
+.setrow .in { height:32px; font-size:12.5px; padding:0 10px; flex:none; }
+.gal { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.gal div { padding:12px; border-radius:12px; background:var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size:12.5px; }
+.gal span.tile { display:grid; margin-bottom:8px; } .gal b { display:block; font-weight:600; font-size:13px; margin-bottom:2px; } .gal span { color:var(--fg2); font-size:12px; line-height:1.4; display:block; }
+.gal small { display:block; margin-top:7px; color:var(--fg3); font-size:11px; }
+.board { margin-bottom:44px; }
+</style>
+</head>
+<body>
+<div class="stage" style="width:1512px">
+<div class="board" id="A">
+  <p class="cap"><b>A · Akış ve kutunun "İş" sekmesi</b><small>Her iş günü 09:00'da çalışan bir örnek. Kutu dört sekmeli: İş, Yetkiler, Sınırlar, Çıktılar. "Liste üzerinde" kipinde asistan her kaydı ayrı bir turda işler ve kaldığı yerden devam eder.</small></p>
+  <div class="ed">
+    <div class="bar" style="position:relative"><span class="ib sm"><i class="bi bi-arrow-left"></i></span><b>Günlük içerik bakımı</b><i class="bi bi-chevron-down" style="font-size:10px;color:var(--fg3)"></i><span class="st t-amber">Taslak</span><span class="q"><i class="bi bi-check2"></i>Kaydedildi</span>
+      <span class="seg mid"><span class="on"><i class="bi bi-diagram-3"></i>Tuval</span><span><i class="bi bi-list-ul"></i>Liste</span></span><span class="sp"></span>
+      <span class="q"><i class="bi bi-check-circle"></i>Sorun yok</span><span class="btn quiet sm"><i class="bi bi-clock-history"></i>Çalıştırmalar</span><span class="btn quiet sm"><i class="bi bi-play"></i>Dene</span><span class="btn fill sm"><i class="bi bi-send"></i>Yayınla</span></div>
+    <div class="cv" style="height:950px">
+      <svg viewBox="0 0 1438 950"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7d8696"/></marker></defs>
+        <path class="arrow" marker-end="url(#ah)" d="M236 166 L264 166"/>
+        <path class="arrow" marker-end="url(#ah)" d="M466 166 L494 166"/>
+        <path class="arrow" marker-end="url(#ah)" d="M696 166 L724 166"/>
+        <path class="arrow" marker-end="url(#ah)" d="M826 204 L826 268"/>
+        <path class="arrow" marker-end="url(#ah)" d="M826 348 L826 412"/>
+        <path class="arrow" marker-end="url(#ah)" d="M330 204 C330 300 200 320 138 372"/>
+        <path class="arrow" marker-end="url(#ah)" d="M368 204 L368 372"/>
+        <path class="arrow" marker-end="url(#ah)" d="M406 204 C406 300 540 320 598 372"/>
+        <path class="arrow" marker-end="url(#ah)" d="M368 448 L368 540"/>
+      </svg>
+      <div class="nb g-start" style="left:40px;top:130px"><span class="tile t-teal"><i class="bi bi-clock"></i></span><div><small>Belirli bir zamanda</small><b>Her iş günü 09:00</b><span class="m">Pzt–Cum</span></div></div>
+      <div class="nb g-ai ai sel" style="left:270px;top:130px"><span class="tile t-violet"><i class="bi bi-stars"></i></span><div><small>Asistanla tamamla</small><b>Blog ve çeviri bakımı</b><span class="m">Pinegrap AI · 20 kayıt · Önerir</span></div></div>
+      <span class="out" style="left:446px;top:108px">Değişiklik yaptı</span>
+      <div class="nb g-msg" style="left:500px;top:130px"><span class="tile t-blue"><i class="bi bi-envelope"></i></span><div><small>E-posta gönder</small><b>Bakım özeti</b><span class="m">editor@… · {{asistan.özet}}</span></div></div>
+      <div class="nb g-logic" style="left:730px;top:130px"><span class="tile t-amber"><i class="bi bi-arrow-repeat"></i></span><div><small>Her biri için</small><b>Değişen öğeler</b><span class="m">{{asistan.öğeler}}</span></div></div>
+      <div class="nb g-msg" style="left:730px;top:274px"><span class="tile t-blue"><i class="bi bi-chat-left-text"></i></span><div><small>Kanala yaz</small><b>#içerik</b><span class="m">"{{öğe.başlık}}" {{öğe.işlem}}</span></div></div>
+      <div class="nb g-logic end" style="left:730px;top:418px"><span class="tile t-amber"><i class="bi bi-arrow-return-left"></i></span><div><small>Döngü sonu</small><b>Hepsi yazıldı</b><span class="m">Çalıştırma biter</span></div></div>
+
+      <span class="out" style="left:150px;top:290px">Yapacak iş yok</span>
+      <span class="out" style="left:338px;top:290px">Sorusu var</span>
+      <span class="out" style="left:470px;top:290px">Başarısız · Reddedildi</span>
+      <div class="nb g-logic end" style="left:40px;top:376px"><span class="tile t-amber"><i class="bi bi-flag"></i></span><div><small>Bitiş</small><b>Her şey güncel</b><span class="m">Çalıştırma biter</span></div></div>
+      <div class="nb g-ppl" style="left:270px;top:376px"><span class="tile t-violet"><i class="bi bi-check2-square"></i></span><div><small>Görev</small><b>Asistanın sorusuna bak</b><span class="m">Editör · {{asistan.sorular}}</span></div></div>
+      <div class="nb g-msg end" style="left:500px;top:376px"><span class="tile t-blue"><i class="bi bi-bell"></i></span><div><small>Haber ver</small><b>Akış sahibine</b><span class="m">{{asistan.hata}}</span></div></div>
+      <div class="nb g-ai ai end" style="left:270px;top:546px"><span class="tile t-violet"><i class="bi bi-stars"></i></span><div><small>Asistanla tamamla</small><b>Cevaba göre düzelt</b><span class="m">Tek iş · {{görev.cevap}}</span></div></div>
+
+      <div class="sticky" style="left:40px;top:680px;width:420px">Aynı kutu bir olayla da çalışır: "Blog yazısı yayınlandı" başlangıcıyla tek kayıt gelir, asistan onu çevirir. Kutu zincirlenebilir: ikinci kutu ilkinin çıktısını ve görevin cevabını alır.<small>Taslak notu</small></div>
+
+      <div class="glass side" style="position:absolute;right:14px;top:14px;bottom:14px;width:430px;overflow:hidden">
+        <div class="hd"><span class="tile lg t-violet"><i class="bi bi-stars"></i></span><div><small>Asistanla tamamla</small><b>Blog ve çeviri bakımı</b></div><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
+        <div class="tabs"><span class="on">İş</span><span>Yetkiler</span><span>Sınırlar</span><span>Çıktılar</span></div>
+
+        <span class="lab" style="margin-top:0">Kim yapsın</span>
+        <div class="in"><span class="tile" style="width:20px;height:20px;border-radius:6px;font-size:11px;--c:var(--violet)"><i class="bi bi-stars"></i></span>Pinegrap AI<span class="end" style="font-size:11.5px">bugün 12.400 / 50.000 token</span><i class="bi bi-chevron-down" style="margin-left:8px"></i></div>
+        <div class="row2" style="margin-top:6px"><i class="bi bi-arrow-return-right" style="color:var(--fg3)"></i>Cevap vermezse: <b>Atölye GPT</b> (model asistanı)<span class="sp"></span><span class="lk">Değiştir</span></div>
+
+        <span class="lab">İş türü</span>
+        <span class="seg"><span>Tek iş</span><span class="on">Liste üzerinde</span></span>
+
+        <div class="labr"><span class="lab">Hangi kayıtlar</span><span class="lk">Önizle (23)</span></div>
+        <div class="in"><i class="bi bi-journal-text"></i>Blog yazıları <span style="color:var(--fg3)">· koleksiyon</span><i class="bi bi-chevron-down end"></i></div>
+        <div class="chips" style="margin-top:7px"><span class="chip on"><i class="bi bi-funnel"></i>İnceleme tarihi gelenler</span><span class="chip on"><i class="bi bi-funnel"></i>30 gündür bakılmayanlar</span><span class="chip on"><i class="bi bi-funnel"></i>EN, DE çevirisi eksik</span><span class="chip"><i class="bi bi-plus"></i>Süzgeç</span></div>
+        <div class="row2"><span class="sw on"></span>Kaldığı yerden devam etsin<span class="sp"></span>Her seferde en çok <b>20</b></div>
+        <div class="row2" style="margin-top:4px"><span class="sw on"></span>Değişmemiş ve yakın zamanda bakılmış kaydı atlasın</div>
+
+        <div class="labr"><span class="lab">Talimat <em>· her kayıt için</em></span><span class="lk">Hazır talimatlar</span><span class="lk">Değer ekle</span></div>
+        <div class="in area">Yazıyı oku. Bilgisi eskimişse kaynaklara bakarak güncelle ve sonuna kaynak tarihini yaz. İngilizce ve Almanca çevirisi yoksa ekle. Emin olmadığın yerde değiştirme, soru sor. Bugün: <span class="vchip">{{tetik.tarih}}</span></div>
+
+        <span class="lab">Bellek <em>· metinleri asistana gider</em></span>
+        <span class="seg"><span>Yok</span><span>Genel</span><span class="on">Seçili</span><span>Tek</span><span>Etiket</span></span>
+        <div class="chips" style="margin-top:7px"><span class="chip on"><i class="bi bi-bookmark-fill"></i>Blog yazım kuralları</span><span class="chip on"><i class="bi bi-bookmark-fill"></i>Marka sesi</span><span class="chip on"><i class="bi bi-bookmark-fill"></i>2026 kargo tarifesi</span><span class="chip"><i class="bi bi-plus"></i>Ekle</span></div>
+        <div class="row2"><span class="sw on"></span>Öğrendiklerini "Çalışma notları"na yazsın</div>
+
+        <span class="lab">Bakabileceği kaynaklar</span>
+        <div class="chips"><span class="chip on"><i class="bi bi-database"></i>Site kayıtları</span><span class="chip on"><i class="bi bi-link-45deg"></i>2 web adresi</span><span class="chip on"><i class="bi bi-plug"></i>MCP: Arama</span><span class="chip"><i class="bi bi-globe"></i>Web'de arama</span></div>
+        <p class="help">Dışarıdan okunan her metin asistana "güvenilmez veri" olarak gider.</p>
+      </div>
+      <div class="glass dock" style="left:480px"><span class="ib sm"><i class="bi bi-arrow-counterclockwise"></i></span><span class="ib sm dim"><i class="bi bi-arrow-clockwise"></i></span><hr><span class="ib sm"><i class="bi bi-dash"></i></span><span class="z">100%</span><span class="ib sm"><i class="bi bi-plus"></i></span><hr><span class="w"><i class="bi bi-magic"></i>Düzenle</span></div>
+    </div>
+  </div>
+</div>
+<div class="board" id="B">
+  <p class="cap"><b>B · Diğer üç sekme: Yetkiler, Sınırlar, Çıktılar</b><small>Yetkiler alan alan dört kademe: Kapalı, Okur, Önerir, Uygular. Hazır setlerden biri seçilir ya da satır satır ayarlanır. Hiçbir satır akış sahibinin kendi yetkisini ve site tavanını geçemez.</small></p>
+  <div style="display:flex;gap:18px;align-items:flex-start">
+
+    <div class="pc">
+      <div class="hd"><span class="tile lg t-violet"><i class="bi bi-shield-check"></i></span><div><small>Sekme 2</small><b>Yetkiler</b></div></div>
+      <span class="lab" style="margin-top:0">Hazır set</span>
+      <span class="seg"><span>Yalnız okur</span><span class="on">İçerik editörü</span><span>Tam yetki</span><span>Özel</span></span>
+      <table class="mx" style="margin-top:12px">
+        <tr><th>Alan</th><th>Kapalı</th><th>Okur</th><th>Önerir</th><th>Uygular</th></tr>
+        <tr><td>Sayfa bilgileri<small>başlık, açıklama, arama</small></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot on t"></i></td></tr>
+        <tr><td>Sayfa metni<small>görsel düzenleyicideki yazılar</small></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot on a"></i></td><td><i class="dot"></i></td></tr>
+        <tr><td>Yeni sayfa<small>her zaman taslak açılır</small></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot on a"></i></td><td><i class="dot"></i></td></tr>
+        <tr><td>Blog ve koleksiyon kayıtları<small>güncelle, yeni kayıt</small></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot on a"></i></td><td><i class="dot"></i></td></tr>
+        <tr><td>Form ve alan oluşturma</td><td><i class="dot on g"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td></tr>
+        <tr><td>Çeviriler</td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot on t"></i></td></tr>
+        <tr><td>Yorumlar<small>yanıtla, yayınla, gizle</small></td><td><i class="dot"></i></td><td><i class="dot on b"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td></tr>
+        <tr><td>Menüler ve yönlendirmeler</td><td><i class="dot on g"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td></tr>
+        <tr><td>Dosyalar</td><td><i class="dot"></i></td><td><i class="dot on b"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td></tr>
+        <tr><td>Ürünler ve stok</td><td><i class="dot"></i></td><td><i class="dot on b"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td></tr>
+        <tr><td>İnceleme tarihleri</td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot on t"></i></td></tr>
+        <tr><td>Workspace<small>görev, not, tablo satırı</small></td><td><i class="dot"></i></td><td><i class="dot"></i></td><td><i class="dot on a"></i></td><td><i class="dot"></i></td></tr>
+      </table>
+      <div class="row2"><span class="sw"></span><span><b>Yayına alabilsin</b> · taslağı siteye koyar</span></div>
+      <div class="row2"><span class="sw"></span><span><b>Geri alınamayanlar</b> · silme, fiyat, sipariş durumu</span><span class="sp"></span><span class="chip red">kademe 3</span></div>
+      <span class="lab">Kapsam</span>
+      <div class="chips"><span class="chip on"><i class="bi bi-folder"></i>/blog klasörü</span><span class="chip on"><i class="bi bi-translate"></i>EN, DE</span><span class="chip"><i class="bi bi-plus"></i>Daralt</span></div>
+      <span class="lab">Dokunma listesi</span>
+      <div class="chips"><span class="chip"><i class="bi bi-lock"></i>Ana sayfa</span><span class="chip"><i class="bi bi-lock"></i>KVKK</span><span class="chip"><i class="bi bi-lock"></i>Mesafeli satış</span><span class="chip"><i class="bi bi-plus"></i>Ekle</span></div>
+      <p class="help">İlk üçü site ayarından gelir; buraya yalnızca ek yapılır.</p>
+    </div>
+
+    <div class="pc">
+      <div class="hd"><span class="tile lg t-amber"><i class="bi bi-sliders"></i></span><div><small>Sekme 3</small><b>Sınırlar ve onay</b></div></div>
+      <span class="lab" style="margin-top:0">"Önerir" satırları için kim karar verir</span>
+      <div class="in"><i class="bi bi-person-check"></i>Akış sahibi (Erdal)<i class="bi bi-chevron-down end"></i></div>
+      <p class="help">Seçenekler: akış sahibi · seçili kişiler (biri ya da hepsi) · kanalda yazabilen herkes.</p>
+      <div class="grid2" style="margin-top:10px">
+        <div class="fld"><small>İkinci göz (önce asistan baksın)</small><div class="in">Yok<i class="bi bi-chevron-down end"></i></div></div>
+        <div class="fld"><small>Karar süresi</small><div class="in">24 saat</div></div>
+        <div class="fld"><small>Süre dolarsa</small><div class="in">Uygulama<i class="bi bi-chevron-down end"></i></div></div>
+        <div class="fld"><small>Kısmi onay</small><div class="in">Onaylananla devam et<i class="bi bi-chevron-down end"></i></div></div>
+      </div>
+      <p class="help">"Süre dolarsa: uygula" seçilirse ret gelmeyen öneri kendiliğinden uygulanır (sessiz onay).</p>
+
+      <span class="lab">Sınırlar <em>· dolunca durur, yaptığını raporlar</em></span>
+      <div class="grid2">
+        <div class="fld"><small>En çok değişiklik</small><div class="in">20</div></div>
+        <div class="fld"><small>En çok kayıt</small><div class="in">20</div></div>
+        <div class="fld"><small>En uzun süre</small><div class="in">30 dakika</div></div>
+        <div class="fld"><small>Kayıt başına tur</small><div class="in">6</div></div>
+        <div class="fld"><small>Token bütçesi</small><div class="in">Günlük hakkın %30'u<i class="bi bi-chevron-down end"></i></div></div>
+        <div class="fld"><small>Önceki iş sürüyorsa</small><div class="in">Bu seferi atla<i class="bi bi-chevron-down end"></i></div></div>
+      </div>
+      <span class="lab">Uygulama saatleri</span>
+      <div class="days"><span class="on">Pzt</span><span class="on">Sal</span><span class="on">Çar</span><span class="on">Per</span><span class="on">Cum</span><span>Cmt</span><span>Paz</span></div>
+      <div class="two" style="margin-top:8px"><div class="in">08:00</div>–<div class="in">19:00</div></div>
+      <p class="help">Saat dışında bulunan değişiklik uygulanmaz, öneri olarak bekler.</p>
+
+      <span class="lab">Rapor</span>
+      <div class="in"><i class="bi bi-hash"></i>içerik<i class="bi bi-chevron-down end"></i></div>
+      <div class="row2"><span class="sw on"></span>İlerlemeyi kartta canlı göstersin</div>
+      <div class="row2" style="margin-top:4px"><span class="sw"></span>Yapacak iş yoksa kart düşürmesin</div>
+    </div>
+
+    <div class="pc">
+      <div class="hd"><span class="tile lg t-teal"><i class="bi bi-braces"></i></span><div><small>Sekme 4</small><b>Çıktılar ve oklar</b></div></div>
+      <span class="lab" style="margin-top:0">Sonraki kutuların okuyabildiği değerler</span>
+      <div class="outl">
+        <div><code>özet</code><span>İki üç cümlelik rapor, e-postaya doğrudan girer</span></div>
+        <div><code>rapor</code><span>Kayıt kayıt uzun rapor</span></div>
+        <div><code>öğeler</code><span>Liste: başlık, tür, adres, işlem, dil, değişiklik no</span></div>
+        <div><code>başlıklar</code><span>Başlıklar virgülle, döngüsüz tek mesaj için</span></div>
+        <div><code>sayı</code><span>Uygulanan değişiklik</span></div>
+        <div><code>önerilen</code><span>Onaya sunulan · <code style="width:auto">reddedilen</code> ayrı</span></div>
+        <div><code>bakılan</code><span>Okunan kayıt · <code style="width:auto">atlanan</code> değişmemiş</span></div>
+        <div><code>kalan</code><span>Sıradaki çalıştırmaya kalan kayıt</span></div>
+        <div><code>sorular</code><span>Asistanın karar veremediği yerler</span></div>
+        <div><code>hata</code><span>Başarısızsa nedeni</span></div>
+        <div><code>token</code><span>Bu çalıştırmada harcanan</span></div>
+        <div><code>kart</code><span>İş kartının bağlantısı</span></div>
+      </div>
+      <span class="lab">Oklar</span>
+      <div class="arrows">
+        <div style="--c:var(--teal)"><i></i><b>Değişiklik yaptı</b><span>en az bir değişiklik uygulandı</span></div>
+        <div style="--c:var(--gray)"><i></i><b>Yapacak iş yok</b><span>baktı, dokunmadı</span></div>
+        <div style="--c:var(--violet)"><i></i><b>Sorusu var</b><span>bir kayıtta karar istiyor</span></div>
+        <div style="--c:var(--amber)"><i></i><b>Yarım kaldı</b><span>sınır, kota ya da süre doldu</span></div>
+        <div style="--c:var(--rose)"><i></i><b>Reddedildi</b><span>önerilerin hepsi reddedildi ya da süre doldu</span></div>
+        <div style="--c:var(--rose)"><i></i><b>Başarısız</b><span>asistan cevap vermedi, yetki yok</span></div>
+      </div>
+      <p class="help">Oku çizilmeyen sonuç o dalı bitirir. "Yarım kaldı" oku yoksa "Değişiklik yaptı" gibi sürer.</p>
+    </div>
+  </div>
+</div>
+<div class="board" id="C">
+  <p class="cap"><b>C · Kanaldaki iş kartının üç hali</b><small>Her çalıştırma rapor kanalına tek kart düşürür. Kart çalışırken canlı ilerler, öneri varsa kararı orada toplar, uygulanınca geri alma düğmesini taşır. Kartın altına yazılan cevap aynı işe ek talimat olur.</small></p>
+  <div style="display:flex;gap:18px;align-items:flex-start">
+
+    <div class="chan" style="width:468px">
+      <div class="hdr"><i class="bi bi-hash" style="color:var(--fg3)"></i><b>içerik</b><span class="sp"></span><span class="mini">1 · Çalışıyor</span></div>
+      <div class="msg"><div class="avv"><i class="bi bi-stars"></i></div><div class="body">
+        <div class="who"><b>Pinegrap AI</b><span>Günlük içerik bakımı · 09:02</span></div>
+        <div class="rc">
+          <h5><i class="bi bi-stars" style="color:var(--violet)"></i>Blog ve çeviri bakımı<span class="stt run" style="margin-left:auto">Çalışıyor</span></h5>
+          <div class="prog"><i></i></div>
+          <p class="s" style="margin-bottom:6px">7 / 20 kayıt · "2026 kargo ücretleri" okunuyor, tarife kaynağına bakılıyor</p>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>Kışlık bahçe bakımı rehberi</b><span>2 paragraf için öneri hazır</span></div><span class="stt wait">Öneri</span></div>
+          <div class="ch"><span class="tile t-teal"><i class="bi bi-translate"></i></span><div><b>Kışlık bahçe bakımı rehberi · EN, DE</b><span>Çeviri yazıldı</span></div><span class="stt ok">Uygulandı</span></div>
+          <div class="ch"><span class="tile"><i class="bi bi-dash"></i></span><div><b>4 kayıt</b><span>Değişmemiş, atlandı</span></div></div>
+          <div class="btns2"><span class="btn quiet sm"><i class="bi bi-stop-circle"></i>Durdur</span><span class="mini">Durdurulursa yapılanlar kalır, kalan 13 kayıt sıradaki çalıştırmaya geçer.</span></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="chan" style="width:520px">
+      <div class="hdr"><i class="bi bi-hash" style="color:var(--fg3)"></i><b>içerik</b><span class="sp"></span><span class="mini">2 · Karar bekliyor</span></div>
+      <div class="msg"><div class="avv"><i class="bi bi-stars"></i></div><div class="body">
+        <div class="who"><b>Pinegrap AI</b><span>Günlük içerik bakımı · 09:06</span></div>
+        <div class="rc">
+          <h5><i class="bi bi-stars" style="color:var(--violet)"></i>Blog ve çeviri bakımı<span class="stt wait" style="margin-left:auto">3 öneri · 1 soru</span></h5>
+          <p class="s">20 kayda baktı: 2 çeviri uygulandı, 3 değişiklik onayını bekliyor, 14 kayıt güncel. Karar için 24 saat var.</p>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>Kışlık bahçe bakımı rehberi</b><span>İçerik · 2 paragraf, kaynak tarihi eklendi</span></div><a>Farkı gör</a><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-check2"></i></span><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-x"></i></span></div>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>2026 kargo ücretleri</b><span>İçerik · fiyat tablosu yeni tarifeyle</span></div><a>Farkı gör</a><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-check2"></i></span><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-x"></i></span></div>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-file-earmark-text"></i></span><div><b>Hakkımızda</b><span>Sayfa bilgisi · meta açıklama 212 → 148 karakter</span></div><a>Farkı gör</a><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-check2"></i></span><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-x"></i></span></div>
+          <div class="qbox"><span class="stt q">Soru</span> <b>Yaz kampanyası 2024</b><br>Bu yazıdaki kampanya Ağustos 2024'te bitmiş. Yazıyı aramadan çıkarayım mı, yoksa başına "sona erdi" notu mu ekleyeyim?
+            <div class="btns2" style="margin-top:8px"><span class="btn quiet sm">Aramadan çıkar</span><span class="btn quiet sm">Not ekle</span><span class="btn ghost sm">Dokunma</span></div></div>
+          <div class="btns2"><span class="btn fill sm"><i class="bi bi-check2-all"></i>Hepsini onayla</span><span class="btn ghost sm">Hepsini reddet</span><span class="sp" style="flex:1"></span><span class="mini">23 saat kaldı</span></div>
+        </div>
+        <div class="rep"><span class="a">EG</span><div><b>Erdal</b> <span>kargo yazısında tabloyu kısalt, yalnız yurt içi kalsın</span></div></div>
+        <div class="rep"><span class="a ai"><i class="bi bi-stars"></i></span><div><b>Pinegrap AI</b> <span>Öneriyi güncelledim: tabloda yalnız yurt içi satırları var. Farka yeniden bakabilirsin.</span></div></div>
+      </div></div>
+    </div>
+
+    <div class="chan" style="width:468px">
+      <div class="hdr"><i class="bi bi-hash" style="color:var(--fg3)"></i><b>içerik</b><span class="sp"></span><span class="mini">3 · Bitti</span></div>
+      <div class="msg"><div class="avv"><i class="bi bi-stars"></i></div><div class="body">
+        <div class="who"><b>Pinegrap AI</b><span>Günlük içerik bakımı · 09:41</span></div>
+        <div class="rc">
+          <h5><i class="bi bi-stars" style="color:var(--violet)"></i>Blog ve çeviri bakımı<span class="stt ok" style="margin-left:auto">5 değişiklik uygulandı</span></h5>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>Kışlık bahçe bakımı rehberi</b><span>İçerik güncellendi · Erdal onayladı</span></div><a>Geri al</a></div>
+          <div class="ch"><span class="tile t-teal"><i class="bi bi-translate"></i></span><div><b>Kışlık bahçe bakımı rehberi · EN, DE</b><span>Çeviri eklendi</span></div><a>Geri al</a></div>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>2026 kargo ücretleri</b><span>İçerik güncellendi · düzenlenip onaylandı</span></div><a>Geri al</a></div>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-file-earmark-text"></i></span><div><b>Hakkımızda</b><span>Meta açıklama</span></div><span class="stt no">Reddedildi</span></div>
+          <div class="ch"><span class="tile t-violet"><i class="bi bi-question-lg"></i></span><div><b>Yaz kampanyası 2024</b><span>Cevap: not ekle · uygulandı</span></div><a>Geri al</a></div>
+          <div class="learn"><i class="bi bi-lightbulb" style="color:var(--amber)"></i><span style="flex:1">Reddin kural olsun mu? "Kurumsal sayfaların meta açıklamasına dokunma"</span><span class="btn quiet sm">Belleğe ekle</span></div>
+          <div class="foot"><span>20 bakıldı · 14 güncel</span><span>18.200 token</span><span>4 dk 12 sn</span><span>3 kayıt yarına kaldı</span></div>
+          <div class="btns2"><span class="btn quiet sm"><i class="bi bi-arrow-counterclockwise"></i>Bu çalıştırmayı geri al</span><span class="btn ghost sm">Çalıştırma kaydı</span><span class="sp" style="flex:1"></span><span class="mini">7 gün içinde</span></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
+<div class="board" id="D">
+  <p class="cap"><b>D · Fark çekmecesi ve çalıştırma kaydı</b><small>Solda "Farkı gör": eski ve yeni yan yana, asistanın gerekçesi ve dayandığı kaynak altında; öneri onaylanmadan önce elle düzeltilebilir. Sağda akışın Çalıştırmalar ekranında kutunun kaydı: asistanın attığı her adım, okuduğu her kaynak, harcadığı token.</small></p>
+  <div style="display:flex;gap:18px;align-items:flex-start">
+
+    <div class="drawer" style="width:760px">
+      <div class="dh"><span class="tile lg t-blue"><i class="bi bi-journal-text"></i></span><div style="flex:1"><b>2026 kargo ücretleri</b><small>Blog yazısı · /blog/2026-kargo-ucretleri · son düzenleme 14 Ekim, Ayşe</small></div><span class="stt wait">Öneri 2 / 3</span><span class="ib sm"><i class="bi bi-chevron-left"></i></span><span class="ib sm"><i class="bi bi-chevron-right"></i></span><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
+      <div class="dtabs"><span class="on">İçerik<em>3 değişiklik</em></span><span>Meta açıklama<em>1</em></span><span>Çeviri EN<em>yeni</em></span><span>Çeviri DE<em>yeni</em></span></div>
+      <div class="dcols">
+        <div class="dcol"><h6>Şimdi sitede</h6>
+          <p>Yurt içi gönderilerde 0–2 desi arası paketler <del>89,90 TL</del>, 3–5 desi arası paketler <del>109,90 TL</del> ile gönderilir.</p>
+          <p><del>750 TL</del> üzeri siparişlerde kargo ücretsizdir.</p>
+          <p>Teslimat süresi 1–3 iş günüdür.</p></div>
+        <div class="dcol"><h6>Asistanın önerisi</h6>
+          <p>Yurt içi gönderilerde 0–2 desi arası paketler <ins>104,90 TL</ins>, 3–5 desi arası paketler <ins>129,90 TL</ins> ile gönderilir.</p>
+          <p><ins>1.000 TL</ins> üzeri siparişlerde kargo ücretsizdir.</p>
+          <p>Teslimat süresi 1–3 iş günüdür. <ins>Fiyatlar 1 Aralık 2026 tarifesine göredir.</ins></p></div>
+      </div>
+      <div class="why">
+        <div><b>Neden:</b> Bellekteki "2026 kargo tarifesi" kaydı ile sitedeki kargo ayarı aynı rakamı veriyor; yazı eski tarifede kalmış.</div>
+        <div><b>Baktığı yerler:</b> bellek kaydı #41 · Mağaza › Kargo yöntemleri · kargo firmasının tarife sayfası (1 Aralık'ta okundu)</div>
+        <div><b>Uyduğu kural:</b> "Blog yazım kuralları" madde 3: fiyat geçen yazıya tarife tarihi yazılır.</div>
+      </div>
+      <div class="dfoot"><span class="btn fill sm"><i class="bi bi-check2"></i>Onayla ve uygula</span><span class="btn quiet sm"><i class="bi bi-pencil"></i>Düzenle</span><span class="btn quiet sm"><i class="bi bi-chat"></i>Asistana düzelttir</span><span class="sp" style="flex:1"></span><span class="btn ghost sm">Reddet</span><span class="lk">Kaydı aç</span></div>
+    </div>
+
+    <div class="pc" style="width:696px">
+      <div class="hd"><span class="tile lg t-violet"><i class="bi bi-clock-history"></i></span><div><small>Çalıştırmalar · 3 Aralık 09:00 · sürüm 4</small><b>Blog ve çeviri bakımı</b></div><span class="stt ok">Bitti</span></div>
+      <div class="stats">
+        <div><b>20</b><span>bakıldı</span></div><div><b>14</b><span>atlandı</span></div><div><b>5</b><span>uygulandı</span></div><div><b>1</b><span>reddedildi</span></div><div><b>18,2 b</b><span>token</span></div><div><b>4:12</b><span>süre</span></div>
+      </div>
+      <div class="log">
+        <div class="li"><span class="t">09:00:02</span><span class="k" style="--c:var(--violet)"><i class="bi bi-stars"></i></span><span class="d">İş başladı <span>· Pinegrap AI · 23 kayıttan 20'si sırada · kip: Önerir</span></span></div>
+        <div class="li"><span class="t">09:00:04</span><span class="k"><i class="bi bi-bookmark"></i></span><span class="d">Bellek okundu <span>· Blog yazım kuralları, Marka sesi, 2026 kargo tarifesi, Çalışma notları (2)</span></span><span class="n">1.900</span></div>
+        <div class="li"><span class="t">09:00:09</span><span class="k"><i class="bi bi-journal-text"></i></span><span class="d">[1/20] Kayıt okundu <span>· Kışlık bahçe bakımı rehberi</span></span><span class="n">1.240</span></div>
+        <div class="li"><span class="t">09:00:21</span><span class="k"><i class="bi bi-link-45deg"></i></span><span class="d">Kaynak okundu <span>· tarım takvimi sayfası, 2,1 KB · güvenilmez veri</span></span><span class="n">680</span></div>
+        <div class="li"><span class="t">09:00:40</span><span class="k" style="--c:var(--amber)"><i class="bi bi-pencil"></i></span><span class="d">Değişiklik önerildi <span>· içerik, 2 paragraf · değişiklik #5121</span></span><span class="n">910</span></div>
+        <div class="li"><span class="t">09:00:52</span><span class="k" style="--c:var(--teal)"><i class="bi bi-translate"></i></span><span class="d">Çeviri yazıldı <span>· EN, DE · 14 metin · uygulandı</span></span><span class="n">2.300</span></div>
+        <div class="li"><span class="t">09:01:10</span><span class="k"><i class="bi bi-skip-forward"></i></span><span class="d">[2–5/20] Atlandı <span>· içerik son bakıştan beri değişmemiş</span></span><span class="n">0</span></div>
+        <div class="li"><span class="t">09:01:44</span><span class="k" style="--c:var(--rose)"><i class="bi bi-shield-x"></i></span><span class="d">Yetki dışı <span>· ürün fiyatını değiştirmek istedi; Ürünler "Okur" · yapılmadı, rapora yazıldı</span></span><span class="n">0</span></div>
+        <div class="li"><span class="t">09:02:30</span><span class="k" style="--c:var(--violet)"><i class="bi bi-question-lg"></i></span><span class="d">Soru soruldu <span>· Yaz kampanyası 2024</span></span><span class="n">420</span></div>
+        <div class="li"><span class="t">09:04:14</span><span class="k"><i class="bi bi-hourglass-split"></i></span><span class="d">Karar bekleniyor <span>· 3 öneri, 1 soru · #içerik</span></span></div>
+        <div class="li"><span class="t">09:41:03</span><span class="k" style="--c:var(--teal)"><i class="bi bi-check2-all"></i></span><span class="d">Uygulandı <span>· 3 karar Erdal · akış "Değişiklik yaptı" okundan sürdü</span></span></div>
+      </div>
+      <div class="btns2"><span class="btn quiet sm"><i class="bi bi-arrow-counterclockwise"></i>Bu çalıştırmayı geri al</span><span class="btn quiet sm"><i class="bi bi-arrow-repeat"></i>Aynı kayıtlarla yeniden çalıştır</span><span class="btn ghost sm">Dışa aktar</span></div>
+    </div>
+  </div>
+</div>
+<div class="board" id="E">
+  <p class="cap"><b>E · Site ayarı, "Dene" sonucu ve hazır akışlar</b><small>Solda Site Ayarları › Asistanlar ve ajanlar içindeki yeni kart: site genelinde tavan ve acil durdurma. Ortada "Dene": asistan gerçek kayıtlarla çalışır, hiçbir şey yazmaz. Sağda akış galerisine eklenecek hazır akışlar.</small></p>
+  <div style="display:flex;gap:18px;align-items:flex-start">
+
+    <div class="pc" style="width:468px">
+      <div class="hd"><span class="tile lg t-violet"><i class="bi bi-stars"></i></span><div><small>Site Ayarları › Asistanlar ve ajanlar</small><b>Akışlarda asistan işleri</b></div><span class="sw on"></span></div>
+      <div class="setrow" style="border-top:0;padding-top:0"><div><b>En yüksek kademe</b><span>Hiçbir akış bunu geçemez</span></div><div class="in">Uygular (geri alınabilir)<i class="bi bi-chevron-down end"></i></div></div>
+      <div class="setrow"><div><b>Geri alınamayan işler</b><span>Silme, fiyat, sipariş, fatura</span></div><span class="sw"></span></div>
+      <div class="setrow"><div><b>Kutuyu kimler kurabilir</b><span>Kullanıcı rolü (3) hiçbir zaman</span></div><div class="in">Yöneticiler ve tasarımcılar<i class="bi bi-chevron-down end"></i></div></div>
+      <div class="setrow"><div><b>Günlük değişiklik tavanı</b><span>Bütün akışlar birlikte</span></div><div class="in">200</div></div>
+      <div class="setrow"><div><b>Pinegrap AI token payı</b><span>Akışlar günlük hakkın en çok bu kadarını harcar</span></div><div class="in">%50</div></div>
+      <div class="setrow"><div><b>Dış asistanlara giden içerik</b><span>Claude, model asistanları, uygulama ajanları</span></div><div class="in">Seçili alanlar<i class="bi bi-chevron-down end"></i></div></div>
+      <div class="setrow"><div><b>Dokunma listesi</b><span>Ana sayfa, KVKK, Mesafeli satış, Ödeme sayfaları</span></div><span class="lk">Düzenle</span></div>
+      <div class="setrow"><div><b>Bugün</b><span>3 iş çalıştı · 11 değişiklik · 41.300 token</span></div><span class="btn danger sm"><i class="bi bi-stop-circle" style="margin-right:6px"></i>Hepsini durdur</span></div>
+    </div>
+
+    <div class="pc" style="width:468px">
+      <div class="hd"><span class="tile lg t-amber"><i class="bi bi-play"></i></span><div><small>Deneme · hiçbir şey yazılmaz</small><b>Blog ve çeviri bakımı</b></div><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
+      <div class="learn" style="margin-top:0"><i class="bi bi-info-circle" style="color:var(--amber)"></i><span>Deneme ilk 3 kayıtla çalışır ve token harcar (yaklaşık 3.000).</span></div>
+      <ul class="steps">
+        <li class="ok"><i class="bi bi-check2"></i><b>Kayıtlar bulundu</b><span>Süzgeçlere 23 kayıt uyuyor; ilk 3'ü denendi.</span></li>
+        <li class="ok"><i class="bi bi-check2"></i><b>Kışlık bahçe bakımı rehberi</b><span>2 paragrafı değiştirmeyi önerirdi; EN ve DE çevirisini yazardı. <a>Farkı gör</a></span></li>
+        <li class="skip"><i class="bi bi-dash"></i><b>Balkon domatesi yetiştirme</b><span>Güncel, dokunmazdı.</span></li>
+        <li class="cur"><i class="bi bi-question"></i><b>Yaz kampanyası 2024</b><span>Soru sorardı: "Kampanya bitmiş, aramadan çıkarayım mı?"</span></li>
+        <li class="ok"><i class="bi bi-arrow-right"></i><b>Ok: Değişiklik yaptı</b><span>E-posta 1 kişiye giderdi; kanala 1 başlık yazılırdı. <a>Önizle</a></span></li>
+      </ul>
+      <div class="foot" style="margin-top:0"><span>Yetki dışı deneme: 0</span><span>2.840 token</span><span>38 sn</span></div>
+      <div class="btns2"><span class="btn fill sm">Talimatı düzelt</span><span class="btn quiet sm">Sonraki 3 kayıt</span></div>
+    </div>
+
+    <div class="pc" style="width:520px">
+      <div class="hd"><span class="tile lg t-teal"><i class="bi bi-grid"></i></span><div><small>Akış galerisi</small><b>Asistanla hazır akışlar</b></div></div>
+      <div class="gal">
+        <div><span class="tile t-blue"><i class="bi bi-journal-check"></i></span><b>Günlük blog bakımı</b><span>İnceleme tarihi gelen yazıları günceller, özet gönderir.</span><small>Her iş günü</small></div>
+        <div><span class="tile t-teal"><i class="bi bi-translate"></i></span><b>Eksik çevirileri tamamla</b><span>Seçilen dillerde eksik metinleri yazar.</span><small>Haftalık</small></div>
+        <div><span class="tile t-violet"><i class="bi bi-megaphone"></i></span><b>Yeni yazıyı çevir, duyur</b><span>Yazı yayınlanınca çevirir, kanala başlığını yazar.</span><small>Olay: kayıt yayınlandı</small></div>
+        <div><span class="tile t-amber"><i class="bi bi-search"></i></span><b>Haftalık SEO düzeltmesi</b><span>Eksik ya da uzun başlık ve açıklamaları düzeltir.</span><small>Haftalık</small></div>
+        <div><span class="tile t-blue"><i class="bi bi-chat-dots"></i></span><b>Yorumlara cevap taslağı</b><span>Yeni yoruma cevap önerir, onayla yayınlanır.</span><small>Olay: yeni yorum</small></div>
+        <div><span class="tile t-rose"><i class="bi bi-signpost"></i></span><b>Bulunamayan adresler</b><span>404 listesinden yönlendirme önerir.</span><small>Haftalık</small></div>
+        <div><span class="tile t-violet"><i class="bi bi-ui-checks"></i></span><b>Etkinlik formu ve sayfası</b><span>Verilen bilgiden form ve taslak sayfa hazırlar.</span><small>Elle başlatılır</small></div>
+        <div><span class="tile t-teal"><i class="bi bi-bag"></i></span><b>Ürün açıklamalarını tazele</b><span>Açıklaması eksik ya da kısa ürünleri yazar.</span><small>Aylık</small></div>
+        <div><span class="tile t-amber"><i class="bi bi-calendar-check"></i></span><b>Sayfa inceleme günü</b><span>Tarihi gelen sayfaya bakar, sonraki tarihi koyar.</span><small>Olay: inceleme zamanı</small></div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>
