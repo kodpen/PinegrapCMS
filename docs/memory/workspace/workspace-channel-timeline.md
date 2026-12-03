@@ -4,7 +4,7 @@ description: Conversation timeline at the end of the channel tabs row (Channel i
 ---
 
 ## What is it, and why?
-- Owner (2026-11-21): a channel's current conversation as one strip in the tabs row, split by who answered and by the waits; pointing shows a card; on a narrow screen it goes to the foot of Channel info. No earlier version of a cleared conversation; live.
+- Owner (2026-11-21): a channel's current conversation as one strip in the tabs row, split by who answered and by the waits; pointing shows a card; on a narrow screen it goes to the foot of Channel info. No earlier version of a cleared conversation; live. To stand upright on a wide screen: `workflow/decisions-made-workspace-54.md`, not built.
 - Redrawn in TR1 (#11047) from the architect's drawing `workspace/channel-timeline-drawing/timeline.html` (boards 1 to 9, with `timeline-dark.jpg` and `timeline-light.jpg`) after the owner turned down the first build (`workflow/decisions-made-workspace-46.md`). Where the words and the drawing differ, the drawing holds.
 - The well and a still card are the "Conversation timeline" pattern of the Design examples screen (`pg_look_examples_timeline_pattern()`): a change starts there.
 

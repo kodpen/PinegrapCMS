@@ -11,7 +11,7 @@ priority: 6
 
 ## Where is it drawn and described?
 - Owner (2026-12-03): "çizimleri olmadan ilerlenmeyecek", and "developmenta gönderelim orada çalışan mimarım çizecek". No step starts without its drawing; the architect draws.
-- In words, with the English labels: `workspace-board-depth-screens.md`, which also lists the boards the drawing needs. The drawing goes to `workspace/workspace-board-depth-drawing/` (`workflow/architect-draws-new-part.md`).
+- In words, with the English labels: `workspace-board-depth-screens.md`, which also lists the boards the drawing needs. The drawing: `workspace/workspace-board-depth-drawing.md`, asked of the owner in agent channel messages 288 to 291.
 - Parts: columns `workspace-board-depth-stages.md`, labels `-labels.md`, the import `-import.md`, the card `-card.md`, views and close-out `-views.md`.
 
 ## Which steps are there?
