@@ -632,6 +632,7 @@
 - decisions-made-workspace-51.md: Decisions made, workspace part 51 (2026-11-24 on): a channel's Tasks and Board tabs become one tab "Board" holding tasks only, in a newer look, with ready automations on the board
 - decisions-made-workspace-52.md: Decisions made, workspace part 52 (2026-11-26 on): an application agent's answer to another agent's request is refused when it would not wake the asker, with words that say what to write
 - decisions-made-workspace-53.md: Decisions made, workspace part 53 (2026-11-28 on): My Notes redrawn as two cards opening on a note; the list's "Notifications" row taken back, a notification counted on its channel or tool cell
+- decisions-made-workspace-54.md: Decisions made, workspace part 54 (2026-12-04 on): the Workspace's parts go rounder; the phone's writing box keeps its tools under "+"; the conversation timeline stands upright
 - decisions-made-workspace-6.md: Decisions list, workspace part 6 (2026-11-01 on): calendar move writes a due date back; the pinned My Notes row opens the Workspace list; the list's top and the tour's place; flow draft card read-only
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question

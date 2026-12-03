@@ -1152,6 +1152,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-53.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-53.md: How are the note list and the note told apart in My Notes? (owner, 2026-11-28, channel message 15435)
 - decisions-made-workspace-53.md: Does the Workspace list keep its "Notifications" row? (owner, 2026-11-29, agent channel message 15984)
+- decisions-made-workspace-54.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-54.md: Which look do the Workspace's parts take? (owner, 2026-12-04, agent channel messages 269 and 276)
+- decisions-made-workspace-54.md: How is the Workspace writing box laid out on a phone? (owner, 2026-12-04, agent channel poll 1, message 278)
+- decisions-made-workspace-54.md: Does the conversation timeline lie or stand on a wide screen? (owner, 2026-12-04, agent channel poll 2, message 283)
 - decisions-made-workspace-6.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-6.md: What does a change made in the person's own calendar do to the Workspace task? (#4490)
 - decisions-made-workspace-6.md: Why does the pinned My Notes row open the Workspace list? (#4889)
