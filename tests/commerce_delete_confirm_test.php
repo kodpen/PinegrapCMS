@@ -67,6 +67,32 @@ function test_commerce_delete_confirm_state()
 		'the zones it leaves and those left empty are named');
 	pg_assert_same(array(1, 1), $zoned[2]['vars'], 'emptied counts');
 	pg_assert_same(array('', ''), $zoned[2]['suffix'], 'one zone reads singular');
+
+	// A zone that names this state and no other state of its country covers
+	// the whole country once the state is gone (commerce/zone-whole-country.md).
+	$widened = pg_state_form_delete_confirm(0, 2, 3, 0, 0, 1, 2);
+	pg_assert_same(
+		array(
+			'WARNING: This {var:1} will be permanently deleted.',
+			'It will also be removed from {var:1} shipping zone{suffix:1} and {var:2} tax zone{suffix:2}.',
+			'{var:1} shipping zone{suffix:1} will name no other state of the country and will then cover the whole country.',
+			'{var:1} tax zone{suffix:1} will name no other state of the country and will then tax the whole country.',
+		),
+		commerce_delete_confirm_keys($widened),
+		'the zones that will cover the whole country are named');
+	pg_assert_same(array(1), $widened[2]['vars'], 'widened shipping zones');
+	pg_assert_same(array(''), $widened[2]['suffix'], 'one widened zone reads singular');
+	pg_assert_same(array(2), $widened[3]['vars'], 'widened tax zones');
+	pg_assert_same(array('s'), $widened[3]['suffix'], 'two widened tax zones read plural');
+}
+
+function test_commerce_delete_confirm_state_widened_pure()
+{
+	pg_assert_same(array(), pg_zone_form_state_widened_sentences(0, 0), 'no widened zone adds nothing');
+	pg_assert_same(
+		array('{var:1} shipping zone{suffix:1} will name no other state of the country and will then cover the whole country.'),
+		commerce_delete_confirm_keys(pg_zone_form_state_widened_sentences(3, 0)),
+		'shipping zones only');
 }
 
 function test_commerce_delete_confirm_zone_members()
@@ -270,6 +296,7 @@ function test_commerce_delete_confirm_turkish_values()
 		pg_zone_form_member_delete_sentences(2, 2, 2, 2),
 		pg_zone_form_member_delete_sentences(2, 0, 2, 0),
 		pg_zone_form_member_delete_sentences(0, 2, 0, 2),
+		pg_zone_form_state_widened_sentences(2, 2),
 		pg_country_form_delete_confirm(0, 0, 0, 0),
 		pg_shipping_method_form_delete_confirm(2, 0),
 		pg_shipping_method_form_delete_confirm(0, 2),
