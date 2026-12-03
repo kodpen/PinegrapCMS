@@ -3561,69 +3561,6 @@ function pg_page_own_url($address = null)
 }
 
 /**
- * Disallow lines that block crawling of the pages marked noindex.
- *
- * Returns one "Disallow: ..." line per entry and no User-agent line of its own:
- * a rule belongs to whichever group it is written into, and choosing that group
- * is the caller's job. Empty when the feature has nothing to say, so a site with
- * no noindex page gets exactly the robots.txt it got before this existed.
- */
-function pg_build_robots_disallow_rules()
-{
-    // PATH is defined by both entry points that can reach robots.txt, but this
-    // function builds absolute paths and has nothing to fall back on without it.
-    if (!defined('PATH') || !pg_page_noindex_ready()) {
-        return array();
-    }
-
-    $pages = db_items(
-        "SELECT
-            page_name,
-            page_folder,
-            page_home
-        FROM page
-        WHERE noindex = '1'
-        ORDER BY page_name ASC");
-
-    $rules = array();
-
-    foreach ($pages as $page) {
-        // A page behind a login is already out of reach for a crawler, and
-        // robots.txt is world readable: naming it here would publish the
-        // address of something the operator is keeping private.
-        if (get_access_control_type($page['page_folder']) != 'public') {
-            continue;
-        }
-
-        // The home page answers on the site root as well as under its own name.
-        if ($page['page_home'] == 'yes') {
-            $rules[] = 'Disallow: ' . PATH . '$';
-        }
-
-        $page_name = trim($page['page_name']);
-
-        if ($page_name == '') {
-            continue;
-        }
-
-        $path = PATH . encode_url_path($page_name);
-
-        // Three anchored rules rather than one prefix rule. A bare
-        // "Disallow: /search" also matches /search-engine-optimisation, which is
-        // a different page nobody asked to hide. '$' ends the match, '?' pins
-        // the query string form the site search page answers on, and the
-        // trailing slash covers the item addresses a list view builds below its
-        // own name. Both characters are part of the robots.txt grammar in
-        // RFC 9309, so a conforming crawler has to honour them.
-        $rules[] = 'Disallow: ' . $path . '$';
-        $rules[] = 'Disallow: ' . $path . '?';
-        $rules[] = 'Disallow: ' . $path . '/';
-    }
-
-    return array_values(array_unique($rules));
-}
-
-/**
  * Write the rules into the operator's own catch-all group.
  *
  * Returns the rewritten robots.txt text, or FALSE when the operator's text has
