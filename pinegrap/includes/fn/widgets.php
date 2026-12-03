@@ -6578,10 +6578,12 @@ function pg_feed_conditional_answer($content, $newest)
     return $content;
 }
 
-// Whether a reader that sent back the feed's validators gets 304: an
-// If-None-Match header decides alone when sent (a listed tag, weak or not,
-// or *); otherwise If-Modified-Since at or after $last_modified (a
-// timestamp, 0 when the feed has no date). A server that compresses the
+// Whether a reader that sent back the feed's validators gets 304: only by
+// If-None-Match (a listed tag, weak or not, or *). If-Modified-Since
+// ($if_modified_since, against $last_modified) never does: the newest
+// item's date stays where it was when an item is edited or removed, or a
+// record is published under an older date, so a reader that sends only the
+// date would keep the old feed. A server that compresses the
 // answer adds its coding to the tag it sends (Apache: "-gzip", "-br"), and
 // the reader sends that tag back: it matches as the bare tag. Pure.
 function pg_feed_not_modified($if_none_match, $if_modified_since, $etag, $last_modified)
@@ -6594,12 +6596,8 @@ function pg_feed_not_modified($if_none_match, $if_modified_since, $etag, $last_m
             if (strncmp($tag, 'W/', 2) === 0) $tag = substr($tag, 2);
             if ($tag !== '' && ($tag === (string)$etag || preg_replace('/-(?:gzip|br|deflate)"$/', '"', $tag) === (string)$etag)) return true;
         }
-        return false;
     }
-    $if_modified_since = trim((string)$if_modified_since);
-    if ($if_modified_since === '' || (int)$last_modified <= 0) return false;
-    $since = strtotime($if_modified_since);
-    return $since !== false && $since >= (int)$last_modified;
+    return false;
 }
 
 // The channel and the items of a form widget page's feed: the newest fifty

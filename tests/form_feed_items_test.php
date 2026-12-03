@@ -196,7 +196,9 @@ function test_feed_not_modified()
 	pg_assert_true(pg_feed_not_modified('"x", W/' . $etag, '', $etag, $lm), 'a weak tag in a list');
 	pg_assert_true(pg_feed_not_modified('*', '', $etag, $lm), 'any');
 	pg_assert_true(!pg_feed_not_modified('"x"', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, $lm), 'a tag that differs decides alone');
-	pg_assert_true(pg_feed_not_modified('', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, $lm), 'not modified since');
+	// The newest item's date does not move when an item is edited, removed
+	// or published with an older date: only the tag tells.
+	pg_assert_true(!pg_feed_not_modified('', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, $lm), 'a date alone never answers 304');
 	pg_assert_true(!pg_feed_not_modified('', 'Mon, 30 Nov 2026 10:00:00 GMT', $etag, $lm), 'modified since');
 	pg_assert_true(!pg_feed_not_modified('', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, 0), 'a feed without a date');
 	pg_assert_true(!pg_feed_not_modified('', '', $etag, $lm), 'nothing sent');
