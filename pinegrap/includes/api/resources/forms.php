@@ -1584,6 +1584,19 @@ function api_form_submission_update($params) {
 
 	}
 
+	// A retyped Title whose address another record of the form uses.
+	if ($answers) {
+
+		$refusal = api_form_update_address_refusal($row, $fields, $answers);
+
+		if ($refusal !== '') {
+
+			api_fail_validation($refusal, 'values');
+
+		}
+
+	}
+
 	// A rows field takes only codes of its child collection's records that
 	// stand in no other record's list (its own list may stay).
 	$field_names = array();
@@ -2286,6 +2299,118 @@ function api_form_update_required_refusal($fields, $answers, $uploads, $complete
 	}
 
 	return '';
+
+}
+
+// The values the address name of a record comes from after an update, field
+// id => text: each Title field (rss_field title) and slug field (kind slug)
+// as sent in $answers, else as $stored keeps it ('' for none); null when the
+// update sends none of them, so its address does not change. Pure.
+//
+// $kinds   pg_coll_field_kinds() of the form
+// $stored  field id => the record's stored value of that field
+function api_form_update_address_values($fields, $kinds, $answers, $stored) {
+
+	$values = array();
+
+	$sent = false;
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		$is_slug = isset($kinds[$key]['kind']) && ($kinds[$key]['kind'] === 'slug');
+
+		if (((string)$field['rss_field'] !== 'title') && !$is_slug) {
+
+			continue;
+
+		}
+
+		if (array_key_exists($key, $answers)) {
+
+			$sent = true;
+
+			$values[$key] = is_array($answers[$key]) ? '' : (string)$answers[$key];
+
+		} else {
+
+			$values[$key] = isset($stored[$key]) ? (string)$stored[$key] : '';
+
+		}
+
+	}
+
+	return $sent ? $values : null;
+
+}
+
+// Why an update cannot rename the record as its answers ask, '' when it can:
+// on a form with pretty URLs, a Title whose address name another record of
+// the form uses is refused, with the check the Edit Submitted Form screen
+// and the create make (pg_submitted_form_check_field()); without it the
+// record took a numbered address in silence.
+//
+// $row      the record (id, page_id)
+// $fields   pg_submitted_form_fields() of its form
+// $answers  the update's typed answers, field id => value
+function api_form_update_address_refusal($row, $fields, $answers) {
+
+	$page_id = (int)$row['page_id'];
+
+	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($page_id) : array();
+
+	$stored = array();
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		if (((string)$field['rss_field'] === 'title') || (isset($kinds[$key]['kind']) && ($kinds[$key]['kind'] === 'slug'))) {
+
+			$values = pg_submitted_form_stored_values((int)$row['id'], $key);
+
+			$stored[$key] = $values ? $values[0] : '';
+
+		}
+
+	}
+
+	$values = api_form_update_address_values($fields, $kinds, $answers, $stored);
+
+	if (($values === null) || !check_if_pretty_urls_are_enabled($page_id)) {
+
+		return '';
+
+	}
+
+	include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+
+	$liveform = new liveform('api_form_submission_update', $page_id);
+
+	$liveform->remove_form();
+
+	foreach ($values as $field_id => $value) {
+
+		$liveform->assign_field_value($field_id, $value);
+
+	}
+
+	foreach ($fields as $field) {
+
+		if ((string)$field['rss_field'] === 'title') {
+
+			pg_submitted_form_check_field($liveform, $field, $page_id, true, (int)$row['id']);
+
+		}
+
+	}
+
+	$errors = $liveform->field_error_texts();
+
+	$liveform->remove_form();
+
+	return $errors ? (string)current($errors) : '';
 
 }
 
