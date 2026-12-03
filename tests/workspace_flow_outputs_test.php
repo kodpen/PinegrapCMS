@@ -170,6 +170,7 @@ function test_workspace_flow_outputs_answered()
 		'sms'         => array('ws_step_sms_do'),
 		'whatsapp'    => array('ws_step_whatsapp_do', 'ws_step_whatsapp_fallback'),
 		'agent'       => array('ws_step_agent_settlement'),
+		'assist'      => array('ws_step_assist_answers'),
 	);
 
 	$kinds = array_keys(ws_step_kinds());

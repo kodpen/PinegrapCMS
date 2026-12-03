@@ -532,8 +532,10 @@ function ws_flow_box_tiers()
 {
     $tiers = array();
 
+    // An assistant's box only proposes changes a person decides, so it is
+    // classed as reading, as an agent asked is.
     foreach (array('manual', 'end', 'condition', 'split', 'delay', 'for_each', 'for_each_end', 'constants', 'value',
-        'post', 'notify', 'report', 'checkin', 'web_check', 'row_get', 'rows_get', 'record_get', 'list_records', 'ai', 'agent') as $kind) {
+        'post', 'notify', 'report', 'checkin', 'web_check', 'row_get', 'rows_get', 'record_get', 'list_records', 'ai', 'agent', 'assist') as $kind) {
         $tiers[$kind] = WS_TIER_READ;
     }
 

@@ -241,6 +241,7 @@
     "Has a heading (1 or empty)": "Başlığı var (1 veya boş)",
     "Has a note": "Not mevcut",
     "Has a price (1 or empty)": "Fiyatı var (1 veya boş)",
+    "Has a question": "Sorusu var",
     "Has a return label to download (1 or empty)": "İndirilecek iade etiketi var (1 veya boş)",
     "Has a shipping cost (1 or empty)": "Kargo ücreti var (1 veya boş)",
     "Has an information text (1 or empty)": "Bilgi metni var (1 veya boş)",

@@ -567,6 +567,7 @@
     "You may not edit a completed campaign.": "Tamamlanmış bir kampanyayı düzenleyemezsiniz.",
     "You may not edit that folder.": "O klasörü düzenleme yetkiniz yok.",
     "You may not erase this person: they hold a role equal to or above yours.": "Bu kişiyi silemezsiniz: sizinkiyle aynı veya daha yüksek bir rolü var.",
+    "You may not hand a job to that assistant, or it is not there.": "O asistana iş veremezsiniz ya da asistan artık yok.",
     "You may not hand this task to an assistant.": "Bu görevi bir asistana veremezsiniz.",
     "You may not publish calendar events.": "Takvim etkinliği yayınlama yetkiniz yok.",
     "You may not remove yourself as a watcher because you are not currently a watcher. <a href=\"javascript:history.go(-1);\">Go back</a>.": "Şu anda izleyici olmadığınız için kendinizi izleyicilerden kaldıramazsınız. <a href=\"javascript:history.go(-1);\">Geri git</a>.",

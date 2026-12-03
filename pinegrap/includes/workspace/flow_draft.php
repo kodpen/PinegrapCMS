@@ -1258,6 +1258,10 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'split.arms' => array('hint' => '2 to ' . WS_FLOW_SPLIT_ARMS_MAX . ' arms, each {"name":"A","share":50} with a whole share in percent; the shares add up to 100; an arrow leaves on arm_1 for the first arm, arm_2 for the second, and so on'),
         'ai.classes' => array('hint' => 'with mode classify, up to ' . WS_STEP_AI_CLASSES_MAX . ' outcome names; an arrow leaves on class_1 for the first, class_2 for the second, and on other when none fits'),
         'value.c' => array('hint' => 'the third value; with rule replace what goes in place of b (empty takes it out), with rule split the part to take: 1 the first (when empty), -1 the last'),
+        'assist.assistant' => array('hint' => 'who does the job: ai for Pinegrap AI, or model:ID for a model assistant'),
+        'assist.memory' => array('hint' => '{"kind":"none"} by default; general hands over the general memory\'s entries, selected the entries in ids (up to ' . WS_ASSIST_MEMORY_IDS_MAX . '), one the single entry in ids, tag the entries carrying tag; their whole texts go to the assistant'),
+        'assist.channel_id' => array('hint' => 'the channel the job\'s work card is posted in, where people decide its proposals; the flow\'s channel unless asked otherwise'),
+        'assist.mode' => array('hint' => 'single for one job; list for one turn per record of source, with filters, per_run (1-' . WS_ASSIST_RECORDS_MAX . '), resume and skip_same'),
     );
     // The same two settings on every step box; sending hours on the boxes
     // that send (flow_send_hours.php).
@@ -1277,6 +1281,7 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'sms'      => 'queues a text message of text (up to ' . WS_STEP_SMS_TEXT_MAX . ' characters, values allowed) through the site\'s SMS settings; offered only where the site can send SMS; it gives sent (1, or 0 when the person has no mobile number or did not agree to marketing)',
         'ai'       => 'asks Pinegrap AI on the site\'s quota and waits for its answer (answer); only prompt and text, with their values, are sent; closes_in is the hours it waits before leaving on failed',
         'split'    => 'sends each run down one of its arms, taken at random by the arms\' shares (an A/B test, a share of runs held back); the arm taken is kept for the run and given as arm, its name',
+        'assist'   => 'hands an assistant a job over the site\'s records: it reads them and proposes changes that a person approves on the job\'s work card; instruction says what to do and takes values; it leaves on changed, nothing, question, partial, rejected or failed and gives summary, items (a list for For each), titles and counts',
         'agent'    => 'asks an agent of the registry (agent_id) in the channel channel_id where it is allowed, writing @handle and the prompt there, and waits for its answer (answer, message_id); the agent acts within its own tier there; closes_in is the hours it waits before leaving on failed',
         'web'      => 'starts the flow when another system (a form service, a shop, an automation tool) posts to the flow\'s own web address; fields lists the body fields it reads, each {"key":"order_no","type":"text"} or type number, then read as {{trigger.KEY}}',
         'record_get' => 'reads one record (record: order, product, contact, booking, task or form, a submitted form) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total',

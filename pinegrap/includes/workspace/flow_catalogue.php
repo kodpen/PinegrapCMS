@@ -42,6 +42,7 @@ function ws_flow_setting_overrides()
         'report.metrics'    => array('of' => 'object'),
         'for_each.fields'   => array('of' => 'text'),
         'ai.classes'        => array('of' => 'text'),
+        'assist.filters'    => array('of' => 'object'),
         'split.arms'        => array('of' => 'object'),
         'web.fields'        => array('of' => 'object'),
     );
@@ -89,6 +90,7 @@ function ws_flow_setting_values()
         'value.format'       => ws_flow_derived_formats(),
         'for_each.mode'      => array('list', 'count'),
         'ai.mode'            => ws_step_ai_modes(),
+        'assist.mode'        => ws_step_assist_modes(),
     );
 }
 

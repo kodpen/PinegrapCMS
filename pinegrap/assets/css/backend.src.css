@@ -31125,12 +31125,14 @@ html.ws-flow-layer-on body {
 .wsf-group-message { --wsf-kind: #2f62c4; }
 .wsf-group-people { --wsf-kind: #6d4bd0; }
 .wsf-group-values { --wsf-kind: #a8468f; }
+.wsf-group-assist { --wsf-kind: #6d4bd0; }
 [data-bs-theme="dark"] .wsf-group-start { --wsf-kind: #6fdca6; }
 [data-bs-theme="dark"] .wsf-group-system { --wsf-kind: #45c4d6; }
 [data-bs-theme="dark"] .wsf-group-logic { --wsf-kind: #e9b44c; }
 [data-bs-theme="dark"] .wsf-group-message { --wsf-kind: #6ea8ff; }
 [data-bs-theme="dark"] .wsf-group-people { --wsf-kind: #b49cff; }
 [data-bs-theme="dark"] .wsf-group-values { --wsf-kind: #e58fd0; }
+[data-bs-theme="dark"] .wsf-group-assist { --wsf-kind: #b49cff; }
 .pgc-node[class*="wsf-group-"] { --pgc-node-accent: var(--wsf-kind); }
 /* A flow box as a card (wsf-card, cardFace() in workspace_flow.js): the
    card surface, the hairline and the card shadow; the group's colour only on
@@ -31239,6 +31241,67 @@ html.ws-flow-layer-on body {
 /* A value box: no arrows, a dashed border. */
 .pgc-node.wsf-group-values {
   border-style: dashed;
+}
+/* An assistant's box: who does it with its counter beside it, the memory
+   entries as chips, the Outputs tab's lines. */
+.wsf-assist-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-1) var(--ws-space-2);
+}
+.wsf-assist-who > select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.wsf-assist-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-1);
+  margin-top: var(--ws-space-2);
+}
+.wsf-assist-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wsf-assist-chip .bi {
+  margin-left: var(--ws-space-1);
+}
+.wsf-assist-add {
+  flex: 1 1 10rem;
+  min-width: 0;
+  border-style: dashed;
+}
+.wsf-assist-list {
+  margin: 0 0 var(--ws-space-3);
+  padding: 0;
+  list-style: none;
+}
+.wsf-assist-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-1) 0;
+}
+.wsf-assist-line > .pg-code-chip {
+  flex: none;
+}
+.wsf-assist-words {
+  min-width: 0;
+}
+.wsf-assist-dot {
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--pg-tone);
+  transform: translateY(-.1rem);
+}
+/* An assistant's box: the violet of its group washed into its face. */
+.pgc-node.wsf-group-assist {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wsf-kind) 9%, var(--pg-bg-body)), var(--pg-bg-body));
 }
 .wsf-constant {
   display: grid;
