@@ -5,7 +5,7 @@ description: Bug hunt of the product picture tiles PT3 to PT7 (2026-12-03): pict
 
 ## Which area and files?
 - The steps of `[plan:product-picture-tiles]` PT3 to PT7 (#12996, #13005, #13015, #13027, #13028): `assets/js/pg_pics_menu.js`, the picture parts of `assets/js/product_builder.js` and `product_builder.php`, `includes/fn/picture_file_actions.php`, `pg_panel_picture_file()` in `includes/panel/explorer.php`, `optimize_image.php`'s limits, `pg_upload_image_profile()`, `assets/js/pg_contact_photo.js`, the photo part of `includes/forms/contact_form.php`, `pgPicsTile()` in `backend.src.js`.
-- Hunted in PR `[iş] Bug hunt — product-picture-tiles`.
+- Hunted in PR #13089 `[iş] Bug hunt — product-picture-tiles`.
 
 ## What was fixed?
 - Replace… on a card tile after a variant strip's Choose from Files put the new picture into that strip and left the card's tile as it was, saying nothing: the patched `software_image_picker()` still pointed at the strip (`pickerTarget`). Replace clears it first (`picture-tiles-menu.md`).
