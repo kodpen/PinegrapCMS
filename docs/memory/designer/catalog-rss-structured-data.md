@@ -29,9 +29,9 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 
 ## What does every feed's channel carry?
 - Under the Structured data switch (`pg_feed_structured_data_on()`), every `?rss=true` answer of `get_page.php` writes `atom:link rel="self"` (the channel link plus `rss=true`, `pg_feed_self_url()`) and `lastBuildDate` (the newest item `pubDate` not after now, `pg_feed_newest_date()`; none without dated items). Namespaces: `pg_feed_namespaces_xml()`. A translated feed's self link is rewritten like its `<link>` (`pg_tr_rss_localize()`).
-- A signed-out GET answered 200 gets `ETag` (md5 of the bytes) and `Last-Modified` (the build date); a matching `If-None-Match`, else `If-Modified-Since`, gets 304 (`pg_feed_conditional_answer()`, just before `echo`). Never for a signed-in request: a viewer filter may show only them records.
+- A signed-out GET answered 200 carries validators and may get 304: [[feed-conditional-answer]].
 - Form feeds (designed and classic list) write `dc:creator` per item: the BlogPosting author (`pg_feed_item_author()` → `pg_submitted_form_author_name()`); none when the form names the site, none for a teaser.
-- A record page's feed (`form_item_view`) takes title, link and description of its list page (`pg_sw_form_feed_list_channel()` → `pg_record_list_page()`); its items, guids and self link stay its own, and its `<link rel="alternate">` names the list page's feed. No list page: as before. Added by PR #12839 (RF1 of plan structured-data-feed-quality).
+- A record page's feed (`form_item_view`) takes title, link and description of its list page (`pg_sw_form_feed_list_channel()` → `pg_record_list_page()`); its items, guids and self link stay its own, and its `<link rel="alternate">` names the list page's feed of its records ([[page-list-feeds]]). No list page: as before. Added by PR #12839 (RF1 of plan structured-data-feed-quality).
 
 ## What does a page with several lists announce?
 - A feed per list: [[page-list-feeds]].
