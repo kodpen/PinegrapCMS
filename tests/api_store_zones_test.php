@@ -86,6 +86,32 @@ function test_api_store_zone_routes_reach_a_handler_under_their_scopes()
 	pg_assert_same(12, count($found), 'list, get, create, update, delete and its POST address, for both kinds');
 }
 
+// A zone that lists a country and none of its states covers the whole
+// country (commerce/zone-whole-country.md): the states parameter of the four
+// zone writes says so, and no longer that an empty list covers none.
+function test_api_store_zone_states_param_tells_the_whole_country_rule()
+{
+	$checked = 0;
+
+	foreach (api_schema() as $route) {
+		if ((strpos($route['id'], 'store.zones') !== 0) && (strpos($route['id'], 'store.tax_zones') !== 0)) {
+			continue;
+		}
+
+		foreach ($route['params'] as $param) {
+			if ($param['name'] !== 'states') {
+				continue;
+			}
+
+			$checked++;
+			pg_assert_contains('covered whole', $param['description'], $route['id'] . ': states tells that a country with none of its states named is covered whole');
+			pg_assert_true(strpos($param['description'], '[] covers none') === false, $route['id'] . ': states no longer says an empty list covers none');
+		}
+	}
+
+	pg_assert_true($checked >= 4, 'the states parameter of create and update, for both kinds');
+}
+
 function test_api_store_write_scope_is_granted_and_ceilinged()
 {
 	$groups = api_scope_groups();
