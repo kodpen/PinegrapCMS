@@ -8192,6 +8192,22 @@
         return (typeof kept === 'boolean') ? kept : (count < 2);
     }
 
+    // Where the scene strip, drawn again, is scrolled: where it was (kept)
+    // unless the open card, from left to right in the strip's content, is
+    // outside the view's width; then just far enough to show it with a
+    // margin, its start first when it is wider than the view.
+    function sceneStripScroll(kept, view, left, right) {
+        var pad = 14, at = Math.max(0, Number(kept) || 0);
+
+        if (left - pad < at) {
+            at = left - pad;
+        } else if (right + pad > at + view) {
+            at = Math.min(right + pad - view, left - pad);
+        }
+
+        return Math.max(0, Math.round(at));
+    }
+
     // "All scenes as a PDF…" in the save menu: a canvas of two scenes or
     // more whose editor offers Save animation (offered), where the PDF is.
     function scenesPdfOffered(doc, offered) {
@@ -8367,7 +8383,7 @@
     }
 
     var SCENES = {
-        sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
+        sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
         canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,

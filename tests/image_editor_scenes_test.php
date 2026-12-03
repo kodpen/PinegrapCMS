@@ -237,6 +237,24 @@ function test_image_editor_scenes_strip_folded()
 	pg_assert_same(array(true, false, false, false, true, true), $r, 'by count, the kept choice winning');
 }
 
+// The strip drawn again keeps where it was scrolled and brings the open
+// scene's card into view: picking a card past the strip's visible part, or
+// its "…", left the strip back at its start with that card hidden.
+function test_image_editor_scenes_strip_scroll_keeps_open_card()
+{
+	$r = image_editor_scenes_node(
+		'console.log(JSON.stringify([M.sceneStripScroll(0, 830, 1272, 1386), M.sceneStripScroll(800, 830, 1272, 1386), M.sceneStripScroll(800, 830, 140, 254),'
+		. ' M.sceneStripScroll(300, 830, 400, 514), M.sceneStripScroll(0, 830, 14, 128), M.sceneStripScroll(-5, 830, 0, 114), M.sceneStripScroll(0, 100, 50, 300)]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(570, 800, 126, 300, 0, 0, 36), $r, 'kept scroll, moved only as far as the open card needs, never below 0');
+}
+
 // The card's menu gives the scene panel's actions: duplicate, delete and
 // the two moves call what the panel calls, each one undo step.
 function test_image_editor_scenes_menu_matches_panel()
