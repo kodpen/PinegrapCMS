@@ -409,6 +409,40 @@ function test_vendor_update_refusal_texts()
 	pg_assert_false(pg_vendor_update_security_event('signature_unavailable'), 'a signature not downloaded');
 }
 
+// A manifest or signature the server did not give (not 200, or an empty
+// body) is a download failure; files that arrived and do not verify stay
+// signature_invalid. The vendor's vectors carry no fetch observations.
+function test_vendor_update_steps_unavailable_files()
+{
+	$state = vendor_update_steps_test_vectors()['baseline'];
+	$pin = vendor_update_steps_test_pin($state['answer']);
+	$site = vendor_update_steps_test_site($state);
+	$keys = vendor_update_steps_test_keys($state);
+	$arrived = array('http_status' => 200, 'bytes' => 96);
+	$cases = array(
+		'manifest HTTP 500'      => array(array('http_status' => 500, 'bytes' => 21), $arrived, null, 'manifest_unavailable'),
+		'manifest empty body'    => array(array('http_status' => 200, 'bytes' => 0), $arrived, null, 'manifest_unavailable'),
+		'signature HTTP 404'     => array($arrived, array('http_status' => 404, 'bytes' => 9), null, 'signature_unavailable'),
+		'signature empty body'   => array($arrived, array('http_status' => 200, 'bytes' => 0), null, 'signature_unavailable'),
+		'both HTTP 500'          => array(array('http_status' => 500, 'bytes' => 21), array('http_status' => 500, 'bytes' => 21), null, 'manifest_unavailable'),
+		'arrived, verify 0'      => array($arrived, $arrived, 0, 'signature_invalid'),
+		'arrived, verify -1'     => array($arrived, $arrived, -1, 'signature_invalid'),
+		'arrived, not a signature' => array($arrived, $arrived, null, 'signature_invalid'),
+	);
+
+	foreach ($cases as $label => $case) {
+		$observed = array_merge($state['observed'], array('manifest_fetch' => $case[0], 'signature_fetch' => $case[1], 'openssl_verify_result' => $case[2]));
+		$result = pg_vendor_update_steps($pin, $site, $keys, $observed);
+
+		pg_assert_same('refuse', $result['outcome'], $label);
+		pg_assert_same('signature', $result['stopped_at'], $label . ' step');
+		pg_assert_same($case[3], $result['reason'], $label . ' reason');
+	}
+
+	$observed = array_merge($state['observed'], array('manifest_fetch' => $arrived, 'signature_fetch' => $arrived));
+	pg_assert_same('extract', pg_vendor_update_steps($pin, $site, $keys, $observed)['outcome'], 'both arrived and verify');
+}
+
 // A manifest or signature not downloaded is told as a download problem with
 // the server's HTTP status, never as a signature that does not verify.
 function test_vendor_update_unavailable_files_texts()

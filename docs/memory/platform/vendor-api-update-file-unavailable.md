@@ -16,4 +16,4 @@ module: update
 - On the first signed beta (2026.11.0) the vendor server answered HTTP 500 for both files; the screen said "The signature of the update could not be verified" and the hunt went to the keys instead of the server (#13076).
 
 ## Tests?
-- `tests/fixtures/vendor_api/update_steps.json` cases `manifest_http_500`, `manifest_empty_body`, `signature_http_404`, `signature_empty_body`, `signature_wrong_after_download`; texts in `test_vendor_update_unavailable_files_texts`.
+- `tests/vendor_update_steps_test.php` `test_vendor_update_steps_unavailable_files` and `test_vendor_update_unavailable_files_texts`. Not in `tests/fixtures/vendor_api/update_steps.json`: it is the vendor's copy, kept byte for byte (sha256 in `vendor_api_test.php`); its `signature_missing_file` case (no fetch facts, verify null) still passes as `signature_invalid`.

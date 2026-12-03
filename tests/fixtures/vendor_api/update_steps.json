@@ -17,7 +17,7 @@
         {
             "id": "signature",
             "order": 2,
-            "check": "openssl_verify() exists; the pinned sig_key_id names one of the embedded P-256 public keys; openssl_verify(manifest bytes, signature, that key, OPENSSL_ALGO_SHA256) === 1. Any other result (0, -1, false) refuses. A manifest or signature address that answered other than HTTP 200, or with an empty body, refuses first as manifest_unavailable or signature_unavailable: a download failure, not a bad signature.",
+            "check": "openssl_verify() exists; the pinned sig_key_id names one of the embedded P-256 public keys; openssl_verify(manifest bytes, signature, that key, OPENSSL_ALGO_SHA256) === 1. Any other result (0, -1, false) refuses.",
             "on_fail": "refuse"
         },
         {
@@ -226,113 +226,9 @@
         },
         {
             "id": "signature_missing_file",
-            "note": "The signature file arrived but is no signature (empty after blanks, or not base64): openssl_verify is not called.",
+            "note": "The signature URL did not give a signature (openssl_verify is not called).",
             "set": {
-                "observed.signature_fetch": {
-                    "http_status": 200,
-                    "bytes": 12
-                },
                 "observed.openssl_verify_result": null
-            },
-            "expect": {
-                "outcome": "refuse",
-                "stopped_at": "signature",
-                "reason": "signature_invalid"
-            }
-        },
-        {
-            "id": "manifest_http_500",
-            "note": "The manifest address answered HTTP 500: a download failure, not a bad signature.",
-            "set": {
-                "observed.manifest_fetch": {
-                    "http_status": 500,
-                    "bytes": 21
-                },
-                "observed.signature_fetch": {
-                    "http_status": 200,
-                    "bytes": 96
-                },
-                "observed.openssl_verify_result": null
-            },
-            "expect": {
-                "outcome": "refuse",
-                "stopped_at": "signature",
-                "reason": "manifest_unavailable"
-            }
-        },
-        {
-            "id": "manifest_empty_body",
-            "note": "The manifest address answered 200 with an empty body.",
-            "set": {
-                "observed.manifest_fetch": {
-                    "http_status": 200,
-                    "bytes": 0
-                },
-                "observed.signature_fetch": {
-                    "http_status": 200,
-                    "bytes": 96
-                },
-                "observed.openssl_verify_result": null
-            },
-            "expect": {
-                "outcome": "refuse",
-                "stopped_at": "signature",
-                "reason": "manifest_unavailable"
-            }
-        },
-        {
-            "id": "signature_http_404",
-            "note": "The signature address answered HTTP 404: a download failure, not a bad signature.",
-            "set": {
-                "observed.manifest_fetch": {
-                    "http_status": 200,
-                    "bytes": 420
-                },
-                "observed.signature_fetch": {
-                    "http_status": 404,
-                    "bytes": 9
-                },
-                "observed.openssl_verify_result": null
-            },
-            "expect": {
-                "outcome": "refuse",
-                "stopped_at": "signature",
-                "reason": "signature_unavailable"
-            }
-        },
-        {
-            "id": "signature_empty_body",
-            "note": "The signature address answered 200 with an empty body.",
-            "set": {
-                "observed.manifest_fetch": {
-                    "http_status": 200,
-                    "bytes": 420
-                },
-                "observed.signature_fetch": {
-                    "http_status": 200,
-                    "bytes": 0
-                },
-                "observed.openssl_verify_result": null
-            },
-            "expect": {
-                "outcome": "refuse",
-                "stopped_at": "signature",
-                "reason": "signature_unavailable"
-            }
-        },
-        {
-            "id": "signature_wrong_after_download",
-            "note": "Both files arrived and openssl_verify answered 0: the signature is wrong.",
-            "set": {
-                "observed.manifest_fetch": {
-                    "http_status": 200,
-                    "bytes": 420
-                },
-                "observed.signature_fetch": {
-                    "http_status": 200,
-                    "bytes": 96
-                },
-                "observed.openssl_verify_result": 0
             },
             "expect": {
                 "outcome": "refuse",
