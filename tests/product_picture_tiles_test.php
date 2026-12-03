@@ -268,3 +268,23 @@ function test_picture_menu_facts_line()
 	pg_assert_same('File is gone', $out[3]);
 	pg_assert_same('Address · images.example.com', $out[4]);
 }
+
+// Replace on the card hands its pick to software_image_picker(), which the
+// product screen patches to send a pick to the variant strip that last
+// opened the picker (pickerTarget). Replace clears that target first, or
+// after a variant strip's "Choose from Files" the new picture went into
+// that strip and the card's tile was not replaced.
+function test_picture_replace_goes_to_the_card_after_a_variant_strip_pick()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_builder.js');
+	$start = strpos($script, 'function replacePicture(');
+	pg_assert_true($start !== false, 'product_builder.js has replacePicture()');
+
+	$end = strpos($script, "\n    }\n", $start);
+	$body = substr($script, $start, $end - $start);
+	$clear = strpos($body, 'pickerTarget = null;');
+	$hand = strpos($body, 'window.software_image_picker(');
+
+	pg_assert_true($hand !== false, 'Replace hands its pick to software_image_picker()');
+	pg_assert_true($clear !== false && $clear < $hand, 'Replace clears the variant strip target before handing its pick on');
+}
