@@ -2362,6 +2362,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     ? pg_sw_form_feed_list_channel($page_id) : null;
                 $_pg_sw_feed_page_name = $_pg_sw_feed_list ? $_pg_sw_feed_list['page_name'] : $page_name;
                 if ($_pg_sw_feed_list) {
+                    // That page's feed of these records: ?rss=true, or
+                    // ?list=<widget id>&rss=true for a further list.
+                    $_pg_sw_feed_query = $_pg_sw_feed_list['query'];
                     $_pg_sw_title = h(HOSTNAME) . ' - ' . h(trim($_pg_sw_feed_list['page_title']) !== '' ? trim($_pg_sw_feed_list['page_title']) : $_pg_sw_feed_page_name);
                 }
                 $rss_feeds[] = array(
