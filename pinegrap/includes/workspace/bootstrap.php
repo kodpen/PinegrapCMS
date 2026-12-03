@@ -135,6 +135,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ai_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_agent_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_campaign.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_sms_box.php');

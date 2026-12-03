@@ -123,8 +123,9 @@ function ws_step_assist_outputs()
 }
 
 /**
- * The settings, as the box keeps them. The list settings (source, filters,
- * resume, per_run, skip_same) are kept for a job over a list. Pure.
+ * The settings, as the box keeps them. The list settings (source: a key of
+ * ws_assist_sources(); filters: {kind, days}; resume, per_run, skip_same)
+ * are read by a job over a list. Pure.
  *
  * @param array $config
  * @return array assistant, mode, instruction, memory (kind, ids, tag),
@@ -168,17 +169,6 @@ function ws_step_assist_normalize($config)
     // One entry keeps the first; only the kinds that name entries keep any.
     $ids = ($kind === 'one') ? array_slice($ids, 0, 1) : (($kind === 'selected') ? array_slice($ids, 0, WS_ASSIST_MEMORY_ENTRIES_MAX) : array());
     $tag = ($kind === 'tag') ? mb_substr(function_exists('ws_memory_tag') ? ws_memory_tag(ws_flow_line($memory['tag'] ?? '', 64)) : ws_flow_line($memory['tag'] ?? '', 32), 0, 32) : '';
-    $filters = array();
-
-    foreach ((is_array($config['filters'] ?? null) ? $config['filters'] : array()) as $filter) {
-        if (is_array($filter) && (count($filters) < WS_ASSIST_FILTERS_MAX)) {
-            $filters[] = array(
-                'field' => ws_flow_line($filter['field'] ?? '', 64),
-                'op'    => ws_flow_line($filter['op'] ?? '', 16),
-                'value' => ws_flow_line($filter['value'] ?? '', 500),
-            );
-        }
-    }
 
     return array(
         'assistant'   => $assistant,
@@ -186,8 +176,10 @@ function ws_step_assist_normalize($config)
         'instruction' => ws_flow_lines($config['instruction'] ?? '', WS_ASSIST_INSTRUCTION_MAX),
         'memory'      => array('kind' => $kind, 'ids' => $ids, 'tag' => $tag),
         'channel_id'  => $number($config['channel_id'] ?? 0),
-        'source'      => ws_flow_line($config['source'] ?? '', 64),
-        'filters'     => $filters,
+        // A source of the registry by its key, the filters by their kinds
+        // (assist_list.php); a value of another shape is dropped.
+        'source'      => ws_assist_source_key($config['source'] ?? ''),
+        'filters'     => array_slice(ws_assist_filters_normalize($config['filters'] ?? null), 0, WS_ASSIST_FILTERS_MAX),
         'resume'      => $flag($config['resume'] ?? null, true),
         'per_run'     => $within($config['per_run'] ?? '', WS_ASSIST_RECORDS_DEFAULT, 1, WS_ASSIST_RECORDS_MAX),
         'skip_same'   => $flag($config['skip_same'] ?? null, true),
@@ -224,6 +216,10 @@ function ws_step_assist_problems($config, $name)
 
     if ((int) $config['channel_id'] <= 0) {
         $problems[] = lang(array('string' => 'The box {var:1} needs the channel it reports to.', 'vars' => $name));
+    }
+
+    if (($config['mode'] === 'list') && ($config['source'] === '')) {
+        $problems[] = lang(array('string' => 'The box {var:1} needs the records it goes through.', 'vars' => $name));
     }
 
     return $problems;
@@ -333,7 +329,7 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
  * else the assistants and the memory entries to choose from.
  *
  * @param array $viewer
- * @return array|false assistants, memory, records_max
+ * @return array|false assistants, memory, records_max, sources, filters
  */
 function ws_step_assist_form($viewer)
 {
@@ -341,17 +337,24 @@ function ws_step_assist_form($viewer)
         return false;
     }
 
+    // The records a list may go through and the filters each source takes.
+    $list = ws_assist_list_offer(ws_assist_sources($viewer));
+
     return array(
         'assistants'  => array_values(ws_step_assist_assistants($viewer)),
         'memory'      => ws_step_assist_memory_offered($viewer),
         'records_max' => WS_ASSIST_RECORDS_MAX,
+        'sources'     => $list['sources'],
+        'filters'     => $list['filters'],
+        'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,
     );
 }
 
 /**
  * Checks the box with somebody's rights: as it is published, and again as it
  * runs. The assistant is one the person may use, every memory entry named
- * is there for them to read, and they may write in the report channel.
+ * is there for them to read, they may write in the report channel, and a
+ * list's records are a source they read with filters that fit it.
  *
  * @param array $viewer
  * @param array $config
@@ -391,6 +394,13 @@ function ws_step_assist_check($viewer, $config)
 
     if (!$channel || !empty($channel['archived_at']) || !ws_can_post_channel($viewer, $channel)) {
         return $fail(lang('The channel it reports to is gone, or you cannot post in it.'));
+    }
+
+    // A list's records: a source the person reads, filters that fit it.
+    $records = ws_assist_list_refusal($config, ($config['mode'] === 'list') ? ws_assist_sources($viewer) : array());
+
+    if ($records !== '') {
+        return $fail($records);
     }
 
     // The assistant is asked in the report channel, so it must be allowed

@@ -139,7 +139,8 @@ function test_workspace_flow_assist_jobs_tools()
 	pg_assert_contains('ws_assist_start($row, $asker)', workspace_flow_assist_jobs_test_source('ws_ai_start'));
 	pg_assert_contains('ws_assist_tools($types)', workspace_flow_assist_jobs_test_source('ws_ai_tools'));
 	pg_assert_contains('ws_assist_tool_run($row, $state, $name, $args)', workspace_flow_assist_jobs_test_source('ws_ai_tool_run'));
-	pg_assert_contains('WS_ASSIST_STEPS_SINGLE', workspace_flow_assist_jobs_test_source('ws_ai_step'));
+	pg_assert_contains('ws_assist_turns($row)', workspace_flow_assist_jobs_test_source('ws_ai_step'));
+	pg_assert_contains('WS_ASSIST_STEPS_SINGLE', workspace_flow_assist_jobs_test_source('ws_assist_turns'));
 	pg_assert_contains('ws_assist_answered($row', workspace_flow_assist_jobs_test_source('ws_ai_deliver'));
 	pg_assert_contains('ws_assist_changes_input($changes, $row)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'));
 	pg_assert_contains('ws_assist_request_failed($row, $reason)', workspace_flow_assist_jobs_test_source('ws_ai_finish_fail'));
@@ -317,7 +318,7 @@ function test_workspace_flow_assist_jobs_second_run()
 	$start = workspace_flow_assist_jobs_test_source('ws_assist_job_start');
 	pg_assert_contains("AND status IN ('queued', 'running', 'waiting') LIMIT 1", $start, 'a job of the same box still open');
 	pg_assert_contains('ws_assist_busy_settlement()', $start);
-	pg_assert_contains("'single', 'running'", $start);
+	pg_assert_contains("?, 'running', ?", $start, 'its mode as the box keeps it');
 	pg_assert_contains("(int) \$actor['id']", $start, 'asked by the run\'s actor');
 }
 

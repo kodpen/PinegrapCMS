@@ -10,7 +10,7 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 - Only while `WS_ASSIST_READY` is true (false; `defined() || define()`, so a sandbox's config.php may define it true). False: in `ws_flow_kinds_not_offered()`, `steps.assist` of `ws_flow_js_config()` is false (the palette hides it), the graph check names "cannot be published yet" (`ws_step_assist_not_ready()`) and a run that meets it fails with that sentence.
 
 ## Which settings? (`ws_step_assist_normalize()`, the only reader)
-- `assistant` `ai` or `model:<id>` ('' none), `mode` single|list, `instruction` (4,000, values), `memory` {kind none|general|selected|one|tag, ids (20 at most, one for one), tag}, `channel_id` (report), `source`, `filters` (10 of field/op/value), `resume` true, `per_run` 20 (1-50), `skip_same` true, `closes_in` 24 (1-720). The list settings wait for jobs over a list.
+- `assistant` `ai` or `model:<id>` ('' none), `mode` single|list, `instruction` (4,000, values), `memory` {kind none|general|selected|one|tag, ids (20 at most, one for one), tag}, `channel_id` (report), `source` (a source key), `filters` ({kind, days}), `resume` true, `per_run` 20 (1-50), `skip_same` true, `closes_in` 24 (1-720). The list: `workspace-flows-assist-list.md`.
 - Limits are the constants of the file (`WS_ASSIST_*`, `plans/flows-assist-box-limits.md`).
 
 ## What does it check?
@@ -22,7 +22,7 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 - Outputs: summary, report, items, titles, count, proposed, rejected, looked, skipped, left, tokens, duration, questions, answer (the assistant's last answer; `text` is every box's own field), error, card. The wait key is `assist:<job id>`.
 
 ## How does the canvas show it?
-- Meta "<assistant> · One job · Proposes". The side panel's Settings tab is named Job and an Outputs tab follows it (`sideTabs(canTry, kind)`); the outline shows both parts one under the other.
+- Meta "<assistant> · One job · Proposes" (a list: "· N records ·"). The side panel's Settings tab is named Job and an Outputs tab follows it (`sideTabs(canTry, kind)`); the outline shows both parts one under the other.
 - Job: Who should do it (select; Pinegrap AI's "used / limit tokens today" as its end text), Instruction (value field), Memory (`pg-seg` None/General/Chosen/One/Tag, chosen entries as quiet chips with ×, the add row of the leave rules), Report to (the flow's channel at first). Outputs: `pg-code-chip` rows, the arrows as toned `pg-pill`s.
 
 ## Which tables hold it?

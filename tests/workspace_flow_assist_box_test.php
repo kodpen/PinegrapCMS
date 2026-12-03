@@ -132,7 +132,8 @@ function test_workspace_flow_assist_box_settings()
 		'instruction' => str_repeat('a', 5000),
 		'memory'      => array('kind' => 'selected', 'ids' => array_merge(array('3', 3, -1, 'x'), range(10, 40))),
 		'channel_id'  => '7',
-		'filters'     => array_fill(0, 12, array('field' => 'status', 'op' => 'eq', 'value' => 'open', 'extra' => 1)),
+		'source'      => 'form:12',
+		'filters'     => array(array('kind' => 'not_looked', 'days' => '900', 'extra' => 1), array('kind' => 'not_looked'), array('field' => 'status', 'op' => 'eq', 'value' => 'open'), array('kind' => 'changed', 'days' => 4), 'x'),
 		'resume'      => false,
 		'per_run'     => 500,
 		'skip_same'   => '0',
@@ -145,8 +146,9 @@ function test_workspace_flow_assist_box_settings()
 	pg_assert_same(20, count($config['memory']['ids']), 'at most twenty entries');
 	pg_assert_same(array(3, 10), array_slice($config['memory']['ids'], 0, 2), 'each id once, nothing else');
 	pg_assert_same(7, $config['channel_id']);
-	pg_assert_same(WS_ASSIST_FILTERS_MAX, count($config['filters']));
-	pg_assert_same(array('field' => 'status', 'op' => 'eq', 'value' => 'open'), $config['filters'][0]);
+	pg_assert_same('form:12', $config['source']);
+	pg_assert_same(array(array('kind' => 'not_looked', 'days' => WS_ASSIST_LOOK_DAYS_MAX), array('kind' => 'changed', 'days' => 0)), $config['filters'], 'each kind once, an older shape dropped');
+	pg_assert_same('', ws_step_assist_normalize(array('source' => 'Blog posts'))['source'], 'a free line of before is no source');
 	pg_assert_false($config['resume']);
 	pg_assert_same(WS_ASSIST_RECORDS_MAX, $config['per_run']);
 	pg_assert_false($config['skip_same']);

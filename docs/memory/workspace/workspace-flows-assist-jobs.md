@@ -4,7 +4,7 @@ description: Jobs of the flow box "Complete with an assistant" (kind assist): st
 ---
 
 ## Where is it?
-- `includes/workspace/assist_jobs.php` (prefix `ws_assist_`), loaded after `flow_assist_box.php`; tests `tests/workspace_flow_assist_jobs_test.php`. The box itself: `workspace-flows-assist-box.md`. One job (`mode` single) only so far.
+- `includes/workspace/assist_jobs.php` (prefix `ws_assist_`), loaded after `flow_assist_box.php`; tests `tests/workspace_flow_assist_jobs_test.php`. The box: `workspace-flows-assist-box.md`; a list: `workspace-flows-assist-list.md`.
 
 ## How does a job start?
 - `ws_step_run()` (steps.php) calls `ws_assist_job_start()` while `WS_ASSIST_READY`. It refuses without the tables or with an assistant not allowed in the report channel (also `ws_step_assist_check()`); it ends `nothing` with a note while a job of the same box (flow, node) is `queued`/`running`/`waiting` (`ws_assist_busy_settlement()`).
@@ -15,7 +15,7 @@ description: Jobs of the flow box "Complete with an assistant" (kind assist): st
 - A refusal answers the model, logs `refused`; the job goes on.
 
 ## What does the loop do for a job? (`ai.php` branches on `assist_job_id`)
-- `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory as data), `state.changes_max`. Turns: `WS_ASSIST_STEPS_SINGLE`.
+- `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory as data), `state.changes_max`. Turns: `ws_assist_turns()`.
 - Memory: `ws_assist_memory_entries()` (live entries the actor reads) cut by `ws_assist_memory_text()`: whole entries headed `## title`, the first that does not fit is left out with the rest.
 - Tools `ws_assist_tools()`: answer, fail, search_records, read_record, propose_change (form/page, update), ask_question; run by `ws_assist_tool_run()`. A read writes the record's item; ask_question marks it `question`, `{text, choices}` JSON in `question`.
 - Limit: `ws_assist_change_refusal()` against `changes_max` (`WS_ASSIST_CHANGES_DEFAULT` 20) (logs `stopped`); `ws_ai_propose_change()` reads `state.changes_max`, `ws_ai_deliver()` checks them ten at a time (`ws_assist_changes_input()`).

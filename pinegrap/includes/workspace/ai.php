@@ -1516,8 +1516,9 @@ function ws_ai_step($row)
 {
     $steps = (int) $row['ai_steps'];
 
-    // An assistant's job has its own number of turns (assist_jobs.php).
-    $most = ((int) ($row['assist_job_id'] ?? 0) > 0) ? WS_ASSIST_STEPS_SINGLE : WS_AI_MAX_STEPS;
+    // An assistant's job has its own number of turns, a list's for each
+    // record (assist_jobs.php).
+    $most = ((int) ($row['assist_job_id'] ?? 0) > 0) ? ws_assist_turns($row) : WS_AI_MAX_STEPS;
 
     if ((int) $row['ai_attempts'] >= WS_AI_MAX_ATTEMPTS) {
         ws_ai_finish_fail($row, ws_ai_loop_sentence('unreachable'));
