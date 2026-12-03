@@ -159,9 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $resp = cf_request('POST', "zones/{$CF_ZONE_ID}/dns_records", $payload, $CF_API_BASE, $CF_API_TOKEN);
         if ($resp['status'] !== 200 || empty($resp['json']['success'])) {
             $msg = lang('Add record failed');
-            if (!empty($resp['json']['errors'][0]['message'])) {
-                $msg .= ': ' . h($resp['json']['errors'][0]['message']);
-            }
+            $msg .= ': ' . h(pg_cloudflare_answer_reason($resp));
             $liveform->mark_error('error', $msg);
         } else {
             $liveform->add_notice(lang('Record added successfully.'));
@@ -181,9 +179,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $resp = cf_request('PUT', "zones/{$CF_ZONE_ID}/dns_records/" . $record_id, $payload, $CF_API_BASE, $CF_API_TOKEN);
         if ($resp['status'] !== 200 || empty($resp['json']['success'])) {
             $msg = lang('Edit record failed');
-            if (!empty($resp['json']['errors'][0]['message'])) {
-                $msg .= ': ' . h($resp['json']['errors'][0]['message']);
-            }
+            $msg .= ': ' . h(pg_cloudflare_answer_reason($resp));
             $liveform->mark_error('error', $msg);
         } else {
             $liveform->add_notice(lang('Record updated successfully.'));
@@ -260,9 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $resp = cf_request('PATCH', "zones/{$CF_ZONE_ID}/settings/rocket_loader", ['value' => $value], $CF_API_BASE, $CF_API_TOKEN);
         if ($resp['status'] !== 200 || empty($resp['json']['success'])) {
             $msg = lang('Rocket Loader toggle failed (feature may be deprecated)');
-            if (!empty($resp['json']['errors'][0]['message'])) {
-                $msg .= ': ' . h($resp['json']['errors'][0]['message']);
-            }
+            $msg .= ': ' . h(pg_cloudflare_answer_reason($resp));
             $liveform->mark_error('error', $msg);
         } else {
             $liveform->add_notice(lang(array('string' => 'Rocket Loader updated to {var:1}.', 'vars' => pg_cloudflare_setting_value_label($value))));
@@ -392,7 +386,7 @@ if (!($resp_dns['status'] === 200 && !empty($resp_dns['json']['success']))) {
     if ($resp_dns['status'] === 403 && (stripos($err, 'Authentication') !== false || stripos($err, 'permission') !== false)) {
         $permission_errors[] = lang('This token does not have the required permission for DNS Management (Zone.DNS.Edit).');
     } else {
-        $permission_errors[] = lang(array('string' => 'DNS records request failed: {var:1}', 'vars' => h($err)));
+        $permission_errors[] = lang(array('string' => 'DNS records request failed: {var:1}', 'vars' => h(pg_cloudflare_answer_reason($resp_dns))));
     }
 }
 
@@ -476,9 +470,7 @@ if (!empty($CF_ACCOUNT_ID)) {
         $audit_logs = isset($resp_audit['json']['result']) ? $resp_audit['json']['result'] : array();
     } else {
         $audit_error = lang(array('string' => 'Audit Logs API error (HTTP {var:1})', 'vars' => $resp_audit['status']));
-        if (!empty($resp_audit['json']['errors'][0]['message'])) {
-            $audit_error .= ': ' . h($resp_audit['json']['errors'][0]['message']);
-        }
+        $audit_error .= ': ' . h(pg_cloudflare_answer_reason($resp_audit));
     }
 }
 

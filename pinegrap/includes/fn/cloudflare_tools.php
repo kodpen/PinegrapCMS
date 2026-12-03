@@ -48,8 +48,10 @@ function pg_cloudflare_answer_failed($answer, $graphql = false)
 }
 
 /**
- * The reason to show for a failed answer: Cloudflare's own first error
- * message, else the HTTP status, else that nothing answered (a timeout or no
+ * The reason to show for a failed answer: a sentence in the panel language
+ * for the errors a site meets most (token refused, token not valid, rate
+ * limit, unknown zone or account), else Cloudflare's own first error message,
+ * else the HTTP status, else that nothing answered (a timeout or no
  * connection). Not escaped: the caller escapes it for HTML.
  *
  * @param array $answer
@@ -57,19 +59,62 @@ function pg_cloudflare_answer_failed($answer, $graphql = false)
  */
 function pg_cloudflare_answer_reason($answer)
 {
-    $message = $answer['json']['errors'][0]['message'] ?? '';
+    $error = $answer['json']['errors'][0] ?? null;
+    $message = is_array($error) && is_string($error['message'] ?? null) ? trim($error['message']) : '';
+    $code = is_array($error) && is_numeric($error['code'] ?? null) ? (int) $error['code'] : 0;
+    $status = (int) ($answer['status'] ?? 0);
+    $known = pg_cloudflare_known_reason($code, $message, $status);
 
-    if (is_string($message) && trim($message) !== '') {
-        return trim($message);
+    if ($known !== '') {
+        return $known;
     }
 
-    $status = (int) ($answer['status'] ?? 0);
+    if ($message !== '') {
+        return $message;
+    }
 
     if ($status > 0) {
         return lang(array('string' => 'Cloudflare answered with HTTP {var:1}.', 'vars' => $status));
     }
 
     return lang('Cloudflare did not answer.');
+}
+
+/**
+ * A translated sentence for a Cloudflare error a site meets often, matched
+ * on its numeric code, its English message or the HTTP status; '' for any
+ * other error, whose own message is then shown. Pure.
+ *
+ * @param int    $code    errors[0].code (0 when absent, as on GraphQL)
+ * @param string $message errors[0].message
+ * @param int    $status  the HTTP status
+ * @return string
+ */
+function pg_cloudflare_known_reason($code, $message, $status)
+{
+    $message = strtolower((string) $message);
+
+    // 971 and 10429 are the API's rate limit codes; HTTP 429 says the same.
+    if (in_array($code, array(971, 10429), true) || ((int) $status === 429) || (strpos($message, 'rate limit') !== false)) {
+        return lang('Cloudflare is limiting requests from this site for now. Wait a few minutes, then open the screen again.');
+    }
+
+    // 1000, 6003, 6111 and 9109: the token is not one Cloudflare knows.
+    if (in_array($code, array(1000, 6003, 6111, 9109), true) || (strpos($message, 'invalid access token') !== false) || (strpos($message, 'invalid api token') !== false)) {
+        return lang('Cloudflare does not know the API token. Check the token saved in Site Settings.');
+    }
+
+    // 10000: the token was read but may not do this, or was revoked.
+    if (($code === 10000) || ($message === 'authentication error')) {
+        return lang('Cloudflare refused the API token: it has no permission for this, or it was revoked.');
+    }
+
+    // 7003: the zone or account ID in the path is not one the token sees.
+    if (($code === 7003) || (strpos($message, 'perhaps your object identifier is invalid') !== false)) {
+        return lang('Cloudflare does not know this zone or account ID. Check the IDs saved in Site Settings.');
+    }
+
+    return '';
 }
 
 /**

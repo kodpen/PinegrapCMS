@@ -203,3 +203,26 @@ function test_privacy_inventory_names_the_logs_holding_ip_addresses()
 		}
 	}
 }
+
+// Privacy centre prints each line's purpose and labels through lang(), from
+// strings check_lang.php cannot see: each one needs a Turkish key, or the
+// Turkish screen shows it in English.
+function test_privacy_inventory_labels_translated()
+{
+	$tr = pg_lang_map('tr');
+	$texts = array_merge(
+		array_values(pg_privacy_inventory_categories()),
+		array_values(pg_privacy_inventory_subjects()),
+		array_values(pg_privacy_inventory_grounds()),
+		array_values(pg_privacy_inventory_retentions())
+	);
+
+	foreach (pg_privacy_inventory() as $line) {
+		$texts[] = $line['purpose'];
+	}
+
+	foreach (array_unique($texts) as $text) {
+		pg_assert_true(isset($tr[$text]), 'Turkish for: ' . $text);
+	}
+}
+
