@@ -376,3 +376,42 @@ function test_workspace_flow_assist_jobs_decisions_tell_the_job()
 	pg_assert_same('The assistant\'s job ended.', ws_step_result_shown('assist', 'changed', 'Page 4 retitled.', false));
 	pg_assert_same('The assistant\'s job gave no result.', ws_step_result_shown('assist', 'failed', 'x', false));
 }
+
+// The log is kept as JSON lines, each added with one statement.
+function test_workspace_flow_assist_jobs_log_lines()
+{
+	$line = array('t' => 5, 'kind' => 'refused', 'values' => array('record_type' => 'product'), 'tokens' => 0, 'item' => 0);
+	$text = ws_assist_log_line($line) . "not json\n" . ws_assist_log_line($line + array('kind' => 'x'));
+
+	pg_assert_same("\n", substr(ws_assist_log_line($line), -1), 'a line ends with its break');
+	pg_assert_same(array($line, $line), ws_assist_log_lines($text), 'lines read back; a broken one is left out');
+	pg_assert_same(array(), ws_assist_log_lines(null));
+	pg_assert_contains("SET log = CONCAT(COALESCE(log, ''), ?)", workspace_flow_assist_jobs_test_source('ws_assist_log'));
+}
+
+// A job refused for its tokens is left unfinished, not failed.
+function test_workspace_flow_assist_jobs_tokens_spent()
+{
+	pg_assert_true(ws_assist_tokens_spent('Nova used its 1,000 tokens this month.', null), 'a model assistant at its token_limit');
+	pg_assert_true(ws_assist_tokens_spent('', array('enabled' => true, 'limit' => 100, 'used' => 100)), 'Pinegrap AI at its day\'s limit');
+	pg_assert_false(ws_assist_tokens_spent('', array('enabled' => true, 'limit' => 100, 'used' => 99)));
+	pg_assert_false(ws_assist_tokens_spent('', array('enabled' => false, 'limit' => 100, 'used' => 500)));
+	pg_assert_false(ws_assist_tokens_spent('', null));
+
+	pg_assert_contains("'stopped', array('why' => 'tokens')", workspace_flow_assist_jobs_test_source('ws_assist_request_failed'));
+
+	$play = workspace_flow_assist_jobs_test_play(array(array('read', 'page', 1)), false, true);
+	pg_assert_same('partial', $play['outcome']);
+}
+
+// The box's check asks that the assistant be allowed in the report channel.
+function test_workspace_flow_assist_jobs_report_channel_allowed()
+{
+	pg_assert_same('', ws_step_assist_channel_refusal('Nova', 'blog', true));
+	pg_assert_same('Nova may not be asked in #blog.', ws_step_assist_channel_refusal('Nova', 'blog', false));
+
+	$check = workspace_flow_assist_jobs_test_source('ws_step_assist_check');
+	pg_assert_contains('ws_model_channel_allowed($model, $channel)', $check);
+	pg_assert_contains('ws_ai_channel_allowed($channel)', $check);
+	pg_assert_contains('ws_step_assist_channel_refusal(', workspace_flow_assist_jobs_test_source('ws_assist_job_start'), 'and again as the job starts');
+}

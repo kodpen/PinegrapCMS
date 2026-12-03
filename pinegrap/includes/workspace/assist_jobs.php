@@ -429,6 +429,58 @@ function ws_assist_log_add($log, $kind, $values, $tokens, $item, $now, $open = a
 }
 
 /**
+ * A job's log as kept, one JSON line each, read back as its lines; a line
+ * that cannot be read is left out. Pure.
+ *
+ * @param string|null $text
+ * @return array
+ */
+function ws_assist_log_lines($text)
+{
+    $out = array();
+
+    foreach (explode("\n", (string) $text) as $line) {
+        $line = json_decode($line, true);
+
+        if (is_array($line) && isset($line['kind'])) {
+            $out[] = $line;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * One log line as kept: its JSON and a line break, so a line is added with
+ * one statement. Pure.
+ *
+ * @param array $line
+ * @return string
+ */
+function ws_assist_log_line($line)
+{
+    return (string) json_encode($line, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n";
+}
+
+/**
+ * Whether the model assistant or Pinegrap AI has used up its tokens: a
+ * model assistant's month at its token_limit, Pinegrap AI's day at the
+ * licence's limit. A job it fails then is left unfinished, not failed. Pure.
+ *
+ * @param string     $agent_refusal ws_agent_token_refusal() of a model assistant, '' for none
+ * @param array|null $quota         pg_ai_quota() for Pinegrap AI, null for a model assistant
+ * @return bool
+ */
+function ws_assist_tokens_spent($agent_refusal, $quota)
+{
+    if ((string) $agent_refusal !== '') {
+        return true;
+    }
+
+    return is_array($quota) && !empty($quota['enabled']) && ((int) $quota['limit'] > 0) && ((int) $quota['used'] >= (int) $quota['limit']);
+}
+
+/**
  * The counts of a job from its items and the changes it proposed. Pure.
  *
  * @param array[] $items   ws_assist_items (status)
@@ -627,18 +679,18 @@ function ws_assist_result_data($job, $items)
         'report' => $cut($report),
         'items' => (string) ws_step_rows_get_list(array_slice($list, 0, WS_FLOW_LOOP_ITEMS_MAX), WS_FLOW_LOOP_LIST_BYTES)['json'],
         'titles' => $cut($titles),
-        'count' => (int) $job['applied'],
-        'proposed' => (int) $job['proposed'],
-        'rejected' => (int) $job['rejected'],
-        'looked' => (int) $job['looked'],
-        'skipped' => (int) $job['skipped'],
-        'left' => (int) $job['left_over'],
-        'tokens' => (int) $job['tokens_in'] + (int) $job['tokens_out'],
-        'duration' => max(0, (int) $job['finished_at'] - (int) $job['started_at']),
+        'count' => (int) ($job['applied'] ?? 0),
+        'proposed' => (int) ($job['proposed'] ?? 0),
+        'rejected' => (int) ($job['rejected'] ?? 0),
+        'looked' => (int) ($job['looked'] ?? 0),
+        'skipped' => (int) ($job['skipped'] ?? 0),
+        'left' => (int) ($job['left_over'] ?? 0),
+        'tokens' => (int) ($job['tokens_in'] ?? 0) + (int) ($job['tokens_out'] ?? 0),
+        'duration' => max(0, (int) ($job['finished_at'] ?? 0) - (int) ($job['started_at'] ?? 0)),
         'questions' => $cut($questions),
         'answer' => mb_substr($answer, 0, WS_ASSIST_ANSWER_MAX),
         'error' => (string) ($job['error'] ?? ''),
-        'card' => ((int) $job['message_id'] > 0) ? (int) $job['message_id'] : null,
+        'card' => ((int) ($job['message_id'] ?? 0) > 0) ? (int) $job['message_id'] : null,
     );
 }
 
@@ -680,11 +732,25 @@ function ws_assist_job($id)
  */
 function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
 {
-    $log = json_decode((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true);
-    $log = ws_assist_log_add(is_array($log) ? $log : array(), $kind, $values, 0, $item, time());
+    $now = time();
+    $line = array('t' => $now, 'kind' => (string) $kind, 'values' => (array) $values, 'tokens' => 0, 'item' => (int) $item);
 
-    db_q("UPDATE ws_assist_jobs SET log = ?, updated_at = ? WHERE id = ?",
-        array((string) json_encode($log, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), time(), (int) $job_id));
+    // Added in one statement, so two decisions at once both keep theirs.
+    db_q("UPDATE ws_assist_jobs SET log = CONCAT(COALESCE(log, ''), ?), updated_at = ? WHERE id = ?", array(ws_assist_log_line($line), $now, (int) $job_id));
+
+    $size = db_item("SELECT LENGTH(log) AS bytes, LENGTH(log) - LENGTH(REPLACE(log, '\\n', '')) AS breaks FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'");
+
+    if (!is_array($size) || (((int) $size['breaks'] <= WS_ASSIST_LOG_LINES) && ((int) $size['bytes'] <= WS_ASSIST_LOG_BYTES))) {
+        return;
+    }
+
+    // Past its limits the log folds: the rare case read and written whole.
+    $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"));
+    $last = array_pop($lines);
+    $open = array_map('intval', (array) db_values("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job_id . "' AND status IN ('queued', 'running')"));
+    $lines = ws_assist_log_add($lines, $last['kind'], $last['values'], $last['tokens'], $last['item'], $last['t'], $open);
+
+    db_q("UPDATE ws_assist_jobs SET log = ? WHERE id = ?", array(implode('', array_map('ws_assist_log_line', $lines)), (int) $job_id));
 }
 
 /**
@@ -751,7 +817,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
     if (db_value("SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $run['flow_id'] . "' AND node_id = '" . e((string) $node['id']) . "'
         AND status IN ('queued', 'running', 'waiting') LIMIT 1")) {
         $busy = ws_assist_busy_settlement();
-        ws_flow_step_settle($step, 'running', $busy['status'], $busy['outcome'], $busy['text']);
+        ws_flow_step_settle($step, 'running', $busy['status'], $busy['outcome'], $busy['text'], ws_assist_result_data(array(), array()));
         return;
     }
 
@@ -760,7 +826,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
     $allowed = $channel && ($model ? ws_model_channel_allowed($model, $channel) : ws_ai_channel_allowed($channel));
 
     if (!$allowed) {
-        $fail(lang(array('string' => '{var:1} may not be asked in #{var:2}.', 'vars' => array((string) $action['assistant_name'], $channel ? (string) $channel['name'] : '?'))));
+        $fail(ws_step_assist_channel_refusal((string) $action['assistant_name'], $channel ? (string) $channel['name'] : '?', false));
         return;
     }
 
@@ -774,7 +840,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
     $now = time();
 
     $written = db_q("INSERT INTO ws_assist_jobs (flow_id, run_id, step_id, node_id, channel_id, actor_id, assistant, mode, status, config, log, created_at, started_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'single', 'running', ?, '[]', ?, ?, ?)",
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'single', 'running', ?, '', ?, ?, ?)",
         array((int) $run['flow_id'], (int) $run['id'], (int) $step['id'], (string) $node['id'], (int) $channel['id'], (int) $actor['id'],
             (string) $config['assistant'], (string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $now, $now, $now));
     $job_id = $written ? (int) mysqli_insert_id(db::$con) : 0;
@@ -1018,7 +1084,7 @@ function ws_assist_answered($row, $message_id, $text)
     }
 
     db_q("UPDATE ws_assist_jobs SET message_id = ?, summary = ?, updated_at = ? WHERE id = ?",
-        array((int) $message_id, mb_substr((string) $text, 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
+        array((int) $message_id, mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
@@ -1048,6 +1114,15 @@ function ws_assist_request_failed($row, $reason)
 
     db("UPDATE ws_assist_jobs SET error = '" . e(mb_substr((string) $reason, 0, 255)) . "' WHERE id = '" . (int) $job['id'] . "'");
     ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)));
+
+    // Refused for its tokens (a model assistant's month, Pinegrap AI's day):
+    // the job is left unfinished rather than failed.
+    $model = (strpos((string) $row['agent'], 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($row['agent'])) : null;
+    $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
+
+    if (ws_assist_tokens_spent($refusal, $model ? null : (function_exists('pg_ai_quota') ? pg_ai_quota() : null))) {
+        ws_assist_log((int) $job['id'], 'stopped', array('why' => 'tokens'));
+    }
     ws_assist_job_settle((int) $job['id']);
 }
 
@@ -1117,8 +1192,7 @@ function ws_assist_job_settle($job_id)
         return false;
     }
 
-    $log = json_decode((string) $job['log'], true);
-    $counts['stopped'] = in_array('stopped', array_column(is_array($log) ? $log : array(), 'kind'), true);
+    $counts['stopped'] = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
     $counts['failed'] = in_array($status, array('failed', 'cancelled'), true) && !$counts['stopped'];
     $outcome = ws_assist_outcome($counts);
 
@@ -1249,6 +1323,7 @@ function ws_assist_recheck($step)
         db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(lang('Closed unanswered.')) . "', decided_at = '" . $now . "'
             WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
         ws_assist_log((int) $job['id'], 'decided', array('closed' => (int) mysqli_affected_rows(db::$con)));
+        ws_message_touch((int) $job['message_id']);
         ws_assist_job_settle((int) $job['id']);
     } elseif ($verdict === 'settle') {
         ws_assist_job_settle((int) $job['id']);
