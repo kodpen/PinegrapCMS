@@ -1498,6 +1498,7 @@
     "Events not delivered": "Olaylar iletilmiyor",
     "Events of the day": "Günün etkinlikleri",
     "Events sent": "Gönderilen etkinlikler",
+    "Events to tick: {var:1}": "İşaretlenecek olaylar: {var:1}",
     "Events: Cards": "Etkinlikler: Kartlar",
     "Events: List": "Etkinlikler: Liste",
     "Every": "Her",

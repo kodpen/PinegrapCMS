@@ -818,6 +818,8 @@
     "Test it in the dark, in the smallest size and with the largest text before anything else.": "Her şeyden önce karanlık modda, en küçük boyutta ve en büyük yazıyla test edin.",
     "Test message from Pinegrap": "Pinegrap test mesajı",
     "Test message from {var:1}. SMS sending works.": "{var:1} sitesinden deneme mesajı. SMS gönderimi çalışıyor.",
+    "Test mode pages, for the saved test keys.": "Test modu sayfaları, kayıtlı test anahtarları için.",
+    "Test mode pages; for live keys, the same pages without /test in the address.": "Test modu sayfaları; canlı anahtarlar için adreste /test olmadan aynı sayfalar.",
     "Test mode sends to the Aras Kargo test service, which takes the test user Aras gives; nothing is shipped there.": "Test modu, Aras'ın verdiği test kullanıcısıyla çalışan Aras Kargo test servisine gönderir; orada hiçbir şey taşınmaz.",
     "Test mode ships every parcel as an unstamped letter: the label is free and no carrier takes it.": "Test modu her paketi pulsuz mektup olarak gönderir: etiket ücretsizdir ve hiçbir kargo firması teslim almaz.",
     "Test pull": "Deneme çekmesi",

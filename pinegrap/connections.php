@@ -2770,6 +2770,36 @@ function connections_gateway_page($page, $id, $may_manage) {
 
 }
 
+/* The help under a payment driver's Webhook Address: the driver's own steps,
+   the events to tick and a link that opens its form with them, or the one
+   general line. */
+
+function connections_driver_webhook_help($definition, $webhook) {
+
+	if (($webhook['steps'] === '') && !$webhook['events']) {
+		return '<div class="pg-field-help">' . h(lang(array('string' => 'Add this address as a webhook endpoint in your {var:1} account.', 'vars' => $definition['label']))) . '</div>';
+	}
+
+	$html = ($webhook['steps'] !== '') ? '<div class="pg-field-help">' . h($webhook['steps']) . '</div>' : '';
+
+	if ($webhook['events']) {
+		$events = array();
+
+		foreach ($webhook['events'] as $event) {
+			$events[] = '<code>' . h($event) . '</code>';
+		}
+
+		$html .= '<div class="pg-field-help">' . lang(array('string' => 'Events to tick: {var:1}', 'vars' => array(implode(', ', $events)))) . '</div>';
+	}
+
+	if ($webhook['link'] !== null) {
+		$html .= '<div class="pg-field-help"><a href="' . h($webhook['link']['url']) . '" target="_blank" rel="noopener">' . h($webhook['link']['label']) . '<i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i></a></div>';
+	}
+
+	return $html;
+
+}
+
 /* A payment driver's page (Stripe, PayPal, PayTR): "Connection details"
    holds the keys the Payment Methods card held (a secret never drawn back)
    with where to find them and the webhook address, for who may open Site
@@ -2797,7 +2827,20 @@ function connections_driver_page($page, $id, $may_manage) {
 				<div class="alert theme-warning small py-3 mb-4">' . h(lang(array('string' => 'The stored keys of {var:1} cannot be read with this site\'s encryption key. Enter them again.', 'vars' => $definition['label']))) . '</div>';
 		}
 
-		if ($definition['portal'] !== '') {
+		// A driver may give its own pages (Stripe: API keys and Webhooks, for
+		// the mode of the saved keys) in place of the one portal link.
+		$guide = pg_payment_driver_guide($id, $settings);
+
+		if ($guide['portals']) {
+			$links = array();
+
+			foreach ($guide['portals'] as $portal) {
+				$links[] = '<a href="' . h($portal['url']) . '" target="_blank" rel="noopener">' . h($portal['label']) . '</a>';
+			}
+
+			$lines .= '
+				<p class="pg-text-meta mb-4">' . lang(array('string' => 'In your {var:1} account: {var:2}.', 'vars' => array(h($definition['label']), implode(' · ', $links)))) . (($guide['note'] !== '') ? ' ' . h($guide['note']) : '') . '</p>';
+		} elseif ($definition['portal'] !== '') {
 			$lines .= '
 				<p class="pg-text-meta mb-4">' . lang(array('string' => 'The keys are in your {var:1} account.', 'vars' => array('<a href="' . h($definition['portal']) . '" target="_blank" rel="noopener">' . h($definition['label']) . '</a>'))) . '</p>';
 		}
@@ -2809,7 +2852,7 @@ function connections_driver_page($page, $id, $may_manage) {
 				<div class="mb-4">
 					<label class="pg-field-label" for="connections-driver-callback">' . h(lang('Webhook Address')) . '</label>
 					<input type="text" class="pg-input font-monospace" id="connections-driver-callback" value="' . h(pg_payment_callback_url($id)) . '" readonly>
-					<div class="pg-field-help">' . h(lang(array('string' => 'Add this address as a webhook endpoint in your {var:1} account.', 'vars' => $definition['label']))) . '</div>
+					' . connections_driver_webhook_help($definition, $guide['webhook']) . '
 				</div>';
 		}
 
