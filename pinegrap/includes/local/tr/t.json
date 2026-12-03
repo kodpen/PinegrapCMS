@@ -11434,6 +11434,7 @@
     "TikTok Shop gave no buyer address for this order. Ship it from TikTok Shop Seller Center.": "TikTok Shop bu sipariş için alıcı adresi vermedi. Siparişi TikTok Shop Seller Center'dan gönderin.",
     "TikTok Shop had made no package for this order when it was imported. Report its shipment in TikTok Shop Seller Center.": "Bu sipariş içe aktarıldığında TikTok Shop henüz paket oluşturmamıştı. Gönderisini TikTok Shop Seller Center'da bildirin.",
     "TikTok Shop has deactivated or frozen the product of {var:1}, so its stock and price cannot be changed.": "TikTok Shop {var:1} ürününü devre dışı bıraktı ya da dondurdu; stoğu ve fiyatı değiştirilemez.",
+    "TikTok Shop has this package shipped already with tracking number {var:1}.": "TikTok Shop'ta bu paket {var:1} takip numarasıyla zaten kargolanmış.",
     "TikTok Shop is not connected. Connect it on Connections first.": "TikTok Shop bağlı değil. Önce Bağlantılar'da bağlayın.",
     "TikTok Shop named no address for an uploaded picture.": "TikTok Shop yüklenen bir resim için adres bildirmedi.",
     "TikTok Shop names no delivery option for this package, so its shipping provider cannot be chosen. Report its shipment in TikTok Shop Seller Center.": "TikTok Shop bu paket için teslimat seçeneği belirtmiyor, bu yüzden kargo sağlayıcısı seçilemiyor. Gönderisini TikTok Shop Seller Center'da bildirin.",
