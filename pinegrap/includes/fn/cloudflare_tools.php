@@ -100,8 +100,8 @@ function pg_cloudflare_known_reason($code, $message, $status)
     }
 
     // 1000, 6003, 6111 and 9109: the token is not one Cloudflare knows.
-    if (in_array($code, array(1000, 6003, 6111, 9109), true) || (strpos($message, 'invalid access token') !== false) || (strpos($message, 'invalid api token') !== false)) {
-        return lang('Cloudflare does not know the API token. Check the token saved in Site Settings.');
+    if (pg_cloudflare_token_unknown($code, $message)) {
+        return lang('Cloudflare does not know the API token. Check CLOUDFLARE_API_TOKEN in the site\'s config file (data/config.php).');
     }
 
     // 10000: the token was read but may not do this, or was revoked.
@@ -111,10 +111,53 @@ function pg_cloudflare_known_reason($code, $message, $status)
 
     // 7003: the zone or account ID in the path is not one the token sees.
     if (($code === 7003) || (strpos($message, 'perhaps your object identifier is invalid') !== false)) {
-        return lang('Cloudflare does not know this zone or account ID. Check the IDs saved in Site Settings.');
+        return lang('Cloudflare does not know this zone or account ID. Check CLOUDFLARE_ZONE_ID and CLOUDFLARE_ACCOUNT_ID in the site\'s config file (data/config.php).');
     }
 
     return '';
+}
+
+/**
+ * Whether Cloudflare refused the API token itself (HTTP 401, or one of the
+ * "token unknown" codes), so every later call on the page would be refused
+ * the same way. A 403 is not one: a valid token without one permission is
+ * still answered elsewhere. Pure.
+ *
+ * @param array $answer a cf_request() / cf_graphql() answer
+ * @return bool
+ */
+function pg_cloudflare_token_rejected($answer)
+{
+    if (!is_array($answer)) {
+        return false;
+    }
+
+    if ((int) ($answer['status'] ?? 0) === 401) {
+        return true;
+    }
+
+    $error = $answer['json']['errors'][0] ?? null;
+    $code = is_array($error) && is_numeric($error['code'] ?? null) ? (int) $error['code'] : 0;
+
+    return pg_cloudflare_token_unknown($code, is_array($error) && is_string($error['message'] ?? null) ? $error['message'] : '');
+}
+
+/**
+ * Whether an error code or message says Cloudflare does not know the token:
+ * codes 1000, 6003, 6111 and 9109, or "Invalid access token" / "Invalid API
+ * Token" (a GraphQL error has no code). Pure.
+ *
+ * @param int    $code
+ * @param string $message
+ * @return bool
+ */
+function pg_cloudflare_token_unknown($code, $message)
+{
+    $message = strtolower((string) $message);
+
+    return in_array((int) $code, array(1000, 6003, 6111, 9109), true)
+        || (strpos($message, 'invalid access token') !== false)
+        || (strpos($message, 'invalid api token') !== false);
 }
 
 /**

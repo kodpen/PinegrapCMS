@@ -1272,12 +1272,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $output_lightbox_includes = '<script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/lightbox/jquery.lightbox-0.5.js"></script><link rel="stylesheet" type="text/css" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/lightbox/jquery.lightbox-0.5.css" />';
         }
 
-        // if CDN is enabled, then use Google CDN for jQuery for performance reasons
+        // With the CDN on, jQuery and jQuery UI come from code.jquery.com,
+        // pinned by Subresource Integrity; the local copy under
+        // assets/lib/Jquery/ui is the same jQuery UI release (1.13.3, the
+        // fix for CVE-2022-31160 in 1.13.2 included).
         if ((defined('CDN') == false) || (CDN == true)) {
             $output_jquery = '
-            <link rel="stylesheet" type="text/css" href="https://code.jquery.com/ui/1.13.0/themes/base/jquery-ui.min.css"/>
-            <script type="text/javascript" src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-            <script type="text/javascript" src="https://code.jquery.com/ui/1.13.0/jquery-ui.min.js"></script>';
+            <link rel="stylesheet" type="text/css" href="https://code.jquery.com/ui/1.13.3/themes/base/jquery-ui.min.css" integrity="sha384-/sabCyiqgk1iEAFRWfrrAxK3GOpHCGe5cImfsl4N9OuY5ye83XpTAmFnMA27d7xw" crossorigin="anonymous"/>
+            <script type="text/javascript" src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+            <script type="text/javascript" src="https://code.jquery.com/ui/1.13.3/jquery-ui.min.js" integrity="sha384-oVpH0DXO9nadZxTmPSQo3YwWqfN/Up9aRDHCxLrw8A2LjkFNcM/XILw4KGMaL95z" crossorigin="anonymous"></script>';
             // else CDN is disabled, so use local jQuery and MDI
         } else {
             $output_jquery = '

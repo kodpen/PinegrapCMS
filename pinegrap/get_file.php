@@ -1271,6 +1271,10 @@ $mimetype = array(
     'etx'=> 'text/x-setext',
     'xsl'=> 'text/xml',
     'xml'=> 'text/xml',
+    // Data a page or browser reads by its address (a web app manifest):
+    // shown in place, never run, so neither needs the sandbox below.
+    'json' => 'application/json',
+    'webmanifest' => 'application/manifest+json',
     'mpeg'=> 'video/mpeg',
     'mpg'=> 'video/mpeg',
     'mpe'=> 'video/mpeg',
