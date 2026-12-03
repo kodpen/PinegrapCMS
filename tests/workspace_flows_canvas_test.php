@@ -363,7 +363,7 @@ function kinds(items) { return items.map(function (item) { return item[0]; }).jo
 var starts = PALETTE.filter(function (item) { return paletteGroupOf(item[0]) === 'start'; });
 var out = {};
 out.records = shape(paletteGroups(PALETTE, '')).filter(function (line) { return /^(records|system):/.test(line); });
-out.open = ['start', 'message', 'people', 'logic', 'records', 'system', 'end', 'values'].map(function (group) { return paletteGroupOpen(group, ''); });
+out.open = ['start', 'message', 'people', 'assist', 'logic', 'records', 'system', 'end', 'values'].map(function (group) { return paletteGroupOpen(group, ''); });
 out.openSearched = paletteGroupOpen('system', 'web');
 state.paletteFolded = { message: true, logic: false, records: true, system: true, values: true };
 out.openChosen = [paletteGroupOpen('message', ''), paletteGroupOpen('logic', ''), paletteGroupOpen('records', '')];
@@ -417,9 +417,9 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('start', 'message', 'people', 'logic', 'records', 'system', 'end', 'values'), $result['order'], 'groups in the order a flow is built');
+	pg_assert_same(array('start', 'message', 'people', 'assist', 'logic', 'records', 'system', 'end', 'values'), $result['order'], 'groups in the order a flow is built');
 	pg_assert_same(array('records:change,row_add,row_set,row_get,rows_get,record_get,list_records,contact_group', 'system:webhook,web_check,start_flow,mcp,ai,agent'), $result['records'], 'the boxes on records and table rows have a group of their own, out of System');
-	pg_assert_same(array(true, true, true, false, false, false, true, false), $result['open'], 'at first Message and People are open, Logic, Records and tables, System and Values folded');
+	pg_assert_same(array(true, true, true, false, false, false, false, true, false), $result['open'], 'at first Message and People are open, Assistant, Logic, Records and tables, System and Values folded');
 	pg_assert_same(true, $result['openSearched'], 'a search unfolds the groups');
 	pg_assert_same(array(false, true, false), $result['openChosen'], 'a group stays as the person folded it');
 	pg_assert_same(true, $result['rowsNoStart'], 'no start box yet: every start kind is a row');
@@ -433,7 +433,7 @@ JS
 	pg_assert_same(array('start:manual'), $result['words'], 'every word searched for');
 	pg_assert_same(0, $result['none'], 'nothing found: no group');
 	pg_assert_same(array(array('end:end'), array('end:end'), array('people:task'), array('people:task')), $result['turkish'], 'Turkish I, İ, ı and i fold alike in the box search');
-	pg_assert_same(array('first:start', 'steps:message,people,logic,records,system', 'last:end', 'aside:values'), $result['stages'], 'first, steps, last, then the boxes outside the order');
+	pg_assert_same(array('first:start', 'steps:message,people,assist,logic,records,system', 'last:end', 'aside:values'), $result['stages'], 'first, steps, last, then the boxes outside the order');
 	pg_assert_same(array('first:start'), $result['stagesFound'], 'a section with nothing found is left out');
 	pg_assert_same('fl_stage_first_hint', $result['hint'], 'no start box yet: which boxes start a flow');
 	pg_assert_same('', $result['noStart'], 'and no line naming a start');
@@ -491,8 +491,8 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('message', 'people', 'logic', 'records', 'system', 'values'), $result['all'], 'six groups on the rail, in the palette\'s order, no start and no end');
-	pg_assert_same(array(true, true, true, true, true, true), $result['icons'], 'each group\'s icon is a box of that group');
+	pg_assert_same(array('message', 'people', 'assist', 'logic', 'records', 'system', 'values'), $result['all'], 'seven groups on the rail, in the palette\'s order, no start and no end');
+	pg_assert_same(array(true, true, true, true, true, true, true), $result['icons'], 'each group\'s icon is a box of that group');
 	pg_assert_same(array('message', 'people', 'values'), $result['member'], 'a group with no box offered has no button');
 	pg_assert_same(array(true, false, false, true, false), $result['unfolded'], 'the group opened from the rail unfolds, the others as at first');
 	pg_assert_same(array(false, true, true), $result['kept'], 'a group the person folded stays folded');
@@ -2452,6 +2452,7 @@ function ws_flows_canvas_test_groups()
 		'values' => array('#e58fd0', array('constants', 'value')),
 		'logic' => array('#e9b44c', array('condition', 'split', 'delay', 'end', 'for_each', 'for_each_end')),
 		'people' => array('#b49cff', array('task', 'task_open', 'checkin', 'approval', 'task_digest', 'lead')),
+		'assist' => array('#d29cff', array('assist')),
 		'message' => array('#6ea8ff', array('post', 'email', 'sms', 'whatsapp', 'notify', 'report')),
 		'system' => array('#45c4d6', array('web_check', 'webhook', 'change', 'start_flow', 'start_action', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'list_records', 'contact_group', 'ai', 'agent'))
 	);

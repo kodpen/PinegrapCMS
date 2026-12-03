@@ -31131,6 +31131,15 @@ html.ws-flow-layer-on body {
 [data-bs-theme="dark"] .wsf-group-message { --wsf-kind: #6ea8ff; }
 [data-bs-theme="dark"] .wsf-group-people { --wsf-kind: #b49cff; }
 [data-bs-theme="dark"] .wsf-group-values { --wsf-kind: #e58fd0; }
+.wsf-group-assist { --wsf-kind: #8a3fc2; }
+[data-bs-theme="dark"] .wsf-group-assist { --wsf-kind: #d29cff; }
+/* The memory entries an assistant's job box hands over, as chips. */
+.wsf-assist-chips:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; }
+.wsf-assist-chips > .pg-button { max-width: 100%; }
+.wsf-assist-chips > .pg-button > .text-truncate { min-width: 0; }
+/* Its Outputs tab: a value's or an arrow's line wraps beside its name. */
+.wsf-assist-outputs .wsf-link-row { flex-wrap: nowrap; }
+.wsf-assist-outputs .wsf-link-row > .pg-text-meta { flex: 1 1 0; min-width: 0; }
 .pgc-node[class*="wsf-group-"] { --pgc-node-accent: var(--wsf-kind); }
 /* A flow box as a card (wsf-card, cardFace() in workspace_flow.js): the
    card surface, the hairline and the card shadow; the group's colour only on

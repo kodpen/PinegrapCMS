@@ -182,6 +182,11 @@ function ws_step_kinds()
         'agent'     => array('label' => lang('Ask an agent'), 'type' => 'agent', 'texts' => array('prompt'), 'lines' => array(),
             'outputs' => array($text('answer', lang('Answer')), $number('message_id', lang('Message'))),
             'outcomes' => array('done', 'failed')),
+        // An assistant's job over site records (flow_assist_box.php): it
+        // waits for the job and leaves on how the job ended.
+        'assist'    => array('label' => lang('Complete with an assistant'), 'type' => 'assist', 'texts' => array('instruction'), 'lines' => array(),
+            'outputs' => function_exists('ws_step_assist_outputs') ? ws_step_assist_outputs() : array(),
+            'outcomes' => function_exists('ws_step_assist_outcomes') ? ws_step_assist_outcomes() : array('done', 'failed')),
     );
 }
 
@@ -199,7 +204,7 @@ function ws_step_kinds()
 function ws_step_outputs_held()
 {
     return array('change' => array('*'), 'start_flow' => array('*'), 'webhook' => array('body'), 'mcp' => array('result'),
-        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'agent' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
+        'row_add' => array('*'), 'row_set' => array('*'), 'row_get' => array('*'), 'rows_get' => array('*'), 'record_get' => array('*'), 'contact_group' => array('*'), 'ai' => array('*'), 'agent' => array('*'), 'assist' => array('*'), 'for_each' => array('items'), 'for_each_end' => array('list'));
 }
 
 /**
@@ -683,6 +688,9 @@ function ws_step_config_normalize($kind, $config)
 
         case 'agent':
             return ws_step_agent_normalize($config);
+
+        case 'assist':
+            return ws_step_assist_normalize($config);
     }
 
     return array();
@@ -929,6 +937,11 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
         case 'agent':
             $problems = ws_step_agent_problems($config, $name);
             break;
+
+        // Not published while the site does not run assistant jobs.
+        case 'assist':
+            $problems = array_values(array_filter(array_merge(ws_step_assist_problems($config, $name), array(ws_step_assist_not_ready($name, WS_ASSIST_READY)))));
+            break;
     }
 
     return $problems;
@@ -1043,6 +1056,11 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
     // Nor is an agent box: it writes to the agent itself (flow_agent_box.php).
     if ($kind === 'agent') {
         return ws_step_agent_check($viewer, $config);
+    }
+
+    // Nor is an assistant's job (flow_assist_box.php).
+    if ($kind === 'assist') {
+        return ws_step_assist_check($viewer, $config);
     }
 
     // An e-mail to a contact group is made a campaign: the owner and the
@@ -2224,6 +2242,15 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         return;
     }
 
+    // A site that does not run assistant jobs starts none: the box fails
+    // with the reason instead of reaching the scheduled actions.
+    if ($kind === 'assist') {
+        $end = ws_step_settlement(false, $routed);
+        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], ws_step_assist_not_ready(lang('Complete with an assistant'), false));
+
+        return;
+    }
+
     // Marketing mail carries the campaigns' unsubscribe link and headers.
     if (($kind === 'email') && (($config['recipient'] ?? '') === 'record_person') && (($config['purpose'] ?? '') === 'marketing')) {
         $action['marketing'] = true;
@@ -2604,6 +2631,8 @@ function ws_flow_box_try($viewer, $flow, $data)
             $said = ws_step_ai_text($action);
         } elseif ($kind === 'agent') {
             $said = ws_step_agent_text($action);
+        } elseif ($kind === 'assist') {
+            $said = ws_step_assist_text($action);
         } else {
             $said = ws_scheduled_action_text($owner, $action);
         }

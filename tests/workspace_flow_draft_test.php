@@ -993,13 +993,18 @@ function test_ws_flow_card_embed_names_channels()
 // stays known, so a flow holding such a box keeps it and runs it.
 function test_ws_flow_kinds_not_offered()
 {
-	pg_assert_same(array('start_action'), ws_flow_kinds_not_offered());
+	// An assistant's job box is not offered while the site runs no such
+	// jobs: the palette lists it behind the server's offer, false then.
+	pg_assert_same(array('start_action', 'assist'), ws_flow_kinds_not_offered());
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	preg_match('/^    var PALETTE = \[.*?\];$/ms', $source, $palette);
 	pg_assert_true(!empty($palette), 'the palette is declared');
 
-	foreach (ws_flow_kinds_not_offered() as $kind) {
+	pg_assert_false(ws_step_assist_form(array('id' => 1)), 'nothing is offered for it');
+	pg_assert_contains("((item[0] !== 'assist') || !!stepLists().assist)", $source, 'the palette honours the offer');
+
+	foreach (array_diff(ws_flow_kinds_not_offered(), array('assist')) as $kind) {
 		pg_assert_false(strpos($palette[0] ?? '', "['" . $kind . "'") !== false, $kind . ' is not in the palette');
 		pg_assert_true(isset(ws_flow_kinds()[$kind]), $kind . ' is still a kind of box');
 		pg_assert_contains($kind . ': { name:', $source, $kind . ' is still drawn and changed on the canvas');

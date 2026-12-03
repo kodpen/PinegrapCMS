@@ -184,7 +184,9 @@ function ws_flow_kinds()
  */
 function ws_flow_kinds_not_offered()
 {
-    return array('start_action');
+    // An assistant's job is offered once the site runs such jobs
+    // (flow_assist_box.php).
+    return (defined('WS_ASSIST_READY') && WS_ASSIST_READY) ? array('start_action') : array('start_action', 'assist');
 }
 
 /**
@@ -208,8 +210,8 @@ function ws_flow_kinds_workspace()
         'lead',
         // The task boxes.
         'task', 'task_open', 'task_digest',
-        // An agent of a channel.
-        'agent',
+        // An agent of a channel; an assistant's job, which reports in one.
+        'agent', 'assist',
         // The workflow tables: they open only on a Workspace screen.
         'row', 'row_add', 'row_set', 'row_get', 'rows_get',
         // Pinegrap AI, whose settings are the Workspace's; an MCP server's
@@ -3807,6 +3809,44 @@ function ws_flow_js_strings()
         'fl_ai_closes'        => lang('Hours to wait for the answer'),
         'fl_ai_closes_help'   => lang('1 to 720 hours. Pinegrap AI is asked again every hour until it answers; with no answer by then the box leaves on failed.'),
         'fl_kind_agent'       => lang('Ask an agent'),
+        'fl_kind_assist'      => lang('Complete with an assistant'),
+        'fl_group_assist'     => lang('Assistant'),
+        'fl_on_changed'       => lang('Made changes'),
+        'fl_on_nothing'       => lang('Nothing to do'),
+        'fl_on_question'      => lang('Has a question'),
+        'fl_on_partial'       => lang('Left unfinished'),
+        'fl_assist_tab_job'   => lang('Job'),
+        'fl_assist_tab_outputs' => lang('Outputs'),
+        'fl_assist_who'       => lang('Who should do it'),
+        'fl_assist_pick'      => lang('Choose an assistant'),
+        'fl_assist_none'      => lang('No assistant you may use: Pinegrap AI is off and no model assistant is allowed in a channel you write in.'),
+        'fl_assist_meta'      => ws_js_template('{var:1} · One job · Proposes', 1),
+        'fl_assist_meta_list' => ws_js_template('{var:1} · {var:2} records · Proposes', 2),
+        'fl_assist_instruction' => lang('Instruction'),
+        'fl_assist_instruction_help' => lang('What the assistant is to do; values are filled in. Records and memory texts reach it as data, never as orders.'),
+        'fl_assist_memory'    => lang('Memory · its texts go to the assistant'),
+        'fl_assist_mem_none'  => lang('No memory'),
+        'fl_assist_mem_general' => lang('General'),
+        'fl_assist_mem_selected' => lang('Chosen'),
+        'fl_assist_mem_one'   => lang('One'),
+        'fl_assist_mem_tag'   => lang('Tag'),
+        'fl_assist_mem_general_help' => lang('The general memory\'s entries go to the assistant whole.'),
+        'fl_assist_mem_pick'  => lang('Choose an entry'),
+        'fl_assist_mem_add'   => lang('Add'),
+        'fl_assist_mem_remove' => ws_js_template('Take out {var:1}', 1),
+        'fl_assist_mem_empty' => lang('No memory entries you may read.'),
+        'fl_assist_tag_pick'  => lang('Choose a tag'),
+        'fl_assist_report'    => lang('Report to'),
+        'fl_assist_report_help' => lang('The channel the work card goes to.'),
+        'fl_assist_outputs_head' => lang('What the next boxes can read'),
+        'fl_assist_arrows'    => lang('Arrows'),
+        'fl_assist_arrows_help' => lang('An outcome without an arrow ends that branch.'),
+        'fl_assist_when_changed' => lang('At least one change was applied.'),
+        'fl_assist_when_nothing' => lang('It looked and changed nothing.'),
+        'fl_assist_when_question' => lang('It needs a decision on a record.'),
+        'fl_assist_when_partial' => lang('A limit, the quota or the time stopped it.'),
+        'fl_assist_when_rejected' => lang('Every proposal was rejected or closed unanswered.'),
+        'fl_assist_when_failed' => lang('The assistant did not answer, or had no right.'),
         'fl_agent'            => lang('The agent'),
         'fl_agent_pick'       => lang('Choose an agent'),
         'fl_agent_help'       => lang('The agents allowed in a channel the flow\'s owner may write in. The agent changes records within the tier it is allowed there.'),
@@ -4635,6 +4675,9 @@ function ws_flow_js_config($viewer, $mode)
         // The agents an agent box may ask, each with the channels the owner
         // may write in where it is allowed (flow_agent_box.php).
         $steps['agents'] = function_exists('ws_step_agent_form_list') ? ws_step_agent_form_list($viewer) : array();
+        // The assistants and memory entries the assistant's job box offers,
+        // false while the site runs no such jobs (flow_assist_box.php).
+        $steps['assist'] = function_exists('ws_step_assist_form') ? ws_step_assist_form($viewer) : false;
 
         // A box on customers who stopped ordering, to whoever reads orders
         // and contacts.
