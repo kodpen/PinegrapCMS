@@ -147,3 +147,27 @@ function test_waf_unlisted_proxy_offer()
 
 	pg_assert_same(array(), waf_unlisted_proxy_offer(null, array()));
 }
+
+// A server that already restored the visitor into REMOTE_ADDR (the peer equals
+// CF-Connecting-IP or True-Client-IP) is not behind an unlisted proxy: the
+// peer is the visitor and X-Forwarded-For ends with the edge (#13078).
+function test_waf_unlisted_proxy_not_found_when_peer_is_restored_visitor()
+{
+	$edge = '172.64.10.5';
+
+	pg_assert_same(null, waf_unlisted_proxy_finding(array('REMOTE_ADDR' => '198.51.100.7', 'HTTP_X_FORWARDED_FOR' => $edge, 'HTTP_CF_CONNECTING_IP' => '198.51.100.7'), array(), array()));
+	pg_assert_same(null, waf_unlisted_proxy_finding(array('REMOTE_ADDR' => '198.51.100.7', 'HTTP_X_FORWARDED_FOR' => $edge, 'HTTP_TRUE_CLIENT_IP' => ' 198.51.100.7 '), array(), array()));
+
+	// A vendor header naming someone else still leaves the finding.
+	pg_assert_same('192.0.2.44', waf_unlisted_proxy_finding(array('REMOTE_ADDR' => '198.51.100.7', 'HTTP_X_FORWARDED_FOR' => '192.0.2.44', 'HTTP_CF_CONNECTING_IP' => '203.0.113.9'), array(), array())['client']);
+}
+
+// A client read from the forwarding header inside the Cloudflare edge ranges
+// is the edge, not a visitor: the peer is the visitor himself (#13078).
+function test_waf_unlisted_proxy_not_found_when_client_is_an_edge()
+{
+	$server = array('REMOTE_ADDR' => '198.51.100.7', 'HTTP_X_FORWARDED_FOR' => '203.0.113.9, 172.64.10.5');
+
+	pg_assert_same(null, waf_unlisted_proxy_finding($server, array(), array('172.64.0.0/13')));
+	pg_assert_same('172.64.10.5', waf_unlisted_proxy_finding($server, array(), array())['client']);
+}
