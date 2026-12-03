@@ -1,8 +1,8 @@
 # Pinegrap CMS
 
-[English](README.md) | **Türkçe**
+[English](README.md) | **Türkçe** | [Deutsch](README.de.md)
 
-![PHP Sürümü](https://img.shields.io/badge/PHP-7.1%20--%208.5-777BB4?style=flat-square&logo=php)
+![PHP Sürümü](https://img.shields.io/badge/PHP-7.1%20--%208.6-777BB4?style=flat-square&logo=php)
 ![Veritabanı](https://img.shields.io/badge/MySQL%205.7%2B%20%7C%20MariaDB%2010.2%2B-4479A1?style=flat-square&logo=mysql&logoColor=white)
 ![Lisans](https://img.shields.io/badge/Lisans-MIT-green?style=flat-square)
 ![Durum](https://img.shields.io/badge/Durum-Aktif%20Geli%C5%9Ftirme-success?style=flat-square)
@@ -39,16 +39,41 @@ Pinegrap, LiveSite'tan doğdu ve 2017'den beri Kodpen tarafından geliştirilmek
 
 Kısa bir özet; tam liste [pinegrap.com/features](https://pinegrap.com/features) sayfasında.
 
-* **Görsel sayfa editörü ve tasarım şablonları:** Bootstrap 5 ya da özel CSS ile sürükle-bırak sayfalar, görünümler ve renk paletleri, ortak bileşenler, taslaklar, HTML / ZIP içe aktarma ve kurulum sırasında seçilebilen hazır şablonlar (Pinegrap'a merhaba deyin, Online Mağaza, Kitapçı, Butik, Kafe, Klinik, Oyun Bahçesi).
-* **İçerik:** sayfalar, blog, foto galeriler, menüler, yorumlar, formlar, rezervasyonlu takvimler, site içi arama, görsel araçlarıyla dosya yöneticisi ve silinen sayfalar, sayfa stilleri ve dosyalar için Geri Dönüşüm Kutusu.
-* **Çok dilli siteler:** sayfalar, mağaza, formlar ve e-postalar `/en/` gibi bir önek altında başka dillerde sunulur; birden çok çeviri motoruyla Çeviriler ekranı ve otomatik dil yönlendirmesi.
-* **E-ticaret:** varyantlı ürün kataloğu, kampanyalar, kuponlar ve hediye kartları, kayıtlı adreslerle ödeme ekranı, Iyzipay, Stripe ve PayPal gibi ödeme altyapıları, kargo ücretleri ve takibi, satış noktası (POS) ekranı ve n11 pazaryeri senkronu.
-* **ERP:** müşteri ve tedarikçi carileri, faturalar, teklifler, irsaliyeler, satın alma siparişleri, stok, kasa ve banka, raporlar; Logo İşbaşı ya da Paraşüt üzerinden e-Fatura / e-Arşiv.
-* **Çalışma Alanı:** ekip kanalları, görevler, planlama panosu, takvim, notlar, misafir odaları, onaylar, zaman takibi ve programlanmış işlemler; kanallarda ve görevlerde Pinegrap AI ya da Claude yardım eder.
-* **API ve entegrasyonlar:** izinli anahtarlar, OpenAPI tanımı ve webhook'larla dış API; Claude ve ChatGPT gibi yapay zekâ uygulamalarının kişinin kendi yetkileriyle bağlanabilmesi için OAuth 2.1 yetkilendirme sunucusu ve MCP sunucusu; e-posta ve yedekler için bağlı Google ve Microsoft hesapları; MailChimp ve Cloudflare.
-* **Giriş ve güvenlik:** Google, Microsoft ya da Apple ile giriş, iki adımlı giriş, roller ve bot denetimi, hız sınırları, ülke kısıtlaması ve güvenlik başlıklarıyla yerleşik web uygulama güvenlik duvarı.
-* **Operasyon:** ziyaretçi istatistikleri, SEO puanı ve Google Search Console raporu, performans izleyici, tek tıkla onarımlarıyla Sistem Durumu, uzak kopyalı zamanlanmış yedekler, e-posta kuyruğu ve yönetim panelinden güncelleme.
-* **Yönetim paneli:** İngilizce ve Türkçe, uygulama olarak kurulabilir; her ekrandaki "?" düğmesi o ekranın pinegrap.com'daki dokümantasyonunu açar.
+### Görsel sayfa editörü ve Tasarım tuvali
+
+* **Görsel sayfa editörü:** Bootstrap 5 ya da özel CSS ile sürükle-bırak sayfalar, görünümler ve renk paletleri, ortak bileşenler, taslaklar ve sürüm geçmişi, tuvalin yanında kod editörü, ekranın ihtiyacı kadar AVIF ya da WebP olarak sunulan duyarlı görseller, etkileşimler ve bağlantıyla paylaşılan tıklanabilir prototipler.
+* **Tasarım şablonları:** kurulum sırasında seçilebilen, her biri canlı önizlemeli 50'den fazla hazır tasarım (Online Mağaza, Restoran, Otel, Klinik, Hukuk Bürosu, Haber Portalı, Online Kurslar ve daha fazlası); HTML / ZIP içe aktarma ve WordPress, WooCommerce ve Shopify dışa aktarımları için içe aktarıcılar.
+* **Tasarım tuvali:** Pinegrap'in kendi görsel editörü, bir görselin düzenlendiği her yerde: katmanlar ve gruplar, hazır tasarımlar, metin stilleri ve fotoğraf çerçeveleri, GIF olarak kaydedilen animasyon ve siteyle birlikte çevrilen görseller.
+* **Dosyalar:** Word ve Excel önizlemeli dosya yöneticisi, her ekranda dosya, görsel ve sayfa için tek seçici, Google Drive, OneDrive ve Dropbox'tan dosya seçme.
+
+### E-ticaret ve ERP
+
+* **Mağaza:** varyantlı ve paket ürünlü katalog, kampanyalar, kuponlar, hediye kartları ve mağaza kredisi, abonelikler, favori listeleri, doğrulanmış alıcı yorumları ve müşteri iadeleri; alıcının para birimiyle pazarlar, alıcının ülkesine göre AB KDV'si ve tek durak (OSS) raporu.
+* **Ödeme ve kargo:** Stripe (kart, Apple Pay, Google Pay, iDEAL, Klarna ve diğerleri), PayPal, iyzico ve PayTR; kargo etiketleri ve canlı kargo ücretleri, lokasyon bazında stok ve satış noktası ekranı.
+* **Satış kanalları:** Google Merchant Center ve yapay zekâ alışveriş asistanları için ürün beslemeleri; eBay, Etsy, Trendyol ve n11'de satış.
+* **ERP:** müşteri ve tedarikçi carileri, faturalar, teklifler, irsaliyeler, satın alma siparişleri, stok, kasa ve banka, raporlar, web siparişleri için otomatik fatura, Xero senkronizasyonu; Logo İşbaşı ya da Paraşüt üzerinden e-Fatura / e-Arşiv.
+
+### Çalışma Alanı
+
+* **Ekip çalışması:** kanallar, görevler, planlama panosu, takvim, notlar, misafir odaları, onaylar, zaman takibi ve programlanmış işlemler.
+* **Görüşme ve e-posta:** ekran paylaşımlı sesli ve görüntülü aramalar, bir kanala düşen gelen e-postalar.
+* **Otomasyon:** iş akışı tabloları, tuval üzerinde kutu ve oklarla çizilen akışlar, kanalların içinde canlı sayfalar ve tuvaller.
+* **Ajanlar:** Pinegrap AI, Claude ya da kendi ajanlarınız kanallarda ve görevlerde, her biri izin verilen değişiklikler içinde yardım eder.
+
+### Bağlantılar ve yapay zekâ entegrasyonları
+
+* **MCP sunucusu ve OAuth 2.1:** Claude ve ChatGPT gibi yapay zekâ uygulamaları siteye kişinin kendi yetkileriyle bağlanır ve yüzlerce araçla çalışır.
+* **Dış API:** izinli anahtarlar, OpenAPI tanımı, webhook'lar ve otomasyon platformu bağlantıları.
+* **Bağlı servisler:** e-posta ve yedekler için Google ve Microsoft hesapları, Google Analytics ve Search Console, uyarılar için Slack, Microsoft Teams ve Telegram, S3 uyumlu depolama, MailChimp ve Cloudflare; Notion, Linear ve GitHub gibi uzak MCP sunucuları Çalışma Alanı'na tek tıkla eklenir.
+* **Üründe yapay zekâ:** ürün ve sayfa metinleri için Yapay zekâ ile yaz, tek bir tariften taslak site, llms.txt ve yapay zekâ tarayıcı kuralları, Ziyaretçiler'de yapay zekâ görünürlüğü.
+
+### Ayrıca
+
+* **İçerik:** sayfalar, blog, foto galeriler, menüler, yorumlar, koşullu alanlı, adımlı ve ödeme adımlı formlar, rezervasyonlu takvimler, randevu alma, site içi arama ve Geri Dönüşüm Kutusu.
+* **Çok dilli siteler:** sayfalar, mağaza, formlar ve e-postalar `/en/` gibi bir önek altında başka dillerde sunulur; birden çok çeviri motoruyla Çeviriler ekranı ve otomatik dil yönlendirme.
+* **Giriş ve güvenlik:** Google, Microsoft ya da Apple ile giriş, iki adımlı giriş ve geçiş anahtarları (passkey), roller, imzalı yazılım güncellemeleri, KVKK ve GDPR talepleri için kişisel veri dışa aktarma ve silme; bot denetimi, hız sınırları, ülke kısıtlaması ve güvenlik başlıklarıyla yerleşik web uygulama güvenlik duvarı.
+* **Operasyon:** gerçek kullanıcı sayfa hızıyla Ziyaretçiler özeti, SEO puanı ve gecelik erişilebilirlik raporu (WCAG 2.2); yerleşik sayfa önbelleği; tek tıkla onarımlarıyla Sistem Durumu; uzak kopyalı zamanlanmış yedekler ve her güncellemeden önce yedek; bakım modu; yönetim panelinden güncelleme.
+* **Yönetim paneli:** İngilizce, Türkçe ve Almanca, uygulama olarak kurulabilir; herkesin kendine göre düzenlediği bir pano ve her ekranda o ekranın pinegrap.com'daki dokümantasyonunu açan "?" düğmesi.
 
 ### Gururla monolitik
 
@@ -112,7 +137,7 @@ Kısa bir özet; tam liste [pinegrap.com/features](https://pinegrap.com/features
 
 | | |
 |---|---|
-| **PHP** | 7.1'den 8.5'e kadar |
+| **PHP** | 7.1'den 8.6'ya kadar. Her değişiklik PHP 7.1 ve 8.6'da test edilir. Canlı bir site için güvenlik güncellemesi almaya devam eden bir PHP sürümü kullanın. |
 | **Veritabanı** | MySQL 5.7 veya üstü ya da MariaDB 10.2 veya üstü (kurulum MySQL 5.6 ve MariaDB 10.1'i kabul etmez) |
 | **Web sunucusu** | `mod_rewrite` ile Apache ya da LiteSpeed, URL Rewrite ile Microsoft IIS ya da nginx |
 | **PHP eklentileri** | `mysqli`, `mbstring`, `openssl`, `curl`; görseller için GD ya da Imagick; güncelleme, yedek ve içe aktarma için `zip` |
