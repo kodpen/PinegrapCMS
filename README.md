@@ -41,43 +41,57 @@ Pinegrap grew out of LiveSite and has been developed by Kodpen since 2017. It ru
 
 ## What's inside
 
-A short overview; the full list is on [pinegrap.com/features](https://pinegrap.com/features).
+A short overview of the main parts; the full list is on [pinegrap.com/features](https://pinegrap.com/features).
 
-### Visual page editor and Design Canvas
+### Page Design Studio and Artifact Canvas
 
-* **Visual page editor:** drag-and-drop pages with Bootstrap 5 or custom CSS, looks and colour palettes, shared components, drafts and revision history, a code editor beside the canvas, responsive images served as AVIF or WebP, interactions, and clickable prototypes shared by a link.
-* **Design templates:** more than 50 ready-made designs (Online Store, Restaurant, Hotel, Clinic, Law Firm, News Portal, Online Courses and many more) to choose from during setup, each with a live preview, plus HTML / ZIP import and importers for WordPress, WooCommerce and Shopify exports.
-* **Design Canvas:** Pinegrap's own image editor, used wherever a picture is edited: layers and groups, ready designs, text styles and photo frames, animation saved as GIF, and pictures translated together with the site.
-* **Files:** a file manager with Word and Excel previews, one picker for files, pictures and pages on every screen, and files picked from Google Drive, OneDrive and Dropbox.
+Build the site visually, and make its pictures, animations, videos and presentations in the same panel.
+
+* **Page Design Studio:** drag-and-drop pages on Bootstrap 5 or your own CSS, with looks and colour palettes, background layers (colour, gradients and pictures), shared components, interactions (entrance effects, hover and click, sticky, parallax), video heroes, and responsive images sent as AVIF or WebP at the width each screen needs. A code editor beside the canvas opens the page's HTML and the design's CSS and JS files, with Emmet and find and replace.
+* **Publish with care:** drafts, a revision history that compares any earlier publish with the page and loads it back, a time to go on the site and a time to come off it, A/B experiments, content for chosen audiences, and clickable prototypes shared by a link where reviewers pin comments on the pages.
+* **Start fast:** describe the site in a few words and Pinegrap plans the pages, then makes them with the menu, header, footer and theme as a draft design. Or choose one of more than 50 design templates (Online Store, Restaurant, Hotel, Clinic, Law Firm, News Portal, Online Courses and many more), each with a live preview, or import an HTML / ZIP design or an export from WordPress, WooCommerce or Shopify.
+* **Artifact Canvas:** Pinegrap's own image editor, written from scratch and used wherever a picture is edited. Photo and vector tools, layers and groups, Remove background, redaction that pixelates, blurs or covers an area, SVG in and out, thirty ready designs, text styles and font pairs, icons, and photos from Unsplash and Openverse; one design resized to other sizes in a click.
+* **Animation, video and slides:** layers animated on a timeline, moves recorded by dragging a layer while time runs, a layer that follows an area of a video, and music and sounds. The result is saved as GIF, animated WebP, APNG, MP4 or WebM; scenes are saved as a PowerPoint (.pptx) presentation.
+* **Pictures in every language:** the texts in an Artifact Canvas picture are translated together with the site, and each language's page shows its own picture, drawn again with the translated texts.
+* **Files:** a file manager with previews of Word, Excel and PowerPoint files (Word and Excel files can also be edited), one picker for files, pictures and pages on every screen, files picked from Google Drive, OneDrive and Dropbox, and S3-compatible storage.
 
 ### E-commerce and ERP
 
-* **Store:** a catalog with variants and bundles, campaigns, coupons, gift cards and store credit, subscriptions, wishlists, verified-buyer reviews and customer returns, with markets in the buyer's currency and EU VAT with a one-stop-shop report.
-* **Payments and shipping:** Stripe (cards, Apple Pay, Google Pay, iDEAL, Klarna and others), PayPal, iyzico and PayTR; carrier labels and live shipping rates, stock per location and a point-of-sale screen.
-* **Sales channels:** product feeds for Google Merchant Center and AI shopping assistants, and selling on eBay, Etsy, Trendyol and n11.
-* **ERP:** customer and supplier accounts, invoices, quotes, waybills, purchase orders, stock, cash and bank, reports, automatic invoices for web orders, Xero sync, and e-Invoice / e-Archive through Logo İşbaşı or Paraşüt.
+Sell in your own store and on marketplaces, and keep the books in the same database.
+
+* **Catalog:** variants, bundles made of other products, stock per warehouse and shop, the lowest earlier price shown beside a discount, product questions, verified-buyer reviews, wishlists and back-in-stock e-mails.
+* **Selling:** campaigns, coupons, gift cards and store credit, subscriptions charged on stored cards, cart quotes sent as a link, markets with the buyer's currency, rounding and fixed prices, and the EU VAT rate by the buyer's country with a one-stop-shop (OSS) report.
+* **Payments:** Stripe (cards with 3-D Secure, Apple Pay, Google Pay, iDEAL, Bancontact, EPS, Przelewy24, Klarna, Afterpay / Clearpay), PayPal, iyzico and PayTR, and a point-of-sale screen for the counter.
+* **Shipping and returns:** carrier labels through Shippo, Sendcloud and other services, pickups and customs data, live shipping rates at checkout, shipment tracking for guests, and customer returns with the refund sent through the payment provider.
+* **Marketplaces and feeds:** selling on eBay, Etsy, Trendyol and n11 with stock, prices and orders kept in step, and daily product feeds for Google Merchant Center and AI shopping assistants.
+* **ERP:** customer and supplier accounts, invoices, quotes, waybills, purchase orders, stock, cash and bank, and reports. Web orders are invoiced on their own when paid or shipped; Xero sync; e-Invoice / e-Archive through Logo İşbaşı or Paraşüt.
 
 ### Workspace
 
-* **Team work:** channels, tasks, a plan board, a calendar, notes, guest rooms, approvals, time tracking and scheduled actions.
-* **Talk and mail:** voice and video calls with screen sharing, and incoming e-mail that arrives in a channel.
-* **Automation:** workflow tables, flows drawn on a canvas as boxes and arrows, and live pages and canvases inside channels.
-* **Agents:** Pinegrap AI, Claude or your own agents help in channels and tasks, each within the changes it is allowed to make.
+Where the team and its AI agents work on the site together.
+
+* **Channels and tasks:** team channels with tasks, decisions and files, a plan board, a calendar, approvals, time tracking, guest rooms for customers, and commands such as `/price` and `/stock` that change a record from the channel.
+* **Calls and e-mail:** voice and video calls for up to four people with screen sharing and guests joining from a link, and mailboxes that bring incoming e-mail into a channel, with an E-mails screen to answer and forward.
+* **Notes:** personal and shared note groups with a PIN lock, Notion and OneNote pages, and notes brought in from Obsidian, Notion, Joplin or Bear and taken out as Markdown.
+* **Tables and flows:** workflow tables with typed columns, lookups, totals and a board view; flows drawn on a canvas as boxes and arrows, with loops, Pinegrap AI steps and MCP tool steps, followed box by box as they run.
+* **Agents:** Pinegrap AI, Claude or your own agents answer in channels, take on tasks and build live pages and canvases bound to the tables. Each agent works within its allowed risk tier, and its changes can be undone for 7 days.
 
 ### Connections and AI integrations
 
-* **MCP server and OAuth 2.1:** AI apps such as Claude and ChatGPT connect to the site with a person's own permissions and work through hundreds of tools.
-* **External API:** scoped keys, an OpenAPI description, webhooks and connections for automation platforms.
-* **Connected services:** Google and Microsoft accounts for e-mail and backups, Google Analytics and Search Console, Slack, Microsoft Teams and Telegram for alerts, S3-compatible storage, MailChimp and Cloudflare; remote MCP servers such as Notion, Linear and GitHub added to the Workspace with one click.
-* **AI in the product:** Write with AI for product and page texts, a whole site drafted from one description, llms.txt and AI crawler rules, and an AI visibility view in Visitors.
+Open to the AI apps and services you already use.
+
+* **MCP server and OAuth 2.1:** Claude, ChatGPT and other AI apps connect to the site with a person's own permissions and work through hundreds of tools across pages, the store, the ERP and the Workspace.
+* **External API:** scoped keys, an OpenAPI description, webhooks, and ready connections for automation platforms, with event subscriptions made on the panel.
+* **Connected services:** Google and Microsoft accounts for e-mail and for backups to Google Drive, OneDrive or Dropbox; Google Analytics, Search Console and Merchant Center; Slack, Microsoft Teams and Telegram for alerts; GitHub, Notion, Linear and other MCP servers added to the Workspace in one click; address autocomplete, Cloudflare Turnstile and hCaptcha, SMS providers, MailChimp and Cloudflare.
+* **AI in the product:** Write with AI drafts product descriptions, page titles and descriptions with Pinegrap AI or the browser's own AI; assistants answer voice messages aloud; the site publishes llms.txt and sets rules for AI crawlers; Visitors shows which AI crawlers read the site and the visits AI assistants send to it.
 
 ### Also inside
 
-* **Content:** pages, blog, photo galleries, menus, comments, forms with conditional fields, steps and a payment step, calendars with reservations, appointment booking, site search and a Recycle Bin.
-* **Multilingual sites:** pages, the store, forms and e-mails served in other languages under a prefix such as `/en/`, a Translations screen with several translation engines, and automatic language redirection.
-* **Sign-in and security:** Sign in with Google, Microsoft or Apple, two-step sign-in and passkeys, roles, signed software updates, personal data export and erasure for GDPR requests, and a built-in web application firewall with bot control, rate limits, country restriction and security headers.
-* **Operations:** a Visitors overview with real-user page speed, an SEO score and a nightly accessibility report (WCAG 2.2); a built-in page cache; System Status with one-click repairs; scheduled backups with remote copies and a backup before every update; a maintenance mode; updates from the control panel.
-* **Control panel:** English, Turkish and German, installable as an app, with a dashboard each person arranges and a "?" button on every screen that opens its documentation on pinegrap.com.
+* **Content:** pages, blog, photo galleries, menus, comments, forms with conditional fields, steps and a payment step, double opt-in, calendars with reservations, appointment booking, online courses with progress and certificates, site search, review dates for pages, a Recycle Bin, and posts followed from Mastodon and the Fediverse.
+* **Multilingual sites:** pages, the store, forms, e-mails and the texts inside pictures served in other languages under a prefix such as `/en/`, a Translations screen with several translation engines, and automatic language redirection.
+* **Sign-in, security and privacy:** sign in with Google, Microsoft or Apple, two-step sign-in and passkeys, roles, a built-in web application firewall with bot control, rate limits, country restriction and security headers, signed software updates, and personal data export and erasure for GDPR requests.
+* **Operations:** a Visitors overview with real-user page speed, an SEO score, a nightly accessibility report (WCAG 2.2), a built-in page cache, redirects with a 404 log, operations alerts, System Status with one-click repairs, scheduled backups with remote copies and a backup before every update, and a maintenance mode.
+* **Control panel:** English, Turkish and German, installable as an app, a dashboard each person arranges, and a "?" button on every screen that opens its documentation on pinegrap.com.
 
 ### Proudly monolithic
 
@@ -178,8 +192,8 @@ A short overview; the full list is on [pinegrap.com/features](https://pinegrap.c
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/readme/page-designer.webp" alt="The visual page editor: a heading is selected on the canvas and its text is rewritten in place">
-      <p align="center"><sub>Visual page editor</sub></p>
+      <img src=".github/readme/page-designer.webp" alt="The Page Design Studio: a heading is selected on the canvas and its text is rewritten in place">
+      <p align="center"><sub>Page Design Studio</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src=".github/readme/artifact-canvas.webp" alt="Artifact Canvas: text layers over a photo, with font pairs to choose from">
