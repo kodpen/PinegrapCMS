@@ -144,11 +144,11 @@
 
     // ---- Tab ----
 
-    // Tab goes round inside the editor, and inside the help sheet or the
-    // unsaved-changes question while one is open; the browser's own step
-    // works between the ends. True when it moved the focus.
+    // Tab goes round inside the editor, and inside the help sheet, the
+    // unsaved-changes question or Present while one is open; the browser's
+    // own step works between the ends. True when it moved the focus.
     Editor.prototype.trapTab = function (e) {
-        var box = this.keysBox || this.confirmBox || this.root;
+        var box = this.keysBox || this.confirmBox || (this.present && this.present.box) || this.root;
         var list = focusables(box), i = list.indexOf(document.activeElement);
 
         if (!list.length) {
