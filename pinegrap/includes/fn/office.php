@@ -212,7 +212,10 @@ function pg_office_open($path, &$error, $marker = '[Content_Types].xml')
         return null;
     }
 
-    if (!is_file($path)) {
+    // 22 bytes is the shortest zip (its end record alone). A shorter file is
+    // no package; an empty one would open as an empty archive, which libzip
+    // deletes from the disk when it is closed.
+    if (!is_file($path) || ((int) @filesize($path) < 22)) {
         $error = lang('The file could not be read.');
 
         return null;
