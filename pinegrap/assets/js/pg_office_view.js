@@ -10672,6 +10672,25 @@
         return -1;
     }
 
+    // Where a press on the shown slide that moved dx, dy moves Present from
+    // position at among count: a tap (under 10 px) or a mostly sideways
+    // swipe of 40 px or more to the left goes on, one to the right goes
+    // back; anything else is -1 (no move). A phone has no keys to go back.
+    function presentSwipe(dx, dy, at, count) {
+        var ax = Math.abs(dx);
+        var ay = Math.abs(dy);
+
+        if (Math.max(ax, ay) < 10) {
+            return Math.min(count - 1, at + 1);
+        }
+
+        if (ax >= 40 && ax > 1.5 * ay) {
+            return dx < 0 ? Math.min(count - 1, at + 1) : Math.max(0, at - 1);
+        }
+
+        return -1;
+    }
+
     // "Slide 3 of 24" with the slide's title after it, for a screen reader.
     function slideName(strings, n, count, title) {
         var name = String(strings.slide_of || '').replace('{1}', n).replace('{2}', count);
@@ -11485,8 +11504,24 @@
             }
 
             closeButton.addEventListener('click', close);
-            frame.addEventListener('click', function () {
-                show(at + 1);
+
+            // A tap or a click goes on; a swipe goes on or back.
+            var press = null;
+
+            frame.addEventListener('pointerdown', function (event) {
+                press = (event.button === 0) ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+            });
+            frame.addEventListener('pointerup', function (event) {
+                var to = (press && press.id === event.pointerId) ? presentSwipe(event.clientX - press.x, event.clientY - press.y, at, order.length) : -1;
+
+                press = null;
+
+                if (to !== -1) {
+                    show(to);
+                }
+            });
+            frame.addEventListener('pointercancel', function () {
+                press = null;
             });
 
             // Inside the preview, so a window that keeps the focus in itself
@@ -11677,6 +11712,7 @@
             presentFit: presentFit,
             presentOrder: presentOrder,
             presentKey: presentKey,
+            presentSwipe: presentSwipe,
             canvasCount: canvasSceneCount,
             canvasView: canvasViewOf,
             canvasPages: canvasPages,
