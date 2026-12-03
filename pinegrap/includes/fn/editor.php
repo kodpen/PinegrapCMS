@@ -415,7 +415,13 @@ function _pg_wysiwyg_file_properties($allowed, $base, $token, $folder_id)
 
     // Neither the Link nor the Image dialog has a browse window of its own:
     // their Browse Server opens the picker (pg_editor_bridge_script()).
+    // With an image upload address the uploadimage plugin takes pasted
+    // pictures over from the clipboard plugin; it switches the clipboard's
+    // own handling off itself, but warns
+    // "clipboard-image-handling-disabled" in the console for every editor
+    // unless the setting is already off.
     return 'filebrowserUploadMethod: "form",
+                clipboard_handleImages: false,
                 filebrowserUploadUrl: "' . $upload . '",
                 filebrowserImageUploadUrl: "' . $upload . '",';
 }

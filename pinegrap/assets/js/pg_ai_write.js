@@ -555,6 +555,26 @@
     var imagePlan = null;
     var imagePlanNow = null;
 
+    // A browser whose on-device model service is broken rejects
+    // availability() instead of answering "unavailable", and Chrome then
+    // logs "The service is unable to create new session." for each call
+    // itself. The first refusal ends the probing, and the tab remembers it
+    // (sessionStorage) so later pages do not ask again.
+    var SERVICE_DOWN_KEY = 'pgAiWriteServiceDown';
+    var serviceDown = false;
+
+    try {
+        serviceDown = window.sessionStorage.getItem(SERVICE_DOWN_KEY) === '1';
+    } catch (e) { /* storage blocked: probe once per page */ }
+
+    function markServiceDown() {
+        serviceDown = true;
+
+        try {
+            window.sessionStorage.setItem(SERVICE_DOWN_KEY, '1');
+        } catch (e) { /* storage blocked */ }
+    }
+
     function usable(state) {
         return !!state && (state !== 'unavailable') && (state !== 'no');
     }
@@ -624,11 +644,15 @@
     function planBrowser(image) {
         var plan = { mode: '', input: ['en'] };
 
-        if (!window.Promise || !modelSupported()) {
+        if (!window.Promise || !modelSupported() || serviceDown) {
             return Promise.resolve(plan);
         }
 
         var check = function (input, output) {
+            if (serviceDown) {
+                return Promise.resolve(false);
+            }
+
             return withTimeout(window.LanguageModel.availability({
                 expectedInputs: inputsOf(input, image),
                 expectedOutputs: [{ type: 'text', languages: [output] }]
@@ -640,6 +664,7 @@
 
                 return false;
             }, function () {
+                markServiceDown();
                 return false;
             });
         };

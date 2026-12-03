@@ -21,7 +21,6 @@
  */
 const StyleDesigner = (function () {
     'use strict';
-    console.log('[SD] style_designer.js v2026.04.30 loaded');
 
     // ========================= UI TEXT =========================
     // Every string the operator reads in the editor, and every default text a
