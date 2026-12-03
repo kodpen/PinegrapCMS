@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/readme/mascot.webp" width="128" height="128" alt="Pinegrap maskotu: astronot sincap">
+</p>
+
 # Pinegrap CMS
 
 [English](README.md) | **Türkçe** | [Deutsch](README.de.md)
@@ -130,6 +134,59 @@ Kısa bir özet; tam liste [pinegrap.com/features](https://pinegrap.com/features
   </picture>
 </p>
 <p align="center"><sub>Telefonda: mağaza, ürünleri, pano ve Çalışma Alanı</sub></p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/dashboard-visitor-map.webp" alt="Pano: günün rakamları, ziyaret haritası, hedefler ve son siparişler">
+      <p align="center"><sub>Pano ve ziyaret haritası</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/agent-chat.webp" alt="Bir Çalışma Alanı kanalında ekibin sorusunu yanıtlayan Claude">
+      <p align="center"><sub>Kanalda Claude</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/erp-dashboard.webp" alt="ERP özeti: alacaklar, borçlar, aylık satış ve kâr, kasa ve banka, yaşlandırma">
+      <p align="center"><sub>ERP: kasa, banka ve alacaklar</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/erp-invoices.webp" alt="Faturalar listesi: numara, tarih, vade, cari, durum ve kalan tutar">
+      <p align="center"><sub>ERP faturaları</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/workspace-calendar.webp" alt="Çalışma Alanı takvimi: ayın görevleri, plan kalemleri ve kişi başına iş yükü">
+      <p align="center"><sub>Çalışma Alanı takvimi</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/workspace-board.webp" alt="Planlama panosu: ekipteki her kişinin haftalık işleri ve doluluk oranı">
+      <p align="center"><sub>Planlama panosu</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/automation-flow.webp" alt="Bir otomasyon akışı: zaman tetikleyicisi, stok koşulu ve bildirim kutuları">
+      <p align="center"><sub>Otomasyon akışları</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/connections.webp" alt="Bağlantılar ekranı: siteyle çalışan dış servisler ve durumları">
+      <p align="center"><sub>Bağlantılar</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/page-designer.webp" alt="Görsel sayfa editörü: tuvalde seçilen başlığın metni yerinde yeniden yazılıyor">
+      <p align="center"><sub>Görsel sayfa editörü</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/artifact-canvas.webp" alt="Yapıt Tuvali: bir fotoğrafın üstünde metin katmanları ve yazı tipi önerileri">
+      <p align="center"><sub>Yapıt Tuvali</sub></p>
+    </td>
+  </tr>
+</table>
 
 ---
 
