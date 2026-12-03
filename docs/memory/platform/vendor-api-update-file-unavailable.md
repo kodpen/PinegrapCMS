@@ -1,0 +1,19 @@
+---
+name: vendor-api-update-file-unavailable
+description: Update download: a manifest or signature the server did not give (not 200, empty) is manifest_unavailable / signature_unavailable, told apart from signature_invalid (#13076)
+module: update
+---
+
+## What happens when the manifest or signature is not downloaded?
+- `pg_vendor_update_download()` passes `manifest_fetch` and `signature_fetch` (http_status, bytes) to `pg_vendor_update_steps()`. At the signature step, a status other than 200 or an empty body refuses as `manifest_unavailable` or `signature_unavailable` before the verify result is read. Nothing is installed.
+- Text: "The update files could not be downloaded from the update server (HTTP {var:1}). Nothing was installed."; an empty 200 body: "The update server sent empty update files, so they could not be downloaded. Nothing was installed." The log line carries the status; it is not a security event.
+- A cURL failure (timeout, size cap) still answers status 0 and is `download_failed` with "Error while get files…".
+
+## When is it still `signature_invalid`?
+- Both files arrived: openssl_verify answered 0, -1 or false, or the signature body is no strict base64 (`pg_vendor_update_verify()` null). A security event, today's text.
+
+## Why?
+- On the first signed beta (2026.11.0) the vendor server answered HTTP 500 for both files; the screen said "The signature of the update could not be verified" and the hunt went to the keys instead of the server (#13076).
+
+## Tests?
+- `tests/vendor_update_steps_test.php` `test_vendor_update_steps_unavailable_files` and `test_vendor_update_unavailable_files_texts`. Not in `tests/fixtures/vendor_api/update_steps.json`: it is the vendor's copy, kept byte for byte (sha256 in `vendor_api_test.php`); its `signature_missing_file` case (no fetch facts, verify null) still passes as `signature_invalid`.
