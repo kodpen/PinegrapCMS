@@ -552,7 +552,10 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
 
         // A submitted value that starts a link's, a form's or a player's
         // address must not carry a scheme that runs script or embeds data.
-        if (pg_sw_token_starts_address($template, $whole_string) && pg_sw_address_runs_script($data)) {
+        // A picture's src may hold an inline image (data:image/png, svg…):
+        // an img never runs what it shows.
+        if (pg_sw_token_starts_address($template, $whole_string) && pg_sw_address_runs_script($data)
+            && !(pg_sw_address_is_inline_image($data) && pg_sw_token_starts_img_src($template, $whole_string))) {
             $data = '#';
         }
 
@@ -574,6 +577,26 @@ function pg_sw_token_starts_address($template, $token)
     $at = strpos($template, $token);
     if ($at === false) return false;
     return (bool)preg_match('/\b(?:href|action|formaction|src|poster)\s*=\s*["\']?$/i', substr($template, max(0, $at - 40), min(40, $at)));
+}
+
+// Whether the first $token in $template opens the src value of an img tag.
+// Attribute values are escaped, so the tag holds no '>'.
+function pg_sw_token_starts_img_src($template, $token)
+{
+    $at = strpos($template, $token);
+    if ($at === false) return false;
+    $open = strrpos(substr($template, 0, $at), '<');
+    if ($open === false) return false;
+    return (bool)preg_match('/^<img\b[^>]*\ssrc\s*=\s*["\']?$/i', substr($template, $open, $at - $open));
+}
+
+// Whether an address escaped for HTML ($html) is an inline picture: a data:
+// address of a PNG, JPEG, GIF, WebP, AVIF or SVG image.
+function pg_sw_address_is_inline_image($html)
+{
+    $raw = html_entity_decode((string)$html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $raw = strtolower(preg_replace('/[\x00-\x20]+/', '', $raw));
+    return (bool)preg_match('/^data:image\/(?:png|jpeg|jpg|gif|webp|avif|svg\+xml)[;,]/', $raw);
 }
 
 // $template without the attribute the first $token fills, when $token is the

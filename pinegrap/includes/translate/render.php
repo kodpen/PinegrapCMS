@@ -33,10 +33,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * translated, it never keeps the page out. Google output counts once, in
  * either scope.
  *
- * @param string $op reset | get | or a counter name to increment
+ * 'add' adds the counts of $add (an earlier 'get') to each counter: what
+ * the request drew before a reset counts again.
+ *
+ * @param string $op  reset | get | add | or a counter name to increment
+ * @param array  $add for 'add', the counts to add
  * @return array|null
  */
-function pg_tr_render_counter($op = 'get')
+function pg_tr_render_counter($op = 'get', $add = null)
 {
     static $counts = null;
 
@@ -49,6 +53,14 @@ function pg_tr_render_counter($op = 'get')
     }
 
     if ($op === 'get') {
+        return $counts;
+    }
+
+    if ($op === 'add') {
+        foreach ($counts as $key => $value) {
+            $counts[$key] = $value + (int) (is_array($add) ? ($add[$key] ?? 0) : 0);
+        }
+
         return $counts;
     }
 
@@ -399,6 +411,12 @@ function pg_tr_render_page_body($page_id, $page_tree_code, $style_name, $additio
     }
 
     pg_tr_map_load($language);
+
+    // The body's flags count the body's words only, so the counters start
+    // at zero for it; what the request drew before (the page's title and
+    // description) is added back after, as a request served from the cache
+    // keeps it, or the first request would judge the page without them.
+    $before = pg_tr_render_counter('get');
     pg_tr_render_counter('reset');
 
     $code = generate_style_code_from_tree($tree, $style_name, $additional_body_classes);
@@ -409,6 +427,8 @@ function pg_tr_render_page_body($page_id, $page_tree_code, $style_name, $additio
     $coverage = ($counts['total'] > 0) ? (int) round(($counts['hits'] / $counts['total']) * 100) : 100;
     $reviewed = pg_tr_render_counts_reviewed($counts);
     $mt_google = ($counts['google'] > 0) ? 1 : 0;
+
+    pg_tr_render_counter('add', $before);
 
     pg_tr_render_body_flags(array('reviewed' => $reviewed, 'mt_google' => $mt_google, 'cached' => 0));
 

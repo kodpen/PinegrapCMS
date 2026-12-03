@@ -270,14 +270,25 @@ function pg_integrity_git_blob_sha($path, $line_endings)
  */
 function pg_integrity_git_blob_matches($path, $blob_sha)
 {
-    foreach (['raw', 'lf', 'crlf'] as $line_endings) {
-        $sha = pg_integrity_git_blob_sha($path, $line_endings);
+    // Kept for the request, by the file's size and time: choosing among a
+    // version's tags (pg_integrity_github_reference()) and then comparing
+    // with the chosen one reads each file once.
+    static $digests = [];
 
-        if ($sha === false) {
+    $stamp = $path . "\0" . @filesize($path) . "\0" . @filemtime($path);
+
+    foreach (['raw', 'lf', 'crlf'] as $line_endings) {
+        $key = $stamp . "\0" . $line_endings;
+
+        if (!array_key_exists($key, $digests)) {
+            $digests[$key] = pg_integrity_git_blob_sha($path, $line_endings);
+        }
+
+        if ($digests[$key] === false) {
             return false;
         }
 
-        if ($sha === $blob_sha) {
+        if ($digests[$key] === $blob_sha) {
             return true;
         }
     }
@@ -413,82 +424,248 @@ function pg_integrity_http_get($url, $headers)
  * archive, a package built from the tag. Nothing has to be generated or
  * uploaded for it, and nothing on a development machine can leak into it.
  *
+ * Without a build file ($git_ref '') and with the software directory given
+ * ($base_path), the files on disk choose the tag: v<version> when they are
+ * its files, else the beta build of the version they match best. The old
+ * updater (2026.4.10 and earlier) installs a beta package from the Kodpen
+ * site without writing data/update_build.json, so such a site cannot name
+ * its build, and against v<version> alone it read "not tagged" until the
+ * stable release and "tampered" after it.
+ *
  * Returns ['version', 'tag', 'sha', 'fetched', 'files' => [relative path =>
  * blob SHA-1]] for the files in scope; 'not_released' when none of the
  * version's tags exists (a build between two releases, a branch, a fork); false
  * when GitHub could not be asked or its answer cannot be used (no route, rate
  * limit, TLS failure, a truncated or unreadable tree).
+ *
+ * $get answers like pg_integrity_http_get() (a test passes its own).
  */
-function pg_integrity_github_reference($version, $ignored_files, $git_ref = '')
+function pg_integrity_github_reference($version, $ignored_files, $git_ref = '', $base_path = null, $get = null)
 {
-    $software_path = pg_integrity_github_software_path();
+    $get = ($get === null) ? 'pg_integrity_http_get' : $get;
+    $choose = (((string) $git_ref === '') && ($base_path !== null));
+    $best = null;
+    $best_count = PHP_INT_MAX;
 
     foreach (pg_integrity_release_tags($version, $git_ref) as $tag) {
-        $response = pg_integrity_http_get(
-            'https://api.github.com/repos/' . pg_integrity_github_repository() . '/git/trees/' . rawurlencode($tag) . '?recursive=1',
-            ['Accept: application/vnd.github+json', 'X-GitHub-Api-Version: 2022-11-28']
-        );
+        $reference = pg_integrity_github_tree($version, $git_ref, $tag, $ignored_files, $get);
 
-        if ($response === false) {
-            return false;
-        }
-
-        if ($response['status'] === 404) {
+        if ($reference === 404) {
             continue;
         }
 
-        if ($response['status'] !== 200) {
-            return false;
+        if (!$choose || ($reference === false)) {
+            return $reference;
         }
 
-        $tree = json_decode($response['body'], true);
+        $best = $reference;
+        $best_count = pg_integrity_tree_mismatches($reference['files'], $base_path, $ignored_files);
 
-        // A truncated tree lists only part of the release; the rest would go
-        // unchecked without anything saying so.
-        if (!is_array($tree) || !isset($tree['tree']) || !is_array($tree['tree']) || !empty($tree['truncated'])) {
-            return false;
+        if ($best_count === 0) {
+            return $best;
         }
 
-        $files = [];
-
-        foreach ($tree['tree'] as $entry) {
-            // Blobs only: directories, submodules and symbolic links (mode
-            // 120000) are not files that can be hashed on disk.
-            if (
-                !is_array($entry) ||
-                !isset($entry['type'], $entry['path'], $entry['sha'], $entry['mode']) ||
-                $entry['type'] !== 'blob' ||
-                $entry['mode'] === '120000' ||
-                strpos((string) $entry['path'], $software_path) !== 0 ||
-                !preg_match('/^[0-9a-f]{40}$/', (string) $entry['sha'])
-            ) {
-                continue;
-            }
-
-            $relative_path = substr((string) $entry['path'], strlen($software_path));
-
-            if (pg_integrity_in_scope($relative_path, $ignored_files)) {
-                $files[$relative_path] = (string) $entry['sha'];
-            }
-        }
-
-        if (empty($files)) {
-            return false;
-        }
-
-        ksort($files);
-
-        return [
-            'version' => (string) $version,
-            'key' => pg_integrity_reference_key($version, $git_ref),
-            'tag' => $tag,
-            'sha' => isset($tree['sha']) ? (string) $tree['sha'] : '',
-            'fetched' => time(),
-            'files' => $files,
-        ];
+        break;
     }
 
-    return 'not_released';
+    if (!$choose) {
+        return 'not_released';
+    }
+
+    $beta_tags = pg_integrity_beta_tags($version, $get);
+
+    if ($beta_tags === false) {
+        return ($best !== null) ? $best : false;
+    }
+
+    foreach ($beta_tags as $tag) {
+        $reference = pg_integrity_github_tree($version, '', $tag, $ignored_files, $get);
+
+        if ($reference === 404) {
+            continue;
+        }
+
+        // GitHub stopped answering: what was found so far, if anything.
+        if ($reference === false) {
+            return ($best !== null) ? $best : false;
+        }
+
+        $count = pg_integrity_tree_mismatches($reference['files'], $base_path, $ignored_files, $best_count);
+
+        if ($count < $best_count) {
+            $best = $reference;
+            $best_count = $count;
+        }
+
+        if ($best_count === 0) {
+            break;
+        }
+    }
+
+    return ($best !== null) ? $best : 'not_released';
+}
+
+/**
+ * One tag's tree as a reference (pg_integrity_github_reference()), 404 when
+ * the tag does not exist, false when GitHub could not be asked or its answer
+ * cannot be used.
+ */
+function pg_integrity_github_tree($version, $git_ref, $tag, $ignored_files, $get)
+{
+    $software_path = pg_integrity_github_software_path();
+
+    $response = call_user_func(
+        $get,
+        'https://api.github.com/repos/' . pg_integrity_github_repository() . '/git/trees/' . rawurlencode($tag) . '?recursive=1',
+        ['Accept: application/vnd.github+json', 'X-GitHub-Api-Version: 2022-11-28']
+    );
+
+    if (!is_array($response)) {
+        return false;
+    }
+
+    if ($response['status'] === 404) {
+        return 404;
+    }
+
+    if ($response['status'] !== 200) {
+        return false;
+    }
+
+    $tree = json_decode($response['body'], true);
+
+    // A truncated tree lists only part of the release; the rest would go
+    // unchecked without anything saying so.
+    if (!is_array($tree) || !isset($tree['tree']) || !is_array($tree['tree']) || !empty($tree['truncated'])) {
+        return false;
+    }
+
+    $files = [];
+
+    foreach ($tree['tree'] as $entry) {
+        // Blobs only: directories, submodules and symbolic links (mode
+        // 120000) are not files that can be hashed on disk.
+        if (
+            !is_array($entry) ||
+            !isset($entry['type'], $entry['path'], $entry['sha'], $entry['mode']) ||
+            $entry['type'] !== 'blob' ||
+            $entry['mode'] === '120000' ||
+            strpos((string) $entry['path'], $software_path) !== 0 ||
+            !preg_match('/^[0-9a-f]{40}$/', (string) $entry['sha'])
+        ) {
+            continue;
+        }
+
+        $relative_path = substr((string) $entry['path'], strlen($software_path));
+
+        if (pg_integrity_in_scope($relative_path, $ignored_files)) {
+            $files[$relative_path] = (string) $entry['sha'];
+        }
+    }
+
+    if (empty($files)) {
+        return false;
+    }
+
+    ksort($files);
+
+    return [
+        'version' => (string) $version,
+        'key' => pg_integrity_reference_key($version, $git_ref),
+        'tag' => $tag,
+        'sha' => isset($tree['sha']) ? (string) $tree['sha'] : '',
+        'fetched' => time(),
+        'files' => $files,
+    ];
+}
+
+/**
+ * The beta tags of a version on GitHub (v<version>-beta.<YYYYMMDDHHMM>),
+ * newest first, at most $limit of them; false when GitHub could not be asked.
+ */
+function pg_integrity_beta_tags($version, $get = null, $limit = 3)
+{
+    $get = ($get === null) ? 'pg_integrity_http_get' : $get;
+    $prefix = 'v' . $version . '-beta.';
+
+    $response = call_user_func(
+        $get,
+        'https://api.github.com/repos/' . pg_integrity_github_repository() . '/git/matching-refs/tags/' . rawurlencode($prefix),
+        ['Accept: application/vnd.github+json', 'X-GitHub-Api-Version: 2022-11-28']
+    );
+
+    if (is_array($response) && ($response['status'] === 404)) {
+        return [];
+    }
+
+    if (!is_array($response) || ($response['status'] !== 200)) {
+        return false;
+    }
+
+    $refs = json_decode($response['body'], true);
+    $tags = [];
+
+    foreach (is_array($refs) ? $refs : [] as $ref) {
+        $name = (is_array($ref) && isset($ref['ref'])) ? (string) $ref['ref'] : '';
+
+        if (preg_match('/^refs\/tags\/(' . preg_quote($prefix, '/') . '[0-9]{12})$/', $name, $match)) {
+            $tags[] = $match[1];
+        }
+    }
+
+    // The stamp is UTC year to minute, so the newest sorts last.
+    rsort($tags, SORT_STRING);
+
+    return array_slice(array_values(array_unique($tags)), 0, $limit);
+}
+
+/**
+ * A reference path that may be hashed: relative, inside the software
+ * directory, not an ignored name. The reference arrives over the network, so
+ * anything absolute, with a drive letter or with a .. segment is refused
+ * rather than resolved. '' when refused.
+ */
+function pg_integrity_safe_relative_path($relative_path, $ignored_files)
+{
+    $relative_path = str_replace('\\', '/', (string) $relative_path);
+
+    if (
+        $relative_path === '' ||
+        $relative_path[0] === '/' ||
+        strpos($relative_path, '..') !== false ||
+        preg_match('#^[a-zA-Z]:#', $relative_path) === 1 ||
+        in_array(basename($relative_path), $ignored_files)
+    ) {
+        return '';
+    }
+
+    return $relative_path;
+}
+
+/**
+ * How many files of a tree ($files: relative path => blob SHA-1) are missing
+ * or differ under $base_path, counted up to $stop.
+ */
+function pg_integrity_tree_mismatches($files, $base_path, $ignored_files, $stop = PHP_INT_MAX)
+{
+    $count = 0;
+
+    foreach ($files as $relative_path => $blob_sha) {
+        $relative_path = pg_integrity_safe_relative_path($relative_path, $ignored_files);
+
+        if ($relative_path === '') {
+            continue;
+        }
+
+        $full_path = $base_path . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative_path);
+        $intact = is_file($full_path) && pg_integrity_git_blob_matches($full_path, (string) $blob_sha);
+
+        if (!$intact && (++$count >= $stop)) {
+            return $count;
+        }
+    }
+
+    return $count;
 }
 
 /**
@@ -612,7 +789,7 @@ function check_directory_file_integrity()
             $state['github_attempt'] = $now;
             $state['github_attempt_version'] = $reference_key;
 
-            $fetched = pg_integrity_github_reference($current_version, $ignored_files, $git_ref);
+            $fetched = pg_integrity_github_reference($current_version, $ignored_files, $git_ref, $base_path);
 
             // Logged when the reference goes missing, not on every hourly retry.
             $was_unavailable = ($state['last_local_result'] === 'unable_to_fetch_reference');
@@ -689,15 +866,9 @@ function check_directory_file_integrity()
     // anything containing a .. segment is refused rather than resolved. Only
     // files inside the software directory are ever hashed.
     foreach ($expected as $relative_path => $expected_hash) {
-        $relative_path = str_replace('\\', '/', (string) $relative_path);
+        $relative_path = pg_integrity_safe_relative_path($relative_path, $ignored_files);
 
-        if (
-            $relative_path === '' ||
-            $relative_path[0] === '/' ||
-            strpos($relative_path, '..') !== false ||
-            preg_match('#^[a-zA-Z]:#', $relative_path) === 1 ||
-            in_array(basename($relative_path), $ignored_files)
-        ) {
+        if ($relative_path === '') {
             continue;
         }
 

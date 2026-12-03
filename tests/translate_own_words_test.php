@@ -153,3 +153,28 @@ function test_translate_own_words_records_scope()
 {
 	pg_assert_same(array(array('form_records', 14)), pg_tr_scope_owners('records:14'), 'the records of one form');
 }
+
+// A body drawn now counts from zero; what the request drew before it (the
+// title and the description) is added back, so the verdict of the first
+// request weighs them as a request served from the cache does.
+function test_translate_own_words_counter_adds_back_earlier_counts()
+{
+	pg_tr_render_counter('reset');
+	pg_tr_render_counter('total');
+	pg_tr_render_counter('machine');
+	$before = pg_tr_render_counter('get');
+
+	pg_tr_render_counter('reset');
+	pg_tr_render_counter('total');
+	pg_tr_render_counter('hits');
+	pg_assert_same(1, pg_tr_render_counts_reviewed(pg_tr_render_counter('get')), 'the body alone is reviewed');
+
+	$counts = pg_tr_render_counter('add', $before);
+	pg_assert_same(2, $counts['total'], 'total added');
+	pg_assert_same(1, $counts['hits'], 'hits kept');
+	pg_assert_same(1, $counts['machine'], 'machine added');
+	pg_assert_same($counts, pg_tr_render_counter('get'), 'kept for the request');
+	pg_assert_true(pg_tr_render_noindex('reviewed', 1, $counts), 'an unreviewed title keeps the page out');
+
+	pg_tr_render_counter('reset');
+}

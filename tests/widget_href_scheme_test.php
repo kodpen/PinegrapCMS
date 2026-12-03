@@ -49,3 +49,20 @@ function test_widget_href_scheme_web_address_is_linked()
 	pg_assert_same('<a href="/x/javascript:y">', _href_scheme_fill('<a href="/x/^^website^^">', 'javascript:y'), 'inside an address the page wrote');
 	pg_assert_same('<p>javascript:x</p>', _href_scheme_fill('<p>^^website^^</p>', 'javascript:x'), 'text is text');
 }
+
+function test_widget_href_scheme_inline_picture_in_img_src()
+{
+	$svg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0h1'/></svg>";
+	$out = _href_scheme_fill('<img src="^^website^^" alt="">', $svg);
+	pg_assert_contains('<img src="data:image/svg+xml;utf8,', $out, 'an inline SVG icon stays the picture');
+	pg_assert_same('<img class="ikon" loading="lazy" src="data:image/png;base64,iVBORw0KGgo=">',
+		_href_scheme_fill('<img class="ikon" loading="lazy" src="^^website^^">', 'data:image/png;base64,iVBORw0KGgo='), 'a PNG after other attributes');
+	pg_assert_same('<IMG SRC="data:image/webp;base64,UklGR">', _href_scheme_fill('<IMG SRC="^^website^^">', 'data:image/webp;base64,UklGR'), 'any case');
+	pg_assert_same('<img src="#">', _href_scheme_fill('<img src="^^website^^">', 'data:text/html,<b>x</b>'), 'not a picture');
+	pg_assert_same('<img src="#">', _href_scheme_fill('<img src="^^website^^">', 'javascript:x'), 'javascript: still not');
+	pg_assert_same('<img data-src="#">', _href_scheme_fill('<img data-src="^^website^^">', 'data:image/png;base64,x'), 'only the src attribute');
+	pg_assert_same('<a href="#">', _href_scheme_fill('<a href="^^website^^">', 'data:image/svg+xml,x'), 'a link never opens one');
+	pg_assert_same('<iframe src="#">', _href_scheme_fill('<iframe src="^^website^^">', 'data:image/svg+xml,x'), 'a frame never shows one');
+	pg_assert_same('<video poster="#"></video>', _href_scheme_fill('<video poster="^^website^^"></video>', 'data:image/png,x'), 'a player poster never');
+	pg_assert_same('<form action="#">', _href_scheme_fill('<form action="^^website^^">', 'data:image/png,x'), 'a form never');
+}
