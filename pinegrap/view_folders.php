@@ -1519,6 +1519,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
   background: var(--pg-bg-2); color: var(--pg-fg-body); opacity: .75; font-size: 1.3rem; }
 #explorer_quicklook .ql-nav:hover { opacity: 1; }
 #explorer_quicklook .ql-nav[disabled] { opacity: .25; }
+/* The Slides view's thumbnails start at the stage's left edge: from 576 px
+   the stage keeps them clear of the arrows, so a press on a thumbnail never
+   goes to another file. */
+@media (min-width: 576px) { #explorer_quicklook .ql-stage:has(.office-slides-view) { padding-inline: 4rem; } }
 #explorer_quicklook .ql-prev { left: .75rem; }
 #explorer_quicklook .ql-next { right: .75rem; }
 #explorer_quicklook .ql-hint { text-align: center; color: var(--pg-fg-2); font-size: .75rem; padding: 0 0 .6rem; }
