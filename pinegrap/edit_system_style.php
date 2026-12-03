@@ -191,7 +191,7 @@ if (!$_POST) {
         }
         // An item of the design's menu: the divider shares its <li>, so
         // whatever hides the item hides the divider with it.
-        $delete_button = '<li class="sd-design-menu-del"><hr class="menu-divider"><button type="button" id="sd-delete-style" class="menu-item sd-menu-item-danger" data-confirm-content="' . h($del_message) . '"><span class="bi bi-trash me-3" aria-hidden="true"></span>' . lang('Delete') . '</button></li>';
+        $delete_button = '<li class="sd-design-menu-del"><hr class="menu-divider"><button type="button" id="sd-delete-style" class="menu-item sd-menu-item-danger no-submit" data-confirm-content="' . h($del_message) . '"><span class="bi bi-trash me-3" aria-hidden="true"></span>' . lang('Delete') . '</button></li>';
     }
 
     $active = isset($_GET['page']) ? (int)$_GET['page'] : 0;
