@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/readme/mascot.webp" width="128" height="128" alt="Pinegrap maskotu: astronot sincap">
+</p>
+
 # Pinegrap CMS
 
 [English](README.md) | **Türkçe**
@@ -149,7 +153,7 @@ Kısa bir özet; tam liste [pinegrap.com/features](https://pinegrap.com/features
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/readme/page-design-studio.webp" alt="Görsel sayfa editörü: solda bileşenler, ortada mağaza sayfası, sağda seçili başlığın ayarları">
+      <img src=".github/readme/page-designer.webp" alt="Görsel sayfa editörü: tuvalde seçilen başlığın metni yerinde yeniden yazılıyor">
       <p align="center"><sub>Görsel sayfa editörü</sub></p>
     </td>
     <td width="50%" valign="top">

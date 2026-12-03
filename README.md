@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/readme/mascot.webp" width="128" height="128" alt="Pinegrap mascot: an astronaut squirrel">
+</p>
+
 # Pinegrap CMS
 
 **English** | [Türkçe](README.tr.md)
@@ -149,7 +153,7 @@ A short overview; the full list is on [pinegrap.com/features](https://pinegrap.c
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/readme/page-design-studio.webp" alt="The visual page editor: components on the left, a store page in the middle, the selected heading&#039;s options on the right">
+      <img src=".github/readme/page-designer.webp" alt="The visual page editor: a heading is selected on the canvas and its text is rewritten in place">
       <p align="center"><sub>Visual page editor</sub></p>
     </td>
     <td width="50%" valign="top">
