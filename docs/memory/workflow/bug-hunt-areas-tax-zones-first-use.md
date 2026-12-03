@@ -4,7 +4,8 @@ description: Bug hunt of tax zones after plan tax-zones-first-use TZ1-TZ3 (2026-
 ---
 
 ## Which area was hunted?
-- What TZ1-TZ3 built: `pg_zone_address_zones()` / `pg_zone_address_zone_ids()` / `get_tax_rate_for_address()` (`includes/fn/forms.php`), `get_valid_zones_for_destination()` and `validate_product_for_destination()` (`includes/fn/ecommerce.php`), `includes/fn/store_zones.php` (writes, the 11.0.301 notice), `includes/forms/tax_zone_form.php` (overlap warnings, No country mark), `includes/fn/tax_zone_list_edit.php`, `view_tax_zones.php`, `add_`/`edit_tax_zone.php`, the ERP readers in `includes/erp/products.php`, the Countries and States columns of `zone_form.php`.
+- What TZ1-TZ3 built: `pg_zone_address_zones()`, `pg_zone_address_zone_ids()`, `get_tax_rate_for_address()` (`includes/fn/forms.php`); `get_valid_zones_for_destination()`, `validate_product_for_destination()` (`includes/fn/ecommerce.php`).
+- `includes/fn/store_zones.php` (writes, the 11.0.301 notice), `includes/forms/tax_zone_form.php` (overlap warnings, No country mark), `includes/fn/tax_zone_list_edit.php`, `view_tax_zones.php`, `add_`/`edit_tax_zone.php`, the ERP readers in `includes/erp/products.php`, the Countries and States columns of `zone_form.php`.
 
 ## What did the hunt's PR fix?
 - Deleting a state could widen a tax or shipping zone to the whole country without a word: a zone that lists the country and names only that state names none of it afterwards. Edit State's Delete confirmation now counts and names those zones (`ui/commerce-delete-confirm.md`).
