@@ -102,6 +102,7 @@
 - bug-hunt-areas-customer-rhythm.md: Bug hunt of customer rhythm (agent channel request 3034, PR #11767): what was read, the four faults fixed, what was found clean, what was asked and left
 - bug-hunt-areas-customer-value.md: Bug hunt of the customer value summary counts (agent channel message 10367, #10667): what was read, the four faults fixed, what was found clean
 - bug-hunt-areas-daily-work.md: The code hunt of the daily-work area (DW1 to DW3, 2026-11-29, bug-hunt-areas-10): "Mark as shipped", the "Running low" view, the blog form; what was found and read clean
+- bug-hunt-areas-dashboard-card-gallery.md: Screen hunt of the dashboard card gallery (2026-12-03, #13107, DG1-DG9) at 1440 and 390 px, light and dark: no fault found; what was opened and read clean
 - bug-hunt-areas-dashboard-cards.md: Bug hunt of the new dashboard's cards (2026-12-01): opened at 1440 and 390 px, light and dark, all 30 cards with every part on; four faults fixed, one issue, what read clean
 - bug-hunt-areas-delivery-tower.md: The delivery tower bug hunt (2026-11-26, #11800): rules, passes, desk, scorecard, chooser, API; two faults fixed, the hand-closed rule built, read clean, left [decision: here]
 - bug-hunt-areas-design-variables.md: The bug hunt in a design's variables (2026-11-26, PR #11770): the Variables tab, the start questions, "Ask me again", Export and Import; what was read, fixed, seen and left
