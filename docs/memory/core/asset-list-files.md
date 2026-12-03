@@ -11,7 +11,7 @@ module: asset_lists
 ## What is in a list file?
 - One source a line, a path under the software directory, in run order. Blank lines and lines starting with `#` are left out, spaces around a path too (`pg_asset_list_parse()`).
 - The first comment line names the bundle, the next ones say why the order is what it is (what used to be the comment above its row in `output.php`).
-- A stylesheet list names its sources in cascade order; only `backend.txt` may hold several, the others one (their screens print one address; `css-bundles.md`).
+- A stylesheet list names its sources in cascade order; only `backend.txt` and `style_designer.txt` may hold several, the others one (their screens print one address; `css-bundles.md`).
 
 ## How is a script or a bundle added?
 - A new script joins its bundle with one line in that bundle's file; a new bundle is a new file. `includes/fn/output.php` is not edited for either (`workflow/large-files-proposal.md`).
