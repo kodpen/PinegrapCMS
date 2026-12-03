@@ -15,7 +15,7 @@ description: Bug hunt of the payment gateways' return and notify endpoints (area
 ## What was read clean?
 - A message sent twice: `pg_order_complete()`'s lock and status check, `pg_order_mark_paid()`'s `paid_at = 0` condition, the subscription lock.
 - Amount and currency: Stripe and PayTR compare amount and `raw.currency` with the order (`pg_payment_notify_matches_order()`); PayPal's amount is null in another currency, so a pending capture is never recorded for it. Installments only with two or more (`pg_payment_paid_totals()`).
-- Another shop's payment on the same account (transaction id differs: `unknown_order`); a payment on a cancelled order alerts; refund and dispute change nothing and alert; PayTR's failed payment is answered OK and ignored.
+- Another shop's payment on the same account (transaction id differs: `unknown_order`); a payment on a cancelled order alerts; a dispute changes nothing and alerts, a refund too unless the order already records it (`commerce/payment-callback-known-refund.md`); PayTR's failed payment is answered OK and ignored.
 - Signatures: Stripe's HMAC and tolerance, PayPal's verify call (unclear answers 500, retried), PayTR's hash with `hash_equals()`.
 
 ## What was left, unverified?
