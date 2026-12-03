@@ -4,17 +4,17 @@ description: Meta's WhatsApp webhooks and error codes on 2026-11-12: verify call
 ---
 
 ## How is the address verified?
-- Saving the Callback URL and Verify token in the app (WhatsApp › Configuration) sends `GET ?hub.mode=subscribe&hub.challenge=…&hub.verify_token=…`; answer 200 with the challenge alone when the token matches, else a 4xx, and the address is not saved. PHP reads the names as `hub_mode`, `hub_challenge`, `hub_verify_token`.
+- Saving the Callback URL and Verify token in the app (Use cases › Connect on WhatsApp › Customize › Step 2. Production setup › Configure Webhooks, 2026-12-03) sends `GET ?hub.mode=subscribe&hub.challenge=…&hub.verify_token=…`; answer 200 with the challenge alone when the token matches, else a 4xx, and the address is not saved. PHP reads the names as `hub_mode`, `hub_challenge`, `hub_verify_token`.
 - A valid TLS certificate is required (no self-signed); mTLS is optional.
 
 ## How is a POST checked and answered?
 - `X-Hub-Signature-256: sha256=<hex>`: HMAC-SHA256 of the raw body with the app secret. Answer 200; anything else is retried with decreasing frequency for up to 7 days, and retries can arrive twice: deduplicate by the message or status id. Bodies up to 3 MB, batched (`entry[].changes[]`).
-- There is no API to fetch past webhooks. Some are not sent while the app is in Dev mode.
+- There is no API to fetch past webhooks. Until the app is published (Publish in its left menu) only that page's test webhooks arrive.
 
 ## Which fields matter here?
 - `messages`: a user's message (`messages[]`: `from`, `id`, `timestamp`, `type`, `text.body`; `contacts[].profile.name`, `wa_id`) and the states of sent ones (`statuses[]`: `id` = the wamid, `status` sent, delivered, read, failed, played; `errors[]` with `code`, `title`, `error_data.details`).
 - `message_template_status_update`: `event` APPROVED, REJECTED, PENDING, PAUSED, DISABLED, FLAGGED, IN_APPEAL, PENDING_DELETION, DELETED, REINSTATED, ARCHIVED, LIMIT_EXCEEDED; `reason` for a rejection; `other_info` with `reason` and `recommendation` for INVALID_FORMAT.
-- `template_category_update` (a category Meta changed), `user_preferences` (a user stopped or resumed marketing messages), `account_alerts`, `phone_number_quality_update`.
+- `template_category_update` (a category Meta changed; off by default while the first two are subscribed by themselves), `user_preferences` (a user stopped or resumed marketing messages), `account_alerts`, `phone_number_quality_update`.
 - The subscribing app needs `whatsapp_business_messaging` for `messages`, `whatsapp_business_management` for the rest.
 
 ## Usernames and BSUIDs?

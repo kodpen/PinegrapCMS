@@ -8,8 +8,8 @@ description: Meta's WhatsApp Cloud API on 2026-11-12: Graph version, ids and per
 - Meta now calls the WABA a "Messaging account"; endpoints still say `WABA-ID`.
 
 ## What does a site need from Meta?
-- An app (App ID, App secret in App settings › Basic) with the WhatsApp product; a business phone number registered on it (its Phone number ID, not the number, is the sender); the Messaging account id.
-- A system user token (Business settings › System users › Generate token, "Never" expires) with `whatsapp_business_messaging`, `whatsapp_business_management`, `business_management`; the system user needs access to both the WhatsApp account and the Messaging account (else error 200). Tokens are opaque, of any length.
+- An app (App ID, App secret in App settings › Basic) made with the use case Connect on WhatsApp (2026-12-03), ids under its Customize › Step 1. Try it out; a business phone number registered on it (its Phone number ID, not the number, is the sender); the Messaging account id.
+- A system user token (Business settings › System users › Generate token, "Never" expires) with `whatsapp_business_messaging`, `whatsapp_business_management`; the system user needs full control of the app (Manage app) and WhatsApp account (Everything), else error 200. Tokens are opaque, of any length.
 - `GET /debug_token?input_token=<token>` with the app token `<app id>|<app secret>` gives `app_id`, `is_valid`, `expires_at`, `scopes`, `granular_scopes` (`target_ids`): checks the pair and the token in one call. A wrong app answers HTTP 400 code 190.
 - `appsecret_proof` = HMAC-SHA256 of the token with the app secret, sent beside the token on each call.
 - `GET /<phone number id>` gives `display_phone_number`, `verified_name`, `quality_rating` (GREEN, YELLOW, RED, NA); `GET /<waba id>/phone_numbers` lists the account's numbers.

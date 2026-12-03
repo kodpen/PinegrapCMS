@@ -1184,6 +1184,7 @@
     "Meta took the template but returned no id for it. Refresh the templates to see it.": "Meta hat die Vorlage angenommen, aber keine ID dafür zurückgegeben. Aktualisieren Sie die Vorlagen, um sie zu sehen.",
     "Meta's list of templates could not be read.": "Die Vorlagenliste von Meta konnte nicht gelesen werden.",
     "Meta's sending rate for this number was reached. Try again shortly.": "Die Senderate von Meta für diese Nummer ist erreicht. Versuchen Sie es in Kürze erneut.",
+    "Meta's test number sends only to numbers on its recipient list. Add this number in the app under Use cases › Connect on WhatsApp › Customize › Step 1. Try it out › Recipient › Manage phone number list (five at most), or send from your own business number.": "Metas Testnummer sendet nur an Nummern auf ihrer Empfängerliste. Fügen Sie diese Nummer in der App unter Use cases › Connect on WhatsApp › Customize › Step 1. Try it out › Recipient › Manage phone number list hinzu (höchstens fünf), oder senden Sie von Ihrer eigenen Geschäftsnummer.",
     "Metadata": "Metadaten",
     "Metadata only": "Nur Metadaten",
     "Meter Number": "Zählernummer",

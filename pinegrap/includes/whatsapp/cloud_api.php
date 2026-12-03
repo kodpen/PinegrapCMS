@@ -229,6 +229,7 @@ function pg_whatsapp_cloud_error_text($code, $message = '')
         '10'     => lang('The access token lacks a permission this needs.'),
         '200'    => lang('The access token\'s system user has no access to this WhatsApp Business account or number.'),
         '131026' => lang('The number has no WhatsApp account, or cannot receive this message.'),
+        '131030' => lang('Meta\'s test number sends only to numbers on its recipient list. Add this number in the app under Use cases › Connect on WhatsApp › Customize › Step 1. Try it out › Recipient › Manage phone number list (five at most), or send from your own business number.'),
         '131047' => lang('Outside the 24 hours after the person\'s last message, only an approved template can be sent.'),
         '131050' => lang('The person stopped marketing messages from this business on WhatsApp.'),
         '131042' => lang('The WhatsApp Business account has a payment problem. Check its payment method in Meta Business Suite.'),

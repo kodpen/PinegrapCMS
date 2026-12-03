@@ -1191,6 +1191,7 @@
     "Meta took the template but returned no id for it. Refresh the templates to see it.": "Meta şablonu aldı ama kimliğini döndürmedi. Görmek için şablonları yenileyin.",
     "Meta's list of templates could not be read.": "Meta'nın şablon listesi okunamadı.",
     "Meta's sending rate for this number was reached. Try again shortly.": "Bu numara için Meta'nın gönderim hızı sınırına ulaşıldı. Biraz sonra yeniden deneyin.",
+    "Meta's test number sends only to numbers on its recipient list. Add this number in the app under Use cases › Connect on WhatsApp › Customize › Step 1. Try it out › Recipient › Manage phone number list (five at most), or send from your own business number.": "Meta'nın test numarası yalnızca alıcı listesindeki numaralara gönderir. Bu numarayı uygulamada Use cases › Connect on WhatsApp › Customize › Step 1. Try it out › Recipient › Manage phone number list bölümüne ekleyin (en çok beş) ya da kendi işletme numaranızdan gönderin.",
     "Metadata": "Meta veriler",
     "Metadata only": "Yalnızca üst veri",
     "Meter Number": "Sayaç Numarası",

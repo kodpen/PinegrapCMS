@@ -1,6 +1,6 @@
 ---
 name: whatsapp-connection
-description: WhatsApp account (WA1, #9067): its five steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature
+description: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature
 module: whatsapp
 ---
 
@@ -9,7 +9,7 @@ module: whatsapp
 - `pg_whatsapp_app()` reads it; `pg_whatsapp_ready()` is enabled, complete and not a demo site. The secrets are never put back in a field, logged or exported: an empty field keeps the stored value.
 
 ## Where is the account typed?
-- On `connections.php?service=whatsapp`, "Connection details" (`pg_whatsapp_settings_html()`, since CX11d, `ui/connections-communication-page.md`): a switch, then five numbered steps with help (App ID and App Secret, Access Token, Phone Number ID, WhatsApp Business Account ID, Webhook), a Test Number filled from the signed-in person's mobile, "Save" and "Save and send a test message".
+- On `connections.php?service=whatsapp`, "Connection details" (`pg_whatsapp_settings_html()`, since CX11d, `ui/connections-communication-page.md`): a switch, then six numbered steps with help (App ID and App Secret, Access Token, Phone Number ID, WhatsApp Business Account ID, Webhook, Publish the app), a Test Number filled from the signed-in person's mobile, "Save" and "Save and send a test message".
 - The Communication › WhatsApp card (`pgset-whatsapp`) shows the connection and keeps the Workspace's Conversations field (`pg_whatsapp_settings_card_html()`).
 - After a check: "Connected: name, number, quality … Checked with Meta on …". Step 5 shows the read-only Callback URL and Verify Token once an account is stored, with a warning when the site is not on https (Meta calls only https).
 
@@ -19,6 +19,8 @@ module: whatsapp
 - A refusal is marked on its field and nothing of the pane is written. Meta not reachable: saved unchecked, a notice says so and the test message shows whether it works.
 
 ## What is the test message?
+- The help names Meta's screens as Meta showed them on 2026-12-03 (`whatsapp-cloud-api-facts.md`); a provider's changed screen is fixed in the help text, not worked around.
+- Meta's test number sends only to numbers on Step 1. Try it out › Recipient › Manage phone number list (five at most); others fail with 131030, whose text says so (`pg_whatsapp_cloud_error_text()`).
 - Meta's sample template `hello_world` (`en_US`) to the Test Number, sent at once and charged by Meta; at most ten an hour per site (`waf_rate_exceeded('site', 'whatsapp-test', 10, 3600)`). Refused on a demo site. A send with an unknown outcome is reported as such, never repeated.
 
 ## What does whatsapp_webhook.php answer?
