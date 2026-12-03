@@ -6578,10 +6578,14 @@ function pg_feed_conditional_answer($content, $newest)
     return $content;
 }
 
-// Whether a reader that sent back the feed's validators gets 304: an
-// If-None-Match header decides alone when sent (a listed tag, weak or not,
-// or *); otherwise If-Modified-Since at or after $last_modified (a
-// timestamp, 0 when the feed has no date). Pure.
+// Whether a reader that sent back the feed's validators gets 304: only by
+// If-None-Match (a listed tag, weak or not, or *). If-Modified-Since
+// ($if_modified_since, against $last_modified) never does: the newest
+// item's date stays where it was when an item is edited or removed, or a
+// record is published under an older date, so a reader that sends only the
+// date would keep the old feed. A server that compresses the
+// answer adds its coding to the tag it sends (Apache: "-gzip", "-br"), and
+// the reader sends that tag back: it matches as the bare tag. Pure.
 function pg_feed_not_modified($if_none_match, $if_modified_since, $etag, $last_modified)
 {
     $if_none_match = trim((string)$if_none_match);
@@ -6590,14 +6594,10 @@ function pg_feed_not_modified($if_none_match, $if_modified_since, $etag, $last_m
         foreach (explode(',', $if_none_match) as $tag) {
             $tag = trim($tag);
             if (strncmp($tag, 'W/', 2) === 0) $tag = substr($tag, 2);
-            if ($tag !== '' && $tag === (string)$etag) return true;
+            if ($tag !== '' && ($tag === (string)$etag || preg_replace('/-(?:gzip|br|deflate)"$/', '"', $tag) === (string)$etag)) return true;
         }
-        return false;
     }
-    $if_modified_since = trim((string)$if_modified_since);
-    if ($if_modified_since === '' || (int)$last_modified <= 0) return false;
-    $since = strtotime($if_modified_since);
-    return $since !== false && $since >= (int)$last_modified;
+    return false;
 }
 
 // The channel and the items of a form widget page's feed: the newest fifty
@@ -6717,20 +6717,60 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
 }
 
 // The list page a record page's feed is named after, under the Structured
-// data switch: pg_record_list_page() picks it; its page_name, page_title
-// and page_meta_description. null without one: the record page names its
-// feed itself.
+// data switch: pg_record_list_page() picks it; its page_name, page_title,
+// page_meta_description and query: what the address of the list page's
+// feed of these records adds before rss=true ('' or list=<widget id>,
+// pg_sw_record_list_feed_query()). null without one, or when that page
+// feeds no list of these records: the record page names its feed itself.
 function pg_sw_form_feed_list_channel($record_page_id)
 {
     if (!pg_feed_structured_data_on() || !function_exists('pg_record_list_page')) return null;
     $list = pg_record_list_page((int)$record_page_id);
     if (!is_array($list) || (string)$list['page_name'] === '') return null;
-    $page = db_item("SELECT page_title, page_meta_description FROM page WHERE page_name = '" . escape($list['page_name']) . "' LIMIT 1");
+    $page = db_item("SELECT page_id, page_title, page_meta_description FROM page WHERE page_name = '" . escape($list['page_name']) . "' LIMIT 1");
+    $list_page_id = is_array($page) ? (int)$page['page_id'] : 0;
+    $first = ($list_page_id > 0) ? pg_sw_page_form_feed_widget($list_page_id) : null;
+    $query = pg_sw_record_list_feed_query(
+        pg_sw_page_widgets($list_page_id),
+        pg_sw_page_list_feeds($list_page_id),
+        ($first && $first['type'] === 'form_list_view') ? (int)$first['widget']['id'] : 0,
+        (int)$record_page_id
+    );
+    if ($query === null) return null;
     return array(
         'page_name'             => (string)$list['page_name'],
         'page_title'            => is_array($page) ? (string)$page['page_title'] : '',
         'page_meta_description' => is_array($page) ? (string)$page['page_meta_description'] : '',
+        'query'                 => $query,
     );
+}
+
+// Which feed of a list page carries the records of record page
+// $record_page_id: $widgets are the list page's widgets
+// (pg_sw_page_widgets()), $feeds its list feeds (pg_sw_page_list_feeds()),
+// $first the widget id its ?rss=true answers from (0 when that is no form
+// list). '' when ?rss=true answers it (a classic list page, which carries
+// no list widget linking here, too); 'list=<widget id>' for the first fed
+// list linking here that is not the page's first; null when list widgets
+// link here but none is fed (not public, no RSS field). Pure.
+function pg_sw_record_list_feed_query($widgets, $feeds, $first, $record_page_id)
+{
+    $form_types = array('form_list_view', 'submitted_forms_list', 'form_list', 'blog_list');
+    $links_here = function ($cfg) use ($form_types, $record_page_id) {
+        return is_array($cfg) && isset($cfg['regionType']) && in_array($cfg['regionType'], $form_types, true)
+            && (int)(isset($cfg['detail_page_id']) ? $cfg['detail_page_id'] : 0) === (int)$record_page_id;
+    };
+    $linked = false;
+    foreach ((array)$widgets as $w) {
+        if (isset($w['cfg']) && $links_here($w['cfg'])) { $linked = true; break; }
+    }
+    if (!$linked) return '';
+    foreach ((array)$feeds as $feed) {
+        if (!isset($feed['kind']) || $feed['kind'] !== 'form' || !isset($feed['feed']['widget']['cfg'])) continue;
+        if (!$links_here($feed['feed']['widget']['cfg'])) continue;
+        return ((int)$feed['id'] === (int)$first) ? '' : 'list=' . (int)$feed['id'];
+    }
+    return null;
 }
 
 // The query parameter a list pages under: its own `page_param` setting, a
