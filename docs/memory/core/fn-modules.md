@@ -55,7 +55,7 @@ description: Generated from the module field of the memory files: each includes/
 - `application_review`: [[application-review-rules]]
 - `application_reviewers`: [[application-review-reviewers]]
 - `arrival_date_list_edit`: [[list-table-quick-edit-arrival-dates]]
-- `asset_lists`: [[asset-list-files]], [[designer-stylesheet-sources]], [[panel-stylesheet-sources]]
+- `asset_lists`: [[asset-list-files]], [[bug-hunt-areas-large-files-split]], [[designer-stylesheet-sources]], [[panel-stylesheet-sources]]
 - `audience_doors`: [[audiences-door-join]], [[audiences-doors]]
 - `audiences`: [[audiences-group-loop]], [[audiences-interest]], [[audiences-overview]], [[audiences-recompute]], [[audiences-rules]], [[bug-hunt-areas-audiences]], [[contact-group-rules]], [[customer-rhythm-group-rule]]
 - `audit`: [[audit-trail-diff]], [[audit-trail-file-content]], [[consent-log-and-audit-trail]]
