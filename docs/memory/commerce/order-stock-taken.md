@@ -27,4 +27,7 @@ module: stock_sales
 - Who calls them, the default and the screens (the cancel box's switch counts with `pg_order_stock_put_back_units()`, the cancelled order's row sums `stock_returned`): `order-cancel-stock.md`.
 - Not changed: a customer return's restock (it counts goods in hand). The oversold warning reads these columns (`order-oversold-warning.md`, #10682).
 
+## Is an untracked sale's NULL told apart from an old line's? (#13097)
+- Not yet. A line sold while its product tracked no stock keeps NULL, read as "give all asked"; once tracking is switched on, a cancel puts back units that never left. Recording 0 instead changes the meaning set in `workflow/decisions-made-schema-33.md` and its readers (oversold, "Taken from stock", picking), so the architect is asked first.
+
 Tests: `tests/stock_taken_test.php`.
