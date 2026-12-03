@@ -20,6 +20,6 @@ description: Plan flows-assist-box: what the steps AB1-AB3 of the "Complete with
 - Tests with a stand-in assistant: nothing proposed, a proposal applied, all dismissed, closed unanswered, a question, a gate refusal, a stale request, memory cut at its limit, an actor without the record's right.
 
 ## What does every step's PR say?
-- The step in its title (`[plan:flows-assist-box.md] AB3 — …`), what it left to the next step, and for AB2, AB5, AB6 the "Screen check" at 1440 and 390 px, dark and light, in each state of `flows-assist-box-screens.md` and `flows-assist-box-card.md`.
+- The step in its title (`[plan:flows-assist-box] AB3 — …`), what it left to the next step, and for AB2, AB5, AB6 the "Screen check" at 1440 and 390 px, dark and light, in each state of `flows-assist-box-screens.md` and `flows-assist-box-card.md`.
 - Tests live in `tests/workspace_flow_assist_*_test.php`; `php tools/test.php workspace_flow`, `check_lang.php`, `node --check` on the scripts touched.
 - A question the plan does not answer goes to the architect, never decided in the step.
