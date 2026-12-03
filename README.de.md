@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/readme/mascot.webp" width="128" height="128" alt="Pinegrap-Maskottchen: ein Astronauten-Eichhörnchen">
+</p>
+
 # Pinegrap CMS
 
 [English](README.md) | [Türkçe](README.tr.md) | **Deutsch**
@@ -37,43 +41,57 @@ Pinegrap ist aus LiveSite hervorgegangen und wird seit 2017 von Kodpen entwickel
 
 ## Was steckt drin?
 
-Ein kurzer Überblick; die vollständige Liste steht auf [pinegrap.com/features](https://pinegrap.com/features).
+Ein kurzer Überblick über die wichtigsten Teile; die vollständige Liste steht auf [pinegrap.com/features](https://pinegrap.com/features).
 
-### Visueller Seiteneditor und Design Canvas
+### Page Design Studio und Artifact Canvas
 
-* **Visueller Seiteneditor:** Seiten per Drag-and-drop mit Bootstrap 5 oder eigenem CSS, Looks und Farbpaletten, gemeinsame Komponenten, Entwürfe und Versionsverlauf, ein Code-Editor neben der Arbeitsfläche, responsive Bilder als AVIF oder WebP, Interaktionen und klickbare Prototypen, die per Link geteilt werden.
-* **Designvorlagen:** mehr als 50 fertige Designs (Online Store, Restaurant, Hotel, Klinik, Kanzlei, Nachrichtenportal, Online-Kurse und viele mehr) zur Auswahl bei der Einrichtung, jedes mit Live-Vorschau, dazu HTML-/ZIP-Import und Importer für Exporte aus WordPress, WooCommerce und Shopify.
-* **Design Canvas:** der eigene Bildeditor von Pinegrap, überall dort, wo ein Bild bearbeitet wird: Ebenen und Gruppen, fertige Designs, Textstile und Fotorahmen, Animation als GIF und Bilder, die zusammen mit der Website übersetzt werden.
-* **Dateien:** ein Dateimanager mit Word- und Excel-Vorschau, eine Auswahl für Dateien, Bilder und Seiten auf jeder Ansicht und Dateien direkt aus Google Drive, OneDrive und Dropbox.
+Die Website visuell bauen und ihre Bilder, Animationen, Videos und Präsentationen im selben Panel erstellen.
+
+* **Page Design Studio:** Seiten per Drag-and-drop auf Bootstrap 5 oder eigenem CSS, mit Looks und Farbpaletten, Hintergrundebenen (Farbe, Verläufe und Bilder), gemeinsamen Komponenten, Interaktionen (Einblendeffekte, Hover und Klick, Sticky, Parallax), Video-Heros und responsiven Bildern, die als AVIF oder WebP in der Breite gesendet werden, die jeder Bildschirm braucht. Ein Code-Editor neben der Arbeitsfläche öffnet das HTML der Seite und die CSS- und JS-Dateien des Designs, mit Emmet sowie Suchen und Ersetzen.
+* **Sorgfältig veröffentlichen:** Entwürfe, ein Versionsverlauf, der jede frühere Veröffentlichung mit der Seite vergleicht und wiederherstellt, ein Zeitpunkt für Online- und Offline-Gang, A/B-Tests, Inhalte für ausgewählte Zielgruppen und klickbare Prototypen, die per Link geteilt werden und auf denen Prüfer Kommentare an die Seiten heften.
+* **Schnell starten:** die Website in wenigen Worten beschreiben, und Pinegrap plant die Seiten und erstellt sie mit Menü, Kopf- und Fußbereich und Theme als Entwurf eines Designs. Oder eine von mehr als 50 Designvorlagen wählen (Online Store, Restaurant, Hotel, Klinik, Kanzlei, Nachrichtenportal, Online-Kurse und viele mehr), jede mit Live-Vorschau, oder ein HTML-/ZIP-Design oder einen Export aus WordPress, WooCommerce oder Shopify importieren.
+* **Artifact Canvas:** der eigene, von Grund auf geschriebene Bildeditor von Pinegrap, überall dort, wo ein Bild bearbeitet wird. Foto- und Vektorwerkzeuge, Ebenen und Gruppen, Hintergrund entfernen, Schwärzen, das einen Bereich verpixelt, verwischt oder abdeckt, SVG öffnen und speichern, dreißig fertige Designs, Textstile und Schriftpaare, Icons und Fotos von Unsplash und Openverse; ein Design wird mit einem Klick auf andere Größen gebracht.
+* **Animation, Video und Folien:** Ebenen, die auf einer Zeitleiste animiert werden, Bewegungen, die durch Ziehen einer Ebene bei laufender Zeit aufgenommen werden, eine Ebene, die einem Bereich eines Videos folgt, sowie Musik und Töne. Das Ergebnis wird als GIF, animiertes WebP, APNG, MP4 oder WebM gespeichert; Szenen werden als PowerPoint-Präsentation (.pptx) gespeichert.
+* **Bilder in jeder Sprache:** die Texte in einem Artifact-Canvas-Bild werden mit der Website übersetzt, und die Seite jeder Sprache zeigt ihr eigenes Bild, neu gezeichnet mit den übersetzten Texten.
+* **Dateien:** ein Dateimanager mit Vorschau für Word-, Excel- und PowerPoint-Dateien (Word- und Excel-Dateien lassen sich auch bearbeiten), eine Auswahl für Dateien, Bilder und Seiten auf jeder Ansicht, Dateien direkt aus Google Drive, OneDrive und Dropbox und S3-kompatibler Speicher.
 
 ### E-Commerce und ERP
 
-* **Shop:** ein Katalog mit Varianten und Bundles, Kampagnen, Gutscheine, Geschenkkarten und Guthaben, Abonnements, Wunschlisten, Bewertungen verifizierter Käufer und Retouren; Märkte in der Währung des Käufers und EU-Mehrwertsteuer mit One-Stop-Shop-Bericht (OSS).
-* **Zahlung und Versand:** Stripe (Karte, Apple Pay, Google Pay, iDEAL, Klarna und weitere), PayPal, iyzico und PayTR; Versandetiketten und Live-Versandkosten, Lagerbestand pro Standort und eine Kassenansicht.
-* **Vertriebskanäle:** Produkt-Feeds für Google Merchant Center und KI-Einkaufsassistenten sowie Verkauf auf eBay, Etsy, Trendyol und n11.
-* **ERP:** Kunden- und Lieferantenkonten, Rechnungen, Angebote, Lieferscheine, Bestellungen beim Lieferanten, Lager, Kasse und Bank, Berichte, automatische Rechnungen für Webbestellungen, Xero-Synchronisierung sowie E-Rechnung / E-Archiv über Logo İşbaşı oder Paraşüt.
+Im eigenen Shop und auf Marktplätzen verkaufen und die Buchhaltung in derselben Datenbank führen.
+
+* **Katalog:** Varianten, Bundles aus anderen Produkten, Bestand pro Lager und Filiale, der niedrigste frühere Preis neben einem Rabatt, Produktfragen, Bewertungen verifizierter Käufer, Wunschlisten und E-Mails, wenn ein Artikel wieder vorrätig ist.
+* **Verkauf:** Kampagnen, Gutscheine, Geschenkkarten und Guthaben, Abonnements über gespeicherte Karten, Warenkorb-Angebote per Link, Märkte mit Währung, Rundung und festen Preisen des Käufers sowie der EU-Mehrwertsteuersatz nach Land des Käufers mit One-Stop-Shop-Bericht (OSS).
+* **Zahlungen:** Stripe (Karten mit 3-D Secure, Apple Pay, Google Pay, iDEAL, Bancontact, EPS, Przelewy24, Klarna, Afterpay / Clearpay), PayPal, iyzico und PayTR sowie eine Kassenansicht für den Laden.
+* **Versand und Retouren:** Versandetiketten über Shippo, Sendcloud und weitere Dienste, Abholungen und Zolldaten, Live-Versandkosten an der Kasse, Sendungsverfolgung für Gäste und Kundenretouren mit Erstattung über den Zahlungsanbieter.
+* **Marktplätze und Feeds:** Verkauf auf eBay, Etsy, Trendyol und n11 mit abgeglichenem Bestand, Preisen und Bestellungen sowie tägliche Produkt-Feeds für Google Merchant Center und KI-Einkaufsassistenten.
+* **ERP:** Kunden- und Lieferantenkonten, Rechnungen, Angebote, Lieferscheine, Bestellungen beim Lieferanten, Lager, Kasse und Bank sowie Berichte. Webbestellungen werden von selbst in Rechnung gestellt, sobald sie bezahlt oder versandt sind; Xero-Synchronisierung; E-Rechnung / E-Archiv über Logo İşbaşı oder Paraşüt.
 
 ### Arbeitsbereich
 
-* **Teamarbeit:** Kanäle, Aufgaben, ein Planungsboard, ein Kalender, Notizen, Gasträume, Freigaben, Zeiterfassung und geplante Aktionen.
-* **Gespräche und E-Mail:** Sprach- und Videoanrufe mit Bildschirmfreigabe und eingehende E-Mails, die in einem Kanal ankommen.
-* **Automatisierung:** Workflow-Tabellen, Abläufe, die als Kästen und Pfeile auf einer Fläche gezeichnet werden, und Live-Seiten und Canvases in Kanälen.
-* **Agenten:** Pinegrap AI, Claude oder eigene Agenten helfen in Kanälen und Aufgaben, jeder innerhalb der Änderungen, die er machen darf.
+Hier arbeiten das Team und seine KI-Agenten gemeinsam an der Website.
+
+* **Kanäle und Aufgaben:** Teamkanäle mit Aufgaben, Entscheidungen und Dateien, ein Planungsboard, ein Kalender, Freigaben, Zeiterfassung, Gasträume für Kunden und Befehle wie `/price` und `/stock`, die einen Datensatz aus dem Kanal heraus ändern.
+* **Anrufe und E-Mail:** Sprach- und Videoanrufe für bis zu vier Personen mit Bildschirmfreigabe, Gäste treten über einen Link bei; Postfächer, die eingehende E-Mails in einen Kanal bringen, und eine E-Mail-Ansicht zum Antworten und Weiterleiten.
+* **Notizen:** persönliche und geteilte Notizgruppen mit PIN-Sperre, Seiten aus Notion und OneNote sowie Notizen, die aus Obsidian, Notion, Joplin oder Bear übernommen und als Markdown exportiert werden.
+* **Tabellen und Abläufe:** Workflow-Tabellen mit typisierten Spalten, Verweisen, Summen und Board-Ansicht; Abläufe, die als Kästen und Pfeile auf einer Fläche gezeichnet werden, mit Schleifen, Pinegrap-AI-Schritten und MCP-Werkzeugschritten, Kasten für Kasten verfolgt, während sie laufen.
+* **Agenten:** Pinegrap AI, Claude oder eigene Agenten antworten in Kanälen, übernehmen Aufgaben und bauen Live-Seiten und Canvases, die an die Tabellen gebunden sind. Jeder Agent arbeitet in seiner erlaubten Risikostufe, und seine Änderungen lassen sich 7 Tage lang rückgängig machen.
 
 ### Verbindungen und KI-Integrationen
 
-* **MCP-Server und OAuth 2.1:** KI-Apps wie Claude und ChatGPT verbinden sich mit den eigenen Rechten einer Person mit der Website und arbeiten mit Hunderten von Werkzeugen.
-* **Externe API:** Schlüssel mit Berechtigungen, eine OpenAPI-Beschreibung, Webhooks und Verbindungen für Automatisierungsplattformen.
-* **Verbundene Dienste:** Google- und Microsoft-Konten für E-Mail und Backups, Google Analytics und Search Console, Slack, Microsoft Teams und Telegram für Warnungen, S3-kompatibler Speicher, MailChimp und Cloudflare; entfernte MCP-Server wie Notion, Linear und GitHub werden mit einem Klick zum Arbeitsbereich hinzugefügt.
-* **KI im Produkt:** Mit KI schreiben für Produkt- und Seitentexte, eine ganze Website als Entwurf aus einer Beschreibung, llms.txt und Regeln für KI-Crawler sowie eine KI-Sichtbarkeitsansicht unter Besucher.
+Offen für die KI-Apps und Dienste, die Sie schon nutzen.
+
+* **MCP-Server und OAuth 2.1:** Claude, ChatGPT und andere KI-Apps verbinden sich mit den eigenen Rechten einer Person mit der Website und arbeiten mit Hunderten von Werkzeugen für Seiten, Shop, ERP und Arbeitsbereich.
+* **Externe API:** Schlüssel mit Berechtigungen, eine OpenAPI-Beschreibung, Webhooks und fertige Verbindungen für Automatisierungsplattformen, mit Ereignis-Abonnements, die im Panel angelegt werden.
+* **Verbundene Dienste:** Google- und Microsoft-Konten für E-Mail und für Backups in Google Drive, OneDrive oder Dropbox; Google Analytics, Search Console und Merchant Center; Slack, Microsoft Teams und Telegram für Warnungen; GitHub, Notion, Linear und weitere MCP-Server, die mit einem Klick zum Arbeitsbereich hinzugefügt werden; Adress-Autovervollständigung, Cloudflare Turnstile und hCaptcha, SMS-Anbieter, MailChimp und Cloudflare.
+* **KI im Produkt:** Mit KI schreiben entwirft Produktbeschreibungen sowie Seitentitel und -beschreibungen mit Pinegrap AI oder der eigenen KI des Browsers; Assistenten beantworten Sprachnachrichten mit Sprache; die Website veröffentlicht llms.txt und legt Regeln für KI-Crawler fest; die Besucheransicht zeigt, welche KI-Crawler die Website lesen und welche Besuche KI-Assistenten schicken.
 
 ### Außerdem
 
-* **Inhalte:** Seiten, Blog, Fotogalerien, Menüs, Kommentare, Formulare mit bedingten Feldern, Schritten und einem Zahlungsschritt, Kalender mit Reservierungen, Terminbuchung, Websitesuche und ein Papierkorb.
-* **Mehrsprachige Websites:** Seiten, Shop, Formulare und E-Mails in weiteren Sprachen unter einem Präfix wie `/en/`, eine Übersetzungsansicht mit mehreren Übersetzungsdiensten und automatische Sprachweiterleitung.
-* **Anmeldung und Sicherheit:** Anmeldung mit Google, Microsoft oder Apple, Zwei-Schritt-Anmeldung und Passkeys, Rollen, signierte Software-Updates, Export und Löschung personenbezogener Daten für DSGVO-Anfragen und eine eingebaute Web Application Firewall mit Bot-Kontrolle, Ratenbegrenzung, Länderbeschränkung und Sicherheits-Headern.
-* **Betrieb:** eine Besucherübersicht mit Seitengeschwindigkeit echter Nutzer, ein SEO-Score und ein nächtlicher Barrierefreiheitsbericht (WCAG 2.2); ein eingebauter Seiten-Cache; Systemstatus mit Reparaturen per Klick; geplante Backups mit entfernten Kopien und ein Backup vor jedem Update; ein Wartungsmodus; Updates aus dem Control Panel.
-* **Control Panel:** Englisch, Türkisch und Deutsch, als App installierbar, mit einem Dashboard, das jede Person selbst anordnet, und einer „?“-Schaltfläche auf jeder Ansicht, die deren Dokumentation auf pinegrap.com öffnet.
+* **Inhalte:** Seiten, Blog, Fotogalerien, Menüs, Kommentare, Formulare mit bedingten Feldern, Schritten und einem Zahlungsschritt, Double-Opt-in, Kalender mit Reservierungen, Terminbuchung, Online-Kurse mit Fortschritt und Zertifikaten, Websitesuche, Prüftermine für Seiten, ein Papierkorb und Beiträge, denen man aus Mastodon und dem Fediverse folgen kann.
+* **Mehrsprachige Websites:** Seiten, Shop, Formulare, E-Mails und die Texte in Bildern in weiteren Sprachen unter einem Präfix wie `/en/`, eine Übersetzungsansicht mit mehreren Übersetzungsdiensten und automatische Sprachweiterleitung.
+* **Anmeldung, Sicherheit und Datenschutz:** Anmeldung mit Google, Microsoft oder Apple, Zwei-Schritt-Anmeldung und Passkeys, Rollen, eine eingebaute Web Application Firewall mit Bot-Kontrolle, Ratenbegrenzung, Länderbeschränkung und Sicherheits-Headern, signierte Software-Updates sowie Export und Löschung personenbezogener Daten für DSGVO-Anfragen.
+* **Betrieb:** eine Besucherübersicht mit Seitengeschwindigkeit echter Nutzer, ein SEO-Score, ein nächtlicher Barrierefreiheitsbericht (WCAG 2.2), ein eingebauter Seiten-Cache, Weiterleitungen mit 404-Protokoll, Betriebswarnungen, Systemstatus mit Reparaturen per Klick, geplante Backups mit entfernten Kopien und ein Backup vor jedem Update sowie ein Wartungsmodus.
+* **Control Panel:** Englisch, Türkisch und Deutsch, als App installierbar, ein Dashboard, das jede Person selbst anordnet, und eine „?“-Schaltfläche auf jeder Ansicht, die deren Dokumentation auf pinegrap.com öffnet.
 
 ### Stolz monolithisch
 
@@ -130,6 +148,61 @@ Ein kurzer Überblick; die vollständige Liste steht auf [pinegrap.com/features]
   </picture>
 </p>
 <p align="center"><sub>Auf dem Smartphone: der Shop, seine Produkte, das Dashboard und der Arbeitsbereich</sub></p>
+
+---
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/dashboard-visitor-map.webp" alt="The dashboard: the day&#039;s figures, a visitor map, goals and the latest orders">
+      <p align="center"><sub>Dashboard mit Besucherkarte</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/agent-chat.webp" alt="Claude answering a question from the team in a Workspace channel">
+      <p align="center"><sub>Claude in einem Kanal</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/erp-dashboard.webp" alt="The ERP overview: receivables, payables, the month&#039;s sales and profit, cash and bank, aging">
+      <p align="center"><sub>ERP: Kasse, Bank und Forderungen</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/erp-invoices.webp" alt="The invoice list: number, dates, account, status and the amount still due">
+      <p align="center"><sub>ERP-Rechnungen</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/workspace-calendar.webp" alt="The Workspace calendar: the month&#039;s tasks, plan items and each person&#039;s load">
+      <p align="center"><sub>Kalender im Arbeitsbereich</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/workspace-board.webp" alt="The planning board: each team member&#039;s week and how full it is">
+      <p align="center"><sub>Planungsboard</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/automation-flow.webp" alt="An automation flow: a time trigger, a low-stock condition and a notification">
+      <p align="center"><sub>Automatisierungsabläufe</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/connections.webp" alt="The Connections screen: outside services the site works with and their state">
+      <p align="center"><sub>Verbindungen</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/page-designer.webp" alt="The Page Design Studio: a heading is selected on the canvas and its text is rewritten in place">
+      <p align="center"><sub>Page Design Studio</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/artifact-canvas.webp" alt="Artifact Canvas: text layers over a photo, with font pairs to choose from">
+      <p align="center"><sub>Artifact Canvas</sub></p>
+    </td>
+  </tr>
+</table>
 
 ---
 

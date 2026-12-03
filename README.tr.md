@@ -41,43 +41,57 @@ Pinegrap, LiveSite'tan doğdu ve 2017'den beri Kodpen tarafından geliştirilmek
 
 ## Neler var?
 
-Kısa bir özet; tam liste [pinegrap.com/features](https://pinegrap.com/features) sayfasında.
+Ana parçaların kısa bir özeti; tam liste [pinegrap.com/features](https://pinegrap.com/features) sayfasında.
 
-### Görsel sayfa editörü ve Tasarım tuvali
+### Sayfa Tasarım Stüdyosu ve Yapıt Tuvali
 
-* **Görsel sayfa editörü:** Bootstrap 5 ya da özel CSS ile sürükle-bırak sayfalar, görünümler ve renk paletleri, ortak bileşenler, taslaklar ve sürüm geçmişi, tuvalin yanında kod editörü, ekranın ihtiyacı kadar AVIF ya da WebP olarak sunulan duyarlı görseller, etkileşimler ve bağlantıyla paylaşılan tıklanabilir prototipler.
-* **Tasarım şablonları:** kurulum sırasında seçilebilen, her biri canlı önizlemeli 50'den fazla hazır tasarım (Online Mağaza, Restoran, Otel, Klinik, Hukuk Bürosu, Haber Portalı, Online Kurslar ve daha fazlası); HTML / ZIP içe aktarma ve WordPress, WooCommerce ve Shopify dışa aktarımları için içe aktarıcılar.
-* **Tasarım tuvali:** Pinegrap'in kendi görsel editörü, bir görselin düzenlendiği her yerde: katmanlar ve gruplar, hazır tasarımlar, metin stilleri ve fotoğraf çerçeveleri, GIF olarak kaydedilen animasyon ve siteyle birlikte çevrilen görseller.
-* **Dosyalar:** Word ve Excel önizlemeli dosya yöneticisi, her ekranda dosya, görsel ve sayfa için tek seçici, Google Drive, OneDrive ve Dropbox'tan dosya seçme.
+Siteyi görsel olarak kurun; görsellerini, animasyonlarını, videolarını ve sunumlarını aynı panelde hazırlayın.
+
+* **Sayfa Tasarım Stüdyosu:** Bootstrap 5 ya da kendi CSS'inizle sürükle-bırak sayfalar; görünümler ve renk paletleri, arka plan katmanları (renk, gradyan ve görsel), ortak bileşenler, etkileşimler (giriş efektleri, üzerine gelme ve tıklama, sabitleme, paralaks), videolu giriş alanları ve her ekranın ihtiyacı olan genişlikte AVIF ya da WebP olarak gönderilen duyarlı görseller. Tuvalin yanındaki kod editörü sayfanın HTML'ini ve tasarımın CSS ve JS dosyalarını açar; Emmet ile bul ve değiştir de içinde.
+* **Özenle yayınlayın:** taslaklar, önceki her yayını sayfayla karşılaştırıp geri yükleyen sürüm geçmişi, sayfanın yayına girip çıkacağı zaman, A/B deneyleri, seçilen kitlelere özel içerik ve incelemecilerin sayfalara yorum iğnelediği, bağlantıyla paylaşılan tıklanabilir prototipler.
+* **Hızlı başlayın:** siteyi birkaç kelimeyle anlatın; Pinegrap sayfaları planlar, sonra menü, üst ve alt bilgi ve temayla birlikte taslak bir tasarım olarak yapar. Ya da her biri canlı önizlemeli 50'den fazla tasarım şablonundan (Online Mağaza, Restoran, Otel, Klinik, Hukuk Bürosu, Haber Portalı, Online Kurslar ve daha fazlası) birini seçin, bir HTML / ZIP tasarımı ya da WordPress, WooCommerce veya Shopify dışa aktarımını içe alın.
+* **Yapıt Tuvali:** Pinegrap'in sıfırdan yazılmış kendi görsel editörü; bir görselin düzenlendiği her yerde kullanılır. Fotoğraf ve vektör araçları, katmanlar ve gruplar, Arka planı kaldır, bir alanı pikselleştiren, bulanıklaştıran ya da örten karartma, SVG açma ve kaydetme, otuz hazır tasarım, metin stilleri ve yazı tipi eşleri, ikonlar, Unsplash ve Openverse'ten fotoğraflar; bir tasarım tek tıkla başka boyutlara uyarlanır.
+* **Animasyon, video ve sunum:** zaman çizelgesinde canlanan katmanlar, zaman akarken katmanı sürükleyerek kaydedilen hareketler, videodaki bir alanı takip eden katman, müzik ve sesler. Sonuç GIF, animasyonlu WebP, APNG, MP4 ya da WebM olarak kaydedilir; sahneler PowerPoint (.pptx) sunumu olarak kaydedilir.
+* **Her dilde görseller:** Yapıt Tuvali görselindeki metinler siteyle birlikte çevrilir ve her dilin sayfası, çevrilmiş metinlerle yeniden çizilmiş kendi görselini gösterir.
+* **Dosyalar:** Word, Excel ve PowerPoint önizlemeli dosya yöneticisi (Word ve Excel dosyaları düzenlenebilir de), her ekranda dosya, görsel ve sayfa için tek seçici, Google Drive, OneDrive ve Dropbox'tan dosya seçme ve S3 uyumlu depolama.
 
 ### E-ticaret ve ERP
 
-* **Mağaza:** varyantlı ve paket ürünlü katalog, kampanyalar, kuponlar, hediye kartları ve mağaza kredisi, abonelikler, favori listeleri, doğrulanmış alıcı yorumları ve müşteri iadeleri; alıcının para birimiyle pazarlar, alıcının ülkesine göre AB KDV'si ve tek durak (OSS) raporu.
-* **Ödeme ve kargo:** Stripe (kart, Apple Pay, Google Pay, iDEAL, Klarna ve diğerleri), PayPal, iyzico ve PayTR; kargo etiketleri ve canlı kargo ücretleri, lokasyon bazında stok ve satış noktası ekranı.
-* **Satış kanalları:** Google Merchant Center ve yapay zekâ alışveriş asistanları için ürün beslemeleri; eBay, Etsy, Trendyol ve n11'de satış.
-* **ERP:** müşteri ve tedarikçi carileri, faturalar, teklifler, irsaliyeler, satın alma siparişleri, stok, kasa ve banka, raporlar, web siparişleri için otomatik fatura, Xero senkronizasyonu; Logo İşbaşı ya da Paraşüt üzerinden e-Fatura / e-Arşiv.
+Kendi mağazanızda ve pazaryerlerinde satın, muhasebeyi aynı veritabanında tutun.
+
+* **Katalog:** varyantlar, başka ürünlerden oluşan paketler, depo ve mağaza bazında stok, indirimin yanında gösterilen önceki en düşük fiyat, ürün soruları, doğrulanmış alıcı yorumları, favori listeleri ve stoğa gelince e-posta.
+* **Satış:** kampanyalar, kuponlar, hediye kartları ve mağaza kredisi, kayıtlı kartlardan çekilen abonelikler, bağlantı olarak gönderilen sepet teklifleri, alıcının para birimi, yuvarlaması ve sabit fiyatlarıyla pazarlar, alıcının ülkesine göre AB KDV oranı ve tek durak (OSS) raporu.
+* **Ödemeler:** Stripe (3-D Secure'lu kart, Apple Pay, Google Pay, iDEAL, Bancontact, EPS, Przelewy24, Klarna, Afterpay / Clearpay), PayPal, iyzico ve PayTR; tezgâh için satış noktası ekranı.
+* **Kargo ve iadeler:** Shippo, Sendcloud ve diğer servislerle kargo etiketleri, kurye çağırma ve gümrük bilgileri, ödeme sayfasında canlı kargo ücretleri, misafirler için kargo takibi ve ödeme sağlayıcısı üzerinden geri ödemeli müşteri iadeleri.
+* **Pazaryerleri ve beslemeler:** stok, fiyat ve siparişleri eşitlenen eBay, Etsy, Trendyol ve n11 satışı; Google Merchant Center ve yapay zekâ alışveriş asistanları için günlük ürün beslemeleri.
+* **ERP:** müşteri ve tedarikçi carileri, faturalar, teklifler, irsaliyeler, satın alma siparişleri, stok, kasa ve banka, raporlar. Web siparişleri ödendiğinde ya da kargolandığında kendiliğinden faturalanır; Xero senkronizasyonu; Logo İşbaşı ya da Paraşüt üzerinden e-Fatura / e-Arşiv.
 
 ### Çalışma Alanı
 
-* **Ekip çalışması:** kanallar, görevler, planlama panosu, takvim, notlar, misafir odaları, onaylar, zaman takibi ve programlanmış işlemler.
-* **Görüşme ve e-posta:** ekran paylaşımlı sesli ve görüntülü aramalar, bir kanala düşen gelen e-postalar.
-* **Otomasyon:** iş akışı tabloları, tuval üzerinde kutu ve oklarla çizilen akışlar, kanalların içinde canlı sayfalar ve tuvaller.
-* **Ajanlar:** Pinegrap AI, Claude ya da kendi ajanlarınız kanallarda ve görevlerde, her biri izin verilen değişiklikler içinde yardım eder.
+Ekibin ve yapay zekâ ajanlarının site üzerinde birlikte çalıştığı yer.
+
+* **Kanallar ve görevler:** görevleri, kararları ve dosyalarıyla ekip kanalları, planlama panosu, takvim, onaylar, zaman takibi, müşteriler için misafir odaları ve bir kaydı kanaldan değiştiren `/price` ve `/stock` gibi komutlar.
+* **Arama ve e-posta:** ekran paylaşımlı, misafirlerin bağlantıyla katılabildiği dört kişiye kadar sesli ve görüntülü aramalar; gelen e-postaları kanala getiren posta kutuları ve yanıtlayıp iletmek için E-postalar ekranı.
+* **Notlar:** PIN kilitli kişisel ve paylaşılan not grupları, Notion ve OneNote sayfaları, Obsidian, Notion, Joplin ya da Bear'den alınan ve Markdown olarak dışa verilen notlar.
+* **Tablolar ve akışlar:** türlü sütunları, aramaları, toplamları ve pano görünümüyle iş akışı tabloları; tuval üzerinde kutu ve oklarla çizilen, döngüleri, Pinegrap AI adımları ve MCP araç adımları olan, çalışırken kutu kutu izlenen akışlar.
+* **Ajanlar:** Pinegrap AI, Claude ya da kendi ajanlarınız kanallarda cevap verir, görev üstlenir, tablolara bağlı canlı sayfalar ve tuvaller hazırlar. Her ajan izin verilen risk seviyesi içinde çalışır ve değişiklikleri 7 gün geri alınabilir.
 
 ### Bağlantılar ve yapay zekâ entegrasyonları
 
-* **MCP sunucusu ve OAuth 2.1:** Claude ve ChatGPT gibi yapay zekâ uygulamaları siteye kişinin kendi yetkileriyle bağlanır ve yüzlerce araçla çalışır.
-* **Dış API:** izinli anahtarlar, OpenAPI tanımı, webhook'lar ve otomasyon platformu bağlantıları.
-* **Bağlı servisler:** e-posta ve yedekler için Google ve Microsoft hesapları, Google Analytics ve Search Console, uyarılar için Slack, Microsoft Teams ve Telegram, S3 uyumlu depolama, MailChimp ve Cloudflare; Notion, Linear ve GitHub gibi uzak MCP sunucuları Çalışma Alanı'na tek tıkla eklenir.
-* **Üründe yapay zekâ:** ürün ve sayfa metinleri için Yapay zekâ ile yaz, tek bir tariften taslak site, llms.txt ve yapay zekâ tarayıcı kuralları, Ziyaretçiler'de yapay zekâ görünürlüğü.
+Zaten kullandığınız yapay zekâ uygulamalarına ve servislere açık.
+
+* **MCP sunucusu ve OAuth 2.1:** Claude, ChatGPT ve diğer yapay zekâ uygulamaları siteye kişinin kendi yetkileriyle bağlanır; sayfalar, mağaza, ERP ve Çalışma Alanı genelinde yüzlerce araçla çalışır.
+* **Dış API:** izinli anahtarlar, OpenAPI tanımı, webhook'lar ve panelden olay abonelikleri açılan hazır otomasyon platformu bağlantıları.
+* **Bağlı servisler:** e-posta ve Google Drive, OneDrive ya da Dropbox'a yedek için Google ve Microsoft hesapları; Google Analytics, Search Console ve Merchant Center; uyarılar için Slack, Microsoft Teams ve Telegram; Çalışma Alanı'na tek tıkla eklenen GitHub, Notion, Linear ve diğer MCP sunucuları; adres otomatik tamamlama, Cloudflare Turnstile ve hCaptcha, SMS sağlayıcıları, MailChimp ve Cloudflare.
+* **Üründe yapay zekâ:** Yapay zekâ ile yaz, Pinegrap AI ya da tarayıcının kendi yapay zekâsıyla ürün açıklamalarını, sayfa başlık ve açıklamalarını taslak olarak yazar; asistanlar sesli mesajlara sesli cevap verir; site llms.txt yayınlar ve yapay zekâ tarayıcıları için kurallar koyar; Ziyaretçiler ekranı siteyi hangi yapay zekâ tarayıcılarının okuduğunu ve yapay zekâ asistanlarının gönderdiği ziyaretleri gösterir.
 
 ### Ayrıca
 
-* **İçerik:** sayfalar, blog, foto galeriler, menüler, yorumlar, koşullu alanlı, adımlı ve ödeme adımlı formlar, rezervasyonlu takvimler, randevu alma, site içi arama ve Geri Dönüşüm Kutusu.
-* **Çok dilli siteler:** sayfalar, mağaza, formlar ve e-postalar `/en/` gibi bir önek altında başka dillerde sunulur; birden çok çeviri motoruyla Çeviriler ekranı ve otomatik dil yönlendirme.
-* **Giriş ve güvenlik:** Google, Microsoft ya da Apple ile giriş, iki adımlı giriş ve geçiş anahtarları (passkey), roller, imzalı yazılım güncellemeleri, KVKK ve GDPR talepleri için kişisel veri dışa aktarma ve silme; bot denetimi, hız sınırları, ülke kısıtlaması ve güvenlik başlıklarıyla yerleşik web uygulama güvenlik duvarı.
-* **Operasyon:** gerçek kullanıcı sayfa hızıyla Ziyaretçiler özeti, SEO puanı ve gecelik erişilebilirlik raporu (WCAG 2.2); yerleşik sayfa önbelleği; tek tıkla onarımlarıyla Sistem Durumu; uzak kopyalı zamanlanmış yedekler ve her güncellemeden önce yedek; bakım modu; yönetim panelinden güncelleme.
-* **Yönetim paneli:** İngilizce, Türkçe ve Almanca, uygulama olarak kurulabilir; herkesin kendine göre düzenlediği bir pano ve her ekranda o ekranın pinegrap.com'daki dokümantasyonunu açan "?" düğmesi.
+* **İçerik:** sayfalar, blog, foto galeriler, menüler, yorumlar, koşullu alanlı, adımlı ve ödeme adımlı formlar, çift onaylı abonelik, rezervasyonlu takvimler, randevu alma, ilerlemeli ve sertifikalı online kurslar, site içi arama, sayfalar için gözden geçirme tarihleri, Geri Dönüşüm Kutusu ve Mastodon ile Fediverse'ten takip edilen yazılar.
+* **Çok dilli siteler:** sayfalar, mağaza, formlar, e-postalar ve görsellerin içindeki metinler `/en/` gibi bir önek altında başka dillerde sunulur; birden çok çeviri motoruyla Çeviriler ekranı ve otomatik dil yönlendirme.
+* **Giriş, güvenlik ve gizlilik:** Google, Microsoft ya da Apple ile giriş, iki adımlı giriş ve geçiş anahtarları (passkey), roller, bot denetimi, hız sınırları, ülke kısıtlaması ve güvenlik başlıklarıyla yerleşik web uygulama güvenlik duvarı, imzalı yazılım güncellemeleri ve KVKK ve GDPR talepleri için kişisel veri dışa aktarma ve silme.
+* **Operasyon:** gerçek kullanıcı sayfa hızıyla Ziyaretçiler özeti, SEO puanı, gecelik erişilebilirlik raporu (WCAG 2.2), yerleşik sayfa önbelleği, 404 kayıtlı yönlendirmeler, operasyon uyarıları, tek tıkla onarımlarıyla Sistem Durumu, uzak kopyalı zamanlanmış yedekler ve her güncellemeden önce yedek, bakım modu.
+* **Yönetim paneli:** İngilizce, Türkçe ve Almanca, uygulama olarak kurulabilir, herkesin kendine göre düzenlediği bir pano ve her ekranda o ekranın pinegrap.com'daki dokümantasyonunu açan "?" düğmesi.
 
 ### Gururla monolitik
 
@@ -178,8 +192,8 @@ Kısa bir özet; tam liste [pinegrap.com/features](https://pinegrap.com/features
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/readme/page-designer.webp" alt="Görsel sayfa editörü: tuvalde seçilen başlığın metni yerinde yeniden yazılıyor">
-      <p align="center"><sub>Görsel sayfa editörü</sub></p>
+      <img src=".github/readme/page-designer.webp" alt="Sayfa Tasarım Stüdyosu: tuvalde seçilen başlığın metni yerinde yeniden yazılıyor">
+      <p align="center"><sub>Sayfa Tasarım Stüdyosu</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src=".github/readme/artifact-canvas.webp" alt="Yapıt Tuvali: bir fotoğrafın üstünde metin katmanları ve yazı tipi önerileri">
