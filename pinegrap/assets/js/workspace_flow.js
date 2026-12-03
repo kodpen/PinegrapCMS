@@ -18643,7 +18643,10 @@
             K: kit,
             CFG: cfg,
             FL: given.config || cfg.flows || {},
-            BOOT: { people: given.people || BOOT.people || [], channels: given.channels || BOOT.channels || [], departments: given.departments || BOOT.departments || [] },
+            // Every list a box's form reads: the task boxes' Priority list
+            // was empty without the priorities.
+            BOOT: { people: given.people || BOOT.people || [], channels: given.channels || BOOT.channels || [], departments: given.departments || BOOT.departments || [],
+                priorities: given.priorities || BOOT.priorities || {}, me: given.me || BOOT.me || null },
             t: kit.t,
             el: kit.el
         };
