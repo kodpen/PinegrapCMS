@@ -1,6 +1,6 @@
 # Pinegrap CMS
 
-[English](README.md) | **Türkçe**
+[English](README.md) | **Türkçe** | [Deutsch](README.de.md)
 
 ![PHP Sürümü](https://img.shields.io/badge/PHP-7.1%20--%208.6-777BB4?style=flat-square&logo=php)
 ![Veritabanı](https://img.shields.io/badge/MySQL%205.7%2B%20%7C%20MariaDB%2010.2%2B-4479A1?style=flat-square&logo=mysql&logoColor=white)
