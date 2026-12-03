@@ -916,8 +916,18 @@ function pg_launch_journey_step_line($row, $facts)
 
         foreach (array('mail_spf' => 'SPF', 'mail_dkim' => 'DKIM', 'mail_dmarc' => 'DMARC') as $name => $record) {
             $state = isset($facts[$name]) ? (string) $facts[$name] : 'unknown';
-            $words = array('ok' => '{var:1} found', 'error' => '{var:1} missing', 'warning' => '{var:1} needs a look');
-            $parts[] = lang(array('string' => isset($words[$state]) ? $words[$state] : '{var:1} not checked', 'vars' => array($record)));
+
+            // Keys of their own, written out so check_lang.php sees each one:
+            // the shared "{var:1} found" is the search results' "results found".
+            if ($state === 'ok') {
+                $parts[] = lang(array('string' => '{var:1} record found', 'vars' => $record));
+            } elseif ($state === 'error') {
+                $parts[] = lang(array('string' => '{var:1} record missing', 'vars' => $record));
+            } elseif ($state === 'warning') {
+                $parts[] = lang(array('string' => '{var:1} record needs a look', 'vars' => $record));
+            } else {
+                $parts[] = lang(array('string' => '{var:1} record not checked', 'vars' => $record));
+            }
         }
 
         return implode(', ', $parts);

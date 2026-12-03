@@ -194,3 +194,23 @@ function test_launch_journey_facts_bookings_not_set_up()
 	pg_assert_same('unknown', pg_launch_journey_rule('booking_hours', array(), 'clinic')['state'], 'tables not there yet: unreadable, unknown');
 	pg_assert_same('no_hours', pg_launch_journey_rule('booking_hours', array('booking_setup' => true, 'booking_hours' => false), 'clinic')['reason']);
 }
+
+// The mail line names each record with keys of its own: the shared
+// "{var:1} found" is the search results' "{var:1} sonuç bulundu".
+function test_launch_journey_mail_line_words()
+{
+	$row = array('key' => 'mail', 'state' => 'todo', 'reason' => 'dns');
+	$facts = array('mail_spf' => 'warning', 'mail_dkim' => 'ok', 'mail_dmarc' => 'error');
+
+	pg_assert_same('SPF record needs a look, DKIM record found, DMARC record missing', pg_launch_journey_step_line($row, $facts));
+	pg_assert_contains('SPF record not checked', pg_launch_journey_step_line($row, array()), 'a record not read');
+
+	$tr = pg_lang_map('tr');
+
+	foreach (array('{var:1} record found', '{var:1} record missing', '{var:1} record needs a look', '{var:1} record not checked') as $key) {
+		pg_assert_true(isset($tr[$key]), 'Turkish for ' . $key);
+	}
+
+	pg_assert_same('{var:1} kaydı bulundu', $tr['{var:1} record found']);
+}
+

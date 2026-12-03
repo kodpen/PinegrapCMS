@@ -43,7 +43,7 @@ function test_cloudflare_graphql_answer_failed()
 
 function test_cloudflare_answer_reason()
 {
-	pg_assert_same('Authentication error', pg_cloudflare_answer_reason(array('status' => 403, 'json' => array('errors' => array(array('code' => 10000, 'message' => 'Authentication error'))))), 'Cloudflare\'s own text');
+	pg_assert_same('Unknown zone setting', pg_cloudflare_answer_reason(array('status' => 400, 'json' => array('errors' => array(array('code' => 1006, 'message' => 'Unknown zone setting'))))), 'Cloudflare\'s own text for an error the screen has no sentence for');
 	pg_assert_contains('403', pg_cloudflare_answer_reason(array('status' => 403, 'json' => null)), 'the status without a message');
 	pg_assert_true(pg_cloudflare_answer_reason(array('status' => 0, 'json' => null)) !== '', 'a reason when nothing answered');
 }
@@ -108,4 +108,40 @@ function test_cloudflare_analytics_cards_use_one_megabyte()
 
 	pg_assert_same(pg_cloudflare_analytics_card($totals, 'bandwidth'), pg_cloudflare_analytics_card($totals, 'cached_bytes'), 'same bytes, same text');
 	pg_assert_contains('2', pg_cloudflare_analytics_card($totals, 'cached_bytes'), 'two million bytes are 2 MB');
+}
+
+// The errors a site meets most get a sentence in the panel language instead
+// of Cloudflare's English (the first live beta site showed "Authentication
+// error", "Invalid access token" and "Rate limited..." raw).
+function test_cloudflare_answer_reason_known_errors()
+{
+	$answer = function ($status, $code, $message) {
+		return array('status' => $status, 'json' => array('success' => false, 'errors' => array(array('code' => $code, 'message' => $message))));
+	};
+
+	$refused = pg_cloudflare_answer_reason($answer(403, 10000, 'Authentication error'));
+	$unknown = pg_cloudflare_answer_reason($answer(401, 9109, 'Invalid access token'));
+	$limited = pg_cloudflare_answer_reason($answer(429, 971, 'Rate limited. Please wait and consider throttling your request speed'));
+	$zone = pg_cloudflare_answer_reason($answer(400, 7003, 'Could not route to /zones/x/dns_records, perhaps your object identifier is invalid?'));
+
+	pg_assert_same('Cloudflare refused the API token: it has no permission for this, or it was revoked.', $refused);
+	pg_assert_same('Cloudflare does not know the API token. Check the token saved in Site Settings.', $unknown);
+	pg_assert_same('Cloudflare is limiting requests from this site for now. Wait a few minutes, then open the screen again.', $limited);
+	pg_assert_same('Cloudflare does not know this zone or account ID. Check the IDs saved in Site Settings.', $zone);
+
+	pg_assert_same($limited, pg_cloudflare_answer_reason(array('status' => 429, 'json' => null)), 'HTTP 429 without a body');
+	pg_assert_same($limited, pg_cloudflare_answer_reason(array('status' => 200, 'json' => array('errors' => array(array('message' => 'rate limiter budget exceeded'))))), 'a GraphQL error has no numeric code');
+	pg_assert_same($refused, pg_cloudflare_known_reason(0, 'Authentication error', 403), 'matched on the message alone');
+	pg_assert_same('', pg_cloudflare_known_reason(1006, 'Unknown zone setting', 400), 'any other error keeps its own text');
+
+	$tr = pg_lang_map('tr');
+
+	foreach (array($refused, $unknown, $limited, $zone) as $text) {
+		pg_assert_true(isset($tr[$text]), 'Turkish for: ' . $text);
+	}
+
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/cloudflare.php');
+	pg_assert_false(strpos($source, "h(\$resp['json']['errors'][0]['message'])") !== false, 'no action prints Cloudflare\'s message raw');
+	pg_assert_false(strpos($source, "h(\$resp_audit['json']['errors'][0]['message'])") !== false, 'nor the audit log');
+	pg_assert_contains("h(pg_cloudflare_answer_reason(\$resp_dns))", $source, 'nor the DNS read');
 }
