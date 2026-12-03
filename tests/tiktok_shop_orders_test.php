@@ -393,3 +393,29 @@ function test_tiktok_shop_ship_package_refusals()
 	pg_assert_false(mp_tiktok_shop_ship_package(tiktok_orders_account(), $package, '', tiktok_orders_call(array(), $calls))['ok']);
 	pg_assert_same(0, count($calls));
 }
+
+function test_tiktok_shop_ship_package_already_shipped()
+{
+	// A Ship Package whose answer was lost got through: the package is
+	// shipped with the parcel's number, so it is not sent a second time.
+	$calls = array();
+	$result = mp_tiktok_shop_ship_package(tiktok_orders_account(), tiktok_orders_package(), '', tiktok_orders_call(array(
+		array(200, 'package-detail-shipped.json')), $calls));
+
+	pg_assert_true($result['ok']);
+	pg_assert_same('AWAITING_COLLECTION', $result['data']['remote_status']);
+	pg_assert_same(1, count($calls));
+
+	// Shipped in Seller Center with another number: refused with that
+	// number, nothing sent.
+	$calls = array();
+	$package = tiktok_orders_package();
+	$package['parcel']['number'] = 'RM999999999GB';
+	$result = mp_tiktok_shop_ship_package(tiktok_orders_account(), $package, '', tiktok_orders_call(array(
+		array(200, 'package-detail-shipped.json')), $calls));
+
+	pg_assert_false($result['ok']);
+	pg_assert_false($result['retry']);
+	pg_assert_true(strpos($result['error'], 'RM123456785GB') !== false);
+	pg_assert_same(1, count($calls));
+}

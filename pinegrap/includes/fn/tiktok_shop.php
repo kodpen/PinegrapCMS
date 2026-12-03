@@ -1931,6 +1931,25 @@ function pg_tiktok_shop_provider_names($providers)
 }
 
 /**
+ * The tracking number a package Get Package Detail shows past TO_FULFILL
+ * was shipped with ('' when it names none), or null for a package still to
+ * be shipped. Pure.
+ *
+ * @param mixed $data Get Package Detail's data
+ * @return string|null
+ */
+function pg_tiktok_shop_package_shipped($data)
+{
+    $status = strtoupper(pg_tiktok_shop_text($data, 'package_status'));
+
+    if (!in_array($status, array('PROCESSING', 'FULFILLING', 'COMPLETED'), true)) {
+        return null;
+    }
+
+    return pg_tiktok_shop_text($data, 'tracking_number');
+}
+
+/**
  * The body of Ship Package for a parcel the seller ships itself. Pure.
  *
  * @param string $number
