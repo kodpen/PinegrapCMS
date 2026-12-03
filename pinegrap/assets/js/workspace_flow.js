@@ -13510,6 +13510,9 @@
         }
 
         ui.outlineBox.appendChild(list);
+        // drawCanvas() marked the problem boxes before these entries were
+        // drawn: an entry is outlined red as its card is.
+        markProblems();
         drawReads(dataThreads());
 
         if (state.edit) {

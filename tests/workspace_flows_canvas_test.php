@@ -3283,6 +3283,19 @@ function test_workspace_flows_canvas_outline_draws_the_open_form_only()
 	pg_assert_contains('drawOutline();', $select, 'selecting another box opens its form');
 }
 
+// A List view entry of a box with a problem is outlined red as its canvas
+// card is: the entries are drawn after drawCanvas() marked the problems, so
+// the outline marks its own once its list is in place.
+function test_workspace_flows_canvas_outline_marks_problem_boxes()
+{
+	$outline = ws_flows_canvas_test_function('drawOutline');
+	$appended = strpos($outline, 'ui.outlineBox.appendChild(list);');
+	$marked = strrpos($outline, 'markProblems();');
+
+	pg_assert_true($appended !== false, 'the outline appends its list');
+	pg_assert_true(($marked !== false) && ($marked > $appended), 'the outline marks the problem boxes after its list is in place');
+}
+
 // The run notice's address (workspace_flows.php?flow=…&run=…) opens the
 // flow with that run shown.
 function test_workspace_flows_canvas_address_opens_a_run()
