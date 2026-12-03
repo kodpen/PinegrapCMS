@@ -28,7 +28,7 @@ module: privacy_export
 - Every row is cleaned by `pg_privacy_export_clean()` when the pack is built (and by its collector): secret names by `pg_audit_secret_key()` (`***`, empty stays empty), plus per section: push endpoint/keys masked, signature strokes and timestamp token dropped, `claim_token` and `person_token` dropped, mail `properties` not read. Gift card codes keep their last four (`pg_privacy_export_code_hint()`). `ip_address` stored as INET_ATON becomes the address.
 
 ## Who may export whom?
-- `pg_privacy_export_allowed()`: the sessions screen's rule. An administrator exports anyone; others themselves and users of a strictly lower role. A person with a higher or equal account is refused with a notice, the download too.
+- The sessions screen's rule, checked over the person's accounts and those holding their addresses: `personal-data-export-role.md`.
 
 ## What does the audit trail keep?
 - Each download: `pg_audit('export', 'person', 0, [], after, label)`; label = first address, after = format, `person` (the person token, not masked), user and contact ids, counts of non-empty sections. The preview writes nothing.
