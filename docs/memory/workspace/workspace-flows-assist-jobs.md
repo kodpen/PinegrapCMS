@@ -1,0 +1,34 @@
+---
+name: workspace-flows-assist-jobs
+description: Jobs of the flow box "Complete with an assistant" (kind assist): start, the gate, the brief, tools, change limit, settling, outcomes, values, recheck
+---
+
+## Where is it?
+- `includes/workspace/assist_jobs.php` (prefix `ws_assist_`), loaded after `flow_assist_box.php`; tests `tests/workspace_flow_assist_jobs_test.php`. The box itself: `workspace-flows-assist-box.md`. One job (`mode` single) only so far.
+
+## How does a job start?
+- `ws_step_run()` (steps.php) calls `ws_assist_job_start()` while `WS_ASSIST_READY`. It refuses without the tables (`ws_assist_ready()`) or with an assistant not allowed in the report channel; it ends `nothing` with a note while a job of the same box (flow, node) is `queued`/`running`/`waiting` (`ws_assist_busy_settlement()`).
+- It writes the job (`config`: settings as filled + `changes_max`, `steps`, `time`, `memory_max`), one `ws_ai_requests` row (`assist_job_id`, `requested_by` the run's actor, `agent` `ai`/`model:<id>`, the report channel, `message_id` 0), puts the step waiting on `assist:<job id>`, kicks the loop after the response.
+
+## What does the gate answer?
+- `ws_assist_gate($job, $type, $action, $id)`: `ws_assist_gate_table()` (propose for `update` of `form` and `page`, read otherwise) capped by `ws_assist_gate_level()`: off without the actor's read (`ws_ai_readable_types()`, `ws_refs_resolve()`), read without `ws_change_allowed()`. Never `apply` yet.
+- A refusal answers the model, logs `refused`; the job goes on.
+
+## What does the loop do for a job? (`ai.php` branches on `assist_job_id`)
+- `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory entries as a `memory` data block, today, site language), `state.changes_max`. Turns: `WS_ASSIST_STEPS_SINGLE`.
+- Memory: `ws_assist_memory_entries()` (live entries the actor reads) cut by `ws_assist_memory_text()`: whole entries headed `## title`, the first that does not fit is left out with the rest.
+- Tools `ws_assist_tools()`: answer, fail, search_records, read_record, propose_change (form/page, update), ask_question; run by `ws_assist_tool_run()`. A read writes the record's item; ask_question marks it `question`, `{text, choices}` JSON in `question`.
+- Limit: `ws_assist_change_refusal()` against `changes_max` (`WS_ASSIST_CHANGES_DEFAULT` 20) (logs `stopped`); `ws_ai_propose_change()` reads `state.changes_max`, `ws_ai_deliver()` checks them ten at a time (`ws_assist_changes_input()`).
+- The answer is an ordinary top-level reply in the report channel with the proposal cards under it; `ws_changes_store()` writes `assist_job_id`. Then `ws_assist_answered()` (reply id → `message_id`, answer → `summary`); a failure: `ws_ai_finish_fail()` → `ws_assist_request_failed()`.
+
+## How does it settle?
+- `ws_assist_job_settle()`: an open request waits; pending changes make the job `waiting` with `decide_until` = now + `closes_in` hours; else outcome `ws_assist_outcome()`: failed (request failed, not stopped), changed, question, partial (a `stopped` log line), rejected (proposed, none applied: dismissed, closed or stale), nothing. Items: `ws_assist_item_state()`.
+- Each decision tells the job: `ws_change_told_job()` in apply (applied, stale, failed), dismiss and the stuck sweep.
+- Values: `ws_assist_result_data()`, the 16 outputs within 50 items / 16 KB; `card` is the answer's message until the work card.
+
+## What does the hourly look do?
+- `ws_flow_step_recheck()` → `ws_assist_recheck()` by `ws_assist_recheck_verdict()`: a request never taken up in `time` (30 min) fails the job (stale); one still running past it logs `stopped` (time) and ends `partial`; past `decide_until` pending proposals become `dismissed` with error "Closed unanswered." and the job ends.
+
+## What else?
+- Log `ws_assist_log_add()`: past 500 lines / 64 KB the oldest `record_read`/`skipped` lines fold into one `{folded: n}` line.
+- Readers who may not edit the flow read "The assistant's job ended." / "…gave no result.".

@@ -2848,6 +2848,7 @@
     "Closed to search engines": "Arama motorlarına kapalı",
     "Closed to visitors": "Ziyaretçilere kapalı",
     "Closed training ground": "Kapalı eğitim alanı",
+    "Closed unanswered.": "Yanıtlanmadan kapandı.",
     "Closed without a decision": "Karar verilmeden kapandı",
     "Closed without a decision: {var:1}": "Karar verilmeden kapandı: {var:1}",
     "Closed {var:1}": "Kapandı · {var:1}",

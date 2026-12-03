@@ -42,7 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_flow_trial_person_kinds()
 {
-    return array('task', 'approval', 'ai', 'agent', 'split');
+    return array('task', 'approval', 'ai', 'agent', 'assist', 'split');
 }
 
 /**
