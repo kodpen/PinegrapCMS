@@ -15,7 +15,7 @@ description: A picture's menu on the Pictures card (PT3): facts printed with eac
 - Entries (`pure.entries()`): Make cover (not on the cover), View (not on a gone file), Replace…, Show in File Manager (only a file), Remove from product; the file actions after View: `picture-tiles-file-actions.md`.
 - Make cover and the moves keep the focus on the tile's dots; Remove is the card's Remove with Undo.
 - View opens `pgLightbox` over the card's pictures (gone ones left out) from this one.
-- Replace… opens the picker for one picture; the new tile takes this tile's place. One already on the product is shaken where it stands and nothing changes.
+- Replace… opens the picker for one picture; the new tile takes this tile's place. One already on the product is shaken where it stands and nothing changes. It clears `pickerTarget` first: after a variant strip's Choose from Files the pick otherwise went into that strip and the card's tile stayed.
 - Show in File Manager opens `view_folders.php?folder=F&file=ID` in a new tab, so nothing typed on the product is lost; `?file=` chooses the file once its folder is listed (`pendingSelect`).
 
 ## How do the keys and the phone work?
