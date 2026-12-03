@@ -106,7 +106,9 @@ function pg_payment_notify_order($answer)
     $paid_at = pg_schema_has('orders', 'paid_at') ? 'paid_at' : '0 AS paid_at';
     // A market's order is charged in its own currency (order_currency.php).
     $charged = pg_order_charged_ready() ? ', charged_currency' : '';
-    $order = db_item("SELECT id, status, transaction_id, payment_method, total, " . $paid_at . $charged . " FROM orders WHERE " . $where . " ORDER BY id DESC LIMIT 1");
+    // What the store has refunded itself, for a refund message.
+    $refunded = pg_schema_has('orders', 'refunded_amount') ? ', refunded_amount' : '';
+    $order = db_item("SELECT id, status, transaction_id, payment_method, total, " . $paid_at . $charged . $refunded . " FROM orders WHERE " . $where . " ORDER BY id DESC LIMIT 1");
 
     return is_array($order) ? $order : null;
 }
@@ -149,7 +151,9 @@ function pg_payment_notify_matches_order($answer, $order, $store_currency)
  *   nothing        a payment for an order already placed and paid, or
  *                  cancelled after its payment was recorded, or a failed
  *                  payment for an order still incomplete (a declined attempt
- *                  at the checkout): 200
+ *                  at the checkout): 200; or a refund the order already
+ *                  records (pg_payment_notify_refund_known()): 200 and a log
+ *                  line
  *   recorded       a payment for an order placed with its payment pending,
  *                  for the order's total: 200, a log line, and the caller
  *                  marks the order paid (mark_paid)
@@ -159,9 +163,10 @@ function pg_payment_notify_matches_order($answer, $order, $store_currency)
  *                  completes the order (complete) and writes the log line
  *   alerted        a payment for an order still incomplete that does not
  *                  match it, a payment for an order cancelled before its
- *                  payment was recorded, a pending payment for another amount, a refund,
- *                  a failed payment of a placed order, a cancellation or a
- *                  dispute: 200, a log line and an alert
+ *                  payment was recorded, a pending payment for another amount, a refund
+ *                  for more than the order records as refunded (made on the
+ *                  service's own screen), a failed payment of a placed order,
+ *                  a cancellation or a dispute: 200, a log line and an alert
  *
  * @param string     $key            driver key
  * @param array      $answer         pg_payment_answer() of notify(); the
@@ -245,6 +250,13 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
         }
 
         $line = pg_payment_notify_line($key, $source, $order_id, 'not_matching');
+    } elseif (($answer['status'] === 'refunded') && pg_payment_notify_refund_known($answer, $order)) {
+        // A refund the store made itself (the order screen's, a return's):
+        // the order already records it, so there is nothing to check.
+        $outcome['status'] = 'nothing';
+        $outcome['log'] = array(pg_payment_notify_line($key, $source, $order_id, 'known_refund'));
+
+        return $outcome;
     } elseif (($answer['status'] === 'cancelled') && ((string) $order['status'] === 'incomplete')) {
         // A declined attempt while the visitor is still at the checkout
         // (Stripe reports each one): the order was never placed, and the
@@ -264,6 +276,41 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
 }
 
 /**
+ * Seconds a refund message waits for the order screen's refund lock: long
+ * enough for the service call and the write that follows, short of the
+ * service's own delivery timeout (Stripe waits about 20 seconds).
+ *
+ * @return int
+ */
+function pg_payment_notify_refund_wait()
+{
+    return 10;
+}
+
+/**
+ * Whether a refund a notify() answer reports is one the order already
+ * records: its amount (integer hundredths, everything refunded on the
+ * payment so far: Stripe's amount_refunded is cumulative) is above 0 and not
+ * more than orders.refunded_amount, which every refund the store makes adds
+ * to in the same hundredths (pg_order_refunded_add_expr()). An order that
+ * records no refund, a message with no amount, or one for more is not known.
+ * Pure.
+ *
+ * @param array $answer pg_payment_answer() of notify(), status refunded
+ * @param array $order  pg_payment_notify_order(), with refunded_amount
+ * @return bool
+ */
+function pg_payment_notify_refund_known($answer, $order)
+{
+    $amount = $answer['amount'] ?? null;
+    $recorded = (is_array($order) && isset($order['refunded_amount']) && is_numeric($order['refunded_amount']))
+        ? (int) round((float) $order['refunded_amount'])
+        : 0;
+
+    return is_numeric($amount) && ((int) $amount > 0) && ($recorded > 0) && ((int) $amount <= $recorded);
+}
+
+/**
  * The site log line of a message about an order, in the software language:
  * the service's own line, then what the store did with it.
  *
@@ -271,7 +318,7 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
  * @param string $source   the service's line (its answer's first log line)
  * @param int    $order_id
  * @param string $result   recorded, not_total, completed, not_completed,
- *                         cancelled, not_matching or unchanged
+ *                         cancelled, not_matching, known_refund or unchanged
  * @param array  $detail   completed: number (the order number);
  *                         not_completed: reason
  * @return string
@@ -300,6 +347,9 @@ function pg_payment_notify_line($key, $source, $order_id, $result, array $detail
 
         case 'cancelled':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which was cancelled before its payment was recorded. The order was not changed: refund the payment on {var:3}\'s own screen or restore the order.', 'vars' => array($source, $order_id, $service)));
+
+        case 'known_refund':
+            return pg_log_lang(array('string' => '{var:1} for order #{var:2}. The order already records this refund: the store made it itself. The order was not changed.', 'vars' => array($source, $order_id)));
 
         case 'not_matching':
             return pg_log_lang(array('string' => '{var:1} for order #{var:2}, which is still incomplete, but not for its own payment, its total or the store\'s currency. The order was not completed: check the payment on {var:3}\'s own screen.', 'vars' => array($source, $order_id, $service)));
@@ -456,6 +506,20 @@ function pg_payment_callback_receive()
         pg_payment_callback_renewal_failed($key, $answer);
     }
     $order = $answer['success'] ? pg_payment_notify_order($answer) : null;
+
+    // The order screen holds the order's refund lock from before its call to
+    // the service until refunded_amount is written; the service's refund
+    // message can arrive inside that window. Waiting for the lock, then
+    // reading the order again, lets a refund the store is recording count.
+    if (is_array($order) && ($answer['status'] === 'refunded')) {
+        $refund_lock = pg_payment_refund_lock_name((int) $order['id']);
+
+        if ((int) db_value("SELECT GET_LOCK('" . e($refund_lock) . "', " . pg_payment_notify_refund_wait() . ")") === 1) {
+            db_value("SELECT RELEASE_LOCK('" . e($refund_lock) . "')");
+        }
+
+        $order = pg_payment_notify_order($answer);
+    }
     // The currency the order's amounts are in: its charged one, else the base.
     $outcome = pg_payment_notify_outcome($key, $answer, $order, pg_order_amount_currency(is_array($order) ? $order : array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
 

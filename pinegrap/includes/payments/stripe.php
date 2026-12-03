@@ -2085,8 +2085,9 @@ function pg_payment_stripe_log_amount($amount, $currency)
  *                             subscription_id, not authentication_required):
  *                             a failure with raw.renewal_failed, acknowledged
  *                             as not used once the renewal writer took it
- *   charge.refunded           refunded: money was given back on Stripe's
- *                             screen (amount: everything refunded so far)
+ *   charge.refunded           refunded: money was given back, by the store's
+ *                             own refund or on Stripe's screen (amount:
+ *                             everything refunded so far, cumulative)
  *   charge.dispute.created    pending: the card holder disputes the payment
  *
  * The log line names the event without its end; the callback finishes it
