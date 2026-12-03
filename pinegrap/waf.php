@@ -726,7 +726,10 @@ function waf_ip_is_counted($ip)
  * (its last entry) or, without it, a vendor header (waf_proxy_headers()),
  * and that client is another public address. A private client (an office's
  * own forward proxy naming the desk behind it) is not a reverse proxy in
- * front of the site, and finds nothing.
+ * front of the site, and finds nothing. Nor does a peer that a vendor
+ * header names (the web server already restored the visitor into
+ * REMOTE_ADDR), or a client inside the Cloudflare edge ranges: there the
+ * peer is the visitor and the header ends with the edge.
  *
  * Any client can send these headers, so the finding is believed only from a
  * request the operator makes: the settings screen reads it for the request
@@ -748,6 +751,15 @@ function waf_unlisted_proxy_finding($server, $trusted, $edges)
         || ($trusted && waf_ip_in_any($peer, $trusted))
         || ($edges && waf_ip_in_any($peer, $edges))) {
         return null;
+    }
+
+    // A web server that already restored the visitor into REMOTE_ADDR leaves
+    // the vendor header naming the peer itself: the peer is the visitor, and
+    // X-Forwarded-For ends with the proxy's own address.
+    foreach (waf_proxy_headers() as $key) {
+        if (isset($server[$key]) && (waf_ip_normalize(trim((string) $server[$key])) === $peer)) {
+            return null;
+        }
     }
 
     $header = '';
@@ -772,7 +784,10 @@ function waf_unlisted_proxy_finding($server, $trusted, $edges)
 
     $client = waf_ip_normalize($client);
 
-    if (($client === $peer) || waf_ip_is_private_or_reserved($client)) {
+    // A client inside the Cloudflare edge ranges is the edge, not a visitor:
+    // the roles are swapped and the peer is the visitor himself.
+    if (($client === $peer) || waf_ip_is_private_or_reserved($client)
+        || ($edges && waf_ip_in_any($client, $edges))) {
         return null;
     }
 

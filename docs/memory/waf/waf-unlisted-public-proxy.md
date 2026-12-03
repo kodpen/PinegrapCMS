@@ -5,6 +5,7 @@ description: A public proxy Trusted Proxies does not list: the finding, the staf
 
 ## What is found?
 - `waf_unlisted_proxy_finding($server, $trusted, $edges)` (pure): the peer (`REMOTE_ADDR`) is a public address, not on Trusted Proxies and not a Cloudflare edge, and the request names a client through X-Forwarded-For (its last entry) or, without it, a vendor header (`waf_proxy_headers()`), and that client is another public address. A private client (an office forward proxy naming a desk) or the peer itself finds nothing.
+- Swapped roles find nothing either (#13078): when a vendor header (`CF-Connecting-IP`, `True-Client-IP`, ...) names the peer itself, the web server already restored the visitor into `REMOTE_ADDR`; when the client read from the header is in the Cloudflare edge ranges, it is the edge. Symptom before: behind Cloudflare on LiteSpeed the owner's own home address was offered as a proxy, and listing it made the logs record edge addresses.
 - Why: behind an unlisted public proxy every visitor is one address, so the first ban shut out the whole site (#9125). A private peer was already left uncounted (`waf-counter-subjects-and-endpoints.md`).
 
 ## Whose finding is believed?
