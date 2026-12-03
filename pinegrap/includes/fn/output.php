@@ -94,7 +94,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     if ($include_assistant && defined('CHAT_AI_PRELOAD') && CHAT_AI_PRELOAD) {
         $assistant_script_url = defined('CHAT_AI_SCRIPT_URL')
             ? CHAT_AI_SCRIPT_URL
-            : 'https://f6eda156-883d-45b2-9c7e-e7f09bd50f24.search.ai.cloudflare.com/assets/v0.0.40/search-snippet.es.js';
+            : 'https://c8abaf1b-df32-4155-b457-369ebc482dc2.search.ai.cloudflare.com/assets/v0.0.40/search-snippet.es.js';
         $assistant_snippet = '<script type="module" src="' . h($assistant_script_url) . '"></script>';
     }
 

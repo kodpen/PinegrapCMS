@@ -1901,8 +1901,8 @@ function pg_chat_page_config()
     if ((int) USER_ROLE <= 2) {
         $ai = array(
             'label' => lang('AI Chat'),
-            'script' => defined('CHAT_AI_SCRIPT_URL') ? CHAT_AI_SCRIPT_URL : 'https://f6eda156-883d-45b2-9c7e-e7f09bd50f24.search.ai.cloudflare.com/assets/v0.0.40/search-snippet.es.js',
-            'api' => defined('CHAT_AI_API_URL') ? CHAT_AI_API_URL : 'https://f6eda156-883d-45b2-9c7e-e7f09bd50f24.search.ai.cloudflare.com/',
+            'script' => defined('CHAT_AI_SCRIPT_URL') ? CHAT_AI_SCRIPT_URL : 'https://c8abaf1b-df32-4155-b457-369ebc482dc2.search.ai.cloudflare.com/assets/v0.0.40/search-snippet.es.js',
+            'api' => defined('CHAT_AI_API_URL') ? CHAT_AI_API_URL : 'https://c8abaf1b-df32-4155-b457-369ebc482dc2.search.ai.cloudflare.com/',
             // The snippet's own texts, passed as its "translations"
             // attribute; it merges them over its English defaults.
             'translations' => array(
