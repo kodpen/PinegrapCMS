@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/readme/mascot.webp" width="128" height="128" alt="Pinegrap mascot: an astronaut squirrel">
+  <img src=".github/readme/logo.webp" width="440" height="111" alt="Pinegrap: the astronaut squirrel in its space window and the Pinegrap wordmark">
 </p>
 
 # Pinegrap CMS

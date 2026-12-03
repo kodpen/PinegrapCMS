@@ -7,6 +7,7 @@ description: The README's screenshots in .github/readme/: which files, light and
 - `.github/readme/*.webp`, shown by `README.md` and `README.tr.md` (a hero image under the introduction, a "Screenshots" section after "What's inside").
 - `docs/` never reaches `main` (`project-overview.md`) and GitHub's front page shows `main`'s README, so the images live under `.github/`, which a release keeps.
 - The editor is one image, the dark panel. The dashboard, Workspace and orders, and the phone dashboard and Workspace, have a light and a dark file, picked by `<picture>` with `prefers-color-scheme`. The store and its products are light only: a site page, not the panel.
+- The top of each README (`README.md`, `.tr`, `.de`) shows `logo.webp`: the full logo (`assets/images/pinegrap-logo.svg`, window and wordmark) animated, drawn from the vector at 2x (880x222, shown at 440 px) so its edges stay sharp, 6 s at 12 fps, about 1.2 MB. The squirrel floats, the nebula sways, the stars twinkle and the wordmark's gradient flows (`spreadMethod="reflect"`, shifted by one period). It replaced `mascot.webp`, the panel's 128 px loop scaled up, which looked blurred and had no name.
 - WebP at quality 86: desktop 1600 px wide (the editor 2000 px), phones 640 px; about 1 MB in all. Keep them small: every retake adds its bytes to the history.
 
 ## How are they taken again?
