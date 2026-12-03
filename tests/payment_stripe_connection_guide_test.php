@@ -114,7 +114,7 @@ function test_payment_stripe_connection_guide_events_match_notify()
 	$start = strpos($source, 'function pg_payment_stripe_notify_with(');
 	pg_assert_true($start !== false);
 	$end = strpos($source, "\nfunction ", $start + 10);
-	$body = substr($source, $start, ($end === false) ? null : $end - $start);
+	$body = substr($source, $start, (($end === false) ? strlen($source) : $end) - $start);
 
 	preg_match_all("/case '([a-z_.]+\\.[a-z_.]+)':/", $body, $cases);
 	$listed = pg_payment_stripe_webhook_events();
