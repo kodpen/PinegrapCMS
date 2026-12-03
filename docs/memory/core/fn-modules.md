@@ -261,7 +261,7 @@ description: Generated from the module field of the memory files: each includes/
 - `lang_pack`: [[lang-pack-translating]]
 - `language_redirect`: [[language-redirect-matching]]
 - `languages_settings_fold`: [[settings-languages]]
-- `launch_journey`: [[api-launch-journey]], [[launch-journey]], [[launch-journey-catalogue]], [[launch-journey-describe-line]], [[system-status-payment-mode]]
+- `launch_journey`: [[api-launch-journey]], [[launch-journey]], [[launch-journey-catalogue]], [[launch-journey-describe-line]], [[launch-journey-mail-line]], [[system-status-payment-mode]]
 - `launch_journey_path`: [[launch-journey-first-week-path]]
 - `launch_journey_site`: [[launch-journey-go-live]], [[launch-journey-purpose-dialog]], [[launch-journey-setup-card]]
 - `launch_summary`: [[launch-summary-agency]], [[launch-summary-file-lines]]
