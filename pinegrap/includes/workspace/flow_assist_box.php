@@ -371,7 +371,8 @@ function ws_step_assist_answers($job, $items)
 /**
  * The line under an assistant's name on the form: today's tokens of
  * Pinegrap AI's quota, a model assistant's tokens of the month when it has
- * a limit; '' when there is no counter. Pure.
+ * a limit; '' when there is no counter. Pure but for lang() and the
+ * site's number separators.
  *
  * @param string $key   ai or model:<id>
  * @param int    $used
@@ -384,7 +385,10 @@ function ws_step_assist_counter($key, $used, $limit)
         return '';
     }
 
-    $vars = array(number_format(max(0, (int) $used)), number_format((int) $limit));
+    $number = function ($n) {
+        return function_exists('pg_ai_quota_number') ? pg_ai_quota_number($n) : number_format((int) $n);
+    };
+    $vars = array($number(max(0, (int) $used)), $number((int) $limit));
 
     return ((string) $key === 'ai')
         ? lang(array('string' => '{var:1} / {var:2} tokens today', 'vars' => $vars))

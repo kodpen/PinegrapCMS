@@ -4147,6 +4147,12 @@
                     widths.push((i >= count - open) ? DATA_ROW.ring : ((i < fields) ? Math.min(DATA_ROW.field, width) : width));
                 }
             }
+
+            // Rings that still pass the box's edge (a box of many values, none
+            // taken yet) share its width as below.
+            if (widths.reduce(function (sum, value) { return sum + value; }, gaps) > room) {
+                widths = [];
+            }
         }
 
         if (widths.length) {
@@ -12478,9 +12484,11 @@
 
         memory.ids.forEach(function (id) {
             var name = assistEntryName(id);
-            var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm wsf-assist-chip', name, '');
+            var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm wsf-assist-chip', '', '');
 
+            chip.appendChild(el('span', 'wsf-assist-chip-name', name));
             chip.appendChild(K.icon('bi-x-lg'));
+            chip.title = name;
 
             chip.setAttribute('aria-label', t('fl_assist_memory_remove', name));
             chip.setAttribute('data-refocus', 'assist-entry-' + node.id + '-' + id);

@@ -31262,11 +31262,16 @@ html.ws-flow-layer-on body {
 }
 .wsf-assist-chip {
   max-width: 100%;
+  min-width: 0;
+}
+.wsf-assist-chip-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .wsf-assist-chip .bi {
+  flex: none;
   margin-left: var(--ws-space-1);
 }
 .wsf-assist-add {
