@@ -27,12 +27,20 @@ function pg_install_ui_run()
     return '<div class="d-none pg-install-run" id="pg_run_area" tabindex="-1" role="region" aria-label="' . h(lang('Progress')) . '">'
         . '<div class="pg-install-run-now">'
         . '<span class="pg-install-run-text" id="pg_run_now" role="status">' . h(lang('Please Wait')) . '</span>'
-        . '<span class="pg-text-meta" id="pg_run_percent">%0</span>'
+        . '<span class="pg-text-meta" id="pg_run_percent">' . h(pg_install_ui_percent(0)) . '</span>'
         . '</div>'
         . '<div class="progress pg-install-run-bar" aria-hidden="true"><div class="progress-bar" id="pg_run_bar" style="width:0;"></div></div>'
         . '<ul class="pg-install-check-list pg-install-run-list" id="pg_run_console" aria-label="' . h(lang('Installation steps')) . '"></ul>'
         . '<div id="pg_run_result" tabindex="-1"></div>'
         . '</div>';
+}
+
+// A share of the run as the language writes it: "42%" in English, "%42" in
+// Turkish (its translation of "{var:1}%"). The page's script fills the same
+// text with "{n}" given here as the value.
+function pg_install_ui_percent($value)
+{
+    return lang(array('string' => '{var:1}%', 'vars' => array((string) $value)));
 }
 
 // One step of the run as a row of the list: a check (a warning or an error

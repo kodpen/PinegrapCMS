@@ -3000,6 +3000,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		var pg_install_seen_steps = {};
 
+		// A share of the run in the order of the language ("42%", "%42"): pg_install_ui_percent().
+		function pg_install_percent(percent) {
+			return ' . json_encode(pg_install_ui_percent('{n}')) . '.replace("{n}", percent);
+		}
+
 		var pg_install_poll_timer = null;
 
 		// The id of the restore whose next step is posted as soon as the frame has loaded, and
@@ -3021,7 +3026,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			console_element.appendChild(pg_install_run_row(seconds, label, detail, state));
 			console_element.scrollTop = console_element.scrollHeight;
 			document.getElementById("pg_run_bar").style.width = percent + "%";
-			document.getElementById("pg_run_percent").textContent = "%" + percent;
+			document.getElementById("pg_run_percent").textContent = pg_install_percent(percent);
 			document.getElementById("pg_run_now").textContent = label;
 		}
 
@@ -3066,7 +3071,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_finished = true;
 			if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
 			document.getElementById("pg_run_bar").style.width = "100%";
-			document.getElementById("pg_run_percent").textContent = "%100";
+			document.getElementById("pg_run_percent").textContent = pg_install_percent(100);
 			document.getElementById("pg_run_now").textContent = title;
 		}
 
@@ -3335,7 +3340,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#pg_run_console").empty();
 			$("#pg_run_result").empty();
 			$("#pg_run_bar").css("width", "0");
-			$("#pg_run_percent").text("%0");
+			$("#pg_run_percent").text(pg_install_percent(0));
 			$("#pg_run_now").text("' . escape_javascript(lang('Please Wait')) . '");
 			$("#pg_run_area").removeClass("d-none");
 			$("#pg_upgrade_actions").addClass("d-none");
@@ -4265,7 +4270,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$("#pg_run_console").empty();
 				$("#pg_run_result").empty();
 				$("#pg_run_bar").css("width", "0");
-				$("#pg_run_percent").text("%0");
+				$("#pg_run_percent").text(pg_install_percent(0));
 				$("#progress_id").val(pg_install_make_id());
 				pg_install_poll_timer = setInterval(pg_install_poll, 700);
 				$("#install_form").attr("target", "pg_install_frame");
@@ -6303,7 +6308,7 @@ function start_install_stream() {
 			<div class="pg-install-run">
 				<div class="pg-install-run-now">
 					<span class="pg-install-run-text" id="pg_stream_now" role="status">' . h(lang('Please Wait')) . '</span>
-					<span class="pg-text-meta" id="pg_stream_percent">%0</span>
+					<span class="pg-text-meta" id="pg_stream_percent">' . h(pg_install_ui_percent(0)) . '</span>
 				</div>
 				<div class="progress pg-install-run-bar" aria-hidden="true"><div class="progress-bar" id="pg_stream_bar" style="width:0;"></div></div>
 				<ul class="pg-install-check-list pg-install-run-list" id="pg_stream_console" aria-label="' . h(lang('Installation steps')) . '"></ul>
@@ -6354,7 +6359,7 @@ function start_install_stream() {
 			console_element.appendChild(line);
 			console_element.scrollTop = console_element.scrollHeight;
 			document.getElementById("pg_stream_bar").style.width = percent + "%";
-			document.getElementById("pg_stream_percent").textContent = "%" + percent;
+			document.getElementById("pg_stream_percent").textContent = ' . json_encode(pg_install_ui_percent('{n}')) . '.replace("{n}", percent);
 			document.getElementById("pg_stream_now").textContent = label;
 		}
 		// A restore is loaded a step per request: the host screen posts the form again with
@@ -6373,7 +6378,7 @@ function start_install_stream() {
 			var host = pg_install_host();
 			if (host) { host.pg_install_stream_done(title); return; }
 			document.getElementById("pg_stream_bar").style.width = "100%";
-			document.getElementById("pg_stream_percent").textContent = "%100";
+			document.getElementById("pg_stream_percent").textContent = ' . json_encode(pg_install_ui_percent(100)) . ';
 			document.getElementById("pg_stream_now").textContent = "";
 			document.getElementById("pg_stream_title").textContent = title;
 			document.getElementById("pg_stream_text").classList.add("d-none");
