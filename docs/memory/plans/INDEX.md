@@ -47,6 +47,17 @@
 - first-use-dead-ends-steps-2.md: Plan first-use-dead-ends, step FU3: a button's data-confirm-content question is asked in the panel's own confirm dialog, not the browser's; which handlers, the delete's look, what stays for later
 - first-use-dead-ends-steps.md: Plan first-use-dead-ends, steps FU1 (the Workspace's direct messages) and FU2 (the File Manager's New menu and the editor's close question): what each draws, the texts, tests, screen check
 - first-use-dead-ends.md: Plan (owner 2026-12-01): dead ends met on first use: direct messages' door, the File Manager's New menu, an editor closed unsaved, Delete asked in the browser's box; steps FU1 to FU3
+- flows-assist-box-card.md: Plan flows-assist-box: the work card of the "Complete with an assistant" box in its four states (board C) and the job record in the run view (board D), in words
+- flows-assist-box-engine.md: Plan flows-assist-box: the box's schema (tables ws_assist_jobs and ws_assist_items, column assist_job_id on ws_ai_requests and ws_ai_changes), its log lines and its modules
+- flows-assist-box-later.md: Plan flows-assist-box, Phases 2 to 5 of the "Complete with an assistant" box, not to be started: permissions and apply, more areas and the trial, Claude and agents, making forms and pages
+- flows-assist-box-limits.md: Plan flows-assist-box: the limits the "Complete with an assistant" box owns (instruction, memory texts, records and changes a run, turns, time, decision closing, tokens)
+- flows-assist-box-list.md: Plan flows-assist-box: how the "Complete with an assistant" box walks a list (AB4): record sources, filters, the cursor, skipping a record that has not changed
+- flows-assist-box-rules.md: Plan flows-assist-box: the owner's three answers of 2026-12-03 and the rules every step of the "Complete with an assistant" box keeps: the gate, the actor's rights, proposals
+- flows-assist-box-run.md: Plan flows-assist-box: how a job of the "Complete with an assistant" box runs: start, the brief, the assistant's tools, waiting for decisions, the six outcomes, the outputs
+- flows-assist-box-screens.md: Plan flows-assist-box: Phase 1's screens in words with their English labels: the box on the canvas, its Job and Outputs tabs (boards A and B of the drawing)
+- flows-assist-box-steps-2.md: Plan flows-assist-box: what the steps AB4-AB6 of the "Complete with an assistant" box change (over a list, the work card, the run record)
+- flows-assist-box-steps.md: Plan flows-assist-box: what the steps AB1-AB3 of the "Complete with an assistant" box change (schema, the box, the job engine) and what every step's PR says
+- flows-assist-box.md: Plan (owner 2026-12-03): the flow box "Complete with an assistant" (kind `assist`): an assistant checks and changes site records and reports on a work card; Phase 1 steps AB1-AB6
 - flows-first-use-steps.md: Steps FF1 to FF4 of flows-first-use: box names by kind in the trial, notices, card and log; the editor's List view, run card, badge and bar; Quick setup's dry check; words
 - flows-first-use.md: Plan (owner 2026-12-02): what a first flow meets on the Flows screens; four steps FF1-FF4: box names, the editor's List and run views, Quick setup's Summary, words
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
