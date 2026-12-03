@@ -226,7 +226,8 @@ console.log(JSON.stringify({
 		S.presentKey('ArrowLeft', 0, 3), S.presentKey('Backspace', 2, 3), S.presentKey('Home', 2, 3), S.presentKey('End', 0, 3),
 		S.presentKey('Escape', 1, 3), S.presentKey('a', 1, 3)],
 	swipes: [S.presentSwipe(3, -4, 0, 3), S.presentSwipe(-80, 10, 0, 3), S.presentSwipe(80, -10, 2, 3), S.presentSwipe(80, 0, 0, 3),
-		S.presentSwipe(-80, 0, 2, 3), S.presentSwipe(20, 90, 1, 3), S.presentSwipe(25, 0, 1, 3)]
+		S.presentSwipe(-80, 0, 2, 3), S.presentSwipe(20, 90, 1, 3), S.presentSwipe(25, 0, 1, 3)],
+	tabs: [S.presentTab(-1, 2, false), S.presentTab(0, 2, false), S.presentTab(1, 2, false), S.presentTab(-1, 2, true), S.presentTab(0, 2, true), S.presentTab(-1, 1, false), S.presentTab(0, 1, true)]
 }));
 JS
 	);
@@ -243,4 +244,6 @@ JS
 	pg_assert_same(array(1, 2, 2, 2, 0, 1, 0, 2, 'close', -1), $result['keys'], 'Present\'s keys, no wrap at either end, Escape closes');
 	// A phone has no keys: a tap goes on, a swipe to the right goes back.
 	pg_assert_same(array(1, 1, 1, 0, 2, -1, -1), isset($result['swipes']) ? $result['swipes'] : null, 'a tap or a swipe left goes on, a swipe right back, no wrap; up, down or short drags do nothing');
+	// Tab went to Close every time: a canvas's Play was never reached.
+	pg_assert_same(array(0, 1, 0, 1, 1, 0, 0), isset($result['tabs']) ? $result['tabs'] : null, 'Tab and Shift+Tab go round the layer\'s buttons');
 }

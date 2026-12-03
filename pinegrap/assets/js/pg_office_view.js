@@ -10691,6 +10691,16 @@
         return -1;
     }
 
+    // The button Tab (back: Shift+Tab) moves Present's focus to among its
+    // count buttons from the one at index (-1: none of them), round.
+    function presentTab(index, count, back) {
+        if (index < 0) {
+            return back ? count - 1 : 0;
+        }
+
+        return (index + (back ? count - 1 : 1)) % count;
+    }
+
     // "Slide 3 of 24" with the slide's title after it, for a screen reader.
     function slideName(strings, n, count, title) {
         var name = String(strings.slide_of || '').replace('{1}', n).replace('{2}', count);
@@ -11437,10 +11447,14 @@
                 to = presentKey(event.key, at, order.length);
 
                 if (to === -1) {
+                    // The focus stays on the layer, going round its buttons
+                    // (Play, then Close).
                     if (event.key === 'Tab') {
+                        var buttons = playButton ? [playButton, closeButton] : [closeButton];
+
                         event.preventDefault();
                         event.stopPropagation();
-                        closeButton.focus();
+                        buttons[presentTab(buttons.indexOf(document.activeElement), buttons.length, event.shiftKey)].focus();
                     }
 
                     return;
@@ -11713,6 +11727,7 @@
             presentOrder: presentOrder,
             presentKey: presentKey,
             presentSwipe: presentSwipe,
+            presentTab: presentTab,
             canvasCount: canvasSceneCount,
             canvasView: canvasViewOf,
             canvasPages: canvasPages,
