@@ -212,6 +212,7 @@
 - bug-hunt-areas-product-editing.md: The bug hunt of product editing in the panel (2026-12-01): four faults fixed, what was read clean, what earlier hunts had read
 - bug-hunt-areas-product-feeds.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
 - bug-hunt-areas-product-form-uploads.md: The bug hunt of product form file uploads (#10782, 2026-11-20): the two faults fixed, the issue opened, what was read clean [decision: here]
+- bug-hunt-areas-product-picture-tiles.md: Bug hunt of the product picture tiles PT3 to PT7 (2026-12-03): picture menu, file actions, compress switch, variant strip, contact photo; fixed, clean, left
 - bug-hunt-areas-product-questions.md: The bug hunt of product questions (2026-12-02): four faults fixed in the reply rules, the second answer, the answer's notification and the widget, what was read clean
 - bug-hunt-areas-product-variants-stock.md: The bug hunt of product variants and stock (area 30, 2026-11-24): three faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-products-bulk-edit.md: Bug hunt of products bulk editing (2026-12-02): Modify Selected (edit_products.php) and the Catalog Manager bulk edit; four faults fixed, what was read clean, the sandbox screen check
@@ -272,6 +273,8 @@
 - bug-hunt-areas-task-read.md: The task-read bug hunt (2026-11-29, #12491): workspace_task_read.js and workspace_my_tasks_board.js; what it fixed, opened and read clean
 - bug-hunt-areas-tax-automatic.md: Bug hunt of automatic tax (TX1-TX3, night of 2026-11-29): the EU rate list, its change notice, the switch, the One-Stop Shop Report; one fault fixed, one issue, what read clean
 - bug-hunt-areas-tax-rates-calculation.md: Bug hunt of tax rates calculation (area 50, 2026-11-24): zone and product rates, tax-inclusive prices, per-rate rounding; two cart widget faults fixed, what read clean
+- bug-hunt-areas-tax-zones-first-use.md: Bug hunt of tax zones after plan tax-zones-first-use TZ1-TZ3 (2026-12-03): the address lookup, the whole-country rule, the tax zone form, All Tax Zones, the ERP readers, the 11.0.301 notice
+- bug-hunt-areas-tiktok-shop-connector.md: Second bug hunt of the TikTok Shop connector, TT1 to TT5b (2026-12-03, PR #13094): orders, shipment and the privacy rule read; two faults fixed, issue #13096 opened, what read clean
 - bug-hunt-areas-tiktok-shop.md: Bug hunt of the TikTok Shop connector as landed in TT1 to TT4 (2026-12-02): what was read, the two faults fixed, the screens opened on a sandbox, what read clean, what was left open
 - bug-hunt-areas-toolbar-side-menu.md: Bug hunt of the panel's top bar and main menu (2026-12-01): menus opening by themselves, the phone at 390 px; the drawer's scroll and cut-off panel entries fixed, what read clean
 - bug-hunt-areas-translations-screen.md: The bug hunt of the Translations screen (night of 2026-11-29, area 5): the faults fixed in the Activity drawer, the issues opened, what was read clean

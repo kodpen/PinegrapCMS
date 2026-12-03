@@ -36,6 +36,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `office-formula-*`: 6 files.
 - `office-pptx-*`: 9 files.
 - `office-sheet-*`: 20 files; start at `office-sheets.md`.
+- `vendor-api-*`: 6 files.
 - `visitor-push-*`: 10 files; start at `visitor-push.md`.
 
 ## Files

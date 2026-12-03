@@ -551,7 +551,7 @@ description: Generated from the module field of the memory files: each includes/
 - `tiktok_shop`: [[marketplace-tiktok]], [[tiktok-shop-categories]], [[tiktok-shop-connection]], [[tiktok-shop-listings]], [[tiktok-shop-orders]], [[tiktok-shop-search-products]], [[tiktok-shop-shipment]], [[tiktok-shop-stock-price]]
 - `translate`: [[content-translation-fallback-engine]], [[content-translation-owner-save-jobs]], [[content-translation-record-save-jobs]], [[error-screen-language-and-status]], [[site-search-translated]], [[translation-sign-in-redirects]], [[translation-source-save]], [[translations-screen-activity]], [[translations-screen-automation]], [[translations-screen-not-served]]
 - `tree_search`: [[tree-search]]
-- `update`: [[ca-store-choice]], [[migration-screen]], [[update-rollback-installer]], [[update-screens-finish]], [[update-status-tile]]
+- `update`: [[ca-store-choice]], [[migration-screen]], [[update-rollback-installer]], [[update-screens-finish]], [[update-status-tile]], [[vendor-api-update-file-unavailable]]
 - `user_list`: [[user-list-folder-filters]], [[user-screens-names-and-dates]]
 - `user_list_edit`: [[list-table-quick-edit-users]]
 - `user_picker`: [[user-picker-search]]
