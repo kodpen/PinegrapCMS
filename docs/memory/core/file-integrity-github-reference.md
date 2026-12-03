@@ -6,12 +6,12 @@ description: Integrity reference from 2026.4.5: the release tag's tree on GitHub
 ## Where does the reference come from?
 - `pg_integrity_github_reference()` asks `api.github.com` for a tag's tree in `kodpen/PinegrapCMS` and keeps the blobs under `pinegrap/` in scope. Tags tried (`pg_integrity_release_tags()`): the `git_ref` of `data/update_build.json` (`pg_integrity_build_ref()`), then `v<version>`.
 - The build file's ref counts on either channel since PR #12232: a site switched back to Stable keeps the beta's files until a stable release replaces them, and against `v<version>` it showed a false "missing or tampered" alarm. `v<version>-beta` is no longer tried: no such tag exists, a pre-release is `v<version>-beta.<YYYYMMDDHHMM>`.
-- A beta install without the build file (the old updater's hop, a hand-installed full package) is checked against `v<version>`: yellow `not_released` until the stable tag exists, then a mismatch until Repair Software installs a build.
+- Without the build file (the old updater's hop to a beta from the Kodpen site, a hand-installed package) the files on disk choose: `v<version>` when they all match it, else the newest three `v<version>-beta.*` tags (`pg_integrity_beta_tags()`, `git/matching-refs`), the one with the fewest differing files (`pg_integrity_tree_mismatches()`; a tie keeps the earlier). Before, every 2026.4.10 site moved to a beta read "not tagged". Tests: `tests/integrity_beta_reference_test.php`.
 - Cached in `data/temp/hash_reference_github.json` under `pg_integrity_reference_key()` (version, plus `@<git_ref>` when one is asked; a cache without the key counts as its version), so another build is fetched anew; again every 12 hours (a failed attempt not within the hour for the same key), so a cache an intruder rewrote is replaced.
 - The request uses the update download's certificate checks (`pg_curl_tls()`) and never falls back to an unverified connection.
 - Files are compared by git blob SHA-1 (`pg_integrity_git_blob_matches()`): the file as on disk, with CRLF read as LF, or with every line ending CRLF (Git for Windows, FTP in ASCII mode).
 - No tag (`not_released`), a truncated tree or no answer: `unable_to_fetch_reference`, yellow in the widget.
-- Why: the old reference was hashed from the dev working tree and published on kodpen.com; it listed unpushed files, files being edited and leftovers, and every site installed from GitHub saw them as tampering. The tag cannot carry any of that.
+- Why: the old reference was hashed from the dev working tree (unpushed files, leftovers), so sites installed from GitHub saw tampering. The tag cannot carry any of that.
 
 ## What does a release have to do?
 - Nothing for the reference: none is generated or uploaded. The package is built from the tag and the tag is NEVER moved after the release; whatever the tag holds is the reference.

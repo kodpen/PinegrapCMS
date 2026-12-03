@@ -1,6 +1,6 @@
 ---
 name: bound-href-scheme
-description: A form field bound to a link's, form's, picture's or player's address never prints a javascript:, vbscript: or data: address
+description: A form field bound to a link's, form's, picture's or player's address never prints a javascript:, vbscript: or data: address, but an img src keeps an inline image
 module: widgets
 ---
 
@@ -15,6 +15,15 @@ When the value opens with `javascript:`, `vbscript:`, `livescript:` or
 characters and spaces dropped, any case) the address becomes `#`; the
 link's text still shows the value. Web, mail, phone and relative addresses
 print as before.
+
+## Can a picture's src hold an inline image?
+
+Yes: the `src` of an `img` tag keeps a `data:image/png`, `jpeg`, `gif`,
+`webp`, `avif` or `svg+xml` value (`pg_sw_address_is_inline_image()`,
+`pg_sw_token_starts_img_src()`); an img never runs what it shows. The rule
+blanked every inline SVG icon of the kodpen.com tools list (/araclar, its
+form field `ikon`) once the bound player brought `src` into it. A link, a
+form, a frame, `data-src` and a player's `src` or `poster` still print `#`.
 
 ## Why there and not in the template?
 

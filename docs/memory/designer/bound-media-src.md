@@ -9,7 +9,7 @@ module: designer, widgets
 - `_render_tree_node()` prints them through `pg_media_bound_attrs($tag, $props)` (`includes/fn/designer.php`): only a bound prop prints, and it wins over an Attributes panel `src`; an unbound player keeps its typed `src`, so trees without the binding render byte-identical. `_apply_bindings()` lists `poster` in `$renderable_props` (`data-pg-bind="poster:…"`).
 
 ## What address may it print?
-- The bound address rule: `pg_sw_token_starts_address()` takes `src` and `poster` beside `href`, `action` and `formaction`, so a value opening with `javascript:`, `vbscript:`, `livescript:` or `data:` prints `#` ([[bound-href-scheme]]). This now covers a bound `img src` too.
+- The bound address rule: `pg_sw_token_starts_address()` takes `src` and `poster` beside `href`, `action` and `formaction`, so a value opening with `javascript:`, `vbscript:`, `livescript:` or `data:` prints `#` ([[bound-href-scheme]]). This now covers a bound `img src` too, which keeps an inline `data:image/…` picture ([[bound-href-scheme]]).
 - Only the binding path opens: `{{token}}` in a `src`, `poster` or `srcset` entry of the Attributes panel stays refused ([[widget-attr-bindings]]). In the code view inside a widget, `{{token}}` typed into a player's `src`/`poster` becomes the binding (the Bind Data panel offers the prop).
 
 ## What does an empty value do?
