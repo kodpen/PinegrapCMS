@@ -60,13 +60,28 @@ function pg_payment_stripe_capabilities()
     return array('wallets', 'partial_refund', 'threeds', 'hosted_fields', 'order_currency', 'recurring' => 'store');
 }
 
+/**
+ * The fields in the order the Stripe Dashboard gives them: the webhook
+ * destination is made first (its signing secret exists only after that),
+ * then the two keys on the API keys page. Each help names the value as
+ * Stripe labels it and the page it is on.
+ *
+ * @return array
+ */
 function pg_payment_stripe_fields()
 {
     return array_merge(array(
         array(
+            'name'       => 'webhook_secret',
+            'type'       => 'secret',
+            'label'      => lang('Webhook Signing Secret'),
+            'help'       => lang('In Stripe: Signing secret, on the webhook destination\'s page.') . ' ' . lang('Starts with whsec_. Without it Stripe\'s messages are refused.'),
+            'max_length' => 255,
+        ),
+        array(
             'name'       => 'publishable_key',
             'label'      => lang('Publishable Key'),
-            'help'       => lang('Starts with pk_test_ or pk_live_. Test keys take test cards only.'),
+            'help'       => lang('In Stripe: API keys › Publishable key.') . ' ' . lang('Starts with pk_test_ or pk_live_. Test keys take test cards only.'),
             'required'   => true,
             'max_length' => 255,
         ),
@@ -74,15 +89,8 @@ function pg_payment_stripe_fields()
             'name'       => 'secret_key',
             'type'       => 'secret',
             'label'      => lang('Secret Key'),
-            'help'       => lang('Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.'),
+            'help'       => lang('In Stripe: API keys › Secret key.') . ' ' . lang('Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.'),
             'required'   => true,
-            'max_length' => 255,
-        ),
-        array(
-            'name'       => 'webhook_secret',
-            'type'       => 'secret',
-            'label'      => lang('Webhook Signing Secret'),
-            'help'       => lang('Starts with whsec_. Add the webhook address above in the Stripe Dashboard and copy its signing secret here; without it Stripe\'s messages are refused.'),
             'max_length' => 255,
         ),
         array(
@@ -92,6 +100,90 @@ function pg_payment_stripe_fields()
             'help'  => lang('Stripe\'s one-click checkout beside the card. Turn Link on in the Stripe Dashboard first.'),
         ),
     ), pg_payment_stripe_method_fields(pg_payment_stripe_store_currencies()));
+}
+
+/**
+ * The events notify() acts on, in the order the Dashboard lists them to be
+ * ticked. The webhook help and its link read the same list, and notify()
+ * ignores every event not in it.
+ *
+ * @return array
+ */
+function pg_payment_stripe_webhook_events()
+{
+    return array('payment_intent.succeeded', 'payment_intent.payment_failed', 'charge.refunded', 'charge.dispute.created');
+}
+
+/**
+ * The Dashboard mode the keys belong to, from their prefix: the publishable
+ * key first, else the secret (or restricted) key. Pure.
+ *
+ * @param string $publishable_key
+ * @param string $secret_key
+ * @return string 'test', 'live', or '' when neither names a mode
+ */
+function pg_payment_stripe_key_mode($publishable_key, $secret_key)
+{
+    foreach (array((string) $publishable_key, (string) $secret_key) as $key) {
+        if (preg_match('/^(pk|sk|rk)_(test|live)_/', trim($key), $match) === 1) {
+            return $match[2];
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A Stripe Dashboard address in a mode: test pages sit under /test. Pure.
+ *
+ * @param string $mode 'test' or 'live'
+ * @param string $path from the Dashboard's root, e.g. '/apikeys'
+ * @return string
+ */
+function pg_payment_stripe_dashboard_url($mode, $path)
+{
+    return 'https://dashboard.stripe.com' . (($mode === 'test') ? '/test' : '') . $path;
+}
+
+/**
+ * What the connection page shows to find the keys and make the webhook, for
+ * the mode of the saved keys; with none saved yet, the test pages (a store
+ * starts on test keys). Pure.
+ *
+ * @param array $settings pg_payment_settings(): values, secrets
+ * @return array note, portals (label, url), webhook (steps, events, link)
+ */
+function pg_payment_stripe_guide($settings)
+{
+    $publishable = isset($settings['values']['publishable_key']) ? (string) $settings['values']['publishable_key'] : '';
+    $secret = isset($settings['secrets']['secret_key']) ? (string) $settings['secrets']['secret_key'] : '';
+    $saved = pg_payment_stripe_key_mode($publishable, $secret);
+    $mode = ($saved === '') ? 'test' : $saved;
+    $events = pg_payment_stripe_webhook_events();
+
+    if ($saved === 'live') {
+        $note = lang('Live mode pages, for the saved live keys.');
+    } elseif ($saved === 'test') {
+        $note = lang('Test mode pages, for the saved test keys.');
+    } else {
+        $note = lang('Test mode pages; for live keys, the same pages without /test in the address.');
+    }
+
+    return array(
+        'note'    => $note,
+        'portals' => array(
+            array('label' => 'API keys', 'url' => pg_payment_stripe_dashboard_url($mode, '/apikeys')),
+            array('label' => 'Webhooks', 'url' => pg_payment_stripe_dashboard_url($mode, '/workbench/webhooks')),
+        ),
+        'webhook' => array(
+            'steps'  => lang('In Stripe: Developers › Workbench › Webhooks › Add destination. Tick these events, choose Webhook endpoint, and paste this address as the Endpoint URL.'),
+            'events' => $events,
+            'link'   => array(
+                'label' => lang('Open the form with the events ticked'),
+                'url'   => pg_payment_stripe_dashboard_url($mode, '/workbench/webhooks/create') . '?events=' . implode(',', $events),
+            ),
+        ),
+    );
 }
 
 function pg_payment_stripe_prepare($order, $amount)
@@ -2134,6 +2226,11 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
     };
     $currency = $text('currency');
     $raw = array('signature' => 'valid', 'event' => $type, 'id' => $text('id'), 'currency' => strtoupper($currency));
+
+    // The events the webhook help asks for; any other is acknowledged unused.
+    if (!in_array($type, pg_payment_stripe_webhook_events(), true)) {
+        return $ignored;
+    }
 
     switch ($type) {
         case 'payment_intent.succeeded':

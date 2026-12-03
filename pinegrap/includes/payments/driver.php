@@ -713,6 +713,93 @@ function pg_payment_driver_currencies($key)
 }
 
 /**
+ * What a driver's connection page shows to find its keys and make its
+ * webhook, from its optional pg_payment_<key>_guide($settings): several
+ * portal links in place of the definition's one 'portal', a note on them,
+ * and the webhook's steps, events and a link. Without the function, or with
+ * nothing usable in its answer, every part is empty and the page draws the
+ * definition's portal as before.
+ *
+ * @param string $key
+ * @param array  $settings pg_payment_settings()
+ * @return array note (text), portals (label, url), webhook (steps, events,
+ *               link: label, url, or null)
+ */
+function pg_payment_driver_guide($key, $settings)
+{
+    $guide = array('note' => '', 'portals' => array(), 'webhook' => array('steps' => '', 'events' => array(), 'link' => null));
+
+    if (!pg_payment_load($key) || !function_exists(pg_payment_function_name($key, 'guide'))) {
+        return $guide;
+    }
+
+    try {
+        $given = call_user_func(pg_payment_function_name($key, 'guide'), $settings);
+    } catch (\Throwable $exception) {
+        return $guide;
+    }
+
+    return pg_payment_driver_guide_normalize($given);
+}
+
+/**
+ * A driver's guide answer checked: texts trimmed, links only on https, event
+ * names only as Stripe-like dotted words. Pure.
+ *
+ * @param mixed $given
+ * @return array as pg_payment_driver_guide()
+ */
+function pg_payment_driver_guide_normalize($given)
+{
+    $text = function ($value) {
+        return is_string($value) ? trim($value) : '';
+    };
+    $link = function ($value) use ($text) {
+        if (!is_array($value) || !isset($value['label'], $value['url'])) {
+            return null;
+        }
+
+        $label = $text($value['label']);
+        $url = $text($value['url']);
+
+        return (($label !== '') && (preg_match('#^https://[^\s/"\'<>]+[^\s"\'<>]*$#i', $url) === 1)) ? array('label' => $label, 'url' => $url) : null;
+    };
+
+    $guide = array('note' => '', 'portals' => array(), 'webhook' => array('steps' => '', 'events' => array(), 'link' => null));
+
+    if (!is_array($given)) {
+        return $guide;
+    }
+
+    if (isset($given['portals']) && is_array($given['portals'])) {
+        foreach ($given['portals'] as $portal) {
+            $checked = $link($portal);
+
+            if ($checked !== null) {
+                $guide['portals'][] = $checked;
+            }
+        }
+    }
+
+    // A note describes the portal links, so it goes with them.
+    $guide['note'] = $guide['portals'] ? $text(isset($given['note']) ? $given['note'] : '') : '';
+
+    if (isset($given['webhook']) && is_array($given['webhook'])) {
+        $webhook = $given['webhook'];
+        $guide['webhook']['steps'] = $text(isset($webhook['steps']) ? $webhook['steps'] : '');
+        $guide['webhook']['link'] = $link(isset($webhook['link']) ? $webhook['link'] : null);
+
+        foreach ((isset($webhook['events']) && is_array($webhook['events'])) ? $webhook['events'] : array() as $event) {
+            if (is_string($event) && (preg_match('/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/', $event) === 1)) {
+                $guide['webhook']['events'][] = $event;
+            }
+        }
+    }
+
+    return $guide;
+}
+
+/**
  * A driver's capabilities.
  *
  * @param string $key

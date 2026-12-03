@@ -28,4 +28,6 @@ module: payments, connections_screen
 - Registry: `place` `connections.php`, `found_at` the card (`pgset-payments`, Givex `pgset-giftcards`), state `pg_payment_connection_ready()`: taking payments with the required keys stored (on PayPal's page either of the two).
 - No data step, table or column: the same `connect_apps` rows and `config` columns.
 
+Stripe's page (field order, labels, webhook events, mode links): `connections-stripe-page.md`.
+
 Tests: `tests/connections_payment_services_test.php`, `tests/gateway_masked_secrets_test.php`, `tests/payment_drivers_test.php`.

@@ -75,7 +75,7 @@ function test_connections_payment_services_fields_part()
 		return array_column(pg_payment_fields_part(pg_payment_fields($driver), 'card'), 'name');
 	};
 
-	pg_assert_same(array('publishable_key', 'secret_key', 'webhook_secret'), $keys('stripe'));
+	pg_assert_same(array('webhook_secret', 'publishable_key', 'secret_key'), $keys('stripe'));
 	pg_assert_same(array('link', 'method_ideal', 'method_bancontact', 'method_eps', 'method_p24', 'method_klarna', 'method_afterpay_clearpay', 'method_sepa_debit', 'method_blik'), $card('stripe'), 'Link and the payment methods stay on the card');
 	pg_assert_same(array('client_id', 'client_secret', 'webhook_id'), $keys('paypal'));
 	pg_assert_same(array('mode'), $card('paypal'), 'Mode stays on the card');
