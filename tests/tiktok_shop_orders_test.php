@@ -419,3 +419,25 @@ function test_tiktok_shop_ship_package_already_shipped()
 	pg_assert_true(strpos($result['error'], 'RM123456785GB') !== false);
 	pg_assert_same(1, count($calls));
 }
+
+function test_tiktok_shop_order_shipping_on_a_package_that_is_not_cancelled()
+{
+	// The first package's items were all cancelled: no order is written for
+	// it, so the shipping goes on the package that ships.
+	$order = tiktok_orders_fixture('orders-detail-split.json')['data']['orders'][0];
+	$order['payment']['original_shipping_fee'] = '2.99';
+	$order['line_items'][0]['display_status'] = 'CANCELLED';
+	$packages = pg_tiktok_shop_order_packages($order, 'GBP', 'no address');
+
+	pg_assert_same('CANCELLED', $packages[0]['remote_status']);
+	pg_assert_same(0, $packages[0]['shipping_cost']);
+	pg_assert_same('AWAITING_SHIPMENT', $packages[1]['remote_status']);
+	pg_assert_same(299, $packages[1]['shipping_cost']);
+
+	// Every package cancelled: the first keeps it, as nothing ships.
+	$order['line_items'][1]['display_status'] = 'CANCELLED';
+	$packages = pg_tiktok_shop_order_packages($order, 'GBP', 'no address');
+
+	pg_assert_same(299, $packages[0]['shipping_cost']);
+	pg_assert_same(0, $packages[1]['shipping_cost']);
+}
