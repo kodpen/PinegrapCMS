@@ -171,7 +171,7 @@ function test_workspace_flow_outputs_answered()
 		'whatsapp'    => array('ws_step_whatsapp_do', 'ws_step_whatsapp_fallback'),
 		'agent'       => array('ws_step_agent_settlement'),
 		// Its values are written by its job when the job ends.
-		'assist'      => array(),
+		'assist'      => array('ws_assist_result_data'),
 	);
 
 	$kinds = array_keys(ws_step_kinds());

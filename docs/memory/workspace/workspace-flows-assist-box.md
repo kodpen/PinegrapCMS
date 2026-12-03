@@ -4,7 +4,7 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 ---
 
 ## What is the box?
-- "Complete with an assistant" (kind `assist`, group and palette group "Assistant" after People) hands Pinegrap AI or a model assistant a job: an instruction, memory texts, one record or a list, by proposals a person decides. Code `includes/workspace/flow_assist_box.php` (prefix `ws_step_assist_`), tests `tests/workspace_flow_assist_box_test.php`. The job engine and the work card come later.
+- "Complete with an assistant" (kind `assist`, group and palette group "Assistant" after People) hands Pinegrap AI or a model assistant a job: an instruction, memory texts, one record or a list, by proposals a person decides. Code `includes/workspace/flow_assist_box.php` (prefix `ws_step_assist_`), tests `tests/workspace_flow_assist_box_test.php`. Its jobs: `workspace-flows-assist-jobs.md`; the work card comes later.
 
 ## Is it offered?
 - Only while `WS_ASSIST_READY` is true (false; `defined() || define()`, so a sandbox's config.php may define it true). False: in `ws_flow_kinds_not_offered()`, `steps.assist` of `ws_flow_js_config()` is false (the palette hides it), the graph check names "cannot be published yet" (`ws_step_assist_not_ready()`) and a run that meets it fails with that sentence.
@@ -27,6 +27,6 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 
 ## Which tables hold it?
 - `ws_assist_jobs` (one row a run of a box: step, node, card, actor, assistant, mode, status, outcome, `config`, `log`, `summary`, counts, tokens, cursor, times; states queued, running, waiting, done, stopped, failed) and `ws_assist_items` (one a record: position, record, status, hash, request, note, question, answer; `idx_record` finds a record's last look). `assist_job_id` on `ws_ai_requests` and `ws_ai_changes` (0 none). VARCHAR states, never ENUM.
-- Step `upgrade_2026_11_0_ws_assist_jobs()`, 11.0.302; both tables in `get_tables()`. Nothing writes them yet.
+- Step `upgrade_2026_11_0_ws_assist_jobs()`, 11.0.302; both tables in `get_tables()`. Written by the jobs (`workspace-flows-assist-jobs.md`).
 
 Related: docs/memory/plans/flows-assist-box.md, docs/memory/workspace/workspace-flows-adding.md

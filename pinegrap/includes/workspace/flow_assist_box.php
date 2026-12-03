@@ -393,11 +393,35 @@ function ws_step_assist_check($viewer, $config)
         return $fail(lang('The channel it reports to is gone, or you cannot post in it.'));
     }
 
+    // The assistant is asked in the report channel, so it must be allowed
+    // there: Pinegrap AI by the channel's rule, a model assistant by its row.
+    $model = (strpos($config['assistant'], 'model:') === 0) && function_exists('ws_model_agent_row') ? ws_model_agent_row(ws_model_agent_id_of($config['assistant'])) : null;
+    $allowed = $model ? ws_model_channel_allowed($model, $channel) : (($config['assistant'] === 'ai') && ws_ai_channel_allowed($channel));
+    $refusal = ws_step_assist_channel_refusal((string) $assistants[$config['assistant']]['name'], (string) $channel['name'], $allowed);
+
+    if ($refusal !== '') {
+        return $fail($refusal);
+    }
+
     return array('ok' => true, 'error' => '', 'paused' => false, 'action' => array(
         'type'           => 'assist',
         'assistant_name' => (string) $assistants[$config['assistant']]['name'],
         'channel_name'   => (string) $channel['name'],
     ) + $config);
+}
+
+/**
+ * Why the box cannot report where it should: the assistant chosen is not
+ * allowed in the report channel; '' when it is. Pure but for lang().
+ *
+ * @param string $assistant the assistant's name
+ * @param string $channel   the report channel's name
+ * @param bool   $allowed
+ * @return string
+ */
+function ws_step_assist_channel_refusal($assistant, $channel, $allowed)
+{
+    return $allowed ? '' : lang(array('string' => '{var:1} may not be asked in #{var:2}.', 'vars' => array((string) $assistant, (string) $channel)));
 }
 
 /**

@@ -1899,8 +1899,13 @@ function ws_step_idempotency_key($run_id, $node_id, $pass)
  */
 function ws_step_result_shown($kind, $outcome, $text, $edit)
 {
-    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'agent'), true) || ((string) $text === '')) {
+    if ($edit || !in_array((string) $kind, array('change', 'condition', 'start_flow', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'agent', 'assist'), true) || ((string) $text === '')) {
         return (string) $text;
+    }
+
+    // So may an assistant's job and why it failed.
+    if ((string) $kind === 'assist') {
+        return in_array((string) $outcome, array('', 'failed'), true) ? lang('The assistant\'s job gave no result.') : lang('The assistant\'s job ended.');
     }
 
     // What the model read and said may name a record the reader does not
@@ -2242,12 +2247,18 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         return;
     }
 
-    // A site that does not run assistant jobs starts none: the box fails
-    // with the reason instead of reaching the scheduled actions.
+    // An assistant's job is written and handed over, and the box waits for
+    // it (assist_jobs.php). A site that does not run assistant jobs starts
+    // none: the box fails with the reason.
     if ($kind === 'assist') {
-        $end = ws_step_settlement(false, $routed);
-        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], ws_step_assist_not_ready(lang('Complete with an assistant'), false));
+        if (!WS_ASSIST_READY) {
+            $end = ws_step_settlement(false, $routed);
+            ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], ws_step_assist_not_ready(lang('Complete with an assistant'), false));
 
+            return;
+        }
+
+        ws_assist_job_start($run, $step, $node, $owner, $action, $routed);
         return;
     }
 

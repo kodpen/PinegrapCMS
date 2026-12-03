@@ -3270,6 +3270,11 @@ function ws_flow_step_recheck($step)
         return ws_step_agent_recheck($step);
     }
 
+    // An assistant's job box waiting for its job (assist_jobs.php).
+    if (function_exists('ws_assist_recheck') && (ws_step_assist_key_job($step['wait_key']) > 0)) {
+        return ws_assist_recheck($step);
+    }
+
     // A table box waiting for its table's owner to be back (steps.php).
     if (ws_step_row_wait_table($step['wait_key']) > 0) {
         return ws_step_row_recheck($step);
