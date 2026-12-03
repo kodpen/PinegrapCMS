@@ -224,13 +224,14 @@ function pg_css_bundle_tags($bundle)
  * is pg_default_control_panel_stylesheet_url(), which init.php gives
  * CONTROL_PANEL_STYLESHEET_URL when config.php names none.
  *
+ * @param bool|null $minified null to follow ENVIRONMENT_SUFFIX, false for the sources
  * @return array URLs, in load order, not escaped for HTML
  */
-function pg_default_control_panel_stylesheet_urls()
+function pg_default_control_panel_stylesheet_urls($minified = null)
 {
     $urls = array();
 
-    foreach (pg_css_bundle_files('assets/css/backend.min.css') as $file) {
+    foreach (pg_css_bundle_files('assets/css/backend.min.css', $minified) as $file) {
         $urls[] = PATH . SOFTWARE_DIRECTORY . '/' . $file . '?v=' . @filemtime(PG_FUNCTIONS_DIR . '/' . $file);
     }
 
@@ -244,17 +245,32 @@ function pg_default_control_panel_stylesheet_urls()
  * (the first of $default_urls), every default address is loaded, in src
  * mode one a source of backend.min.css.
  *
+ * A configured address whose path is the panel's own first source
+ * (backend.src.css: the example data/config(default).php gives, or a src-mode
+ * default saved with an older ?v=) is followed by the other sources, as the
+ * first alone lacks every rule kept in a source of its own.
+ *
  * @param string $configured   CONTROL_PANEL_STYLESHEET_URL
  * @param array  $default_urls pg_default_control_panel_stylesheet_urls()
+ * @param array  $source_urls  pg_default_control_panel_stylesheet_urls(false)
  * @return array URLs, in load order
  */
-function pg_control_panel_stylesheet_urls($configured, $default_urls)
+function pg_control_panel_stylesheet_urls($configured, $default_urls, $source_urls = array())
 {
     $configured = (string) $configured;
     $default_urls = array_values((array) $default_urls);
+    $source_urls = array_values((array) $source_urls);
 
     if (isset($default_urls[0]) && ($configured === $default_urls[0])) {
         return $default_urls;
+    }
+
+    if (isset($source_urls[0]) && ($configured !== '')) {
+        $path = (string) parse_url($configured, PHP_URL_PATH);
+
+        if (($path !== '') && ($path === (string) parse_url($source_urls[0], PHP_URL_PATH))) {
+            return array_merge(array($configured), array_slice($source_urls, 1));
+        }
     }
 
     return array($configured);
@@ -271,7 +287,7 @@ function pg_control_panel_stylesheet_tags()
     $configured = defined('CONTROL_PANEL_STYLESHEET_URL') ? CONTROL_PANEL_STYLESHEET_URL : pg_default_control_panel_stylesheet_url();
     $tags = array();
 
-    foreach (pg_control_panel_stylesheet_urls($configured, pg_default_control_panel_stylesheet_urls()) as $url) {
+    foreach (pg_control_panel_stylesheet_urls($configured, pg_default_control_panel_stylesheet_urls(), pg_default_control_panel_stylesheet_urls(false)) as $url) {
         $tags[] = '<link rel="stylesheet" type="text/css" href="' . h($url) . '" />';
     }
 
