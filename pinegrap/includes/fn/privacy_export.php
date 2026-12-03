@@ -1671,6 +1671,27 @@ function pg_privacy_export_phones(array $rows)
 }
 
 /**
+ * The accounts the role rule is checked over: the person's own, and those
+ * whose address is one of the person's without being tied to them (a
+ * contact opened by id that has an administrator's address). The pack reads
+ * every address found, so their orders, mail and requests would be in it.
+ * They are checked, not exported, as the erasure checks them.
+ *
+ * @param array $found  pg_privacy_export_find()
+ * @return array  user rows keyed by id
+ */
+function pg_privacy_export_check_users(array $found)
+{
+    $users = $found['users'];
+
+    if (!empty($found['person']['emails'])) {
+        $users += _pg_privacy_export_users(_pg_privacy_export_in('user_email', $found['person']['emails']));
+    }
+
+    return $users;
+}
+
+/**
  * Find a person and read their pack, unless the operator may not export
  * them.
  *
@@ -1687,7 +1708,7 @@ function pg_privacy_export_build(array $input, array $operator, array $meta)
         return array('status' => 'empty', 'found' => $found, 'document' => null);
     }
 
-    if (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, $found['users'])) {
+    if (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, pg_privacy_export_check_users($found))) {
         return array('status' => 'refused', 'found' => $found, 'document' => null);
     }
 

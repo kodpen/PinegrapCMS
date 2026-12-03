@@ -739,7 +739,7 @@ function pg_privacy_request_gather(array $request, array $operator)
 
     if (pg_privacy_export_is_empty($found['person'])) {
         $out['status'] = 'empty';
-    } elseif (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, $found['users'])) {
+    } elseif (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, pg_privacy_export_check_users($found))) {
         $out['status'] = 'refused';
     } else {
         $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found), array());
