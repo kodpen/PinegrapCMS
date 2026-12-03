@@ -20,6 +20,6 @@ description: Bug hunt of the forms API and the MCP form tools (2026-12-02): five
 - On a sandbox at 1440 and 390 px: Applications, New application, Details and permissions (the Forms and Reply to forms rows), and Submitted Form. The sandbox starter has no designed record page, so "View on the page" was not reached.
 
 ## What was left?
-- A required check of the update covers fields sent and, when completing, fields stored; the Title address name is still made unique by `update_submitted_form_address_name()` rather than refused.
+- A required check of the update covers fields sent and, when completing, fields stored. The taken Title of an update is refused since #13102 (`bug-hunt-areas-mcp-form-posting.md`).
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/api/api-form-submission-writes.md
