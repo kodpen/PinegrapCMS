@@ -11,6 +11,7 @@ module: cloudflare_tools
 
 ## What does the page show then?
 - One form error: the reason (`pg_cloudflare_answer_reason()`, e.g. "Cloudflare does not know the API token. Check CLOUDFLARE_API_TOKEN in the site's config file (data/config.php).") and the link "Open API Tokens on Cloudflare" (`https://dash.cloudflare.com/profile/api-tokens`). The DNS and setting errors are replaced by it, the analytics note is left out.
+- A 401 always gets the "does not know the API token" sentence: a made-up token is answered 401 with code 10000 on most reads, which elsewhere means a missing permission.
 - The switches are drawn disabled as unread, the audit and firewall tables show the same reason in their row, the WebP cache rule card "Could not be read".
 - The token is a constant in `data/config.php`; no Site Settings field edits it.
 

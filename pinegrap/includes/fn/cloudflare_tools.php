@@ -99,8 +99,9 @@ function pg_cloudflare_known_reason($code, $message, $status)
         return lang('Cloudflare is limiting requests from this site for now. Wait a few minutes, then open the screen again.');
     }
 
-    // 1000, 6003, 6111 and 9109: the token is not one Cloudflare knows.
-    if (pg_cloudflare_token_unknown($code, $message)) {
+    // 1000, 6003, 6111 and 9109: the token is not one Cloudflare knows. A
+    // 401 says the same whatever its code: a made-up token gets 10000 there.
+    if (pg_cloudflare_token_unknown($code, $message) || ((int) $status === 401)) {
         return lang('Cloudflare does not know the API token. Check CLOUDFLARE_API_TOKEN in the site\'s config file (data/config.php).');
     }
 

@@ -132,6 +132,7 @@ function test_cloudflare_answer_reason_known_errors()
 	pg_assert_same($limited, pg_cloudflare_answer_reason(array('status' => 429, 'json' => null)), 'HTTP 429 without a body');
 	pg_assert_same($limited, pg_cloudflare_answer_reason(array('status' => 200, 'json' => array('errors' => array(array('message' => 'rate limiter budget exceeded'))))), 'a GraphQL error has no numeric code');
 	pg_assert_same($refused, pg_cloudflare_known_reason(0, 'Authentication error', 403), 'matched on the message alone');
+	pg_assert_same($unknown, pg_cloudflare_answer_reason($answer(401, 10000, 'Authentication error')), 'a 401 is the token itself, whatever its code');
 	pg_assert_same('', pg_cloudflare_known_reason(1006, 'Unknown zone setting', 400), 'any other error keeps its own text');
 
 	$tr = pg_lang_map('tr');
