@@ -11,7 +11,8 @@ module: office
 ## What does Present do?
 - A near-black layer `.office-slides-present` (`--bs-gray-900`) inside the preview (so Quick Look's focus trap keeps it), asked for the browser's full screen; without the Fullscreen API it fills the window.
 - It starts at the chosen slide and skips hidden slides, as a slide show does, unless every slide is hidden (`presentOrder()`). Each slide fills the screen in its ratio, larger than its own size when the screen is (`presentFit()`), drawn by the same painter as the strip.
-- Keys (`presentKey()`): Right, Down, Page Down, Space, Enter next; Left, Up, Page Up, Backspace previous; Home, End; Escape closes. A click on the slide goes on. No wrap. Its keys are caught on the document before the window's; Quick Look's Escape steps back while `.office-slides-present` is on the page.
+- Keys (`presentKey()`): Right, Down, Page Down, Space, Enter next; Left, Up, Page Up, Backspace previous; Home, End; Escape closes. A click or tap on the slide goes on; a sideways swipe of 40 px goes on (left) or back (right) (`presentSwipe()`, #13108: a phone had no way back). No wrap.
+- Tab and Shift+Tab go round the layer's buttons (`presentTab()`; before #13108 always Close, so a canvas's Play was never reached). Its keys are caught on the document before the window's; Quick Look's Escape steps back while `.office-slides-present` is on the page.
 - Leaving the browser's full screen closes it; the preview then stays on the slide Present ended on. A screen reader hears "Slide 3 of 24: <title>"; the close button is "Close the presentation".
 
 ## What does Edit in Artifact Canvas do?

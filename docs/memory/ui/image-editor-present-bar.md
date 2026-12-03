@@ -9,6 +9,7 @@ module: image_editor
 - It hides after the pointer rests three seconds (`M.PRESENT_BAR_REST`, `M.presentBarHides()`), the pointer with it; a move, a key, a touch or a focus brings it back.
 - It never hides while one of its buttons shows the keyboard's focus (`:focus-visible`) or the Options card is open: a button clicked with the mouse keeps the focus without showing it and would hold the bar for ever.
 - A press on the bar or the card never moves on; a press elsewhere closes the card. Escape closes the card first, then Present.
+- Tab goes round the bar and the card (`trapTab()` with `present.box`, #13108); before, it went on to the editor's hidden controls under Present.
 
 ## What are the play options?
 - `doc.present` in the canvas document: `auto` (bool), `stay` (`'scene'` or 5, 10, 20, 30 seconds, `M.PRESENT_STAYS`), `loop` (bool). Absent or odd reads as off, the scene's own time, off (`M.presentOptions()`); set back to all three off, `M.presentOptionsSet()` deletes it, so the canvas saves as one never set.
