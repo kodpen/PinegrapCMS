@@ -2648,7 +2648,10 @@ function pg_vendor_update_package_facts($path)
  *                         (pg_update_channel() now), api_base and
  *                         openssl_verify_exists
  * @param array  $keys     key id => public PEM (pg_vendor_release_keys())
- * @param array  $observed openssl_verify_result, manifest_sha256, manifest
+ * @param array  $observed manifest_fetch and signature_fetch (http_status,
+ *                         bytes: what each address answered; absent when
+ *                         not told), openssl_verify_result, manifest_sha256,
+ *                         manifest
  *                         (pg_vendor_manifest_read(), null when it read
  *                         none), download (url_host, http_status,
  *                         redirected), size, sha256, first_bytes_hex,
@@ -2681,6 +2684,16 @@ function pg_vendor_update_steps($pin, $site, $keys, $observed, $from = 'signatur
 
                 if (!is_string($pin['sig_key_id']) || !isset($keys[$pin['sig_key_id']])) {
                     return $stop('refuse', $step, 'unknown_key_id');
+                }
+
+                // A file the server did not give is a download failure,
+                // told apart from a signature that does not verify.
+                foreach (array('manifest', 'signature') as $file) {
+                    $fetch = isset($observed[$file . '_fetch']) ? $observed[$file . '_fetch'] : null;
+
+                    if (is_array($fetch) && (((int) $fetch['http_status'] !== 200) || ((int) $fetch['bytes'] === 0))) {
+                        return $stop('refuse', $step, $file . '_unavailable');
+                    }
                 }
 
                 if (!array_key_exists('openssl_verify_result', $observed)) {
@@ -2803,12 +2816,19 @@ function pg_vendor_update_security_event($reason)
  * What the update and repair screens say of a refusal of
  * pg_vendor_update_steps().
  *
- * @param string $reason
+ * @param string   $reason
+ * @param int|null $http_status what the update server answered, for
+ *                              manifest_unavailable and signature_unavailable
  * @return string
  */
-function pg_vendor_update_refusal_message($reason)
+function pg_vendor_update_refusal_message($reason, $http_status = null)
 {
     switch ($reason) {
+        case 'manifest_unavailable':
+        case 'signature_unavailable':
+            return (($http_status !== null) && ((int) $http_status !== 200))
+                ? lang(array('string' => 'The update files could not be downloaded from the update server (HTTP {var:1}). Nothing was installed.', 'vars' => array((int) $http_status)))
+                : lang('The update server sent empty update files, so they could not be downloaded. Nothing was installed.');
         case 'signature_unverifiable':
             return lang('This server cannot verify the signature of the update (the OpenSSL extension of PHP is missing), so nothing was installed.');
         case 'unknown_key_id':
@@ -2870,14 +2890,15 @@ function pg_vendor_update_download($pin)
         return array('ok' => false, 'reason' => 'download_failed', 'message' => $message, 'log' => $log, 'security' => false);
     };
 
-    $refused = function ($result) use ($pin) {
+    $refused = function ($result, $http_status = null) use ($pin) {
         $security = pg_vendor_update_security_event($result['reason']);
 
         return array(
             'ok'       => false,
             'reason'   => $result['reason'],
-            'message'  => pg_vendor_update_refusal_message($result['reason']),
-            'log'      => 'software update ' . $pin['version'] . ($security ? ' refused as a security event' : ' refused') . ' at the ' . $result['stopped_at'] . ' check: ' . $result['reason'] . '.',
+            'message'  => pg_vendor_update_refusal_message($result['reason'], $http_status),
+            'log'      => 'software update ' . $pin['version'] . ($security ? ' refused as a security event' : ' refused') . ' at the ' . $result['stopped_at'] . ' check: ' . $result['reason']
+                . (($http_status !== null) ? ' (HTTP ' . (int) $http_status . ')' : '') . '.',
             'security' => $security,
         );
     };
@@ -2911,8 +2932,10 @@ function pg_vendor_update_download($pin)
         return $fetch_failed($signature);
     }
 
-    // A manifest or signature the server did not give is no signature:
-    // openssl_verify() is not called.
+    // A manifest or signature the server did not give (not 200, or empty)
+    // is refused as a download failure; openssl_verify() is not called.
+    $observed['manifest_fetch'] = array('http_status' => $manifest['status'], 'bytes' => strlen((string) $manifest['body']));
+    $observed['signature_fetch'] = array('http_status' => $signature['status'], 'bytes' => strlen((string) $signature['body']));
     $observed['openssl_verify_result'] = (($manifest['status'] === 200) && ($signature['status'] === 200))
         ? pg_vendor_update_verify($manifest['body'], $signature['body'], $keys[$pin['sig_key_id']])
         : null;
@@ -2922,7 +2945,9 @@ function pg_vendor_update_download($pin)
     $result = pg_vendor_update_steps($pin, $site, $keys, $observed);
 
     if ($result['outcome'] === 'refuse') {
-        return $refused($result);
+        $unavailable = array('manifest_unavailable' => $manifest, 'signature_unavailable' => $signature);
+
+        return $refused($result, isset($unavailable[$result['reason']]) ? $unavailable[$result['reason']]['status'] : null);
     }
 
     if (is_file($path)) {

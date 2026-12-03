@@ -405,6 +405,22 @@ function test_vendor_update_refusal_texts()
 	pg_assert_true(pg_vendor_update_security_event('manifest_mismatch'), 'another manifest');
 	pg_assert_false(pg_vendor_update_security_event('signature_unverifiable'), 'a server without OpenSSL');
 	pg_assert_false(pg_vendor_update_security_event('not_newer'), 'already installed');
+	pg_assert_false(pg_vendor_update_security_event('manifest_unavailable'), 'a manifest not downloaded');
+	pg_assert_false(pg_vendor_update_security_event('signature_unavailable'), 'a signature not downloaded');
+}
+
+// A manifest or signature not downloaded is told as a download problem with
+// the server's HTTP status, never as a signature that does not verify.
+function test_vendor_update_unavailable_files_texts()
+{
+	$http = pg_vendor_update_refusal_message('signature_unavailable', 500);
+	pg_assert_true(strpos($http, 'HTTP 500') !== false, 'the status is named');
+	pg_assert_same($http, pg_vendor_update_refusal_message('manifest_unavailable', 500), 'one text for both files');
+	pg_assert_true($http !== pg_vendor_update_refusal_message('signature_invalid'), 'not the signature text');
+
+	$empty = pg_vendor_update_refusal_message('signature_unavailable', 200);
+	pg_assert_true(strpos($empty, 'HTTP') === false, 'an empty body names no status');
+	pg_assert_true($empty !== pg_vendor_update_refusal_message('signature_invalid'), 'an empty body is not the signature text');
 }
 
 // The verified manifest's git_ref goes into the pin; the installed build is
