@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/readme/logo.webp" width="440" height="111" alt="Pinegrap: das Astronauten-Eichhörnchen in seinem Weltraumfenster und der Schriftzug Pinegrap">
+</p>
+
 # Pinegrap CMS
 
 [English](README.md) | [Türkçe](README.tr.md) | **Deutsch**

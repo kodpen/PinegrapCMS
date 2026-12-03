@@ -1,5 +1,5 @@
 <p align="center">
-  <img src=".github/readme/mascot.webp" width="128" height="128" alt="Pinegrap maskotu: astronot sincap">
+  <img src=".github/readme/logo.webp" width="440" height="111" alt="Pinegrap: uzay penceresindeki astronot sincap ve Pinegrap yazısı">
 </p>
 
 # Pinegrap CMS
