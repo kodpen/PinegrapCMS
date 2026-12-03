@@ -202,6 +202,18 @@ function test_feed_not_modified()
 	pg_assert_true(!pg_feed_not_modified('', '', $etag, $lm), 'nothing sent');
 }
 
+// A server that compresses the answer (Apache mod_deflate, mod_brotli) adds
+// its coding to the tag it sends; the reader sends that tag back.
+function test_feed_not_modified_compressed_tag()
+{
+	$etag = pg_feed_etag('<rss/>');
+	$bare = trim($etag, '"');
+	pg_assert_true(pg_feed_not_modified('"' . $bare . '-gzip"', '', $etag, 0), 'mod_deflate');
+	pg_assert_true(pg_feed_not_modified('"' . $bare . '-br"', '', $etag, 0), 'mod_brotli');
+	pg_assert_true(pg_feed_not_modified('W/"' . $bare . '-gzip"', '', $etag, 0), 'weak and compressed');
+	pg_assert_true(!pg_feed_not_modified('"' . $bare . 'x-gzip"', '', $etag, 0), 'another tag stays another');
+}
+
 // The field with the RSS role "content" as the item's full text: rich text
 // cleaned as the page prints it, addresses absolute.
 function test_feed_content_html()

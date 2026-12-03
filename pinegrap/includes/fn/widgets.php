@@ -6581,7 +6581,9 @@ function pg_feed_conditional_answer($content, $newest)
 // Whether a reader that sent back the feed's validators gets 304: an
 // If-None-Match header decides alone when sent (a listed tag, weak or not,
 // or *); otherwise If-Modified-Since at or after $last_modified (a
-// timestamp, 0 when the feed has no date). Pure.
+// timestamp, 0 when the feed has no date). A server that compresses the
+// answer adds its coding to the tag it sends (Apache: "-gzip", "-br"), and
+// the reader sends that tag back: it matches as the bare tag. Pure.
 function pg_feed_not_modified($if_none_match, $if_modified_since, $etag, $last_modified)
 {
     $if_none_match = trim((string)$if_none_match);
@@ -6590,7 +6592,7 @@ function pg_feed_not_modified($if_none_match, $if_modified_since, $etag, $last_m
         foreach (explode(',', $if_none_match) as $tag) {
             $tag = trim($tag);
             if (strncmp($tag, 'W/', 2) === 0) $tag = substr($tag, 2);
-            if ($tag !== '' && $tag === (string)$etag) return true;
+            if ($tag !== '' && ($tag === (string)$etag || preg_replace('/-(?:gzip|br|deflate)"$/', '"', $tag) === (string)$etag)) return true;
         }
         return false;
     }
