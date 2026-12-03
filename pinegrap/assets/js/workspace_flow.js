@@ -17875,6 +17875,18 @@
         items: function () {
             return state.graph ? state.graph.nodes : [];
         },
+        // Fit leaves the boxes beside the side card (a run's, a trial's, the
+        // chosen box's) where it lies over the canvas: opened, a run's
+        // waiting box was fitted under its card.
+        covered: function (rect) {
+            var side = (ui.side && !state.outline) ? ui.side.getBoundingClientRect() : null;
+
+            if (!side || !side.width || !side.height || (side.left <= rect.left) || (side.left >= rect.right) || (side.bottom <= rect.top) || (side.top >= rect.bottom)) {
+                return null;
+            }
+
+            return { right: rect.right - side.left + 16 };
+        },
         // A link on a box (the task of a waiting box) and the last run's
         // flag keep their own clicks and keys (Enter follows the link,
         // opens the fold).
