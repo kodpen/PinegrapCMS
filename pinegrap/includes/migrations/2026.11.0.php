@@ -291,6 +291,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_stock_returned();          // 11.0.299
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
+	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
 
 }
 
@@ -10261,5 +10262,104 @@ function upgrade_2026_11_0_zones_whole_country() {
 		install_skipped(lang('Commerce: no zone to tell about a whole country, or already told'));
 
 	}
+
+}
+
+
+
+// 11.0.302 - The "Complete with an assistant" box of the Workspace flows
+// (includes/workspace/assist_jobs.php). ws_assist_jobs keeps one row per run
+// of a box: the run, flow step and node it belongs to, the work card's
+// channel and message, the assistant, its settings for this run (JSON), its
+// log (JSON lines), its counts and times. ws_assist_items keeps one row per
+// record a job looks at or touches; idx_record finds a record's last look by
+// the same box. ws_ai_requests.assist_job_id and ws_ai_changes.assist_job_id
+// tie an assistant's request and a change it proposes to their job; existing
+// rows get 0, which is no job. Statuses are VARCHAR rather than ENUM, as in
+// the flow tables, so a state added later never turns into '' on a server
+// that has not run its step. Each table and column is added only when
+// missing, so a second run changes nothing.
+function upgrade_2026_11_0_ws_assist_jobs() {
+
+	install_create_table('ws_assist_jobs', "CREATE TABLE ws_assist_jobs (
+		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		flow_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		run_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		step_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		node_id       VARCHAR(32) NOT NULL DEFAULT '',
+		channel_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		message_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		actor_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		assistant     VARCHAR(16) NOT NULL DEFAULT '',
+		mode          VARCHAR(8) NOT NULL DEFAULT 'single',
+		status        VARCHAR(16) NOT NULL DEFAULT 'queued',
+		outcome       VARCHAR(16) NOT NULL DEFAULT '',
+		trial         TINYINT(1) NOT NULL DEFAULT 0,
+		error         VARCHAR(255) NOT NULL DEFAULT '',
+		config        MEDIUMTEXT NULL,
+		log           MEDIUMTEXT NULL,
+		summary       TEXT NULL,
+		looked        SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		skipped       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		proposed      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		applied       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		rejected      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		questions     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		left_over     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		tokens_in     INT UNSIGNED NOT NULL DEFAULT 0,
+		tokens_out    INT UNSIGNED NOT NULL DEFAULT 0,
+		cursor_from   INT UNSIGNED NOT NULL DEFAULT 0,
+		cursor_to     INT UNSIGNED NOT NULL DEFAULT 0,
+		decide_until  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		started_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		finished_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_step (step_id),
+		KEY idx_box (flow_id, node_id, id),
+		KEY idx_status (status, updated_at),
+		KEY idx_message (message_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('ws_assist_items', "CREATE TABLE ws_assist_items (
+		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		job_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		flow_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		node_id       VARCHAR(32) NOT NULL DEFAULT '',
+		position      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		record_type   VARCHAR(20) NOT NULL DEFAULT '',
+		record_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		title         VARCHAR(255) NOT NULL DEFAULT '',
+		status        VARCHAR(16) NOT NULL DEFAULT 'queued',
+		content_hash  CHAR(40) NOT NULL DEFAULT '',
+		request_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		note          VARCHAR(500) NOT NULL DEFAULT '',
+		question      TEXT NULL,
+		answer        VARCHAR(500) NOT NULL DEFAULT '',
+		tokens        INT UNSIGNED NOT NULL DEFAULT 0,
+		started_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		finished_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_job (job_id, position),
+		KEY idx_record (flow_id, node_id, record_type, record_id, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	foreach (array('ws_ai_requests', 'ws_ai_changes') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped($table . ' does not exist, skipped');
+
+			continue;
+
+		}
+
+		install_add_column($table, 'assist_job_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+		install_add_index($table, 'idx_assist_job', "INDEX idx_assist_job (assist_job_id)");
+
+	}
+
+	install_note('Workspace: the tables that will keep the jobs of the "Complete with an assistant" flow box and the records each job looks at are added. Nothing changes in the Workspace with this update.');
 
 }
