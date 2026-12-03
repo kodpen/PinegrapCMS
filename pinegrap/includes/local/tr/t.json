@@ -6338,6 +6338,7 @@
     "The page is now drawn by a \"{var}\" widget built from its layout; save the page to keep it.": "Sayfa artık yerleşiminden kurulan bir \"{var}\" bileşeniyle çiziliyor; korumak için sayfayı kaydedin.",
     "The page is now drawn by a \"{var}\" widget; save the page to keep it.": "Sayfayı artık bir \"{var}\" bileşeni çiziyor; korumak için sayfayı kaydedin.",
     "The page is out of date: reload it.": "Sayfa güncel değil: yeniden yükleyin.",
+    "The page is served with a noindex robots tag and is left out of the site map.": "Sayfa noindex robots etiketiyle sunulur ve site haritasından çıkarılır.",
     "The page is served with a noindex robots tag, is blocked in robots.txt and is left out of the site map.": "Sayfa noindex robots etiketiyle sunulur, robots.txt ile engellenir ve site haritasına eklenmez.",
     "The page is the home page now, so it stays on the site.": "Sayfa artık ana sayfa, bu yüzden sitede kalır.",
     "The page is yours in this tab now.": "Sayfa artık bu sekmede sizin.",

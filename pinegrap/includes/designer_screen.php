@@ -839,8 +839,7 @@ function pg_designer_screen_render($ctx)
                         bindPageIndexingSwitches({
                             noindex:  "pg_page_noindex",
                             nofollow: "pg_page_nofollow",
-                            sitemap:  "pg_page_sitemap",
-                            hint:     "pg_noindex_hint"
+                            sitemap:  "pg_page_sitemap"
                         });
                     }
                 });
@@ -2983,8 +2982,7 @@ function pg_designer_settings_modal($ctx)
     if (pg_page_noindex_ready() == TRUE) {
         $noindex_rows =
             pg_designer_setting(lang('Close to Search Engines (noindex)'),
-                lang('The page is served with a noindex robots tag, is blocked in robots.txt and is left out of the site map.')
-                . '<span class="sd-set-warn" id="pg_noindex_hint" style="display:none">' . lang('A page blocked in robots.txt is not crawled, so the noindex tag on it is never read. Use this before a page reaches the results; a page that is already listed can take a while to drop out.') . '</span>',
+                lang('The page is served with a noindex robots tag and is left out of the site map.'),
                 '<input type="hidden" name="page_noindex" value="0">
                 <div class="form-field"><div class="switch"><input class="sd-page-field" type="checkbox" role="switch" name="page_noindex" id="pg_page_noindex" value="1" data-page-key="page_noindex"></div></div>',
                 array('for' => 'pg_page_noindex', 'switch' => true)) .

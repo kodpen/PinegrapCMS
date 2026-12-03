@@ -89241,7 +89241,7 @@ const StyleDesigner = (function () {
         _pgSyncDraftBox(p);
         // The page's meta tag rows are drawn from its hidden field.
         _sdMetaListRender('page');
-        // Search keywords row + noindex hint follow their switches; the
+        // The search keywords row follows its switch; the
         // site map is not offered while the page is closed to search
         // engines (bindPageIndexingSwitches() in backend.src.js).
         var kwRow = document.getElementById('pg_search_kw_row');
@@ -89250,8 +89250,6 @@ const StyleDesigner = (function () {
         if (nf) nf.disabled = !p.page_noindex;
         var sm = document.getElementById('pg_page_sitemap');
         if (sm) sm.disabled = !!p.page_noindex;
-        var hint = document.getElementById('pg_noindex_hint');
-        if (hint) hint.style.display = p.page_noindex ? 'block' : 'none';
         // Settings modal headings name the page; its live lines and its
         // code field follow it.
         _sdSettingsCodeSync('pg_page_custom_jsonld');

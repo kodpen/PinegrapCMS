@@ -406,39 +406,6 @@ function pg_tr_sitemap_render($content)
 }
 
 /**
- * The robots.txt rules for the pages taken out of the search engines,
- * repeated under every language directory: a page hidden at /about is
- * hidden at /en/about too.
- *
- * @param array $rules "Disallow: /path..." lines
- * @return array
- */
-function pg_tr_robots_render($rules)
-{
-    $targets = pg_tr_target_languages();
-
-    if (!$targets || !$rules) {
-        return $rules;
-    }
-
-    $out = $rules;
-
-    foreach ($rules as $rule) {
-        if (!preg_match('~^Disallow:\s*(.*)$~', $rule, $m) || (strpos($m[1], PATH) !== 0)) {
-            continue;
-        }
-
-        $rest = substr($m[1], strlen(PATH));
-
-        foreach ($targets as $code => $row) {
-            $out[] = 'Disallow: ' . PATH . pg_tr_prefix($code) . '/' . $rest;
-        }
-    }
-
-    return array_values(array_unique($out));
-}
-
-/**
  * A Location header a script sends after a form posted from a page in
  * another language: a page address of this site gets the language's
  * directory, so the visitor lands on the confirmation, the cart or the

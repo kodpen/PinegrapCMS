@@ -15,7 +15,7 @@ Visitor statistics, page and article views, search engine index flags.
 - Split a long backfill into resumable steps: a time budget, a cursor saved after each chunk, the backfill's own MySQL time zone (`visitor-rollup-backfill-runtime.md`).
 - Make every query that reads the page sitemap flag also read noindex; `sitemap = 1` and `noindex = 1` never go together (`page-noindex-switch.md`).
 - Write a new page field from all four page screens (`add_page`, `edit_page`, `add/edit_system_style`); saving from another one drops it (`page-noindex-switch.md`).
-- Write a noindex page into robots.txt as three anchored lines, never a plain prefix, and never write a private-folder page there (`robots-txt-disallow-rules.md`).
+- Never write a page into robots.txt, noindex ones included: the file is public and a Disallow stops the noindex tag being read (`robots-txt-disallow-rules.md`).
 - Never assume a page renders an HTML document: a new splice or document rule first checks that the output is one (`seo-structure-non-html-output.md`).
 - Give every action link (login, register, reset, subscribe, remove from cart) `rel="nofollow"`, stamped by the server in system widgets (`action-links-rel-nofollow.md`).
 - Offer a translated address in sitemap.xml or hreflang only by `pg_tr_index_decide()`; no kept answer means not offered, only a reviewed write keeps one, and the verdict counts only the page's own words, never a list's records or the catalog (`translation-index-verdict.md`).
