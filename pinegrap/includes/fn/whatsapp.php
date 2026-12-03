@@ -384,7 +384,7 @@ function pg_whatsapp_settings_link($label, $url)
 
 /**
  * The fields of "Connection details" on WhatsApp's page of Connections: the
- * switch and, under it, the warning, the state of the connection, the five
+ * switch and, under it, the warning, the state of the connection, the six
  * numbered steps of the setup and the test message, with the page's buttons.
  * Drawn inside the page's form; no secret is drawn back.
  *
@@ -442,30 +442,30 @@ function pg_whatsapp_settings_html($app, $context)
     };
 
     $html .= pg_whatsapp_settings_step(1, lang('Meta app'), lang(array(
-        'string' => 'In {var:1}, create an app of the Business type and add WhatsApp to it. Copy its App ID and App secret from App settings › Basic.',
+        'string' => 'In {var:1}, press Create app and choose the use case Connect on WhatsApp; Meta adds WhatsApp and a test number to the app. Then copy its App ID and App secret from App settings › Basic.',
         'vars'   => array(pg_whatsapp_settings_link('Meta for Developers', 'https://developers.facebook.com/apps/')))));
 
     $html .= $field('whatsapp_app_id', lang('App ID'), '<input type="text" class="pg-input font-monospace" name="whatsapp_app_id" id="whatsapp_app_id" value="' . h($app['app_id']) . '" maxlength="25" inputmode="numeric" autocomplete="off" spellcheck="false">')
         . $field('whatsapp_app_secret', lang('App Secret'), '<input type="password" class="pg-input" name="whatsapp_app_secret" id="whatsapp_app_secret" value="" maxlength="255" autocomplete="new-password"' . $secret_placeholder . '>');
 
     $html .= pg_whatsapp_settings_step(2, lang('Permanent access token'), lang(array(
-        'string' => 'In {var:1} › System users, add a system user and assign it the app and the WhatsApp account. Then press Generate token: choose the app, Never as the expiry, and the permissions whatsapp_business_messaging, whatsapp_business_management and business_management.',
+        'string' => 'In {var:1} › System users, add a system user. With Assign assets, give it the app with full control (Manage app) and the WhatsApp account with full control (Everything). Then press Generate token: choose the app, Never as the expiry (Meta suggests 60 days, and a token that expires is refused here), and the permissions whatsapp_business_messaging and whatsapp_business_management. Meta shows the token once: copy it before closing the window.',
         'vars'   => array(pg_whatsapp_settings_link(lang('Business settings'), 'https://business.facebook.com/settings/system-users')))));
 
     $html .= $field('whatsapp_token', lang('Access Token'), '<input type="password" class="pg-input" name="whatsapp_token" id="whatsapp_token" value="" maxlength="4096" autocomplete="new-password"' . $token_placeholder . '>');
 
-    $html .= pg_whatsapp_settings_step(3, lang('Phone number'), h(lang('In the app\'s WhatsApp › API Setup, add and verify the business number messages go out from, then copy its Phone number ID (not the number itself).')));
+    $html .= pg_whatsapp_settings_step(3, lang('Phone number'), h(lang('In the app, open Use cases › Connect on WhatsApp › Customize › Step 1. Try it out and copy the Phone number ID of the number messages go out from (not the number itself). Meta\'s test number is there to begin with; to send from your own business number, add and verify it on the same page first.')));
 
     $html .= $field('whatsapp_phone_number_id', lang('Phone Number ID'), '<input type="text" class="pg-input font-monospace" name="whatsapp_phone_number_id" id="whatsapp_phone_number_id" value="' . h($app['phone_number_id']) . '" maxlength="25" inputmode="numeric" autocomplete="off" spellcheck="false">');
 
-    $html .= pg_whatsapp_settings_step(4, lang('WhatsApp Business account'), h(lang('On the same page, copy the WhatsApp Business Account ID. Saving with WhatsApp switched on checks the four steps with Meta.')));
+    $html .= pg_whatsapp_settings_step(4, lang('WhatsApp Business account'), h(lang('On the same page, copy the WhatsApp Business Account ID, which Meta shows as Messaging account ID. Saving with WhatsApp switched on checks the four steps with Meta.')));
 
     $html .= $field('whatsapp_account_id', lang('WhatsApp Business Account ID'), '<input type="text" class="pg-input font-monospace" name="whatsapp_account_id" id="whatsapp_account_id" value="' . h($app['account_id']) . '" maxlength="25" inputmode="numeric" autocomplete="off" spellcheck="false">');
 
     if ($app['verify_token'] === '') {
         $html .= pg_whatsapp_settings_step(5, lang('Webhook'), h(lang('The callback URL and verify token to enter in the app appear here once the account is saved.')));
     } else {
-        $help = lang('In the app\'s WhatsApp › Configuration, enter this callback URL and verify token, press Verify and save, then subscribe to the fields messages and message_template_status_update. Delivery reports, template approvals and replies then reach this site.');
+        $help = lang('In the app, open Use cases › Connect on WhatsApp › Customize › Step 2. Production setup › Configure Webhooks. Enter this callback URL and verify token and press Verify and save. Meta subscribes the fields messages and message_template_status_update by itself; switch on template_category_update as well.');
 
         if (strncmp((string) $context['webhook_url'], 'https://', 8) !== 0) {
             $help .= ' ' . lang('Meta calls only an https address: this site needs a certificate first.');
@@ -476,12 +476,14 @@ function pg_whatsapp_settings_html($app, $context)
             . $field('whatsapp_verify_token', lang('Verify Token'), '<input type="text" class="pg-input font-monospace" id="whatsapp_verify_token" value="' . h($app['verify_token']) . '" readonly="readonly">');
     }
 
+    $html .= pg_whatsapp_settings_step(6, lang('Publish the app'), h(lang('Until the app is published, Meta sends this site only the test webhooks of the Configure Webhooks page: delivery reports, template approvals and replies arrive once you press Publish in the app\'s left menu. Sending works before that. Meta may first ask for details such as a privacy policy address in App settings › Basic.')));
+
     $html .= '
 				<div>
 					<label class="pg-field-label" for="whatsapp_test_to">' . h(lang('Test Number')) . '</label>
 					<input type="tel" class="pg-input" name="whatsapp_test_to" id="whatsapp_test_to" value="' . h($context['test_to']) . '" maxlength="30" autocomplete="off" inputmode="tel">
 					<div class="pg-field-help">' . lang(array(
-                        'string' => 'A mobile number with WhatsApp, yours to begin with. The test is Meta\'s sample template {var:1} in English, which a new WhatsApp Business account has; it goes out at once and Meta charges it.',
+                        'string' => 'A mobile number with WhatsApp, yours to begin with. The test is Meta\'s sample template {var:1} in English, which a new WhatsApp Business account has; it goes out at once and Meta charges it. Meta\'s test number sends only to numbers added under Step 1. Try it out › Recipient › Manage phone number list (five at most); any other number is refused with code 131030.',
                         'vars'   => array('<code>' . h(PG_WHATSAPP_TEST_TEMPLATE) . '</code>'))) . '</div>
 				</div>
 				<div class="d-flex flex-wrap align-items-center gap-3">

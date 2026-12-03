@@ -3376,7 +3376,7 @@ function connections_contact_page($page, $id, $may_manage) {
 		$app = pg_whatsapp_app();
 		$stored = $app['stored'];
 		$connected = $app['enabled'] && pg_whatsapp_app_complete($app);
-		$sub = lang('The site\'s own WhatsApp Business account on Meta\'s Cloud API, set up in five steps.');
+		$sub = lang('The site\'s own WhatsApp Business account on Meta\'s Cloud API, set up in six steps.');
 		$confirm = lang('The WhatsApp account is removed from this site: no WhatsApp message goes out and replies no longer arrive.');
 		$uses = array(
 			array(lang('Template messages and replies into the Workspace'), 'pgset-whatsapp', lang('WhatsApp')),

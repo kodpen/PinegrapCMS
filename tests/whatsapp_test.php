@@ -191,9 +191,15 @@ function test_whatsapp_card_markup()
 	pg_assert_contains('value="+905321234567"', $html);
 	pg_assert_contains('Pinegrap Shop', $html, 'the connection line');
 
-	foreach (array(1, 2, 3, 4, 5) as $step) {
+	foreach (array(1, 2, 3, 4, 5, 6) as $step) {
 		pg_assert_contains('<h3 class="pg-field-label mb-1">' . $step . '. ', $html, 'step ' . $step);
 	}
+
+	// The help follows Meta's screens: the account id under its new name, the
+	// third webhook field the site reads, no permission Meta no longer offers.
+	pg_assert_contains('Messaging account ID', $html);
+	pg_assert_contains('template_category_update', $html);
+	pg_assert_false(strpos($html, 'and business_management') !== false, 'two permissions only');
 
 	pg_assert_same(substr_count($html, '<div'), substr_count($html, '</div>'), 'every div closed');
 
@@ -201,6 +207,17 @@ function test_whatsapp_card_markup()
 
 	pg_assert_false(strpos($html, 'whatsapp_webhook_url') !== false, 'no address before the first save');
 	pg_assert_false(strpos($html, 'placeholder=') !== false, 'nothing stored to keep');
+}
+
+// A refusal for a number off the test number's recipient list says where
+// the list is kept.
+function test_whatsapp_cloud_error_test_recipient()
+{
+	$answer = pg_whatsapp_cloud_answer(400, '{"error":{"code":131030,"message":"Recipient phone number not in allowed list"}}');
+
+	pg_assert_same('131030', $answer['code']);
+	pg_assert_contains('Manage phone number list', $answer['error']);
+	pg_assert_contains('Recipient phone number not in allowed list', $answer['error'], 'Meta\'s own text kept');
 }
 
 // The address and the proof.
