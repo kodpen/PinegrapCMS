@@ -7,7 +7,8 @@ description: tools/showcase/seed.php fills a development site with English sampl
 
 - `php tools/showcase/seed.php --pinegrap=<dir> [--only=a,b] [--list]` fills a development site with sample content for README and promotion pictures: a team that sells around the world, a catalogue not tied to one trade, fourteen months of orders and visits, and a Workspace.
 - It refuses a hostname that is not a development one (localhost, 127.0.0.1, `*.test`, `*.local`, `dev.*`) unless `PG_SHOWCASE_SEED_ANY_SITE=1` is set.
-- Sections, in order: `settings`, `team`, `catalogue`, `orders`, `visitors`, `site`, `workspace`, `worktools`, `fresh`.
+- Sections, in order: `settings`, `team`, `catalogue`, `orders`, `visitors`, `site`, `workspace`, `worktools`, `erp`, `fresh`.
+- `erp` opens three tills (bank, cash, card terminal), invoices the complete seeded orders of the last six weeks with `erp_invoice_from_order()`, pays most of them with `erp_post_receipt()`, writes sixteen expenses with `erp_expense_save()` and moves the card takings to the bank; nothing is inserted into the ledgers directly.
 
 ## What does a second run do?
 

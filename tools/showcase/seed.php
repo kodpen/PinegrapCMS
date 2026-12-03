@@ -55,6 +55,7 @@ $sc_sections = array(
     'site'      => 'Comments, chats, site searches, missing addresses, firewall log',
     'workspace' => 'Departments, channels, messages, tasks, plan, notes, a guest room',
     'worktools' => 'Workspace tables, flows, canvases, approvals, time entries',
+    'erp'       => 'Tills, invoices of the last weeks with their payments, expenses',
     'fresh'     => 'The last hours: orders, visits, people on the site, panel activity (runs every time)',
 );
 
@@ -83,6 +84,7 @@ require __DIR__ . '/shop.php';
 require __DIR__ . '/traffic.php';
 require __DIR__ . '/workspace.php';
 require __DIR__ . '/worktools.php';
+require __DIR__ . '/erp.php';
 
 $sc_host = strtolower((string) db_value("SELECT hostname FROM config LIMIT 1"));
 $sc_host = preg_replace('/:[0-9]+$/', '', $sc_host);
