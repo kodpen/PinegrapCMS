@@ -39600,6 +39600,13 @@ textarea.pg-campaign-text {
     max-width: none;
     width: 100%;
   }
+  /* A bar with no search (the Planning board) has nothing that gives way:
+     its main action, the week's steps, Clashes and "Filter" need about
+     400 px, so it wraps rather than run past a 390 px screen. */
+  .pg-toolbar.ws-bar.ws-bar-wraps {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
 }
 
 }

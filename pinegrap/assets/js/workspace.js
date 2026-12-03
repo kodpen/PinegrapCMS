@@ -28431,7 +28431,9 @@
         // New task; the week's arrows and "Today", the range, 1 week or 2
         // weeks; then "Just me", the agents toggle, Clashes with its count
         // and "Filter" (department, priority).
-        var bar = el('nav', 'pg-toolbar ws-bar');
+        // ws-bar-wraps: no search gives way on this bar, so on a phone its
+        // right-hand part takes a second line instead of leaving the screen.
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-wraps');
         var frame = el('div', 'ws-bar-frame');
         var wrap = el('div', 'ws-board-wrap');
         var legend = el('div', 'd-flex flex-wrap gap-5 small fg-secondary mt-3');
