@@ -482,3 +482,19 @@ function test_privacy_export_screen_sections()
 	pg_assert_same(array(), $none['listed'], 'nothing listed');
 	pg_assert_same(1, $none['empty'], 'one empty');
 }
+
+// The role rule also covers the accounts that hold one of the person's
+// addresses without being tied to them (a contact opened by id that has an
+// administrator's address): the pack reads that address's orders, mail and
+// requests, so the export and an information request's gather refuse such
+// a person as the erasure does.
+function test_privacy_export_checks_accounts_holding_the_address()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$check = pg_test_function_source('pg_privacy_export_check_users');
+	pg_assert_contains("_pg_privacy_export_users(_pg_privacy_export_in('user_email', \$found['person']['emails']))", $check, 'accounts by address');
+
+	pg_assert_contains("pg_privacy_export_allowed(\$operator['role'] ?? 3, \$operator['id'] ?? 0, pg_privacy_export_check_users(\$found))", pg_test_function_source('pg_privacy_export_build'), 'the export checks them');
+	pg_assert_contains("pg_privacy_export_allowed(\$operator['role'] ?? 3, \$operator['id'] ?? 0, pg_privacy_export_check_users(\$found))", pg_test_function_source('pg_privacy_request_gather'), 'the gather checks them');
+}

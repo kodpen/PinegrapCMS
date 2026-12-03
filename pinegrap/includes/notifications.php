@@ -1120,11 +1120,11 @@ function pg_notification_display($notification, $reader_role = null)
 		if ((string) ($notification['order_total'] ?? '') === 'marketplace') {
 			$display['title']       = h(lang('An eBay buyer closed their eBay account'));
 			$display['short']       = lang('eBay account deletion');
-			$display['description'] = h(lang('eBay asks for their data to be erased. The request names their orders: answer it from Contacts › Privacy centre › Requests.'));
+			$display['description'] = h(lang('eBay asks for their data to be erased. The request names their orders: answer it from Contacts › Privacy centre › Data requests.'));
 		} else {
 			$display['title']       = h(lang(array('string' => 'A privacy request ends within {var:1} days', 'vars' => array((int) ($notification['order_total'] ?? 0)))));
 			$display['short']       = lang('Privacy request ending');
-			$display['description'] = h(lang('Answer it from Contacts › Privacy centre › Requests.'));
+			$display['description'] = h(lang('Answer it from Contacts › Privacy centre › Data requests.'));
 		}
 
 		$display['url']         = 'privacy_centre.php?view=requests&request=' . (int) ($notification['title'] ?? 0);
