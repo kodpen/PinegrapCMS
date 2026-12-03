@@ -1602,7 +1602,7 @@ function api_form_submission_update($params) {
 
 	}
 
-	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id);
+	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array());
 
 	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed));
 
@@ -2730,7 +2730,8 @@ function api_form_upload_file($file_id) {
 // record or field, and below the manager role the owner's own upload.
 //
 // $file     api_form_upload_file(), null when there is none
-// $field    the upload field: id, name, upload_folder_id
+// $field    the upload field: id, name, upload_folder_id, kind (its
+//           collection kind, 'image' for a picture field)
 // $owner    the key's owner (id, role)
 // $form_id  the record written, 0 for a new one
 function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
@@ -2740,6 +2741,26 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 	if (!is_array($file) || ((int)$file['folder'] !== (int)$field['upload_folder_id']) || ((int)$file['attachment'] !== 1)) {
 
 		return lang(array('string' => 'The file sent for {var:1} is not one uploaded for that field: upload it with POST /files with form_id and field first.', 'vars' => $name));
+
+	}
+
+	// Two upload fields may share a folder, so a file filed for one could
+	// answer the other: a picture field still takes only a picture, as
+	// POST /files holds a file filed for it.
+	$is_image = (isset($field['kind']) ? (string)$field['kind'] : '') === 'image';
+
+	if ($is_image && function_exists('api_files_form_field_types')) {
+
+		$types = api_files_form_field_types(true);
+
+		if (!in_array(strtolower((string)pathinfo((string)$file['name'], PATHINFO_EXTENSION)), $types, true)) {
+
+			return lang(array(
+				'string' => 'The field {var:1} takes only these file types: {var:2}',
+				'vars'   => array($name, implode(', ', $types))
+			));
+
+		}
 
 	}
 
@@ -2768,7 +2789,8 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 // array(name, file_id). The first refusal is a 422 on values.
 //
 // $fields   the form's field rows (id, name, type, upload_folder_id)
-function api_form_upload_files_check($uploads, $fields, $owner, $form_id) {
+// $kinds    pg_coll_field_kinds() of the form
+function api_form_upload_files_check($uploads, $fields, $owner, $form_id, $kinds) {
 
 	$given = array();
 
@@ -2781,6 +2803,9 @@ function api_form_upload_files_check($uploads, $fields, $owner, $form_id) {
 			continue;
 
 		}
+
+		// A picture field takes only a picture (api_form_upload_file_refusal()).
+		$field['kind'] = isset($kinds[$key]['kind']) ? (string)$kinds[$key]['kind'] : '';
 
 		$file = api_form_upload_file($uploads[$key]);
 
@@ -2892,7 +2917,7 @@ function api_form_submission_create($params) {
 	// the screen's write where the screen hands over $_FILES, by its id.
 	$uploads = array_filter($uploads);
 
-	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], 0);
+	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], 0, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($id) : array());
 
 	// A rows field takes only codes of its child collection's records that
 	// stand in no record's list: a new record takes over no record's rows.

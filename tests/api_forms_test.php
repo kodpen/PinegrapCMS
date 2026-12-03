@@ -814,6 +814,24 @@ function test_api_forms_upload_file_refusal()
 	}
 }
 
+// An image field takes only a picture, also when the file was filed for
+// another upload field that shares its upload folder: the screen's image
+// check (pg_coll_check_field()) reads only a screen's upload.
+function test_api_forms_upload_file_refusal_image_field()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+
+	$image = array('id' => 4, 'name' => 'cover', 'type' => 'file upload', 'upload_folder_id' => 8, 'kind' => 'image');
+	$other = array('id' => 5, 'name' => 'cv', 'type' => 'file upload', 'upload_folder_id' => 8, 'kind' => '');
+	$editor = api_forms_test_owner(3, true);
+	$pdf = api_forms_test_file(array('name' => 'brochure.pdf'));
+
+	pg_assert_true(api_form_upload_file_refusal($pdf, $image, $editor, 0) !== '', 'a PDF on an image field');
+	pg_assert_true(api_form_upload_file_refusal(api_forms_test_file(array('name' => 'cover.PDF')), $image, $editor, 0) !== '', 'whatever the case of its extension');
+	pg_assert_same('', api_form_upload_file_refusal(api_forms_test_file(), $image, $editor, 0), 'a picture on an image field');
+	pg_assert_same('', api_form_upload_file_refusal($pdf, $other, $editor, 0), 'a PDF on any other upload field');
+}
+
 // What a file for an upload field may be: an image field takes pictures,
 // any other upload field what POST /files takes.
 function test_api_forms_upload_field_types()
