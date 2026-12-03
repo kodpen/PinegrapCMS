@@ -127,3 +127,45 @@ function test_payment_callback_refund_rule_leaves_other_answers_alone()
 		pg_assert_same('alerted', $outcome['status'], $status);
 	}
 }
+
+// The cancellation voided the payment itself (process_order_cancellation(),
+// the driver's cancel()): refund_status 'refunded' with the service's
+// reference, refunded_amount untouched. Stripe's message for the whole charge
+// is that refund: known up to the order's total.
+function test_payment_callback_refund_of_the_cancellation_void_is_known()
+{
+	$order = payment_callback_refund_test_order('0', array('refund_status' => 'refunded', 'refund_reference' => 're_3Abc'));
+
+	foreach (array(50000, 20000) as $amount) {
+		$outcome = pg_payment_notify_outcome('stripe', payment_callback_refund_test_answer($amount), $order, 'TRY');
+
+		pg_assert_same('nothing', $outcome['status'], (string) $amount);
+		pg_assert_same('', $outcome['alert'], (string) $amount);
+	}
+
+	pg_assert_true(pg_payment_notify_refund_known(payment_callback_refund_test_answer(50000), payment_callback_refund_test_order(null, array('refund_status' => 'refunded', 'refund_reference' => 're_3Abc'))), 'refunded_amount NULL');
+}
+
+// What does not count as the cancellation's void: more than the total, an
+// order not cancelled, a refund status other than refunded, no reference, or
+// a store credit refund (the money went back as credit, not to the card).
+function test_payment_callback_refund_not_the_cancellation_void_alerts()
+{
+	$void = array('refund_status' => 'refunded', 'refund_reference' => 're_3Abc');
+	$cases = array(
+		'above the total' => array(50001, $void),
+		'not cancelled'   => array(50000, array('status' => 'complete') + $void),
+		'manual required' => array(50000, array('refund_status' => 'manual_required') + $void),
+		'failed'          => array(50000, array('refund_status' => 'failed') + $void),
+		'no reference'    => array(50000, array('refund_reference' => '') + $void),
+		'store credit'    => array(50000, array('refund_reference' => 'store_credit:12') + $void),
+		'no columns'      => array(50000, array()),
+	);
+
+	foreach ($cases as $label => $case) {
+		$outcome = pg_payment_notify_outcome('stripe', payment_callback_refund_test_answer($case[0]), payment_callback_refund_test_order('0', $case[1]), 'TRY');
+
+		pg_assert_same('alerted', $outcome['status'], $label);
+		pg_assert_true($outcome['alert'] !== '', $label . ': alert');
+	}
+}

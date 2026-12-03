@@ -108,6 +108,9 @@ function pg_payment_notify_order($answer)
     $charged = pg_order_charged_ready() ? ', charged_currency' : '';
     // What the store has refunded itself, for a refund message.
     $refunded = pg_schema_has('orders', 'refunded_amount') ? ', refunded_amount' : '';
+    // The cancellation's own void records its refund here, not in
+    // refunded_amount (pg_payment_notify_refund_known()).
+    $refunded .= pg_schema_has('orders', 'refund_status') ? ', refund_status, refund_reference' : '';
     $order = db_item("SELECT id, status, transaction_id, payment_method, total, " . $paid_at . $charged . $refunded . " FROM orders WHERE " . $where . " ORDER BY id DESC LIMIT 1");
 
     return is_array($order) ? $order : null;
@@ -292,9 +295,12 @@ function pg_payment_notify_refund_wait()
  * records: its amount (integer hundredths, everything refunded on the
  * payment so far: Stripe's amount_refunded is cumulative) is above 0 and not
  * more than orders.refunded_amount, which every refund the store makes adds
- * to in the same hundredths (pg_order_refunded_add_expr()). An order that
- * records no refund, a message with no amount, or one for more is not known.
- * Pure.
+ * to in the same hundredths (pg_order_refunded_add_expr()). A cancelled
+ * order whose refund_status is 'refunded' with a reference that is not a
+ * store credit one had its payment given back by the cancellation's void
+ * (the driver's cancel(), which writes no refunded_amount): it knows its whole
+ * total as refunded. An order that records no refund, a message with no
+ * amount, or one for more is not known. Pure.
  *
  * @param array $answer pg_payment_answer() of notify(), status refunded
  * @param array $order  pg_payment_notify_order(), with refunded_amount
@@ -307,7 +313,31 @@ function pg_payment_notify_refund_known($answer, $order)
         ? (int) round((float) $order['refunded_amount'])
         : 0;
 
+    if (is_array($order) && pg_payment_notify_order_voided($order)) {
+        $recorded = max($recorded, is_numeric($order['total'] ?? null) ? (int) round((float) $order['total']) : 0);
+    }
+
     return is_numeric($amount) && ((int) $amount > 0) && ($recorded > 0) && ((int) $amount <= $recorded);
+}
+
+/**
+ * Whether a cancelled order's payment was given back by the cancellation's
+ * void: refund_status 'refunded' and a refund reference that is the
+ * service's (pg_payment_cancel_outcome() writes the refund id, else the
+ * payment id). A store credit refund of a cancelled order writes
+ * 'refunded' with a store_credit: reference: the card was not refunded. Pure.
+ *
+ * @param array $order pg_payment_notify_order()
+ * @return bool
+ */
+function pg_payment_notify_order_voided($order)
+{
+    $reference = (string) ($order['refund_reference'] ?? '');
+
+    return ((string) ($order['status'] ?? '') === 'cancelled')
+        && ((string) ($order['refund_status'] ?? '') === 'refunded')
+        && ($reference !== '')
+        && (strpos($reference, 'store_credit:') !== 0);
 }
 
 /**

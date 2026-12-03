@@ -12582,7 +12582,18 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
         ($order['paid_at'] === null) ? null : (int) $order['paid_at']
     );
 
+    $void_lock = '';
+
     if ($payment_plan['action'] === 'void') {
+        // The service's refund message (Stripe charge.refunded) can arrive
+        // before refund_status is written; payment_callback.php waits for
+        // this lock, then reads the order again, so the void counts as known.
+        // Not waited for: one held elsewhere leaves the void unlocked.
+        $void_lock = pg_payment_refund_lock_name((int) $order_id);
+        if ((int) db_value("SELECT GET_LOCK('" . e($void_lock) . "', 0)") !== 1) {
+            $void_lock = '';
+        }
+
         // The driver is given the orders row as the cancellation left it, so
         // the reason just typed goes to the service as the description.
         $cancelled_order = db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "' LIMIT 1");
@@ -12650,6 +12661,10 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
                 " . pg_order_touch_sql() . "
              WHERE id = '" . e($order_id) . "'"
         );
+    }
+
+    if ($void_lock !== '') {
+        db_value("SELECT RELEASE_LOCK('" . e($void_lock) . "')");
     }
 
     // ── Customer email notification ─────────────────────────────────────
