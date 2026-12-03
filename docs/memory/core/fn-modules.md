@@ -603,7 +603,7 @@ description: Generated from the module field of the memory files: each includes/
 - `whatsapp_offer`: [[whatsapp-offer-codes]]
 - `whatsapp_reply`: [[mail-phone-reply]], [[mail-phone-reply-files]]
 - `whatsapp_webhook`: [[whatsapp-webhook-events]]
-- `widgets`: [[bound-href-scheme]], [[bound-media-src]], [[feed-full-text]], [[feed-pictures]], [[form-feed-detail-access]], [[form-feed-item-guid-enclosure]], [[form-list-sort-multi-value]], [[list-search-sort-price-forms]], [[order-view-not-found]], [[page-link-record-address]], [[record-view-staff-preview]], [[search-results-catalog-detail-page]], [[unread-segment-404]], [[widget-address-params]], [[widget-pages-index]], [[widget-repeat-placement-ids]], [[widget-search-like-pattern]]
+- `widgets`: [[bound-href-scheme]], [[bound-media-src]], [[bug-hunt-areas-structured-data-feed-quality]], [[feed-conditional-answer]], [[feed-full-text]], [[feed-pictures]], [[form-feed-detail-access]], [[form-feed-item-guid-enclosure]], [[form-list-sort-multi-value]], [[list-search-sort-price-forms]], [[order-view-not-found]], [[page-link-record-address]], [[record-view-staff-preview]], [[search-results-catalog-detail-page]], [[unread-segment-404]], [[widget-address-params]], [[widget-pages-index]], [[widget-repeat-placement-ids]], [[widget-search-like-pattern]]
 - `widgets_accessibility`: [[accessibility-statement]]
 - `widgets_account`: [[account-order-open-blocks]], [[account-subscription-credit-open-blocks]], [[header-menu-stacking]], [[translation-sign-in-redirects]]
 - `widgets_affiliate_sign_up`: [[affiliate-sign-up-sent-again]], [[affiliate-sign-up-widget]]
