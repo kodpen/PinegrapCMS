@@ -170,6 +170,9 @@
         // (kindOf(), ws_step_ai_arrow_outcomes()).
         ai: { name: 'fl_kind_ai', group: 'system', into: true, out: ['done', 'failed'] },
         agent: { name: 'fl_kind_agent', group: 'system', into: true, out: ['done', 'failed'] },
+        // An assistant's job leaves on how the job ended
+        // (ws_step_assist_outcomes()).
+        assist: { name: 'fl_kind_assist', group: 'assist', into: true, out: ['changed', 'nothing', 'question', 'partial', 'rejected', 'failed'] },
         approval: { name: 'fl_kind_approval', group: 'people', into: true, out: ['approved', 'rejected', 'expired', 'withdrawn', 'failed'] },
         condition: { name: 'fl_kind_condition', group: 'logic', into: true, out: ['yes', 'no'] },
         // A split leaves on each of its arms, by its place (kindOf(),
@@ -200,6 +203,10 @@
         timeout: 'fl_on_timeout',
         each: 'fl_on_each',
         other: 'fl_on_other',
+        changed: 'fl_on_changed',
+        nothing: 'fl_on_nothing',
+        question: 'fl_on_question',
+        partial: 'fl_on_partial',
         always: 'fl_on_always'
     };
 
@@ -252,6 +259,7 @@
         ['contact_group', 'fl_kind_contact_group'],
         ['ai', 'fl_kind_ai'],
         ['agent', 'fl_kind_agent'],
+        ['assist', 'fl_kind_assist'],
         ['approval', 'fl_kind_approval'],
         ['end', 'fl_add_end'],
         ['constants', 'fl_kind_constants'],
@@ -276,6 +284,7 @@
         ['start', 'fl_group_start'],
         ['message', 'fl_group_message'],
         ['people', 'fl_group_people'],
+        ['assist', 'fl_group_assist'],
         ['logic', 'fl_group_logic'],
         ['records', 'fl_group_records'],
         ['system', 'fl_group_system'],
@@ -289,7 +298,7 @@
     // ('' for none), its heading, its hint and its groups.
     var PALETTE_STAGES = [
         ['first', '1', 'fl_stage_first', 'fl_stage_first_hint', ['start']],
-        ['steps', '2', 'fl_stage_steps', 'fl_stage_steps_hint', ['message', 'people', 'logic', 'records', 'system']],
+        ['steps', '2', 'fl_stage_steps', 'fl_stage_steps_hint', ['message', 'people', 'assist', 'logic', 'records', 'system']],
         ['last', '3', 'fl_stage_last', 'fl_stage_last_hint', ['end']],
         ['aside', '', 'fl_stage_aside', 'fl_stage_aside_hint', ['values']]
     ];
@@ -300,7 +309,7 @@
 
     // The palette's groups folded at first: the steps used less often and
     // the values.
-    var PALETTE_FOLDED = { logic: true, records: true, system: true, values: true };
+    var PALETTE_FOLDED = { assist: true, logic: true, records: true, system: true, values: true };
 
     // The add rail's group buttons (drawPaletteRail()) in the palette's
     // order, each with the line icon of a box of its group: each opens the
@@ -308,6 +317,7 @@
     var RAIL_GROUPS = [
         ['message', 'post'],
         ['people', 'checkin'],
+        ['assist', 'assist'],
         ['logic', 'condition'],
         ['records', 'row_get'],
         ['system', 'webhook'],
@@ -712,6 +722,7 @@
             sms: !!steps.sms,
             whatsapp: steps.whatsapp || null,
             agents: steps.agents || [],
+            assist: steps.assist || null,
             mcp: steps.mcp || []
         };
     }
@@ -902,6 +913,10 @@
 
         if (node.kind === 'agent') {
             return agentMeta(node);
+        }
+
+        if (node.kind === 'assist') {
+            return assistMeta(node);
         }
 
         if (node.kind === 'join') {
@@ -4070,6 +4085,7 @@
         contact_group: [['contact', 'fl_group_contact', 200]],
         change: [['id', 'fl_change_id', 200]],
         ai: [['prompt', 'fl_ai_prompt', 4000], ['text', 'fl_ai_text', 20000]],
+        assist: [['instruction', 'fl_assist_instruction', 4000]],
         task_digest: [['subject', 'fl_email_subject', 250], ['intro', 'fl_digest_intro', 2000]],
         report: [['title', 'fl_report_title', 160]],
         checkin: [['question', 'fl_checkin_question', 500]],
@@ -5105,6 +5121,7 @@
                 && ((item[0] !== 'sms') || stepLists().sms)
                 && ((item[0] !== 'whatsapp') || !!stepLists().whatsapp)
                 && ((item[0] !== 'agent') || (stepLists().agents.length > 0))
+                && ((item[0] !== 'assist') || !!stepLists().assist)
                 && (((item[0] !== 'row_add') && (item[0] !== 'row_set')) || writable);
         });
     }
@@ -7303,8 +7320,10 @@
 
     // The tabs a chosen box's panel shows: Settings and Connections, and
     // Try for the flow's owner editing it (ws_flow_box_try with their rights).
-    function sideTabs(canTry) {
-        return canTry ? ['settings', 'links', 'try'] : ['settings', 'links'];
+    function sideTabs(canTry, kind) {
+        var tabs = (kind === 'assist') ? ['settings', 'outputs', 'links'] : ['settings', 'links'];
+
+        return canTry ? tabs.concat(['try']) : tabs;
     }
 
     // The tab a key moves to in the tab list: Left / Right step round,
@@ -7615,7 +7634,7 @@
 
     // A chosen box: its head, the three tabs and the foot line.
     function sideNode(node) {
-        var tabs = sideTabs(!!(state.edit && state.flow && state.flow.manage));
+        var tabs = sideTabs(!!(state.edit && state.flow && state.flow.manage), node.kind);
         var shown = sideTabNow(tabs);
         var links = sideLinks(node);
         var items = [];
@@ -7639,7 +7658,8 @@
         panel.setAttribute('role', 'tabpanel');
         panel.setAttribute('aria-labelledby', 'wsf-side-tab-' + shown);
         tabs.forEach(function (tab) {
-            var button = el('button', 'pg-seg-item', t({ settings: 'fl_side_tab_settings', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
+            // An assistant's job box names its settings Job and adds Outputs.
+            var button = el('button', 'pg-seg-item', t({ settings: (node.kind === 'assist') ? 'fl_assist_tab_job' : 'fl_side_tab_settings', outputs: 'fl_assist_tab_outputs', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
             var on = tab === shown;
 
             button.type = 'button';
@@ -7671,6 +7691,8 @@
             panel.appendChild(linksTab(node, links));
         } else if (shown === 'try') {
             tryField(panel, node);
+        } else if (shown === 'outputs') {
+            panel.appendChild(assistOutputs());
         } else {
             panel.appendChild(nodeForm(node, true));
         }
@@ -8999,6 +9021,16 @@
 
         if (node.kind === 'agent') {
             agentFields(box, node);
+        }
+
+        // The Job part; the side panel shows the Outputs part on a tab of
+        // its own.
+        if (node.kind === 'assist') {
+            assistFields(box, node);
+
+            if (!settingsOnly) {
+                box.appendChild(assistOutputs());
+            }
         }
 
         if (node.kind === 'condition') {
@@ -12259,6 +12291,248 @@
         box.appendChild(field(t('fl_ai_closes'), hours, t('fl_agent_closes_help')));
     }
 
+    // What an assistant's job box offers (ws_step_assist_form()): the
+    // assistants the person may use and the memory entries they read; none
+    // while the site runs no such jobs.
+    function assistLists() {
+        var assist = stepLists().assist || {};
+
+        return { assistants: assist.assistants || [], memory: assist.memory || [] };
+    }
+
+    function assistOf(config) {
+        return assistLists().assistants.filter(function (item) { return item.key === config.assistant; })[0] || null;
+    }
+
+    // "<assistant> · One job · Proposes", or the records a run looks at.
+    function assistMeta(node) {
+        var config = node.config;
+        var who = assistOf(config);
+
+        if (!config.assistant) {
+            return t('fl_assist_pick');
+        }
+
+        return t((config.mode === 'list') ? 'fl_assist_meta_list' : 'fl_assist_meta', who ? who.name : config.assistant, config.per_run || 20);
+    }
+
+    // What of the memory goes to the assistant, as ws_step_assist_memory_kinds().
+    var ASSIST_MEMORY = [['none', 'fl_assist_mem_none'], ['general', 'fl_assist_mem_general'], ['selected', 'fl_assist_mem_selected'], ['one', 'fl_assist_mem_one'], ['tag', 'fl_assist_mem_tag']];
+
+    // The arrows of an assistant's job box, each with the tone of its dot.
+    var ASSIST_ARROWS = [['changed', 'teal', 'fl_assist_when_changed'], ['nothing', 'gray', 'fl_assist_when_nothing'], ['question', 'violet', 'fl_assist_when_question'],
+        ['partial', 'amber', 'fl_assist_when_partial'], ['rejected', 'rose', 'fl_assist_when_rejected'], ['failed', 'rose', 'fl_assist_when_failed']];
+
+    // An assistant's job box (flow_assist_box.php), its Job tab: who does
+    // it (with today's counter beside it), the instruction, which takes
+    // values, the memory handed over whole and the channel the work card
+    // goes to. Nothing is saved here but the box's settings.
+    function assistFields(box, node) {
+        var config = node.config;
+        var lists = assistLists();
+        var who = assistOf(config);
+        var options = [['', t('fl_assist_pick')]].concat(lists.assistants.map(function (item) { return [item.key, item.name]; }));
+
+        if (config.assistant && !who) {
+            options.push([config.assistant, config.assistant]);
+        }
+
+        var pick = K.select(options, config.assistant || '');
+
+        pick.setAttribute('data-refocus', 'assist-who-' + node.id);
+        pick.disabled = !state.edit || (options.length < 2);
+        pick.addEventListener('change', function () {
+            config.assistant = pick.value;
+            refreshNode(node);
+            drawSettings();
+        });
+
+        var whoField = field(t('fl_assist_who'), pick);
+
+        // With none to choose, why, in a line under the select.
+        if (!lists.assistants.length) {
+            whoField.appendChild(el('div', 'pg-field-help', t('fl_assist_none')));
+        }
+
+        // The counter at the right of the chosen assistant, as a select with
+        // its end text (.pg-input-end).
+        if (who && who.meta) {
+            var group = el('span', 'pg-input pg-input-sm');
+
+            pick.parentNode.replaceChild(group, pick);
+            pick.className = '';
+            group.appendChild(pick);
+            group.appendChild(el('span', 'pg-input-end', who.meta));
+        }
+
+        box.appendChild(whoField);
+        box.appendChild(valueField(node, t('fl_assist_instruction'), config.instruction || '', 4000, function (value) {
+            config.instruction = value;
+            refreshNode(node);
+        }, true, t('fl_assist_instruction_help')));
+        assistMemoryField(box, node);
+
+        var report = channelPick(config, t('fl_post_pick'));
+
+        report.setAttribute('data-refocus', 'assist-report-' + node.id);
+        report.addEventListener('change', function () {
+            config.channel_id = parseInt(report.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_assist_report'), report, t('fl_assist_report_help')));
+    }
+
+    // Memory: the segmented choice, then the entries chosen as chips with
+    // the add row under them (as the leave rules have), the tag, or a line
+    // on the general memory.
+    function assistMemoryField(box, node) {
+        var config = node.config;
+        var memory = config.memory = config.memory || { kind: 'none', ids: [], tag: '' };
+        var entries = assistLists().memory;
+        var part = el('div', 'mb-5');
+        var seg = el('div', 'pg-seg pg-seg-wrap');
+        var titleOf = function (id) {
+            var entry = entries.filter(function (item) { return item.id === id; })[0];
+
+            return entry ? entry.title : '#' + id;
+        };
+
+        memory.ids = memory.ids || [];
+        part.appendChild(el('div', 'pg-field-label', t('fl_assist_memory')));
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', t('fl_assist_memory'));
+        ASSIST_MEMORY.forEach(function (pair) {
+            var choice = K.lookButton('pg-seg-item', t(pair[1]), '');
+
+            choice.setAttribute('aria-pressed', (memory.kind === pair[0]) ? 'true' : 'false');
+            choice.setAttribute('data-refocus', 'assist-memory-' + pair[0] + '-' + node.id);
+            choice.disabled = !state.edit;
+            choice.addEventListener('click', function () {
+                memory.kind = pair[0];
+                memory.ids = (pair[0] === 'selected') ? memory.ids : ((pair[0] === 'one') ? memory.ids.slice(0, 1) : []);
+                memory.tag = (pair[0] === 'tag') ? (memory.tag || '') : '';
+                state.refocus = 'assist-memory-' + pair[0] + '-' + node.id;
+                refreshNode(node);
+                drawSettings();
+            });
+            seg.appendChild(choice);
+        });
+        part.appendChild(seg);
+
+        if (memory.kind === 'general') {
+            part.appendChild(el('div', 'pg-field-help mt-1', t('fl_assist_mem_general_help')));
+        }
+
+        if (memory.kind === 'tag') {
+            var tags = [];
+
+            entries.forEach(function (entry) {
+                (entry.tags || []).forEach(function (tag) {
+                    if (tags.indexOf(tag) === -1) {
+                        tags.push(tag);
+                    }
+                });
+            });
+
+            if (memory.tag && (tags.indexOf(memory.tag) === -1)) {
+                tags.push(memory.tag);
+            }
+
+            var tag = K.select([['', t('fl_assist_tag_pick')]].concat(tags.map(function (one) { return [one, '#' + one]; })), memory.tag || '');
+
+            tag.className = 'pg-input pg-input-sm mt-2';
+            tag.disabled = !state.edit;
+            tag.setAttribute('aria-label', t('fl_assist_tag_pick'));
+            tag.addEventListener('change', function () {
+                memory.tag = tag.value;
+                refreshNode(node);
+            });
+            part.appendChild(tag);
+        }
+
+        if ((memory.kind === 'selected') || (memory.kind === 'one')) {
+            var chips = el('div', 'wsf-assist-chips mt-2');
+            var most = (memory.kind === 'one') ? 1 : 20;
+
+            memory.ids.forEach(function (id, index) {
+                var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-bookmark-fill');
+
+                // A long title is cut; its whole name is the chip's label.
+                chip.appendChild(el('span', 'text-truncate', titleOf(id)));
+                chip.appendChild(K.icon('bi-x'));
+                chip.title = titleOf(id);
+                chip.setAttribute('aria-label', t('fl_assist_mem_remove', titleOf(id)));
+                chip.disabled = !state.edit;
+                chip.addEventListener('click', function () {
+                    memory.ids.splice(index, 1);
+                    state.refocus = 'assist-memory-add-' + node.id;
+                    refreshNode(node);
+                    drawSettings();
+                });
+                chips.appendChild(chip);
+            });
+
+            part.appendChild(chips);
+
+            var free = entries.filter(function (entry) { return memory.ids.indexOf(entry.id) === -1; });
+
+            if (state.edit && (memory.ids.length < most) && free.length) {
+                var group = el('div', 'wsf-link-add');
+                var add = K.select([['', t('fl_assist_mem_pick')]].concat(free.map(function (entry) { return [String(entry.id), entry.title]; })), '');
+                var button = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_assist_mem_add'), 'bi-plus-lg');
+
+                add.className = 'pg-input pg-input-sm wsf-connect';
+                add.setAttribute('aria-label', t('fl_assist_mem_pick'));
+                add.setAttribute('data-refocus', 'assist-memory-add-' + node.id);
+                button.addEventListener('click', function () {
+                    if (!add.value) {
+                        add.focus();
+                        return;
+                    }
+
+                    memory.ids.push(parseInt(add.value, 10));
+                    state.refocus = 'assist-memory-add-' + node.id;
+                    refreshNode(node);
+                    drawSettings();
+                });
+                group.appendChild(add);
+                group.appendChild(button);
+                part.appendChild(group);
+            } else if (!entries.length) {
+                part.appendChild(el('div', 'pg-field-help mt-1', t('fl_assist_mem_empty')));
+            }
+        }
+
+        box.appendChild(part);
+    }
+
+    // The Outputs tab: the values the next boxes read, each by its key in
+    // the code tone, then the arrows with a dot in their tone and when each
+    // is taken. Nothing to set.
+    function assistOutputs() {
+        var box = el('div', 'wsf-links wsf-assist-outputs mb-5');
+
+        box.appendChild(el('h3', 'wsf-side-sub', t('fl_assist_outputs_head')));
+        ((FL.outputs || {}).assist || []).forEach(function (output) {
+            var row = el('div', 'wsf-link-row');
+
+            row.appendChild(el('span', 'pg-code-chip', output.key));
+            row.appendChild(el('span', 'pg-text-meta flex-grow-1', output.label));
+            box.appendChild(row);
+        });
+        box.appendChild(el('h3', 'wsf-side-sub mt-4', t('fl_assist_arrows')));
+        ASSIST_ARROWS.forEach(function (arrow) {
+            var row = el('div', 'wsf-link-row');
+
+            row.appendChild(el('span', 'pg-pill pg-tone-' + arrow[1], t(OUTCOMES[arrow[0]])));
+            row.appendChild(el('span', 'pg-text-meta flex-grow-1', t(arrow[2])));
+            box.appendChild(row);
+        });
+        box.appendChild(el('p', 'pg-text-meta fg-secondary mt-2 mb-0', t('fl_assist_arrows_help')));
+
+        return box;
+    }
+
     // A box that adds or changes a row: its table, the row a change names,
     // then a field per column. Cells the form cannot show (a table not
     // among those the person changes, or a text that is no JSON object)
@@ -13581,6 +13855,13 @@
             var only = (agents.length === 1) ? agents[0] : null;
 
             config = { agent_id: only ? only.id : 0, channel_id: (only && (only.channel_ids.length === 1)) ? only.channel_ids[0] : 0, prompt: '', closes_in: 24 };
+        } else if (kind === 'assist') {
+            var helpers = assistLists().assistants;
+
+            // As ws_step_assist_normalize() keeps an empty box; the report
+            // goes to the flow's channel at first.
+            config = { assistant: (helpers.length === 1) ? helpers[0].key : '', mode: 'single', instruction: '', memory: { kind: 'none', ids: [], tag: '' },
+                channel_id: homeChannelId(), source: '', filters: [], resume: true, per_run: 20, skip_same: true, closes_in: 24 };
         }
 
         return config;
