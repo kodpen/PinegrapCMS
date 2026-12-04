@@ -129,3 +129,16 @@ function test_minimum_order_wiring()
 	pg_assert_contains('pg_minimum_order_card($liveform)', $edit, 'the field on the edit screen');
 	pg_assert_contains('pg_minimum_order_save($id, $minimum_order_posted)', $edit, 'kept in the one setting');
 }
+
+// Emptying the map removes the row only while it still holds what was read,
+// as a set does: a group saved meanwhile by another person keeps its amount.
+function test_minimum_order_empty_map_removed_only_as_read()
+{
+	pg_assert_same(
+		array("DELETE FROM config_text WHERE (name = ?) AND (value = ?)", array('contact_group_minimum_order', '{"4":150000}')),
+		pg_minimum_order_clear_query('{"4":150000}')
+	);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
+	pg_assert_false(strpos($source, "pg_config_text_save(PG_MINIMUM_ORDER_SETTING, '')") !== false, 'no plain delete of the row');
+}

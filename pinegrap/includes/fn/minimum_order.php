@@ -258,6 +258,18 @@ function pg_minimum_order_check($contact_id, $amount, $rate = 1.0, $context = 's
 }
 
 /**
+ * The statement that removes the settings row only while it still holds the
+ * value read. Pure.
+ *
+ * @param string $read
+ * @return array array(sql, params)
+ */
+function pg_minimum_order_clear_query($read)
+{
+    return array("DELETE FROM config_text WHERE (name = ?) AND (value = ?)", array(PG_MINIMUM_ORDER_SETTING, (string) $read));
+}
+
+/**
  * Sets one group's minimum in the one settings text, 0 removing it. Written
  * only while the text still holds what was read, so two groups saved at the
  * same time do not take each other's amount away.
@@ -278,7 +290,19 @@ function pg_minimum_order_save($group_id, $amount)
         }
 
         if ($value === '') {
-            return pg_config_text_save(PG_MINIMUM_ORDER_SETTING, '');
+            // The last group taken out removes the row, but only while it
+            // still holds what was read: a group set meanwhile stays.
+            list($sql, $params) = pg_minimum_order_clear_query($read);
+
+            if (db_q($sql, $params) === false) {
+                return false;
+            }
+
+            if (mysqli_affected_rows(db::$con) === 1) {
+                return true;
+            }
+
+            continue;
         }
 
         if (pg_config_text_claim(PG_MINIMUM_ORDER_SETTING, $read, $value)) {
