@@ -5,9 +5,11 @@
  * Tests for the panel top bar at phone width (#header in
  * output_header() in includes/fn/output.php, and assets/css/backend.src.css):
  * below 768px, where the full logo no longer fits, the mascot stays as the
- * square logo and the wordmark and the page heading are hidden; below 390px the mascot gives way too, so the controls keep the
- * row; from 768px up nothing hides them. Below 768px a screen names itself
- * in one line under the breadcrumb strip instead (pg_header_phone_name()).
+ * square logo and the wordmark and the page heading are hidden, and the
+ * account button is the avatar alone, 44px, with no chevron, so the mascot
+ * keeps its place down to 320px; from 768px up nothing hides them. Below
+ * 768px a screen names itself in one line under the breadcrumb strip instead
+ * (pg_header_phone_name()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -50,27 +52,33 @@ function test_panel_header_phone_keeps_the_mascot()
 {
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$narrow = false;
-	$tiny = false;
+	$account = false;
+	$chevron = false;
 
 	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 767.98px)') as $body) {
 		if (preg_match('/#header \.pinegrap-logo-word,\s*#header \.pg-navhead\s*\{\s*display: none;\s*\}/', $body)) {
 			$narrow = true;
 		}
 
-		pg_assert_false((bool) preg_match('/\.pg-brand-item\s*\{[^}]*display:\s*none/', $body), 'below md the logo item itself stays');
-	}
+		if (preg_match('/\.software-container:not\(\.pg-bar-in-drawer\) #header \.pg-acctbtn\s*\{([^}]*)\}/', $body, $match)
+			&& (strpos($match[1], 'width: var(--pg-tap);') !== false)
+			&& (strpos($match[1], 'height: var(--pg-tap);') !== false)
+			&& (strpos($match[1], 'padding: 0;') !== false)) {
+			$account = true;
+		}
 
-	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 389.98px)') as $body) {
-		if (preg_match('/#header \.pg-brand-item\s*\{\s*display: none;\s*\}/', $body)) {
-			$tiny = true;
+		if (preg_match('/\.software-container:not\(\.pg-bar-in-drawer\) #header \.pg-acctbtn \.pg-chev\s*\{\s*display: none;\s*\}/', $body)) {
+			$chevron = true;
 		}
 	}
 
 	pg_assert_true($narrow, 'below md the wordmark and the page heading are hidden, the mascot stays');
-	pg_assert_true($tiny, 'below 390px the logo item gives way to the controls');
+	pg_assert_true($account, 'below md the account button is a square of the tap size');
+	pg_assert_true($chevron, 'below md the account button has no chevron');
+	pg_assert_same(array(), panel_header_phone_test_media_bodies($css, '(max-width: 389.98px)'), 'no block below 390px hides the mascot any more (#13273)');
+	pg_assert_false((bool) preg_match('/\.pg-brand-item[^{]*\{[^}]*display:\s*none/', $css), 'nothing hides the logo item at any width');
 
-	$outside = preg_replace('/@media \(max-width: (767|389)\.98px\) \{.*?\n\}/s', '', $css);
-	pg_assert_false((bool) preg_match('/\.pg-brand-item[^{]*\{[^}]*display:\s*none/', $outside), 'nothing hides the logo item from 390px up');
+	$outside = preg_replace('/@media \(max-width: 767\.98px\) \{.*?\n\}/s', '', $css);
 	pg_assert_false((bool) preg_match('/\.pinegrap-logo-(mark|word)[^{]*\{[^}]*display:\s*none/', $outside), 'nothing hides the mascot or the wordmark from md up');
 	pg_assert_false((bool) preg_match('/pgLogoGradientIcon/', $css), 'the icon-only crop of the old logo is gone');
 }

@@ -9674,10 +9674,21 @@ html[data-bs-theme="dark"] .pg-next {
   }
 }
 
-/* The row of controls needs 348px; the mascot adds 40. Below 390px it gives
-   way too rather than push the site link off the bar. */
-@media (max-width: 389.98px) {
-  #header .pg-brand-item {
+/* Below md the account button is the avatar alone in a 44px circle, the
+   size of the bar's other icon buttons: no name, no chevron (#13273). The
+   24px it gives back keep the mascot on the bar down to 320px, where the
+   menu button, the mascot and the right hand cluster take the row exactly.
+   The button keeps its title and opens the same menu. The bar's controls in
+   the main menu's drawer (Page Design Studio) keep their full button. */
+@media (max-width: 767.98px) {
+  .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn {
+    justify-content: center;
+    width: var(--pg-tap);
+    height: var(--pg-tap);
+    padding: 0;
+  }
+
+  .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn .pg-chev {
     display: none;
   }
 }

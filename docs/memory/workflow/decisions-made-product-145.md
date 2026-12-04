@@ -15,6 +15,6 @@ description: Decisions made, product part 145 (2026-12-02): below 768 px every p
 - Architect (2026-12-02): the line is the name alone (no description, no count); a screen whose breadcrumb trail already ends in the same words gets no second line.
 - Not changed: the top bar's phone rules (`ui/panel-top-bar-phone.md`): the bar still draws no heading below 768 px. A status line a screen prints in its page because the heading is hidden stays.
 - Running sites: nothing stored changes.
-- Built: PW5 (#12967), `ui/panel-top-bar-phone.md`.
+- Built: PW5 (#12967), `ui/panel-phone-screen-name.md`.
 
 Related: docs/memory/workflow/decisions-made-product-144.md, docs/memory/ui/panel-top-bar-phone.md
