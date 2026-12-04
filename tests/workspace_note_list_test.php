@@ -190,8 +190,9 @@ function test_workspace_note_list_row_is_a_list_row()
 
 	$rule = substr($css, $at, (int) strpos($css, '}', (int) $at) - $at);
 
-	pg_assert_contains('var(--pg-tint-select)', $rule, 'tinted with the select strength');
-	pg_assert_contains('box-shadow: inset 3px 0 0 var(--pg-accent);', $rule, 'the 3 px accent edge');
+	pg_assert_contains('background: var(--pg-thumb);', $rule, 'the raised fill');
+	pg_assert_contains('border-radius: var(--pg-radius-chip);', $rule, 'rounded, no square edge');
+	pg_assert_contains('box-shadow: inset 3px 0 0 var(--pg-accent), var(--pg-thumb-shadow);', $rule, 'the 3 px accent line');
 	pg_assert_false(strpos($css, '.ws-nb-item.active') !== false, 'no rule for the old filled box');
 	pg_assert_same(1, substr_count($css, "\n.pg-list-row {"), 'one definition of the list row');
 }
@@ -401,4 +402,29 @@ function test_workspace_note_list_screen_keeps_words_link_focus()
 	pg_assert_contains("item.dataset.noteId = String(note.id);", $notes, 'every row carries its note');
 	pg_assert_contains("var focusAt = window.PGWsNoteList.focusSpot(list, document.activeElement);", $notes, 'the focus is read before the list is emptied');
 	pg_assert_contains("window.PGWsNoteList.focusBack(list, focusAt);", $notes, 'and put back after the redraw');
+}
+
+// Board L4 of the rounder look: My notes' bar is the list bar of L1 under
+// 576 px (the round filled New note, the search, "⋯" holding My
+// highlights and Lock), no "new" in the bar while the empty card holds
+// it, the screen in the .pg-round scope, and on a phone an open note
+// takes the screen without the bar.
+function test_workspace_notes_bar_rounder_look()
+{
+	$main = workspace_note_list_test_source('assets/js/workspace.js');
+	$lock = workspace_note_list_test_source('assets/js/workspace_note_lock.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $main);
+	pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list');", $main);
+	pg_assert_contains("var layout = el('div', 'ws-nb pg-round');", $main);
+	pg_assert_contains("button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('notes_new'))", $main, 'the round New note, named');
+	pg_assert_contains("lockButton.classList.add('d-none', 'sm:d-inline-flex');", $main, 'Lock goes into "⋯" on a phone');
+	pg_assert_contains("items.push({ icon: 'bi-lock', label: t('nlock_lock'), action: function () { lockButton.wsAnchor = barMore; lockButton.click(); } });", $main);
+	pg_assert_contains('node.wsAnchor', $lock, 'the lock menu opens under "⋯"');
+	pg_assert_contains("button('pg-icon-button ws-nb-bar-more ws-more', '', 'bi-three-dots', t('more'))", $main);
+	pg_assert_contains('newNote.hidden = on;', $main, 'no New note in the bar of an empty screen');
+	pg_assert_contains("fill: true, onClick: function () { startNew(); }", $main, 'the empty card\'s New note is filled');
+	pg_assert_contains("#ws-root.ws-nb-open > .ws-bar-frame:not(.ws-bar-none) {\n    display: none;", $css, 'an open note on a phone has no bar over it');
+	pg_assert_false(strpos($main, "barLabel(window.PGWsNoteLock.button(") !== false, 'no icon-only Lock on a phone');
 }

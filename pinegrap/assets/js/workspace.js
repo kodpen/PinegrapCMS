@@ -1118,8 +1118,9 @@
 
     // An empty screen in the content's card: a 44 px tile in the screen's
     // tone, a title, one sentence and the screen's main action when it has
-    // one ({ label, icon, onClick }). A filtered list that finds nothing
-    // offers "Clear" there instead (barEmptyFound()).
+    // one ({ label, icon, onClick, fill }): quiet, or filled (fill) where
+    // the bar then holds no main action. A filtered list that finds
+    // nothing offers "Clear" there instead (barEmptyFound()).
     function emptyScreen(spec) {
         var box = el('div', 'ws-empty-screen');
         var tile = el('span', 'pg-icon-tile ws-empty-screen-tile pg-tone-' + (spec.tone || 'gray'));
@@ -1142,7 +1143,7 @@
         }
 
         if (spec.action) {
-            var go = lookButton('pg-button pg-button-quiet pg-button-sm', spec.action.label, spec.action.icon || '');
+            var go = lookButton('pg-button ' + (spec.action.fill ? 'pg-button-fill' : 'pg-button-quiet') + ' pg-button-sm', spec.action.label, spec.action.icon || '');
 
             go.addEventListener('click', spec.action.onClick);
             box.appendChild(go);
@@ -32750,7 +32751,7 @@
             if (nothing) {
                 var card = el('div', 'card pg-card ws-nb-card ws-nb-first');
 
-                card.appendChild(emptyScreen({ tone: 'amber', icon: 'bi-journal-plus', menuIcon: 'notes', title: t('notes_first_title'), text: t('notes_first_text'), action: { label: t('notes_new'), icon: 'bi-plus-lg', onClick: function () { startNew(); } } }));
+                card.appendChild(emptyScreen({ tone: 'amber', icon: 'bi-journal-plus', menuIcon: 'notes', title: t('notes_first_title'), text: t('notes_first_text'), action: { label: t('notes_new'), icon: 'bi-plus-lg', fill: true, onClick: function () { startNew(); } } }));
                 pane.appendChild(card);
             }
         }

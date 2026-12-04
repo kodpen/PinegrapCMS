@@ -28872,7 +28872,9 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     padding: .5rem var(--bs-card-spacer-x);
     overflow: hidden;
     border-bottom: 1px solid var(--pg-border-color-translucent);
-    background: var(--bs-card-bg);
+    /* The card's own surface (.pg-card's gradient starts there): the
+       card's --bs-card-bg is a darker band in the dark theme. */
+    background: var(--pg-surface-1);
 }
 .ws-nb-page .ws-nb-tools > * {
     flex: none;
