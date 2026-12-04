@@ -612,7 +612,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_booking`: [[booking-widget]], [[booking-widget-confirm]], [[booking-widget-open-parts]]
 - `widgets_calendar`: [[calendar-widgets-open-slots]]
 - `widgets_cart`: [[bug-hunt-areas-express-order-widget]], [[cart-open-blocks]], [[cart-tax-estimate]], [[express-order-tax-address]], [[gift-card-line-credit-cap]]
-- `widgets_catalog`: [[catalog-item-checkout-options-tab]], [[catalog-listing-open-blocks]], [[catalog-listing-subtree-sort]], [[comments-block-product-page]], [[variant-switch-page-parity]], [[variant-switch-text-values]], [[widget-currency-symbol-once]]
+- `widgets_catalog`: [[catalog-item-checkout-options-tab]], [[catalog-listing-open-blocks]], [[catalog-listing-subtree-sort]], [[comments-block-product-page]], [[product-attribute-no-thanks]], [[variant-switch-page-parity]], [[variant-switch-text-values]], [[widget-currency-symbol-once]]
 - `widgets_comments`: [[comments-widget]], [[comments-widget-decisions]], [[comments-widget-email-items]], [[comments-widget-form]], [[comments-widget-open-slots]], [[comments-widget-pages]], [[comments-widget-replies]], [[comments-widget-watch-staff]]
 - `widgets_comments_recent`: [[comments-widget-recent]], [[comments-widget-recent-reads]]
 - `widgets_conditions`: [[widget-conditions]]

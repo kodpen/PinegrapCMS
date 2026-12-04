@@ -216,6 +216,7 @@
 - bug-hunt-areas-privacy-new-tables.md: Bug hunt of erasure, export, inventory, merge and keep periods over the 2026.11.0 tables (area 11, #11381): three faults fixed, what was read clean
 - bug-hunt-areas-privacy-requests.md: Bug hunt of the Privacy centre's request side (#11779: proof link, public form, 30 days, Send, download link, API): four faults fixed, two asked, what was read clean
 - bug-hunt-areas-private-content-access.md: The bug hunt in private content access (area 26, #11408): pages, folders and files for members or groups; the faults fixed and what was read clean
+- bug-hunt-areas-product-attributes-first-use.md: The bug hunt of product attributes first use (after #12987, 2026-12-04): four faults fixed, what was read clean
 - bug-hunt-areas-product-bundles.md: Second bug hunt of product bundles (2026-12-02): bundle card, stock from components, holds and pickup, checkout, Workspace and API writes; what was read and fixed
 - bug-hunt-areas-product-editing.md: The bug hunt of product editing in the panel (2026-12-01): four faults fixed, what was read clean, what earlier hunts had read
 - bug-hunt-areas-product-feeds.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
