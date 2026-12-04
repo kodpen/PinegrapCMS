@@ -44,7 +44,7 @@ function pg_listen_on_page($content)
 }
 
 /**
- * The buttons' labels in the page's language, by their English key;
+ * The buttons' labels and the group's name in the page's language, by their English key;
  * pg_listen.js falls back to the key.
  *
  * @return array
@@ -56,6 +56,8 @@ function pg_listen_labels()
         'Pause'  => lang('Pause'),
         'Resume' => lang('Resume'),
         'Stop'   => lang('Stop'),
+        // The group's name: the block saves it in the editor's language.
+        'Read this article aloud' => lang('Read this article aloud'),
     );
 }
 

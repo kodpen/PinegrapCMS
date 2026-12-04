@@ -247,6 +247,29 @@ console.log(JSON.stringify(out));');
 	pg_assert_same(false, $r['hiddenPage']['play'], 'hiding the page stops it');
 }
 
+// The group's name is saved in the editor's language (_sdT() when the block
+// was placed): the script writes it in the page's language, as the buttons.
+function test_listen_group_name_in_the_page_language()
+{
+	$r = _listen_node('
+var root = listenBlock(); root.setAttribute("aria-label", "Bu yaziyi sesli oku");
+var bare = listenBlock(); bare.setAttribute("aria-label", "Bu yaziyi sesli oku");
+var doc = fakeDoc(el("html", { lang: "en" }, [el("body", {}, [el("article", {}, [root, el("p", {}, ["One."])]), el("article", {}, [bare, el("p", {}, ["Two."])])])]));
+var win = fakeWin(fakeSynth([{ lang: "en-US" }]));
+win.pgListenLabels = { "Listen": "Listen", "Read this article aloud": "Read this article aloud" };
+L.start(win, doc);
+var r2 = listenBlock(); r2.setAttribute("aria-label", "Own name");
+var doc2 = fakeDoc(el("html", { lang: "en" }, [el("body", {}, [el("article", {}, [r2, el("p", {}, ["One."])])])]));
+L.start(fakeWin(fakeSynth([{ lang: "en-US" }])), doc2);
+console.log(JSON.stringify({ named: root.getAttribute("aria-label"), shown: root.hidden, noLabels: r2.getAttribute("aria-label") }));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_same('Read this article aloud', $r['named'], 'the group read in the page\'s language');
+	pg_assert_false($r['shown']);
+	pg_assert_same('Own name', $r['noLabels'], 'without the label the saved name stays');
+}
+
 // Stop pressed while paused, then Listen (or another block's Listen): the
 // synthesis stays paused after cancel(), so the next piece must not wait
 // silent behind it.
@@ -293,7 +316,7 @@ function test_listen_inject()
 	}
 	pg_assert_true(pg_listen_on_page('<div data-pg-listen="">'));
 	pg_assert_true(pg_listen_on_page('<div class="x" DATA-PG-LISTEN>'));
-	pg_assert_same(array('Listen', 'Pause', 'Resume', 'Stop'), array_keys(pg_listen_labels()));
+	pg_assert_same(array('Listen', 'Pause', 'Resume', 'Stop', 'Read this article aloud'), array_keys(pg_listen_labels()));
 }
 
 // A label is written into a <script> on the page and in the editor: a

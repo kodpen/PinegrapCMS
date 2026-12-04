@@ -292,6 +292,10 @@
             if (!root.hidden) return;
             name(play, label('Listen'));
             name(stop, label('Stop'));
+            // The group's name was saved in the editor's language; the page's
+            // own one replaces it when the page gives it.
+            var group = labels['Read this article aloud'];
+            if (typeof group === 'string' && group !== '') root.setAttribute('aria-label', group);
             setState('idle');
             root.hidden = false;
         };
