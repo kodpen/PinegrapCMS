@@ -28,6 +28,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The config_text row the group => amount map is kept in (JSON).
 define('PG_MINIMUM_ORDER_SETTING', 'contact_group_minimum_order');
 
+// The largest minimum in minor units: far below where a float stops holding
+// whole minor units and where (int) wraps around.
+define('PG_MINIMUM_ORDER_MAX', 100000000000000);
+
 /**
  * The map as stored, read without the database: positive group ids to
  * positive whole amounts; anything else is dropped. Pure.
@@ -163,7 +167,9 @@ function pg_minimum_order_judge($minimum, $amount)
 
 /**
  * An amount typed in the money box (major units) in whole minor units; 0 for
- * an empty box, null for a negative amount. Pure.
+ * an empty box or zero, null for an amount the setting cannot hold: negative,
+ * above zero but below one minor unit (it would round to no minimum), or
+ * above PG_MINIMUM_ORDER_MAX (it would wrap around in (int)). Pure.
  *
  * @param mixed $value
  * @return int|null
@@ -176,7 +182,17 @@ function pg_minimum_order_posted($value)
 
     $amount = pg_parse_amount($value);
 
-    return ($amount < 0) ? null : (int) round($amount * 100);
+    if ($amount < 0) {
+        return null;
+    }
+
+    $minor = round($amount * 100);
+
+    if ((($minor == 0) && ($amount > 0)) || ($minor > PG_MINIMUM_ORDER_MAX)) {
+        return null;
+    }
+
+    return (int) $minor;
 }
 
 /**

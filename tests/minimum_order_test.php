@@ -142,3 +142,14 @@ function test_minimum_order_empty_map_removed_only_as_read()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
 	pg_assert_false(strpos($source, "pg_config_text_save(PG_MINIMUM_ORDER_SETTING, '')") !== false, 'no plain delete of the row');
 }
+
+// An amount the setting cannot hold is refused, not saved as no minimum: a
+// positive one below a minor unit, and one above the largest minimum.
+function test_minimum_order_posted_out_of_range()
+{
+	pg_assert_same(null, pg_minimum_order_posted('0.004'), 'below a minor unit');
+	pg_assert_same(1, pg_minimum_order_posted('0.005'));
+	pg_assert_same(null, pg_minimum_order_posted('99999999999999999999'), 'too large');
+	pg_assert_same(PG_MINIMUM_ORDER_MAX, pg_minimum_order_posted((string) (PG_MINIMUM_ORDER_MAX / 100)));
+	pg_assert_same(0, pg_minimum_order_posted('0'), 'zero is none');
+}
