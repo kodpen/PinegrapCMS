@@ -18,7 +18,7 @@ description: A Data table's head (workspace_wtables.php?id=N, #12057, document h
 ## What does "Filter" hold?
 - The query bar (`ws_wtable_screen_query_bar()`, `workflow-tables-query.md`) in a server-drawn box `#ws-wt-filter-box` under the button, opening to its right: a line per condition, the join, Sort by; foot Clear, Close, Apply. Still a GET form.
 - The count is `ws_wtable_screen_query_count()`; the tags under the head are `ws_wtable_screen_query_tags()`, each "×" a link keeping the rest and the totals switch. A refused query is a warning line under the head.
-- Enter or a click opens it; Escape, Close or a click outside (not a select2 or date picker) closes it. On a phone the slot is in the head's menu and the box opens in its flow.
+- Enter or a click opens it; Escape, Close or a click outside (not a select2 or date picker) closes it. Narrow: `workflow-tables-table-phone.md`.
 
 ## What is in "⋯"?
 - `ws_wtable_screen_menu()` prints the entries hidden (`ul.ws-wt-head-rows`); the script reads them in order and runs one by clicking it (a drawer or dialog through `pgUI`), so `.ws-wt-action` posts, `[data-ws-wt-canvas]` and the downloads keep their handlers. An entry's `key` (`download`, `delete`, `share`) puts it in the head's place of that name; a header's words lead its rows ("Show on a canvas: As a chart").

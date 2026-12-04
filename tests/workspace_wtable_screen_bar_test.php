@@ -117,7 +117,7 @@ function test_ws_wtable_screen_bar()
 		'head'    => array('name' => 'Le<ads', 'meta' => '3 rows'),
 	));
 
-	pg_assert_true(strpos($html, '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head" data-ws-wt-head="') === 0, 'the head\'s host in its frame');
+	pg_assert_true(strpos($html, '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head pg-round" data-ws-wt-head="') === 0, 'the head\'s host in its frame, in the rounder look');
 	pg_assert_false(strpos($html, 'button_bar') !== false);
 	pg_assert_false((bool) preg_match('/btn btn-|nav-tabs|nav-pills/', $html));
 	pg_assert_false(strpos($html, 'pg-button-fill') !== false, 'New row is the head\'s main button');
@@ -276,4 +276,20 @@ function test_ws_wtable_screen_rows_empty()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
 
 	pg_assert_false(strpos($screen, 'pg_empty_state(') !== false, 'the table screen draws no old empty state');
+}
+
+// The head's own rules under 576 px: the name line hidden on a table's page,
+// New row the round plus, the slot's line that scrolls sideways.
+function test_ws_wtable_screen_head_style()
+{
+	$css = ws_wtable_screen_head_style();
+
+	pg_assert_true(strpos($css, '<style>') === 0);
+	pg_assert_contains('@layer custom', $css);
+	pg_assert_contains('@media (max-width: 575.98px)', $css);
+	pg_assert_contains('.ws-wt-table-page .pg-phone-name', $css);
+	pg_assert_contains('width: var(--pg-icon-button-touch);', $css);
+	pg_assert_contains('border-radius: var(--pg-radius-round);', $css);
+	pg_assert_contains('.ws-wt-head-line > .ws-wt-head-slot', $css);
+	pg_assert_false((bool) preg_match('/--bs-|!important/', $css));
 }
