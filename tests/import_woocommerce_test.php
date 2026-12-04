@@ -219,3 +219,17 @@ function test_import_woocommerce_virtual_variations()
 	pg_assert_same('simple', pg_import_woocommerce_type('simple, downloadable, virtual'), 'simple');
 	pg_assert_same('grouped', pg_import_woocommerce_type('grouped'), 'other kinds as written');
 }
+
+// A sale price counts only inside its "Date sale price starts/ends" window:
+// a sale scheduled for later is not the price yet.
+function test_import_woocommerce_sale_window()
+{
+	$row = array('regular price' => '20.00', 'sale price' => '15.00', 'date sale price starts' => '2026-12-20', 'date sale price ends' => '2026-12-31');
+
+	pg_assert_same(array('price' => 2000, 'compare_at' => null, 'refused' => ''), pg_import_woocommerce_money($row, '2026-12-04'), 'before the sale');
+	pg_assert_same(array('price' => 1500, 'compare_at' => 2000, 'refused' => ''), pg_import_woocommerce_money($row, '2026-12-20'), 'first day');
+	pg_assert_same(1500, pg_import_woocommerce_money($row, '2026-12-31')['price'], 'last day');
+	pg_assert_same(2000, pg_import_woocommerce_money($row, '2027-01-01')['price'], 'after the sale');
+	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20.00', 'sale price' => '15.00'), '2026-12-04')['price'], 'no dates');
+	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20', 'sale price' => '15', 'date sale price starts' => '2026-12-01 00:00:00'), '2026-12-04')['price'], 'with a time');
+}

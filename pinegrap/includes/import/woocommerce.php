@@ -308,14 +308,16 @@ function pg_import_woocommerce_categories($cell)
 
 /**
  * The money of a row in minor units: the price (the sale price when there
- * is one), the compare-at price (the regular price above a sale price) and
- * the refusal when a cell is not an amount. An empty price is null. Pure
- * but for product_builder.php, which the price reader needs.
+ * is one and $today is inside its "Date sale price starts/ends" days), the
+ * compare-at price (the regular price above a sale price) and the refusal
+ * when a cell is not an amount. An empty price is null. Pure but for
+ * product_builder.php, which the price reader needs.
  *
- * @param array $row
+ * @param array       $row
+ * @param string|null $today Y-m-d, null for the server's today
  * @return array{price:int|null,compare_at:int|null,refused:string}
  */
-function pg_import_woocommerce_money($row)
+function pg_import_woocommerce_money($row, $today = null)
 {
     if (!function_exists('pg_pb_price_figure')) {
         require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
@@ -341,7 +343,14 @@ function pg_import_woocommerce_money($row)
         }
     }
 
-    if ($amounts['sale price'] !== null) {
+    // A scheduled sale: WooCommerce writes its first and last day as Y-m-d.
+    $today = ($today !== null) ? (string) $today : date('Y-m-d');
+    $starts = substr(trim((string) ($row['date sale price starts'] ?? '')), 0, 10);
+    $ends = substr(trim((string) ($row['date sale price ends'] ?? '')), 0, 10);
+    $day = '/^\d{4}-\d{2}-\d{2}$/';
+    $on_sale = !((preg_match($day, $starts) === 1) && ($starts > $today)) && !((preg_match($day, $ends) === 1) && ($ends < $today));
+
+    if (($amounts['sale price'] !== null) && $on_sale) {
         $money['price'] = $amounts['sale price'];
 
         if (($amounts['regular price'] !== null) && ($amounts['regular price'] > $amounts['sale price'])) {
