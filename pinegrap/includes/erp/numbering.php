@@ -118,9 +118,16 @@ function erp_next_number($series, $doc_kind, $issue_year = 0)
         LIMIT 1 FOR UPDATE");
 
     if (!is_array($row)) {
-        // First document of the year in this series.
+        // First document of the year in this series. Two documents saved at
+        // the same moment both find no row: the second insert waits on the
+        // unique key (series, doc_kind, issue_year) until the first commits,
+        // and a plain INSERT then failed with a duplicate key, refusing the
+        // second save. ON DUPLICATE KEY leaves the first row as it is, and the
+        // locking read below takes the number after it. An ENUM value the
+        // column does not know is still an error, not a silent row.
         if (erp_query("INSERT INTO erp_document_series (series, doc_kind, issue_year, last_number, prefix, padding)
-            VALUES ('" . escape($series) . "', '" . escape($doc_kind) . "', '" . $issue_year . "', 0, '" . escape($series) . "', 9)") === false) {
+            VALUES ('" . escape($series) . "', '" . escape($doc_kind) . "', '" . $issue_year . "', 0, '" . escape($series) . "', 9)
+            ON DUPLICATE KEY UPDATE id = id") === false) {
             return array('success' => false, 'number' => 0, 'full' => '', 'error' => erp_db_error(), 'year' => $issue_year);
         }
 
