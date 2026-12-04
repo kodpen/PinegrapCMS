@@ -127,8 +127,16 @@ function pg_svg_sanitize_value_ok($value)
         return false;
     }
 
-    // Each url() names an id of this file.
-    if (preg_match_all('/url\s*\(\s*([^)]*)\)/', $lower, $found)) {
+    // Each url() names an id of this file, and each is closed: CSS ends an
+    // open url( at the end of the value, so url(https://… without its bracket
+    // still fetches.
+    $found = array(1 => array());
+
+    if (preg_match_all('/url\s*\(/', $lower) !== preg_match_all('/url\s*\(\s*([^)]*)\)/', $lower, $found)) {
+        return false;
+    }
+
+    if ($found[1]) {
         foreach ($found[1] as $target) {
             if (!preg_match('/^["\']?#[a-z0-9_.:-]+["\']?\s*$/i', $target)) {
                 return false;

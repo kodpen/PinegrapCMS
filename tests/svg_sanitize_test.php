@@ -248,3 +248,13 @@ function test_svg_sanitize_sheet_reaches_use_copies()
 	pg_assert_contains('<linearGradient id="g"/>', $plain, 'no sheet, no renaming');
 	pg_assert_contains('class="a" fill="url(#g)"', $plain, 'no sheet, references kept');
 }
+
+// A url( left open still reaches outside: CSS closes it at the end of the
+// value, so an unclosed outside address must go like a closed one.
+function test_svg_sanitize_unclosed_url_goes()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<rect width="1" height="1" fill="url(https://evil.example/p.svg#g" style="mask: url(&quot;https://evil.example/m.svg#m; stroke: red"/>'));
+
+	svg_sanitize_assert_clean($out, 'unclosed url');
+	pg_assert_contains('<rect width="1" height="1" style="stroke: red"/>', $out, 'the open outside paint goes, the rect stays');
+}
