@@ -206,3 +206,31 @@ function test_push_broker_forget_asks_nothing_without_a_broker()
 	pg_assert_same(null, pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1')), 'returns before any call');
 	pg_assert_contains("pg_push_broker_base(PG_PUSH_BROKER_URL) === ''", push_broker_test_source('pg_push_broker_forget_endpoints'));
 }
+
+// Signing out every device of a person with the broker down waits for one
+// unanswered call, not for one per device.
+function test_push_broker_forget_does_not_ask_a_silent_broker_again_in_one_request()
+{
+	pg_push_broker_unanswered(false);
+	$asked = array();
+	$down = function ($endpoint) use (&$asked) {
+		$asked[] = $endpoint;
+		return pg_push_broker_answer('forget', array('status' => 0));
+	};
+
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1', 'https://push.pinegrap.com/e/2'), $down);
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/3'), $down);
+	pg_assert_same(array('https://push.pinegrap.com/e/1'), $asked, 'one call for the whole request');
+
+	pg_push_broker_unanswered(false);
+	$asked = array();
+	$up = function ($endpoint) use (&$asked) {
+		$asked[] = $endpoint;
+		return pg_push_broker_answer('forget', array('status' => 204));
+	};
+
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1', 'https://push.pinegrap.com/e/2'), $up);
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/3'), $up);
+	pg_assert_same(3, count($asked), 'an answering broker is asked for each endpoint');
+	pg_push_broker_unanswered(false);
+}

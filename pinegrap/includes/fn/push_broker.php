@@ -279,26 +279,58 @@ function pg_push_broker_call($action, array $payload, $send = null)
 }
 
 /**
+ * Whether a forget call found the broker silent earlier in this request;
+ * true or false sets it. A person's every device is revoked in one request
+ * (a password change, a blocked account), each with its own forget.
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function pg_push_broker_unanswered($set = null)
+{
+    static $unanswered = false;
+
+    if ($set !== null) {
+        $unanswered = (bool) $set;
+    }
+
+    return $unanswered;
+}
+
+/**
  * Has the broker forget native push endpoints whose rows the site is about to
  * delete: a device signed out or revoked, its registration deleted, a row an
  * operator stopped. Asks nothing while no broker is set; a broker that does
- * not answer is not asked again, and the endpoint, never used again, expires
- * there. The caller deletes the rows itself. Needs includes/push.php.
+ * not answer is not asked again in the same request, and the endpoint, never
+ * used again, expires there. The caller deletes the rows itself. Needs
+ * includes/push.php.
  *
- * @param string[] $endpoints
+ * @param string[]      $endpoints
+ * @param callable|null $forget function ($endpoint) returning
+ *                              pg_push_broker_answer(); tests pass a stub
  * @return void
  */
-function pg_push_broker_forget_endpoints($endpoints)
+function pg_push_broker_forget_endpoints($endpoints, $forget = null)
 {
-    if (pg_push_broker_base(PG_PUSH_BROKER_URL) === '') {
-        return;
+    if ($forget === null) {
+        if (pg_push_broker_base(PG_PUSH_BROKER_URL) === '') {
+            return;
+        }
+
+        $forget = function ($endpoint) {
+            return pg_push_broker_call('forget', array('endpoint' => $endpoint));
+        };
     }
 
     foreach ((array) $endpoints as $endpoint) {
-        $answer = pg_push_broker_call('forget', array('endpoint' => (string) $endpoint));
+        if (pg_push_broker_unanswered()) {
+            return;
+        }
+
+        $answer = call_user_func($forget, (string) $endpoint);
 
         if ($answer['reason'] === 'unreachable') {
-            return;
+            pg_push_broker_unanswered(true);
         }
     }
 }
