@@ -12,7 +12,7 @@ module: mail_webhook
 ## What is the credential?
 - The secret key in the address for every transport, made on the first save of the transport on E-mail sending and kept in its sealed secrets (`connect_apps` `mail_<key>`, `webhook_key`). It stays when another transport is chosen: a message sent earlier may still bounce. The card shows the address in the transport's pane.
 - Mailgun and Resend (`webhook_signed` capability) also check the provider's signature when a "Webhook signing key" is stored (`webhook_signing`, same sealed array): Mailgun HMAC of timestamp+token, Resend Svix `v1` HMAC of `id.timestamp.body`. Without a stored signing key the URL key alone admits.
-- SES via SNS: the SNS signature is not verified (it would need a certificate fetch); the URL key is the credential. A SubscriptionConfirmation is confirmed by a GET of `SubscribeURL` only when it is https on an `sns.<region>.amazonaws.com` host.
+- SES via SNS: the SNS signature is not verified (it would need a certificate fetch); the URL key is the credential. A SubscriptionConfirmation is confirmed by a GET of `SubscribeURL` only when it is https on an `sns.<region>.amazonaws.com` host. A failed visit answers 502 so SNS sends the confirmation again; a confirmation is never put on the replay list (before, a first visit that timed out answered 200 and left the subscription Pending).
 
 ## What does a report change?
 - hard, soft, complaint with a keyable address → `pg_mail_bounce_record($address, $kind, <transport key>, message_id)` (so `mail.bounced` / `mail.complained` are announced there). delivered is counted and records nothing; other kinds (open, auto-responder, Brevo `blocked`) are ignored.
@@ -20,10 +20,10 @@ module: mail_webhook
 
 ## Mapping per provider?
 - Postmark: Bounce `HardBounce`/`BadEmailAddress`/`ManuallyDeactivated` hard, `SoftBounce`/`Transient`/`DnsError`/`InboxFull` soft; SpamComplaint; Delivery.
-- Mailgun: `failed` permanent hard, temporary soft; `complained`; `delivered`.
-- Brevo: `hard_bounce`/`invalid_email` hard, `soft_bounce` soft, `spam` complaint, `delivered`.
+- Mailgun: `failed` permanent hard, but reason `old` (retries given up after hours) soft; temporary is one retried attempt and ignored (before, each attempt counted, so one deferred message stopped the address); `complained`; `delivered`.
+- Brevo: `hard_bounce`/`invalid_email` hard, `soft_bounce` soft, `spam` complaint, `delivered`. A batched webhook posts a JSON list of these; each is read (before, the list answered 400 and every report was lost).
 - Resend: `email.bounced` Permanent hard, else soft; `email.complained`; `email.delivered`; one event per `to`.
-- SES: Bounce Permanent hard, Transient/Undetermined soft; Complaint; Delivery (`notificationType` or `eventType`).
+- SES: Bounce Permanent hard, Transient/Undetermined soft; Complaint, but `complaintFeedbackType` `not-spam` is none (it takes back a spam mark; before, it unsubscribed the contact); Delivery (`notificationType` or `eventType`).
 
 ## How was it verified?
 - `tests/mail_webhook_test.php`: each provider's documented payload, both signatures (good, wrong, stale), the decisions, the replay list, the card's save decision. No provider posted to a running site; the card was not opened in a browser.
