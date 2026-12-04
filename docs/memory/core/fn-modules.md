@@ -469,7 +469,7 @@ description: Generated from the module field of the memory files: each includes/
 - `security_scan_files`: [[security-scan-file-scan]], [[security-scan-known-php-files]], [[security-scan-overview]], [[security-scan-retired-files]], [[security-scan-test-round]]
 - `security_scan_section`: [[security-scan-card]], [[security-scan-overview]], [[security-scan-section]]
 - `security_settings_fold`: [[settings-accounts]]
-- `seo`: [[bug-hunt-areas-seo-meta-output]], [[bug-hunt-areas-structured-data]], [[connections-indexnow-page]], [[dashboard-v2-seo-card]], [[home-page-website-jsonld]], [[indexnow-ping-result]], [[jsonld-script-escaping]], [[list-page-itemlist-jsonld]], [[list-row-names]], [[main-host-redirect]], [[panel-preview-not-a-visit]], [[product-page-jsonld]], [[record-breadcrumb-list-step]], [[record-page-schema-type]], [[recycle-bin-offline]], [[robots-large-image-preview]], [[seo-default-share-image-warning]], [[seo-impact-window-days]], [[sitemap-cache]], [[sitemap-listed-pages]]
+- `seo`: [[bug-hunt-areas-seo-meta-output]], [[bug-hunt-areas-structured-data]], [[connections-indexnow-page]], [[dashboard-v2-seo-card]], [[home-page-website-jsonld]], [[indexnow-ping-result]], [[jsonld-script-escaping]], [[list-page-itemlist-jsonld]], [[list-row-names]], [[main-host-redirect]], [[panel-preview-not-a-visit]], [[popup-frame-not-a-page-view]], [[product-page-jsonld]], [[record-breadcrumb-list-step]], [[record-page-schema-type]], [[recycle-bin-offline]], [[robots-large-image-preview]], [[seo-default-share-image-warning]], [[seo-impact-window-days]], [[sitemap-cache]], [[sitemap-listed-pages]]
 - `seo_draft`: [[designer-compare-look-tab]], [[seo-check-draft-render]]
 - `seo_record`: [[seo-record-audit-rows]]
 - `seo_settings_fold`: [[settings-seo]]
