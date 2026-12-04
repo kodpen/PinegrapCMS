@@ -2060,6 +2060,7 @@ const StyleDesigner = (function () {
                     url_param: String(rec.url_param || ''),
                     office_use_only: !!rec.office_use_only,
                     rich: _cfRichOn(c.node) === true,
+                    kind: _cfKindOf(c.node) || { is: _cfControlType(c.node) },
                     id: _cfRowId(c.node)
                 };
                 order.push(byKey[key]);
@@ -2783,6 +2784,18 @@ const StyleDesigner = (function () {
                     _cfHint(esc(_sdT('A visitor cannot pick a day before today (in the site\'s time zone). Staff can still record a past date in the panel.'))) +
                     '</div></div>';
         }
+        // A star rating: how many and in what shape. The numbers are its
+        // options, so the Options panel stays closed for it.
+        var ratingKind = _cfKindOf(ruleLead);
+        if (ratingKind) {
+            var counts = [];
+            for (var rc = 3; rc <= 10; rc++) counts.push([rc, String(rc)]);
+            html += row(_sdT('How many'), _cfSel('sd-cf-rating-count', ratingKind.count, counts, null));
+            html += row(_sdT('Shape'),
+                _cfSel('sd-cf-rating-shape', ratingKind.shape,
+                    [['star', _sdT('Star')], ['heart', _sdT('Heart')], ['number', _sdT('Number')]], null) +
+                _cfHint(esc(_sdT('The answer is the number chosen; e-mails and record pages show it as 4 / 5. A second click on the chosen one clears a field that is not required.'))));
+        }
         // "Require this field if" and "Show this field if" (board C1): up to
         // three condition rows on the other fields of the form. On the site a
         // shown rule hides the field's row and the server drops its value.
@@ -2831,6 +2844,70 @@ const StyleDesigner = (function () {
         var rec = _cfRec(n);
         if (Object.keys(rules).length) rec.rules = rules; else delete rec.rules;
         if (!Object.keys(rec).length) delete n.props._cf;
+    }
+
+    /* ── A field's kind: the star rating (board N1) ──────────────────────
+       `_cf.rules.kind` on the field's first control; twin of
+       pg_cf_kind_clean() / pg_cf_field_kind() (includes/fn/custom_form_kind.php). */
+
+    var CF_RATING_SHAPES = ['star', 'heart', 'number'];
+
+    // The control's rating kind {is, count 3..10, shape}, or null.
+    function _cfKindOf(lead) {
+        var k = _cfRulesOf(lead).kind;
+        if (!k || typeof k !== 'object' || k.is !== 'rating' || _cfInputType(lead) !== 'radio') return null;
+        var count = parseInt(k.count, 10);
+        if (isNaN(count)) count = 5;
+        return { is: 'rating', count: Math.max(3, Math.min(10, count)),
+                 shape: CF_RATING_SHAPES.indexOf(k.shape) !== -1 ? k.shape : CF_RATING_SHAPES[0] };
+    }
+
+    // The row a rating's radios stand in (class `pg-rating`), or null.
+    function _cfRatingRowOf(node) {
+        var found = _sdAnyParent(node);
+        var p = found && found.parent;
+        return (p && /(^|\s)pg-rating(\s|$)/.test(String((p.props && p.props.cssClass) || ''))) ? p : null;
+    }
+
+    /**
+     * Give a rating's row its radios 1 to `count`, each a Bootstrap
+     * `.btn-check` and its numbered label: the radios already there are kept
+     * in order (the first carries the field's `_cf`), the rest are new.
+     * Returns the nodes taken out.
+     */
+    /* @pg-site-output */
+    function _cfRatingFill(row, name, stem, count, required) {
+        var kids = row.children || [];
+        var inputs = kids.filter(function (k) { return _cfInputType(k) === 'radio'; });
+        var labelOf = function (inp) {
+            var iid = _cfNodeAttr(inp, 'id');
+            for (var j = 0; j < kids.length; j++) {
+                if (_cfTagOf(kids[j]) === 'label' && iid && _cfNodeAttr(kids[j], 'for') === iid) return kids[j];
+            }
+            return null;
+        };
+        var out = [];
+        for (var i = 1; i <= count; i++) {
+            var inp = inputs[i - 1];
+            if (!inp) {
+                var oid = stem + '_' + i;
+                inp = createNode('semantic', { tag: 'input', cssClass: 'btn-check', id: oid,
+                    _attrs: [{ name: 'type', value: 'radio' }, { name: 'autocomplete', value: 'off' }] });
+            }
+            _cfSetAttr(inp, 'name', name);
+            _cfSetAttr(inp, 'value', String(i));
+            _cfSetAttr(inp, 'required', required ? '' : null);
+            var lb = labelOf(inp);
+            if (!lb) {
+                lb = createNode('semantic', { tag: 'label', cssClass: 'btn btn-outline-secondary rounded-circle', customName: _sdT('Label'),
+                    _attrs: [{ name: 'for', value: _cfNodeAttr(inp, 'id') || '' }] });
+            }
+            lb.props.text = String(i);
+            out.push(inp, lb);
+        }
+        var gone = kids.filter(function (k) { return out.indexOf(k) === -1; });
+        row.children = out;
+        return gone;
     }
 
     /* ── The condition rows of a rule (board C1) ─────────────────────────
@@ -3382,6 +3459,32 @@ const StyleDesigner = (function () {
             _cfWriteRules(fl, r);
             commit(false);
         });
+        var ratingSet = function (fn) {
+            var fl = _cfFieldLeadOf(node, w.tree), k = _cfKindOf(fl);
+            if (!k) return;
+            fn(k, fl);
+            var r = _cfRulesOf(fl);
+            r.kind = k;
+            _cfWriteRules(fl, r);
+            commit(true);
+        };
+        on('sd-cf-rating-count', 'change', function (el) {
+            ratingSet(function (k, fl) {
+                k.count = Math.max(3, Math.min(10, parseInt(el.value, 10) || 5));
+                var rRow = _cfRatingRowOf(fl);
+                if (!rRow) return;
+                var gone = _cfRatingFill(rRow, _cfControlName(fl), _cfNodeAttr(fl, 'id') || ('f_' + Math.random().toString(36).slice(2, 7)),
+                    k.count, _cfHasAttr(fl, 'required'));
+                if (gone.indexOf(selectedNode) !== -1) selectedNode = fl;
+            });
+        });
+        on('sd-cf-rating-shape', 'change', function (el) {
+            ratingSet(function (k, fl) {
+                k.shape = CF_RATING_SHAPES.indexOf(el.value) !== -1 ? el.value : CF_RATING_SHAPES[0];
+                var rRow = _cfRatingRowOf(fl);
+                if (rRow) _cfSetAttr(rRow, 'data-pg-rating', k.shape);
+            });
+        });
         _cfBindRuleRows(host, node, w, commit);
         on('sd-cf-folder', 'change', function (el) {
             _cfRec(lead).upload_folder_id = parseInt(el.value, 10) || 0;
@@ -3415,6 +3518,7 @@ const StyleDesigner = (function () {
         checkbox:   { label: _sdT('Checkbox'),      control: 'check',    type: 'checkbox',       icon: 'bi-check-square',             name: 'onay' },
         checkgroup: { label: _sdT('Checkbox group'),       control: 'group',    type: 'checkbox',       icon: 'bi-ui-checks',                name: 'secenekler' },
         radiogroup: { label: _sdT('Radio group'),      control: 'group',    type: 'radio',          icon: 'bi-record-circle',            name: 'tercih' },
+        rating:     { label: _sdT('Star rating'),      control: 'rating',   type: 'radio',          icon: 'bi-star-half',                name: 'puan' },
         toggle:     { label: _sdT('Switch'),          control: 'check',    type: 'checkbox',       icon: 'bi-toggle-on',                name: 'anahtar', cssExtra: 'form-switch' },
         date:       { label: _sdT('Date'),            control: 'input',    type: 'date',           icon: 'bi-calendar-date',            name: 'tarih' },
         time:       { label: _sdT('Time'),             control: 'input',    type: 'time',           icon: 'bi-clock',                    name: 'saat' },
@@ -3435,7 +3539,7 @@ const StyleDesigner = (function () {
 
     // The palette's Form category, from the table above, in this order.
     var CF_PALETTE_ORDER = ['text', 'email', 'tel', 'number', 'url', 'password', 'textarea', 'select', 'multi',
-                            'checkbox', 'checkgroup', 'radiogroup', 'toggle', 'date', 'time', 'datetime', 'file',
+                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'toggle', 'date', 'time', 'datetime', 'file',
                             'color', 'range', 'hidden', 'floating', 'label', 'group', 'step', 'submit', 'reset', 'captcha', 'form'];
 
     /**
@@ -3512,6 +3616,19 @@ const StyleDesigner = (function () {
                     createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
                     block(0, _sdT('Option 1')),
                     block(1, _sdT('Option 2'))
+                ]);
+            }
+            case 'rating': {
+                // A radio group of 1 to 5 drawn as stars (board N1): the kind
+                // sits on the first radio, the shape on the row as well, so
+                // the canvas draws it as the site does.
+                var rRow = createNode('semantic', { tag: 'div', cssClass: 'pg-rating', customName: def.label,
+                    _attrs: [{ name: 'data-pg-rating', value: 'star' }] }, []);
+                _cfRatingFill(rRow, def.name, id, 5, false);
+                _cfRec(rRow.children[0]).rules = { kind: { is: 'rating', count: 5, shape: 'star' } };
+                return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
+                    createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
+                    rRow
                 ]);
             }
             case 'check': {
@@ -7694,6 +7811,11 @@ const StyleDesigner = (function () {
         // member's view; the canvas draws it as it will look (its status
         // line, Continue and empty line stay hidden).
         '[data-pg-course][hidden] { display:block !important; }',
+        // A star rating's row (board N1): the same text as the site's
+        // pg_cf_rating_css() (includes/fn/custom_form_kind.php).
+        '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem;clear:left}.pg-rating .btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.pg-rating[data-pg-rating=number] .btn-check:checked+.btn,.pg-rating[data-pg-rating=number] .btn:has(~.btn-check:checked){color:#000;background-color:var(--bs-warning);border-color:var(--bs-warning)}.pg-rating[data-pg-rating=star] .btn,.pg-rating[data-pg-rating=heart] .btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}.pg-rating[data-pg-rating=star] .btn::before{content:"\\2606";font-size:28px;line-height:1}.pg-rating[data-pg-rating=star] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star] .btn:has(~.btn-check:checked)::before{content:"\\2605"}.pg-rating[data-pg-rating=heart] .btn::before{content:"\\2661";font-size:28px;line-height:1}.pg-rating[data-pg-rating=heart] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart] .btn:has(~.btn-check:checked)::before{content:"\\2665"}',
+        // On the canvas every node stands in its own wrapper (.sd-wrap).
+        '.pg-rating > .sd-wrap { display:inline-flex; align-items:center; }',
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,
@@ -57254,6 +57376,8 @@ const StyleDesigner = (function () {
     function propsChoicesOptions(n) {
         var kind = _sdChoiceKind(n);
         if (!kind) return '';
+        // A star rating's options are its numbers (Form Field: "How many").
+        if (kind === 'check' && _cfRatingRowOf(n)) return '';
         var list = _sdReadChoices(n);
 
         var rows = '';

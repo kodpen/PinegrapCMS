@@ -2639,6 +2639,10 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             }
         }
 
+        // A star rating's row takes its shape from the stored kind; read
+        // while its radios still carry the names they were drawn with.
+        pg_cf_rating_draw($tree, $map);
+
         foreach ($tree['children'] as &$child) {
             pg_cf_apply_field_bindings($child, $map, $lf, $cf_folder_id, $staff, $url_values);
         }
@@ -3071,6 +3075,11 @@ function pg_cf_rules_clean($rules, $type = '')
         if (!isset($rules[$kind]) || !is_array($rules[$kind])) continue;
         $rule = pg_cf_rule_clean($rules[$kind]);
         if ($rule !== null) $out[$kind] = $rule;
+    }
+    // What the control stands for (pg_cf_kind_clean()): a star rating.
+    if (isset($rules['kind'])) {
+        $field_kind = pg_cf_kind_clean($rules['kind'], $type);
+        if ($field_kind !== null) $out['kind'] = $field_kind;
     }
     return $out;
 }
@@ -4177,6 +4186,10 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
         if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $walk($c, $legend);
     };
     $walk($widget_tree, '');
+    // A star rating's answers are its numbers, whatever the markup holds.
+    foreach ($out as $key => $control) {
+        $out[$key] = pg_cf_kind_options($control);
+    }
     return $out;
 }
 
