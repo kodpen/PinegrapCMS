@@ -391,6 +391,7 @@
     "Fields changed": "Değişen alanlar",
     "Fields it reads": "Okuduğu alanlar",
     "Fields marked with * are required.": "* ile işaretli alanların doldurulması zorunludur.",
+    "Fields not on this page": "Bu sayfada olmayan alanlar",
     "Fields of an item": "Öğenin alanları",
     "Fields of each row: {var:1}.": "Her satırın alanları: {var:1}.",
     "Fields of the product form": "Ürün formunun alanları",

@@ -20,8 +20,15 @@
  *   spots of PGRecordEditSpots get a dashed frame; a click (Enter from the
  *   keyboard) edits one with its field's control: a line of text, the
  *   small text bar, a number, the calendar, the picture menu.
- * - The foot bar counts the changed fields and saves them at once; a field
- *   someone else changed meanwhile is asked about, one at a time.
+ * - An empty field's frame shows its placeholder ("Write the title").
+ * - The side panel "Fields not on this page" (240 px at the right, a sheet
+ *   opened by the foot bar's "Fields" under 900 px) holds every field
+ *   without a frame, each with its control: a line of text, formatted
+ *   text, a number, a date, a picture, an address, a choice, check boxes
+ *   and a reference to another collection's records.
+ * - The foot bar counts the changed fields, framed or in the panel, and
+ *   saves them at once; a field someone else changed meanwhile is asked
+ *   about, one at a time.
  *
  * Not needed to open a page: the core runs this file the first time the
  * Preview draws a collection item (_sdRecEditSync()).
@@ -54,8 +61,11 @@ StyleDesigner.definePart('recordedit', function (K) {
         base: {}, edits: {}, bad: {}, names: {}, theirs: {}, open: null,
         mode: '', conflicts: [], ci: 0, pending: null, refused: 0, pop: null,
         spots: [], hot: null, theirsName: {}, sent: {},
-        other: null
+        other: null, sheet: false
     };
+
+    // Under this width of the Preview the side panel is a sheet.
+    var NARROW = 900;
 
     var GREEN = '#16a34a';
 
@@ -111,6 +121,40 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-card small{display:block;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
         '.pg-re-card p{margin:4px 0 8px;color:#e6edf3;max-height:5.8em;overflow:auto;white-space:pre-wrap}' +
         '.pg-re-card .pg-re-b{box-shadow:inset 0 0 0 1px #3d444d}' +
+        '.pg-re-f.pg-re-empty{min-width:4em;min-height:1.2em}' +
+        '.pg-re-f.pg-re-empty:empty:before{content:attr(data-re-ph);opacity:.5;font-style:italic}' +
+        '.pg-re-pic.ph{background:rgba(22,27,34,.72)}' +
+        'html.pg-re-side-w{padding-right:240px!important}' +
+        'html.pg-re-side-w #pg-pv-hotspots{right:252px!important}' +
+        '#pg-re-side{position:fixed;z-index:2147483644;right:0;top:var(--pg-pva-h,40px);bottom:var(--pg-re-h,0px);width:240px;overflow:auto;padding:12px;background:#161b22;border-left:1px solid #30363d;color:#c9d1d9;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal}' +
+        '#pg-re-side *{box-sizing:border-box}' +
+        '#pg-re-side h2{margin:0 0 8px;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
+        '#pg-re-side p{margin:0;color:#8b949e}' +
+        '.pg-re-fl{position:relative;margin-bottom:12px}' +
+        '.pg-re-fl>label,.pg-re-fl>.pg-re-lb{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-weight:600;color:#e6edf3}' +
+        '.pg-re-fl.ch .pg-re-lb:after,.pg-re-fl.ch>label:after{content:"";width:7px;height:7px;border-radius:50%;background:#3ecf8e}' +
+        '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select,.pg-re-fl textarea,.pg-re-rt{display:block;width:100%;min-height:30px;padding:4px 8px;border-radius:7px;border:1px solid #30363d;background:#0d1117;color:#e6edf3;font:inherit}' +
+        '.pg-re-fl textarea{min-height:64px;resize:vertical}' +
+        '.pg-re-rt{min-height:80px;max-height:240px;overflow:auto}.pg-re-rt p{margin:0 0 .5em}' +
+        '.pg-re-fl input:focus,.pg-re-fl select:focus,.pg-re-fl textarea:focus,.pg-re-rt:focus{outline:2px solid #58a6ff;outline-offset:0}' +
+        '.pg-re-fl.bad input,.pg-re-fl.bad select,.pg-re-fl.bad textarea,.pg-re-fl.bad .pg-re-rt,.pg-re-fl.bad .pg-re-cks{border-color:#f85149}' +
+        '.pg-re-err{margin-top:4px;color:#ff7b72;font-size:12px}' +
+        '.pg-re-cks{max-height:168px;overflow:auto;padding:4px 8px;border-radius:7px;border:1px solid #30363d;background:#0d1117}' +
+        '.pg-re-cks label{display:flex;align-items:center;gap:8px;min-height:28px;color:#e6edf3;cursor:pointer}' +
+        '.pg-re-cks input{margin:0;accent-color:#2563eb}' +
+        '.pg-re-th{display:block;width:100%;height:110px;object-fit:cover;border-radius:7px;background:#0d1117;border:1px solid #30363d}' +
+        '.pg-re-fl .pg-re-tb{padding:0 0 4px}' +
+        '#pg-re-side .pg-re-b{height:28px}' +
+        '.pg-re-pa{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}' +
+        '.pg-re-pa .pg-re-b{box-shadow:inset 0 0 0 1px #3d444d}' +
+        '#pg-re-foot .pg-re-fb{display:none;box-shadow:inset 0 0 0 1px #3d444d}' +
+        '@media (max-width:' + (NARROW - 0.02) + 'px){' +
+            'html.pg-re-side-w{padding-right:0!important}' +
+            '#pg-re-foot .pg-re-fb{display:inline-block}' +
+            '#pg-re-side{display:none;left:0;width:auto;top:auto;max-height:70vh;border-left:0;border-top:1px solid #30363d;border-radius:16px 16px 0 0;box-shadow:0 -14px 34px rgba(0,0,0,.45)}' +
+            '#pg-re-side.open{display:block}' +
+            '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select{min-height:40px}' +
+        '}' +
         '@media (max-width:560px){' +
             '#pg-re-foot .pg-re-r>span{flex-basis:100%}' +
             '.pg-re-cards{grid-template-columns:1fr}' +
@@ -164,7 +208,29 @@ StyleDesigner.definePart('recordedit', function (K) {
         var f = field(fid) || {};
         if (f.control === 'picture') return v ? (R.names[fid] || ('#' + v)) : _sdT('No picture');
         if (f.control === 'date') return dateText(v);
+        if (Array.isArray(f.options) && f.options.length) return partsOf(f, v).map(function (p) { return optionLabel(f, p); }).join(', ');
         return f.control === 'rich' ? plainOf(v) : String(v || '');
+    }
+
+    // The values of a field of several (check boxes, a reference text box)
+    // as a list; a field of one value is a list of one.
+    function partsOf(f, v) {
+        var sep = String(f.separator || '');
+        if (!sep) return String(v || '') === '' ? [] : [String(v)];
+        return String(v || '').split(sep).map(function (p) { return p.trim(); }).filter(function (p) { return p !== ''; });
+    }
+
+    function optionLabel(f, value) {
+        var list = f.options || [];
+        for (var i = 0; i < list.length; i++) if (String(list[i].value) === value) return String(list[i].label);
+        return value;
+    }
+
+    // What an empty field's frame shows: "Write the title".
+    function placeholder(f) {
+        var lang = (R.doc && R.doc.documentElement.lang) || undefined, label = String(f.label || f.name || '');
+        try { label = label.toLocaleLowerCase(lang); } catch (e) { label = label.toLowerCase(); }
+        return _sdT('Write the {var:1}', [label]);
     }
 
     // Where the value refuses in place: '' when it may be kept.
@@ -281,7 +347,11 @@ StyleDesigner.definePart('recordedit', function (K) {
                 s.el.setAttribute('tabindex', '0');
             }
             if (s.page || Object.prototype.hasOwnProperty.call(R.edits, s.fid)) show(s, valueOf(s.fid));
+            else empty(s, valueOf(s.fid));
         });
+        // The panel takes its room first, so the marks stand where the
+        // frames are drawn.
+        side();
         marks();
     }
 
@@ -289,7 +359,8 @@ StyleDesigner.definePart('recordedit', function (K) {
         var d = R.doc;
         if (!d) return;
         Array.prototype.forEach.call(d.querySelectorAll('.pg-re-f'), function (el) {
-            el.classList.remove('pg-re-f', 'pg-re-on', 'pg-re-ch', 'pg-re-bad');
+            el.classList.remove('pg-re-f', 'pg-re-on', 'pg-re-ch', 'pg-re-bad', 'pg-re-empty');
+            el.removeAttribute('data-re-ph');
             el.removeAttribute('data-re-f');
             el.removeAttribute('data-re-c');
             el.removeAttribute('tabindex');
@@ -297,6 +368,9 @@ StyleDesigner.definePart('recordedit', function (K) {
         });
         var l = d.getElementById('pg-re-layer');
         if (l) l.parentNode.removeChild(l);
+        var p = d.getElementById('pg-re-side');
+        if (p) p.parentNode.removeChild(p);
+        d.documentElement.classList.remove('pg-re-side-w');
         R.pop = null;
         R.spots = [];
     }
@@ -304,11 +378,22 @@ StyleDesigner.definePart('recordedit', function (K) {
     // A value into every element of its field but `skip` (the one typed in).
     function show(s, v, skip) {
         if (s.el === skip) return;
+        empty(s, v);
         if (s.prop === 'alt') { s.el.setAttribute('alt', v); return; }
         if (s.control === 'picture') { s.el.setAttribute('src', pictureUrl(v ? R.names[s.fid] : '')); s.el.removeAttribute('srcset'); return; }
         if (s.control === 'rich' && s.prop === 'html') { s.el.innerHTML = v; return; }
         if (s.control === 'rich') { s.el.textContent = plainOf(v); return; }
         s.el.textContent = s.control === 'date' ? dateText(v) : v;
+    }
+
+    // An empty framed text shows its placeholder; an empty picture shows
+    // "Choose a picture…" over it (marks()).
+    function empty(s, v) {
+        if (s.prop === 'alt' || s.control === 'picture') return;
+        var none = (s.control === 'rich' ? plainOf(v) : String(v == null ? '' : v).trim()) === '';
+        s.el.classList.toggle('pg-re-empty', none);
+        if (none) s.el.setAttribute('data-re-ph', placeholder(field(s.fid) || {}));
+        else s.el.removeAttribute('data-re-ph');
     }
 
     function showField(fid, skip) {
@@ -342,8 +427,9 @@ StyleDesigner.definePart('recordedit', function (K) {
             if (changed) h += '<span class="pg-re-dot" style="left:' + (b.right - 3) + 'px;top:' + (b.top - 6) + 'px"></span>';
             if (R.bad[fid]) h += '<span class="pg-re-tag bad" style="left:' + b.left + 'px;top:' + (b.bottom + 5) + 'px">' + esc(R.bad[fid].msg) + '</span>';
             else if (hot === s.el) h += '<span class="pg-re-tag" style="left:' + (b.left - 2) + 'px;top:' + (b.top - 24) + 'px">' + esc(f.label || f.name || '') + '</span>';
-            if (s.control === 'picture' && (hot === s.el || (R.pop && R.pop.el === s.el))) {
-                h += '<button type="button" class="pg-re-pic" data-re-act="pic" data-re-at="' + R.spots.indexOf(s) + '" style="left:' + (b.left + b.width / 2 - 62) + 'px;top:' + (b.top + b.height / 2 - 14) + 'px">' + esc(_sdT('Change picture')) + '</button>';
+            var none = s.control === 'picture' && valueOf(fid) === '';
+            if (s.control === 'picture' && (none || hot === s.el || (R.pop && R.pop.el === s.el))) {
+                h += '<button type="button" class="pg-re-pic' + (none ? ' ph' : '') + '" data-re-act="pic" data-re-at="' + R.spots.indexOf(s) + '" style="left:' + (b.left + b.width / 2 - 62) + 'px;top:' + (b.top + b.height / 2 - 14) + 'px">' + esc(none ? _sdT('Choose a picture…') : _sdT('Change picture')) + '</button>';
             }
         });
         layer().querySelector('#pg-re-marks').innerHTML = h;
@@ -402,6 +488,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         if (R.mode === 'refused' || R.mode === 'error') R.mode = '';
         showField(fid, from);
         marks();
+        sideMark(fid);
         foot();
     }
 
@@ -509,7 +596,147 @@ StyleDesigner.definePart('recordedit', function (K) {
             if (!item || !(parseInt(item.id, 10) > 0)) return;
             R.names[s.fid] = String(item.name || '');
             change(s.fid, String(parseInt(item.id, 10)), null);
+            side();
         });
+    }
+
+    // ── The side panel: "Fields not on this page" ──
+    // Every field the page frames nowhere, in the form's order.
+    function offPage() {
+        var on = {};
+        (R.spots || []).forEach(function (s) { on[s.fid] = 1; });
+        return fields().filter(function (f) { return !on[parseInt(f.id, 10)]; });
+    }
+
+    function narrow() {
+        return !!R.win && R.win.innerWidth < NARROW;
+    }
+
+    function controlHtml(f) {
+        var fid = parseInt(f.id, 10), v = valueOf(fid), id = 'pg-re-in-' + fid, c = f.control;
+        var lab = esc(f.label || f.name || '');
+        if (c === 'picture') {
+            var pic = '<span class="pg-re-lb">' + lab + '</span>' +
+                (v ? '<img class="pg-re-th" alt="" src="' + esc(pictureUrl(R.names[fid])) + '">' : '<p>' + esc(_sdT('No picture')) + '</p>') +
+                '<div class="pg-re-pa"><button type="button" class="pg-re-b" data-re-act="spick">' + esc(_sdT('Choose a picture…')) + '</button>';
+            if (v && !f.required) pic += '<button type="button" class="pg-re-b" data-re-act="sremove">' + esc(_sdT('Remove the picture')) + '</button>';
+            return pic + '</div>';
+        }
+        if (c === 'check' || (c === 'reference' && f.separator)) {
+            var held = partsOf(f, v), seen = {}, boxes = '';
+            (f.options || []).concat(held.map(function (h) { return { value: h, label: h }; })).forEach(function (o) {
+                var val = String(o.value);
+                if (seen[val]) return;
+                seen[val] = 1;
+                boxes += '<label><input type="checkbox" value="' + esc(val) + '"' + (held.indexOf(val) !== -1 ? ' checked' : '') + '>' + esc(o.label) + '</label>';
+            });
+            return '<span class="pg-re-lb" id="' + id + '-l">' + lab + '</span><div class="pg-re-cks" role="group" aria-labelledby="' + id + '-l">' + boxes + '</div>';
+        }
+        var head = '<label for="' + id + '">' + lab + '</label>';
+        if (c === 'choice' || c === 'reference') {
+            var opts = '<option value="">' + esc(_sdT('None')) + '</option>', found = v === '';
+            (f.options || []).forEach(function (o) {
+                var on = String(o.value) === v;
+                found = found || on;
+                opts += '<option value="' + esc(o.value) + '"' + (on ? ' selected' : '') + '>' + esc(o.label) + '</option>';
+            });
+            if (!found) opts += '<option value="' + esc(v) + '" selected>' + esc(v) + '</option>';
+            return head + '<select id="' + id + '">' + opts + '</select>';
+        }
+        if (c === 'rich') {
+            var b = function (cmd, label, txt) {
+                return '<button type="button" data-re-scmd="' + cmd + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + txt + '</button>';
+            };
+            return '<span class="pg-re-lb" id="' + id + '-l">' + lab + '</span>' +
+                '<div class="pg-re-pop pg-re-tb" style="position:static;box-shadow:none;background:none">' + b('bold', _sdT('Bold'), 'B') + b('italic', _sdT('Italic'), '<i>I</i>') +
+                b('insertUnorderedList', _sdT('Bulleted list'), '&bull;') + b('insertOrderedList', _sdT('Numbered list'), '1.') + '</div>' +
+                '<div class="pg-re-rt" id="' + id + '" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="' + id + '-l">' + v + '</div>';
+        }
+        if (c === 'text' && f.multiline) return head + '<textarea id="' + id + '">' + esc(v) + '</textarea>';
+        var type = c === 'date' ? 'date' : 'text';
+        var extra = c === 'number' ? ' inputmode="decimal"' : (c === 'address' ? ' spellcheck="false" autocapitalize="off"' : '');
+        return head + '<input type="' + type + '" id="' + id + '" value="' + esc(v) + '"' + extra + '>';
+    }
+
+    function rowHtml(f) {
+        var fid = parseInt(f.id, 10);
+        return '<div class="pg-re-fl" data-re-fid="' + fid + '" data-re-c="' + esc(f.control) + '">' + controlHtml(f) + '<div class="pg-re-err" aria-live="polite"></div></div>';
+    }
+
+    // Draws the panel again (on, a new document, a save, a discard); the
+    // field that had the focus keeps it.
+    function side() {
+        var d = R.doc;
+        if (!d || !d.body) return;
+        var el = d.getElementById('pg-re-side');
+        if (!R.on || !R.read) {
+            if (el) el.parentNode.removeChild(el);
+            d.documentElement.classList.remove('pg-re-side-w');
+            R.sheet = false;
+            return;
+        }
+        var act = d.activeElement, focus = act && el && el.contains(act) && act.id ? act.id : '';
+        if (!el) {
+            el = d.createElement('aside');
+            el.id = 'pg-re-side';
+            el.setAttribute('aria-label', _sdT('Fields not on this page'));
+            d.body.appendChild(el);
+        }
+        var list = offPage();
+        el.innerHTML = '<h2>' + esc(_sdT('Fields not on this page')) + '</h2>' +
+            (list.length ? list.map(rowHtml).join('') : '<p>' + esc(_sdT('Every field of this record is on the page.')) + '</p>');
+        el.classList.toggle('open', R.sheet);
+        d.documentElement.classList.add('pg-re-side-w');
+        list.forEach(function (f) { sideMark(parseInt(f.id, 10)); });
+        if (focus && d.getElementById(focus)) d.getElementById(focus).focus();
+    }
+
+    // A panel row's state: the dot of a change, a refusal in red.
+    function sideMark(fid) {
+        var row = R.doc ? R.doc.querySelector('#pg-re-side [data-re-fid="' + fid + '"]') : null;
+        if (!row) return;
+        var bad = R.bad[fid];
+        row.classList.toggle('ch', Object.prototype.hasOwnProperty.call(R.edits, fid) && !bad);
+        row.classList.toggle('bad', !!bad);
+        row.querySelector('.pg-re-err').textContent = bad ? bad.msg : '';
+    }
+
+    // A value typed or chosen in the panel.
+    function sideInput(t) {
+        var row = t.closest('[data-re-fid]');
+        if (!row) return;
+        var fid = parseInt(row.getAttribute('data-re-fid'), 10), f = field(fid) || {}, v;
+        if (row.querySelector('.pg-re-cks')) {
+            v = Array.prototype.filter.call(row.querySelectorAll('.pg-re-cks input'), function (i) { return i.checked; })
+                .map(function (i) { return i.value; }).join(f.separator || '\n');
+        } else if (f.control === 'rich') {
+            v = row.querySelector('.pg-re-rt').innerHTML;
+        } else {
+            var input = row.querySelector('input,select,textarea');
+            v = String(input ? input.value : '');
+            if (f.control === 'text' && !f.multiline) v = v.replace(/[\r\n]+/g, ' ');
+        }
+        change(fid, v, null);
+    }
+
+    function sideCommand(t) {
+        var row = t.closest('[data-re-fid]'), box = row ? row.querySelector('.pg-re-rt') : null;
+        if (!box) return;
+        box.focus();
+        R.doc.execCommand(t.getAttribute('data-re-scmd'), false, null);
+        sideInput(box);
+    }
+
+    function sideFid(t) {
+        var row = t.closest('[data-re-fid]');
+        return row ? parseInt(row.getAttribute('data-re-fid'), 10) : 0;
+    }
+
+    function toggleSheet() {
+        R.sheet = !R.sheet;
+        var el = R.doc && R.doc.getElementById('pg-re-side');
+        if (el) el.classList.toggle('open', R.sheet);
+        foot();
     }
 
     // ── The foot bar ──
@@ -539,7 +766,8 @@ StyleDesigner.definePart('recordedit', function (K) {
         else if (R.mode === 'error') { dot = ' bad'; text = _sdT('The record could not be reached. Nothing was saved.'); }
         else if (busy) text = n === 1 ? _sdT('Saving 1 change to {var:1}', [title()]) : _sdT('Saving {var:1} changes to {var:2}', [n, title()]);
         else text = changesText(n);
-        return '<div class="pg-re-r"><i class="pg-re-d' + dot + '"></i><span role="status">' + esc(text) + '</span>' + discard + save + '</div>' +
+        var fieldsBtn = '<button type="button" class="pg-re-b pg-re-fb" data-re-act="sheet" aria-expanded="' + (R.sheet ? 'true' : 'false') + '" aria-controls="pg-re-side">' + esc(_sdT('Fields')) + '</button>';
+        return '<div class="pg-re-r"><i class="pg-re-d' + dot + '"></i><span role="status">' + esc(text) + '</span>' + fieldsBtn + discard + save + '</div>' +
             '<div class="pg-re-sub">' + esc(_sdT('This changes the record wherever it is shown.')) + '</div>';
     }
 
@@ -547,7 +775,8 @@ StyleDesigner.definePart('recordedit', function (K) {
         var d = R.doc;
         if (!d || !d.body) return;
         var el = d.getElementById('pg-re-foot');
-        var show = R.on && (Object.keys(R.edits).length > 0 || R.mode !== '');
+        // Under 900 px the bar stays while on: its "Fields" opens the panel.
+        var show = R.on && (Object.keys(R.edits).length > 0 || R.mode !== '' || (narrow() && !!R.read));
         if (!show) {
             if (el) el.parentNode.removeChild(el);
             d.documentElement.style.removeProperty('--pg-re-h');
@@ -585,6 +814,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         takeFields(fields());
         was.forEach(function (fid) { showField(fid); });
         marks();
+        side();
         foot();
         goOn();
     }
@@ -623,6 +853,7 @@ StyleDesigner.definePart('recordedit', function (K) {
                 var fid = parseInt(k, 10);
                 if (R.edits[fid] === String(R.base[fid] == null ? '' : R.base[fid])) { delete R.edits[fid]; delete R.bad[fid]; }
             });
+            side();
             foot();
             K._sdRecEditBar({ tone: 'ok', text: _sdT('Saved to {var:1}. The item\'s history keeps what it was before.', [title()]), act: 'close' });
             K._sdRecEditRedraw();
@@ -649,6 +880,7 @@ StyleDesigner.definePart('recordedit', function (K) {
             R.refused = errs.length || 1;
             R.mode = 'refused';
             marks();
+            errs.forEach(function (e) { sideMark(parseInt(e.field_id, 10)); });
             foot();
             return;
         }
@@ -676,6 +908,7 @@ StyleDesigner.definePart('recordedit', function (K) {
             R.base[fid] = String(c.theirs == null ? '' : c.theirs);
             if (R.theirsName[fid] !== undefined) R.names[fid] = R.theirsName[fid];
             showField(fid);
+            side();
         }
         R.ci++;
         if (R.ci < R.conflicts.length) { foot(); return; }
@@ -703,8 +936,13 @@ StyleDesigner.definePart('recordedit', function (K) {
             else if (a === 'pic') pictureMenu(R.spots[parseInt(act.getAttribute('data-re-at'), 10)]);
             else if (a === 'choose' && R.pop) choosePicture(R.pop.s);
             else if (a === 'remove' && R.pop) { var ps = R.pop.s; closePop(); change(ps.fid, '', null); }
+            else if (a === 'sheet') toggleSheet();
+            else if (a === 'spick') choosePicture({ fid: sideFid(act) });
+            else if (a === 'sremove') { change(sideFid(act), '', null); side(); }
             return;
         }
+        var scmd = t.closest('[data-re-scmd]');
+        if (scmd) { e.preventDefault(); sideCommand(scmd); return; }
         if (!R.on) return;
         var cmd = t.closest('[data-re-cmd]');
         if (cmd) { e.preventDefault(); command(cmd.getAttribute('data-re-cmd')); return; }
@@ -755,6 +993,7 @@ StyleDesigner.definePart('recordedit', function (K) {
     function onInput(e) {
         var t = e.target;
         if (R.open && t === R.open.el) { typed(t); return; }
+        if (t && t.closest && t.closest('#pg-re-side')) { sideInput(t); return; }
         if (t && t.hasAttribute && t.hasAttribute('data-re-alt')) change(parseInt(t.getAttribute('data-re-alt'), 10), String(t.value || ''), null);
     }
 
@@ -786,7 +1025,7 @@ StyleDesigner.definePart('recordedit', function (K) {
 
     // The text bar's buttons keep the focus, and the selection, in the text.
     function onDown(e) {
-        if (e.target && e.target.closest && e.target.closest('[data-re-cmd]')) e.preventDefault();
+        if (e.target && e.target.closest && e.target.closest('[data-re-cmd],[data-re-scmd]')) e.preventDefault();
     }
 
     function onFocusIn(e) {
@@ -798,6 +1037,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         d.addEventListener('click', onClick, true);
         d.addEventListener('keydown', onKey, true);
         d.addEventListener('input', onInput, true);
+        d.addEventListener('change', onInput, true);
         d.addEventListener('paste', onPaste, true);
         d.addEventListener('focusout', onFocusOut, true);
         d.addEventListener('focusin', onFocusIn, true);
