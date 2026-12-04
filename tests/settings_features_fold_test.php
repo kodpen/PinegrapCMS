@@ -258,3 +258,21 @@ function test_settings_features_fold_page_cache_write_failure_is_a_warning()
 	pg_assert_contains('$liveform->add_warning(', $call, 'a warning: the other settings were saved');
 	pg_assert_true(strpos($call, 'add_error') === false, 'no refusal of the whole save');
 }
+
+// Images' line names the formats offered from the stored bits and what the
+// server writes. Before the 2026.11.0 columns exist the defaults (both)
+// apply, so the line is not "Pictures sent as uploaded" there.
+function test_settings_features_fold_images_offered_formats()
+{
+	pg_assert_same(array('WebP', 'AVIF'), pg_features_fold_images_offered(3, array('webp' => true, 'avif' => true)), 'both offered and written');
+	pg_assert_same(array('WebP'), pg_features_fold_images_offered(3, array('webp' => true, 'avif' => false)), 'a format the server cannot write is not offered');
+	pg_assert_same(array('AVIF'), pg_features_fold_images_offered(2 | 4, array('webp' => true, 'avif' => true)), 'the own-address bits name no format');
+	pg_assert_same(array(), pg_features_fold_images_offered(0, array('webp' => true, 'avif' => true)), 'none chosen');
+
+	$card = settings_features_fold_test_card('pgset-images');
+	$delivery = strpos($card, 'if ($image_delivery_ready) {');
+
+	pg_assert_true($delivery !== false, 'the delivery fields are drawn once their columns exist');
+	pg_assert_contains('pg_features_fold_images_offered(', substr($card, 0, $delivery), 'the offered formats are read before, whatever the columns');
+}
+

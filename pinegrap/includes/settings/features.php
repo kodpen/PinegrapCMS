@@ -183,7 +183,9 @@ $features_parts['badge'] = array('html' => '
     if ($image_settings_ready) {
 
         $image_product_optimize_checked = ($image_settings['product_optimize'] == 1) ? ' checked="checked"' : '';
-        $image_formats_offered = array();
+        // Read whether or not the delivery columns exist: before them the
+        // defaults offer both formats, and the row's line says so.
+        $image_formats_offered = pg_features_fold_images_offered($image_settings['derivative_formats'], $image_formats_written);
 
         // Which library will actually do the work. Worth printing: the two
         // produce different file sizes from the same settings, and on a host
@@ -228,10 +230,6 @@ $features_parts['badge'] = array('html' => '
             foreach ($image_format_rows as $image_format => $image_format_row) {
 
                 $image_format_checked = (($image_settings['derivative_formats'] & $image_format_row['bit']) === $image_format_row['bit']) ? ' checked="checked"' : '';
-
-                if (($image_format_checked !== '') && !empty($image_formats_written[$image_format])) {
-                    $image_formats_offered[] = $image_format_row['name'];
-                }
 
                 $image_format_note = empty($image_formats_written[$image_format])
                     ? '<div class="form-text fg-emphasis-warning">' . lang(array('string' => 'This server cannot write {var:1}, so it is not offered while that stays so.', 'vars' => array($image_format_row['name']))) . '</div>'
