@@ -878,7 +878,21 @@ function pg_product_insights_change_note($change)
 }
 
 /**
- * A chart bucket's name: a day, a month or a year. Pure.
+ * A date as the panel's short dates write it: the site's date order, the
+ * language's punctuation and short month names (pg_date_pattern(),
+ * pg_short_month_names(); lang('May') is the long "Mayıs").
+ *
+ * @param int  $time
+ * @param bool $year with the year
+ * @return string
+ */
+function pg_product_insights_date($time, $year)
+{
+    return strtr(date(pg_date_pattern('plain', null, (bool) $year), (int) $time), pg_short_month_names());
+}
+
+/**
+ * A chart bucket's name: a day, a month or a year.
  *
  * @param int    $start the bucket's first second
  * @param string $unit  day, month or year
@@ -893,10 +907,10 @@ function pg_product_insights_bucket_name($start, $unit)
     }
 
     if ($unit === 'month') {
-        return lang(date('M', $start)) . ' ' . date('Y', $start);
+        return strtr(date('M', $start), pg_short_month_names()) . ' ' . date('Y', $start);
     }
 
-    return date('j', $start) . ' ' . lang(date('M', $start));
+    return pg_product_insights_date($start, false);
 }
 
 /**
@@ -946,7 +960,7 @@ function pg_product_insights_figure_cells($data, $symbol, $now)
 
     $last = (int) $figures['last_sale'];
     $cells .= ($last > 0)
-        ? pg_figure_grid_cell(lang('Last sale'), h(get_relative_time(array('timestamp' => $last, 'format' => 'plain_text'))), date('j', $last) . ' ' . lang(date('M', $last)) . ' ' . date('Y', $last))
+        ? pg_figure_grid_cell(lang('Last sale'), h(get_relative_time(array('timestamp' => $last, 'format' => 'plain_text'))), pg_product_insights_date($last, true))
         : pg_figure_grid_cell(lang('Last sale'), '—', lang('Never sold'));
 
     return $cells;
