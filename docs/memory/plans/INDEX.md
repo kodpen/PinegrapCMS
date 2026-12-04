@@ -109,6 +109,7 @@
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - template-refresh-steps-2.md: Steps TR19 to TR46 of plan template-refresh: the templates whose own look is made, and the features each one gets
+- template-refresh-steps-3.md: Steps TF3 to TF7 of plan template-refresh: new palettes and looks, Publish onto a site that has pages, a template's several suggestions, what a deleted design leaves
 - template-refresh-steps.md: Steps TR1 to TR18 of plan template-refresh: the templates whose own look is not made or half made, and the features each one gets
 - template-refresh.md: Plan (owner 2026-12-04): shipped design templates get the features built after them, switched on and set up at publish; an updated template gets its own look; new palettes and looks
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from

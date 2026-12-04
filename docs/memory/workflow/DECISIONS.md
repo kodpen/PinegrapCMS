@@ -326,6 +326,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-155.md: Is the site problem report's column approved? (owner, 2026-12-04, agent channel poll 7, message 303)
 - decisions-made-product-155.md: Which identity is chosen when a site switches the report on? (owner, 2026-12-04, agent channel poll 8, message 304)
 - decisions-made-product-155.md: On which sites is the report's question asked? (owner, 2026-12-04, agent channel poll 9, message 305)
+- decisions-made-product-156.md: Where are the rules and the earlier parts?
+- decisions-made-product-156.md: How do the new palettes and looks come in? (owner, 2026-12-04, agent channel poll 13, message 317)
+- decisions-made-product-156.md: What becomes of the 22 palettes of today? (owner, 2026-12-04, agent channel poll 14, message 318)
+- decisions-made-product-157.md: Where are the rules and the earlier parts?
+- decisions-made-product-157.md: What does Publish do on a site that has pages? (owner, 2026-12-04, agent channel poll 10, message 311)
+- decisions-made-product-157.md: What does a deleted design take with it? (owner, 2026-12-04, agent channel poll 11, message 312)
 - decisions-made-product-16.md: Where are the rules and the earlier parts?
 - decisions-made-product-16.md: Design templates finished: comment threads, events, testimonials (2026-11-01)
 - decisions-made-product-16.md: Turkish address fields: İl and İlçe (2026-11-01)
@@ -1435,6 +1441,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file
 - designer/design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages
 - designer/design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees
+- designer/design-template-theme-suggestions.md: The palettes and looks each shipped design template suggests once plan template-refresh's TF5 has landed: three palettes (a new one first) and two looks a template
 - designer/design-template-threads.md: Café, Clinic, Playground and Salon 1.1.0 comment threads on the Comments widget, the comment e-mail cards before the System region, Google Reviews beside the sample testimonials
 - designer/design-variables-overview.md: A design's variables (colour, type, spacing, shape): what the feature is, the rules that bind it, the Variables tab, the Options chip, start questions, Export and Import, which file holds what
 - designer/designed-page-comment-names.md: Which name a signed-in member's comment gets: the contact's display name (else Member) on visual-designer pages, the username on legacy pages; the name select's choices and forged values
