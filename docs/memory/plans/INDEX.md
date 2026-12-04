@@ -88,6 +88,9 @@
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
 - product-picture-tiles.md: Plan (owner 2026-12-01): the Pictures card of the product and product group screens and the variant strip on one part, picture tiles, with a picture's menu and upload options; steps PT1-PT7
 - record-page-staff-preview.md: Plan (owner 2026-12-01): signed-in staff who may edit a form's records see a record that is not live on its designed page, marked "not live"; one step, RP1
+- record-pages-measured-steps-2.md: Steps RP4 to RP6 of plan record-pages-measured: the SEO tables take records, the pass audits each public record, the SEO panel and score column on the record screens
+- record-pages-measured-steps.md: Steps RP1 to RP3 of plan record-pages-measured: content forms out of the reply counts, a visit landing on its record, records ranked among the pages by title
+- record-pages-measured.md: Plan (owner 2026-12-04): a record page (blog post, collection record) is measured as a page of its own: no reply count, its own visits in the page lists, its own SEO audit
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - sales-map-world.md: Plan (owner 2026-12-03): the Sales map card draws the world map when the home country has no region map; one step, SW1, from a tested branch
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file

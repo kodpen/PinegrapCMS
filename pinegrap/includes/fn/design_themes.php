@@ -193,6 +193,21 @@ function pg_design_looks()
             'description' => lang('Flat and square: no shadows, thin type, widely spaced capitals on the buttons.'),
             'preview'     => array('radius' => 0, 'btn_radius' => 0, 'shadow' => 'none', 'border' => 1, 'heading' => 'sans', 'weight' => 300, 'caps' => true),
         ),
+        'pill' => array(
+            'name'        => lang('Pill'),
+            'description' => lang('Fully rounded buttons and fields, large card corners, one soft wide shadow, no lines.'),
+            'preview'     => array('radius' => 22, 'btn_radius' => 99, 'shadow' => 'soft', 'border' => 0, 'heading' => 'sans', 'weight' => 700, 'caps' => false),
+        ),
+        'layered' => array(
+            'name'        => lang('Layered'),
+            'description' => lang('Cards floating on a deep two-step shadow, rounded buttons, heavy headings.'),
+            'preview'     => array('radius' => 18, 'btn_radius' => 14, 'shadow' => 'deep', 'border' => 0, 'heading' => 'sans', 'weight' => 800, 'caps' => false),
+        ),
+        'paper' => array(
+            'name'        => lang('Paper'),
+            'description' => lang('Flat: firm lines in place of shadows, small corners, serif headings.'),
+            'preview'     => array('radius' => 10, 'btn_radius' => 8, 'shadow' => 'none', 'border' => 2, 'heading' => 'serif', 'weight' => 600, 'caps' => false),
+        ),
     );
 }
 
@@ -204,10 +219,24 @@ function pg_design_default_look()
 
 // Every built-in palette: a primary and a secondary colour. Chosen so white
 // text on either reads at 4.5:1 or better, except where the generator turns
-// the text dark (amber, silver).
+// the text dark (amber, silver). The palettes listed first also carry a
+// `paper` (the page and its soft surfaces) and an `accent` (badges, marks,
+// highlights; never a button or a link); they are offered before the older
+// two-colour ones, whose values and stylesheets stay as they are.
 function pg_design_palettes()
 {
     return array(
+        'terracotta' => array('name' => lang('Terracotta'),      'primary' => '#a8492a', 'secondary' => '#2f3e46', 'paper' => '#fbf6f0', 'accent' => '#e9c46a'),
+        'olive'      => array('name' => lang('Olive Grove'),     'primary' => '#5a6b2f', 'secondary' => '#3a2e25', 'paper' => '#f8f6ec', 'accent' => '#d9a441'),
+        'ink-sand'   => array('name' => lang('Ink and Sand'),    'primary' => '#1f2933', 'secondary' => '#946026', 'paper' => '#f7f3ea', 'accent' => '#d1495b'),
+        'deep-teal'  => array('name' => lang('Deep Teal'),       'primary' => '#0b5563', 'secondary' => '#a84a1a', 'paper' => '#f1f8f8', 'accent' => '#f4b942'),
+        'plum'       => array('name' => lang('Plum'),            'primary' => '#6d2e5b', 'secondary' => '#2d3047', 'paper' => '#faf5f8', 'accent' => '#e0a458'),
+        'nordic'     => array('name' => lang('Nordic'),          'primary' => '#2e4a62', 'secondary' => '#4f6f66', 'paper' => '#f3f7f9', 'accent' => '#e07a5f'),
+        'rosewood'   => array('name' => lang('Rosewood'),        'primary' => '#a23b4a', 'secondary' => '#3d405b', 'paper' => '#fdf6f4', 'accent' => '#81b29a'),
+        'royal'      => array('name' => lang('Royal'),           'primary' => '#3a3fa8', 'secondary' => '#111827', 'paper' => '#f5f6fd', 'accent' => '#f2a65a'),
+        'clay-sky'   => array('name' => lang('Clay and Sky'),    'primary' => '#96553a', 'secondary' => '#2f6690', 'paper' => '#faf6f2', 'accent' => '#86bbd8'),
+        'warm-mono'  => array('name' => lang('Warm Mono'),       'primary' => '#262220', 'secondary' => '#7a6f66', 'paper' => '#f8f5f1', 'accent' => '#c8553d'),
+        'berry'      => array('name' => lang('Berry'),           'primary' => '#b0224f', 'secondary' => '#1b3a4b', 'paper' => '#fdf5f7', 'accent' => '#f6ae2d'),
         'classic'    => array('name' => lang('Classic Blue'),    'primary' => '#2563eb', 'secondary' => '#475569'),
         'ocean'      => array('name' => lang('Ocean'),           'primary' => '#0f766e', 'secondary' => '#1e3a8a'),
         'emerald'    => array('name' => lang('Emerald'),         'primary' => '#047857', 'secondary' => '#1f2937'),
@@ -448,6 +477,7 @@ function pg_design_theme_catalog()
     $palettes = array();
     foreach (pg_design_palettes() as $key => $p) {
         $palettes[] = array('key' => $key, 'name' => $p['name'], 'primary' => $p['primary'], 'secondary' => $p['secondary'],
+                            'paper' => isset($p['paper']) ? $p['paper'] : '', 'accent' => isset($p['accent']) ? $p['accent'] : '',
                             'url' => pg_design_theme_url('palettes/' . $key . '.css'));
     }
     $custom_looks = array();
@@ -661,24 +691,92 @@ function _pg_theme_control_marks($hex)
     );
 }
 
+// The variables of a palette's paper: the page and its soft surfaces in the
+// light block. Cards, fields and menus keep Bootstrap's white body colour.
+// The dark block puts Bootstrap's dark surfaces back, as `:root` matches a
+// page that is dark as a whole too: a dark design does not use the paper.
+function _pg_theme_paper($c)
+{
+    $tertiary  = _pg_theme_shade($c, 0.03);
+    $secondary = _pg_theme_shade($c, 0.08);
+    $light = array(
+        '--pg-paper'              => _pg_theme_hex($c),
+        '--bs-tertiary-bg'        => _pg_theme_hex($tertiary),
+        '--bs-tertiary-bg-rgb'    => _pg_theme_rgb_list($tertiary),
+        '--bs-secondary-bg'       => _pg_theme_hex($secondary),
+        '--bs-secondary-bg-rgb'   => _pg_theme_rgb_list($secondary),
+    );
+    $dark = array(
+        '--pg-paper'              => 'var(--bs-body-bg)',
+        '--bs-tertiary-bg'        => '#2b3035',
+        '--bs-tertiary-bg-rgb'    => '43, 48, 53',
+        '--bs-secondary-bg'       => '#343a40',
+        '--bs-secondary-bg-rgb'   => '52, 58, 64',
+    );
+    return array($light, $dark);
+}
+
+// The variables of a palette's accent, for small parts only (a badge, a
+// mark, a highlight); never a button's or a link's colour. Its text is dark
+// or white, whichever reads better on it; the highlight of <mark> is written
+// in both blocks so a dark section shows the same accent as its page.
+function _pg_theme_accent($c)
+{
+    $ink = array(28, 29, 34);
+    $on  = (_pg_theme_contrast($c, $ink) > _pg_theme_contrast($c, array(255, 255, 255))) ? $ink : array(255, 255, 255);
+    $light = array(
+        '--pg-accent'             => _pg_theme_hex($c),
+        '--pg-accent-rgb'         => _pg_theme_rgb_list($c),
+        '--pg-on-accent'          => _pg_theme_hex($on),
+        '--bs-highlight-bg'       => _pg_theme_hex($c),
+        '--bs-highlight-color'    => _pg_theme_hex($on),
+    );
+    $dark = array(
+        '--bs-highlight-bg'       => _pg_theme_hex($c),
+        '--bs-highlight-color'    => _pg_theme_hex($on),
+    );
+    return array($light, $dark);
+}
+
 // The stylesheet of a palette. False for a colour that is not #rgb/#rrggbb.
-function pg_design_palette_css($primary, $secondary, $title = '')
+// $paper and $accent are optional ('' for none); without them the stylesheet
+// is the two-colour one, byte for byte.
+function pg_design_palette_css($primary, $secondary, $title = '', $paper = '', $accent = '')
 {
     $p = _pg_theme_rgb($primary);
     $s = _pg_theme_rgb($secondary);
     if (!$p || !$s) return false;
+    $pa = ((string)$paper !== '') ? _pg_theme_rgb($paper) : null;
+    $ac = ((string)$accent !== '') ? _pg_theme_rgb($accent) : null;
+    if (((string)$paper !== '' && !$pa) || ((string)$accent !== '' && !$ac)) return false;
     list($pl, $pd) = _pg_theme_role('primary', $p);
     list($sl, $sd) = _pg_theme_role('secondary', $s);
+    $light = array_merge($pl, $sl);
+    $dark  = array_merge($pd, $sd);
+    $from  = array(_pg_theme_hex($p), _pg_theme_hex($s));
+    if ($pa) {
+        list($xl, $xd) = _pg_theme_paper($pa);
+        $light  = array_merge($light, $xl);
+        $dark   = array_merge($dark, $xd);
+        $from[] = 'paper ' . _pg_theme_hex($pa);
+    }
+    if ($ac) {
+        list($xl, $xd) = _pg_theme_accent($ac);
+        $light  = array_merge($light, $xl);
+        $dark   = array_merge($dark, $xd);
+        $from[] = 'accent ' . _pg_theme_hex($ac);
+    }
+    $last = array_pop($from);
     $block = function ($selector, $vars) {
         $css = $selector . " {\n";
         foreach ($vars as $k => $v) $css .= '    ' . $k . ': ' . $v . ";\n";
         return $css . "}\n";
     };
     return "/* Pinegrap colour palette" . ($title !== '' ? ': ' . pg_design_theme_comment_text($title) : '') . ". Generated from "
-        . _pg_theme_hex($p) . ' and ' . _pg_theme_hex($s) . ". */\n"
-        . $block(":root,\n[data-bs-theme=light]", array_merge($pl, $sl))
+        . implode(', ', $from) . ' and ' . $last . ". */\n"
+        . $block(":root,\n[data-bs-theme=light]", $light)
         . "\n"
-        . $block('[data-bs-theme=dark]', array_merge($pd, $sd));
+        . $block('[data-bs-theme=dark]', $dark);
 }
 
 // ── Custom looks ───────────────────────────────────────────────────────────

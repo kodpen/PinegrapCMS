@@ -91,3 +91,15 @@ function test_explorer_page_usage_take()
 	pg_assert_same(array('items' => array(1), 'truncated' => true), pg_explorer_page_usage_take($rows, $odd, $item, 1), 'capped');
 	pg_assert_same(array('items' => array(), 'truncated' => false), pg_explorer_page_usage_take(false, $odd, $item, 40), 'a failed query');
 }
+
+// An ad links to pages as page regions do: renaming the page breaks the
+// ad's link, so the ads that name its address are listed, content and
+// caption both, and linked only for a role that may open the ad.
+function test_explorer_page_usage_reads_ads()
+{
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+
+	pg_assert_contains("defined('ADS') && ADS === true", $handler, 'only while ads are on');
+	pg_assert_contains("\$usage_columns('ads', array('content', 'caption'))", $handler, 'content and caption');
+	pg_assert_contains("in_array((int) \$row['ad_region_id'], \$usage_ad_regions, true)) ? ('edit_ad.php?id='", $handler, 'the link follows the ad screen\'s rule');
+}

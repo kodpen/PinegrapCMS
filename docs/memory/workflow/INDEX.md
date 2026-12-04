@@ -48,6 +48,7 @@
 - bug-hunt-areas-accounting-sync.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
 - bug-hunt-areas-ad-conversions.md: The bug hunt in the ad conversions (agent channel request 3045, 2026-11-26): what was fixed, what was read clean against the consent rule, what is left
 - bug-hunt-areas-address-autocomplete.md: Bug hunt of address autocomplete (coordinator 3, 2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
+- bug-hunt-areas-ads-ad-regions.md: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, what was read clean, the issue it opened, what is left
 - bug-hunt-areas-affiliates-points.md: Bug hunt of affiliates and reward points (2026-12-01): faults fixed, the recurring-commission issue, what read clean
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
 - bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left [decision: here]
@@ -463,6 +464,7 @@
 - decisions-made-product-155.md: Decisions made, product part 155 (2026-12-04), the site problem report's consent: one config column approved, the identity choice opens on anonymous, the question is asked on every site
 - decisions-made-product-156.md: Decisions made, product part 156 (2026-12-04), theme colours: twelve palettes of four colours and three looks as drawn; the 22 palettes of today stay untouched, listed under the new ones
 - decisions-made-product-157.md: Decisions made, product part 157 (2026-12-04), design templates: Publish asks on a site that has pages; a deleted design takes its template's folders, components and menu items to the Recycle Bin
+- decisions-made-product-158.md: Decisions made, product part 158 (2026-12-04), record pages: a content form waits for no reply, a visit lands on the record it opened, every public record gets its own SEO audit
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate

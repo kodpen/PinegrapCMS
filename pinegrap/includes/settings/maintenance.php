@@ -862,6 +862,27 @@ if ($maintenance_tools) {
     </div>') + pg_maintenance_fold_tools($maintenance_tools);
 }
 
+// ── Problem report ──
+//
+// The counted summary of the site's own error records
+// (includes/fn/problem_report.php), as it would be sent, and its download.
+// Nothing here sends it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report.php');
+
+$problem_report = pg_problem_report_build($maintenance_now);
+
+$maintenance_parts['problem-report'] = array('html' => '
+    <div id="pgset-problem-report" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">' . lang('Problem report') . '</div>
+            <div class="card-body">
+                <div class="row gy-5">' . pg_problem_report_card_html($problem_report, $maintenance_now) . '
+                </div>
+            </div>
+        </div>
+    </div>') + pg_maintenance_fold_problem_report($problem_report);
+
 // ── The rows ──
 $maintenance_rows = array();
 

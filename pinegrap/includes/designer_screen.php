@@ -2683,11 +2683,17 @@ function pg_designer_template_theme_picker()
         $palettes['file-' . $f['id']] = array('name' => $f['name'], 'primary' => $f['meta']['primary'], 'secondary' => $f['meta']['secondary']);
     }
     $n = 0;
+    // Bootstrap first, then the palettes in their order (the four-colour
+    // ones before those of two); a paper and an accent follow the two.
     foreach ($palettes as $key => $p) {
         $id = 'sd-tpl-pal-' . (++$n);
+        $swatches = '';
+        foreach (array('primary', 'secondary', 'paper', 'accent') as $role) {
+            if (!empty($p[$role])) $swatches .= '<i style="background:' . h($p[$role]) . '"></i>';
+        }
         $pal_btns .= '<input type="radio" class="btn-check" name="sd_tpl_palette" id="' . $id . '" value="' . h($key) . '"'
                    . ' data-name="' . h($p['name']) . '" autocomplete="off">'
-                   . '<label class="sd-tpl-pal no-popover" for="' . $id . '" data-bs-toggle="tooltip" title="' . h($p['name']) . '"><i style="background:' . h($p['primary']) . '"></i><i style="background:' . h($p['secondary']) . '"></i>'
+                   . '<label class="sd-tpl-pal no-popover" for="' . $id . '" data-bs-toggle="tooltip" title="' . h($p['name']) . '">' . $swatches
                    . '<span class="visually-hidden">' . h($p['name']) . '</span></label>';
     }
     // The preview addresses take only the looks and palettes these lists

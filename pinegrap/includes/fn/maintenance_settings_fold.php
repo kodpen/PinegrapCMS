@@ -25,7 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_maintenance_fold_order()
 {
-    return array('channel', 'maintenance', 'cron', 'backup', 'storage', 'tools', 'alerts', 'sales-watch', 'chat-notify');
+    return array('channel', 'maintenance', 'cron', 'backup', 'storage', 'tools', 'problem-report', 'alerts', 'sales-watch', 'chat-notify');
 }
 
 /**
@@ -49,6 +49,8 @@ function pg_maintenance_fold_face($key)
             return array('name' => lang('Storage'), 'icon' => 'bi-hdd-stack', 'tone' => 'pg-tone-system');
         case 'tools':
             return array('name' => lang('Tools'), 'icon' => 'bi-tools', 'tone' => 'pg-tone-gray');
+        case 'problem-report':
+            return array('name' => lang('Problem report'), 'icon' => 'bi-clipboard-pulse', 'tone' => 'pg-tone-gray');
         case 'alerts':
             return array('name' => lang('Operations alerts'), 'icon' => 'bi-bell', 'tone' => 'pg-tone-rose');
         case 'sales-watch':
@@ -457,4 +459,22 @@ function pg_maintenance_fold_chat($targets, $kinds)
     }
 
     return array('line' => $line, 'pill' => null, 'attention' => false);
+}
+
+/**
+ * The Problem report row: how many PHP errors the report counts. It never
+ * asks for attention: the report only shows what other rows already watch.
+ *
+ * @param array $report pg_problem_report_build()
+ * @return array line, pill, attention
+ */
+function pg_maintenance_fold_problem_report($report)
+{
+    $lines = isset($report['php_errors']['lines']) ? (int) $report['php_errors']['lines'] : 0;
+
+    if ($lines < 1) {
+        return array('line' => lang('No PHP error in the last day · nothing sent'), 'pill' => null, 'attention' => false);
+    }
+
+    return array('line' => lang(array('string' => '{var:1} PHP errors in the last day · nothing sent', 'vars' => array($lines))), 'pill' => null, 'attention' => false);
 }
