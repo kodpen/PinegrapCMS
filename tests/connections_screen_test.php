@@ -69,6 +69,21 @@ function test_connections_screen_search()
 	pg_assert_same(6, count(pg_connections_screen_search($rows, '   ')), 'an empty query keeps every row');
 }
 
+// The panel is also German, French or Spanish: a letter with an accent
+// folds like the Turkish ones, so a query typed without it still finds it.
+function test_connections_screen_search_folds_accents_beyond_turkish()
+{
+	pg_assert_same('marktplatze und feeds', pg_connections_screen_fold('Marktplätze und Feeds'), 'a German umlaut folds');
+	pg_assert_same('strasse', pg_connections_screen_fold('Straße'), 'ß folds to ss');
+	pg_assert_same('envio ecole tresor', pg_connections_screen_fold('Envío École Trésor'), 'Spanish and French accents fold');
+	pg_assert_same('parasut', pg_connections_screen_fold("Paras\u{0327}u\u{0308}t"), 'a letter typed as a base and a combining mark folds too');
+	pg_assert_same('iys arsiv', pg_connections_screen_fold('İYS ARŞİV'), 'the Turkish capitals still fold');
+
+	$rows = array('m' => array('search' => array('Marktplätze und Feeds')));
+
+	pg_assert_same(array('m'), array_keys(pg_connections_screen_search($rows, 'marktplatze')), 'marktplatze finds Marktplätze');
+}
+
 function test_connections_screen_hides_a_row_whose_place_the_user_may_not_open()
 {
 	$categories = array('commerce' => true);

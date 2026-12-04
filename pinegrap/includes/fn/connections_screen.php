@@ -409,9 +409,10 @@ function pg_connections_screen_order($rows, $groups)
 }
 
 /**
- * A text as the search compares it: lower case, Turkish letters folded to
- * their plain Latin ones, so "parasut" finds Paraşüt and "iys" finds İYS.
- * Pure.
+ * A text as the search compares it: lower case, letters with an accent
+ * folded to their plain Latin ones, so "parasut" finds Paraşüt, "iys"
+ * finds İYS and "marktplatze" finds Marktplätze. A combining mark typed
+ * after its base letter is dropped as well. Pure.
  *
  * @param string $text
  * @return string
@@ -420,11 +421,22 @@ function pg_connections_screen_fold($text)
 {
     $text = str_replace(array('İ', 'I'), 'i', (string) $text);
     $text = mb_strtolower($text, 'UTF-8');
-
-    return strtr($text, array(
-        'ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u',
-        'â' => 'a', 'î' => 'i', 'û' => 'u', 'é' => 'e',
+    $text = strtr($text, array(
+        'à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a', 'ā' => 'a', 'ă' => 'a', 'ą' => 'a',
+        'æ' => 'ae', 'ç' => 'c', 'ć' => 'c', 'č' => 'c', 'ď' => 'd', 'đ' => 'd',
+        'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ē' => 'e', 'ė' => 'e', 'ę' => 'e', 'ě' => 'e',
+        'ğ' => 'g', 'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ī' => 'i', 'į' => 'i', 'ı' => 'i',
+        'ł' => 'l', 'ñ' => 'n', 'ń' => 'n', 'ň' => 'n',
+        'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ø' => 'o', 'ō' => 'o', 'ő' => 'o', 'œ' => 'oe',
+        'ř' => 'r', 'ś' => 's', 'š' => 's', 'ş' => 's', 'ș' => 's', 'ß' => 'ss', 'ť' => 't', 'ț' => 't',
+        'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ū' => 'u', 'ů' => 'u', 'ű' => 'u', 'ų' => 'u',
+        'ý' => 'y', 'ÿ' => 'y', 'ź' => 'z', 'ż' => 'z', 'ž' => 'z',
     ));
+
+    // A combining mark (U+0300 to U+036F) left by a decomposed letter.
+    $stripped = preg_replace('/[\x{0300}-\x{036F}]+/u', '', $text);
+
+    return is_string($stripped) ? $stripped : $text;
 }
 
 /**
