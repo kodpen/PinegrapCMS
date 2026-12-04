@@ -76,8 +76,10 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         $url = '';
 
         // A region by its country and the spelling that sold most, a
-        // country by its name: the orders screen filters on the text.
-        if ($can_open && ($on_map || ($code !== ''))) {
+        // country by its name: the orders screen filters on the text. A
+        // region with no state (the "Unknown" one) has no text to filter on,
+        // and a link by its country alone would list all of that country.
+        if ($can_open && ($on_map ? ((string) ($entry['state'] ?? '') !== '') : ($code !== ''))) {
             $url = pg_sales_map_orders_url(
                 $on_map ? (string) ($entry['country_name'] ?? '') : (string) $entry['name'],
                 $on_map ? (string) ($entry['state'] ?? '') : '',

@@ -324,6 +324,22 @@ function test_dashboard_v2_shop_salesmap_data_links_the_orders()
 	pg_assert_false(isset($query['billing_state']));
 }
 
+// A home region of no known province ("Unknown", orders without a state)
+// opens nothing: with no state to filter on, its link listed every order
+// of the country, not the ones the row counted.
+function test_dashboard_v2_shop_salesmap_unknown_region_opens_nothing()
+{
+	$collect = pg_test_dashboard_v2_salesmap_collect();
+	$collect['periods']['d30']['regions']['TR|'] = array('code' => '', 'name' => lang('Unknown'), 'state' => '', 'country' => 'TR', 'country_name' => 'Turkey',
+		'total' => 5000, 'count' => 1, 'cities' => array());
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
+	$rows = array_column($data['rows'], null, 'text');
+
+	pg_assert_true(isset($rows[lang('Unknown')]), 'the unknown keeps its row');
+	pg_assert_false(isset($rows[lang('Unknown')]['url']), 'and opens nothing');
+	pg_assert_true(isset($rows['Ankara']['url']), 'a province still opens its orders');
+}
+
 // The cards read the widgets' own queries: one definition of an order, an
 // offer list and a currency list.
 function test_dashboard_v2_shop_cards_share_the_widget_queries()
