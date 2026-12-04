@@ -13,6 +13,6 @@ description: A volunteer document's file: a files row (attachment 1, folder 0, v
 
 ## How are they kept out of the search and the pickers?
 - `pg_volunteer_doc_files_sql()` (`includes/fn/files.php`, prefix `PG_VOLUNTEER_DOC_PREFIX`) adds `name NOT LIKE 'volunteer-doc-%'` to the panel search's files (`includes/panel/search.php`) and the image editor's picture, sound and clip pickers (`pg_image_editor_sticker_where()`, `pg_image_editor_sound_where()`), which read files of every folder for roles 0-2.
-- The shared picker (`pg_picker_files_where()`) and the API's files list already take `attachment = 0` only; the Workspace picker takes `folder > 0`. A new files reader that reaches folder 0 or attachments adds the condition.
+- The shared picker (`pg_picker_files_where()`) takes `attachment = 0` and `folder > 0` (#13335); the API's files list takes `attachment = 0` only. A new files reader that reaches folder 0 or attachments adds the condition.
 
 Related: docs/memory/core/volunteer-store.md, docs/memory/core/volunteer-shift-rules.md
