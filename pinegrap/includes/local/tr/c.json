@@ -3140,6 +3140,8 @@
     "Column for {var:1}": "{var:1} için sütun",
     "Column mapping": "Sütun eşleme",
     "Column menu": "Sütun menüsü",
+    "Column menu: {var:1}": "Sütun menüsü: {var:1}",
+    "Column name": "Sütun adı",
     "Column of the linked row": "Bağlı satırın sütunu",
     "Column order": "Sütun Sırası",
     "Column width": "Sütun genişliği",

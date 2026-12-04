@@ -39,6 +39,13 @@
  * off pauses it), and the last runs. A status column a rule is tied to shows
  * one quiet line under its head.
  *
+ * "By status" draws the channel's own columns when it made some
+ * (includes/workspace/channel_stages.php), each tied to a status; a drop
+ * writes the column (ws_task_stage). Who may change the channel's settings
+ * gets a column menu ("⋯": rename in place, colour, work limit, move,
+ * delete) and "Add a column" after the last column of "Waiting"; the first
+ * change writes the channel's five columns on the server.
+ *
  * The workflow tables screen (workspace_wtables.php) mounts the same board
  * over a table's rows by a status column (window.PGWsChannelBoard.mountSource()):
  * that screen does not load workspace.js, so the board brings its own small
@@ -592,6 +599,14 @@
         var pane = self.body;
         var hadFocus = self.focusKey;
 
+        // A column menu open on the old columns goes with them.
+        if (self.stageMenu) {
+            self.stageMenu.changed = false;
+            stageMenuClose(self, false);
+        }
+
+        self.renaming = false;
+        self.adding = false;
         clear(pane);
 
         // The List view draws itself once its tasks are read (load()).
@@ -633,6 +648,10 @@
 
         columns.forEach(function (column, index) {
             cols.appendChild(columnNode(self, column, index));
+
+            if (stageAddsAfter(self, column)) {
+                cols.appendChild(stageAddNode(self));
+            }
         });
 
         pane.appendChild(cols);
@@ -662,6 +681,9 @@
             var face = k.avatar(column.person, '1.4rem');
             face.classList.add('ws-cb-face');
             head.appendChild(face);
+        } else if (column.stage && !self.source) {
+            // A column of the channel's board: the dot in the column's tone.
+            head.appendChild(k.el('span', 'ws-cb-dot ws-cb-tone-' + column.stage.tone));
         } else if ((!self.source && (self.data.group_by === 'status')) || column.dot) {
             // A status column: the status's dot.
             head.appendChild(k.el('span', 'ws-cb-dot ws-cb-dot-' + column.key));
@@ -677,13 +699,17 @@
         }
 
         head.appendChild(k.el('span', 'ws-cb-col-title', column.title));
-        head.appendChild(k.el('span', 'ws-cb-col-count', column.items.length));
+        head.appendChild(stageCount(self, column));
 
         // A new task with the column's value: its status, its person, its day.
         if (column.add && self.data.can_post) {
             var add = k.button('pg-icon-button pg-icon-button-sm ws-cb-add', '', 'bi-plus-lg', t('cb_add'));
             add.addEventListener('click', function () { newTask(self, column); });
             head.appendChild(add);
+        }
+
+        if (stageManaged(self, column)) {
+            head.appendChild(stageMenuButton(self, column, node));
         }
 
         node.appendChild(head);
@@ -775,6 +801,11 @@
                 return (column.drop === '') ? t('cb_drop_no_date') : t('cb_drop_date', column.title);
         }
 
+        // A column the channel made itself: the column, not only a status.
+        if (column.stage && (column.stage.id > 0)) {
+            return t('cb_drop_stage', column.title);
+        }
+
         return t('cb_drop_status', column.title);
     }
 
@@ -825,7 +856,7 @@
             });
         } else if (item.kind === 'task') {
             k.onContext(card, function () {
-                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '' }, reload);
+                return k.taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '' }, reload, stageMoveItems(self, item, columnIndex));
             });
         }
 
@@ -1022,6 +1053,12 @@
         // A new task starts as "to do"; one made in another status column
         // goes there once it is saved.
         k.openTask(0, defaults, function (taskId) {
+            // A column of the channel's own: the task goes to that column.
+            if (add.stage && taskId && ((add.status !== 'todo') || !column.stage.first)) {
+                k.api('ws_task_stage', { task_id: taskId, stage: add.stage }).then(reload).catch(k.fail);
+                return;
+            }
+
             if (add.status && (add.status !== 'todo') && taskId) {
                 k.api('ws_task_status', { task_id: taskId, status: add.status }).then(reload).catch(k.fail);
                 return;
@@ -1078,7 +1115,7 @@
 
         switch (self.data.group_by) {
             case 'status':
-                k.api('ws_task_status', { task_id: item.id, status: to.drop }).then(function () {
+                k.api((to.stage && (to.stage.id > 0)) ? 'ws_task_stage' : 'ws_task_status', (to.stage && (to.stage.id > 0)) ? { task_id: item.id, stage: to.drop } : { task_id: item.id, status: to.drop }).then(function () {
                     k.toast(t('task_saved'), 'success');
                     reload();
                 }).catch(k.fail);
@@ -1230,6 +1267,541 @@
         }
     }
 
+    // ── A channel's own columns (includes/workspace/channel_stages.php) ──
+
+    var PHONE = '(max-width: 767.98px)';
+
+    // Whether the person may manage this column ("By status" of a channel).
+    function stageManaged(self, column) {
+        return !self.source && !!column.stage && !!(self.data.stages && self.data.stages.can_manage);
+    }
+
+    // The count in its pill; with a work limit "7/5", amber when over it.
+    // Nothing is refused over the limit.
+    function stageCount(self, column) {
+        var k = kit();
+        var count = column.items.length;
+        var limit = (column.stage && column.stage.takes_limit) ? (column.stage.work_limit || 0) : 0;
+        var pill = k.el('span', 'ws-cb-col-count' + ((limit && (count > limit)) ? ' ws-cb-over' : ''), limit ? (count + '/' + limit) : String(count));
+
+        if (limit) {
+            pill.title = t('cb_limit_count', count, limit);
+        }
+
+        return pill;
+    }
+
+    // "Add a column" stands after the last column of "Waiting".
+    function stageAddsAfter(self, column) {
+        return stageManaged(self, column) && self.data.stages.can_add && (column.stage.status === 'waiting') && column.stage.last;
+    }
+
+    // The column's write, then the board read again. The column's facts
+    // are kept in data while a menu stays open, so the menu reads them.
+    function stageWrite(self, action, data) {
+        var k = kit();
+
+        data.channel_id = self.channel.id;
+
+        return k.api(action, data).catch(function (error) {
+            k.fail(error);
+            load(self);
+            throw error;
+        });
+    }
+
+    // The ghost "⋯" at the head's end: shown on hover and focus, always on
+    // touch (the stylesheet).
+    function stageMenuButton(self, column, node) {
+        var k = kit();
+        var button = k.button('pg-icon-button pg-icon-button-sm ws-cb-stage-more', '', 'bi-three-dots', t('cb_stage_menu', column.title));
+
+        button.setAttribute('aria-haspopup', 'menu');
+        button.setAttribute('aria-expanded', 'false');
+        button.addEventListener('click', function (event) {
+            event.stopPropagation();
+
+            if (self.stageMenu && (self.stageMenu.button === button)) {
+                stageMenuClose(self, true);
+                return;
+            }
+
+            stageMenuOpen(self, column, node, button);
+        });
+
+        return button;
+    }
+
+    function stageMenuClose(self, focus) {
+        var open = self.stageMenu;
+
+        if (!open) {
+            return;
+        }
+
+        self.stageMenu = null;
+        document.removeEventListener('mousedown', open.outside, true);
+        document.removeEventListener('keydown', open.keys, true);
+        open.layer.remove();
+        open.button.setAttribute('aria-expanded', 'false');
+
+        if (focus && document.body.contains(open.button)) {
+            open.button.focus();
+        }
+
+        // A colour or a limit written while it was open: the board is read
+        // again now that no menu stands on it.
+        if (open.changed) {
+            load(self);
+        }
+    }
+
+    // The menu under "⋯", its right edge on the button's; a bottom sheet
+    // at phone width. "Done" offers every row but "Work limit"; "Cancelled"
+    // only "Rename" and "Colour".
+    function stageMenuOpen(self, column, node, button) {
+        var k = kit();
+        var stage = column.stage;
+        var phone = window.matchMedia && window.matchMedia(PHONE).matches;
+        var layer = k.el('div', phone ? 'ws-cb-sheet-layer' : 'ws-cb-menu-layer');
+        var menu = k.el('div', 'ws-cb-menu' + (phone ? ' ws-cb-sheet' : ''));
+        var open = { button: button, layer: layer, changed: false };
+
+        stageMenuClose(self, false);
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', column.title);
+
+        if (phone) {
+            var title = k.el('div', 'ws-cb-sheet-title');
+
+            menu.appendChild(k.el('div', 'ws-cb-sheet-grab'));
+            title.appendChild(k.el('span', 'ws-cb-dot ws-cb-tone-' + stage.tone));
+            title.appendChild(k.el('span', '', column.title));
+            menu.appendChild(title);
+        }
+
+        var row = function (iconName, label, onPress, extra) {
+            var item = k.el('button', 'ws-cb-mi' + (extra || ''));
+
+            item.type = 'button';
+            item.setAttribute('role', 'menuitem');
+            item.appendChild(k.icon(iconName, ''));
+            item.appendChild(k.el('span', '', label));
+
+            if (onPress) {
+                item.addEventListener('click', onPress);
+            } else {
+                item.disabled = true;
+                item.setAttribute('aria-disabled', 'true');
+            }
+
+            menu.appendChild(item);
+
+            return item;
+        };
+
+        row('bi-pencil', t('cb_stage_rename'), function () {
+            stageMenuClose(self, false);
+            stageRename(self, column, node);
+        });
+
+        // The eight tones on a second line; a press saves at once and the
+        // menu stays open.
+        var colour = k.el('div', 'ws-cb-mi ws-cb-mi-wrap');
+        var tones = k.el('div', 'ws-cb-tones');
+
+        colour.appendChild(k.icon('bi-palette', ''));
+        colour.appendChild(k.el('span', '', t('cb_stage_colour')));
+        tones.setAttribute('role', 'radiogroup');
+        tones.setAttribute('aria-label', t('cb_stage_colour'));
+        (self.data.stages.tones || []).forEach(function (tone) {
+            var dot = k.el('button', 'ws-cb-tone ws-cb-tone-' + tone + ((tone === stage.tone) ? ' ws-cb-tone-on' : ''));
+
+            dot.type = 'button';
+            dot.setAttribute('role', 'radio');
+            dot.setAttribute('aria-checked', (tone === stage.tone) ? 'true' : 'false');
+            dot.setAttribute('aria-label', t('cb_tone_' + tone));
+            dot.title = t('cb_tone_' + tone);
+            dot.addEventListener('click', function () {
+                if (tone === stage.tone) {
+                    return;
+                }
+
+                Array.prototype.forEach.call(tones.children, function (other) {
+                    other.classList.toggle('ws-cb-tone-on', other === dot);
+                    other.setAttribute('aria-checked', (other === dot) ? 'true' : 'false');
+                });
+
+                var headDot = node.querySelector('.ws-cb-col-head .ws-cb-dot');
+
+                if (headDot) {
+                    headDot.className = 'ws-cb-dot ws-cb-tone-' + tone;
+                }
+
+                stage.tone = tone;
+                open.changed = true;
+                stageWrite(self, 'ws_channel_stage_change', { stage: stage.ref, tone: tone });
+            });
+            tones.appendChild(dot);
+        });
+        colour.appendChild(tones);
+        menu.appendChild(colour);
+
+        // A number field in the row: empty or 0 for none, 1 to 999; saved
+        // on Enter and on leaving the field, the head's pill following.
+        if (stage.takes_limit) {
+            var limitRow = k.el('label', 'ws-cb-mi');
+            var limit = k.el('input', 'pg-input pg-input-sm ws-cb-limit');
+
+            limit.type = 'number';
+            limit.min = '0';
+            limit.max = '999';
+            limit.inputMode = 'numeric';
+            limit.value = stage.work_limit ? String(stage.work_limit) : '';
+            limitRow.appendChild(k.icon('bi-speedometer2', ''));
+            limitRow.appendChild(k.el('span', '', t('cb_stage_limit')));
+            limitRow.appendChild(limit);
+
+            var saveLimit = function () {
+                var value = parseInt(limit.value, 10);
+
+                value = (isNaN(value) || (value < 0)) ? 0 : Math.min(value, 999);
+                limit.value = value ? String(value) : '';
+
+                if (value === (stage.work_limit || 0)) {
+                    return;
+                }
+
+                stage.work_limit = value;
+                open.changed = true;
+
+                var pill = node.querySelector('.ws-cb-col-count');
+
+                if (pill) {
+                    pill.replaceWith(stageCount(self, column));
+                }
+
+                stageWrite(self, 'ws_channel_stage_change', { stage: stage.ref, work_limit: value });
+            };
+
+            limit.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    saveLimit();
+                }
+            });
+            limit.addEventListener('blur', saveLimit);
+            menu.appendChild(limitRow);
+        }
+
+        if (!stage.single) {
+            var moveTo = function (direction) {
+                return function () {
+                    stageMenuClose(self, false);
+                    stageWrite(self, 'ws_channel_stage_move', { stage: stage.ref, direction: direction }).then(function () {
+                        load(self);
+                    }).catch(function () {});
+                };
+            };
+
+            row('bi-arrow-left', t('cb_stage_left'), stage.first ? null : moveTo(-1), stage.first ? ' ws-cb-mi-off' : '');
+            row('bi-arrow-right', t('cb_stage_right'), stage.last ? null : moveTo(1), stage.last ? ' ws-cb-mi-off' : '');
+
+            menu.appendChild(k.el('div', 'ws-cb-mi-rule'));
+
+            var alone = stage.first && stage.last;
+            var remove = row('bi-trash3', t('cb_stage_delete'), alone ? null : function () {
+                stageMenuClose(self, false);
+                stageDelete(self, column, button);
+            }, ' ws-cb-mi-bad' + (alone ? ' ws-cb-mi-off' : ''));
+
+            if (alone) {
+                remove.title = t('cb_stage_last');
+            }
+        }
+
+        layer.appendChild(menu);
+        document.body.appendChild(layer);
+
+        if (!phone) {
+            var box = button.getBoundingClientRect();
+            var width = menu.offsetWidth;
+
+            menu.style.top = Math.min(box.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + 'px';
+            menu.style.left = Math.max(8, box.right - width) + 'px';
+        }
+
+        open.outside = function (event) {
+            if (!menu.contains(event.target) && (event.target !== button) && !button.contains(event.target)) {
+                stageMenuClose(self, false);
+            }
+        };
+        open.keys = function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                stageMenuClose(self, true);
+            }
+        };
+        document.addEventListener('mousedown', open.outside, true);
+        document.addEventListener('keydown', open.keys, true);
+
+        self.stageMenu = open;
+        button.setAttribute('aria-expanded', 'true');
+
+        var first = menu.querySelector('button:not([disabled])');
+
+        if (first) {
+            first.focus({ preventScroll: true });
+        }
+    }
+
+    // "Rename": the name becomes a field in place. Enter and leaving the
+    // field save, Esc gives up; an empty name puts the old one back.
+    function stageRename(self, column, node) {
+        var k = kit();
+        var title = node.querySelector('.ws-cb-col-title');
+        var head = node.querySelector('.ws-cb-col-head');
+
+        if (!title || !head) {
+            return;
+        }
+
+        var field = k.el('input', 'pg-input pg-input-sm ws-cb-rename');
+        var hint = k.el('div', 'ws-cb-rename-hint', t('cb_stage_rename_hint'));
+        var done = false;
+
+        field.type = 'text';
+        field.maxLength = 60;
+        field.value = column.title;
+        field.setAttribute('aria-label', t('cb_stage_name'));
+        title.replaceWith(field);
+        head.after(hint);
+        self.renaming = true;
+
+        var finish = function (save) {
+            if (done) {
+                return;
+            }
+
+            done = true;
+            self.renaming = false;
+
+            var name = field.value.replace(/\s+/g, ' ').trim();
+
+            hint.remove();
+            field.replaceWith(title);
+
+            if (!save || !name || (name === column.title)) {
+                return;
+            }
+
+            title.textContent = name;
+            stageWrite(self, 'ws_channel_stage_change', { stage: column.stage.ref, name: name }).then(function () {
+                load(self);
+            }).catch(function () {});
+        };
+
+        field.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                finish(true);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                finish(false);
+            }
+        });
+        field.addEventListener('blur', function () { finish(true); });
+        field.focus();
+        field.select();
+    }
+
+    // "Delete the column" asks, naming the column its tasks go to.
+    function stageDelete(self, column, button) {
+        var k = kit();
+        var stage = column.stage;
+        var line = k.el('p', 'mb-0 fg-secondary', t('cb_stage_delete_line', stage.tasks || 0, stage.heir));
+
+        k.ask(t('cb_stage_delete_ask', column.title), t('cb_stage_delete_ok'), true, line).then(function (yes) {
+            if (!yes) {
+                if (document.body.contains(button)) {
+                    button.focus();
+                }
+
+                return;
+            }
+
+            stageWrite(self, 'ws_channel_stage_delete', { stage: stage.ref }).then(function () {
+                k.toast(t('cb_stage_deleted'), 'success');
+                load(self);
+            }).catch(function () {});
+        });
+    }
+
+    // "Add a column": a dashed button that becomes a small form in its
+    // place: the name, the status (not "Cancelled"), Cancel and Add.
+    function stageAddNode(self) {
+        var k = kit();
+        var wrap = k.el('div', 'ws-cb-add-col');
+        var button = k.el('button', 'ws-cb-add-col-button');
+
+        button.type = 'button';
+        button.appendChild(k.icon('bi-plus-lg', ''));
+        button.appendChild(k.el('span', '', t('cb_stage_add')));
+        button.addEventListener('click', function () {
+            self.adding = true;
+            wrap.replaceChildren(stageAddForm(self, wrap, button));
+        });
+        wrap.appendChild(button);
+
+        return wrap;
+    }
+
+    function stageAddForm(self, wrap, button) {
+        var k = kit();
+        var options = self.data.stages;
+        var form = k.el('form', 'ws-cb-add-form');
+        var name = k.el('input', 'pg-input pg-input-sm');
+        var picked = k.el('div', 'ws-cb-add-status');
+        var dot = k.el('span', 'ws-cb-dot');
+        var status = k.el('select', 'pg-input pg-input-sm');
+        var foot = k.el('div', 'ws-cb-add-foot-row');
+        var cancel = k.button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
+        var add = k.button('pg-button pg-button-fill pg-button-sm', t('cb_stage_add_ok'));
+        var nameId = 'ws-cb-add-name';
+        var statusId = 'ws-cb-add-status';
+        var nameLabel = k.el('label', 'pg-field-label', t('cb_stage_name'));
+        var statusLabel = k.el('label', 'pg-field-label', t('cb_stage_status'));
+
+        name.type = 'text';
+        name.maxLength = 60;
+        name.id = nameId;
+        nameLabel.htmlFor = nameId;
+        status.id = statusId;
+        statusLabel.htmlFor = statusId;
+
+        (options.statuses || []).forEach(function (entry) {
+            var option = k.el('option', '', entry.label);
+
+            option.value = entry.key;
+            status.appendChild(option);
+        });
+        status.value = 'doing';
+
+        var tint = function () {
+            var entry = (options.statuses || []).filter(function (one) { return one.key === status.value; })[0];
+
+            dot.className = 'ws-cb-dot ws-cb-tone-' + (entry ? entry.tone : 'gray');
+        };
+
+        tint();
+        status.addEventListener('change', tint);
+        picked.appendChild(dot);
+        picked.appendChild(status);
+
+        cancel.type = 'button';
+        add.type = 'submit';
+        foot.appendChild(cancel);
+        foot.appendChild(add);
+
+        form.appendChild(nameLabel);
+        form.appendChild(name);
+        form.appendChild(statusLabel);
+        form.appendChild(picked);
+        form.appendChild(foot);
+
+        var giveUp = function () {
+            self.adding = false;
+            wrap.replaceChildren(button);
+            button.focus();
+        };
+
+        cancel.addEventListener('click', giveUp);
+        form.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                giveUp();
+            }
+        });
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            var value = name.value.replace(/\s+/g, ' ').trim();
+
+            if (!value) {
+                name.focus();
+                return;
+            }
+
+            add.disabled = true;
+            stageWrite(self, 'ws_channel_stage_add', { name: value, status: status.value, tone: stageNextTone(self) }).then(function () {
+                load(self);
+            }).catch(function () {
+                add.disabled = false;
+            });
+        });
+
+        setTimeout(function () { name.focus(); }, 0);
+
+        return form;
+    }
+
+    // The new column takes the first tone no column wears yet.
+    function stageNextTone(self) {
+        var used = {};
+
+        (self.data.columns || []).forEach(function (column) {
+            if (column.stage) {
+                used[column.stage.tone] = true;
+            }
+        });
+
+        var free = (self.data.stages.tones || []).filter(function (tone) { return !used[tone]; });
+
+        return free.length ? free[0] : '';
+    }
+
+    // "Move to" in a card's menu (and its bottom sheet on a phone): the
+    // columns of a board that made its own, a tick on the card's column; a
+    // status with several columns names its status before each.
+    function stageMoveItems(self, item, columnIndex) {
+        var columns = (self.data && self.data.columns) || [];
+
+        if (self.source || !item.can_edit || (self.data.group_by !== 'status') || !columns.some(function (column) { return column.stage && (column.stage.id > 0); })) {
+            return [];
+        }
+
+        var shared = {};
+
+        columns.forEach(function (column) {
+            if (column.stage) {
+                shared[column.stage.status] = (shared[column.stage.status] || 0) + 1;
+            }
+        });
+
+        var items = ['-'];
+
+        columns.forEach(function (column, index) {
+            if (!column.stage || (column.drop === null)) {
+                return;
+            }
+
+            items.push({
+                label: (shared[column.stage.status] > 1) ? (column.stage.status_label + ' · ' + column.title) : column.title,
+                checked: index === columnIndex,
+                action: function () {
+                    if (index !== columnIndex) {
+                        move(self, item, columnIndex, index);
+                    }
+                }
+            });
+        });
+
+        return items;
+    }
+
     // ── Automations (includes/workspace/channel_board_rules.php) ──
 
     // "Automations" on the toolbar, with the count of the rules that are
@@ -1310,7 +1882,7 @@
     // The columns drawn again for their rule lines, unless a card is in
     // the reader's hand.
     function redrawBoard(self) {
-        if ((prefs.view === 'board') && self.data && !self.drag && !self.lifted) {
+        if ((prefs.view === 'board') && self.data && !self.drag && !self.lifted && !self.stageMenu && !self.renaming && !self.adding) {
             draw(self);
         }
     }
@@ -1323,7 +1895,9 @@
 
         var lines = self.rules.lines || {};
 
-        return Object.prototype.hasOwnProperty.call(lines, column.key) ? lines[column.key] : [];
+        var key = (column.rule_key !== undefined) ? column.rule_key : column.key;
+
+        return Object.prototype.hasOwnProperty.call(lines, key) ? lines[key] : [];
     }
 
     // The drawer from the right: the automations' tile, its title and one
@@ -1698,6 +2272,9 @@
             columnNodes: [],
             rules: null,
             rulesAsked: false,
+            stageMenu: null,
+            renaming: false,
+            adding: false,
             autoNode: null,
             drawer: null
         };
@@ -1746,7 +2323,7 @@
     // read again when something on it changed, unless a card is in the
     // reader's hand.
     function stamp(value) {
-        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || !document.body.contains(board.pane)) {
+        if (!board || !value || (value === board.stamp) || board.drag || board.lifted || board.stageMenu || board.renaming || board.adding || !document.body.contains(board.pane)) {
             return;
         }
 

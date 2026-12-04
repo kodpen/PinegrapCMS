@@ -191,6 +191,8 @@ function test_workspace_channel_stages_move_rules()
 	pg_assert_same(array(11, 12, 13, 14, 16, 15, 17), ws_channel_stage_move_rules($board, 15, 1)['order'], 'one place right');
 	pg_assert_false(ws_channel_stage_move_rules($board, 11, -1)['ok'], 'the first goes no further left');
 	pg_assert_false(ws_channel_stage_move_rules($board, 17, 1)['ok'], 'the last no further right');
+	pg_assert_false(ws_channel_stage_move_rules($board, 12, -1)['ok'], 'not past the first column of its status');
+	pg_assert_false(ws_channel_stage_move_rules($board, 14, 1)['ok'], 'nor past its last');
 	pg_assert_false(ws_channel_stage_move_rules($board, 99, 1)['ok'], 'a column not on the board');
 }
 
