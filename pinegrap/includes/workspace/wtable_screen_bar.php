@@ -190,7 +190,7 @@ function ws_wtable_screen_bar($bar)
     $options['newRow'] = ($new_row !== '');
     $json = json_encode($options, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-    return '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head" data-ws-wt-head="' . h((string) $json) . '">'
+    return '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head pg-round" data-ws-wt-head="' . h((string) $json) . '">'
         . '<span class="pg-doc-head-slot-items ws-wt-head-slot">' . $slot . '</span>'
         . (string) ($bar['menu'] ?? '') . $new_row . '</div>'
         . (string) ($bar['tags'] ?? '') . '</div>';

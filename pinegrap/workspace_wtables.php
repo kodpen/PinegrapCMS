@@ -1222,19 +1222,17 @@ if (!$table) {
         $totals = ws_wtable_rows_totals($columns, $totals_all ? (array) $query_rows : $page['rows']);
         $names = array('sum' => lang('Sum'), 'avg' => lang('Average'), 'min' => lang('Smallest'), 'max' => lang('Largest'));
 
-        foreach ($names as $key => $label) {
-            $cells = '';
+        $texts = array();
 
-            foreach ($columns as $column_id => $column) {
-                $cells .= isset($totals[(string) $column_id])
-                    ? '<td class="text-end text-nowrap">' . h(ws_wtable_query_total_text($column, $totals[(string) $column_id][$key])) . '</td>'
-                    : '<td></td>';
+        foreach ($columns as $column_id => $column) {
+            foreach ($names as $key => $label) {
+                if (isset($totals[(string) $column_id])) {
+                    $texts[(string) $column_id][$key] = ws_wtable_query_total_text($column, $totals[(string) $column_id][$key]);
+                }
             }
-
-            $totals_foot .= '<tr class="small"><th scope="row" class="fw-normal fg-secondary text-end text-nowrap">' . h($label) . '</th>' . $cells . ($can_write ? '<td></td><td></td>' : '') . '</tr>';
         }
 
-        $totals_foot = '<tfoot class="ws-wt-totals">' . $totals_foot . '</tfoot>';
+        $totals_foot = ws_wtable_grid_totals_foot(array_keys($columns), $texts, $names, $can_write ? 2 : 0);
         $totals_switch = '<div class="pg-seg" role="group" aria-label="' . h(lang('Totals over')) . '">';
 
         foreach (array('page' => lang('Rows shown'), 'all' => $query_on ? lang('All matching rows') : lang('All rows')) as $key => $label) {
@@ -1274,7 +1272,7 @@ if (!$table) {
         }
 
         $lines .= '<tr id="ws-wt-row-' . (int) $row['id'] . '"' . ($can_write ? ' data-ws-wt-open="' . h($open) . '" data-ws-wt-row="' . (int) $row['id'] . '" data-ws-wt-revision="' . (int) $row['revision'] . '"'
-            . ($order_free ? ' data-ws-wt-position="' . (int) $row['position'] . '"' : '') : '') . '><td class="small fg-secondary text-end">' . $number . '</td>' . $line
+            . ($order_free ? ' data-ws-wt-position="' . (int) $row['position'] . '"' : '') : '') . '><td class="ws-wt-num small fg-secondary">' . $number . '</td>' . $line
             . ($can_write ? '<td></td><td class="text-end text-nowrap">' . $tools . '</td>' : '') . '</tr>';
     }
 
@@ -1288,6 +1286,8 @@ if (!$table) {
         $pager .= '<a class="pg-button pg-button-ghost pg-button-sm ms-auto" href="' . h($table_url . $query_qs . ($query_on ? '&from=' . (int) $page['next'] : ws_wtable_screen_after_qs((int) $page['next'], (int) ($page['next_id'] ?? 0)))) . '#ws-wt-rows">' . h(lang('Next page')) . '<i class="bi bi-chevron-right" aria-hidden="true"></i></a>';
     }
 
+    $rows_grid = false;
+
     if (empty($columns)) {
         $rows_body = ws_wtable_screen_rows_empty('columns', $can_write);
     } elseif (($lines === '') && $query_on) {
@@ -1296,9 +1296,11 @@ if (!$table) {
         $rows_body = ws_wtable_screen_rows_empty('rows', $can_write);
     } else {
         $rows_body = ws_wtable_grid_style() . '<div class="ws-wt-grid" role="region" tabindex="0" aria-label="' . h(lang('Rows')) . '"><table class="table table-sm table-hover align-middle mb-0">
-            <thead><tr><th scope="col" class="text-end">#</th>' . $head . $add_head . ($can_write ? '<th scope="col" aria-label="' . h(lang('Actions')) . '"></th>' : '') . '</tr></thead>
+            <thead><tr><th scope="col" class="ws-wt-num">#</th>' . $head . $add_head . ($can_write ? '<th scope="col" aria-label="' . h(lang('Actions')) . '"></th>' : '') . '</tr></thead>
             <tbody>' . $lines . '</tbody>' . $totals_foot . '
-        </table></div>' . ((($pager !== '') || ($totals_switch !== '')) ? '<div class="d-flex flex-wrap align-items-center gap-3 mt-3">' . $totals_switch . $pager . '</div>' : '');
+        </table></div>' . ((($pager !== '') || ($totals_switch !== '')) ? '<div class="pg-round d-flex flex-wrap align-items-center gap-3 p-4 border-top">' . $totals_switch . $pager . '</div>' : '');
+        // The grid fills the card: the card's line is its only frame.
+        $rows_grid = true;
 
         // A writer changes a cell in the grid: the script of this screen
         // alone, with the columns it turns into fields.
@@ -1983,7 +1985,7 @@ if (!$table) {
                 . h($query_on && !empty($query['where'])
                     ? lang(array('string' => '{var:1} of {var:2} rows', 'vars' => array(count((array) $query_rows), (int) $table['row_count'])))
                     : lang(array('string' => '{var:1} rows', 'vars' => (int) $table['row_count']))) . '</h2></div>
-            <div class="card-body">' . $rows_body . '</div>
+            <div class="card-body' . (empty($rows_grid) ? '' : ' p-0') . '">' . $rows_body . '</div>
         </div>
         ' . $row_form;
 
@@ -2135,7 +2137,7 @@ $shell = pg_page_shell(array(
     // The shell prints the title and heading as markup: a table's name is text.
     'title'               => h($title),
     // The list takes the list page width; a table keeps the whole window.
-    'extra classes'       => 'workspace workspace_wtables' . ($table ? '' : ' pg-measure-list'),
+    'extra classes'       => 'workspace workspace_wtables' . ($table ? ' ws-wt-table-page' : ' pg-measure-list'),
     'icon'                => 'workspace',
     // A table's page names the table in its head; the top bar says Data.
     'heading'             => $table ? h(lang('Data')) : h($title),

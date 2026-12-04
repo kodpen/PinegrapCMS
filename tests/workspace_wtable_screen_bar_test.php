@@ -117,7 +117,7 @@ function test_ws_wtable_screen_bar()
 		'head'    => array('name' => 'Le<ads', 'meta' => '3 rows'),
 	));
 
-	pg_assert_true(strpos($html, '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head" data-ws-wt-head="') === 0, 'the head\'s host in its frame');
+	pg_assert_true(strpos($html, '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head pg-round" data-ws-wt-head="') === 0, 'the head\'s host in its frame, in the rounder look');
 	pg_assert_false(strpos($html, 'button_bar') !== false);
 	pg_assert_false((bool) preg_match('/btn btn-|nav-tabs|nav-pills/', $html));
 	pg_assert_false(strpos($html, 'pg-button-fill') !== false, 'New row is the head\'s main button');

@@ -21,6 +21,9 @@
 
     var doc = window.document;
 
+    // Below this width the slot has a line of its own under the head.
+    var PHONE_LINE = '(max-width: 575.98px)';
+
     /**
      * Runs an entry of the hidden rows: a drawer or dialog opens through
      * pgUI, anything else takes a click (a link, a post, the canvas).
@@ -91,6 +94,36 @@
         return { menu: menu, share: share };
     }
 
+    /**
+     * Under 576 px Table / Board and "Filter" stand on a line under the head
+     * (board L3 of the rounder look); from 576 px they are back in the head.
+     */
+    function placeSlot(api, host, holder, slot) {
+        var line = doc.createElement('div');
+        var query = window.matchMedia ? window.matchMedia(PHONE_LINE) : null;
+
+        line.className = 'ws-wt-head-line';
+        api.root.parentNode.insertBefore(line, api.root.nextSibling);
+
+        function place() {
+            var narrow = !!(query && query.matches);
+
+            api.closeMenu();
+            (narrow ? line : holder).appendChild(slot);
+            line.hidden = !narrow;
+        }
+
+        place();
+
+        if (query) {
+            if (typeof query.addEventListener === 'function') {
+                query.addEventListener('change', place);
+            } else if (typeof query.addListener === 'function') {
+                query.addListener(place);
+            }
+        }
+    }
+
     function start() {
         var host = doc.querySelector('[data-ws-wt-head]');
         var options;
@@ -120,8 +153,16 @@
             menu: rows.menu
         };
 
+        // The head holds the slot in a holder: under 576 px the slot moves
+        // out of it to a line of its own under the head, so the head's menu
+        // never takes it there.
+        var holder = null;
+
         if (slot && slot.firstChild) {
-            head.slot = slot;
+            holder = doc.createElement('span');
+            holder.className = 'ws-wt-head-holder';
+            holder.appendChild(slot);
+            head.slot = holder;
         }
 
         if (rows.share) {
@@ -161,6 +202,18 @@
         var api = window.pgDocHead.build(head);
 
         host.insertBefore(api.root, host.firstChild);
+
+        // New row keeps its name as tooltip: under 576 px it is the round
+        // filled plus alone.
+        var main = api.root.querySelector('.pg-doc-head-main');
+
+        if (main) {
+            main.title = main.textContent;
+        }
+
+        if (holder) {
+            placeSlot(api, host, holder, slot);
+        }
 
         // A post from the page saves: the head says so till the page comes
         // back. A form whose submit another handler stopped (a confirm said
