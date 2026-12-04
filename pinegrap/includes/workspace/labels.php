@@ -829,11 +829,11 @@ function ws_settings_label_drawer($label, $tone, $form, $in_dialog)
 
     $body = '
             <div class="row g-3 mb-5">
-                <div class="col-12 col-sm">
+                <div class="col">
                     <label class="pg-field-label" for="' . $prefix . '_name">' . h(lang('Name')) . '</label>
                     <input class="pg-input pg-input-sm" type="text" name="ws_label[' . $id . '][name]" id="' . $prefix . '_name" maxlength="' . (int) WS_LABEL_NAME_MAX . '" form="' . h($form) . '" value="' . h($label ? $label['name'] : '') . '">
                 </div>
-                <div class="col-12 col-sm-auto">
+                <div class="col-auto">
                     <label class="pg-field-label" for="' . $prefix . '_tone">' . h(lang('Tone')) . '</label>
                     <select class="pg-input pg-input-sm" name="ws_label[' . $id . '][tone]" id="' . $prefix . '_tone" form="' . h($form) . '">' . $options . '</select>
                 </div>
