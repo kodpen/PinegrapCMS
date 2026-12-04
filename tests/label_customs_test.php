@@ -44,6 +44,17 @@ function test_label_customs_needed()
 	pg_assert_false(pg_label_customs_needed('', 'DE'), 'no country: the driver refuses it itself');
 }
 
+// Monaco is inside the EU customs territory (with France): a parcel between
+// it and an EU country carries no declaration, one to the US does.
+function test_label_customs_needed_monaco()
+{
+	pg_assert_false(pg_label_customs_needed('FR', 'MC'), 'France to Monaco');
+	pg_assert_false(pg_label_customs_needed('MC', 'DE'), 'Monaco to Germany');
+	pg_assert_true(pg_label_customs_needed('MC', 'US'), 'Monaco to the US');
+	pg_assert_true(pg_label_customs_needed('MC', 'CH'), 'Monaco to Switzerland');
+	pg_assert_same('', pg_label_sendcloud_route_error('FR', 'MC'), 'Sendcloud sends France to Monaco with no customs block');
+}
+
 // The product's values first, the shop defaults second; prices stay whole
 // minor units, rounded rather than cut.
 function test_label_customs_lines_product_values_first()
