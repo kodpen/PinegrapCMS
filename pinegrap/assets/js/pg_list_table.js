@@ -539,6 +539,15 @@
     }
 
     /**
+     * Where focus goes when the details panel closes: the card's "Details"
+     * button that opened it while it is still on the page, else the bar's
+     * Details switch.
+     */
+    function detailsReturn(trigger, detailsSwitch) {
+        return (trigger && trigger.isConnected) ? trigger : detailsSwitch;
+    }
+
+    /**
      * Whether a cell shows anything: text, a picture, an icon, a field, a
      * button or a link. White space and an empty wrapper are nothing,
      * which CSS :empty cannot tell.
@@ -805,6 +814,13 @@
                     self.setDetails(true);
                 }
 
+                // The sheet covers the card: focus goes into it and comes
+                // back to this button when it closes.
+                if (self.details && !self.details.hidden) {
+                    self.cardTrigger = event.target.closest('button') || null;
+                    self.details.querySelector('.pg-list-table-details-close').focus();
+                }
+
                 return;
             }
 
@@ -891,9 +907,23 @@
             this.detailsSwitch.addEventListener('click', function () {
                 self.setDetails(!self.detailsPressed());
             });
-            this.details.querySelector('.pg-list-table-details-close').addEventListener('click', function () {
+            var closer = this.details.querySelector('.pg-list-table-details-close');
+            var closeDetails = function () {
+                var back = detailsReturn(self.cardTrigger, self.detailsSwitch);
+
+                self.cardTrigger = null;
                 self.setDetails(false);
-                self.detailsSwitch.focus();
+                back.focus();
+            };
+
+            closer.addEventListener('click', closeDetails);
+
+            // Escape closes the sheet below 1024 px, where it covers the list.
+            this.details.addEventListener('keydown', function (event) {
+                if ((event.key === 'Escape') && self.narrow() && !self.details.hidden) {
+                    event.preventDefault();
+                    closeDetails();
+                }
             });
         }
 
@@ -2396,6 +2426,7 @@
         CARD_COLUMNS: CARD_COLUMNS,
         cardColumns: cardColumns,
         cardMore: cardMore,
+        detailsReturn: detailsReturn,
         watchRoot: watchRoot,
         init: init
     };

@@ -566,3 +566,27 @@ JS
 
 	pg_assert_same(array('allOnCard' => false, 'fifth' => true, 'hiddenValue' => true, 'emptyOff' => false, 'quick' => false), $result, 'Details only for a value the card leaves out');
 }
+
+// Closing the details sheet a card's "Details" opened gives focus back to
+// that button while it is on the page, else to the bar's Details switch.
+function test_list_table_js_details_return()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var T = window.PGListTable;
+var button = { name: 'card', isConnected: true };
+var gone = { name: 'gone', isConnected: false };
+var bar = { name: 'switch' };
+console.log(JSON.stringify({
+    card: T.detailsReturn(button, bar).name,
+    removed: T.detailsReturn(gone, bar).name,
+    none: T.detailsReturn(null, bar).name
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('card' => 'card', 'removed' => 'switch', 'none' => 'switch'), $result, 'focus goes back to the card button that opened the sheet');
+}

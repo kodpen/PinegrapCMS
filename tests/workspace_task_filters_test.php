@@ -157,7 +157,7 @@ function test_workspace_task_filters_calendar_board_timeline_bars()
 	foreach (array('startCalendar', 'startBoard', 'startTimeline') as $name) {
 		$body = workspace_task_filters_body($name);
 
-		pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar');", $body, $name);
+		pg_assert_contains(($name === 'startBoard') ? "var bar = el('nav', 'pg-toolbar ws-bar ws-bar-wraps');" : "var bar = el('nav', 'pg-toolbar ws-bar');", $body, $name);
 		pg_assert_contains('frame.appendChild(bar);', $body, $name);
 		pg_assert_contains('barFilter({', $body, $name);
 		pg_assert_true(substr_count($body, 'pg-button-fill') <= 1, $name . ': at most one filled button');
