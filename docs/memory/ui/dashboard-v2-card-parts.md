@@ -24,7 +24,7 @@ description: New dashboard card parts: the registry, parts in a layout entry and
 
 ## What does every do?
 - On a timed refresh a part read less than `every` seconds ago is sent as 0 and the renderer gets the part's data of the last answer (kept in `partsRead`). The first load, a settings reload and "Try again" always read it.
-- `pgDash.partFresh(at, every, now)` (pure): `at` is when the request was sent, one second of grace, so a refresh as long as `every` reads the part. Stamped on the answer, Users (60) on the default 60 s refresh was read every two minutes (#PR).
+- `pgDash.partFresh(at, every, now)` (pure): `at` is when the request was sent, one second of grace, so a refresh as long as `every` reads the part. Stamped on the answer, Users (60) on the default 60 s refresh was read every two minutes (#13151).
 
 ## How is the "Parts" group drawn?
 - `partsGroup()` in `pg_dash_edit.js`, after Period and Compare and before the "New" badge check: `.pg-dash-settings-row` with `role="group"` named by its kicker "Card parts" (Turkish "Parçalar"; the key "Parts" reads "Yedek Parçalar", a shop word), one `.pg-dash-check` a part, input id `pg_dash_part_<card>_<key>`.

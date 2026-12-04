@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-dashboard-card-parts
-description: Bug hunt of the dashboard card parts (2026-12-04, #PR, DP1-DP5): two faults and a Turkish text fixed, what was opened on a sandbox and read clean, what was left
+description: Bug hunt of the dashboard card parts (2026-12-04, #13151, DP1-DP5): two faults and a Turkish text fixed, what was opened on a sandbox and read clean, what was left
 ---
 
 ## Which area was it?
