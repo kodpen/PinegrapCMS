@@ -451,7 +451,9 @@ function pg_payment_input_name($key, $field)
  * the active one), options (select: value => label), default, max_length
  * (text and secret, 1-1000, 255 when not given), group (a heading drawn
  * before the field), unavailable (switch: why it cannot be turned on now; it
- * is drawn off and stored off).
+ * is drawn off and stored off), pattern (text and secret: a regular
+ * expression a newly typed value must match, so a key typed into another
+ * key's box is refused).
  *
  * @param mixed $fields what pg_payment_<key>_fields() returned
  * @return array list
@@ -520,6 +522,7 @@ function pg_payment_fields_normalize($fields)
             'max_length' => min(1000, max(1, $max_length)),
             'group'      => (isset($field['group']) && is_string($field['group'])) ? trim($field['group']) : '',
             'unavailable' => (($type === 'switch') && isset($field['unavailable']) && is_string($field['unavailable'])) ? trim($field['unavailable']) : '',
+            'pattern'     => (in_array($type, array('text', 'secret'), true) && isset($field['pattern']) && is_string($field['pattern']) && (@preg_match($field['pattern'], '') !== false)) ? $field['pattern'] : '',
         );
 
         $names[$name] = true;
@@ -679,6 +682,8 @@ function pg_payment_settings_decide($definition, $fields, $post, $stored, $selec
                 if ($typed !== '') {
                     if (mb_strlen($typed) > $field['max_length']) {
                         $marks[$input] = lang(array('string' => '{var:1} is too long.', 'vars' => array($label)));
+                    } elseif (($field['pattern'] ?? '') !== '' && (preg_match($field['pattern'], $typed) !== 1)) {
+                        $marks[$input] = lang(array('string' => '{var:1} is not in the expected form.', 'vars' => array($label)));
                     }
 
                     if (!isset($stored['secrets'][$name]) || ($stored['secrets'][$name] !== $typed)) {
@@ -712,6 +717,10 @@ function pg_payment_settings_decide($definition, $fields, $post, $stored, $selec
 
                 if (mb_strlen($value) > $field['max_length']) {
                     $marks[$input] = lang(array('string' => '{var:1} is too long.', 'vars' => array($label)));
+                } elseif (($value !== '') && (($field['pattern'] ?? '') !== '') && (preg_match($field['pattern'], $value) !== 1)
+                    && (!isset($stored['values'][$name]) || ((string) $stored['values'][$name] !== $value))) {
+                    // Only a value typed now: one saved before stays savable.
+                    $marks[$input] = lang(array('string' => '{var:1} is not in the expected form.', 'vars' => array($label)));
                 } elseif ($field['required'] && $active && ($value === '')) {
                     $marks[$input] = lang(array('string' => '{var:1} is required.', 'vars' => array($label)));
                 }

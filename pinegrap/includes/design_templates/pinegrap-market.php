@@ -212,6 +212,8 @@ return array(
     // look and palette.
     'look'        => 'organic',
     'palette'     => 'sunset',
+    'palettes'    => array('pine', 'terracotta', 'sunset'),
+    'looks'       => array('organic', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

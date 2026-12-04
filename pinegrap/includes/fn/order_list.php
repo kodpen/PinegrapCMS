@@ -228,6 +228,30 @@ function pg_order_parasut_exportable($status)
 }
 
 /**
+ * The ADRES cell of the Paraşüt contacts sheet: the two billing address
+ * lines and the postal code, a space between each, empty parts left out.
+ *
+ * @param mixed $line_1
+ * @param mixed $line_2
+ * @param mixed $zip_code
+ * @return string
+ */
+function pg_order_parasut_address($line_1, $line_2, $zip_code)
+{
+    $parts = array();
+
+    foreach (array($line_1, $line_2, $zip_code) as $part) {
+        $part = trim((string) $part);
+
+        if ($part !== '') {
+            $parts[] = $part;
+        }
+    }
+
+    return implode(' ', $parts);
+}
+
+/**
  * The product VAT rate typed in the Paraşüt export dialog, as a percentage.
  * Empty means 0; anything that is not a number from 0 to 100 is refused.
  *

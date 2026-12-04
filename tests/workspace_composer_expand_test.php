@@ -75,6 +75,7 @@ function test_workspace_composer_expand_wiring()
 	pg_assert_contains("editor.options.onEnter && !named(list, 'expand')", $toolbar, 'the switch only for a box that sends');
 	pg_assert_contains('editor.expand(!editor.expanded)', $toolbar, 'it switches the box');
 	pg_assert_contains("'tool_expand_hint'", $toolbar, 'the hint names Ctrl+Enter');
+	pg_assert_contains('(on && !touchScreen())', $toolbar, 'no key hint on a touch screen (#13263)');
 
 	$sheet = workspace_editor_lists_test_function('openKeys');
 	pg_assert_contains("editor.expanded ? 'ctrl'", $sheet, 'the sheet lists the expanded box\'s keys');

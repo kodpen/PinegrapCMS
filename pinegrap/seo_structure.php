@@ -1888,6 +1888,28 @@ function pg_seo_analyze_batch($time_budget)
         }
     }
 
+    // ---- Records ---------------------------------------------------------------
+
+    // Each record the sitemap lists, rendered at its own address on its record
+    // page (includes/fn/seo_record.php). After the pages and the catalog, as
+    // the most numerous; the pass keeps its own order (never audited, most
+    // viewed, oldest audit) and clears the rows of records no longer public.
+    $records_left = 0;
+
+    if (pg_schema_has('seo_record')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+        if ((microtime(true) - $started) <= $time_budget) {
+            $record_run = pg_seo_record_pass($started + $time_budget);
+            $total_analyzed += $record_run['analyzed'];
+            $records_left = $record_run['remaining'];
+        } else {
+            // Not reached in this budget: one left says to come back, since
+            // counting the due records costs the sitemap's read.
+            $records_left = 1;
+        }
+    }
+
     // Graph-wide findings, once the queue is empty.
     //
     // Deliberately not run on a partial pass: "nothing links to this page" is
@@ -1922,6 +1944,11 @@ function pg_seo_analyze_batch($time_budget)
                 $newest_analysis,
                 (int) db_value("SELECT MAX(seo_struct_checked_at) FROM products"),
                 (int) db_value("SELECT MAX(seo_struct_checked_at) FROM product_groups"));
+        }
+
+        // A record's links are incoming links of the pages they reach.
+        if (pg_schema_has('seo_record')) {
+            $newest_analysis = max($newest_analysis, (int) db_value("SELECT MAX(seo_struct_checked_at) FROM seo_record"));
         }
 
         if (!$pages_left && ($newest_analysis > $last_graph_run)) {
@@ -1969,6 +1996,8 @@ function pg_seo_analyze_batch($time_budget)
                 WHERE (seo_struct_current = 0) OR (seo_struct_checked_at < timestamp)");
         }
     }
+
+    $remaining += $records_left;
 
     return array('analyzed' => $total_analyzed, 'remaining' => $remaining, 'ready' => TRUE);
 }

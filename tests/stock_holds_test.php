@@ -223,10 +223,10 @@ function test_stock_holds_checks_read_units_free()
 	$start = strpos($ecommerce, 'function check_inventory(');
 	$check = substr($ecommerce, $start, strpos($ecommerce, 'function check_reservations(') - $start);
 
-	pg_assert_contains('$held = pg_stock_hold_held_for(array_column($products, \'id\'), $stock_location_id, $cart_order_id);', $check, 'other orders\' holds read once');
+	pg_assert_contains('$held = $count_holds ? pg_stock_hold_held_for(array_column($products, \'id\'), $stock_location_id, $cart_order_id) : array();', $check, 'other orders\' holds read once');
 	pg_assert_contains('$product[\'inventory_quantity\'] = pg_stock_hold_less_held($product[\'inventory_quantity\'], isset($held[$product[\'id\']]) ? $held[$product[\'id\']] : 0);', $check, 'counted after the location');
 	pg_assert_contains('$at_location = pg_stock_quantity_at($product[\'id\'], $stock_location_id, $product[\'inventory_quantity\']);', $check, 'the location read stays');
-	pg_assert_contains('pg_bundle_check_inventory($liveform, $cart_order_id, $bundle_ids);', $check, 'a bundle cart goes to its check');
+	pg_assert_contains('pg_bundle_check_inventory($liveform, $cart_order_id, $bundle_ids, $count_holds);', $check, 'a bundle cart goes to its check');
 	pg_assert_contains('$stock = pg_cart_line_stock_allowance($order_item[\'quantity\'], $product[\'inventory_quantity\'], $product[\'starting_inventory_quantity\'], $product[\'minimum_quantity\']);', $check, 'each line against the units left');
 	pg_assert_contains('remove_order_item($order_item[\'id\']);', $check, 'nothing left: the line goes');
 	pg_assert_contains('if ($stock[\'allowed\'] < $order_item[\'quantity\']) {', $check, 'too many: the line is cut');
@@ -238,7 +238,7 @@ function test_stock_holds_checks_read_units_free()
 	$check = substr($bundles, $start, strpos($bundles, 'function pg_bundle_return_stock(') - $start);
 
 	pg_assert_contains('$stock = pg_bundle_stock_at_location($stock, $at_location);', $check, 'the location read stays');
-	pg_assert_contains('$held = pg_stock_hold_held_for(array_keys($stock), $location_id, $order_id);', $check, 'other orders\' holds read once');
+	pg_assert_contains('$held = $count_holds ? pg_stock_hold_held_for(array_keys($stock), $location_id, $order_id) : array();', $check, 'other orders\' holds read once');
 	pg_assert_contains('$stock = pg_bundle_stock_less_held($stock, $held);', $check, 'other orders\' holds come off the pool');
 	pg_assert_contains('$allowance = pg_bundle_cart_allowance($lines, $stock);', $check, 'one pool for the lines');
 	pg_assert_true(strpos($check, 'pg_bundle_stock_at_location(') < strpos($check, 'pg_bundle_stock_less_held(') && strpos($check, 'pg_bundle_stock_less_held(') < strpos($check, 'pg_bundle_cart_allowance('), 'location, then holds, then the allowance');
@@ -278,6 +278,19 @@ function test_stock_holds_submit_places_before_payment()
 	// taken, and one that outlived its hold completes as before.
 	$guard = stock_holds_test_between($submit, '$stock_hold_order_id = ', '$stock_hold = pg_stock_hold_place(');
 	pg_assert_contains("!pg_payment_is_return_mode(\$_GET['mode'] ?? '')", $guard, 'not on a payment\'s return');
+}
+
+// A payment's return checks the cart without other orders' holds: the
+// payment may already be taken, and a return that outlived its own hold
+// completes as before instead of losing a line to another checkout's hold.
+function test_stock_holds_return_check_counts_no_holds()
+{
+	pg_assert_contains('function check_inventory($liveform, $count_holds = true)', stock_holds_test_source('includes/fn/ecommerce.php'), 'the cart check can leave holds out');
+	pg_assert_contains('function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids, $count_holds = true)', stock_holds_test_source('includes/fn/bundles.php'), 'the bundle check can leave holds out');
+
+	$submit = stock_holds_test_source('submit_order.php');
+	$checks = stock_holds_test_between($submit, '// Check min and max quantity requirements for products.', 'check_reservations($liveform);');
+	pg_assert_contains("check_inventory(\$liveform, !pg_payment_is_return_mode(\$_GET['mode'] ?? ''));", $checks, 'a return counts no holds');
 }
 
 // Every way back to the checkout after the hold, a failed or refused payment
@@ -322,6 +335,20 @@ function test_stock_holds_cart_return_releases()
 	}
 }
 
+// The designer's cart and express order widgets free the hold on render as
+// the classic pages do, but only on a real visit: the designer's Preview
+// reads the operator's own cart and writes nothing.
+function test_stock_holds_widget_cart_return_releases()
+{
+	$source = stock_holds_test_source('includes/fn/widgets_cart.php');
+	$cart = stock_holds_test_between($source, 'function _render_system_widget_shopping_cart(', 'check_inventory($_pg_cart_form_lf)');
+	$express = stock_holds_test_between($source, 'function _render_system_widget_express_order(', 'check_inventory($_eo_lf)');
+
+	pg_assert_contains('if ($_pg_cart_write) pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $cart, 'the cart widget releases');
+	pg_assert_contains('if ($_eo_write) pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $express, 'the express order widget releases');
+	pg_assert_true(strpos($express, 'pg_stock_hold_release') > strpos($express, 'exit();'), 'a payment return is forwarded before any release');
+}
+
 // A line's notice names the holds only when other checkouts hold units of a
 // product the line needs and there was stock for them to take.
 function test_stock_holds_line_held()
@@ -359,7 +386,7 @@ function test_stock_holds_notice_callers()
 
 	$bundles = stock_holds_test_source('includes/fn/bundles.php');
 	$check = stock_holds_test_between($bundles, 'function pg_bundle_check_inventory(', 'function pg_bundle_return_stock(');
-	pg_assert_contains('$held = pg_stock_hold_held_for(array_keys($stock), $location_id, $order_id);', $check, 'the holds read once');
+	pg_assert_contains('$held = $count_holds ? pg_stock_hold_held_for(array_keys($stock), $location_id, $order_id) : array();', $check, 'the holds read once');
 	pg_assert_same(3, substr_count($check, '. $held_words);'), 'every notice of a line gets the words');
 
 	$builder = stock_holds_test_source('product_builder.php');

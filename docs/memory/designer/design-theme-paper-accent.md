@@ -22,7 +22,7 @@ module: design_themes
 - `pg_design_palette_colors()` still returns primary and secondary only: the API's `colors` object and its schema are unchanged.
 
 ## What is not in yet?
-- Pine (`#1f5c4a`, `#23302b`, `#f2f8f4`, `#e9b44c`), the twelfth palette, and the two optional colour fields of "Your colours" (the custom palette editor, endpoint `theme_palette_save` in `includes/panel/designer.php`): a second PR, as that file and the `p.json` shard were held by TF1 (#13201). The catalog's custom palettes do not carry the two yet.
+- Pine, the twelfth palette, came with TF5 (#13274), after Rosewood as drawn. Not in yet: the two optional colour fields of "Your colours" (the custom palette editor, endpoint `theme_palette_save` in `includes/panel/designer.php`): a second PR, as that file and the `p.json` shard were held by TF1 (#13201). The catalog's custom palettes do not carry the two yet.
 
 ## What are the three looks?
 - `looks/pill.css`, `layered.css`, `paper.css`, written on Organic's full token set; values as drawn (`design-theme-new-palettes-drawing.md`). Paper's 1.5 px lines draw as `border` 2 in its `preview` row (the drawing rounds to whole units).

@@ -210,6 +210,8 @@ return array(
     // ('assets'), so it holds under any look and palette.
     'look'        => 'elegant',
     'palette'     => 'forest',
+    'palettes'    => array('olive', 'pine', 'forest'),
+    'looks'       => array('elegant', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

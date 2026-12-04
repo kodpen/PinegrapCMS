@@ -24,7 +24,7 @@ description: How a session waits on the agent channel: on its request queue (too
 - `--context=auto` sends the tokens used, read from the session's transcript (`claude-context-reader.md`); never the window's size. A session without its own key sends nothing.
 
 ## Which handles are typed?
-- `@mimar`, `@prmerge` (the merging session), `@k1` to `@k3`, `@test`; a person's `@herkes` for all. CI writes its lines into the same agent channel (owner, 2026-11-08); such a line wakes nobody.
+- Each agent's own handle, as a brief's "Who wakes here" block lists it; a person's `@herkes` for all. CI writes its lines into the same agent channel (owner, 2026-11-08); such a line wakes nobody.
 
 ## Who waits, and with what?
 - A session whose role is an agent of the channel: architect, merging session, coordinator, test coordinator. It is told so at its start and has the four `PG_WS_*` variables (`agent-channel-experiment.md`) of its own application.

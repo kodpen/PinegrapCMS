@@ -1006,6 +1006,9 @@ function pg_privacy_erase_tables()
         'form_signatures'              => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The names a record had before (a title can name the person).
         'form_old_address'             => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The SEO audit of the person's records: their scores, findings and
+        // the links on and to them (_pg_privacy_erase_apply_seo_record()).
+        'seo_record'                   => array('find' => array('submitted_form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The person's applications go with their submissions, each with the
         // reviews given on it. A juror who is erased keeps their reviews on
         // others' entries, without name, address or a working link
@@ -1256,6 +1259,7 @@ function pg_privacy_erase_labels()
         'form_data'                    => lang('Form answers'),
         'form_signatures'              => lang('Signatures'),
         'form_old_address'             => lang('Earlier record addresses'),
+        'seo_record'                   => lang('SEO audit of records'),
         'application_reviews'          => lang('Reviews of applications'),
         'application_entries'          => lang('Applications'),
         'application_reviewers'        => lang('Application reviewers'),
@@ -2239,6 +2243,17 @@ function _pg_privacy_erase_apply_bookings($where, array $fields, array $scope, $
     db("UPDATE bookings SET status = 'cancelled', slot_at = NULL, hold_until = 0, updated_at = '" . $now . "' WHERE (" . $where . ") AND " . pg_booking_erase_cancel_where($now));
 
     _pg_privacy_erase_write('bookings', $where, $fields, $name);
+}
+
+/**
+ * A record's SEO rows are spread over three tables, seo_issue and seo_link
+ * by kind and id: they go with its scores, as when the record is deleted.
+ */
+function _pg_privacy_erase_apply_seo_record($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+    pg_seo_record_delete(isset($scope['form_ids']) ? (array) $scope['form_ids'] : array());
 }
 
 /**

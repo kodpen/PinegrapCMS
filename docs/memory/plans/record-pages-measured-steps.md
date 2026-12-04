@@ -20,7 +20,7 @@ description: Steps RP1 to RP3 of plan record-pages-measured: content forms out o
   - `pg_record_visitor_page_view()` records the same name for the view, so views and visits of one record meet on one key.
   - Test: the name for a pretty address, for a `?r=` address, for the home page showing a record, for a record not found.
 
-- RP3 (M) Records rank among the pages, by title. After RP2.
+- RP3 (M, `free`) Records rank among the pages, by title. After RP2.
   - Visitors screen, "Most viewed pages": records join the list and rank by views with the pages; the separate "Form entries" list is removed.
   - A record's row: its title linked to its address, under it the form's name in the small muted line the look uses for a second line. The drawing page's own row is left out while its records are listed.
   - "Landing pages" and "Pages and Google": the same row for a record, with its visits, views, forms and Google figures joined on the key of RP2.

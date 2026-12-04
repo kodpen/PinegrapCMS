@@ -3432,6 +3432,8 @@ function ws_notes_js_strings()
         'my_notes'              => lang('My Notes'),
         'nav_notes'             => lang('My Notes'),
         'notes_export_md'       => lang('Download as Markdown'),
+        'notes_export_docx'     => lang('Download as Word'),
+        'notes_export_docx_failed' => lang('The Word file could not be made.'),
         'notes_print'           => lang('Print'),
         'notes_group_new'       => lang('New group'),
         'notes_group_edit'      => lang('Change the group'),
@@ -3549,6 +3551,9 @@ function ws_notes_js_strings()
         'notes_claude_answered' => lang('Claude answered'),
         'notes_claude_working'  => lang('Claude is on it'),
         'notes_search'          => lang('Search the notes'),
+        // The bar's short hint, which fits beside the buttons on a phone;
+        // notes_search stays the field's name.
+        'notes_search_hint'     => lang('Search'),
         'notes_empty'           => lang('No note yet.'),
         'notes_empty_shared'    => lang('Nothing is shared with you yet.'),
         'notes_empty_search'    => lang('No note matches.'),

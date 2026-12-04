@@ -2271,6 +2271,7 @@ function email($properties)
         $smtp_cafile = function_exists('pg_ca_bundle_effective') ? (string) pg_ca_bundle_effective() : '';
 
         if ($smtp_route !== '') {
+            $mail->Port = pg_smtp_tls_moved_port($mail->Host, $mail->Port);
             pg_smtp_tls_prepare($mail, $smtp_cafile);
         }
 

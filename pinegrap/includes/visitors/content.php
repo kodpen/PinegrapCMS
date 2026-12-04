@@ -3,12 +3,14 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The content section of the Visitors overview: the most viewed pages,
- * products, product groups and form entries from the content rollup
- * (visitor_content_hourly), labelled and linked as the dashboard's content
- * list does (pg_visitor_label_content_rows()), and the landing pages with
- * their visits, forms and orders from pg_visitor_breakdown(), every name of
- * the home page folded into one row. Each row carries the earlier period's
- * figure.
+ * records (blog posts, collection records) ranked among them, products and
+ * product groups from the content rollup (visitor_content_hourly), labelled
+ * and linked as the dashboard's content list does
+ * (pg_visitor_label_content_rows(), pg_visitor_record_rows()), and the
+ * landing pages with their visits, forms and orders from
+ * pg_visitor_breakdown(), every name of the home page folded into one row
+ * and a record's address named by its title. Each row carries the earlier
+ * period's figure.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +21,8 @@
 if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
 
 /**
  * How many rows a list shows.
@@ -33,7 +37,8 @@ const PG_VISITORS_CONTENT_DEPTH = 200;
 
 /**
  * The content lists: the rollup's item type ('page' for a row without an
- * item) and the list's heading. Products and groups only with commerce on.
+ * item, the records ranked among them) and the list's heading. Products
+ * and groups only with commerce on.
  *
  * @param bool $ecommerce
  * @return array type => label
@@ -46,8 +51,6 @@ function pg_visitors_content_kinds($ecommerce)
         $kinds['product'] = lang('Products');
         $kinds['product_group'] = lang('Product groups');
     }
-
-    $kinds['form'] = lang('Form entries');
 
     return $kinds;
 }
@@ -75,7 +78,8 @@ function pg_visitors_content_window($from_ts, $to_ts)
 /**
  * The most viewed content of one kind in a window, largest first. A page is
  * one row per page (by its id, by its recorded name when it has none); an
- * item is one row per item, whichever page showed it.
+ * item is one row per item, whichever page showed it. The pages list holds
+ * the records (form items) too, each one row ranked by its views.
  *
  * @param string $kind   a key of pg_visitors_content_kinds()
  * @param array  $window pg_visitors_content_window()
@@ -89,11 +93,12 @@ function pg_visitors_content_read($kind, array $window, $limit)
     }
 
     if ($kind === 'page') {
-        $where = "item_type = ''";
+        $where = "(item_type = '' OR (item_type = 'form' AND item_id > 0))";
         // The table's columns: the select list names its MAX() results
-        // page_id and page_name too, so bare names here are ambiguous.
-        $group = "visitor_content_hourly.page_id, CASE WHEN visitor_content_hourly.page_id > 0 THEN '' ELSE visitor_content_hourly.page_name END";
-        $item = "'' AS item_type, 0 AS item_id";
+        // page_id and page_name too, so bare names here are ambiguous. A
+        // record is one row by its id, a page by its id or its name.
+        $group = "visitor_content_hourly.item_type, CASE WHEN visitor_content_hourly.item_type = 'form' THEN visitor_content_hourly.item_id ELSE visitor_content_hourly.page_id END, CASE WHEN visitor_content_hourly.item_type = '' AND visitor_content_hourly.page_id = 0 THEN visitor_content_hourly.page_name ELSE '' END";
+        $item = "visitor_content_hourly.item_type, MAX(CASE WHEN visitor_content_hourly.item_type = 'form' THEN visitor_content_hourly.item_id ELSE 0 END) AS item_id";
     } else {
         $where = "item_type = '" . e($kind) . "' AND item_id > 0";
         $group = "item_id";
@@ -158,7 +163,7 @@ function pg_visitors_content_key(array $row)
  * @param array      $rows        labelled rows now (label, url, views, ...)
  * @param array|null $before_rows the earlier period's rows, null when not compared
  * @param int        $limit
- * @return array list of array('label', 'url', 'views', 'before' => int|null)
+ * @return array list of array('label', 'note', 'url', 'views', 'before' => int|null)
  */
 function pg_visitors_content_rows(array $rows, $before_rows, $limit)
 {
@@ -180,6 +185,7 @@ function pg_visitors_content_rows(array $rows, $before_rows, $limit)
 
         $out[] = array(
             'label'  => isset($row['label']) ? (string) $row['label'] : '',
+            'note'   => isset($row['form_name']) ? (string) $row['form_name'] : '',
             'url'    => isset($row['url']) ? (string) $row['url'] : '',
             'views'  => (int) $row['views'],
             'before' => is_array($before) ? (isset($before[$key]) ? $before[$key] : 0) : null,
@@ -308,6 +314,43 @@ function pg_visitors_content_landing_rows(array $rows, $before_rows, array $home
 }
 
 /**
+ * Landing rows with the record each record address names, as 'record'
+ * (pg_visitor_record_keys()) or null; the record of an address is the one
+ * the content rollup counted views of under it in the window.
+ *
+ * @param array $rows   pg_visitors_content_landing_rows()
+ * @param array $window pg_visitors_content_window()
+ * @return array
+ */
+function pg_visitors_content_landing_records(array $rows, array $window)
+{
+    $keys = array();
+    $home_names = pg_visitor_pages_home_names();
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['record'] = null;
+        $key = pg_visitor_page_key((string) $row['value'], $home_names);
+
+        if (!$row['home'] && pg_visitor_record_is_address($key)) {
+            $keys[$index] = $key;
+        }
+    }
+
+    if (!$keys) {
+        return $rows;
+    }
+
+    $map = pg_visitor_record_key_map(pg_visitor_record_views_read($window['first'], $window['last'], $window['last_hour']), $home_names);
+    $records = pg_visitor_record_keys(array_values($keys), $map);
+
+    foreach ($keys as $index => $key) {
+        $rows[$index]['record'] = isset($records[$key]) ? $records[$key] : null;
+    }
+
+    return $rows;
+}
+
+/**
  * The address of a landing page on the site.
  *
  * @param string $value the recorded name, '' for the home page
@@ -323,18 +366,24 @@ function pg_visitors_content_landing_url($value)
 }
 
 /**
- * A linked name cell: the text, a link to the address when there is one.
+ * A linked name cell: the text, a link to the address when there is one,
+ * and a quieter second line (a record's form) when there is one.
  *
  * @param string $label
  * @param string $url
+ * @param string $note
  * @return array pg_visitors_table() cell
  */
-function pg_visitors_content_name_cell($label, $url)
+function pg_visitors_content_name_cell($label, $url, $note = '')
 {
     $text = '<span class="text-break">' . h($label) . '</span>';
 
     if ($url !== '') {
         $text = '<a href="' . h($url) . '" target="_blank" rel="noopener">' . $text . '</a>';
+    }
+
+    if ((string) $note !== '') {
+        $text .= '<span class="pg-visitors-cell-note text-break">' . h($note) . '</span>';
     }
 
     return array('html' => $text);
@@ -362,7 +411,7 @@ function pg_visitors_content_table($title, array $rows, $compare)
 
     foreach ($rows as $row) {
         $cells = array(
-            pg_visitors_content_name_cell($row['label'], $row['url']),
+            pg_visitors_content_name_cell($row['label'], $row['url'], isset($row['note']) ? $row['note'] : ''),
             array('html' => h(pg_format_number($row['views'], 0)), 'sort' => $row['views']),
         );
 
@@ -405,10 +454,22 @@ function pg_visitors_content_landing_table(array $rows, $compare, $ecommerce)
     $body = array();
 
     foreach ($rows as $row) {
+        $record = isset($row['record']) ? $row['record'] : null;
         $label = $row['home'] ? lang('Homepage') : $row['value'];
+        $url = pg_visitors_content_landing_url($row['value']);
+        $note = '';
+
+        if (is_array($record)) {
+            $label = ($record['title'] !== '') ? $record['title'] : '/' . ltrim($row['value'], '/');
+            $url = pg_visitor_record_address_url(pg_visitor_records_base(), $row['value'], $record['reference_code']);
+            $note = $record['form_name'];
+        } elseif (!$row['home'] && pg_visitor_record_is_address($row['value'])) {
+            // A record's address no record answers any more: the address.
+            $url = pg_visitor_record_address_url(pg_visitor_records_base(), $row['value']);
+        }
 
         $cells = array(
-            pg_visitors_content_name_cell($label, pg_visitors_content_landing_url($row['value'])),
+            pg_visitors_content_name_cell($label, $url, $note),
             array('html' => h(pg_format_number($row['visits'], 0)), 'sort' => $row['visits']),
             array('html' => h(pg_format_number($row['forms'], 0)), 'sort' => $row['forms']),
         );
@@ -452,7 +513,11 @@ function pg_visitors_section_content(array $period, array $user)
     $lists = '';
 
     foreach (pg_visitors_content_kinds($ecommerce) as $kind => $title) {
-        $rows = pg_visitor_label_content_rows(pg_visitors_content_read($kind, $window, PG_VISITORS_CONTENT_TOP));
+        // The pages list is read deeper and cut after the pages drawing its
+        // records are left out.
+        $rows = ($kind === 'page')
+            ? pg_visitor_record_rows(pg_visitor_label_content_rows(pg_visitors_content_read($kind, $window, PG_VISITORS_CONTENT_TOP + PG_VISITOR_RECORDS_SPARE)), PG_VISITORS_CONTENT_TOP)
+            : pg_visitor_label_content_rows(pg_visitors_content_read($kind, $window, PG_VISITORS_CONTENT_TOP));
 
         // A kind with no view in the period is left out, so a site without
         // a catalog or form items shows no empty tables for them.
@@ -481,6 +546,8 @@ function pg_visitors_section_content(array $period, array $user)
         pg_visitors_content_home_names(),
         PG_VISITORS_CONTENT_TOP
     );
+
+    $landing_rows = pg_visitors_content_landing_records($landing_rows, $window);
 
     if (($lists === '') && !$landing_rows) {
         return pg_visitors_section('content', lang('Content'), pg_visitors_empty());

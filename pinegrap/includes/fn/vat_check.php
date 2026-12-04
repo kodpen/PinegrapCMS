@@ -138,7 +138,17 @@ function pg_vat_id_clean($id, $country = '')
         $prefix = 'EL';
     }
 
-    if (isset($patterns[$prefix]) && preg_match('/^[A-Z]{2}/', $raw)) {
+    $own = pg_vat_vies_prefix($country);
+
+    // A French number typed without its prefix can start with two letters
+    // that are another state's prefix (its key, AT123456789): when the read
+    // prefix's pattern does not fit and the billing country's takes the whole
+    // id, it is the billing country's.
+    $own_fits = ($own !== '') && ($own !== $prefix)
+        && preg_match('/^' . $patterns[$own] . '$/', $raw)
+        && !(isset($patterns[$prefix]) && preg_match('/^' . $patterns[$prefix] . '$/', (string) substr($raw, 2)));
+
+    if (isset($patterns[$prefix]) && preg_match('/^[A-Z]{2}/', $raw) && !$own_fits) {
         $number = (string) substr($raw, 2);
     } else {
         $prefix = pg_vat_vies_prefix($country);

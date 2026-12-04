@@ -791,8 +791,18 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
 
     $value = pg_payment_paypal_value($amount, $settings['currency']);
 
-    if (((int) $amount <= 0) || ($value === '')) {
+    if ((int) $amount <= 0) {
         return pg_payment_failure(lang('The refund amount must be greater than 0.'));
+    }
+
+    // A fraction of a whole-unit currency (the yen): only the whole rest goes
+    // back, without an amount, as PayPal counts what is left of the capture.
+    if ($value === '') {
+        if (!pg_payment_refund_is_rest($order, $amount)) {
+            return pg_payment_refund_whole_units_failure($settings['currency']);
+        }
+
+        $value = null;
     }
 
     $token = pg_payment_paypal_token($settings, $http);

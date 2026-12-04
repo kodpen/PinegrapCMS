@@ -604,7 +604,7 @@ function pg_panel_get_product($request, $action)
                 custom_field_3,
                 custom_field_4,
                 timestamp,
-                enabled
+                enabled" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
             FROM products
             WHERE id = '" . $product_id . "'"
     ) : false;
@@ -799,6 +799,10 @@ function pg_panel_get_product($request, $action)
     // test the stock themselves; the notice is what a bound element shows.
     $product['out_of_stock_notice'] = pg_product_oos_notice($product);
     $product['quantity_available'] = ($_pg_inv_tracked && !$_pg_backorder) ? $_pg_inv_qty : null;
+    // The variant's pre-order note as the page's tokens carry it: preorder
+    // ('1' while it runs), preorder_date (as the site prints it) and
+    // preorder_label, empty while it ships now (includes/fn/preorder.php).
+    $product = array_merge($product, pg_preorder_variant_fields($product, pg_preorder_today()));
 
     $response = array(
         'status' => 'success',

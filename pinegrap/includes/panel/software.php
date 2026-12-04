@@ -469,11 +469,13 @@ function pg_panel_software_update($request, $action)
                 ));
             }
 
+            // An error page names its HTTP status; an answer that holds no
+            // release is called invalid, not missing.
             if ($server['error'] !== '') {
                 log_activity(pg_update_check_error_text($server));
                 respond(array(
                     'status' => 'error',
-                    'message' => lang('No response from the update server.')
+                    'message' => pg_update_check_error_text($server)
                 ));
             }
 

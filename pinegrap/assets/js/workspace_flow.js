@@ -3372,6 +3372,10 @@
         // Publish and Pause redraw the bar; the focus then goes to the
         // status they changed.
         ui.status = statusPill(flow);
+        // Under 768 px the pill is a dot: its words (and the save state,
+        // drawState()) stay its tooltip and, visually hidden, its text.
+        ui.status.setAttribute('data-words', ui.status.textContent);
+        ui.status.title = ui.status.textContent;
         ui.status.tabIndex = -1;
         ui.status.setAttribute('data-refocus', 'status');
         ui.bar.appendChild(ui.status);
@@ -3386,7 +3390,7 @@
         // in its place why nothing can be changed. A run shown says so in
         // its own bar above the canvas.
         if (!state.edit && !state.run && !state.trial) {
-            ui.bar.appendChild(el('span', 'small fg-secondary', t('fl_read_only')));
+            ui.bar.appendChild(el('span', 'small fg-secondary wsf-read-only', t('fl_read_only')));
         }
 
         ui.bar.appendChild(viewSwitch());
@@ -3399,6 +3403,7 @@
         // nothing else is done with the flow meanwhile.
         if (state.trial) {
             trialBar();
+            barRows();
             ui.publish = null;
 
             if (state.pop) {
@@ -3439,10 +3444,42 @@
         }
 
         moreMenu();
+        barRows();
         drawState();
 
         if (state.pop) {
             openPop(state.pop);
+        }
+    }
+
+    // The view switch and the tools after it, up to Publish, held in one
+    // group (.wsf-bar-tools). From 768 px it draws no box of its own, so the
+    // bar lays them out as before; under 768 px it is the bar's second row,
+    // one line that scrolls sideways under the head row (the flow, its
+    // state, Publish, ⋯). "Add a box" joins it there.
+    function barRows() {
+        var view = null;
+
+        Array.prototype.forEach.call(ui.bar.children, function (child) {
+            if (!view && child.classList.contains('wsf-view')) {
+                view = child;
+            }
+        });
+
+        if (!view) {
+            return;
+        }
+
+        var tools = el('div', 'wsf-bar-tools');
+
+        ui.bar.insertBefore(tools, view);
+
+        while (tools.nextSibling && !tools.nextSibling.classList.contains('wsf-bar-break')) {
+            tools.appendChild(tools.nextSibling);
+        }
+
+        if (ui.addBox && !state.embed && !state.trial) {
+            tools.appendChild(ui.addBox);
         }
     }
 
@@ -3509,7 +3546,14 @@
         });
 
         if (back && was && ui.pops[was]) {
-            ui.pops[was].button.focus();
+            var to = ui.pops[was].button;
+
+            // Under 768 px the flow's card opens from ⋯, its chevron hidden.
+            if (to.offsetParent === null) {
+                to = ui.bar.querySelector('[data-refocus="more"]') || to;
+            }
+
+            to.focus();
         }
     }
 
@@ -3637,6 +3681,25 @@
         moreButton.setAttribute('aria-expanded', 'false');
         moreButton.setAttribute('data-refocus', 'more');
 
+        // Under 768 px the chevron beside the name gives way: its card opens
+        // from here, the menu's first row.
+        var about = K.button('menu-item pg-link-body-emphasis', t('fl_flow_about'), 'bi-info-circle');
+        var aboutRow = el('li', 'md:d-none');
+
+        about.setAttribute('aria-controls', 'wsf-pop-flow');
+        about.addEventListener('click', function () {
+            openPop('flow');
+
+            // Its chevron hidden, the card takes the focus: Esc in it closes
+            // it and gives the focus back to ⋯ (openPop()).
+            if (ui.pops.flow) {
+                ui.pops.flow.pop.tabIndex = -1;
+                ui.pops.flow.pop.focus();
+            }
+        });
+        aboutRow.appendChild(about);
+        menu.appendChild(aboutRow);
+
         if (state.edit && (flow.status === 'live')) {
             var pause = K.button('menu-item pg-link-body-emphasis', t('fl_pause'), 'bi-pause-circle');
 
@@ -3676,9 +3739,15 @@
             menu.appendChild(el('li')).appendChild(bin);
         }
 
-        // Nothing in it (a member's own flow they only read): no menu.
-        if (!menu.firstChild) {
-            return;
+        // Nothing in it but the card's row (a member's own flow they only
+        // read): ⋯ only where the chevron gives way.
+        if (menu.lastChild === aboutRow) {
+            more.classList.add('md:d-none');
+        } else {
+            var line = el('li', 'md:d-none');
+
+            line.appendChild(el('hr', 'menu-divider'));
+            menu.insertBefore(line, aboutRow.nextSibling);
         }
 
         more.appendChild(moreButton);
@@ -3721,6 +3790,10 @@
         }
 
         ui.save.title = state.saveError || '';
+
+        if (ui.status) {
+            ui.status.title = ui.status.getAttribute('data-words') + ' · ' + text;
+        }
         ui.save.classList.toggle('fg-danger', !!(state.saveError || state.conflict));
         ui.save.classList.toggle('fg-secondary', !(state.saveError || state.conflict));
 
@@ -3742,7 +3815,16 @@
         K.clear(ui.problemButton);
         ui.problemButton.className = 'pg-button pg-button-sm wsf-problems-button ' + (count ? 'pg-button-danger' : (warned ? 'pg-button-quiet' : 'pg-button-ghost'));
         ui.problemButton.appendChild(K.icon(count ? 'bi-exclamation-triangle' : (warned ? 'bi-exclamation-circle fg-warning' : 'bi-check2-circle')));
-        ui.problemButton.appendChild(document.createTextNode(count ? t('fl_problems', count) : (warned ? t('fl_warnings', warned) : t('fl_no_problems'))));
+        // Under 768 px the icon and the count alone; the words stay the
+        // button's name, visually hidden.
+        ui.problemButton.appendChild(el('span', 'wsf-problems-words', count ? t('fl_problems', count) : (warned ? t('fl_warnings', warned) : t('fl_no_problems'))));
+
+        if (count || warned) {
+            var number = el('span', 'wsf-problems-count', String(count || warned));
+
+            number.setAttribute('aria-hidden', 'true');
+            ui.problemButton.appendChild(number);
+        }
 
         if (!ui.publish) {
             return;

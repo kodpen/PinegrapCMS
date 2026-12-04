@@ -18,7 +18,8 @@ module: list_excel
 - Not: Products > Export (its own xlsx), the ERP export profiles, the orders zip and Paraşüt export, workflow tables (already .xlsx), import reports and sample files.
 
 ## What is read back from the CSV?
-- The byte order mark is skipped; the separator is the comma, semicolon or tab most used in the heading line outside quotes. Read with an empty escape character from PHP 7.4 (exact RFC 4180), `\\` before.
+- The byte order mark is skipped; the separator is the comma, semicolon or tab most used in the heading line outside quotes. Read with `pg_csv_escape_char()` (`includes/fn/core.php`): no escape character from PHP 7.4 (exact RFC 4180), `\\` before.
+- A list writing its CSV with `fputcsv()` passes `pg_csv_escape_char()` too: `list-excel-export-limits.md`.
 - A semicolon file's decimal comma (ERP CSVs, `erp_csv_delimiter()`) is read as a decimal.
 - Dates: ISO (`Y-m-d`, `Y-m-d H:i[:s]`) and the panel's own form (`pg_csv_export_time()`, `n/j/Y` or `j/n/Y` by `DATE_FORMAT`, 12 or 24 hours, the zone dropped: the cell shows the site's wall clock). A worded date (the visitor report's) stays text.
 - Text loses the CSV formula guard (`pg_csv_formula_unguard()`): an inline string cell is never a formula.

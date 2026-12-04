@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_booking.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_replace.php');
 
 /**
  * The names a template's `features` may hold, each the key of its row on

@@ -1850,7 +1850,7 @@ foreach (array_slice($refusal_rows, 0, 20) as $refusal) {
 
 $refusals_card = '
 	<div class="card mt-5" id="api_refusals">
-		<div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
+		<div class="card-header bg-reset border-0 d-flex flex-column md:flex-row align-items-start md:align-items-center gap-1 md:gap-3">
 			<h2 class="pg-title-section mb-0">' . h(lang('Refused calls')) . '</h2>
 			<span class="small fg-2">'
 				. h(lang('Calls answered with an error in the last 30 days, by address, error code and application. The guide section says what an AI agent reads to call right.')) . '</span>

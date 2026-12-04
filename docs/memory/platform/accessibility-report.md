@@ -12,7 +12,7 @@ module: a11y
 - In `seo_issue`, `entity_type = 'page'`, codes starting `a11y_`; no column or table of its own. `pg_seo_store_issues(..., 'a11y')` replaces only those rows, never those measured in the editor (`designer/editor-a11y-measurements.md`); other scopes never do.
 - Not SEO findings: `pg_seo_load_issues()` (category `seo`), `seo.php`'s flag map and `GET /seo/issues` leave them out; category `a11y` reads them.
 - A deleted page loses them with its other `seo_issue` rows; a page the structure pass finds unrenderable too (`pg_seo_forget_findings()`).
-- The checklist, findings, cut note, PDF and statement read only pages the report covers now (`pg_a11y_page_scope_sql()` over `pg_a11y_covered_page_ids()`): a page binned, made private or archived was listed until the next full pass ended. `GET /seo/issues` still lists them until then (#13219).
+- The checklist, findings, cut note, PDF and statement read only pages the report covers now (`pg_a11y_page_scope_sql()` over `pg_a11y_covered_page_ids()`): a page binned, made private or archived was listed until the next full pass ended. `GET /seo/issues?category=a11y` (type page or none) keeps to them too (`api_seo_issues_a11y_scope_sql()`, #13219).
 
 ## How does the pass run?
 - `seo_a11y_job.php`, dispatcher job `seo_a11y_job` (heavy lane, daily), opt-in like every dispatched job. Pages: `pg_render_pass_scope('a11y')` (`background-render.md`); classic pages are read, never changed. Rendered by `pg_seo_render_page()`.

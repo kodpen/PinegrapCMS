@@ -296,6 +296,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_task_labels();          // 11.0.309
 	upgrade_2026_11_0_ws_task_cover();           // 11.0.310
 	upgrade_2026_11_0_ws_task_parent();          // 11.0.306
+	upgrade_2026_11_0_seo_record();              // 11.0.311
+	upgrade_2026_11_0_form_awaits_reply();       // 11.0.312
 
 }
 
@@ -10269,6 +10271,66 @@ function upgrade_2026_11_0_zones_whole_country() {
 
 }
 
+// 11.0.311 - The SEO audit takes records (includes/fn/seo_record.php): a blog
+// post or a collection record shown on its record page is audited as a page
+// of its own, at its own address.
+//
+// seo_issue.entity_type, seo_link.from_type and seo_link.to_type get the kind
+// 'record' (a submitted form's id). Each enum is widened from the shape it has,
+// so a value another step added is kept and a column that already has
+// 'record' is left alone. seo_record holds a record's scores: forms holds every
+// submission, contact forms included, so the columns page has live in a side
+// table, one row per audited record, with the record page it was audited on.
+// The rows go with their record (pg_seo_record_delete()). Nothing reads them
+// before the audit pass writes them.
+function upgrade_2026_11_0_seo_record() {
+
+	foreach (array(array('seo_issue', 'entity_type', "NOT NULL"), array('seo_link', 'from_type', "NOT NULL"), array('seo_link', 'to_type', "NOT NULL")) as $column) {
+
+		$info = install_column_info($column[0], $column[1]);
+
+		if (!is_array($info) || !preg_match('/^enum\((.*)\)$/i', (string) $info['Type'], $type)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $column[0] . '.' . $column[1])));
+
+			continue;
+
+		}
+
+		if (preg_match("/(^|,)'record'(,|$)/", $type[1])) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $column[0] . '.' . $column[1] . ' record')));
+
+			continue;
+
+		}
+
+		install_modify_column($column[0], $column[1], "ENUM(" . $type[1] . ",'record') " . $column[2]);
+
+	}
+
+	install_create_table('seo_record', "CREATE TABLE seo_record (
+		submitted_form_id     INT UNSIGNED NOT NULL,
+		page_id               INT UNSIGNED NOT NULL DEFAULT 0,
+		seo_score             TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		seo_flags             INT UNSIGNED NOT NULL DEFAULT 0,
+		seo_checked_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		seo_meta_score        TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		seo_struct_score      TINYINT UNSIGNED DEFAULT NULL,
+		seo_struct_current    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		seo_struct_checked_at INT UNSIGNED NOT NULL DEFAULT 0,
+		seo_link_score        TINYINT UNSIGNED DEFAULT NULL,
+		seo_speed_score       TINYINT UNSIGNED DEFAULT NULL,
+		PRIMARY KEY (submitted_form_id),
+		KEY idx_seo_score (seo_score)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_add_index('seo_record', 'idx_seo_score', "INDEX idx_seo_score (seo_score)");
+
+	install_note('SEO: blog posts and collection records get a place for their own SEO score and findings; they are audited as pages of their own from a later update.');
+
+}
+
 
 
 // 11.0.302 - The "Complete with an assistant" box of the Workspace flows
@@ -10463,5 +10525,27 @@ function upgrade_2026_11_0_ws_task_parent() {
 	install_add_index('ws_tasks', 'idx_parent', "INDEX idx_parent (parent_task_id)");
 
 	install_note('Workspace: an item of a task\'s own checklist can be made a task of its own, a sub-task; the item then follows that task. Nothing changes in existing tasks.');
+
+}
+
+// 11.0.312 - Whether a form waits for a reply (includes/fn/custom_form.php,
+// pg_cf_awaits_reply_value()). custom_form_pages.awaits_reply: 1 the form's
+// submissions wait for a reply, 0 they do not, 2 not chosen, when the form's
+// fields decide (a form with a text area waits). The default is 2, so no row
+// is rewritten and every form, old or new, starts by that rule. Column
+// approved by the owner.
+function upgrade_2026_11_0_form_awaits_reply() {
+
+	if (!install_table_exists('custom_form_pages')) {
+
+		install_skipped('custom_form_pages does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('custom_form_pages', 'awaits_reply', "TINYINT NOT NULL DEFAULT 2");
+
+	install_note('Forms: each form gets a place for whether its submissions wait for a reply. Nothing changes yet; every form keeps counting as it does today.');
 
 }

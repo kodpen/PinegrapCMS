@@ -26,8 +26,8 @@
  *   array(
  *     'available'  => bool,        // a newer version was announced
  *     'response'   => array|null,  // decoded server response, null on failure
- *     'error'      => string,      // '', 'checks_off', 'curl_missing', 'curl_error'
- *                                  // or 'invalid_response'
+ *     'error'      => string,      // '', 'checks_off', 'curl_missing', 'curl_error',
+ *                                  // 'http_error' or 'invalid_response'
  *     'curl_errno' => int,
  *     'curl_error' => string,
  *     'http_status' => int)
@@ -70,6 +70,7 @@ function software_update_check($return_details = false)
 
     $details['curl_errno'] = $server['curl_errno'];
     $details['curl_error'] = $server['curl_error'];
+    $details['http_status'] = $server['http_status'];
 
     if ($server['error'] !== '') {
         pg_update_notice_set(false);
@@ -94,7 +95,7 @@ function software_update_check($return_details = false)
     $details['available'] = ($decision['outcome'] === 'update');
 
     if (is_array($decision['release'])) {
-        $details['response'] = array('version' => $decision['release']['version'] . (($decision['release']['build'] !== '') ? ' (' . $decision['release']['build'] . ')' : ''));
+        $details['response'] = array('version' => pg_update_version_label($decision['release']['version'], $decision['release']['build']));
     }
 
     return $return_details ? $details : $details['available'];

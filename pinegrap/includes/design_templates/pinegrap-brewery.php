@@ -230,6 +230,8 @@ return array(
     // ('assets'), so it holds under any look and palette.
     'look'        => 'organic',
     'palette'     => 'amber',
+    'palettes'    => array('ink-sand', 'olive', 'amber'),
+    'looks'       => array('organic', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

@@ -532,7 +532,9 @@ function pg_booking_event_payload($row)
  * The SMS reference of a booking's message: once per event and start, so a
  * moved booking is told again and a repeated call is not. A reminder names
  * its hours too: sms_outbox.reference is unique, so the 2-hour reminder
- * under the 24-hour one's reference would never be queued.
+ * under the 24-hour one's reference would never be queued. A move names the
+ * time it was written as well: a booking moved back to a start it had
+ * before would otherwise repeat that earlier move's reference.
  *
  * @param array  $row
  * @param string $event
@@ -541,7 +543,9 @@ function pg_booking_event_payload($row)
  */
 function pg_booking_sms_reference($row, $event, $hours = 0)
 {
-    return 'booking:' . (int) $row['id'] . ':' . $event . (((int) $hours > 0) ? '-' . (int) $hours . 'h' : '') . ':' . (int) $row['start_at'];
+    $reference = 'booking:' . (int) $row['id'] . ':' . $event . (((int) $hours > 0) ? '-' . (int) $hours . 'h' : '') . ':' . (int) $row['start_at'];
+
+    return ($event === 'rescheduled') ? $reference . ':' . (int) ($row['updated_at'] ?? 0) : $reference;
 }
 
 /**

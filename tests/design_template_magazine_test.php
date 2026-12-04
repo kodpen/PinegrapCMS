@@ -502,7 +502,7 @@ function test_magazine_template_loads()
 	pg_assert_same(80, $tpl['order'], 'order');
 	pg_assert_same('bi-journal-richtext', $tpl['icon'], 'icon');
 	pg_assert_same('magazine', $tpl['thumb'], 'thumb');
-	pg_assert_same(array('look' => 'editorial', 'palette' => 'sage'), pg_design_template_theme($tpl), 'a built-in look and palette');
+	pg_assert_same(array('look' => 'editorial', 'palette' => 'warm-mono'), pg_design_template_theme($tpl), 'a built-in look and the first suggested palette');
 	pg_assert_true(function_exists('_pg_design_thumb_magazine'), 'the thumbnail is drawn by its own function');
 	pg_assert_same(4, count($tpl['highlights']), 'four highlights');
 

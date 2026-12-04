@@ -147,6 +147,28 @@ function test_courses_admin_learner_row()
 	pg_assert_same(0, $row['done'], 'nothing done');
 }
 
+function test_courses_admin_learners_read_parent_grants()
+{
+	// A member given a parent folder of the course's folder has the course
+	// (check_private_access() walks the parents): the learners list reads
+	// the grant on every folder of the chain, private access only.
+	$sql = pg_course_member_acl_sql(array(12, 7, 3));
+	pg_assert_contains("aclfolder_folder IN ('12', '7', '3')", $sql, 'the course folder and its parents');
+	pg_assert_contains("aclfolder_rights = '1'", $sql, 'private access only');
+	pg_assert_same('(1 = 0)', pg_course_member_acl_sql(array()), 'no folder matches nothing');
+	pg_assert_same('(1 = 0)', pg_course_member_acl_sql(array(0, -4)), 'no real folder matches nothing');
+}
+
+function test_courses_admin_learners_count_counted_lessons()
+{
+	// The learners list counts the lessons the member side counts: a
+	// lesson whose page left the folder is neither a lesson nor a done one.
+	$sql = pg_course_learner_done_sql(array(3, 4));
+	pg_assert_contains("kind = '" . PG_COURSE_KIND_DONE . "'", $sql, 'done rows');
+	pg_assert_contains("lesson_id IN ('3', '4')", $sql, 'of the counted lessons only');
+	pg_assert_same('0', pg_course_learner_done_sql(array()), 'no counted lesson: nothing done');
+}
+
 function test_courses_admin_learners_csv_rows()
 {
 	$rows = pg_course_learners_csv_rows(array(array(

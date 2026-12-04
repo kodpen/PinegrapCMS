@@ -3747,6 +3747,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
          FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"
     );
     if (!is_array($order)) $order = array();
+    $order['vat_id'] = pg_vat_order_id($order_id);
 
     // Pull contact row when logged in & not ghosting. `contacts` schema uses
     // `business_*` for address fields — they map to billing_* here.
@@ -3852,7 +3853,8 @@ function _eo_prefill_billing_boxes($lf, $order)
     $order = is_array($order) ? $order : array();
     $lf->assign_field_value('opt_in', !empty($order['opt_in']) ? '1' : '');
     $lf->assign_field_value('opt_in_sms', '1');
-    $lf->assign_field_value('tax_exempt', !empty($order['tax_exempt']) ? '1' : '');
+    // Never ticked by a reverse charge VIES confirmed (pg_tax_exempt_box_start()).
+    $lf->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
     $session_pref = isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null;
     $lf->assign_field_value('update_contact', ($session_pref === false) ? '' : '1');
 }

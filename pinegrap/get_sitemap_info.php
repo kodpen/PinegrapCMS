@@ -17,7 +17,15 @@
  */
 
 // create function that is responsible for generating sitemap content for the sitemap.xml file
-function get_sitemap_info() {
+//
+// $records, when given, receives each record (a submitted form) the sitemap
+// lists under its own address, keyed by its id: the record page that shows it
+// (page_id, page_name, page_type), its reference_code and address_name and its
+// last_modified_timestamp. The SEO pass audits exactly these
+// (includes/fn/seo_record.php), so which records are public stays one rule.
+function get_sitemap_info(&$records = null) {
+
+    $records = array();
 
     // An installation that has taken the code without running the database
     // upgrade has no indexing columns. Every page there is indexable, which is
@@ -522,6 +530,17 @@ function get_sitemap_info() {
                                     '        <loc>' . $output_url . '</loc>' . "\n" .
                                     '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', $submitted_form['last_modified_timestamp']) . '</lastmod>' . "\n" .
                                     '    </url>' . "\n";
+
+                                if (!isset($records[(int) $submitted_form['id']])) {
+                                    $records[(int) $submitted_form['id']] = array(
+                                        'page_id' => (int) $form_item_view_page_id,
+                                        'page_name' => (string) $form_item_view_page_name,
+                                        'page_type' => 'form item view',
+                                        'reference_code' => (string) $submitted_form['reference_code'],
+                                        'address_name' => (string) $submitted_form['address_name'],
+                                        'last_modified_timestamp' => (int) $submitted_form['last_modified_timestamp'],
+                                    );
+                                }
                                 
                                 // remember that we have added this URL
                                 $added_urls[] = $output_url;
@@ -825,7 +844,7 @@ function get_sitemap_info() {
                     $pretty = pg_sw_form_pretty_urls($form_page_id);
 
                     foreach ((array) db_items(
-                        "SELECT forms.reference_code, forms.address_name, forms.last_modified_timestamp
+                        "SELECT forms.id, forms.reference_code, forms.address_name, forms.last_modified_timestamp
                         FROM forms
                         $filter_join
                         WHERE
@@ -834,6 +853,17 @@ function get_sitemap_info() {
                             " . $filter_sql['where'] . "
                         ORDER BY forms.last_modified_timestamp DESC") as $record) {
                         $add_url(URL_SCHEME . HOSTNAME_SETTING . h(pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $pretty)), $record['last_modified_timestamp']);
+
+                        if (!isset($records[(int) $record['id']])) {
+                            $records[(int) $record['id']] = array(
+                                'page_id' => (int) $detail_page_id,
+                                'page_name' => (string) $detail_page_name,
+                                'page_type' => 'standard',
+                                'reference_code' => (string) $record['reference_code'],
+                                'address_name' => (string) $record['address_name'],
+                                'last_modified_timestamp' => (int) $record['last_modified_timestamp'],
+                            );
+                        }
                     }
                 }
             }

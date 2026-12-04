@@ -21,6 +21,7 @@ description: The İYS account's fields (on İYS's page of Connections since CX11
 ## What does a save write?
 - `pg_iys_settings_decide()` (pure, tested in `tests/iys_test.php`): `none` (unchanged: no write, no call), `save`, `disable` (off, rest unchanged: `enabled = 0` alone), `forget` (off + empty API user: row deleted). Demo site, schema not upgraded or no encryption key marks the switch.
 - `pg_iys_settings_options()` merges the card's keys into the options read just before the write, so `push_id`, `pull_after` and any later key survive a save even when the job moved them after the pane was drawn.
+- A save that changes the environment, the İYS code or a stored brand sets `push_id` 0 and `pull_after` '' (bug hunt PR, 2026-12-04): the cursors kept from the sandbox left every answer sent while testing out of the live İYS and read live changes from a sandbox cursor. A first İYS code or a brand chosen where none was stored keeps them.
 - A save with İYS on calls `pg_iys_job_switch_on()`: `iys_job` joins `config.job_dispatch` when the general job runs the jobs.
 
 ## What is not verified?

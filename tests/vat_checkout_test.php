@@ -193,3 +193,23 @@ function test_tax_exempt_box_counts_only_where_the_store_offers_it()
 	pg_assert_same(0, pg_tax_exempt_box('1', false, true));
 	pg_assert_same(0, pg_tax_exempt_box('1', false, false));
 }
+
+function test_vat_tax_exempt_box_start_leaves_a_vies_reverse_charge_unticked()
+{
+	pg_assert_same('1', pg_tax_exempt_box_start(array('tax_exempt' => '1', 'vat_id' => '')), 'the customer ticked the box');
+	pg_assert_same('1', pg_tax_exempt_box_start(array('tax_exempt' => 1)), 'a site without the VAT columns');
+	pg_assert_same('', pg_tax_exempt_box_start(array('tax_exempt' => '0', 'vat_id' => '')), 'not exempt');
+	pg_assert_same('', pg_tax_exempt_box_start(array()), 'no order');
+	pg_assert_same('', pg_tax_exempt_box_start(null), 'no row');
+	// The flag came from a VAT id VIES confirmed: a box drawn ticked from it
+	// would keep the order untaxed after the country or the id changes.
+	pg_assert_same('', pg_tax_exempt_box_start(array('tax_exempt' => '1', 'vat_id' => 'DE123456789')), 'the reverse charge is not the box');
+}
+
+function test_vat_order_note_only_on_an_order_without_vat()
+{
+	$order = array('vat_id' => 'DE123456789', 'vat_checked_at' => 1762200000, 'vat_request_id' => '');
+
+	pg_assert_true(pg_vat_order_note($order + array('tax_exempt' => '1')) !== '', 'a reverse-charge order');
+	pg_assert_same('', pg_vat_order_note($order + array('tax_exempt' => '0')), 'an order charged VAT is no reverse charge');
+}
