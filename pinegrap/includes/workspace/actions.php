@@ -2020,16 +2020,17 @@ function ws_handle_action($action, $request)
 
             // A presentation's Slides tab asks for one slide's pictures at a
             // time (slide), read with the channel reader's rights and never
-            // kept as files.
+            // kept as files; with the stamp of the read that drew it, a file
+            // changed since says so.
             if (isset($request['slide']) && (pg_office_preview_kind($message['file_name']) === 'pptx')) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_slides.php');
-                $pictures = pg_office_pptx_slide_pictures(pg_file_reader_path($stored), $request['slide']);
+                $pictures = pg_office_pptx_slide_pictures(pg_file_reader_path($stored), $request['slide'], $request['stamp'] ?? null);
 
                 if (!$pictures['ok']) {
                     return ws_action_error($pictures['error']);
                 }
 
-                return ws_action_ok(array('pictures' => (object) $pictures['pictures'], 'lost' => $pictures['lost']));
+                return ws_action_ok(array('pictures' => (object) $pictures['pictures'], 'lost' => $pictures['lost'], 'changed' => $pictures['changed']));
             }
 
             // A macro file posted before channels refused them opens read only: its edit would be refused.

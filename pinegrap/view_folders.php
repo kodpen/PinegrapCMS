@@ -15624,8 +15624,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 // at a time through this door, with the same view rights.
                 if (response.office && (response.office.kind === 'pptx')) {
                     options = {
-                        slidePictures: function (n, done) {
-                            api({ type: 'explorer_office_preview', id: fileId, slide: n }, function (answer) {
+                        slidePictures: function (n, done, stamp) {
+                            api({ type: 'explorer_office_preview', id: fileId, slide: n, stamp: stamp || '' }, function (answer) {
                                 done((answer && answer.status === 'success') ? answer : null);
                             }, function () { done(null); });
                         },

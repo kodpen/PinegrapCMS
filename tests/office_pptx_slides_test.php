@@ -252,3 +252,34 @@ function test_office_pptx_slides_narrow_room()
 	pg_assert_true((bool) preg_match('/@container pgslides \(max-width: 47\.98rem\) \{\s*\.office-slides-body \{\s*flex-direction: column-reverse;/', $css), 'the strip goes under the slide in a narrow view');
 	pg_assert_false((bool) preg_match('/@media \(max-width: 767\.98px\) \{\s*\.office-slides-body/', $css), 'not by the window\'s width');
 }
+
+// A presentation changed after the preview read it: the slide's pictures are
+// not pointed at the old slide's layers (another picture in another box),
+// the answer says it changed.
+function test_office_pptx_slides_changed_since_read()
+{
+	$path = office_pptx_slides_package();
+
+	if ($path === '') {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	$design = pg_office_pptx_slides_drawn($path);
+	pg_assert_true(is_string($design['stamp']) && ($design['stamp'] !== ''), 'the read carries the file\'s stamp');
+
+	$same = pg_office_pptx_slide_pictures($path, 1, $design['stamp']);
+	pg_assert_same(array(true, false, 2), array($same['ok'], $same['changed'], count($same['pictures'])), 'the same file: its pictures');
+
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$zip->addFromString('ppt/slides/slide1.xml', str_replace('Open house', 'Closed', (string) $zip->getFromName('ppt/slides/slide1.xml')));
+	$zip->close();
+	clearstatcache();
+
+	$changed = pg_office_pptx_slide_pictures($path, 1, $design['stamp']);
+	pg_assert_same(array(true, true, array()), array($changed['ok'], $changed['changed'], $changed['pictures']), 'changed since: no pictures, told');
+	pg_assert_same(2, count(pg_office_pptx_slide_pictures($path, 1)['pictures']), 'no stamp asked: as before');
+
+	@unlink($path);
+}

@@ -34,7 +34,8 @@ define('PG_OFFICE_PPTX_SLIDE_PICTURES', 24 * 1024 * 1024);
  *
  * @param string $path
  * @return array|null width, height, count, truncated, pages [{n, hidden,
- *                    doc}], report, left (pg_office_pptx_left_line())
+ *                    doc}], report, left (pg_office_pptx_left_line()), stamp
+ *                    (pg_office_pptx_stamp())
  */
 function pg_office_pptx_slides_drawn($path)
 {
@@ -58,7 +59,24 @@ function pg_office_pptx_slides_drawn($path)
         'pages'     => $pages,
         'report'    => $read['report'],
         'left'      => pg_office_pptx_left_line($read['report']),
+        'stamp'     => pg_office_pptx_stamp($path),
     );
+}
+
+/**
+ * What the file's bytes are now, as a short stamp: a slide's pictures are
+ * asked for with the stamp of the read that drew the slide, and a file
+ * saved over since (another person's save) is told instead of pointing its
+ * new pictures at the old slide's layers. '' when it cannot be read.
+ *
+ * @param string $path
+ * @return string
+ */
+function pg_office_pptx_stamp($path)
+{
+    $hash = @md5_file($path);
+
+    return is_string($hash) ? $hash : '';
 }
 
 /**
@@ -131,36 +149,43 @@ function pg_office_pptx_left_line($report)
  *
  * @param string $path
  * @param mixed  $slide the slide's number, 1-based
- * @return array ok, error, pictures (layer id => data: address), lost
+ * @param mixed  $stamp the stamp of the read that drew the slide
+ *                      (pg_office_pptx_stamp()); null or '' asks no check
+ * @return array ok, error, pictures (layer id => data: address), lost,
+ *               changed (the file is no longer the one read: no pictures)
  */
-function pg_office_pptx_slide_pictures($path, $slide)
+function pg_office_pptx_slide_pictures($path, $slide, $stamp = null)
 {
     $n = (is_int($slide) || (is_string($slide) && ctype_digit($slide))) ? (int) $slide : 0;
 
     if (($n < 1) || ($n > PG_OFFICE_MAX_SLIDES)) {
-        return array('ok' => false, 'error' => lang('Invalid request.'), 'pictures' => array(), 'lost' => 0);
+        return array('ok' => false, 'error' => lang('Invalid request.'), 'pictures' => array(), 'lost' => 0, 'changed' => false);
+    }
+
+    if (is_string($stamp) && ($stamp !== '') && !hash_equals(pg_office_pptx_stamp($path), $stamp)) {
+        return array('ok' => true, 'error' => '', 'pictures' => array(), 'lost' => 0, 'changed' => true);
     }
 
     $read = pg_image_editor_design_read($path, array($n));
 
     if ($read['error'] !== '') {
-        return array('ok' => false, 'error' => $read['error'], 'pictures' => array(), 'lost' => 0);
+        return array('ok' => false, 'error' => $read['error'], 'pictures' => array(), 'lost' => 0, 'changed' => false);
     }
 
     if (!$read['pages']) {
-        return array('ok' => false, 'error' => lang('Invalid request.'), 'pictures' => array(), 'lost' => 0);
+        return array('ok' => false, 'error' => lang('Invalid request.'), 'pictures' => array(), 'lost' => 0, 'changed' => false);
     }
 
     $wanted = $read['pages'][0]['pictures'];
 
     if (!$wanted) {
-        return array('ok' => true, 'error' => '', 'pictures' => array(), 'lost' => 0);
+        return array('ok' => true, 'error' => '', 'pictures' => array(), 'lost' => 0, 'changed' => false);
     }
 
     $zip = pg_office_open($path, $error);
 
     if ($zip === null) {
-        return array('ok' => false, 'error' => $error, 'pictures' => array(), 'lost' => 0);
+        return array('ok' => false, 'error' => $error, 'pictures' => array(), 'lost' => 0, 'changed' => false);
     }
 
     $pictures = array();
@@ -191,5 +216,5 @@ function pg_office_pptx_slide_pictures($path, $slide)
 
     $zip->close();
 
-    return array('ok' => true, 'error' => '', 'pictures' => $pictures, 'lost' => $lost);
+    return array('ok' => true, 'error' => '', 'pictures' => $pictures, 'lost' => $lost, 'changed' => false);
 }
