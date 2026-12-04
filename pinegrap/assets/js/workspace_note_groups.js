@@ -195,23 +195,57 @@
         return (ctx.groups || []).filter(function (group) { return Number(group.id) === Number(groupId); })[0] || null;
     }
 
-    // A note's place in a group's own order (group_sort, pinned or not)
-    // when it goes before or after another note of the group; -1 the last.
-    // During a search the list holds only the notes found, while the server
-    // counts the place among all the group's notes: the note goes last.
+    // The notes of a group in its own order (group_sort), pinned or not, as
+    // the server counts a place, leaving out the note being moved.
+    function sortedIds(ctx, groupId, movingId) {
+        return ctx.notes.filter(function (note) {
+            return (Number(note.group_id || 0) === Number(groupId)) && (Number(note.id) !== Number(movingId));
+        }).sort(function (a, b) {
+            return (Number(a.group_sort || 0) - Number(b.group_sort || 0)) || (Number(a.id) - Number(b.id));
+        }).map(function (note) { return Number(note.id); });
+    }
+
+    // The place to send for a note that is to stand at index `at` of the
+    // folder as drawn (groupNotes(), the moving note left out). Pinned notes
+    // stand first whatever their place, so the folder shows the note before
+    // the first note at or after `at` that is pinned as it is; -1 (the last)
+    // when there is none.
+    function placeShown(ctx, groupId, moving, shown, at) {
+        var pinned = !!(moving && moving.pinned);
+
+        for (var index = Math.max(0, at); index < shown.length; index++) {
+            if (!!shown[index].pinned === pinned) {
+                return sortedIds(ctx, groupId, moving ? moving.id : 0).indexOf(Number(shown[index].id));
+            }
+        }
+
+        return -1;
+    }
+
+    function noteById(ctx, noteId) {
+        return ctx.notes.filter(function (note) { return Number(note.id) === Number(noteId); })[0] || null;
+    }
+
+    // A note's place in a group's own order when it goes before or after
+    // another note of the group as the folder shows it (pinned first); -1
+    // the last. During a search the list holds only the notes found, while
+    // the server counts the place among all the group's notes: the note goes
+    // last.
     function positionBy(ctx, groupId, movingId, targetId, after) {
         if (ctx.search) {
             return -1;
         }
 
-        var ids = ctx.notes.filter(function (note) {
-            return (Number(note.group_id || 0) === Number(groupId)) && (Number(note.id) !== Number(movingId));
-        }).sort(function (a, b) {
-            return (Number(a.group_sort || 0) - Number(b.group_sort || 0)) || (Number(a.id) - Number(b.id));
-        }).map(function (note) { return Number(note.id); });
-        var index = ids.indexOf(Number(targetId));
+        var shown = groupNotes(ctx.notes, groupId).filter(function (note) { return Number(note.id) !== Number(movingId); });
+        var at = -1;
 
-        return (index === -1) ? -1 : index + (after ? 1 : 0);
+        shown.forEach(function (note, index) {
+            if (Number(note.id) === Number(targetId)) {
+                at = index;
+            }
+        });
+
+        return (at === -1) ? -1 : placeShown(ctx, groupId, noteById(ctx, movingId), shown, at + (after ? 1 : 0));
     }
 
     // Puts a note into a group (0 none) at a position, asking first what a
@@ -606,20 +640,35 @@
         });
     }
 
-    // One place up or down in the note's group, by its own order.
+    // One place up or down in the note's group as the folder shows it:
+    // past the next note pinned as it is (a pinned note stays above the
+    // rest, the rest below it); nothing when there is none.
     function stepNote(ctx, note, step) {
         var groupId = Number(note.group_id || 0);
-        var ids = ctx.notes.filter(function (one) {
-            return Number(one.group_id || 0) === groupId;
-        }).sort(function (a, b) {
-            return (Number(a.group_sort || 0) - Number(b.group_sort || 0)) || (Number(a.id) - Number(b.id));
-        }).map(function (one) { return Number(one.id); });
-        var index = ids.indexOf(Number(note.id));
-        var position = index + step;
+        var shown = groupNotes(ctx.notes, groupId);
+        var index = -1;
 
-        if ((index === -1) || (position < 0) || (position >= ids.length)) {
+        shown.forEach(function (one, at) {
+            if (Number(one.id) === Number(note.id)) {
+                index = at;
+            }
+        });
+
+        if (index === -1) {
             return;
         }
+
+        var near = index + step;
+
+        while ((near >= 0) && (near < shown.length) && (!!shown[near].pinned !== !!note.pinned)) {
+            near += step;
+        }
+
+        if ((near < 0) || (near >= shown.length)) {
+            return;
+        }
+
+        var position = sortedIds(ctx, groupId, note.id).indexOf(Number(shown[near].id)) + ((step > 0) ? 1 : 0);
 
         ctx.kit.api('ws_note_place', { note_id: note.id, group_id: groupId, position: position }).then(function () {
             return reloadThenFocus(ctx, noteSelector(note.id));

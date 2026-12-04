@@ -6,7 +6,7 @@
  * (assets/js/workspace_note_groups.js), run in Node against a small stand-in
  * for the page (skipped where Node cannot run): what the My notes section
  * draws during a search, and how a move inside a folder is sent while a
- * search shows only part of the folder.
+ * search shows only part of the folder or a pinned note stands first.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -70,9 +70,10 @@ function rowOf(node, noteId) {
     }
     return null;
 }
-// Drags the row of fromId onto the top half of the row of toId.
-function dragOnto(section, fromId, toId) {
-    var event = { clientY: 1, preventDefault: function () {}, stopPropagation: function () {}, dataTransfer: { setData: function () {} } };
+// Drags the row of fromId onto the top half of the row of toId (the bottom
+// half when below is set).
+function dragOnto(section, fromId, toId, below) {
+    var event = { clientY: below ? 9 : 1, preventDefault: function () {}, stopPropagation: function () {}, dataTransfer: { setData: function () {} } };
     rowOf(section, fromId).on.dragstart(event);
     rowOf(section, toId).on.drop(event);
 }
@@ -207,3 +208,50 @@ function test_workspace_note_groups_order_during_search()
 	pg_assert_same(array(array('ws_note_place', array('note_id' => 4, 'group_id' => 7, 'position' => 2))), $result['plainSent'], 'with no search D goes before C, place 2');
 	pg_assert_same(array('bi-folder-symlink', 'bi-arrow-up', 'bi-arrow-down'), $result['plainMenu'], 'with no search Move up and Move down are offered');
 }
+
+// A folder holds A, B, P, C in its own order with P pinned, so it shows
+// P, A, B, C. Move down on B was sent as place 2, which put it back where it
+// stood; C dropped just under P was sent last. The places are now counted
+// as the folder shows them: B goes under C (3), C above A (0).
+function test_workspace_note_groups_order_with_pinned()
+{
+	$result = workspace_note_groups_js_test_node('
+		var groups = [{ id: 7, name: "Work", count: 4 }];
+		var all = ["A", "B", "P", "C"].map(function (name, at) {
+			return { id: at + 1, name: name, access: "owner", group_id: 7, group_sort: at + 1, pinned: name === "P" };
+		});
+		var ctx = ctxFor("", all, groups);
+		var out = {};
+
+		G.menuItems(ctx, all[1]).filter(function (item) { return item.icon === "bi-arrow-down"; })[0].action();
+		await new Promise(function (done) { setTimeout(done, 0); });
+		out.down = sent.slice();
+
+		sent.length = 0;
+		G.menuItems(ctx, all[3]).filter(function (item) { return item.icon === "bi-arrow-up"; })[0].action();
+		await new Promise(function (done) { setTimeout(done, 0); });
+		out.up = sent.slice();
+
+		sent.length = 0;
+		dragOnto(G.mine(ctx), 4, 3, true);
+		await new Promise(function (done) { setTimeout(done, 0); });
+		out.dropped = sent.slice();
+
+		sent.length = 0;
+		G.menuItems(ctx, all[0]).filter(function (item) { return item.icon === "bi-arrow-up"; })[0].action();
+		await new Promise(function (done) { setTimeout(done, 0); });
+		out.topUp = sent.slice();
+
+		return out;
+	');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('ws_note_place', array('note_id' => 2, 'group_id' => 7, 'position' => 3))), $result['down'], 'Move down on B puts it under C');
+	pg_assert_same(array(array('ws_note_place', array('note_id' => 4, 'group_id' => 7, 'position' => 1))), $result['up'], 'Move up on C puts it above B');
+	pg_assert_same(array(array('ws_note_place', array('note_id' => 4, 'group_id' => 7, 'position' => 0))), $result['dropped'], 'C dropped under the pinned P goes above A');
+	pg_assert_same(array(), $result['topUp'], 'Move up on A, the first under the pinned note, sends nothing');
+}
+
