@@ -300,8 +300,9 @@ function pg_product_customs_import_row($row, $positions)
    --------------------------------------------------------------------------- */
 
 /**
- * The member states of the EU customs union: goods move between them with
- * no declaration.
+ * The countries of the EU customs territory: goods move between them with
+ * no declaration. The member states and Monaco, which the Union Customs
+ * Code (Article 4) places inside it together with France.
  *
  * @return string[]
  */
@@ -309,7 +310,7 @@ function pg_label_customs_eu_countries()
 {
     return array(
         'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
-        'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+        'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'MC',
     );
 }
 
