@@ -2945,14 +2945,20 @@ function pg_page_edit_url_by_id($page_id)
  * other open tab refuses the delete: its next save would write pages of a
  * design that no longer exists.
  *
+ * A design made from a template also takes the template's components and
+ * system widgets and its folders the delete leaves empty
+ * (includes/fn/design_leftovers.php); a part something else uses stays.
+ *
  * @return array ok, error, binned (pages sent to the bin), home (how many of
  *               them were the home page), folders (folders cleared), name,
- *               recycled (the design itself is in the bin)
+ *               recycled (the design itself is in the bin), components and
+ *               tpl_folders (the template's parts that went with it)
  */
 function pg_designer_delete_design($style_id, $user, $collab_key = '')
 {
     $style_id = (int)$style_id;
-    $out = array('ok' => false, 'error' => '', 'binned' => 0, 'home' => 0, 'folders' => 0, 'name' => '', 'recycled' => false);
+    $out = array('ok' => false, 'error' => '', 'binned' => 0, 'home' => 0, 'folders' => 0, 'name' => '', 'recycled' => false,
+                 'components' => 0, 'tpl_folders' => 0);
 
     $style = $style_id > 0 ? db_item("SELECT style_id, style_name FROM style WHERE style_id = '$style_id' LIMIT 1") : null;
     if (!$style) {
@@ -3000,18 +3006,26 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
         // The design goes to the bin with its pages (pg_recycle_style()), so
         // it can come back with them. Its record is written first, naming the
         // pages about to follow it: if it cannot be written, nothing has moved.
+        // A design made from a template takes the template's components and
+        // the folders it leaves empty too (pg_design_leftovers_plan()), read
+        // before anything moves.
+        $parts = array('components' => array(), 'folders' => array());
         if (pg_recycle_style_ready()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+            $plan = pg_design_leftovers_plan(array($style_id));
+            $parts = $plan[$style_id];
             $live_ids = array();
             foreach ($live as $lp) $live_ids[] = (int)$lp['page_id'];
             $audit_before = pg_audit_fetch('style', $style_id);
-            $rs = pg_recycle_style($style_id, $user, $live_ids);
+            $rs = pg_recycle_style($style_id, $user, $live_ids, $parts);
             if ($rs['status'] !== 'binned') {
                 $out['error'] = $rs['message'];
                 return $out;
             }
             pg_audit_record('recycle', 'style', $style_id, $audit_before);
-            $out['recycled'] = true;
-            $out['folders']  = (int)$rs['folders'];
+            $out['recycled']   = true;
+            $out['folders']    = (int)$rs['folders'];
+            $out['components'] = (int)$rs['components'];
         }
 
         foreach ($live as $lp) {
@@ -3023,6 +3037,12 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
                 VALUES ('page', '$pid', '" . (int)$lp['page_folder'] . "', UNIX_TIMESTAMP(), '$uid')");
             $out['binned']++;
             if ((string)$lp['page_home'] === 'yes') $out['home']++;
+        }
+
+        // The template's folders, once the pages have left them.
+        if ($out['recycled'] && $parts['folders']) {
+            $tops = pg_design_leftovers_bin_folders($parts['folders'], $user);
+            $out['tpl_folders'] = (count($tops) === count($parts['folders'])) ? (int)$parts['folder_count'] : count($tops);
         }
     }
 
@@ -3070,6 +3090,12 @@ function pg_designer_delete_design_message($dd)
         $message = $dd['binned'] > 0
             ? lang(array('string' => 'The design was deleted; {var:1} page(s) were moved to the Recycle Bin.', 'vars' => $dd['binned']))
             : lang('The style has been deleted.');
+    }
+    if (!empty($dd['tpl_folders'])) {
+        $message .= ' ' . lang(array('string' => 'The {var:1} component(s) and {var:2} folder(s) its template made went with it.',
+                                     'vars'   => array((int)$dd['components'], (int)$dd['tpl_folders'])));
+    } elseif (!empty($dd['components'])) {
+        $message .= ' ' . lang(array('string' => 'The {var:1} component(s) its template made went with it.', 'vars' => (int)$dd['components']));
     }
     if ($dd['home'] > 0) {
         $message .= ' ' . lang('The home page was among them: the site has no home page until another page is marked as home.');

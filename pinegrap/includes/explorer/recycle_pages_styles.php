@@ -228,13 +228,19 @@ function pg_recycle_insert_row($table, $row)
 // that had it as their mobile style, the pages built on it, and the pages the
 // caller is sending to the bin with it ($page_ids), which come back with it.
 //
+// A design made from a template also hands in its template's parts
+// ($parts, pg_design_leftovers_plan()): the component rows are written into
+// the record and deleted with the style, and the folders it names are kept
+// there for the restore; the caller bins those once the pages have left them.
+//
 // The caller has made its own checks (designer access, a style in use); this
 // only refuses what it cannot do. Returns array('status' => 'binned' |
-// 'error', 'message', 'folders' => folders whose default was cleared).
-function pg_recycle_style($style_id, $user, $page_ids = array())
+// 'error', 'message', 'folders' => folders whose default was cleared,
+// 'components' => components that went with it).
+function pg_recycle_style($style_id, $user, $page_ids = array(), $parts = array())
 {
     $style_id = (int) $style_id;
-    $out = array('status' => 'error', 'message' => '', 'folders' => 0);
+    $out = array('status' => 'error', 'message' => '', 'folders' => 0, 'components' => 0);
 
     if (pg_recycle_style_ready() == false) {
         $out['message'] = lang('The Recycle Bin is not available yet. Please run the upgrade.');
@@ -257,6 +263,17 @@ function pg_recycle_style($style_id, $user, $page_ids = array())
         'page_mobile' => pg_recycle_id_list(db_values("SELECT page_id FROM page WHERE mobile_style_id = '" . e($style_id) . "'")),
         'page_style' => pg_recycle_id_list(db_values("SELECT page_id FROM page WHERE page_style = '" . e($style_id) . "'")),
         'pages' => pg_recycle_id_list($page_ids));
+
+    $part_ids = pg_recycle_id_list(isset($parts['components']) ? $parts['components'] : array());
+
+    if (count($part_ids) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+        $kept_parts = pg_design_leftovers_keep($part_ids);
+        $kept['components'] = $kept_parts['components'];
+        $kept['component_grants'] = $kept_parts['grants'];
+    }
+
+    $kept['template_folders'] = pg_recycle_id_list(isset($parts['folders']) ? $parts['folders'] : array());
 
     $json = json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
@@ -287,6 +304,11 @@ function pg_recycle_style($style_id, $user, $page_ids = array())
     db("DELETE FROM style WHERE style_id = '" . e($style_id) . "'");
     db("DELETE FROM system_style_cells WHERE style_id = '" . e($style_id) . "'");
     db("DELETE FROM preview_styles WHERE style_id = '" . e($style_id) . "'");
+
+    if (!empty($kept['components'])) {
+        pg_design_leftovers_drop($kept['components']);
+        $out['components'] = count($kept['components']);
+    }
 
     // Its prototype share links end here, not on restore: a link knows its
     // design by id alone, and a later design may be given the same id.
@@ -346,13 +368,19 @@ function pg_recycle_style_record($style_id)
 // adds them to the restore it is running, so they come back through the same
 // path as any other page and are counted with the rest.
 //
+// The template's components that went with it come back here too, before
+// any page can be drawn without them (pg_design_leftovers_restore()); its
+// template's folders are restored by the explorer like the pages
+// (pg_recycle_style_folders()).
+//
 // Returns array('status' => 'success' | 'error', 'message', 'id', 'name',
-// 'original_name'): the name it came back under and the one it went in with,
-// which differ when that one was taken meanwhile.
+// 'original_name', 'components'): the name it came back under and the one it
+// went in with, which differ when that one was taken meanwhile, and how many
+// components came back with it.
 function pg_recycle_restore_style($style_id, $user)
 {
     $style_id = (int) $style_id;
-    $out = array('status' => 'error', 'message' => '', 'id' => 0, 'name' => '', 'original_name' => '');
+    $out = array('status' => 'error', 'message' => '', 'id' => 0, 'name' => '', 'original_name' => '', 'components' => 0);
 
     // A style is the designer's, in the bin as out of it.
     if ((int) $user['role'] > 1) {
@@ -447,6 +475,11 @@ function pg_recycle_restore_style($style_id, $user)
         db("UPDATE page SET mobile_style_id = '" . e($new_id) . "' WHERE (page_id IN (" . $ids_sql('page_mobile') . ")) AND (mobile_style_id = '0')");
     }
 
+    if (!empty($kept['components'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+        $out['components'] = pg_design_leftovers_restore($kept, $new_id);
+    }
+
     db("DELETE FROM recycle_bin WHERE (item_type = 'style') AND (item_id = '" . e($style_id) . "')");
 
     log_activity(lang(array('string' => 'The page style, {var:1}, was restored.', 'vars' => $row['style_name'])), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
@@ -507,6 +540,28 @@ function pg_recycle_style_pages($style_id)
         WHERE (item_type = 'page') AND (item_id IN (" . implode(',', $ids) . "))"));
 }
 
+// The template's folders that went to the bin with a style and are still
+// there, topmost first as they were binned: a restore of the style puts them
+// back before its pages, so the pages find their folders.
+function pg_recycle_style_folders($style_id)
+{
+    $kept = pg_recycle_style_record($style_id);
+
+    if ($kept === null) {
+        return array();
+    }
+
+    $ids = pg_recycle_id_list(isset($kept['template_folders']) ? $kept['template_folders'] : array());
+
+    if (count($ids) == 0) {
+        return array();
+    }
+
+    return pg_recycle_id_list(db_values(
+        "SELECT item_id FROM recycle_bin
+        WHERE (item_type = 'folder') AND (item_id IN (" . implode(',', $ids) . "))"));
+}
+
 // The bin's rows for page styles, drawn with everything else it holds. Only a
 // designer sees them: restoring a style and deleting it for good both refuse
 // anybody else, and a row nobody can act on is clutter.
@@ -541,7 +596,19 @@ function pg_recycle_style_items($user)
         }
 
         $pages = count(pg_recycle_id_list(isset($kept['pages']) ? $kept['pages'] : array()));
+        $parts = (isset($kept['components']) && is_array($kept['components'])) ? count($kept['components']) : 0;
         $timestamp = (int) $row['deleted_at'];
+
+        // What went in with it, in the column a file shows its size in.
+        $size_label = array();
+
+        if ($pages > 0) {
+            $size_label[] = lang(array('string' => '{var:1} page(s)', 'vars' => $pages));
+        }
+
+        if ($parts > 0) {
+            $size_label[] = lang(array('string' => '{var:1} component(s)', 'vars' => $parts));
+        }
 
         $items[] = array(
             'kind' => 'style',
@@ -552,8 +619,7 @@ function pg_recycle_style_items($user)
             'type' => 'style',
             'is_image' => false,
             'size' => 0,
-            // What went in with it, in the column a file shows its size in.
-            'size_label' => ($pages > 0) ? lang(array('string' => '{var:1} page(s)', 'vars' => $pages)) : '',
+            'size_label' => implode(', ', $size_label),
             'design' => false,
             'optimized' => false,
             'image_width' => 0,

@@ -1,6 +1,6 @@
 ---
 name: design-delete-template-parts
-description: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and widgets, the template's folders left empty; how they are told from the operator's own; how a restore brings them back
+description: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back
 module: design_leftovers
 ---
 
@@ -17,3 +17,13 @@ module: design_leftovers
 - A component placed on a page that is not the design's (the bin included) or inside a component that stays; one placed by another design from the same template.
 - A folder holding a file, a page of another design or a folder the template did not make; its parent stays with it.
 - The pure rules: `pg_design_leftover_components()`, `pg_design_leftover_folders()` (`tests/design_leftovers_test.php`).
+
+## Where do they wait, and how do they come back?
+- Components have no bin item type: their rows and grants go into the design's restore record (`recycle_bin.item_data`, keys `components`, `component_grants`) and are deleted; the bin's design row says "N page(s), M component(s)".
+- Folders: the topmost one goes under the bin with its subfolders, one `folder` bin row each, as the File Manager's delete does; the record keeps them as `template_folders`.
+- A restore of the design writes the components back under their ids, or new ones with the pages' `sharedId` and `<!--pg-shared-ref:ID-->` rewritten (`pg_design_leftovers_restore()`); a taken name gets " [n]". The File Manager puts the folders back before the pages (`pg_recycle_style_folders()`).
+- A page restored alone brings its design and the components back; the folders stay in the bin and the page goes to the root.
+- The restore reads the folder map once a request; a folder put back earlier in the same restore now counts as out of the bin, so its pages go into it, not to the root (found by TF7: every Salon page landed in the root).
+
+## What do the confirmations say?
+- Designs home Delete and the editor's Delete: "The N component(s) and M folder(s) its template made will go with it; whatever another design or page uses stays." The answer after: "… went with it."

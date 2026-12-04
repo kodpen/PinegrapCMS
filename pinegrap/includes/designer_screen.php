@@ -1360,7 +1360,9 @@ function pg_designer_home_design_card($d, $pages, $ctx)
 
     $name = h($d['style_name']);
     $attrs = ' data-style-id="' . $id . '" data-name="' . $name . '" data-pages="' . $count . '" data-home="' . ($home ? '1' : '0') . '"'
-           . ' data-folders="' . (int)$ctx['folders'] . '" data-edit-url="' . h($edit_url) . '" data-add-url="' . h($add_url) . '" data-view-url="' . h($view_url) . '"';
+           . ' data-folders="' . (int)$ctx['folders'] . '"'
+           . ' data-tpl-components="' . (isset($ctx['parts']['components']) ? count($ctx['parts']['components']) : 0) . '"'
+           . ' data-tpl-folders="' . (isset($ctx['parts']['folder_count']) ? (int)$ctx['parts']['folder_count'] : 0) . '" data-edit-url="' . h($edit_url) . '" data-add-url="' . h($add_url) . '" data-view-url="' . h($view_url) . '"';
     $more = '<button type="button" class="pg-icon-button pg-icon-button-sm sdh-more no-popover" data-bs-toggle="tooltip" title="' . h(lang('More actions')) . '" aria-label="' . h(lang('More actions')) . '" aria-haspopup="menu" aria-expanded="false"><i class="bi bi-three-dots" aria-hidden="true"></i></button>';
     // The picture opens the editor too; the name link is the one announced.
     $picture = '<a class="sdh-browser" href="' . h($edit_url) . '" tabindex="-1" aria-hidden="true">'
@@ -1479,6 +1481,8 @@ function pg_designer_home_texts()
         'delPlainNone'  => lang('It has no pages.'),
         'delHome'       => lang('The home page is one of them: until another page is marked as home, the site has none.'),
         'delFolders'    => lang('{var:1} folder(s) use it as their default design; that setting will be cleared.'),
+        'delParts'      => lang('The {var:1} component(s) and {var:2} folder(s) its template made will go with it; whatever another design or page uses stays.'),
+        'delComponents' => lang('The {var:1} component(s) its template made will go with it; whatever another design or page uses stays.'),
         'offAsk'        => lang('{var} pages will be taken off the site and kept in the private Drafts folder. Visitors will not be able to open them; administrators will.'),
         'homeStays'     => lang('The home page stays on the site.'),
         'onAsk'         => lang('The {var} draft pages of the design will be put on the site: visitors will be able to open them.'),
@@ -1569,6 +1573,13 @@ function pg_designer_start_screen($ctx)
     $ids     = array_map(function ($d) { return (int)$d['style_id']; }, $designs);
     $pages   = pg_designer_list_pages($ids, $user);
     $folders = $can_create ? pg_designer_list_folder_counts($ids) : array();
+    // What a template made goes to the bin with its design, and the
+    // confirmation says how much (pg_design_leftovers_plan()).
+    $parts = array();
+    if ($can_create && $style_bin) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+        $parts = pg_design_leftovers_plan($ids);
+    }
 
     $featured_id = pg_designer_home_featured_id($designs);
     $featured    = '';
@@ -1580,6 +1591,7 @@ function pg_designer_start_screen($ctx)
             'can_change' => $can_create,
             'can_draft'  => $can_draft,
             'folders'    => isset($folders[$sid]) ? $folders[$sid] : 0,
+            'parts'      => isset($parts[$sid]) ? $parts[$sid] : array(),
         ));
         if ($sid === $featured_id) {
             $featured = $card;

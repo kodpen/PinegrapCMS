@@ -515,7 +515,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
     // with it. They are added to this restore right behind it, so they
     // travel the same path as any other page and are counted with the
     // rest; one restored already, or selected as well, is simply not
-    // found a second time.
+    // found a second time. Its template's folders go before the pages,
+    // so each page finds the folder it came from.
     $restore_items = array();
 
     foreach ($items as $item) {
@@ -523,11 +524,20 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
         $restore_items[] = $item;
 
         if ((is_array($item)) && (isset($item['kind'])) && ($item['kind'] === 'style') && ((int) $user['role'] <= 1)) {
+            foreach (pg_recycle_style_folders(isset($item['id']) ? (int) $item['id'] : 0) as $style_folder_id) {
+                $restore_items[] = array('kind' => 'folder', 'id' => $style_folder_id);
+            }
+
             foreach (pg_recycle_style_pages(isset($item['id']) ? (int) $item['id'] : 0) as $style_page_id) {
                 $restore_items[] = array('kind' => 'page', 'id' => $style_page_id);
             }
         }
     }
+
+    // The folders as this restore leaves them: a folder put back earlier in
+    // the same restore is where the pages after it go, not the root
+    // (pg_explorer_folder_map() is read once a request).
+    $folder_map = pg_explorer_folder_map();
 
     foreach ($restore_items as $item) {
 
@@ -558,6 +568,10 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             }
 
             $notes = array_merge($notes, pg_explorer_restore_notes($restored_style['original_name'], '', $restored_style['name']));
+
+            if ($restored_style['components'] > 0) {
+                $notes[] = lang(array('string' => '{var:1} came back with the {var:2} component(s) its template made.', 'vars' => array($restored_style['name'], $restored_style['components'])));
+            }
 
             $restored++;
             continue;
@@ -636,7 +650,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
         // Back to where it came from; to the root when that place is
         // gone or is itself in the bin by now.
-        $target = pg_explorer_restore_target($entry['original_parent_id'], pg_explorer_folder_map(), pg_recycle_folder_id(false), $root_id);
+        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id);
         $target_id = $target['id'];
 
         if (check_edit_access($target_id) == false) {
@@ -691,6 +705,10 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
                 $target_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($target_id) . "'");
                 db("UPDATE folder SET folder_parent = '" . e($target_id) . "', folder_level = '" . e($target_level + 1) . "', folder_timestamp = UNIX_TIMESTAMP(), folder_user = '" . e($user['id']) . "' WHERE folder_id = '" . e($item_id) . "'");
                 pg_explorer_change_level($item_id, $target_level + 1);
+
+                if (isset($folder_map[$item_id])) {
+                    $folder_map[$item_id]['folder_parent'] = (int) $target_id;
+                }
                 break;
         }
 
