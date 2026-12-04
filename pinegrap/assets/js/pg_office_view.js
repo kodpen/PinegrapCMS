@@ -1658,6 +1658,36 @@
         return list.length;
     }
 
+    // The most steps one save takes (PG_OFFICE_EDIT_MAX_STEPS): each change
+    // of a format, a row, a column, a sheet or a size, and each run of typed
+    // cells next to each other in the list. Its entries count against
+    // FORMAT_CELLS (PG_OFFICE_EDIT_MAX_CHANGES). Past either the save
+    // refuses every change of the list.
+    var SAVE_STEPS = 100;
+
+    // A list's entries and steps as pg_office_xlsx_save_steps() counts them.
+    function listLoad(list) {
+        var steps = 0;
+
+        list.forEach(function (step, place) {
+            if (!step.cell || place === 0 || !list[place - 1].cell) {
+                steps++;
+            }
+        });
+
+        return { entries: list.length, steps: steps };
+    }
+
+    // Whether a change that made `after` of `before` takes the list past
+    // what one save takes. A change that does not grow what is over (a
+    // value typed back, an entry merged) always passes.
+    function listOver(before, after) {
+        var was = listLoad(before);
+        var now = listLoad(after);
+
+        return (now.entries > FORMAT_CELLS && now.entries > was.entries) || (now.steps > SAVE_STEPS && now.steps > was.steps);
+    }
+
     // A cell's look with the format parts laid on it (listBook()'s `sets`
     // of the cell), in order.
     function listLook(look, sets) {
@@ -3228,7 +3258,11 @@
             if ((range[2] - range[0] + 1) * (range[3] - range[1] + 1) > FORMAT_CELLS) {
                 shown.note = strings.format_many || '';
             } else {
-                change(function () { listFormat(steps, shown.index, range, key, value); });
+                if (!change(function () { listFormat(steps, shown.index, range, key, value); })) {
+                    notify();
+                    return;
+                }
+
                 rebuild();
                 shown.note = (key === 'number') ? formatTextNote(shown.index, range, lookAt(shown.index, range[0], range[1])) : '';
                 shown.formatNote = shown.note !== '';
@@ -3589,15 +3623,19 @@
             // cell keeps what it held, the status line says what is allowed.
             var refused = value !== editText(td) && refusedFormula(value, position);
 
+            var full = false;
+
             if (!refused && value !== editText(td)) {
-                change(function () { listValue(steps, position, value); });
+                full = !change(function () { listValue(steps, position, value); });
                 rebuild();
             }
 
             drawCell(td);
             drawResults();
 
-            shown.note = refused ? refusedNote() : '';
+            if (!full) {
+                shown.note = refused ? refusedNote() : '';
+            }
 
             notify();
         }
@@ -3672,13 +3710,19 @@
             if (!reason && open.length) {
                 var index = shown.index;
 
-                change(function () {
+                var kept = change(function () {
                     listValues(office.sheets, steps, index, open.map(function (cell) {
                         var position = cellPosition(cell.td);
 
                         return { row: position.row, column: position.column, value: cell.value };
                     }));
                 });
+
+                if (!kept) {
+                    notify();
+                    return;
+                }
+
                 rebuild();
                 open.forEach(function (cell) { drawCell(cell.td); });
                 drawResults();
@@ -3993,16 +4037,44 @@
         // before the line it is sent.
         function choose(axis, at, place) {
             closeEditor(true);
-            change(function () { steps.push({ op: (place === 'delete') ? 'delete' : 'insert', sheet: shown.index, axis: axis, at: at + ((place === 'after') ? 1 : 0) }); });
+            if (!change(function () { steps.push({ op: (place === 'delete') ? 'delete' : 'insert', sheet: shown.index, axis: axis, at: at + ((place === 'after') ? 1 : 0) }); })) {
+                notify();
+                return;
+            }
+
             rebuild();
             refind(false);
             show(shown.index);
             notify();
         }
 
-        // Changes the list as apply() does, kept as one step for Undo.
+        // Changes the list as apply() does, kept as one step for Undo, and
+        // gives true. A change that would take the list past what one save
+        // takes (listOver()) is not made, as the save would refuse every
+        // change waiting: false, and the status line says to save first.
         function change(apply) {
-            stepHistory.change(steps, apply);
+            var kept = steps;
+            var trial = JSON.parse(JSON.stringify(kept));
+
+            steps = trial;
+
+            try {
+                apply();
+            } finally {
+                steps = kept;
+            }
+
+            if (listOver(kept, trial)) {
+                shown.note = strings.list_full || '';
+                return false;
+            }
+
+            stepHistory.change(steps, function () {
+                steps.length = 0;
+                Array.prototype.push.apply(steps, trial);
+            });
+
+            return true;
         }
 
         // Undo (back) or Redo: one change of the list a press. A value
@@ -4258,7 +4330,11 @@
         // place after the change) opens.
         function changeSheets(sheetChange, open) {
             closeEditor(true);
-            change(function () { steps.push(sheetChange); });
+            if (!change(function () { steps.push(sheetChange); })) {
+                notify();
+                return;
+            }
+
             rebuild();
             refind(false);
             shown.note = '';
@@ -4593,7 +4669,11 @@
         // the list (listSize()) and draws the sheet as it leaves it.
         function setSize(op, at, value) {
             closeEditor(true);
-            change(function () { listSize(steps, shown.index, op, at, value); });
+            if (!change(function () { listSize(steps, shown.index, op, at, value); })) {
+                notify();
+                return;
+            }
+
             rebuild();
             showAgain();
             notify();
@@ -11664,6 +11744,8 @@
             history: listHistory,
             size: listSize,
             values: listValues,
+            load: listLoad,
+            over: listOver,
             fileValue: fileValue
         },
         // A number format in the grid before the save: the twins of the
