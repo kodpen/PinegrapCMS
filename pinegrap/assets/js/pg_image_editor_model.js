@@ -3178,7 +3178,8 @@
                 var off = languageCorrectedPut(l, corrected[l.id], layout, board);
 
                 failed = (off === null);
-                mark = mark || !!off;
+                // A hidden text is not drawn: its place marks nothing.
+                mark = mark || (!!off && !l.hidden);
 
                 return;
             }

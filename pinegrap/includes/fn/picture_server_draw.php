@@ -907,7 +907,8 @@ function pg_picture_tr_language_fitted($put, $layout)
                 return null;
             }
 
-            $mark = $mark || $off;
+            // A hidden text is not drawn: its place marks nothing.
+            $mark = $mark || ($off && empty($layer['hidden']));
             $doc['layers'][$i] = $layer;
 
             continue;
