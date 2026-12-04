@@ -316,6 +316,32 @@ function test_picture_fit_place_turned_inside()
 	}
 }
 
+// A slanted layer beside a text stops its room by its own edges: its
+// upright box overlaps the text's box, which once left it unread, so the
+// translation grew over it.
+function test_picture_fit_room_slanted_neighbour()
+{
+	if (!function_exists('pg_picture_tr_language_room')) {
+		pg_assert_true(false, 'pg_picture_tr_language_room() is missing');
+
+		return;
+	}
+
+	$doc = array('artboard' => array('width' => 400, 'height' => 600), 'layers' => array(
+		array('id' => 's', 'type' => 'shape', 'x' => 66, 'y' => 146, 'w' => 188, 'h' => 248, 'rot' => -30),
+		array('id' => 't', 'type' => 'text', 'x' => 200, 'y' => 115, 'w' => 120, 'h' => 25, 'size' => 20, 'text' => 'Sale ends now', 'align' => 'center'),
+	));
+	$want = array('x' => 200.0, 'y' => 16.0, 'w' => 184.0, 'h' => 125.28);
+
+	pg_assert_same($want, pg_picture_tr_language_room($doc, 't', array('w' => 400, 'h' => 600)), 'PHP: the slanted shape\'s edges stop the room');
+
+	$r = picture_fit_node('console.log(JSON.stringify(M.languageRoom(' . json_encode($doc) . ', "t", { w: 400, h: 600 })));');
+
+	if ($r !== null) {
+		pg_assert_true(picture_fit_same($want, $r), 'the script reads it alike ' . json_encode($r));
+	}
+}
+
 // The measure: every layout at each ratio, fitted by the old rule (the
 // source's box) and by the room. No text ends smaller than before, no
 // layout is marked that was not, fewer are, and both twins agree.

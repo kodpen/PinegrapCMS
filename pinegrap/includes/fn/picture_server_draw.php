@@ -495,7 +495,7 @@ function pg_picture_tr_room_limit($planes, $axis, $up, $ends)
  * size; toward another text the middle between the two, less half that
  * gap. Pure.
  *
- * @param array $blocks the layers' boxes in the text's frame
+ * @param array $blocks the layers' corners (q) in the text's frame
  * @param int   $axis
  * @param float $lo     the room's start on the other axis
  * @param float $hi     its end
@@ -507,24 +507,77 @@ function pg_picture_tr_room_limit($planes, $axis, $up, $ends)
  */
 function pg_picture_tr_room_blocks($blocks, $axis, $lo, $hi, $from, $to, $gap, &$room)
 {
-    $a0 = $axis ? 'y0' : 'x0';
-    $a1 = $axis ? 'y1' : 'x1';
-    $o0 = $axis ? 'x0' : 'y0';
-    $o1 = $axis ? 'x1' : 'y1';
-
     foreach ($blocks as $b) {
-        if (($b[$o0] >= $hi - 1e-6) || ($b[$o1] <= $lo + 1e-6)) {
+        $s = pg_picture_tr_room_span($b['q'], $axis, $lo, $hi);
+
+        if (!$s || ($s['o0'] >= $hi - 1e-6) || ($s['o1'] <= $lo + 1e-6)) {
             continue;
         }
 
-        if ($b[$a0] >= $to - 1e-6) {
-            $g = max(0.0, min($b[$a0] - $to, $gap));
-            $room[1] = min($room[1], $b['text'] ? ($to + $b[$a0]) / 2 - $g / 2 : $b[$a0] - $g);
-        } elseif ($b[$a1] <= $from + 1e-6) {
-            $g = max(0.0, min($from - $b[$a1], $gap));
-            $room[0] = max($room[0], $b['text'] ? ($from + $b[$a1]) / 2 + $g / 2 : $b[$a1] + $g);
+        if ($s['a0'] >= $to - 1e-6) {
+            $g = max(0.0, min($s['a0'] - $to, $gap));
+            $room[1] = min($room[1], $b['text'] ? ($to + $s['a0']) / 2 - $g / 2 : $s['a0'] - $g);
+        } elseif ($s['a1'] <= $from + 1e-6) {
+            $g = max(0.0, min($from - $s['a1'], $gap));
+            $room[0] = max($room[0], $b['text'] ? ($from + $s['a1']) / 2 + $g / 2 : $s['a1'] + $g);
         }
     }
+}
+
+/**
+ * The part of a layer's corners (in the text's frame) between $lo and $hi
+ * on the other axis: its start and end on this axis (a0, a1) and on the
+ * other (o0, o1); null when none of it is there. A turned layer is read by
+ * its own edges, not its upright box, so one whose corner box only
+ * overlaps the text's box still stops the room. Twin of the editor's
+ * roomSpan(). Pure.
+ *
+ * @param array $q
+ * @param int   $axis
+ * @param float $lo
+ * @param float $hi
+ * @return array|null a0, a1, o0, o1
+ */
+function pg_picture_tr_room_span($q, $axis, $lo, $hi)
+{
+    $a = $axis ? 1 : 0;
+    $o = $axis ? 0 : 1;
+    $pts = $q;
+
+    foreach (array(array($lo, 1), array($hi, -1)) as $cut) {
+        $out = array();
+        $count = count($pts);
+
+        foreach ($pts as $i => $p) {
+            $n = $pts[($i + 1) % $count];
+            $dp = ($p[$o] - $cut[0]) * $cut[1];
+            $dn = ($n[$o] - $cut[0]) * $cut[1];
+
+            if ($dp >= 0) {
+                $out[] = $p;
+            }
+
+            if (($dp >= 0) !== ($dn >= 0)) {
+                $out[] = array($p[0] + ($n[0] - $p[0]) * $dp / ($dp - $dn), $p[1] + ($n[1] - $p[1]) * $dp / ($dp - $dn));
+            }
+        }
+
+        $pts = $out;
+    }
+
+    if (!$pts) {
+        return null;
+    }
+
+    $as = array();
+    $os = array();
+
+    foreach ($pts as $p) {
+        $as[] = $p[$a];
+        $os[] = $p[$o];
+    }
+
+    return array('a0' => min($as), 'a1' => max($as), 'o0' => min($os), 'o1' => max($os));
 }
 
 /**
@@ -611,16 +664,7 @@ function pg_picture_tr_language_room($doc, $id, $board)
             continue;
         }
 
-        $xs = array();
-        $ys = array();
-
-        foreach ($q as $p) {
-            $p = $turn($p);
-            $xs[] = $p[0];
-            $ys[] = $p[1];
-        }
-
-        $blocks[] = array('x0' => min($xs), 'x1' => max($xs), 'y0' => min($ys), 'y1' => max($ys), 'text' => isset($l['type']) && ($l['type'] === 'text'));
+        $blocks[] = array('q' => array_map($turn, $q), 'text' => isset($l['type']) && ($l['type'] === 'text'));
     }
 
     $x0 = $s['x'];
