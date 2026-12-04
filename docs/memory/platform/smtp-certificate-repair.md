@@ -18,8 +18,9 @@ module: smtp_tls
 - `pg_smtp_tls_sibling()`: 587 or 25 → 465 implicit TLS; 465 → 587 STARTTLS; any other port has none.
 - When the sibling verifies in full: the message goes out there; the route's port is stored only while it still names the same host and the failed port (`pg_smtp_tls_store_port()`: `SYSTEM_SMTP_PORT` / `CAMPAIGN_SMTP_PORT` in `config.php`, or the box's `smtp_port` in `ws_mail_boxes.settings`, found by `smtp['box']`).
 - A Site Log line says which port failed and why; the test screen shows the same sentence as a notice, and the port box drawn after it shows the new port (`pg_smtp_tls_stored_port()`). The next send connects straight to it: no probe.
+- In the same request too: `pg_smtp_tls_moved_port()` sends a batch's later messages (campaign job, mail queue) to the new port.
 - A queued mailbox message keeps its own copy of the port and may probe once more; the box is already stored.
-- Neither verifies: the send fails with `pg_smtp_tls_failed_sentence()` (what is wrong, that the other port did not verify either, what to do: renew, the right host name, or update the CA bundle for an unknown issuer), never the raw OpenSSL text. Nothing is stored.
+- Neither verifies: the send fails with `pg_smtp_tls_failed_sentence()` (what is wrong, that the other port did not verify either, or that it could not be reached, e.g. outbound 465 blocked; what to do: renew, the right host name, or update the CA bundle for an unknown issuer), never the raw OpenSSL text. Nothing is stored.
 - A port that verifies is never probed or touched.
 
 ## What is the error's detail line now?
