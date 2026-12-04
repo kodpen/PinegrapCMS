@@ -4,7 +4,8 @@
  *
  * Tests for the faults found in the ERP dashboard, settings, audit trail,
  * export and numbering: the invoice series length every derived series fits
- * in, the receipts export behind the cash right.
+ * in, the receipts export behind the cash right, the warning when an export
+ * reaches its record limit.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -46,4 +47,14 @@ function test_erp_hunt_receipts_export_needs_the_cash_right()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_export.php');
 	pg_assert_contains('erp_export_profile_allowed($profile, $can_cash)', $screen, 'a posted receipts profile is refused');
 	pg_assert_contains('erp_export_profile_allowed($definition, $can_cash)', $screen, 'the choice is not offered');
+}
+
+function test_erp_hunt_export_says_when_it_reached_its_limit()
+{
+	pg_assert_same('', erp_export_limit_warning(0), 'an empty run');
+	pg_assert_same('', erp_export_limit_warning(ERP_EXPORT_MAX_ROWS - 1), 'under the limit');
+	pg_assert_contains('first', erp_export_limit_warning(ERP_EXPORT_MAX_ROWS), 'at the limit the rest may be missing');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
+	pg_assert_contains('erp_export_limit_warning(count($records))', $source, 'the build reports it');
 }
