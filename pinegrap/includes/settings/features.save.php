@@ -282,7 +282,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             social_networking_email = '" . escape(post_value('social_networking_email')) . "',
             social_networking_code = '" . escape(post_value('social_networking_code')) . "',
             auto_dialogs = '" . escape(post_value('auto_dialogs')) . "',
-            badge_label = '" . escape(post_value('badge_label')) . "',
+            badge_label = '" . escape(trim((string) post_value('badge_label'))) . "',
             perf_monitor = '" . escape($perf_monitor_new) . "',
             forms = '" . escape(post_value('forms')) . "',
             calendars = '" . escape(post_value('calendars')) . "',

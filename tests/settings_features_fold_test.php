@@ -287,3 +287,13 @@ function test_settings_features_fold_content_approval_channel_listed()
 	pg_assert_contains('pg_features_fold_content_approval($content_approval[\'on\'], $content_approval_channel_listed)', $card, 'the line reads it');
 	pg_assert_same('Changes to published pages wait for approval', pg_features_fold_content_approval(true, false)['line'], 'no channel named');
 }
+
+// Badge's line reads the label trimmed; the save stores it trimmed too, so a
+// label of spaces is no label on pages either (BADGE_LABEL != '' draws one).
+function test_settings_features_fold_badge_label_saved_trimmed()
+{
+	$save = settings_features_fold_test_source('includes/settings/features.save.php');
+
+	pg_assert_contains("badge_label = '\" . escape(trim((string) post_value('badge_label'))) . \"',", $save, 'the label is stored trimmed');
+	pg_assert_same('No default label', pg_features_fold_badge('   ')['line'], 'spaces are no label');
+}
