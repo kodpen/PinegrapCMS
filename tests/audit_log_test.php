@@ -461,3 +461,18 @@ function test_audit_large_json_text_opening_is_masked()
 
 	pg_assert_same(mb_strcut($text, 0, pg_audit_limits()['start'], 'UTF-8'), pg_audit_redact(array('body' => $text))['body']['start'], 'text that is no JSON: opening as it is');
 }
+
+// In a cut opening a secret's value is masked whatever it is: a number, an
+// object or a list (closed or cut off) as a text is, while the secrets
+// inside the objects of other names are still found.
+function test_audit_mask_starts_numbers_and_containers()
+{
+	$cut = function ($start) {
+		return pg_audit_mask_starts(array('truncated' => true, 'length' => 5000, 'sha1' => 'f00', 'start' => $start))['start'];
+	};
+
+	pg_assert_same('{"pin": "***", "otp":"***", "n":7, "token":null}', $cut('{"pin": 123456, "otp":-0.5e3, "n":7, "token":null}'), 'numbers masked, null and other names kept');
+	pg_assert_same('{"credentials":"***","x":"y"}', $cut('{"credentials":{"client":"abc","refresh":"RTOK","n":[1,"}"]},"x":"y"}'), 'a closed object');
+	pg_assert_same('{"api_key":"***","feeds":[{"token":"***","x":"y"}],"recovery_codes":"***', $cut('{"api_key":["K1","K2"],"feeds":[{"token":"T1","x":"y"}],"recovery_codes":["C1","C'), 'a list, the objects of another name, a list cut off');
+	pg_assert_same('{"credentials":{},"secret":[],"token":"***', $cut('{"credentials":{},"secret":[],"token":"T\\'), 'empty containers kept, a cut after an escape');
+}
