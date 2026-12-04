@@ -332,6 +332,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-157.md: Where are the rules and the earlier parts?
 - decisions-made-product-157.md: What does Publish do on a site that has pages? (owner, 2026-12-04, agent channel poll 10, message 311)
 - decisions-made-product-157.md: What does a deleted design take with it? (owner, 2026-12-04, agent channel poll 11, message 312)
+- decisions-made-product-158.md: Where are the rules and the earlier parts?
+- decisions-made-product-158.md: What was asked?
+- decisions-made-product-158.md: Does a post wait for a reply? (owner, 2026-12-04, agent channel poll 19, message 338)
+- decisions-made-product-158.md: Where does a visit to a post land? (owner, 2026-12-04, agent channel poll 20, message 339)
+- decisions-made-product-158.md: Is a record audited for SEO? (owner, 2026-12-04, agent channel poll 21, message 341)
 - decisions-made-product-16.md: Where are the rules and the earlier parts?
 - decisions-made-product-16.md: Design templates finished: comment threads, events, testimonials (2026-11-01)
 - decisions-made-product-16.md: Turkish address fields: İl and İlçe (2026-11-01)
