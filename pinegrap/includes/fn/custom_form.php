@@ -1246,6 +1246,36 @@ function pg_cf_legacy_settings_errors($settings, $page_exists)
 }
 
 /**
+ * Whether custom_form_pages carries awaits_reply (2026.11.0, 11.0.312).
+ * Files land before the upgrade runs, so the column is probed before it is
+ * written.
+ */
+function pg_cf_awaits_reply_ready()
+{
+    return pg_schema_has('custom_form_pages', 'awaits_reply');
+}
+
+/**
+ * A form's "waits for a reply" choice as custom_form_pages.awaits_reply
+ * stores it: 1 its submissions wait for a reply, 0 they do not, 2 not
+ * chosen (the form's fields decide). true / false and '1' / '0' are the
+ * two choices; anything else is not chosen. Pure.
+ *
+ * @param mixed $value
+ * @return int 0, 1 or 2
+ */
+function pg_cf_awaits_reply_value($value)
+{
+    if ($value === true) return 1;
+    if ($value === false) return 0;
+    if (is_int($value) || (is_string($value) && preg_match('/^[0-9]+$/', trim($value)))) {
+        $value = (int)$value;
+        if ($value === 1 || $value === 0) return $value;
+    }
+    return 2;
+}
+
+/**
  * Settings the editor owns for a page's own form.
  *
  * Only keys the widget actually carries are written, and the e-mail bodies are
@@ -1335,6 +1365,11 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
     }
     if (array_key_exists('double_opt_in', $settings) && pg_fs_ready()) {
         $set['double_opt_in'] = !empty($settings['double_opt_in']) ? '1' : '0';
+    }
+    // A template's form may say whether it waits for a reply; a form that
+    // says nothing keeps what it holds.
+    if (array_key_exists('awaits_reply', $settings) && pg_cf_awaits_reply_ready()) {
+        $set['awaits_reply'] = (string)pg_cf_awaits_reply_value($settings['awaits_reply']);
     }
     if (array_key_exists('confirmation_message', $settings)) {
         $msg = trim((string)$settings['confirmation_message']);
