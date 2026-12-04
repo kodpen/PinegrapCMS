@@ -92,7 +92,7 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
             $shades[$code] = (int) $steps[$key];
             $places[$code] = array(
                 'id'   => $code,
-                'text' => $on_map ? pg_dashboard_v2_salesmap_tip($entry) : pg_dashboard_v2_salesmap_tip(array('name' => pg_geo_country_label((string) $entry['name'], $code)) + $entry),
+                'text' => pg_dashboard_v2_salesmap_tip($on_map ? $entry : array('name' => pg_geo_country_label((string) $entry['name'], $code)) + $entry),
                 'url'  => $url);
         }
 
