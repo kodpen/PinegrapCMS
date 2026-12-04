@@ -539,7 +539,7 @@ function pg_problem_report_source_stopped_jobs($since, $now)
  * @param string[]   $roots
  * @return array empty when no step failed
  */
-function pg_problem_report_upgrade(array $marker = null, array $roots = array())
+function pg_problem_report_upgrade($marker = null, array $roots = array())
 {
     if (!is_array($marker) || empty($marker['version'])) {
         return array();
