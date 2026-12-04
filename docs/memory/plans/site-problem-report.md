@@ -22,13 +22,12 @@ description: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem repor
 ## What binds every step?
 - Off by default. The site's owner switches it on, sees the last report as it will be sent, downloads it, and switches it off at any time. Off in hosted and demo mode.
 - An anonymous report carries a random installation id, no Hostname and no licence key.
+- Owner (2026-12-04, `workflow/decisions-made-product-155.md`): the question is asked on every site where the Update channel is set, and the identity choice opens on anonymous.
 - It never runs in a visitor's request: only the general job's daily pass or the Send now button. A failed send is tried the next day and never reaches a page.
 - The repository is public: an issue made from a report never names a site.
 - PHP 7.1, no library; only the end of the log is read, as `error_spike` does.
 
 ## What is open?
-- Which identity choice is the default (proposed: anonymous).
-- Whether the question is asked on every site or only where the Update channel goes to beta.
 - Who opens the `bug` issue (proposed: a reader session that checks each signature against its `git_ref` first, not the server).
 - How long the vendor keeps a report.
 - The Kodpen API's side is in Kodpen's private repository: proposed here, not read.
