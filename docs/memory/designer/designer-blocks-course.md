@@ -14,7 +14,7 @@ description: The course block family (course- prefix, Courses group): four hidde
 
 ## How does a block reach the page?
 - Each root is a `section` with `data-pg-course="done|progress|lessons|mine"` and `hidden`: with the switch off, or no script, nothing shows (`catalog-binding-disabled-no-output.md`). The script and the door: `commerce/course-blocks.md`.
-- No display utility on the hidden roots: a `d-*` class is `!important` and would beat `[hidden]`.
+- No display utility on the hidden roots, nor on a list's first `li` (the row the script hides): a `d-*` class is `!important` and would beat `[hidden]`. The row's inner `div` lays out the name and badge, `flex-wrap` so a long badge drops under the name at 390 px. Before #13402 the `li` had `d-flex` and the sample row stayed on the site.
 - Every text the script writes comes from the page's labels (`pg_course_blocks_labels()`), so the stored words are the editor's sample.
 
 ## What in style_designer.src.js serves it?

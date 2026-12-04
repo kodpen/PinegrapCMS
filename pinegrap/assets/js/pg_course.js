@@ -95,13 +95,17 @@
     }
 
     // A list drawn from its first item, the template the block carries:
-    // the template is kept hidden and a copy is made per row.
+    // the template is taken out of the list on the first fill and kept on
+    // it for the next one (a press draws the list again), so the copies are
+    // the list's only children and its first and last rows keep their
+    // borders and corners; a copy is made per row.
     function fillList(block, rows, draw) {
         var list = first(block, 'data-pg-course-list');
-        var item = list && first(list, 'data-pg-course-item');
+        var item = list && (list.pgCourseItem || first(list, 'data-pg-course-item'));
         if (!item) return;
+        list.pgCourseItem = item;
+        if (item.parentNode) item.parentNode.removeChild(item);
         Array.prototype.slice.call(list.querySelectorAll('[data-pg-course-copy]')).forEach(function (el) { el.remove(); });
-        item.setAttribute('hidden', '');
         rows.forEach(function (row) {
             var copy = item.cloneNode(true);
             copy.removeAttribute('hidden');

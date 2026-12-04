@@ -48,7 +48,9 @@ function test_courses_template_offered()
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-mortarboard', $tpl['icon']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('forms', 'commerce', 'courses'), $tpl['features'], 'Publish switches on the forms, the shop and Courses');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'course_web', 'course_data', 'course_ux', 'members'), array_keys($tpl['folders']));
 	foreach (array('course_web', 'course_data', 'course_ux') as $key) pg_assert_same('private', $tpl['folders'][$key]['access'], "$key is private");
 	pg_assert_same('membership', $tpl['folders']['members']['access'], 'the library\'s folder is for members');
