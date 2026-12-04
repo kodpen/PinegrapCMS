@@ -22,7 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Whether the database keeps a task's chosen cover yet (2026.11.0,
- * 11.0.306). Without it every task shows its first picture.
+ * 11.0.309). Without it every task shows its first picture.
  *
  * @return bool
  */

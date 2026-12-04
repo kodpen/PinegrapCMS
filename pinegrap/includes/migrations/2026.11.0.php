@@ -292,7 +292,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
 	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
-	upgrade_2026_11_0_ws_task_cover();           // 11.0.306
+	upgrade_2026_11_0_ws_task_cover();           // 11.0.309
 
 }
 

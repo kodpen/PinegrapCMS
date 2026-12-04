@@ -13,7 +13,7 @@ module: ws_task_files
 - "Add a file" (dashed, as high as a card) sends the file as the channel's writing box does (`ws_attach`, words `<#task:N>`, so the channel shows it), takes the `file_id` that `ws_attach` now answers and saves the task with `<#file:N>` added at the description's end. A task whose channel the reader cannot read offers no "Add a file".
 
 ## How is the cover chosen?
-- `ws_tasks.cover_file_id` INT (2026.11.0, 11.0.306; owner approved 2026-12-04): a tagged file id once chosen, 0 by itself, -1 none.
+- `ws_tasks.cover_file_id` INT (2026.11.0, 11.0.309; owner approved 2026-12-04): a tagged file id once chosen, 0 by itself, -1 none.
 - Shown: the chosen picture while still tagged and openable, else the first such picture, else the main picture of the first tagged product, else none; -1 shows none (`ws_task_cover_choice()`, pure). A picture is jpg, jpeg, png, gif, webp, avif by name; SVG is not.
 - "Use as cover" calls `ws_task_cover` (panel action): the pressed picture, or -1 when it is the cover shown already ("a second press takes it off", `ws_task_cover_pressed()`). Only a tagged picture is taken.
 
