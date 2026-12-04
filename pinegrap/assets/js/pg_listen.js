@@ -61,6 +61,9 @@
     };
     // Marks that end a sentence when a space or the end follows them.
     var ENDS = '.!?…。！？';
+    // Full-width marks end one with nothing after them: Chinese and Japanese
+    // write no space between sentences.
+    var WIDE = '。！？';
 
     // A language tag without its private-use tail: "en-x-mtfrom-tr" is
     // "en"; "" for none or a tag that is only private use.
@@ -85,7 +88,7 @@
         for (var i = 0; i < t.length; i++) {
             if (ENDS.indexOf(t.charAt(i)) === -1) continue;
             while (i + 1 < t.length && ENDS.indexOf(t.charAt(i + 1)) !== -1) i++;
-            if (i + 1 === t.length || t.charAt(i + 1) === ' ') {
+            if (i + 1 === t.length || t.charAt(i + 1) === ' ' || WIDE.indexOf(t.charAt(i)) !== -1) {
                 sentences.push(t.slice(from, i + 1));
                 from = i + 1;
             }

@@ -110,6 +110,17 @@ console.log(JSON.stringify(L.pieces(art, "en").map(function (p) { return p.text;
 	pg_assert_same(str_repeat('word ', 59) . 'end.', implode(' ', array_slice($r, 0, count($r) - 2)), 'nothing lost between the pieces');
 }
 
+// Chinese and Japanese put no space after a full stop (。！？): each
+// sentence is still its own piece, not one cut at 200 characters mid-word.
+function test_listen_pieces_without_spaces()
+{
+	$r = _listen_node('console.log(JSON.stringify(L.split("図書館を開きました。本を読みました！楽しかったですか？はい")));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_same(array('図書館を開きました。', '本を読みました！', '楽しかったですか？', 'はい'), $r);
+}
+
 function test_listen_language_cut()
 {
 	$r = _listen_node('console.log(JSON.stringify([L.langOf("en-x-mtfrom-tr"), L.langOf(" TR "), L.langOf("pt-BR"), L.langOf("de-X-mt"), L.langOf(""), L.langOf(null), L.langOf("x-klingon")]));');
