@@ -573,11 +573,18 @@ if (function_exists('pg_site_push_ready') && pg_site_push_ready()) {
 // the change is also asked in is offered while the Workspace is on.
 if ($features_content_approval_shown) {
     $content_approval_channel = '';
+    // Whether the stored channel is one the list offers: one archived or
+    // deleted since is drawn as None and never asked in.
+    $content_approval_channel_listed = false;
 
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_channels')) {
         $content_approval_options = '<option value="0">' . h(lang('None')) . '</option>';
 
         foreach ((array) db_items("SELECT id, name FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name") as $content_approval_row) {
+            if ((int) $content_approval_row['id'] === $content_approval['channel_id']) {
+                $content_approval_channel_listed = true;
+            }
+
             $content_approval_options .= '<option value="' . (int) $content_approval_row['id'] . '"'
                 . (((int) $content_approval_row['id'] === $content_approval['channel_id']) ? ' selected="selected"' : '') . '>'
                 . h($content_approval_row['name']) . '</option>';
@@ -606,7 +613,7 @@ if ($features_content_approval_shown) {
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_features_fold_content_approval($content_approval['on'], ($content_approval_channel !== '') && ($content_approval['channel_id'] > 0));
+                        </div>') + pg_features_fold_content_approval($content_approval['on'], $content_approval_channel_listed);
 }
 
 // How long the published revisions of visual-designer pages and the

@@ -276,3 +276,14 @@ function test_settings_features_fold_images_offered_formats()
 	pg_assert_contains('pg_features_fold_images_offered(', substr($card, 0, $delivery), 'the offered formats are read before, whatever the columns');
 }
 
+// Content approval's line says a channel is asked in only when the stored
+// one is among the channels the card lists: an archived or deleted channel
+// shows None in the list and is never asked (pg_content_proposals_ask_where()).
+function test_settings_features_fold_content_approval_channel_listed()
+{
+	$card = settings_features_fold_test_card('pgset-content-approval');
+
+	pg_assert_contains('$content_approval_channel_listed = true;', $card, 'set while the stored channel is drawn as an option');
+	pg_assert_contains('pg_features_fold_content_approval($content_approval[\'on\'], $content_approval_channel_listed)', $card, 'the line reads it');
+	pg_assert_same('Changes to published pages wait for approval', pg_features_fold_content_approval(true, false)['line'], 'no channel named');
+}
