@@ -34026,6 +34026,13 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .pg-list-table-bar:not(.is-empty):has(> .pg-list-table-actions:not(:empty)) > :is(.pg-list-table-all, .pg-list-table-undo, .pg-list-table-quick-undo, .pg-list-table-quick-apply, .pg-list-table-tools) {
     order: 2;
   }
+  /* On that second row Select all starts from nothing, so the row never
+     breaks before the tools; it grows back to its own width where it has
+     room and shortens its label where it has not. */
+  .pg-list-table-bar:not(.is-empty):has(> .pg-list-table-actions:not(:empty)) > .pg-list-table-all {
+    flex: 1 1 0%;
+    max-width: max-content;
+  }
   /* Details is an icon like Columns, its name kept for a screen reader. */
   .pg-list-table-details-switch .pg-btn-label {
     position: absolute;
