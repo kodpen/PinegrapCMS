@@ -258,11 +258,13 @@ function pg_a11y_read_text($node)
     return trim(preg_replace('/\s+/u', ' ', $text));
 }
 
-// Whether the node or an ancestor is out of the accessibility tree.
+// Whether the node or an ancestor is out of the accessibility tree. The
+// content of <noscript> counts as out: a browser with scripts on shows none
+// of it (a tracking pixel, a fallback button).
 function pg_a11y_hidden($node)
 {
     for ($n = $node; $n && ($n->nodeType === XML_ELEMENT_NODE); $n = $n->parentNode) {
-        if ($n->hasAttribute('hidden') || (strtolower($n->getAttribute('aria-hidden')) === 'true')) {
+        if ($n->hasAttribute('hidden') || (strtolower($n->getAttribute('aria-hidden')) === 'true') || ($n->nodeName === 'noscript')) {
             return true;
         }
 
@@ -390,10 +392,15 @@ function pg_a11y_rule_main_missing($xpath)
 }
 
 // 1.3.1: headings go down one level at a time (h2 then h3, not h2 then h4).
+// A designed pop-up is printed in a <template> (auto_dialogs.php) and shown
+// on its own: its headings are an outline of their own, read apart from the
+// page's.
 function pg_a11y_rule_heading_order($xpath)
 {
     $examples = array();
-    $previous = 0;
+    // The last level per outline: the page (key 0) and each template.
+    $previous_by = array();
+    $templates = array();
 
     foreach ($xpath->query('//h1|//h2|//h3|//h4|//h5|//h6|//*[@role="heading"][@aria-level]') as $heading) {
 
@@ -407,11 +414,27 @@ function pg_a11y_rule_heading_order($xpath)
             continue;
         }
 
+        $template = $xpath->query('ancestor::template[1]', $heading)->item(0);
+        $key = 0;
+
+        if ($template) {
+            $key = array_search($template, $templates, true);
+
+            if ($key === false) {
+                $templates[] = $template;
+                $key = count($templates);
+            } else {
+                $key++;
+            }
+        }
+
+        $previous = isset($previous_by[$key]) ? $previous_by[$key] : 0;
+
         if ($previous && ($level > $previous + 1)) {
             $examples[] = pg_a11y_example($heading, 'h' . $previous . ' → h' . $level . ': ' . mb_substr(pg_a11y_text($heading), 0, 80));
         }
 
-        $previous = $level;
+        $previous_by[$key] = $level;
     }
 
     return $examples;
@@ -743,8 +766,10 @@ function pg_a11y_rule_contrast($xpath)
 
         $pixels = 0;
 
-        if (preg_match('/^([\d.]+)(px|pt)$/', $size, $m)) {
-            $pixels = ($m[2] === 'pt') ? (float) $m[1] * 4 / 3 : (float) $m[1];
+        // rem is the root size, 16px unless the site changes it; em and %
+        // depend on the parent and stay unknown.
+        if (preg_match('/^([\d.]+)(px|pt|rem)$/', $size, $m)) {
+            $pixels = ($m[2] === 'pt') ? (float) $m[1] * 4 / 3 : (($m[2] === 'rem') ? (float) $m[1] * 16 : (float) $m[1]);
         }
 
         $bold = in_array($weight, array('bold', 'bolder'), true) || ((int) $weight >= 700)
@@ -775,6 +800,15 @@ function pg_a11y_rule_target_size($xpath)
 
         if (!preg_match('/^([\d.]+)px$/', $width, $w) || !preg_match('/^([\d.]+)px$/', $height, $h)) {
             continue;
+        }
+
+        // A larger min-width or min-height is the size the browser draws.
+        if (preg_match('/^([\d.]+)px$/', pg_a11y_style_value($target, 'min-width'), $m) && ((float) $m[1] > (float) $w[1])) {
+            $w[1] = $m[1];
+        }
+
+        if (preg_match('/^([\d.]+)px$/', pg_a11y_style_value($target, 'min-height'), $m) && ((float) $m[1] > (float) $h[1])) {
+            $h[1] = $m[1];
         }
 
         if ((((float) $w[1] < 24) || ((float) $h[1] < 24)) && !pg_a11y_hidden($target)) {
@@ -1091,6 +1125,48 @@ function pg_a11y_page_covered($page_id)
 // ---- The report -----------------------------------------------------------
 
 /**
+ * The ids of the pages the report covers now (pg_a11y_pages()), listed once
+ * per request.
+ *
+ * @return int[]
+ */
+function pg_a11y_covered_page_ids()
+{
+    static $ids = null;
+
+    if ($ids === null) {
+        $ids = array_keys(pg_a11y_pages());
+    }
+
+    return $ids;
+}
+
+/**
+ * The SQL condition that keeps a page id column to the given pages. The
+ * report reads only the pages it covers now: a page moved to the Recycle
+ * Bin, made private or archived keeps its findings until the end of the next
+ * full pass, and was listed and counted until then. Pure.
+ *
+ * @param string $column e.g. 'seo_issue.entity_id'
+ * @param array  $ids    page ids
+ * @return string
+ */
+function pg_a11y_page_scope_sql($column, $ids)
+{
+    $clean = array();
+
+    foreach ((array) $ids as $id) {
+        if ((int) $id > 0) {
+            $clean[(int) $id] = (int) $id;
+        }
+    }
+
+    ksort($clean);
+
+    return $clean ? '(' . $column . ' IN (' . implode(',', $clean) . '))' : '(1 = 0)';
+}
+
+/**
  * Pages and occurrences per code across the site, for the checklist.
  *
  * @return array<string,array> code => array('pages' => int, 'occurrences' => int)
@@ -1102,7 +1178,7 @@ function pg_a11y_report_summary()
     foreach (db_items(
         "SELECT code, COUNT(DISTINCT entity_id) AS pages, SUM(occurrences) AS occurrences
         FROM seo_issue
-        WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_')
+        WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_') AND " . pg_a11y_page_scope_sql('entity_id', pg_a11y_covered_page_ids()) . "
         GROUP BY code") as $row) {
 
         $summary[$row['code']] = array('pages' => (int) $row['pages'], 'occurrences' => (int) $row['occurrences']);
@@ -1145,7 +1221,7 @@ function pg_a11y_report_rows($code, $limit)
         "SELECT seo_issue.entity_id AS page_id, page.page_name, seo_issue.code, seo_issue.severity, seo_issue.occurrences, seo_issue.detail, seo_issue.source
         FROM seo_issue
         JOIN page ON page.page_id = seo_issue.entity_id
-        WHERE (seo_issue.entity_type = 'page')" . $sql_code . "
+        WHERE (seo_issue.entity_type = 'page')" . $sql_code . " AND " . pg_a11y_page_scope_sql('seo_issue.entity_id', pg_a11y_covered_page_ids()) . "
         ORDER BY FIELD(seo_issue.severity, 'error', 'warning', 'notice'), seo_issue.code, page.page_name
         LIMIT " . (int) $limit);
 }
@@ -1165,7 +1241,7 @@ function pg_a11y_report_count($code)
         "SELECT COUNT(*)
         FROM seo_issue
         JOIN page ON page.page_id = seo_issue.entity_id
-        WHERE (seo_issue.entity_type = 'page')" . $sql_code);
+        WHERE (seo_issue.entity_type = 'page')" . $sql_code . " AND " . pg_a11y_page_scope_sql('seo_issue.entity_id', pg_a11y_covered_page_ids()));
 }
 
 /**
@@ -1317,14 +1393,17 @@ function pg_a11y_report_html($summary, $rows, $pages, $last_run, $site, $checked
     // as Latin-1 (core/dompdf-embedding.md).
     $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . h(lang('Accessibility report')) . '</title><style>'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:9pt;color:#212529}h1{font-size:15pt;margin:0 0 4pt}h2{font-size:11pt;margin:14pt 0 4pt}'
-        . 'table{width:100%;border-collapse:collapse}th,td{border:0.5pt solid #adb5bd;padding:3pt 4pt;text-align:left;vertical-align:top}th{background:#e9ecef}'
+        // A fixed layout with breaking words keeps a long page name or image
+        // address inside its column: an automatic one widened the findings
+        // table past the page edge and cut its last columns off.
+        . 'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:0.5pt solid #adb5bd;padding:3pt 4pt;text-align:left;vertical-align:top;word-wrap:break-word}th{background:#e9ecef}'
         . '.muted{color:#6c757d}.ok{color:#146c43}.fail{color:#b02a37}</style></head><body>'
         . '<h1>' . h(lang('Accessibility report')) . '</h1>'
         . '<p>' . h($site) . ' · ' . h(pg_a11y_pages_checked_text(($checked === null) ? $pages : $checked, $pages)) . ' · '
         . h($last_run ? lang(array('string' => 'last full check {var:1}', 'vars' => array(date('Y-m-d H:i', $last_run)))) : lang('no full check has finished yet')) . '</p>'
         . '<p class="muted">' . h(lang('The checks read the published markup of each page against WCAG 2.2. They cover only what can be checked automatically; every criterion still needs a person to review the rest.')) . ' '
         . h(lang('Contrast and target size are also measured in the Page Design Studio when a page is saved; those findings say so and when.')) . '</p>'
-        . '<h2>' . h(lang('Checklist')) . '</h2><table><tr><th>' . h(lang('Criterion')) . '</th><th>' . h(lang('Level')) . '</th><th>' . h(lang('Automatic check')) . '</th><th>' . h(lang('Result')) . '</th></tr>';
+        . '<h2>' . h(lang('Checklist')) . '</h2><table><tr><th style="width:28%">' . h(lang('Criterion')) . '</th><th style="width:9%">' . h(lang('Level')) . '</th><th style="width:40%">' . h(lang('Automatic check')) . '</th><th style="width:23%">' . h(lang('Result')) . '</th></tr>';
 
     foreach ($by_criterion as $number => $codes) {
         foreach ($codes as $code => $rule) {
@@ -1347,7 +1426,7 @@ function pg_a11y_report_html($summary, $rows, $pages, $last_run, $site, $checked
     $html .= '</table>';
 
     if ($rows) {
-        $html .= '<h2>' . h(lang('Findings')) . '</h2><table><tr><th>' . h(lang('Page')) . '</th><th>' . h(lang('Problem')) . '</th><th>' . h(lang('Times')) . '</th><th>' . h(lang('Example')) . '</th></tr>';
+        $html .= '<h2>' . h(lang('Findings')) . '</h2><table><tr><th style="width:24%">' . h(lang('Page')) . '</th><th style="width:30%">' . h(lang('Problem')) . '</th><th style="width:9%">' . h(lang('Times')) . '</th><th style="width:37%">' . h(lang('Example')) . '</th></tr>';
 
         foreach ($rows as $row) {
             $note = pg_a11y_measured_note(isset($row['source']) ? $row['source'] : '');
