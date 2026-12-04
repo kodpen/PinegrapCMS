@@ -12960,6 +12960,7 @@
     "Type a server name such as mastodon.example, an address on it or a handle.": "mastodon.example gibi bir sunucu adı, üzerindeki bir adres veya bir kullanıcı adı yazın.",
     "Type a time, and an end after the start.": "Bir saat yazın; bitiş başlangıçtan sonra olmalı.",
     "Type a whole number from 0 to {var:1}; 0 means no limit.": "0 ile {var:1} arasında bir tam sayı yazın; 0 sınır yok demektir.",
+    "Type a whole number from {var:1} to {var:2}.": "{var:1} ile {var:2} arasında bir tam sayı yazın.",
     "Type a whole number of days from 0 to {var:1}; 0 means the credit never expires.": "0 ile {var:1} arasında tam gün sayısı yazın; 0 kredinin hiç sona ermediği anlamına gelir.",
     "Type a word and I will look through every page: posts, projects, the now page. The part that answers you opens with your words marked.": "Bir kelime yaz, her sayfaya bakayım: yazılar, projeler, Şimdi sayfası. Seni yanıtlayan bölüm, aradığın kelimeler işaretlenmiş olarak açılır.",
     "Type an address instead": "Bunun yerine adres yaz",
