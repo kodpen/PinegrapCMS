@@ -240,3 +240,15 @@ JS
 	pg_assert_same(array(0, 1), $result['all'], 'every slide hidden: all are shown');
 	pg_assert_same(array(1, 2, 2, 2, 0, 1, 0, 2, 'close', -1), $result['keys'], 'Present\'s keys, no wrap at either end, Escape closes');
 }
+
+// The strip goes under the slide by the room the view has, not by the
+// window: in the File Manager's Details pane (330 px on a wide screen) a row
+// left the slide a sliver beside the strip.
+function test_office_pptx_slides_narrow_room()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true((bool) preg_match('/\.office-slides-view \{[^}]*container-type: inline-size;[^}]*container-name: pgslides;/', $css), 'the view is the container its layout asks');
+	pg_assert_true((bool) preg_match('/@container pgslides \(max-width: 47\.98rem\) \{\s*\.office-slides-body \{\s*flex-direction: column-reverse;/', $css), 'the strip goes under the slide in a narrow view');
+	pg_assert_false((bool) preg_match('/@media \(max-width: 767\.98px\) \{\s*\.office-slides-body/', $css), 'not by the window\'s width');
+}
