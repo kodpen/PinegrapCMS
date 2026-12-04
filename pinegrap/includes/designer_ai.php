@@ -3029,7 +3029,13 @@ function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$tota
 
             $markup = ($spec[1] === 'inline');
             $count = 0;
-            $new = $markup ? pg_design_ai_replace_in_markup($value, $pattern, $replace, $count) : pg_design_ai_replace_in_words($value, $pattern, $replace, false, $count);
+            if ($markup) {
+                $new = pg_design_ai_replace_in_markup($value, $pattern, $replace, $count);
+            } elseif (($spec[0] === 'text') && ($node['type'] === 'semantic')) {
+                $new = pg_design_ai_replace_in_sentence($value, $pattern, $replace, $count);
+            } else {
+                $new = pg_design_ai_replace_in_words($value, $pattern, $replace, false, $count);
+            }
 
             if (($count > 0) && ($new !== $value)) {
                 pg_tr_field_set($node['props'], $spec[0], $new);
@@ -3111,6 +3117,39 @@ function pg_design_ai_replace_in_markup($html, $pattern, $replace, &$count = 0)
 
         $n = 0;
         $parts[$i] = pg_design_ai_replace_in_words($part, $pattern, $replace, true, $n);
+        $count += $n;
+    }
+
+    return implode('', $parts);
+}
+
+/**
+ * Replaces in a semantic element's text, a sentence with values: a {var:N}
+ * marker is where a child element is drawn (pg_sentence_layout()), never
+ * words, so only the words between the markers are read.
+ *
+ * @param string $text
+ * @param string $pattern pg_design_ai_find_pattern()
+ * @param string $replace written as is
+ * @param int    $count   set to the number of replacements
+ * @return string
+ */
+function pg_design_ai_replace_in_sentence($text, $pattern, $replace, &$count = 0)
+{
+    $count = 0;
+    $parts = preg_split('/(\{var:[1-9][0-9]?\})/', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    if (!is_array($parts)) {
+        return (string) $text;
+    }
+
+    foreach ($parts as $i => $part) {
+        if (($i % 2 === 1) || ($part === '')) {
+            continue;
+        }
+
+        $n = 0;
+        $parts[$i] = pg_design_ai_replace_in_words($part, $pattern, $replace, false, $n);
         $count += $n;
     }
 

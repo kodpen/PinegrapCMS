@@ -215,3 +215,35 @@ function test_designer_ai_replace_text_route_refusal()
 	pg_assert_true(is_array($hint), 'a hint');
 	pg_assert_contains('design_pages_get', $hint['hint'], 'names the page read');
 }
+
+// A sentence with values ({var:N} where each child element is drawn) keeps
+// its markers: they are the places of the elements, not words.
+function test_designer_ai_replace_text_keeps_sentence_markers()
+{
+	$tree = pg_design_ai_tree(array(
+		'type'     => 'root',
+		'_id'      => 'sd_1',
+		'props'    => array(),
+		'children' => array(
+			array(
+				'type'     => 'semantic',
+				'_id'      => 'sd_2',
+				'props'    => array('tag' => 'p', 'text' => 'Pay {var:1} in 1 go'),
+				'children' => array(
+					array('type' => 'semantic', '_id' => 'sd_3', 'props' => array('tag' => 'b', 'text' => '10 TL'), 'children' => array()),
+				),
+			),
+		),
+	));
+
+	$one = pg_design_ai_apply_ops($tree, array(array('op' => 'replace_text', 'find' => '1', 'replace' => 'one')));
+
+	pg_assert_same(true, $one['ok'], 'ok');
+	pg_assert_same('Pay {var:1} in one go', _designer_ai_replace_text_node($one['tree'], 'sd_2'), 'the marker kept');
+	pg_assert_same('one0 TL', _designer_ai_replace_text_node($one['tree'], 'sd_3'), 'the value\'s own words');
+
+	$var = pg_design_ai_apply_ops($tree, array(array('op' => 'replace_text', 'find' => 'var', 'replace' => 'v', 'node' => 'sd_2')));
+
+	pg_assert_same(false, $var['ok'], 'a marker is no match');
+	pg_assert_same('design_text_not_found', $var['code'], 'not found');
+}
