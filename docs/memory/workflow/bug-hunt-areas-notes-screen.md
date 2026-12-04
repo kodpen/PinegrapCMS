@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-notes-screen
-description: The bug hunt in the My Notes screen as redrawn by NR1 to NR3 (2026-12-04, #13138): two folder faults fixed, three workspace.js faults left as issues, what read clean
+description: The bug hunt in the My Notes screen as redrawn by NR1 to NR3 (2026-12-04, #13138): two folder faults fixed, three workspace.js faults opened as issues and fixed by #13154, what read clean
 ---
 
 ## Which area was it?
@@ -13,6 +13,7 @@ description: The bug hunt in the My Notes screen as redrawn by NR1 to NR3 (2026-
 - Tested in Node by `tests/workspace_note_groups_js_test.php`.
 
 ## Which issues were opened?
+- All three fixed together by #13154 (`workspace/notes-screen-leaving-unsaved.md`, `workspace/notes-screen-opening.md`, `workspace/notes-list-focus-kept.md`).
 - #13140: opening another note while the save fails drops what was typed (`save()` resolves on a failure); deleting another note stops the open note's pending save.
 - #13141: `?note=` of a deleted note leaves the note card empty, with no fall back to `openFirst()`.
 - #13142: the list's 30-second reload (and each save) takes the keyboard focus off a row to the page's start.
