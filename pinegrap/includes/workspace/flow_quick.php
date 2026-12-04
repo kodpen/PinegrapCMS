@@ -120,13 +120,15 @@ function ws_flow_quick_groups()
 /**
  * The kinds of box that are never a step of their own here: the End for
  * each box, placed after a loop's steps; End, since a chain ends where its
- * steps end; the value boxes, which no arrow reaches. Pure.
+ * steps end; the value boxes, which no arrow reaches; an assistant's job,
+ * whose Job tab (records, memory, report channel) is set on the canvas.
+ * Pure.
  *
  * @return string[]
  */
 function ws_flow_quick_kinds_left_out()
 {
-    return array('for_each_end', 'end', 'constants', 'value');
+    return array('for_each_end', 'end', 'constants', 'value', 'assist');
 }
 
 /**

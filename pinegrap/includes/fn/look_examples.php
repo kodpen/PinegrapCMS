@@ -490,6 +490,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_slides_pattern($p);
     $patterns[] = pg_look_examples_tools_dock_pattern($p);
     $patterns[] = pg_look_examples_flow_box_pattern($p);
+    $patterns[] = pg_look_examples_assist_card_pattern($p);
     $patterns[] = pg_look_examples_canvas_tools_pattern();
     $patterns[] = pg_look_examples_add_list_pattern();
     $patterns[] = pg_look_examples_flow_trial_pattern();
@@ -1518,6 +1519,70 @@ function pg_look_examples_flow_box_pattern($p)
             . $box('wsf-group-values', 16, 178, 'bi-braces', lang('Constants'), lang('Shop links'), lang('Three values'), false, false, false)
             . '</div></div></div>'
             . '<p class="pg-text-meta">' . h(lang('From the Flows canvas: a box is a card with its kind on a tile in its group\'s colour, then the kind, the title and what it does, each cut to the width with the whole text in its tooltip. The out port is a dot on the right edge; the in port shows on pointing. Chosen: the ring. A problem keeps its red line, a value box its dashed border; an arrow of a box with several outcomes carries the outcome on a pill. The List view, the run view and the read-only card draw the same box.')) . '</p>',
+    );
+}
+
+/**
+ * The work card of a "Complete with an assistant" box (assist_card.php): the
+ * one message its job keeps up to date in the report channel, drawn by the
+ * same function as in the channel, Working, Waiting and Done.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_assist_card_pattern($p)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    $now = 100000;
+    $job = function ($id, $status, $outcome, $fields = array()) use ($now) {
+        return $fields + array(
+            'id' => $id, 'flow_id' => 1, 'run_id' => $id, 'node_id' => 'job', 'mode' => 'list', 'status' => $status, 'outcome' => $outcome, 'error' => '',
+            'config' => json_encode(array('box_title' => lang('Blog upkeep'), 'flow_name' => lang('Daily upkeep'))), 'log' => '', 'summary' => '',
+            'decide_until' => 0, 'started_at' => $now - 252, 'finished_at' => 0, 'tokens_in' => 0, 'tokens_out' => 0, 'left_over' => 0,
+        );
+    };
+    $titles = array('Winter garden care guide', '2026 shipping rates', 'About us', 'Summer campaign 2024', 'Contact', 'Opening hours');
+    $items = function ($statuses) use ($titles) {
+        $list = array();
+
+        foreach ($statuses as $i => $status) {
+            $list[] = array('id' => $i + 1, 'position' => $i + 1, 'record_type' => 'page', 'record_id' => $i + 1, 'title' => $titles[$i % count($titles)] . ($i >= count($titles) ? ' ' . ($i + 1) : ''),
+                'status' => $status[0], 'note' => '', 'question' => $status[1] ?? '');
+        }
+
+        return $list;
+    };
+    $change = function ($record, $status, $can, $by = '') {
+        return array(
+            array('id' => $record, 'record_type' => 'page', 'record_id' => $record, 'status' => $status, 'error' => ''),
+            array('id' => $record, 'type_label' => lang('Page'), 'reason' => lang('Shorter meta description'), 'can_apply' => $can, 'can_dismiss' => $can, 'decided_by' => $by),
+        );
+    };
+    $card = function ($row, $statuses, $pairs) use ($items, $now) {
+        $changes = array();
+        $entries = array();
+
+        foreach ($pairs as $pair) {
+            $changes[] = $pair[0];
+            $entries[$pair[0]['id']] = $pair[1];
+        }
+
+        $reader = array('sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
+
+        return ws_assist_card_html(ws_assist_card_data($row, $items($statuses), $changes, $entries, $reader, $now));
+    };
+    $question = json_encode(array('text' => lang('The campaign is over. Take the page out of search?'), 'choices' => array(lang('Take out'), lang('Add a note'))));
+    $long = array_fill(0, 12, array('nothing'));
+
+    return array(
+        'id'      => 'pattern-assist-card',
+        'title'   => lang('Assistant work card'),
+        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
+        'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
+            . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)))
+            . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected')), $long), array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false))) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with View change, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>',
     );
 }
 

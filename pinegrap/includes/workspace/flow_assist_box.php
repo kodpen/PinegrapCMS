@@ -16,9 +16,6 @@
  * somebody's rights as it is published. Every setting is read through
  * ws_step_assist_normalize(). The job that runs it waits on assist:<job id>.
  *
- * The box is offered and published only while WS_ASSIST_READY is true; a
- * site may define it true beforehand (a sandbox), which keeps it.
- *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -28,9 +25,6 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
-
-/** Whether the box is offered and may be published. */
-defined('WS_ASSIST_READY') || define('WS_ASSIST_READY', false);
 
 /** The characters of the instruction, and of the memory texts handed over in all. */
 define('WS_ASSIST_INSTRUCTION_MAX', 4000);
@@ -226,19 +220,6 @@ function ws_step_assist_problems($config, $name)
 }
 
 /**
- * The sentence that keeps a flow holding the box from being published while
- * the box is not ready on the site, '' once it is. Pure.
- *
- * @param string $name
- * @param bool   $ready WS_ASSIST_READY
- * @return string
- */
-function ws_step_assist_not_ready($name, $ready)
-{
-    return $ready ? '' : lang(array('string' => 'The box {var:1} cannot be published yet: this site does not run assistant jobs.', 'vars' => $name));
-}
-
-/**
  * The key a box waits on: its job. Pure.
  *
  * @param int $job_id
@@ -325,15 +306,15 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
 }
 
 /**
- * What the canvas offers for the box: false while the box is not ready,
- * else the assistants and the memory entries to choose from.
+ * What the canvas offers for the box: false before the database holds the
+ * jobs' tables, else the assistants and the memory entries to choose from.
  *
  * @param array $viewer
  * @return array|false assistants, memory, records_max, sources, filters
  */
 function ws_step_assist_form($viewer)
 {
-    if (!WS_ASSIST_READY) {
+    if (!function_exists('ws_assist_ready') || !ws_assist_ready()) {
         return false;
     }
 
@@ -397,15 +378,28 @@ function ws_step_assist_check($viewer, $config)
     }
 
     // A list's records: a source the person reads, filters that fit it.
-    $records = ws_assist_list_refusal($config, ($config['mode'] === 'list') ? ws_assist_sources($viewer) : array());
+    $sources = ($config['mode'] === 'list') ? ws_assist_sources($viewer) : array();
+    $records = ws_assist_list_refusal($config, $sources);
 
     if ($records !== '') {
         return $fail($records);
     }
 
+    $model = (strpos($config['assistant'], 'model:') === 0) && function_exists('ws_model_agent_row') ? ws_model_agent_row(ws_model_agent_id_of($config['assistant'])) : null;
+
+    // And a kind the job's gate lets it read: the assistant's application
+    // must hold the read scope of the source's records.
+    if ($config['mode'] === 'list') {
+        $source = $sources[$config['source']];
+        $unread = ws_step_assist_source_refusal((string) $assistants[$config['assistant']]['name'], (string) $source['label'], (string) $source['type'], ws_step_assist_readable($viewer, $model));
+
+        if ($unread !== '') {
+            return $fail($unread);
+        }
+    }
+
     // The assistant is asked in the report channel, so it must be allowed
     // there: Pinegrap AI by the channel's rule, a model assistant by its row.
-    $model = (strpos($config['assistant'], 'model:') === 0) && function_exists('ws_model_agent_row') ? ws_model_agent_row(ws_model_agent_id_of($config['assistant'])) : null;
     $allowed = $model ? ws_model_channel_allowed($model, $channel) : (($config['assistant'] === 'ai') && ws_ai_channel_allowed($channel));
     $refusal = ws_step_assist_channel_refusal((string) $assistants[$config['assistant']]['name'], (string) $channel['name'], $allowed);
 
@@ -418,6 +412,51 @@ function ws_step_assist_check($viewer, $config)
         'assistant_name' => (string) $assistants[$config['assistant']]['name'],
         'channel_name'   => (string) $channel['name'],
     ) + $config);
+}
+
+/**
+ * The kinds of record an assistant reads in a job: those of the person's
+ * that its application holds the read scope of (ws_ai_readable_types(),
+ * the gate's own list), for a model assistant through its application.
+ *
+ * @param array      $viewer
+ * @param array|null $model the model assistant's row, null for Pinegrap AI
+ * @return array type => label
+ */
+function ws_step_assist_readable($viewer, $model)
+{
+    $before = function_exists('ws_model_running') ? ws_model_running() : null;
+
+    if ($model) {
+        ws_model_running($model);
+    }
+
+    $readable = ws_ai_readable_types($viewer);
+
+    if ($model) {
+        ws_model_running(is_array($before) ? $before : null);
+    }
+
+    return $readable;
+}
+
+/**
+ * Why a list's source is one the job could read nothing of: the gate is
+ * off for its kind of record; '' when it reads it. Pure but for lang().
+ *
+ * @param string $assistant the assistant's name
+ * @param string $label     the source's
+ * @param string $type      its kind of record
+ * @param array  $readable  ws_step_assist_readable()
+ * @return string
+ */
+function ws_step_assist_source_refusal($assistant, $label, $type, $readable)
+{
+    if (isset($readable[(string) $type])) {
+        return '';
+    }
+
+    return lang(array('string' => '{var:1} may not read {var:2}: its application has no permission for these records.', 'vars' => array((string) $assistant, (string) $label)));
 }
 
 /**

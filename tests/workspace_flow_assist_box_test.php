@@ -56,7 +56,7 @@ function workspace_flow_assist_box_test_problems($config)
 
 function test_workspace_flow_assist_box_limits()
 {
-	pg_assert_false(WS_ASSIST_READY, 'not offered until the site runs assistant jobs');
+	pg_assert_false(defined('WS_ASSIST_READY'), 'no switch: the box is offered wherever the Workspace runs');
 	pg_assert_same(4000, WS_ASSIST_INSTRUCTION_MAX);
 	pg_assert_same(8000, WS_ASSIST_MEMORY_MAX);
 	pg_assert_same(50, WS_ASSIST_RECORDS_MAX);
@@ -68,7 +68,6 @@ function test_workspace_flow_assist_box_limits()
 	pg_assert_same(1800, WS_ASSIST_TIME, 'thirty minutes');
 	pg_assert_same(24, WS_ASSIST_CLOSES_DEFAULT);
 	pg_assert_same(720, WS_ASSIST_CLOSES_MAX, 'as the Ask for approval box');
-	pg_assert_contains("defined('WS_ASSIST_READY') || define('WS_ASSIST_READY', false);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flow_assist_box.php'), 'a site may switch it on beforehand');
 }
 
 // A step kind of its own: the instruction takes values, what the job gave
@@ -206,28 +205,44 @@ function test_workspace_flow_assist_box_problems()
 	pg_assert_contains('ws_step_agent_form_list($viewer)', $who, 'allowed in a channel the person writes in');
 }
 
-// While the site runs no assistant jobs a flow holding the box is not
-// published, and a run that meets it fails with the reason.
-function test_workspace_flow_assist_box_not_published_while_not_ready()
+// A flow holding a whole box is published, and a run that meets it starts
+// the job.
+function test_workspace_flow_assist_box_published()
 {
 	$whole = array('assistant' => 'ai', 'instruction' => 'Bring the post up to date.', 'channel_id' => 4);
-	pg_assert_same(array('bad_config: The box Complete with an assistant cannot be published yet: this site does not run assistant jobs.'), workspace_flow_assist_box_test_problems($whole));
-	pg_assert_same('', ws_step_assist_not_ready('Upkeep', true), 'nothing once ready');
-	pg_assert_same(4, count(workspace_flow_assist_box_test_problems(array())), 'three settings and the site');
-	pg_assert_contains("ws_step_assist_not_ready(lang('Complete with an assistant'), false)", workspace_flow_assist_box_test_source('ws_step_run'), 'a run fails it');
+	pg_assert_same(array(), workspace_flow_assist_box_test_problems($whole));
+	pg_assert_same(3, count(workspace_flow_assist_box_test_problems(array())), 'three settings');
+	pg_assert_contains('ws_assist_job_start($run, $step, $node, $owner, $action, $routed);', workspace_flow_assist_box_test_source('ws_step_run'), 'a run starts the job');
+	pg_assert_false(function_exists('ws_step_assist_not_ready'), 'no sentence holds it back');
 }
 
-function test_workspace_flow_assist_box_not_offered()
+// Offered on the canvas and to Pinegrap AI's drafts; the canvas is offered
+// nothing only before the database holds the jobs' tables.
+function test_workspace_flow_assist_box_offered()
 {
-	pg_assert_true(in_array('assist', ws_flow_kinds_not_offered(), true));
-	pg_assert_false(ws_step_assist_form(array('id' => 1)), 'the canvas is offered nothing');
+	pg_assert_false(in_array('assist', ws_flow_kinds_not_offered(), true));
+	pg_assert_contains('ws_assist_ready()', workspace_flow_assist_box_test_source('ws_step_assist_form'), 'the tables are there');
+	pg_assert_false(ws_step_assist_form(array('id' => 1)), 'without the database the canvas is offered nothing');
 
 	$offered = array_column(ws_flow_ai_catalogue_hints(array_values(array_filter(ws_flow_kind_catalogue(), function ($kind) {
 		return !in_array($kind['kind'], ws_flow_kinds_not_offered(), true);
 	})), array()), 'kind');
 
-	pg_assert_false(in_array('assist', $offered, true), 'Pinegrap AI does not draft it');
+	pg_assert_true(in_array('assist', $offered, true), 'Pinegrap AI may draft it');
 	pg_assert_contains("'assist'] = function_exists('ws_step_assist_form') ? ws_step_assist_form(\$viewer) : false;", workspace_flow_assist_box_test_source('ws_flow_js_config'));
+}
+
+// A list's source whose records the assistant's application may not read
+// is named as the box is published: the job's gate would read nothing.
+function test_workspace_flow_assist_box_source_gate()
+{
+	pg_assert_same('', ws_step_assist_source_refusal('Pinegrap AI', 'Blog posts', 'form', array('form' => 'Form', 'page' => 'Page')));
+	pg_assert_same('Pinegrap AI may not read Blog posts: its application has no permission for these records.', ws_step_assist_source_refusal('Pinegrap AI', 'Blog posts', 'form', array('page' => 'Page')));
+
+	$check = workspace_flow_assist_box_test_source('ws_step_assist_check');
+	pg_assert_contains('ws_step_assist_readable($viewer, $model)', $check, 'the kinds the gate reads, through the assistant\'s application');
+	pg_assert_contains('ws_ai_readable_types($viewer)', workspace_flow_assist_box_test_source('ws_step_assist_readable'), 'the gate\'s own list');
+	pg_assert_contains('ws_ai_readable_types($actor)', workspace_flow_assist_box_test_source('ws_assist_gate'), 'which the gate asks');
 }
 
 function test_workspace_flow_assist_box_tier_and_catalogue()

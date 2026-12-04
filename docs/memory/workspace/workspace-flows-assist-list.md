@@ -8,7 +8,7 @@ description: Jobs of the flow box "Complete with an assistant" over a list: the 
 
 ## Which records can a list go through?
 - `ws_assist_sources($actor)`: `form:<page_id>` for each custom form in a folder the person edits (`ws_viewer_folder_open()`, no Recycle Bin, `forms` right via `ws_ref_types()`), and `page` for the pages of those folders.
-- Each row comes from `ws_assist_source_sql()` (table, id, where, `review` kind, `changed` column) with `ids()`, `count()`, `title()`, `fields()` (of `ws_ai_record_present()`). A later source is one more row.
+- Each row comes from `ws_assist_source_sql()` (table, id, where, `review` kind, `changed` column) with `ids()`, `count()`, `title()`, `fields()` (of `ws_ai_record_present()`).
 - The box keeps `source` as the key (`ws_assist_source_key()`); an older free line becomes ''.
 
 ## Which filters?
@@ -20,10 +20,10 @@ description: Jobs of the flow box "Complete with an assistant" over a list: the 
 - `cursor_from` is the first record taken; `cursor_to` is written at the end (`ws_assist_list_cursor_end()`): the last record reached in order before the first one left, so records not reached come first next run.
 
 ## How does a list job run?
-- `ws_assist_list_start()` writes the items first: `queued`, or `skipped` (log `skipped`) by `ws_assist_skip_verdict()`: switch on, the last look ended `nothing`/`applied`/`rejected`, equal `content_hash` (sha1 of `ws_assist_fields_text()`). No item: ends `nothing` at once, no request.
+- `ws_assist_list_start()` writes the items: `queued`, or `skipped` (log `skipped`) by `ws_assist_skip_verdict()`: switch on, the last look ended `nothing`/`applied`/`rejected`, equal `content_hash` (sha1 of `ws_assist_fields_text()`). No item: ends `nothing` at once, no request.
 - `ws_assist_job_advance()` hands the next queued item over: one `ws_ai_requests` row (`ws_assist_request_add()`), the item's `request_id`. The turn's brief adds the record as data (`ws_assist_record_brief()`), turns `WS_ASSIST_STEPS_RECORD` (`ws_assist_turns()`), changes left of the job's limit. propose_change and ask_question on another record are refused (log `refused`, action `other`).
 - An answer ends the item `nothing` (two sentences in `note`; proposals, questions stay); a failure `failed`, the job goes on. Every reached item failed: `failed`.
-- Limits (`ws_assist_advance_verdict()`): `WS_ASSIST_TIME` since the job started, the change limit; the token stop and a person's Stop call `ws_assist_job_stop($job, $why)`: queued items become `left`, log `stopped`, the record in hand finishes. Outcome rules of the box hold (`partial` only when nothing was applied).
+- Limits (`ws_assist_advance_verdict()`): `WS_ASSIST_TIME` since the job started, the change limit; the token stop and the card's Stop call `ws_assist_job_stop($job, $why, $by)` (log `stopped`, `by` the person): queued items become `left`, the record in hand finishes. Outcome rules of the box hold (`partial` only when nothing was applied).
 - Values: `summary` is the counts in a sentence, `left` is `left_over` plus items `left`; tokens are the sum of the job's requests.
 
 ## What does the Job tab show?

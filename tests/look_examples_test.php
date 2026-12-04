@@ -359,6 +359,24 @@ function test_look_examples_flow_box()
 	pg_assert_contains('id="dark-flow-arrow"', $html, 'the arrowhead is the pane\'s own');
 }
 
+// The assistant's work card: drawn by the channel's own function, three
+// states, the decisions only on the waiting one.
+function test_look_examples_assist_card()
+{
+	$html = array_column(pg_look_examples_patterns('light'), 'html', 'id')['pattern-assist-card'];
+
+	pg_assert_same(3, substr_count($html, 'class="pg-card-inner ws-assist-card ws-assist-'), 'three cards');
+	pg_assert_contains('ws-assist-working', $html);
+	pg_assert_contains('ws-assist-waiting', $html);
+	pg_assert_contains('ws-assist-done', $html);
+	pg_assert_same(1, substr_count($html, 'class="progress ws-assist-progress"'), 'the bar while it works');
+	pg_assert_same(2, substr_count($html, 'data-ws-assist="apply"'), 'a yes for each waiting proposal');
+	pg_assert_same(1, substr_count($html, 'data-ws-assist="apply-all"'), 'Approve all once');
+	pg_assert_same(1, substr_count($html, 'class="ws-assist-question"'), 'the question');
+	pg_assert_same(1, substr_count($html, 'data-ws-assist="stop"'), 'Stop while it works');
+	pg_assert_same(0, substr_count($html, ' id="'), 'no ids, so both panes draw it');
+}
+
 // The confirm History takes back: blue tile, filled button, the History
 // note, no danger button.
 function test_look_examples_confirm_undone_by_history()

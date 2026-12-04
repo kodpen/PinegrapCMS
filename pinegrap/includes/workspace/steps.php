@@ -938,9 +938,8 @@ function ws_step_config_problems($kind, $config, $name, $joined = false)
             $problems = ws_step_agent_problems($config, $name);
             break;
 
-        // Not published while the site does not run assistant jobs.
         case 'assist':
-            $problems = array_values(array_filter(array_merge(ws_step_assist_problems($config, $name), array(ws_step_assist_not_ready($name, WS_ASSIST_READY)))));
+            $problems = ws_step_assist_problems($config, $name);
             break;
     }
 
@@ -2248,16 +2247,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     }
 
     // An assistant's job is written and handed over, and the box waits for
-    // it (assist_jobs.php). A site that does not run assistant jobs starts
-    // none: the box fails with the reason.
+    // it (assist_jobs.php).
     if ($kind === 'assist') {
-        if (!WS_ASSIST_READY) {
-            $end = ws_step_settlement(false, $routed);
-            ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], ws_step_assist_not_ready(lang('Complete with an assistant'), false));
-
-            return;
-        }
-
         ws_assist_job_start($run, $step, $node, $owner, $action, $routed);
         return;
     }
