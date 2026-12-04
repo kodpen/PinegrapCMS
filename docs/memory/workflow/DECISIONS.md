@@ -351,6 +351,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-161.md: Which fields are added to the Form palette? (owner, 2026-12-04, agent channel poll 24, message 355)
 - decisions-made-product-161.md: Is a form's answers summary shown? (owner, 2026-12-04, agent channel poll 25, message 356)
 - decisions-made-product-161.md: Where is it built?
+- decisions-made-product-162.md: Where are the rules and the earlier parts?
+- decisions-made-product-162.md: Is next year's work laid out as a map of four quarters? (owner, 2026-12-04, agent channel poll 33, message 449)
+- decisions-made-product-162.md: What does a session do with it?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)

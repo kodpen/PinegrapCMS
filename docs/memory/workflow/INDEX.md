@@ -378,7 +378,7 @@
 - claude-context-reader.md: tools/claude_context.php reads a Claude Code session's used context from its newest transcript; ws_profile.php --context=auto sends it (#11871)
 - coordinator-context.md: Keeping a coordinator's context small (2026-11-04): what its first turn and each check-in read, tools/free_work.php for free work, what it never reads whole
 - coordinator-limits.md: Coordinator rules: model and effort, the limit guard, a new worker for a decided draft, the session depth limit of 8, archiving done workers and old coordinators [decision: here]
-- coordinator-no-plans.md: Design template plans are paused (2026-11-09) but for the lines the owner opened on 2026-11-11, and low priority (2026-11-08); open bug issues are work like plan steps; bug hunts fill the rest [decision: decisions-made-product-154.md]
+- coordinator-no-plans.md: Design template plans are paused (2026-11-09) but for the lines the owner opened on 2026-11-11, and low priority (2026-11-08); open bug issues are work like plan steps; bug hunts fill the rest [decision: decisions-made-product-154.md, decisions-made-product-162.md]
 - coordinator-todo-list.md: Coordinator's to-do list (2026-10-27): one item per worker PR in the list shown in its own window, added when the draft is on GitHub, struck through once the PR is merged
 - coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27) [decision: here]
 - coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task [decision: here]
@@ -480,6 +480,7 @@
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
 - decisions-made-product-160.md: Decisions made, product part 160 (2026-12-04), forms: a form widget standing on several pages is held as one form by its form name; a form gets a "Waits for a reply" setting that starts by its fields
 - decisions-made-product-161.md: Decisions made, product part 161 (2026-12-04), designed forms: wider conditions and "Try the form" on the canvas, six new form fields, a summary of answers
+- decisions-made-product-162.md: Decisions made, product part 162 (2026-12-04): no year-long map; the open plans are finished before the launch, the Board plan keeps every step, the rest follows the launch
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
