@@ -84,6 +84,18 @@ function test_connections_screen_search_folds_accents_beyond_turkish()
 	pg_assert_same(array('m'), array_keys(pg_connections_screen_search($rows, 'marktplatze')), 'marktplatze finds Marktplätze');
 }
 
+// An empty list names its cause: a search nothing matches, or a state
+// filter that leaves none of the search's matches.
+function test_connections_screen_an_empty_list_names_its_cause()
+{
+	$rows = connections_screen_test_rows();
+	$found = pg_connections_screen_counts(pg_connections_screen_search($rows, 'stripe'));
+
+	pg_assert_same('no_state', pg_connections_screen_empty_cause('stripe', $found), 'Stripe is found, only not in this state');
+	pg_assert_same('no_match', pg_connections_screen_empty_cause('zapier', pg_connections_screen_counts(pg_connections_screen_search($rows, 'zapier'))), 'nothing matches the search');
+	pg_assert_same('no_state', pg_connections_screen_empty_cause('', pg_connections_screen_counts($rows)), 'no search: the filter is the cause');
+}
+
 function test_connections_screen_hides_a_row_whose_place_the_user_may_not_open()
 {
 	$categories = array('commerce' => true);

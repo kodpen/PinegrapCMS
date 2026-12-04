@@ -21,7 +21,7 @@ module: connections_screen
 - A long group folds after its attention and connected rows (at least two; never one row alone): "Show all (N more)". No fold while a search or filter is on.
 
 ## How do the search and filter work?
-- Both in the address: `?q=` (every word in the name, group, uses or place, letters with an accent folded, Turkish and the other Latin ones (ä, ß, é, ñ…), a decomposed combining mark dropped, #13323: `pg_connections_screen_search()`), `?state=attention|connected|not_connected` as link segments with counts. No match: what was searched, where, Clear search.
+- Both in the address: `?q=` (every word in the name, group, uses or place, letters with an accent folded, Turkish and the other Latin ones (ä, ß, é, ñ…), a decomposed combining mark dropped, #13323: `pg_connections_screen_search()`), `?state=attention|connected|not_connected` as link segments with counts. An empty list names its cause (`pg_connections_screen_empty_cause()`): "No service matches “…”" only while the search finds no service at all; when the state filter hides the search's matches, "No service is in this state." (it blamed the search before #13323); then where the search looks, Clear search.
 
 ## Where are the drawers and the other side?
 - `connections-screen-drawers.md`.

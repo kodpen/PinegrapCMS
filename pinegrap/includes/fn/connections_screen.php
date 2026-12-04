@@ -495,6 +495,20 @@ function pg_connections_screen_filter($rows, $filter)
 }
 
 /**
+ * Why the list shows no row: no_match while the search finds no service
+ * at all, no_state while it finds some (or nothing is searched) and the
+ * state filter leaves none of them. Pure.
+ *
+ * @param string $query  the search as typed
+ * @param array  $counts pg_connections_screen_counts() of the search's rows
+ * @return string no_match or no_state
+ */
+function pg_connections_screen_empty_cause($query, $counts)
+{
+    return ((trim((string) $query) !== '') && empty($counts['all'])) ? 'no_match' : 'no_state';
+}
+
+/**
  * How many rows each filter holds. Pure.
  *
  * @param array $rows id => row with 'state'
