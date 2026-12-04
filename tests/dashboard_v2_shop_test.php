@@ -350,6 +350,22 @@ function test_dashboard_v2_shop_sales_map_western_sahara_and_samoa()
 	pg_assert_same('WS', pg_sales_map_iso_code('Western Samoa'), 'Samoa\'s former name');
 }
 
+// The home map's steps rank only the provinces it draws, as the world map
+// ranks only countries with a code: a big "Unknown" region (orders without
+// a state) pushed the only province that sold down to a pale step.
+function test_dashboard_v2_shop_salesmap_steps_rank_drawn_regions_only()
+{
+	$collect = pg_test_dashboard_v2_salesmap_collect();
+	$collect['periods']['d30']['regions'] = array(
+		'TR|' => array('code' => '', 'name' => lang('Unknown'), 'state' => '', 'country' => 'TR', 'country_name' => 'Turkey', 'total' => 60000, 'count' => 6, 'cities' => array()),
+		'TR|TR-34' => array('code' => 'TR-34', 'name' => 'İstanbul', 'state' => 'Istanbul', 'country' => 'TR', 'country_name' => 'Turkey', 'total' => 10000, 'count' => 1, 'cities' => array()),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same(array('TR-34' => 4), (array) $data['shades'], 'the one province drawn is the darkest step');
+	pg_assert_same(2, count($data['rows']), 'the unknown keeps its row');
+}
+
 // The cards read the widgets' own queries: one definition of an order, an
 // offer list and a currency list.
 function test_dashboard_v2_shop_cards_share_the_widget_queries()

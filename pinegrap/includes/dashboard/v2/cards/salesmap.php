@@ -62,9 +62,9 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         $entries = $period['countries'];
     }
 
-    // On the world map only a country with a code can be shaded, so sales
-    // without a known country do not move the steps.
-    $steps = pg_sales_map_steps($on_map ? $entries : array_filter($entries, function ($entry) {
+    // Only a place with a code can be shaded (a country on the world map, a
+    // province on the home map), so sales without one do not move the steps.
+    $steps = pg_sales_map_steps(array_filter($entries, function ($entry) {
         return (string) $entry['code'] !== '';
     }));
     $shades = array();
