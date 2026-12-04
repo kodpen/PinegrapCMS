@@ -90,8 +90,12 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         // A region by its tip with cities, a country by its name in the
         // panel language. A country the world file has no outline for keeps
         // its row; the renderer skips an id it cannot find.
-        if (($code !== '') && isset($steps[$key])) {
-            $shades[$code] = (int) $steps[$key];
+        // A place whose orders came to nothing takes no step but still sold.
+        if ($code !== '') {
+            if (isset($steps[$key])) {
+                $shades[$code] = (int) $steps[$key];
+            }
+
             $places[$code] = array(
                 'id'   => $code,
                 'text' => pg_dashboard_v2_salesmap_tip($on_map ? $entry : array('name' => pg_geo_country_label((string) $entry['name'], $code)) + $entry),
