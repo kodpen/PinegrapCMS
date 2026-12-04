@@ -1061,14 +1061,15 @@ function pg_product_insights_interest_html($data, $carts_url)
  * interest", and the foot. Pure.
  *
  * @param array  $data   pg_product_insights_figures()
- * @param string $sku    products.name, for the links to All Orders
+ * @param int    $product_id the product, for the links to All Orders (its
+ *                           product filter, never the Product Name search)
  * @param string $symbol the store's currency symbol as stored (HTML)
  * @param int    $now
  * @return string
  */
-function pg_product_insights_card_html($data, $sku, $symbol, $now)
+function pg_product_insights_card_html($data, $product_id, $symbol, $now)
 {
-    $orders = 'view_orders.php?reset=true&product_name=' . rawurlencode((string) $sku);
+    $orders = 'view_orders.php?reset=true&product_id=' . (int) $product_id;
 
     if (!empty($data['no_sales'])) {
         $views = $data['figures']['views'];

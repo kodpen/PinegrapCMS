@@ -363,6 +363,18 @@ $where_previous_period = str_replace(
 );
 
 
+// One product by its id (product_id=), as Edit Product's Performance card
+// links to it: its orders and carts only. Not an advanced filter, so it
+// applies with the panel closed; the Product Name search stays a search.
+$order_product_id = pg_order_list_product_id($_SESSION['software']['ecommerce']['view_orders']['product_id'] ?? '');
+$where .= pg_order_list_product_sql($order_product_id, pg_order_item_active_sql('order_items'));
+$output_product_filter = '';
+
+if ($order_product_id > 0) {
+    $order_product = db_item("SELECT name, short_description FROM products WHERE id = '" . $order_product_id . "'");
+    $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''));
+}
+
 // if advanced filters are on, prepare SQL
 if (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? '') == true) {
     if (($_SESSION['software']['ecommerce']['view_orders']['order_number'] ?? '')) {$where .= " AND (orders.order_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['order_number'] ?? ''))) . "')";}
@@ -2593,9 +2605,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
              $where", $sql_status, $sql_type_only, $sql_type_rest));
     $hidden_note = pg_order_list_hidden_note((int) $number_of_results, (int) ($hidden_counts['without_type'] ?? 0), (int) ($hidden_counts['without_status'] ?? 0), (int) ($hidden_counts['without_both'] ?? 0));
 
-    // Narrowed past Type and Status: a quick filter, the profit filter or an
-    // advanced filter, so "no order in these dates" would not be true.
-    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '')
+    // Narrowed past Type and Status: a quick filter, the profit filter, the
+    // product or an advanced filter, so "no order in these dates" would not
+    // be true.
+    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0)
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
     $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed);
@@ -3397,6 +3410,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     </div>
                 </nav>
                 ' . $output_quick_filters . '
+                ' . $output_product_filter . '
                 ' . $output_advanced_filters . '
                 ' . $output_order_stats . '
                 <form name="form" action="edit_orders.php" method="post" class="view_orders disable_shortcut">
