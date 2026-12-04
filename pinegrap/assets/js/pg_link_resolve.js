@@ -162,6 +162,11 @@
         return { result: null, item: item };
     }
 
+    // pg_link_short_link_stored_name()
+    function shortLinkStoredName(name) {
+        return trimSlashes(String(name).replace(/ /g, '_').replace(/\/{2,}/g, '/'), true, true);
+    }
+
     // pg_link_map_key()
     function mapKey(maps, kind, name) {
         name = String(name);
@@ -236,6 +241,12 @@
         }
 
         if (mapKey(maps, 'short_links', item) !== null) {
+            return answer('short_link', 'short_link');
+        }
+
+        var stored = shortLinkStoredName(item);
+
+        if ((stored !== '') && (stored !== item) && (mapKey(maps, 'short_links', stored) !== null)) {
             return answer('short_link', 'short_link');
         }
 
@@ -314,6 +325,12 @@
             }
 
             add(names, item);
+
+            var stored = shortLinkStoredName(item);
+
+            if (stored !== '') {
+                add(names, stored);
+            }
 
             if (item.indexOf('/') >= 0) {
                 add(names, item.substr(0, item.indexOf('/')));

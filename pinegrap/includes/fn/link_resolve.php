@@ -199,6 +199,20 @@ function pg_link_maps_fold($maps)
 }
 
 /**
+ * The form a short link stores a pasted old address in, which the router
+ * also looks a name up by: _ for a space, one slash between parts, none at
+ * either end. The rule of pg_short_link_path_name(), kept here as the
+ * resolver does not load the short link module.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_link_short_link_stored_name($name)
+{
+    return trim((string) preg_replace('#/{2,}#', '/', str_replace(' ', '_', (string) $name)), '/');
+}
+
+/**
  * Looks one item name up in the router's own order: the home page, files,
  * short links, pages, then a pretty address (a page name, a slash, an item
  * that page shows). 'unknown' is the only answer that counts as broken, and
@@ -233,6 +247,14 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
     }
 
     if (pg_link_map_key($maps, 'short_links', $item_name) !== null) {
+        return array('type' => 'short_link', 'id' => 0, 'class' => 'short_link');
+    }
+
+    // The router looks an old address up in the form a short link stores it
+    // (/blog/post/, /Old%20Page), when it is no name as it came.
+    $stored = pg_link_short_link_stored_name($item_name);
+
+    if (($stored !== '') && ($stored !== $item_name) && (pg_link_map_key($maps, 'short_links', $stored) !== null)) {
         return array('type' => 'short_link', 'id' => 0, 'class' => 'short_link');
     }
 
@@ -326,10 +348,10 @@ function pg_link_resolve($href, $maps, $env, $form_names = array())
 }
 
 /**
- * The names a set of item names can be looked up by: each item itself and,
- * for a pretty address, the page name before its slash; and the slugs after
- * it (products, product groups, form records). Kept in first-seen order,
- * each once.
+ * The names a set of item names can be looked up by: each item itself, the
+ * form a short link stores it in and, for a pretty address, the page name
+ * before its slash; and the slugs after it (products, product groups, form
+ * records). Kept in first-seen order, each once.
  *
  * @param string[] $items pg_link_parse() items
  * @return array items, slugs
@@ -347,6 +369,12 @@ function pg_link_lookup_names($items)
         }
 
         $names[$item] = true;
+
+        $stored = pg_link_short_link_stored_name($item);
+
+        if ($stored !== '') {
+            $names[$stored] = true;
+        }
 
         if (mb_strpos($item, '/') !== false) {
             $names[mb_substr($item, 0, mb_strpos($item, '/'))] = true;
