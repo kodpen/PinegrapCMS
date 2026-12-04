@@ -257,3 +257,17 @@ function test_mail_spf_a_of_a_domain_above_does_not_cover_the_host()
 	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 a:smtp.example.com/32 -all'), pg_mail_spf_expected('smtp', 'smtp.example.com'))['state']);
 	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 mx:example.com -all'), pg_mail_spf_expected('smtp', 'smtp.example.com'))['state']);
 }
+
+// Bare a and mx name the sending domain itself: mx covers an SMTP host at
+// or under it (its MX hosts are not known without more lookups), a only the
+// domain's own name.
+function test_mail_spf_bare_a_and_mx_name_the_sending_domain()
+{
+	$expected = pg_mail_spf_expected('smtp', 'mail.example.com');
+
+	pg_assert_same('covered', pg_mail_spf_check(array('v=spf1 mx ~all'), $expected, 'example.com')['reason']);
+	pg_assert_same('covered', pg_mail_spf_check(array('v=spf1 +mx/24 -all'), $expected, 'example.com')['reason']);
+	pg_assert_same('not_named', pg_mail_spf_check(array('v=spf1 a ~all'), $expected, 'example.com')['reason']);
+	pg_assert_same('covered', pg_mail_spf_check(array('v=spf1 a ~all'), pg_mail_spf_expected('smtp', 'example.com'), 'example.com')['reason']);
+	pg_assert_same('not_named', pg_mail_spf_check(array('v=spf1 mx ~all'), pg_mail_spf_expected('smtp', 'smtp.example.net'), 'example.com')['reason'], 'a host of another domain');
+}

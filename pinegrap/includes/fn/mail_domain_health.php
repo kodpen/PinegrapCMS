@@ -199,10 +199,12 @@ function pg_mail_dns_line($state, $reason, $found = '', $copy = '')
  * @param string[]|null $records   the domain's TXT records, null when the
  *                                 lookup failed
  * @param array         $expected  pg_mail_spf_expected()
+ * @param string        $domain    the sending domain, which a bare a or mx
+ *                                 names
  * @return array pg_mail_dns_line(); reason none, several, all_pass,
  *               covered, not_named, present
  */
-function pg_mail_spf_check($records, array $expected)
+function pg_mail_spf_check($records, array $expected, $domain = '')
 {
     if (!is_array($records)) {
         return pg_mail_dns_line('unknown', 'lookup');
@@ -240,7 +242,7 @@ function pg_mail_spf_check($records, array $expected)
         return pg_mail_dns_line('warning', 'all_pass', $record);
     }
 
-    if (($mechanism === '') || pg_mail_spf_covers($terms, $expected)) {
+    if (($mechanism === '') || pg_mail_spf_covers($terms, $expected, $domain)) {
         return pg_mail_dns_line('ok', ($mechanism === '') ? 'present' : 'covered', $record);
     }
 
@@ -249,17 +251,31 @@ function pg_mail_spf_check($records, array $expected)
 
 /**
  * Whether one of the record's terms names the service's include or the SMTP
- * host (itself, a domain above it, or the sending domain's own a/mx when the
- * host is under it is not knowable without more lookups and counts as named).
+ * host: the host itself, or a domain above it named by include:, mx:,
+ * exists: or redirect=. A bare a or mx names the sending domain: a covers
+ * the host when it is that domain, mx when it is that domain or under it
+ * (whether an MX host is the SMTP host is not knowable without more
+ * lookups and counts as named).
  *
  * @param string[] $terms     the record's terms, lower case
  * @param array    $expected  pg_mail_spf_expected()
+ * @param string   $sending   the sending domain, '' when not known
  * @return bool
  */
-function pg_mail_spf_covers(array $terms, array $expected)
+function pg_mail_spf_covers(array $terms, array $expected, $sending = '')
 {
+    $sending = rtrim(strtolower(trim((string) $sending)), '.');
+
     foreach ($terms as $term) {
         $term = ltrim($term, '+?~-');
+
+        if (($sending !== '') && ($expected['host'] !== '') && preg_match('/^(a|mx)(\/\d+)*$/', $term, $bare)) {
+            if (($expected['host'] === $sending) || (($bare[1] === 'mx') && (substr($expected['host'], -strlen('.' . $sending)) === '.' . $sending))) {
+                return true;
+            }
+
+            continue;
+        }
 
         if (!preg_match('/^(include:|a:|mx:|exists:|redirect=)([^\/\s]+)/', $term, $match)) {
             continue;
@@ -680,7 +696,7 @@ function pg_mail_domain_health()
         // look missing.
         $health['spf'] = $health['dkim'] = $health['dmarc'] = pg_mail_dns_line('unknown', 'lookup');
     } else {
-        $health['spf'] = pg_mail_spf_check(pg_mail_dns_txt($domain), pg_mail_spf_expected($transport, $smtp_host));
+        $health['spf'] = pg_mail_spf_check(pg_mail_dns_txt($domain), pg_mail_spf_expected($transport, $smtp_host), $domain);
         $health['dkim'] = pg_mail_dkim_check(pg_mail_dns_txt($selector . '._domainkey.' . $domain), $dkim_record, $transport);
         $health['dmarc'] = pg_mail_dmarc_find($domain, defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '');
     }
