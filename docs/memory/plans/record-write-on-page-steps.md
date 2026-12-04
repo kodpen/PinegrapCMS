@@ -12,12 +12,12 @@ description: Steps RW1 to RW6 of plan record-write-on-page: the Content tab, the
   - A row opens the record page in the Preview with the record chosen and the switch "Edit content here" on. The button of line 2 is drawn and opens nothing until RW2.
   - Test: the read's groups, order, rights and search. Screen check: the tab, a search, a phone.
 
-- RW2 (M) "New post": board W2, lines 1 to 5. After RW1.
+- RW2 (M, `free`) "New post": board W2, lines 1 to 5. After RW1.
   - The window asks the Title and the required fields the record page has no spot for (`PGRecordEditSpots`); the address is the one the item's writer would give.
   - "Create and write" makes the record not live through the item's own writer, as Add Submitted Form does, with the designer named as the source, then opens it as a row of RW1 does.
   - Test: which fields are asked, the refusals, the record made not live.
 
-- RW3 (M) "Fields not on this page": board W3, lines 1 to 3 and 6. After RW1.
+- RW3 (M, `free`) "Fields not on this page": board W3, lines 1 to 3 and 6. After RW1.
   - The panel lists every field without a spot on the page, each with its control; `pg_rec_edit_control()` gains the kinds still missing (choice, check box, reference, address).
   - A change there counts in the foot bar and is saved by `record_edit_save` with the rest; the changed-meanwhile check covers it.
   - An empty printed field shows its placeholder frame (line 2).
