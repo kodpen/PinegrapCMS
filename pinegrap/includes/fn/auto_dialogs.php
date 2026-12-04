@@ -535,6 +535,22 @@ function pg_auto_dialog_opens_label($row)
 }
 
 /**
+ * How often a pop-up opens, for the list: Once for no frequency (as the edit
+ * screen's Summary says), else every so many hours.
+ *
+ * @param int $hours
+ * @return string plain text
+ */
+function pg_auto_dialog_frequency_label($hours)
+{
+    $hours = (int) $hours;
+
+    return ($hours > 0)
+        ? lang(array('string' => '{var:1} hour{suffix:1}', 'vars' => pg_format_number($hours, 0), 'suffix' => array(($hours > 1) ? 's' : '')))
+        : lang('Once');
+}
+
+/**
  * A pop-up's size for the list: "400 × 650 px", Auto for a side left blank.
  *
  * @param int $width
