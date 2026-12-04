@@ -1496,7 +1496,7 @@ function ws_change_variant_set_labels($rows)
 
     if ($attribute_ids) {
         foreach ((array) db_items("SELECT id, name, label FROM product_attributes WHERE id IN (" . implode(',', $attribute_ids) . ")") as $item) {
-            $out['attributes'][(int) $item['id']] = ((string) $item['label'] !== '') ? (string) $item['label'] : (string) $item['name'];
+            $out['attributes'][(int) $item['id']] = pg_product_attribute_title($item['label'], $item['name']);
         }
     }
 
