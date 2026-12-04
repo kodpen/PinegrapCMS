@@ -176,6 +176,20 @@ function pg_oss_line_rate($amount, $tax, $quantity, $country, $date)
 }
 
 /**
+ * Whether a line is a supply of goods: its product is shippable. A product
+ * deleted since the sale has no row left (NULL), and then the line's
+ * recipient tells, as the cart puts only a shippable line under one. Pure.
+ *
+ * @param mixed $shippable  products.shippable, NULL without the product
+ * @param int   $ship_to_id order_items.ship_to_id
+ * @return bool
+ */
+function pg_oss_line_goods($shippable, $ship_to_id)
+{
+    return ($shippable === null) ? ((int) $ship_to_id > 0) : !empty($shippable);
+}
+
+/**
  * Adds one order's lines to the report's groups.
  *
  * The order discount is shared over the lines charged with the order by
@@ -471,7 +485,7 @@ function pg_oss_report_read($from, $to)
                 'alone' => !pg_order_line_charged_today((string) $item['recurring_payment_period'] !== '', $item['recurring_start_date'], 0, $day, $clearcommerce),
                 'country' => $where['country'],
                 'stored' => $where['stored'],
-                'goods' => !empty($item['shippable']),
+                'goods' => pg_oss_line_goods($item['shippable'], $item['ship_to_id']),
             );
         }
 

@@ -183,3 +183,13 @@ function test_tax_oss_line_rate_from_the_list()
 	pg_assert_same(6.0, pg_oss_line_rate(600, 33, 4, 'FR', ''), 'no day: the one its tax stands for');
 	pg_assert_same(16.0, pg_oss_line_rate(10000, 1600, 1, 'DE', '2020-08-01'), 'the rate of the order\'s day');
 }
+
+function test_tax_oss_line_goods()
+{
+	pg_assert_same(true, pg_oss_line_goods('1', 0), 'a shippable product');
+	pg_assert_same(false, pg_oss_line_goods('0', 4), 'a product that is not shipped');
+	// The product was deleted after the sale: its row is gone, so the line's
+	// recipient tells, as only a shippable line is put under one.
+	pg_assert_same(true, pg_oss_line_goods(null, 4), 'a deleted product with a recipient is goods');
+	pg_assert_same(false, pg_oss_line_goods(null, 0), 'a deleted product without a recipient is a service');
+}
