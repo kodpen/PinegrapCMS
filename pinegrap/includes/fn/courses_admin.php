@@ -501,6 +501,28 @@ function pg_course_learner_row(array $member, array $progress, $first_order_at, 
 }
 
 /**
+ * The SQL sum of a member's done rows of the lessons that count
+ * (pg_course_member_lessons()): a done row of a lesson whose page left the
+ * folder is not counted, as the member's own progress does not count it.
+ * Pure; with no counted lesson it is 0.
+ *
+ * @param array $lesson_ids the counted lessons
+ * @return string
+ */
+function pg_course_learner_done_sql(array $lesson_ids)
+{
+    $ids = array();
+
+    foreach ($lesson_ids as $id) {
+        if ((int) $id > 0) {
+            $ids[] = "'" . (int) $id . "'";
+        }
+    }
+
+    return $ids ? "SUM((kind = '" . PG_COURSE_KIND_DONE . "') AND (lesson_id IN (" . implode(', ', $ids) . ")))" : '0';
+}
+
+/**
  * A course's learners.
  *
  * @param array $course a course row
@@ -518,10 +540,13 @@ function pg_course_learners(array $course)
 
     $in = implode(',', array_map('intval', $ids));
     $progress = array();
+    // The lessons the member side counts: a lesson whose page left the
+    // folder is neither one of the total nor one done.
+    $lesson_ids = array_map('intval', array_column(pg_course_member_lessons($course), 'id'));
 
     foreach ((array) db_items(
         "SELECT user_id,
-            SUM(kind = '" . PG_COURSE_KIND_DONE . "') AS done,
+            " . pg_course_learner_done_sql($lesson_ids) . " AS done,
             MAX(IF(kind = '" . PG_COURSE_KIND_FIRST_OPEN . "', created_at, 0)) AS first_open_at,
             MAX(IF(kind = '" . PG_COURSE_KIND_COMPLETE . "', created_at, 0)) AS completed_at,
             MAX(created_at) AS last_at
@@ -552,7 +577,7 @@ function pg_course_learners(array $course)
         }
     }
 
-    $lesson_count = count(pg_course_lessons($course_id));
+    $lesson_count = count($lesson_ids);
     $out = array();
 
     foreach ((array) db_items("SELECT user_id, user_username AS username, user_email AS email FROM user WHERE user_id IN (" . $in . ") ORDER BY user_username ASC") as $member) {
