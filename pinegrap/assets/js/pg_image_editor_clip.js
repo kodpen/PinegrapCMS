@@ -1239,6 +1239,12 @@
             this.renderPanel();
         }
 
+        // A locked clip is selected only: neither moved nor trimmed, as its
+        // panel's controls are off.
+        if (l.locked) {
+            return;
+        }
+
         lane.appendChild(snapLine);
         this.trackDragging = true;
         this.clipDragging = true;
@@ -1541,6 +1547,9 @@
         var self = this, shown = el('span', { class: 'pgie-val', text: show(value) });
         var slider = el('input', { type: 'range', class: 'pgie-range', min: String(min), max: String(Math.max(min, max)), step: ((field === 'volume') || (field === 'radius')) ? '1' : '100', value: String(value), 'aria-label': label });
 
+        // A locked clip's numbers stay as they are, as its effects do.
+        slider.disabled = !!l.locked;
+
         slider.addEventListener('input', function () {
             var n = Number(slider.value), c = M.clipLayer(l), patch = {};
 
@@ -1595,9 +1604,12 @@
         M.CLIP_SPEEDS.forEach(function (s) {
             var on = (s === c.speed);
 
-            speeds.appendChild(el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: speedText(s), onclick: function () {
+            var b = el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: speedText(s), onclick: function () {
                 self.clipSet(l.id, { speed: s });
-            } }));
+            } });
+
+            b.disabled = !!l.locked;
+            speeds.appendChild(b);
         });
         body.appendChild(section(t('clipSpeed'), speeds, el('span', { class: 'pgie-val', text: seconds((c.to - c.from) / c.speed) })));
 
@@ -1608,6 +1620,7 @@
             var vol = this.clipSlider(l, 'volume', t('soundVolume'), 0, 100, Math.round(c.volume * 100), function (n) { return X.pct(Math.round(n)); });
 
             mute.setAttribute('aria-pressed', c.muted ? 'true' : 'false');
+            mute.disabled = !!l.locked;
             vol.classList.add('pgie-sndvol');
             vol.appendChild(el('div', { class: 'pgie-sndvolrow' }, [mute, vol.lastChild]));
             body.appendChild(vol);
@@ -1772,6 +1785,7 @@
                 var time = el('input', { type: 'range', class: 'pgie-range', min: String(M.SCENE_TRANSITION_MIN), max: String(M.SCENE_TRANSITION_MAX), step: '100', value: String(tr.ms), 'aria-label': t('sceneTransitionTime') });
                 var timeShown = el('span', { class: 'pgie-val', text: seconds(tr.ms) });
 
+                time.disabled = !!l.locked;
                 time.addEventListener('input', function () {
                     timeShown.textContent = seconds(Number(time.value));
                     self.clipSet(l.id, { transition: { kind: kind, ms: Number(time.value) } }, 'clip-' + l.id + '-transition', true);
