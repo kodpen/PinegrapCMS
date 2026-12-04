@@ -84,3 +84,26 @@ function test_erp_receipt_till_hunt_receipt_rate_bounds()
 	$body = erp_receipt_till_hunt_test_body('includes/erp/cash.php', 'erp_post_receipt_check');
 	pg_assert_true(strpos($body, 'erp_receipt_rate_refusal(') !== false, 'the receipt check asks it');
 }
+
+function test_erp_receipt_till_hunt_rate_refusal_names_its_box()
+{
+	pg_assert_same('', erp_receipt_rate_refusal_field(150000, 32.5), 'an ordinary rate names no box');
+	pg_assert_same('exchange_rate', erp_receipt_rate_refusal_field(100, 1000000000000.0), 'a rate the column cannot store is the Exchange rate box');
+	pg_assert_same('amount', erp_receipt_rate_refusal_field(999999999999999, 99999.0), 'a base figure past the bound is the Amount box');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
+	pg_assert_true(strpos($source, 'erp_receipt_rate_refusal_field(') !== false, 'Add Receipt marks the box before it posts');
+}
+
+function test_erp_receipt_till_hunt_transfer_rate_is_bounded()
+{
+	$body = erp_receipt_till_hunt_test_body('includes/erp/cash.php', 'erp_post_transfer');
+	$asked = strpos($body, 'erp_receipt_rate_refusal(');
+	$begin = strpos($body, 'erp_tx_begin()');
+	pg_assert_true(($asked !== false) && ($begin !== false) && ($asked < $begin), 'a transfer bounds its rate before the transaction');
+
+	$api = erp_receipt_till_hunt_test_body('includes/erp/api_cash.php', 'erp_api_cash_transfers_create');
+	$asked = strpos($api, 'erp_receipt_rate_refusal(');
+	$dry = strpos($api, 'api_dry_run_stop(');
+	pg_assert_true(($asked !== false) && ($dry !== false) && ($asked < $dry), 'the API transfer bounds its rate before the dry run');
+}

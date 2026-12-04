@@ -519,6 +519,19 @@ if ($preset_refusal !== '') {
         }
     }
 
+    // erp_post_receipt() refuses these too; asked here so the reason sits on
+    // the box to fix: a rate the column cannot store, or an amount too large
+    // in the home currency at that rate.
+    if ($currency !== erp_base_currency()) {
+        $receipt_amount = erp_kurus($liveform->get_field_value('amount'));
+        $rate_field = erp_receipt_rate_refusal_field($receipt_amount, $exchange_rate);
+
+        if ($rate_field !== '') {
+            $liveform->mark_error($rate_field, h(erp_receipt_rate_refusal($receipt_amount, $exchange_rate)));
+            go($back);
+        }
+    }
+
     // The value goes through as posted; erp_post_receipt() checks it against
     // the enum and refuses anything else, so a forged value is an error here
     // rather than a row with a guessed method.
