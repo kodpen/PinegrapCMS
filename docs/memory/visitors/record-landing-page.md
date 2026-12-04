@@ -25,6 +25,6 @@ module: visitor_record_landing
 
 ## What is not done here?
 - Nothing stored is rewritten: earlier visits keep the drawing page as their landing page.
-- Labels and links: until step RP3, a `?r=` name shows as the address in "Landing pages", and `pg_visitor_label_content_rows()` (`seo.php`) builds the "Form entries" link of such a view from the stored name, which now already carries the code. RP3 replaces both lists' rows with the record's title.
+- Labels and links of a record in the lists: `visitor-record-rows.md`.
 
 Related: docs/memory/visitors/record-pages-measured-today.md, docs/memory/visitors/visitors-pages.md, docs/memory/plans/record-pages-measured-steps.md
