@@ -59,3 +59,34 @@ function test_install_owed_run_never_runs_a_stale_copy()
 	$installer = install_run_cut_test_source('install/index.php');
 	pg_assert_contains("(\$install_owed_result['busy'] == false) && (\$install_owed_result['gone'] == false)", $installer, 'nor does the installing request');
 }
+
+function test_install_continuation_waits_for_the_request_before_it()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_restore.php');
+
+	// A first request that meets the lock: another window restores into this database.
+	pg_assert_same('busy', pg_restore_continuation_step(false, false, false), 'a new installation is turned away');
+	pg_assert_same('go', pg_restore_continuation_step(false, true, false), 'or runs');
+
+	// A continuation: the request the web server cut may still be at work behind the lock.
+	pg_assert_same('again', pg_restore_continuation_step(true, false, true), 'still held after the wait: the screen posts once more');
+	pg_assert_same('go', pg_restore_continuation_step(true, true, true), 'the lock taken and the state still this installation: it goes on');
+	pg_assert_same('ended', pg_restore_continuation_step(true, true, false), 'the request before ended the installation while this one waited: never a new one over it');
+
+	pg_assert_true(pg_restore_continuation_wait() > 0, 'a continuation waits for the lock');
+	pg_assert_true(pg_restore_continuation_wait() < 60, 'inside the time a web server gives a request');
+}
+
+function test_install_continuation_wiring()
+{
+	$source = install_run_cut_test_source('install/index.php');
+
+	pg_assert_contains("\$install_restore_lock_step = pg_restore_continuation_step(\$install_restore_continues, pg_restore_lock(\$liveform->get_field_value('db_database'), (\$install_restore_continues == true) ? pg_restore_continuation_wait() : 0)", $source, 'a continuation waits for the lock');
+	pg_assert_contains("if (\$install_restore_lock_step === 'again') {", $source, 'and asks the screen to post again while it is held');
+	pg_assert_contains("if (\$install_restore_lock_step === 'ended') {", $source, 'and never starts a new installation over the one that ended');
+
+	$lock_at = strpos($source, '$install_restore_lock_step = pg_restore_continuation_step(');
+	$read_at = strpos($source, '$install_restore = pg_restore_state_read();', (int) $lock_at);
+	$log_at = strpos($source, '// the steps of the earlier requests stay on the screen and keep their numbers', (int) $lock_at);
+	pg_assert_true(($lock_at !== false) && ($read_at > $lock_at) && ($log_at > $read_at), 'the state is read again once the lock is held, before it is used');
+}

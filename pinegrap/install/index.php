@@ -4994,12 +4994,66 @@ else {
 		start_install_stream();
 
 		// One restore per database at a time: a second window would drop the tables the first
-		// one is loading.  The lock goes with the connection when the request ends.
-		if (pg_restore_lock($liveform->get_field_value('db_database')) == false) {
+		// one is loading.  The lock goes with the connection when the request ends.  A request
+		// that continues the installation waits for it: the request before it, cut off for the
+		// browser by the web server, may still be at work, since PHP goes on with it.
+		$install_restore_lock_step = pg_restore_continuation_step($install_restore_continues, pg_restore_lock($liveform->get_field_value('db_database'), ($install_restore_continues == true) ? pg_restore_continuation_wait() : 0), true);
+
+		// Still at work: the steps written so far stay on the screen, which posts once more.
+		if ($install_restore_lock_step === 'again') {
+
+			$install_log = (isset($install_restore['log'])) ? (array) $install_restore['log'] : array();
+
+			$install_expected_steps = (isset($install_restore['expected'])) ? (int) $install_restore['expected'] : $install_expected_steps;
+
+			write_install_progress_file(false);
+
+			print '
+			<div id="pg_stream_continue" data-restore-id="' . h($install_restore['id']) . '"></div>
+			<script>pg_install_stream_continue(' . json_encode($install_restore['id']) . ');</script>' . get_footer();
+
+			exit();
+
+		}
+
+		if ($install_restore_lock_step === 'busy') {
 
 			$liveform->mark_error('', lang('Another window is restoring a backup into this database right now. Wait for it to finish, then try again.'));
 
 			return_to_form();
+
+		}
+
+		// What the state says now, under the lock: the request before this one may have moved
+		// it on while this one waited, or ended the installation and forgotten it.
+		if ($install_restore_continues == true) {
+
+			$install_restore = pg_restore_state_read();
+
+			$install_restore_lock_step = pg_restore_continuation_step(true, true, pg_restore_matches($install_restore, $install_restore_id, $install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host')));
+
+		}
+
+		// Never a new installation over the one the request before ended: the screen says so and
+		// leads to the control panel, or to the installation screen when it stopped.
+		if ($install_restore_lock_step === 'ended') {
+
+			write_install_progress_file(true);
+
+			unset($_SESSION['software']['install']['continue_id']);
+
+			print '
+			<div id="pg_stream_result">
+				' . pg_install_ui_fault(
+					lang('The request before this one ended the installation while this one waited.'),
+					'<div class="small mt-1">' . h(lang('If it finished, the site is in place and you can sign in to the control panel. If it stopped, open the installation screen again to see where it stands.')) . '</div>',
+					'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>'
+						. '<a class="pg-button pg-button-quiet" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Installation')) . '</a>'
+				) . '
+			</div>
+			<script>pg_install_stream_complete();</script>' . get_footer();
+
+			exit();
 
 		}
 
