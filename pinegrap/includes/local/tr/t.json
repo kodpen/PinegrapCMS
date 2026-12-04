@@ -10346,6 +10346,7 @@
     "This field cannot give the request its subject.": "Bu alan talebin konusu olamaz.",
     "This field has no room for another value.": "Bu alanda başka bir değere yer yok.",
     "This field is already mapped to the column “{var:1}”.": "Bu alan zaten “{var:1}” sütununa eşlendi.",
+    "This field is no longer in the form.": "Bu alan artık formda değil.",
     "This field is not a text box of this form.": "Bu alan bu formun bir metin kutusu değil.",
     "This field is not an e-mail address field of this form.": "Bu alan bu formun bir e-posta adresi alanı değil.",
     "This field is not in the form, so no record is shown. Choose the field again.": "Bu alan formda yok, bu yüzden hiçbir kayıt gösterilmiyor. Alanı yeniden seçin.",
