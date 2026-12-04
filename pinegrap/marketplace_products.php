@@ -273,9 +273,12 @@ function mp_products_row($account_id, $id) {
 
 	}
 
+	// A suggestion is drawn only while the shop still lists its product.
 	$product_id = (int) $row['matched_product_id'] ?: (int) $row['suggested_product_id'];
 
-	$products = mp_remote_products_shop_rows(array($product_id));
+	$products = ((int) $row['matched_product_id'] > 0)
+		? mp_remote_products_shop_rows(array($product_id))
+		: mp_remote_products_shop_rows(array((int) $row['suggested_product_id']), true);
 
 	$row['product'] = isset($products[$product_id]) ? $products[$product_id] : null;
 

@@ -403,10 +403,22 @@ function mp_remote_products_matched_sql() {
 
 }
 
+// The SQL that says a remote row's suggestion is a product the shop still
+// lists: one deleted or put in the Recycle Bin since the read is offered no
+// more.
+function mp_remote_products_suggestion_live_sql() {
+
+	return "EXISTS (SELECT 1 FROM products WHERE (products.id = marketplace_remote_products.suggested_product_id)"
+		. pg_catalog_bin_live_sql('products') . ")";
+
+}
+
 // The WHERE fragment of one of the screen's filters.
 function mp_remote_products_filter_sql($filter) {
 
 	$matched = mp_remote_products_matched_sql();
+
+	$live = mp_remote_products_suggestion_live_sql();
 
 	switch ($filter) {
 
@@ -414,7 +426,7 @@ function mp_remote_products_filter_sql($filter) {
 			return " AND " . $matched;
 
 		case 'unmatched':
-			return " AND NOT " . $matched . " AND (dismissed = '0') AND (suggested_product_id = '0')";
+			return " AND NOT " . $matched . " AND (dismissed = '0') AND NOT " . $live;
 
 		case 'dismissed':
 			return " AND NOT " . $matched . " AND (dismissed = '1')";
@@ -423,7 +435,7 @@ function mp_remote_products_filter_sql($filter) {
 			return '';
 
 		default:
-			return " AND NOT " . $matched . " AND (dismissed = '0') AND (suggested_product_id != '0')";
+			return " AND NOT " . $matched . " AND (dismissed = '0') AND (suggested_product_id != '0') AND " . $live;
 
 	}
 
@@ -490,29 +502,39 @@ function mp_remote_products_page($account_id, $filter, $search, $page, $per_page
 		ORDER BY " . $order . "
 		LIMIT " . (max(0, (int) $page - 1) * (int) $per_page) . ", " . (int) $per_page);
 
-	$ids = array();
+	// A matched product is drawn wherever it is; a suggestion only while the
+	// shop still lists the product.
+	$matched_ids = array();
+
+	$suggested_ids = array();
 
 	foreach ($rows as $row) {
 
-		foreach (array('matched_product_id', 'suggested_product_id') as $column) {
+		if ((int) $row['matched_product_id'] > 0) {
 
-			if ((int) $row[$column] > 0) {
+			$matched_ids[] = (int) $row['matched_product_id'];
 
-				$ids[] = (int) $row[$column];
+		} elseif ((int) $row['suggested_product_id'] > 0) {
 
-			}
+			$suggested_ids[] = (int) $row['suggested_product_id'];
 
 		}
 
 	}
 
-	$products = mp_remote_products_shop_rows($ids);
+	$matched_products = mp_remote_products_shop_rows($matched_ids);
+
+	$suggested_products = mp_remote_products_shop_rows($suggested_ids, true);
 
 	foreach ($rows as $i => $row) {
 
-		$product_id = (int) $row['matched_product_id'] ?: (int) $row['suggested_product_id'];
+		$matched_id = (int) $row['matched_product_id'];
 
-		$rows[$i]['product'] = isset($products[$product_id]) ? $products[$product_id] : null;
+		$suggested_id = (int) $row['suggested_product_id'];
+
+		$rows[$i]['product'] = ($matched_id > 0)
+			? (isset($matched_products[$matched_id]) ? $matched_products[$matched_id] : null)
+			: (isset($suggested_products[$suggested_id]) ? $suggested_products[$suggested_id] : null);
 
 	}
 
@@ -541,8 +563,9 @@ function mp_remote_products_shop_name($product, $code_last = true) {
 
 }
 
-// Shop products by id, with what the screen shows of each.
-function mp_remote_products_shop_rows($ids) {
+// Shop products by id, with what the screen shows of each; with $live, only
+// those outside the Recycle Bin.
+function mp_remote_products_shop_rows($ids, $live = false) {
 
 	$ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
 
@@ -556,7 +579,7 @@ function mp_remote_products_shop_rows($ids) {
 
 	foreach (db_items("SELECT id, name, short_description, title, image_name, price, taxable, tax_rate, inventory,
 			inventory_quantity, out_of_stock, enabled
-		FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
+		FROM products WHERE id IN (" . implode(',', $ids) . ")" . ($live ? pg_catalog_bin_live_sql('products') : '')) as $row) {
 
 		$products[(int) $row['id']] = $row;
 

@@ -143,3 +143,27 @@ function test_marketplace_remote_products_search_ignores_case_in_the_code()
 	pg_assert_contains("(title LIKE '%abc\\\\_1%')", $sql);
 	pg_assert_contains("(barcode LIKE '%abc\\\\_1%')", $sql);
 }
+
+// A suggestion whose shop product was deleted or put in the Recycle Bin since
+// the read stayed under Suggested and in the sure count: the row offered a
+// product the shop no longer lists (Accept refused it) and "Accept all sure"
+// answered with refusals. Such a row is drawn and counted as unmatched.
+function test_marketplace_remote_products_suggestion_of_a_product_gone_is_not_offered()
+{
+	$live = mp_remote_products_suggestion_live_sql();
+
+	pg_assert_contains('EXISTS (SELECT 1 FROM products WHERE (products.id = marketplace_remote_products.suggested_product_id)', $live);
+
+	pg_assert_contains(" AND " . $live, mp_remote_products_filter_sql('suggested'), 'Suggested holds live products only');
+	pg_assert_contains(" AND NOT " . $live, mp_remote_products_filter_sql('unmatched'), 'a gone product leaves the row unmatched');
+	pg_assert_false(strpos(mp_remote_products_filter_sql('unmatched'), "(suggested_product_id = '0')") !== false,
+		'the stored id alone no longer decides');
+
+	$source = remote_products_test_source('includes/api/outbound/remote_products.php');
+
+	pg_assert_contains('function mp_remote_products_shop_rows($ids, $live = false)', $source);
+	pg_assert_contains("mp_remote_products_shop_rows(\$suggested_ids, true)", $source,
+		'the list draws a suggestion only with a live product');
+	pg_assert_contains("mp_remote_products_shop_rows(array((int) \$row['suggested_product_id']), true)",
+		remote_products_test_source('marketplace_products.php'), 'and so does a row drawn again');
+}
