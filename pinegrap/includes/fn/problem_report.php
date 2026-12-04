@@ -742,7 +742,7 @@ function pg_problem_report_rows(array $report)
         $line = lang(array('string' => '{var:1} stopped with MySQL error {var:2}', 'vars' => array($upgrade['failed']['version'], $upgrade['failed']['mysql_error'])));
     }
 
-    $rows[] = array('tone' => 'blue', 'icon' => 'bi-database-up', 'name' => lang('Upgrade'), 'line' => $line);
+    $rows[] = array('tone' => 'blue', 'icon' => 'bi-database-up', 'name' => lang('Database upgrade'), 'line' => $line);
 
     $alerts = $section('alerts');
 
@@ -831,7 +831,7 @@ function pg_problem_report_card_html(array $report, $now)
                         <div class="pg-card-inner">' . $rows . '
                         </div>
                     </div>
-                    <div class="col-12">' . pg_sub_fold(lang('The report as it would be sent'), $size, '<pre class="pg-text-meta bg-1 rounded-4 p-3 mb-0" style="white-space: pre-wrap;">' . h($json) . '</pre>') . '
+                    <div class="col-12">' . pg_sub_fold(lang('The report as it would be sent'), $size, '<pre class="pg-text-meta bg-1 rounded-4 p-3 mb-0 overflow-auto" style="white-space: pre-wrap; max-height: 24rem;">' . h($json) . '</pre>') . '
                     </div>
                     <div class="col-12">
                         <a class="pg-button pg-button-quiet pg-button-sm" href="data:application/json;charset=utf-8,' . h(rawurlencode($json)) . '" download="problem-report-' . gmdate('Ymd-Hi', (int) $now) . '.json"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Download JSON')) . '</a>

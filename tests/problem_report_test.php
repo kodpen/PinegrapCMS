@@ -257,7 +257,7 @@ function test_problem_report_card_rows()
 	pg_assert_same('7 errors of 3 kinds', $lines['PHP errors']);
 	pg_assert_same('Could not be read', $lines['Slow panel screens']);
 	pg_assert_same('Stopped: auto_backup', $lines['Scheduled jobs']);
-	pg_assert_same('No step failed', $lines['Upgrade']);
+	pg_assert_same('No step failed', $lines['Database upgrade']);
 	pg_assert_same('3 told: error_spike, disk_low', $lines['Operations alerts']);
 	pg_assert_same('The files match the release', $lines['File integrity']);
 	pg_assert_same('Pinegrap 2026.11.0 · PHP 8.3.6 · 10.11.6-MariaDB', $lines['Environment']);
