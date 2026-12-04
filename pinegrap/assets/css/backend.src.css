@@ -10135,6 +10135,9 @@ button.no-popover:focus-visible {
     flex-wrap: nowrap;
     margin-left: 0;
   }
+  /* The row scrolls, so the status select keeps the width of its longest
+     word at 16px: shrunk, Incomplete and Complete read the same "Tamaml…". */
+  .pg-toolbar-tools .pg-orders-bar-end #status { min-width: 10rem; }
 }
 /* The quick filters stand under the bar, above the figure strip. On a phone
    they are one line that scrolls sideways, as the tools row. */
