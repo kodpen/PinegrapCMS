@@ -1714,7 +1714,7 @@ pg_page_shell([
                         ' . ($is_foreign
                             ? '<dl class="pg-kv pg-kv-rule">
                             <dt>' . lang('Currency') . '</dt><dd>' . h($currency) . '</dd>
-                            <dt>' . lang('Exchange Rate') . '</dt><dd>' . h(erp_fx_rate_text((float) $invoice['exchange_rate'])) . ' <span class="pg-kv-note">' . h(erp_base_currency()) . ((trim((string) $invoice['exchange_rate_source']) !== '') ? ' · ' . h($invoice['exchange_rate_source']) : '') . '</span></dd>
+                            <dt>' . lang('Exchange Rate') . '</dt><dd>' . h(erp_fx_rate_text((float) $invoice['exchange_rate'])) . ' <span class="pg-kv-note">' . h(erp_base_currency()) . ((erp_fx_rate_source_label($invoice['exchange_rate_source']) !== '') ? ' · ' . h(erp_fx_rate_source_label($invoice['exchange_rate_source'])) : '') . '</span></dd>
                             <dt>' . lang('Exchange Rate Date') . '</dt><dd>' . h(prepare_form_data_for_output($invoice['exchange_rate_date'], 'date')) . '</dd>
                             <dt>' . h(lang(array('string' => 'Total in {var:1}', 'vars' => erp_base_currency()))) . '</dt><dd>' . h(erp_money_out((int) $invoice['grand_total_base'])) . '</dd>
                         </dl>'
