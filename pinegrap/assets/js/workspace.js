@@ -8208,10 +8208,13 @@
 
             self.allowed = allowed;
 
-            // A person the form does not offer is not sent hidden either
-            // (a duplicate carries the people of the task it copies).
-            if (!task && allowed && defaults.assignees) {
-                defaults.assignees = defaults.assignees.filter(function (id) { return allowed.indexOf(id) !== -1; });
+            // A person the form does not draw (not on the team's list, or
+            // out of the reader's reach) is not sent hidden either: a
+            // duplicate carries the people of the task it copies.
+            if (!task && defaults.assignees) {
+                defaults.assignees = defaults.assignees.filter(function (id) {
+                    return !!person(id) && (!allowed || allowed.indexOf(id) !== -1);
+                });
             }
 
             f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
