@@ -175,14 +175,16 @@ function pg_push_broker_detail($body)
  * register: ok with the endpoint (an https URL of at most 500 characters) on
  * 200 or 201. forget: ok on 2xx, and on 404 and 410, which say the endpoint
  * is already gone. A refusal gives reason (unreachable, unreadable, busy,
- * token, refused), the status and code the device is answered with, the
- * field, retry_after in seconds for busy, and the broker's detail.
+ * token, refused; a 408 is unreachable), the status and code the device is answered with, the
+ * field, retry_after in seconds for busy (Retry-After as seconds or an HTTP
+ * date, 1 to 3600, 60 when unreadable), and the broker's detail.
  *
- * @param string $action register or forget
- * @param array  $result
+ * @param string   $action register or forget
+ * @param array    $result
+ * @param int|null $now    the time an HTTP date is counted from; null is now
  * @return array
  */
-function pg_push_broker_answer($action, $result)
+function pg_push_broker_answer($action, $result, $now = null)
 {
     $status = (int) ($result['status'] ?? 0);
     $body = json_decode((string) ($result['body'] ?? ''), true);
@@ -214,13 +216,22 @@ function pg_push_broker_answer($action, $result)
         $out['reason'] = 'busy';
         $out['status'] = 429;
         $out['code'] = 'rate_limited';
-        $out['retry_after'] = ctype_digit($wait) ? max(1, min(3600, (int) $wait)) : 60;
+        $when = ($wait !== '') ? strtotime($wait) : false;
+
+        if (ctype_digit($wait)) {
+            $out['retry_after'] = max(1, min(3600, (int) $wait));
+        } elseif (($when !== false) && preg_match('/[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT\z/', $wait)) {
+            $out['retry_after'] = max(1, min(3600, $when - (($now === null) ? time() : (int) $now)));
+        } else {
+            $out['retry_after'] = 60;
+        }
     } elseif (in_array($status, array(400, 404, 410, 422), true)) {
         $out['reason'] = 'token';
         $out['status'] = 422;
         $out['code'] = 'validation_failed';
         $out['field'] = 'token';
-    } elseif (($status >= 401) && ($status < 500)) {
+    } elseif (($status >= 401) && ($status < 500) && ($status !== 408)) {
+        // 408 is the broker's own timeout, not a refusal: it falls to unreachable.
         $out['reason'] = 'refused';
         $out['status'] = 403;
         $out['code'] = 'forbidden';
@@ -279,26 +290,58 @@ function pg_push_broker_call($action, array $payload, $send = null)
 }
 
 /**
+ * Whether a forget call found the broker silent earlier in this request;
+ * true or false sets it. A person's every device is revoked in one request
+ * (a password change, a blocked account), each with its own forget.
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function pg_push_broker_unanswered($set = null)
+{
+    static $unanswered = false;
+
+    if ($set !== null) {
+        $unanswered = (bool) $set;
+    }
+
+    return $unanswered;
+}
+
+/**
  * Has the broker forget native push endpoints whose rows the site is about to
  * delete: a device signed out or revoked, its registration deleted, a row an
  * operator stopped. Asks nothing while no broker is set; a broker that does
- * not answer is not asked again, and the endpoint, never used again, expires
- * there. The caller deletes the rows itself. Needs includes/push.php.
+ * not answer is not asked again in the same request, and the endpoint, never
+ * used again, expires there. The caller deletes the rows itself. Needs
+ * includes/push.php.
  *
- * @param string[] $endpoints
+ * @param string[]      $endpoints
+ * @param callable|null $forget function ($endpoint) returning
+ *                              pg_push_broker_answer(); tests pass a stub
  * @return void
  */
-function pg_push_broker_forget_endpoints($endpoints)
+function pg_push_broker_forget_endpoints($endpoints, $forget = null)
 {
-    if (pg_push_broker_base(PG_PUSH_BROKER_URL) === '') {
-        return;
+    if ($forget === null) {
+        if (pg_push_broker_base(PG_PUSH_BROKER_URL) === '') {
+            return;
+        }
+
+        $forget = function ($endpoint) {
+            return pg_push_broker_call('forget', array('endpoint' => $endpoint));
+        };
     }
 
     foreach ((array) $endpoints as $endpoint) {
-        $answer = pg_push_broker_call('forget', array('endpoint' => (string) $endpoint));
+        if (pg_push_broker_unanswered()) {
+            return;
+        }
+
+        $answer = call_user_func($forget, (string) $endpoint);
 
         if ($answer['reason'] === 'unreachable') {
-            return;
+            pg_push_broker_unanswered(true);
         }
     }
 }
