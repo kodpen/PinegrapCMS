@@ -340,7 +340,13 @@
             var form;
             var input;
 
-            if ((typeof answer.picker_url !== 'string') || (answer.picker_url.indexOf('https://') !== 0) || win.closed) {
+            // Closed before the token came back: a cancel, and the window
+            // watch has already given the button back.
+            if (win.closed) {
+                return;
+            }
+
+            if ((typeof answer.picker_url !== 'string') || (answer.picker_url.indexOf('https://') !== 0)) {
                 throw new Error(config.texts.failed);
             }
 
