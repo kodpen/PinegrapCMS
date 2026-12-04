@@ -21,9 +21,6 @@ if (!defined('PG_INIT_LOADED')) {
 	<div class="row">
 	    <div class="col-12">
 			<?=$liveform->get_messages()?>
-	        <div class="mb-3 text-center md:text-start">
-                <h2 class="d-inline-block "><?=lang('All Key Codes')?></h2>
-            </div>
             <?=pg_screen_toolbar(array(
                 'primary'   => array('label' => lang('Create'), 'url' => 'add_key_code.php', 'icon' => 'bi-plus-circle'),
                 'secondary' => array(
