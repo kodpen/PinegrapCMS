@@ -4506,6 +4506,8 @@ function ws_flow_js_strings()
         'fl_quick_save_draft' => lang('Save as a draft'),
         'fl_quick_draft'      => lang('Your flow will be saved as a draft'),
         'fl_quick_draft_help' => lang('It stays a draft until the marked steps are filled. Fill one with its pencil.'),
+        'fl_quick_held'       => lang('Your flow cannot be saved yet'),
+        'fl_quick_held_help'  => lang('Add a step and move it into the marked loop with its arrow.'),
         'fl_quick_loop_empty' => ws_js_template('{var:1} needs at least one step inside it.', 1),
         'fl_quick_failed'     => lang('The flow could not be made.'),
         'fl_quick_started'    => lang('The flow is working.'),

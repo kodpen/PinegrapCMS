@@ -13,6 +13,7 @@ description: The quick setup dialog's Summary stage (QS4 #9315): steps in order 
 - The key asked (`pure.checkKey()`) is start, config, "Only when" and steps; the name and the switch are not asked about. An answer for other choices than those shown, or a refusal, changes nothing drawn.
 - `pure.marks()` lays the problems on the lines: a step's under it, `start`, `read` and `only_when…` under the start's line, a loop's `loop_end<n>` under the n-th loop. Each text in the warning tone (`.wsf-quick-lack`, `--pg-tone-amber`); the line's pencil opens its setting.
 - With any problem the lead reads "Your flow will be saved as a draft" and "It stays a draft until the marked steps are filled…", and the main button "Save as a draft" whatever the switch says; it then sends publish off.
+- A loop with nothing inside, which the save and the check refuse, is marked by the dialog itself (`pure.heldMarks()`): its line says so, the lead reads "Your flow cannot be saved yet". It read "Your flow is ready" before (screen hunt #13120).
 - Why: an unfinished step (Notify people, nobody chosen) passed and the Summary said "Your flow is ready" with "Start the flow"; only the toast afterwards said draft. Quick setup still lets an unfinished step through (`workspace-flows-quick-setup.md`).
 
 ## How is a step moved? (`pure.moves()`, `pure.move()`)
@@ -29,4 +30,4 @@ description: The quick setup dialog's Summary stage (QS4 #9315): steps in order 
 - The dialog closes first (`pgUI.dialog.hide()`, `ui/dialog-result-after-close.md`), then `options.onDone({ flow, published, publish_error, open })`; without onDone the page goes to `workspace_flows.php?flow=<id>`. The ways in (QS5) give onDone.
 
 ## What was checked?
-- Node tests of moves, removal, the sent shape and the marks (`tests/workspace_flow_quick_js_test.php`), PHP of the check's answer (`tests/workspace_flow_quick_test.php`); a harness page with the real CSS and canvas script: a recipe plus a condition and a step put into it, a refused request, the switch off, the sent steps nested; light, dark, 390 px. No run on a site.
+- Node tests of moves, removal, the sent shape and the marks (`tests/workspace_flow_quick_js_test.php`), PHP of the check's answer (`tests/workspace_flow_quick_test.php`); opened on a sandbox, light, dark, 390 px.

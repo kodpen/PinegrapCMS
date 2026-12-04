@@ -3283,6 +3283,19 @@ function test_workspace_flows_canvas_outline_draws_the_open_form_only()
 	pg_assert_contains('drawOutline();', $select, 'selecting another box opens its form');
 }
 
+// A List view entry of a box with a problem is outlined red as its canvas
+// card is: the entries are drawn after drawCanvas() marked the problems, so
+// the outline marks its own once its list is in place.
+function test_workspace_flows_canvas_outline_marks_problem_boxes()
+{
+	$outline = ws_flows_canvas_test_function('drawOutline');
+	$appended = strpos($outline, 'ui.outlineBox.appendChild(list);');
+	$marked = strrpos($outline, 'markProblems();');
+
+	pg_assert_true($appended !== false, 'the outline appends its list');
+	pg_assert_true(($marked !== false) && ($marked > $appended), 'the outline marks the problem boxes after its list is in place');
+}
+
 // The run notice's address (workspace_flows.php?flow=…&run=…) opens the
 // flow with that run shown.
 function test_workspace_flows_canvas_address_opens_a_run()
@@ -4570,4 +4583,28 @@ JS
 
 	pg_assert_true(isset($strings['fl_run_ask_plain'], $strings['fl_run_customer_help_plain']), 'the plain texts are handed over');
 	pg_assert_false(strpos($strings['fl_run_ask_plain'], 'task') !== false, 'the plain question names no task');
+}
+
+// A box's settings drawn outside the canvas (Quick setup's step, through
+// boxForm()) read the editor's lists: the task boxes' Priority list had no
+// choice there, the priorities being left out of formBoot().
+function test_workspace_flows_canvas_form_outside_keeps_the_priorities()
+{
+	$result = ws_flows_canvas_test_node(array('formBoot'), <<<'JS'
+window.PGWsKit = { cfg: {}, t: function (key) { return key; }, el: function () {} };
+var BOOT = { people: [{ id: 1, name: 'Ada' }], channels: [], departments: [], priorities: { low: 'Low', normal: 'Normal' }, me: { id: 1, name: 'Ada' } };
+var mounted = formBoot();
+var given = formBoot({ priorities: { high: 'High' } });
+console.log(JSON.stringify({ mounted: mounted.BOOT.priorities, me: mounted.BOOT.me, given: given.BOOT.priorities, people: mounted.BOOT.people.length }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('low' => 'Low', 'normal' => 'Normal'), $result['mounted'] ?? null, 'the editor\'s priorities reach a form outside the canvas');
+	pg_assert_same(array('id' => 1, 'name' => 'Ada'), $result['me'] ?? null, 'and the person using it');
+	pg_assert_same(array('high' => 'High'), $result['given'] ?? null, 'priorities given win');
+	pg_assert_same(1, $result['people'], 'the people still reach it');
 }
