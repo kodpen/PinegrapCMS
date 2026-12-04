@@ -196,3 +196,19 @@ function test_sms_codes_queued_with_plus()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms_codes.php');
 	pg_assert_contains('pg_sms_enqueue(pg_sms_dial($number), ', $source);
 }
+
+// A right cash-on-delivery code is not used up by a submit that the offer
+// check or the stock hold sends back: the code is checked after the offers
+// are asked again, and given back when the units cannot be held.
+function test_sms_codes_cod_checked_after_the_order_checks()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$verify = strpos($source, "pg_sms_code_verify('cod'");
+	$offers = strpos($source, 'pg_order_offer_use_check(');
+	$hold = strpos($source, 'pg_stock_hold_place(');
+	pg_assert_true(($verify !== false) && ($offers !== false) && ($hold !== false), 'the three checks are there');
+	pg_assert_true($verify > $offers, 'the code is checked after the offers');
+
+	$hold_failed = substr($source, $hold, (int) strpos($source, 'exit();', $hold) - $hold);
+	pg_assert_contains("\$_SESSION['software']['sms_code']['cod'] = \$sms_code_kept;", $hold_failed, 'a units refusal gives the code back');
+}
