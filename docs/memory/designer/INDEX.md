@@ -306,6 +306,7 @@
 - design-theme-look-drawing.md: The small drawing of a look (pg_design_look_drawing() and its twin _sdLookDrawing()): what it draws from the preview row, where it shows, the twin test
 - design-theme-new-palettes-drawing.md: The drawing of plan template-refresh's TF3: twelve palettes of four colours (primary, secondary, paper, accent) and three looks (Pill, Layered, Paper), with their values [decision: decisions-made-product-156.md]
 - design-theme-pale-colours.md: A palette colour too pale for a white page (Silver, Electric Blue's second colour): outline button border, focus ring, tick, radio dot and switch knob drawn in its readable shade
+- design-theme-paper-accent.md: A palette's optional paper and accent (TF3 of plan template-refresh): what the stylesheet writes, the bridge's body and accent rules, the new palettes listed first, the looks Pill, Layered and Paper
 - design-theme-product-looks.md: The looks and palettes for bold product pages (display, precision; onyx, silver, electric): values, why the names, the catalog test
 - design-variables-files.md: Export and Import of a design's variables (DV5): the Design Tokens file written and read, the More menu rows, the question before a file is used, the reasons a file is refused
 - design-variables-keys-reset-paste.md: A design's variables: the key of a new own variable, what "Back to the look and palette" keeps, and a paste or drop of bound elements into a design without a variables file (PR #13126)
