@@ -2965,23 +2965,57 @@
     // text's distance to it and half its size; toward another text the
     // middle between the two, less half that gap.
     function roomBlocks(blocks, axis, lo, hi, from, to, gap, room) {
-        var a0 = axis ? 'y0' : 'x0', a1 = axis ? 'y1' : 'x1', o0 = axis ? 'x0' : 'y0', o1 = axis ? 'x1' : 'y1';
-
         blocks.forEach(function (b) {
-            if ((b[o0] >= hi - 1e-6) || (b[o1] <= lo + 1e-6)) {
+            var s = roomSpan(b.q, axis, lo, hi);
+
+            if (!s || (s.o0 >= hi - 1e-6) || (s.o1 <= lo + 1e-6)) {
                 return;
             }
 
             var g;
 
-            if (b[a0] >= to - 1e-6) {
-                g = Math.max(0, Math.min(b[a0] - to, gap));
-                room[1] = Math.min(room[1], b.text ? (to + b[a0]) / 2 - g / 2 : b[a0] - g);
-            } else if (b[a1] <= from + 1e-6) {
-                g = Math.max(0, Math.min(from - b[a1], gap));
-                room[0] = Math.max(room[0], b.text ? (from + b[a1]) / 2 + g / 2 : b[a1] + g);
+            if (s.a0 >= to - 1e-6) {
+                g = Math.max(0, Math.min(s.a0 - to, gap));
+                room[1] = Math.min(room[1], b.text ? (to + s.a0) / 2 - g / 2 : s.a0 - g);
+            } else if (s.a1 <= from + 1e-6) {
+                g = Math.max(0, Math.min(from - s.a1, gap));
+                room[0] = Math.max(room[0], b.text ? (from + s.a1) / 2 + g / 2 : s.a1 + g);
             }
         });
+    }
+
+    // The part of a layer's corners q (in the text's frame) between lo and
+    // hi on the other axis: its start and end on this axis (a0, a1) and on
+    // the other (o0, o1); null when none of it is there. A turned layer is
+    // read by its own edges, not its upright box, so one whose corner box
+    // only overlaps the text's box still stops the room.
+    function roomSpan(q, axis, lo, hi) {
+        var a = axis ? 1 : 0, o = axis ? 0 : 1, pts = q;
+
+        [[lo, 1], [hi, -1]].forEach(function (cut) {
+            var out = [];
+
+            pts.forEach(function (p, i) {
+                var n = pts[(i + 1) % pts.length], dp = (p[o] - cut[0]) * cut[1], dn = (n[o] - cut[0]) * cut[1];
+
+                if (dp >= 0) {
+                    out.push(p);
+                }
+
+                if ((dp >= 0) !== (dn >= 0)) {
+                    out.push([p[0] + (n[0] - p[0]) * dp / (dp - dn), p[1] + (n[1] - p[1]) * dp / (dp - dn)]);
+                }
+            });
+            pts = out;
+        });
+
+        if (!pts.length) {
+            return null;
+        }
+
+        var as = pts.map(function (p) { return p[a]; }), os = pts.map(function (p) { return p[o]; });
+
+        return { a0: Math.min.apply(null, as), a1: Math.max.apply(null, as), o0: Math.min.apply(null, os), o1: Math.max.apply(null, os) };
     }
 
     // A translated text's room: the rectangle it may use, in its own frame
@@ -3027,7 +3061,7 @@
                 return;
             }
 
-            var q = roomCorners(b), xs = [], ys = [];
+            var q = roomCorners(b);
 
             if (mine.every(function (p) { return roomInside(q, p); })) {
                 if ((i < at) && !picture.every(function (p) { return roomInside(q, p); })) {
@@ -3037,16 +3071,7 @@
                 return;
             }
 
-            q.forEach(function (p) {
-                p = turn(p);
-                xs.push(p[0]);
-                ys.push(p[1]);
-            });
-
-            blocks.push({
-                x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs), y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys),
-                text: l.type === 'text'
-            });
+            blocks.push({ q: q.map(turn), text: l.type === 'text' });
         });
 
         var x0 = s.x, x1 = s.x + s.w, y0 = s.y, y1 = s.y + s.h;
@@ -3075,7 +3100,20 @@
         var w0 = Number(src.w) || 0, h0 = Number(src.h) || 0, w = after.w, h = after.h;
 
         if (!room || ((w <= w0 + 1e-9) && (h <= before.h + 1e-9))) {
-            return { x: textFit(src, after).x, y: Math.round(((Number(src.y) || 0) + (before.h - h) / 2) * 100) / 100 };
+            var ix = textFit(src, after).x, iy = (Number(src.y) || 0) + (before.h - h) / 2, ia = (Number(src.rot) || 0) * Math.PI / 180;
+
+            if (!ia) {
+                return { x: ix, y: Math.round(iy * 100) / 100 };
+            }
+
+            // A turned text: the aligned end moves along its own turned
+            // line, around the source's middle, not along the picture's axes.
+            var ipx = ix + w / 2 - ((Number(src.x) || 0) + w0 / 2), ipy = iy + h / 2 - ((Number(src.y) || 0) + h0 / 2);
+
+            return {
+                x: Math.round(((Number(src.x) || 0) + w0 / 2 + ipx * Math.cos(ia) - ipy * Math.sin(ia) - w / 2) * 100) / 100,
+                y: Math.round(((Number(src.y) || 0) + h0 / 2 + ipx * Math.sin(ia) + ipy * Math.cos(ia) - h / 2) * 100) / 100
+            };
         }
 
         var x = Number(src.x) || 0, y = (Number(src.y) || 0) + (h0 - h) / 2, cx = (Number(src.x) || 0) + w0 / 2, cy = (Number(src.y) || 0) + h0 / 2;
@@ -3165,7 +3203,8 @@
                 var off = languageCorrectedPut(l, corrected[l.id], layout, board);
 
                 failed = (off === null);
-                mark = mark || !!off;
+                // A hidden text is not drawn: its place marks nothing.
+                mark = mark || (!!off && !l.hidden);
 
                 return;
             }
