@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 
 // A template as the loader reads it, read once per run.
 function _test_tpl_cafe_load($id)
@@ -280,4 +281,60 @@ function test_design_template_cafe_google_reviews()
 	$sample = strpos($home, lang('“Friday evenings at Riverside: live music, a cold brew and the sea. Hard to beat.”'));
 	$widget = strpos($home, '"templateWidget":"google_reviews"');
 	pg_assert_true($sample !== false && $widget !== false && $sample < $widget, 'the sample words stay, the widget after them');
+}
+
+// The contact page's Map of places block over the Café Places list, the
+// staff form with the coordinates as numbers, the three cafés as samples
+// and the block's rules in the User Styles.
+function test_design_template_cafe_places_map()
+{
+	$tpl = _test_tpl_cafe_load('pinegrap-cafe');
+	$json = json_encode(_test_tpl_cafe_page($tpl, 'contact')['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"cafe_places"') !== false, 'the page places the places list');
+	pg_assert_true(strpos($json, '"href":"#getting-here"') !== false, 'the contact box links the section');
+	pg_assert_true(_test_tpl_cafe_node_by_id($tpl, 'getting-here') !== null, 'the section is a search section');
+
+	$w = $tpl['widgets']['cafe_places'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('contact', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = _test_tpl_cafe_page($tpl, 'place_entry');
+	pg_assert_same('private', $entry['folder']);
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array('name', 'address', 'hours', 'phone', 'latitude', 'longitude', 'getting_here') as $name) {
+		pg_assert_true(strpos($form, '{"name":"name","value":"' . $name . '"}') !== false, "the form has $name");
+	}
+	pg_assert_same(2, substr_count($form, '"kind":"number"'), 'the coordinates are number fields');
+	pg_assert_same(3, count($entry['form']['sample_records']), 'the three cafés');
+	foreach ($entry['form']['sample_records'] as $r) {
+		pg_assert_true(is_numeric($r['latitude']) && abs((float)$r['latitude']) <= 90, $r['name'] . ': latitude');
+		pg_assert_true(is_numeric($r['longitude']) && abs((float)$r['longitude']) <= 180, $r['name'] . ': longitude');
+	}
+
+	$styles = json_decode($tpl['assets']['css'], true);
+	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
+	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
+	pg_assert_same(array('forms', 'maps'), $tpl['features']);
+}
+
+// The booking page is linked from the footer and the reservation page;
+// its sample tables lie within the hours the cafés keep.
+function test_design_template_cafe_book_online()
+{
+	$tpl = _test_tpl_cafe_load('pinegrap-cafe');
+	pg_assert_true(strpos(json_encode($tpl['shared']['footer']['tree']), '{{page:book_online}}') !== false, 'the footer links the booking page');
+	pg_assert_same(3, count($tpl['booking']['services']));
+	foreach ($tpl['booking']['staff']['hours'] as $day => $ranges) {
+		foreach ($ranges as $r) {
+			pg_assert_true($r[0] >= '07:30' && $r[1] <= '22:00', "day $day: within the Old Town café's hours");
+		}
+	}
+	pg_assert_true(_test_tpl_cafe_node_by_id($tpl, 'book-online') !== null, 'the booking section is a search section');
 }
