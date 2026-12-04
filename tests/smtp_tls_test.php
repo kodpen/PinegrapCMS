@@ -165,3 +165,20 @@ function test_smtp_tls_repair_leaves_other_failures_alone()
 	$mail->Port = 587;
 	pg_assert_same(null, pg_smtp_tls_repair($mail, 'system', 0, 'SMTP Error: Could not authenticate.', ''));
 }
+
+function test_smtp_tls_moved_port_reused_in_the_same_request()
+{
+	// A batch (the campaign job, the mail queue) sends many messages in one
+	// request whose constants still hold the failed port: after one repair
+	// the rest go straight to the port that verified.
+	pg_assert_same(587, pg_smtp_tls_moved_port('mail.batch.test', 587), 'nothing repaired yet');
+
+	pg_smtp_tls_moved_port('mail.batch.test', 587, 465);
+	pg_assert_same(465, pg_smtp_tls_moved_port('Mail.Batch.Test ', '587'), 'the same host and failed port');
+	pg_assert_same(2525, pg_smtp_tls_moved_port('mail.batch.test', 2525), 'another port of the host');
+	pg_assert_same(587, pg_smtp_tls_moved_port('mail.other.test', 587), 'another host');
+
+	// email() applies it to every SMTP route before the connection is readied.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+	pg_assert_contains("if (\$smtp_route !== '') {\n            \$mail->Port = pg_smtp_tls_moved_port(\$mail->Host, \$mail->Port);\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
+}
