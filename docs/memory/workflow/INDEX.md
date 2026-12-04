@@ -65,6 +65,7 @@
 - bug-hunt-areas-artifact-canvas-content.md: The bug hunt of the Artifact Canvas's ready content (AC1 to AC13, night of 2026-11-29): the two faults fixed in Resize to other sizes, what was read clean
 - bug-hunt-areas-assistant-bulk-changes.md: Bug hunt of assistant bulk changes (assistant-bulk-changes, bug-hunt-areas-15, PR #12739): the five faults fixed, what was read clean, the card's screen check
 - bug-hunt-areas-audiences.md: Bug hunt of contact groups filled by rules (#6158 to #6418), named by the architect (2026-11-26, request 3055): what was read, the four faults fixed in #11789, what was found clean and what was asked [decision: here]
+- bug-hunt-areas-auto-dialogs.md: The bug hunt of the auto dialogs (pop-ups, 2026-12-04): the three faults fixed, what was read clean, what is no fault
 - bug-hunt-areas-backend-layout-probe.md: Layout pass of the 2026-11-22 backend sweep: each panel screen at 390, 768 and 1440 px for covered or clipped controls and cut text; the fix, what the probe misreads
 - bug-hunt-areas-backend-sweep-2.md: Second pass of the owner's whole-backend sweep of 2026-11-22: a role without manage rights, every edit screen saved unchanged, phone dialogs, PHPStan level 2; what it fixed, what read clean
 - bug-hunt-areas-backend-sweep-3.md: Third pass of the owner's whole-backend sweep of 2026-11-22: scheduled jobs, site pages, dark theme, API answers, untranslated texts; what it fixed or reported, what read clean [decision: decisions-made-product-99.md]
@@ -129,14 +130,17 @@
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
 - bug-hunt-areas-erp-account-prices-quote-templates.md: The bug hunt in an ERP account's own prices and the quote templates (2026-12-04): three faults fixed, one issue opened (#13176), what was read clean [decision: decisions-made-product-9.md]
 - bug-hunt-areas-erp-accounts-import-forms.md: The bug hunt of the ERP account forms, quick add, the accounts list, the accounts CSV import and the tax number lookup (2026-12-04): what it fixed, what it read clean
+- bug-hunt-areas-erp-aging-overdue-reminders.md: The bug hunt of ERP aging, due dates and the overdue reminders (2026-12-04): what it fixed, what was read clean, what became an issue
 - bug-hunt-areas-erp-bank-statement-lines.md: The bug hunt in ERP bank statement lines, matching and suggestions (agent channel request 3141, 2026-11-26): what was fixed, what was read clean, what is left
 - bug-hunt-areas-erp-cash-vat-reports.md: Bug hunt of the ERP money reports (2026-12-04): cash forecast, cash flow, VAT report, account reconciliation; what was fixed, what read clean, what was left
 - bug-hunt-areas-erp-cheques.md: The bug hunt of ERP cheques and promissory notes (2026-11-26, PR #11844): the five faults fixed, the product question asked, what was read clean and what was left [decision: here]
 - bug-hunt-areas-erp-credit-limit.md: The bug hunt of the ERP credit limit and "Put it on my account" (architect, 2026-11-26, request 3141): two orders and two invoices passing one limit at once; what was read clean, what was asked [decision: here]
 - bug-hunt-areas-erp-credit-notes-refunds.md: The bug hunt of ERP credit notes, cancellations and the card refund by line (2026-12-04): what it fixed, what it read clean, what was left
+- bug-hunt-areas-erp-dashboard-settings-audit.md: Bug hunt of the ERP dashboard, ERP settings, the audit trail, the export and the numbering (2026-12-04): what was fixed, what read clean, what was left
 - bug-hunt-areas-erp-edoc-incoming.md: The bug hunt in ERP incoming e-invoices and account sync (k2, 2026-11-26): hostile UBL, a document taken in twice, reads and decisions, automatic links; one fault fixed, what is clean and left
 - bug-hunt-areas-erp-edoc-send-cancel.md: The bug hunt in the ERP's outgoing e-documents (2026-12-04): send, hand-over to GİB, status question, cancel; three faults fixed (PR #13156), one issue, what is clean and left
 - bug-hunt-areas-erp-expenses.md: The bug hunt of ERP expenses and repeating expenses (2026-11-26, PR #11843): three races fixed, what was read clean and what was left [decision: here]
+- bug-hunt-areas-erp-fx-rates.md: The ERP exchange rates bug hunt (2026-12-04): fetching, keeping and using a rate on a document; what it fixed, read clean and left
 - bug-hunt-areas-erp-invoice-recurring-late-fee.md: The bug hunt of ERP repeating invoices and the late payment fee (2026-12-04, PR #13162): two faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-period-lock.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-erp-quotes-purchase-orders.md: The bug hunt in ERP sales quotes and purchase orders (k2, 2026-11-26): the guest link, a quote invoiced twice, an order received twice, rights; two faults fixed, what was read clean, what is left [decision: here]
