@@ -11,7 +11,7 @@ description: A design template's own data and looks: catalog and contact groups 
 - Placeholders: `{{product_group:<key>}}` (id; `root` = the site's top group, 0 without the shop), `{{product_group_path:<key>}}` (its address on a catalog page), `{{product_group_image:<key>}}` (its picture, a sample photo when none), `{{contact_group:<key>}}`, `{{product:<key>}}` (a fee product's id, 0 without the shop). A value that is only the placeholder becomes a number.
 
 ## How does a template suggest a look?
-- `'look'` / `'palette'`: the suggested theme (`pg_design_template_theme()` keeps only keys this installation has); `'highlights'`: the points on the installer's card.
+- `'look'` / `'palette'`: the suggested theme (`pg_design_template_theme()` keeps only keys this installation has); `'palettes'` / `'looks'` beside them, whose first entry wins: [[design-template-suggested-theme]]. `'highlights'`: the points on the installer's card.
 - `'thumb'`: the gallery drawing, e.g. `'store'` → `_pg_design_thumb_store()`; without one the generic drawing. `pg_design_thumb_svg($look, $palette, $class, $label, $kind)` (`includes/fn/design_themes.php`) finds `_pg_design_thumb_<kind>()`. A new drawing uses the same CSS variables (`--tp`, `--ts`, `--tr`, `--tbr`, …): the template window changes only the variables when the palette changes.
 
 ## Which Bootstrap traps do templates hit?

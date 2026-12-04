@@ -181,6 +181,8 @@ return array(
     // ('assets'), so it holds under any look and palette.
     'look'        => 'modern-soft',
     'palette'     => 'emerald',
+    'palettes'    => array('clay-sky', 'royal', 'emerald'),
+    'looks'       => array('modern-soft', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

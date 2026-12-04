@@ -90,7 +90,8 @@ function test_design_theme_paper_accent_new_palettes_come_first_as_drawn()
 		'terracotta' => array('#a8492a', '#2f3e46', '#fbf6f0', '#e9c46a'), 'olive'     => array('#5a6b2f', '#3a2e25', '#f8f6ec', '#d9a441'),
 		'ink-sand'   => array('#1f2933', '#946026', '#f7f3ea', '#d1495b'), 'deep-teal' => array('#0b5563', '#a84a1a', '#f1f8f8', '#f4b942'),
 		'plum'       => array('#6d2e5b', '#2d3047', '#faf5f8', '#e0a458'), 'nordic'    => array('#2e4a62', '#4f6f66', '#f3f7f9', '#e07a5f'),
-		'rosewood'   => array('#a23b4a', '#3d405b', '#fdf6f4', '#81b29a'), 'royal'     => array('#3a3fa8', '#111827', '#f5f6fd', '#f2a65a'),
+		'rosewood'   => array('#a23b4a', '#3d405b', '#fdf6f4', '#81b29a'), 'pine'      => array('#1f5c4a', '#23302b', '#f2f8f4', '#e9b44c'),
+		'royal'      => array('#3a3fa8', '#111827', '#f5f6fd', '#f2a65a'),
 		'clay-sky'   => array('#96553a', '#2f6690', '#faf6f2', '#86bbd8'), 'warm-mono' => array('#262220', '#7a6f66', '#f8f5f1', '#c8553d'),
 		'berry'      => array('#b0224f', '#1b3a4b', '#fdf5f7', '#f6ae2d'),
 	);

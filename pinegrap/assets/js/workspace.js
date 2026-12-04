@@ -22809,6 +22809,17 @@
                 return;
             }
 
+            // Waiting files are still going up with the box's words, which
+            // leave the box only once the first file is posted: a second
+            // Send meanwhile (a double tap, a touch and its click, Enter
+            // while a picture uploads) would find no file waiting and post
+            // the same words again alone. Other words are sent as usual.
+            var going = self.filesGoing;
+
+            if (!options && !filesGo && going && (going.channel === self.channel) && (going.words !== '') && (self.tokens(raw) === going.words)) {
+                return;
+            }
+
             // A card's button sends its own text, which the box does not hold.
             if (!options && self.meterRefuses()) {
                 return;
@@ -23760,6 +23771,11 @@
             var channel = self.channel;
             var items = self.waitingFiles().splice(0);
             var parentId = self.reply ? self.reply.id : 0;
+            // The words going with the first file, until the send is over
+            // (send() refuses to post them again meanwhile).
+            var going = { channel: channel, words: self.input ? self.tokens(self.inputText()) : '' };
+
+            self.filesGoing = going;
 
             items.forEach(waitThumbFree);
             self.reply = null;
@@ -23780,6 +23796,11 @@
                 return item.file || item;
             }), {
                 parent_id: parentId,
+                end: function () {
+                    if (self.filesGoing === going) {
+                        self.filesGoing = null;
+                    }
+                },
                 back: function (entry) {
                     if (self.channel === channel) {
                         var item = entry.wsWait || entry;
@@ -23800,7 +23821,8 @@
         // voice, a recording's duration_ms and peaks; transcript, the text
         // this browser wrote of it; channel, the one it was made in when not
         // the one shown now; sent(), once any is posted; back(file), a file
-        // that failed (not one cancelled).
+        // that failed (not one cancelled); end(), once the send is over,
+        // whatever came of it.
         uploadFiles: function (files, options) {
             var self = this;
             var settings = options || {};
@@ -23827,6 +23849,10 @@
             var sentBytes = 0;
 
             if (!total || !channel || !channel.can_post) {
+                if (settings.end) {
+                    settings.end();
+                }
+
                 return;
             }
 
@@ -23893,6 +23919,10 @@
                         }
 
                         self.sync(true);
+                    }
+
+                    if (settings.end) {
+                        settings.end();
                     }
 
                     return;

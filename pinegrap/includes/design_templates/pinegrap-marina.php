@@ -221,6 +221,8 @@ return array(
     // so it holds under any look and palette.
     'look'        => 'minimal',
     'palette'     => 'midnight',
+    'palettes'    => array('clay-sky', 'nordic', 'midnight'),
+    'looks'       => array('minimal', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

@@ -7,7 +7,7 @@ module: custom_form
 ## What shape does a rule take?
 - `rules.shown_when` and `rules.required_when` take `{"join": "all"|"any", "conds": [{"field", "op", "answers"}]}`: one to three conditions (`pg_cf_rule_max_conds()`), `op` one of `pg_cf_rule_ops()`: `is`, `is_not`, `filled`, `gt`, `lt`. No schema; cleaned by `pg_cf_rules_clean()` through `pg_cf_rule_clean()` / `pg_cf_rule_cond_clean()`.
 - Cleaning: an unknown join is `all`, a missing op is `is`, an unknown op or a condition without a field drops it; `filled` keeps no answer, `gt` / `lt` keep the first one; `is` / `is_not` without an answer are dropped. No condition left = no rule.
-- The first shape `{"field", "answers"}` is read as one `is` condition (`pg_cf_rule_conds()`) and cleaned in that shape: a stored rule is never rewritten, and the designer still writes it until FS2.
+- The first shape `{"field", "answers"}` is read as one `is` condition (`pg_cf_rule_conds()`) and cleaned in that shape: a stored rule is never rewritten by an update. The designer writes the shape of conditions, and an old rule only once one of its rows is changed (`custom-form-condition-rows.md`).
 
 ## How is a condition decided?
 - `pg_cf_rule_holds($rule, $values)` (pure): `$values` keyed by `pg_cf_rule_key()` of the field's name (trimmed, lower case). Answers `true`, `false`, or `null` when no condition's field is there.

@@ -11,7 +11,8 @@ module: seo_record
 - Migration `upgrade_2026_11_0_seo_record()`, label 11.0.311: widens each enum from the shape it reads, then makes the table. A second run finds all five in place.
 
 ## Who writes and reads it?
-- Nobody yet: the SEO jobs write it from RP5 of `plans/record-pages-measured-steps-2.md`, the screens read it from RP6.
+- The structure job's pass writes it (`seo-record-pass.md`); the screens read it from RP6 of `plans/record-pages-measured-steps-2.md`.
+- `seo_struct_checked_at` is the audit's time (the queue's), `seo_checked_at` the score's: 0 while the record page has not rendered the record, so no score shows.
 
 ## What clears it?
 - `pg_seo_record_delete($form_ids)` (`includes/fn/seo_record.php`) deletes the `seo_record` row, the record's `seo_issue` rows and its `seo_link` rows in both directions; every statement names the kind, so a page or product with the same id keeps its rows. Statements from the pure `pg_seo_record_delete_sql()` (`tests/seo_record_test.php`).

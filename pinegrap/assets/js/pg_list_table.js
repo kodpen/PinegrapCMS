@@ -229,6 +229,18 @@
     // ------------------------------------------------------------------
 
     /**
+     * The seconds the server's clock runs ahead of the browser's, from the
+     * time the server printed the list (data-pg-list-now); 0 without one.
+     * A whole-list selection is a moment on the server's clock: the rows
+     * created after it are left out.
+     */
+    function clockOffset(serverSeconds, localSeconds) {
+        serverSeconds = Number(serverSeconds);
+
+        return (isFinite(serverSeconds) && (serverSeconds > 0)) ? serverSeconds - Number(localSeconds) : 0;
+    }
+
+    /**
      * Two sort values of a list printed whole: numbers as numbers, the rest
      * by the collator (the page's language, so Turkish letters sort in their
      * place); an empty value comes first, as NULL does in MySQL.
@@ -658,6 +670,7 @@
         this.levels = sortParse(root.getAttribute('data-pg-list-sort'));
         this.next = root.getAttribute('data-pg-list-next') || null;
         this.total = parseInt(root.getAttribute('data-pg-list-total'), 10) || 0;
+        this.clockOffset = clockOffset(root.getAttribute('data-pg-list-now'), Date.now() / 1000);
         this.search = '';
         this.filters = {};
         this.widthHeld = false;
@@ -1553,7 +1566,9 @@
 
             this.replace(function () { this.selectIds(shown); });
         } else {
-            this.replace(function () { this.selectAll(Date.now() / 1000); });
+            var now = Date.now() / 1000 + this.clockOffset;
+
+            this.replace(function () { this.selectAll(now); });
         }
     };
 
@@ -1643,7 +1658,13 @@
         this.count.textContent = (count === 0) ? '' : text(this.selection.all ? this.texts.all : this.texts.selected, count);
         this.clearButton.hidden = (count === 0);
         this.allButton.innerHTML = '<i class="bi ' + (all ? 'bi-x-square' : 'bi-check2-all') + '" aria-hidden="true"></i>';
-        this.allButton.appendChild(document.createTextNode((all ? this.texts.deselectAll : this.texts.selectAll) || ''));
+        // The label is a span of its own: on a phone it shortens with an
+        // ellipsis rather than wrap the selection bar onto another row.
+        var allLabel = document.createElement('span');
+
+        allLabel.className = 'pg-btn-label';
+        allLabel.textContent = (all ? this.texts.deselectAll : this.texts.selectAll) || '';
+        this.allButton.appendChild(allLabel);
         this.allButton.hidden = this.browser ? (this.order().length === 0) : (this.total === 0);
         this.empty.hidden = this.browser ? (this.order().length > 0) : (this.tbody.rows.length > 0);
         this.more.hidden = !this.next || this.loading || !!this.failed;
@@ -2104,7 +2125,7 @@
                 var key = cell.getAttribute('data-pg-col');
 
                 if (key) {
-                    values[key] = cell.hasAttribute('data-pg-sort-value') ? cell.getAttribute('data-pg-sort-value') : cell.textContent.trim();
+                    values[key] = sortCellValue(cell);
                 }
             });
 
@@ -2308,6 +2329,19 @@
     };
 
     /** A list printed whole: the rows the search words and the filters keep. */
+    /**
+     * The value a list printed whole sorts a cell by: the sort value the
+     * server gave it, else what it shows, read as the search reads it (an
+     * open quick edit field as the value it holds, a select as its choice).
+     */
+    function sortCellValue(cell) {
+        if (cell.hasAttribute('data-pg-sort-value')) {
+            return cell.getAttribute('data-pg-sort-value');
+        }
+
+        return searchText(cell).replace(/\s+/g, ' ').trim();
+    }
+
     Driver.prototype.showHere = function () {
         var value = this.search;
         var filters = this.filters;
@@ -2411,8 +2445,10 @@
         allSelected: allSelected,
         filterHas: filterHas,
         searchText: searchText,
+        sortCellValue: sortCellValue,
         heldWidth: heldWidth,
         compareSortValues: compareSortValues,
+        clockOffset: clockOffset,
         sortRows: sortRows,
         prefsKey: prefsKey,
         prefsClean: prefsClean,

@@ -88,6 +88,7 @@ function mp_trendyol_connector() {
 		'label_carrier'       => 'mp_trendyol_common_label_carrier',
 		'send_invoice_link'   => 'mp_trendyol_send_invoice_link',
 		'mark_invoiced'       => 'mp_trendyol_mark_invoiced',
+		'invoice_number_problem' => 'mp_trendyol_invoice_number_problem',
 		'claims'              => 'mp_trendyol_claims',
 		'approve_claim'       => 'mp_trendyol_approve_claim',
 		'claim_issue_reasons' => 'mp_trendyol_claim_issue_reasons',
