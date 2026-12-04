@@ -219,3 +219,23 @@ function test_erp_quote_enter_never_fills_the_lines()
 	$card = pg_test_function_source('erp_quote_templates_box');
 	pg_assert_contains("value=\"apply\" class=\"btn btn-outline theme-primary\" formnovalidate data-confirm-content=", $card, 'the fill asks first');
 }
+
+// A template line whose product was deleted since keeps its description,
+// quantity and price but no longer points at the product: the quote, and
+// the invoice made from it, would carry a product that is gone.
+function test_erp_quote_template_lines_drop_deleted_products()
+{
+	$lines = array(
+		erp_quote_templates_test_line(array('product_id' => 12)),
+		erp_quote_templates_test_line(array('product_id' => 13, 'description' => 'Gone')),
+		erp_quote_templates_test_line(array('product_id' => 0, 'description' => 'Labour')),
+	);
+
+	$known = erp_quote_template_lines_known($lines, array(12));
+	$kept = $known['lines'];
+
+	pg_assert_same(array(12, 0, 0), array_column($kept, 'product_id'), 'the deleted product is let go');
+	pg_assert_same(array('Installation', 'Gone', 'Labour'), array_column($kept, 'description'), 'every line stays');
+	pg_assert_same(150000, $kept[1]['unit_price'], 'its price stays');
+	pg_assert_same(1, $known['dropped'], 'one line lost its product');
+}
