@@ -84,6 +84,23 @@ function test_design_cleanup_list_files_skip_referenced_odd_and_kept_names()
 	pg_assert_same(50, $list['bytes']);
 }
 
+function test_design_cleanup_list_files_never_list_another_designs_variables_file()
+{
+	// Every design keeps its variables in design-variables-<id>.css, found
+	// by its name only: no text names it, and its Remove would take that
+	// design's variables away.
+	$refs = array('files' => array(), 'vars' => array());
+	$files = array(
+		array('id' => 1, 'name' => 'design-variables-7.css', 'size' => 50, 'timestamp' => 1),
+		array('id' => 2, 'name' => 'design-variables-9.css', 'size' => 60, 'timestamp' => 2),
+		array('id' => 3, 'name' => 'design-variables-x.css', 'size' => 70, 'timestamp' => 3),
+	);
+	$list = pg_cleanup_file_list($files, $refs, array('design-variables-7.css'));
+	pg_assert_same(array(3), array_map(function ($r) {
+		return $r['id'];
+	}, $list['rows']), 'only a file that is no design\'s variables file');
+}
+
 function test_design_cleanup_list_components_placed_nowhere_by_name()
 {
 	$components = array(

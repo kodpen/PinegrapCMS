@@ -939,6 +939,13 @@ function pg_design_variables_file_name($style_id)
     return $style_id > 0 ? 'design-variables-' . $style_id . '.css' : '';
 }
 
+// Whether a file name is the variables file of a design (any design): such
+// a file is found by its name only, so no text ever names it.
+function pg_design_variables_file_is($name)
+{
+    return (bool)preg_match('~^design-variables-[1-9][0-9]*\.css$~i', (string)$name);
+}
+
 // Whether the start of a file is a variables head: another file uploaded
 // under the same name is never loaded as variables.
 function pg_design_variables_head_ok($head)

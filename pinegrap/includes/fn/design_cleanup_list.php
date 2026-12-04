@@ -245,7 +245,10 @@ function pg_cleanup_file_list($files, $refs, $skip = array())
     foreach ($files as $f) {
         $name = (string) $f['name'];
         $low = strtolower($name);
-        if (!preg_match('~^[A-Za-z0-9_.\-]+\.[A-Za-z0-9]{2,5}$~', $name) || isset($skip[$low]) || isset($refs['files'][$low])) {
+        // Every design's variables file, not only this design's: each is
+        // found by its name, so no text names it.
+        if (!preg_match('~^[A-Za-z0-9_.\-]+\.[A-Za-z0-9]{2,5}$~', $name) || isset($skip[$low]) || isset($refs['files'][$low])
+            || pg_design_variables_file_is($name)) {
             continue;
         }
         $out['rows'][] = array(
