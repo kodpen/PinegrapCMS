@@ -16,6 +16,7 @@ module: office
 ## How is a size set?
 - A drag on a column head's end edge or a row head's bottom edge (4 px with a mouse, 8 px by touch; the cursor turns to col-/row-resize), drawn live, kept on release; the click that ends a drag opens no menu. A touch drag the browser takes for a scroll is dropped.
 - The head menu and a cell's menu (right click, Shift+F10) add, after the insert and delete items: Column width…, Row height… (a cell's menu both), and Freeze top row or Unfreeze rows. Width and height open a number field under the head or cell (`askSize()`), filled with the size now (its own, else the drawn one); Enter or Apply keeps it, Escape closes; out of range: "Enter a number above 0 and up to {1}."
+- The typed size is checked as the save takes it, rounded to two decimals (`sizeTyped()`): before PR #13338 0.004 was kept as 0, drawn with no width, and the save refused every change.
 - Offered where rows and columns may be inserted (`sheetShiftable()`: editable, not protected, not sorted or filtered); the server refuses the rest with its own message.
 
 ## What goes into the list?
