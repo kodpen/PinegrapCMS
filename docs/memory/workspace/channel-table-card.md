@@ -4,7 +4,7 @@ description: A channel Data table's card in the conversation (OT1): ws_wtables.c
 ---
 
 ## What ties a table to its card?
-- `ws_wtables.card_message_id` (2026.11.0): the message that carries the card, 0 for none; a table has one card, the newest. Plan `plans/workspace-one-table.md`, drawing `channel-table-card-drawing.md`, owner decision `workflow/decisions-made-workspace-56.md`.
+- `ws_wtables.card_message_id` (2026.11.0, step 11.0.314): the message that carries the card, 0 for none; a table has one card, the newest. Plan `plans/workspace-one-table.md`, drawing `channel-table-card-drawing.md`, owner decision `workflow/decisions-made-workspace-56.md`.
 - The message also holds a `ws_refs` line (`source_type` message, `ref_type` `wtable_card`, `ref_id` the table), as a flow run card does: a table deleted for good leaves no row, and the line lets the card still say "gone".
 - Code: `includes/workspace/wtable_card.php`; tests `tests/workspace_table_card_test.php`. Before the step (`ws_wtable_card_ready()` false) no card is made or read.
 
