@@ -214,6 +214,25 @@ function test_design_cleanup_list_refs_read_inside_the_site_text_files()
 	@rmdir($dir);
 }
 
+function test_design_cleanup_list_refs_skip_the_variables_files()
+{
+	// A variables file declares every own variable of its design: read as
+	// a reference, no own variable would ever be listed as unused.
+	$dir = sys_get_temp_dir() . '/pgcu_vars_' . getmypid();
+	@mkdir($dir);
+	file_put_contents($dir . '/design-variables-7.css', "/*! pg-theme {\"kind\":\"variables\"} */\n:root {\n    --pg-var-c-sand: #c2b280;\n}\n");
+	file_put_contents($dir . '/theme.css', ".hero { color: var(--pg-var-c-ink); }");
+	$refs = array('files' => array(), 'vars' => array());
+	pg_cleanup_refs_add_files($refs, array('design-variables-7.css', 'theme.css'), $dir);
+	pg_assert_false(isset($refs['vars']['--pg-var-c-sand']), 'the declaration is no use');
+	pg_assert_true(isset($refs['vars']['--pg-var-c-ink']), 'a stylesheet that reads one still counts');
+	$list = pg_cleanup_variable_list(array(array('key' => 'sand', 'name' => 'Sand', 'kind' => 'color', 'light' => '#c2b280', 'dark' => '#c2b280')), $refs);
+	pg_assert_same(1, count($list['rows']), 'so an unread own variable is listed');
+	@unlink($dir . '/design-variables-7.css');
+	@unlink($dir . '/theme.css');
+	@rmdir($dir);
+}
+
 function test_design_cleanup_list_page_row_reads_meta_tags_and_structured_data()
 {
 	$state = pg_cleanup_state();

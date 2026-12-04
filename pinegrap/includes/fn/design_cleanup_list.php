@@ -80,7 +80,9 @@ function pg_cleanup_refs_add_files(&$refs, $names, $dir)
     $types = array_flip(pg_cleanup_text_file_types());
     foreach ((array) $names as $name) {
         $name = (string) $name;
-        if ($name === '' || $name !== basename($name) || $name[0] === '.'
+        // A design's variables file declares its own variables and reads
+        // none: taken as a reference, no own variable would be unused.
+        if ($name === '' || $name !== basename($name) || $name[0] === '.' || pg_design_variables_file_is($name)
             || !isset($types[strtolower(pathinfo($name, PATHINFO_EXTENSION))])) {
             continue;
         }
