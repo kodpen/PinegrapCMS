@@ -3034,6 +3034,7 @@
     "İşbaşı answered HTTP {var:1}.": "İşbaşı HTTP {var:1} yanıtı verdi.",
     "İşbaşı could not be reached: {var:1}": "İşbaşı'na ulaşılamadı: {var:1}",
     "İşbaşı did not accept the credentials (401).": "İşbaşı kimlik bilgilerini kabul etmedi (401).",
+    "İşbaşı did not say where the invoice stands; ask again in a little while.": "İşbaşı faturanın durumunu bildirmedi; biraz sonra yeniden sorun.",
     "İşbaşı does not list export among the invoice types its integration endpoint takes.": "İşbaşı, entegrasyon ucunun aldığı fatura tipleri arasında ihracatı saymıyor.",
     "İşbaşı gave no answer.": "İşbaşı yanıt vermedi.",
     "İşbaşı has it as cancelled.": "İşbaşı'nda iptal edilmiş görünüyor.",
