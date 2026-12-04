@@ -467,7 +467,10 @@
 - decisions-made-product-156.md: Decisions made, product part 156 (2026-12-04), theme colours: twelve palettes of four colours and three looks as drawn; the 22 palettes of today stay untouched, listed under the new ones
 - decisions-made-product-157.md: Decisions made, product part 157 (2026-12-04), design templates: Publish asks on a site that has pages; a deleted design takes its template's folders, components and menu items to the Recycle Bin
 - decisions-made-product-158.md: Decisions made, product part 158 (2026-12-04), record pages: a content form waits for no reply, a visit lands on the record it opened, every public record gets its own SEO audit
+- decisions-made-product-159.md: Decisions made, product part 159 (2026-12-04), designer: a blog post or collection record is added and written on its own page, from a "Content" tab of the Pages window
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
+- decisions-made-product-160.md: Decisions made, product part 160 (2026-12-04), forms: a form widget standing on several pages is held as one form by its form name; a form gets a "Waits for a reply" setting that starts by its fields
+- decisions-made-product-161.md: Decisions made, product part 161 (2026-12-04), designed forms: wider conditions and "Try the form" on the canvas, six new form fields, a summary of answers
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)

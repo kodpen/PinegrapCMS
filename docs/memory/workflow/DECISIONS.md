@@ -337,10 +337,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-158.md: Does a post wait for a reply? (owner, 2026-12-04, agent channel poll 19, message 338)
 - decisions-made-product-158.md: Where does a visit to a post land? (owner, 2026-12-04, agent channel poll 20, message 339)
 - decisions-made-product-158.md: Is a record audited for SEO? (owner, 2026-12-04, agent channel poll 21, message 341)
+- decisions-made-product-159.md: Where are the rules and the earlier parts?
+- decisions-made-product-159.md: Is a post written in the designer, on its page? (owner, 2026-12-04, agent channel poll 22, message 348)
 - decisions-made-product-16.md: Where are the rules and the earlier parts?
 - decisions-made-product-16.md: Design templates finished: comment threads, events, testimonials (2026-11-01)
 - decisions-made-product-16.md: Turkish address fields: İl and İlçe (2026-11-01)
 - decisions-made-product-16.md: Image editor: animation, video and presentation (2026-11-01)
+- decisions-made-product-160.md: Where are the rules and the earlier parts?
+- decisions-made-product-160.md: Is a form widget on several pages one form? (owner, 2026-12-04, agent channel poll 18, message 334)
+- decisions-made-product-160.md: Does a form say whether it waits for a reply? (owner, 2026-12-04, agent channel poll 16, message 329)
+- decisions-made-product-161.md: Where are the rules and the earlier parts?
+- decisions-made-product-161.md: Are a form's conditions widened? (owner, 2026-12-04, agent channel poll 23, message 354)
+- decisions-made-product-161.md: Which fields are added to the Form palette? (owner, 2026-12-04, agent channel poll 24, message 355)
+- decisions-made-product-161.md: Is a form's answers summary shown? (owner, 2026-12-04, agent channel poll 25, message 356)
+- decisions-made-product-161.md: Where is it built?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
