@@ -7,7 +7,9 @@
  * and how many wait for an answer. The counts are Submitted Forms' own: by
  * submission date, on the forms the viewer may see (the list's folder rule,
  * pg_submitted_form_list_access()); the waiting count is the Next up card's
- * Reply row (pg_submitted_form_list_waiting()).
+ * Reply row (pg_submitted_form_list_waiting()). A content form (the blog, a
+ * collection, pg_form_is_content()) keeps its count, waits for no reply,
+ * carries the quiet tag "Content" and is listed after the other forms.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -51,19 +53,30 @@ function pg_dashboard_v2_forms_window($period, $midnight)
 }
 
 /**
- * The card's rows: the forms with most submissions first, at most
+ * The card's rows: the forms that may wait for a reply first, then the
+ * content forms, each part with most submissions first, at most
  * PG_DASHBOARD_V2_FORMS_ROWS, each named as Submitted Forms names it (the
  * form's name, else its page's, else "Custom Form"). Pure.
  *
- * @param array[] $groups page_id, submissions; most first
+ * @param array[] $groups page_id, submissions, content (0 or 1); most first
  * @param array   $names  page_id => array(form_name, page_name)
- * @return array[] page_id, name, submissions
+ * @return array[] page_id, name, submissions, content
  */
 function pg_dashboard_v2_forms_rows(array $groups, array $names)
 {
     $rows = array();
+    $waiting = array();
+    $content = array();
 
-    foreach (array_slice($groups, 0, PG_DASHBOARD_V2_FORMS_ROWS) as $group) {
+    foreach ($groups as $group) {
+        if (!empty($group['content'])) {
+            $content[] = $group;
+        } else {
+            $waiting[] = $group;
+        }
+    }
+
+    foreach (array_slice(array_merge($waiting, $content), 0, PG_DASHBOARD_V2_FORMS_ROWS) as $group) {
         $page_id = (int) $group['page_id'];
         $name = isset($names[$page_id]) ? trim((string) $names[$page_id]['form_name']) : '';
 
@@ -75,6 +88,7 @@ function pg_dashboard_v2_forms_rows(array $groups, array $names)
             'page_id'     => $page_id,
             'name'        => ($name !== '') ? $name : lang('Custom Form'),
             'submissions' => (int) $group['submissions'],
+            'content'     => !empty($group['content']),
         );
     }
 
@@ -113,6 +127,7 @@ function pg_dashboard_v2_card_forms($user, $period, $compare)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
     $now = time();
     $window = pg_dashboard_v2_forms_window($period, (int) strtotime(date('Y-m-d', $now)));
@@ -129,8 +144,8 @@ function pg_dashboard_v2_card_forms($user, $period, $compare)
 
     $groups = array();
     $result = db_q(
-        'SELECT forms.page_id, COUNT(*) AS submissions ' . $from . $where
-        . ' GROUP BY forms.page_id ORDER BY submissions DESC, forms.page_id ASC LIMIT ' . (int) PG_DASHBOARD_V2_FORMS_ROWS,
+        'SELECT forms.page_id, COUNT(*) AS submissions, MAX(' . pg_form_content_sql('forms', pg_form_content_context()) . ') AS content ' . $from . $where
+        . ' GROUP BY forms.page_id ORDER BY content ASC, submissions DESC, forms.page_id ASC LIMIT ' . (int) PG_DASHBOARD_V2_FORMS_ROWS,
         array_merge(array((string) $window['from'], (string) $window['to']), $access['params']));
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
@@ -161,6 +176,7 @@ function pg_dashboard_v2_card_forms($user, $period, $compare)
             'note'  => pg_format_number($row['submissions'], 0),
             'value' => $row['submissions'],
             'url'   => pg_dashboard_v2_forms_url(array('custom_form' => (string) $row['page_id']), $window['from'], $last),
+            'tag'   => $row['content'] ? lang('Content') : '',
         );
     }
 
