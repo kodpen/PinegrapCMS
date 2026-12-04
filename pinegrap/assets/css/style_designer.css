@@ -1006,7 +1006,7 @@
 }
 .sd-bp-bar .sd-proto-problems-btn:disabled { opacity:1; cursor:default; background:none; }
 .sd-bp-bar .sd-proto-problems-btn .bi { font-size:.8rem; }
-.sd-bp-bar .sd-proto-problems-btn:not(.sd-proto-problems-warn):not(.sd-proto-problems-broken) .bi { color:var(--sd-success); }
+.sd-bp-bar .sd-proto-problems-btn:not(:disabled):not(.sd-proto-problems-warn):not(.sd-proto-problems-broken) .bi { color:var(--sd-success); }
 .sd-bp-bar .sd-proto-problems-btn.sd-proto-problems-warn {
     border-color:color-mix(in srgb, var(--sd-warning) 55%, transparent); background:var(--sd-warning-soft); color:var(--sd-warning);
 }

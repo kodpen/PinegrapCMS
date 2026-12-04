@@ -82563,7 +82563,18 @@ const StyleDesigner = (function () {
         ui.stateLine.textContent = kind === 'reading' ? _sdT('Reading the links…') : '';
         ui.stateAlert.hidden = kind !== 'failed';
         ui.stateAlertText.textContent = message || _sdT('The links could not be read.');
-        if (kind) ui.oneCard.hidden = true;
+        if (!kind) return;
+        ui.oneCard.hidden = true;
+        // Nothing is known while the links are read or could not be read:
+        // the bar's Problems button neither says "No problems" nor opens a
+        // list of an earlier reading; the next drawing marks it again
+        // (_sdProtoProblemsMark()).
+        _sdProtoProblemsClose(false);
+        ui.problemsBtn.disabled = true;
+        ui.problemsBtn.classList.remove('sd-proto-problems-broken', 'sd-proto-problems-warn');
+        ui.problemsBtn.title = '';
+        ui.problemsIcon.className = 'bi bi-hourglass-split';
+        ui.problemsTxt.textContent = _sdT('Problems');
     }
 
     // The folded e-mail band's row of name chips at its place, cut to the

@@ -471,3 +471,14 @@ function test_designer_canvas_bar_prototype_view_mode_keeps_bar()
 	pg_assert_contains('body:not(.sd-proto-on) .sd-readonly .sd-bp-bar,', $css, 'the bar hides in view mode outside the Prototype view');
 	pg_assert_true(strpos($css, "\n.sd-readonly .sd-bp-bar,") === false, 'no rule hides the bar in the Prototype view');
 }
+
+// While the links are read, or when they could not be read, the bar's
+// Problems button says nothing: no "No problems" tick, no old list.
+function test_designer_canvas_bar_prototype_problems_while_reading()
+{
+	$state = designer_canvas_bar_fn(str_replace("\r\n", "\n", designer_canvas_bar_source()), '_sdProtoState');
+	pg_assert_contains('_sdProtoProblemsClose(false);', $state, 'an open list closes');
+	pg_assert_contains('ui.problemsBtn.disabled = true;', $state, 'the button waits');
+	pg_assert_contains("ui.problemsTxt.textContent = _sdT('Problems');", $state, 'its word is plain Problems');
+	pg_assert_contains("ui.problemsBtn.classList.remove('sd-proto-problems-broken', 'sd-proto-problems-warn');", $state, 'without a colour');
+}
