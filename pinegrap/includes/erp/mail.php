@@ -101,7 +101,9 @@ function erp_mail_invoice($invoice_id)
 
     $row = db_item("SELECT i.id, i.full_number, i.direction, i.doc_type, i.status, i.issue_date, i.due_date, i.currency,
             i.grand_total, i.paid_total, i.account_id, i.account_title, i.edoc_provider, i.edoc_status, i.gib_number,
-            a.title AS live_account_title, a.email AS account_email"
+            a.title AS live_account_title, a.email AS account_email,
+            (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
+                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled') AS returned_total"
             . ($has_columns ? ", a.invoice_email, a.invoice_mail" : ", '' AS invoice_email, 1 AS invoice_mail") . "
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON a.id = i.account_id
@@ -309,6 +311,20 @@ function erp_mail_invoice_attachment($invoice)
 }
 
 /**
+ * What the invoice e-mail gives as still owed (pure): the total less what was
+ * paid and what live returns credited back, as the invoice screen and the
+ * overdue reminders count it. A return credits the invoice without a
+ * payment, so leaving it out asked the customer for goods they had sent back.
+ *
+ * @param array $invoice  grand_total, paid_total, returned_total (kurus)
+ * @return int  kurus, never below 0
+ */
+function erp_mail_invoice_amount_due($invoice)
+{
+    return max(0, (int) $invoice['grand_total'] - (int) $invoice['paid_total'] - (int) ($invoice['returned_total'] ?? 0));
+}
+
+/**
  * The e-mail itself: the covering text, and the document's figures so the
  * customer does not have to open the file to know what it is for.
  *
@@ -323,7 +339,7 @@ function erp_mail_invoice_html($invoice, $message)
     $sender = function_exists('erp_reconciliation_sender') ? erp_reconciliation_sender() : '';
     $currency = strtoupper(trim((string) $invoice['currency']));
     $title = (trim((string) $invoice['account_title']) !== '') ? (string) $invoice['account_title'] : (string) ($invoice['live_account_title'] ?? '');
-    $open = max(0, (int) $invoice['grand_total'] - (int) $invoice['paid_total']);
+    $open = erp_mail_invoice_amount_due($invoice);
     $date = function ($value) {
         return ((string) $value > '0000-00-00') ? prepare_form_data_for_output((string) $value, 'date', false) : '';
     };
