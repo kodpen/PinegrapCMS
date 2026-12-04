@@ -113,7 +113,7 @@ function tsm_detect_proxy_ssl_header()
     if (!empty($_SERVER['HTTP_CF_VISITOR']) && stripos($_SERVER['HTTP_CF_VISITOR'], '"scheme":"https"') !== false) {
         return 'CF-Visitor';
     }
-    if (!empty($_SERVER['HTTP_FORWARDED']) && preg_match('/proto\s*=\s*"?https"?/i', $_SERVER['HTTP_FORWARDED'])) {
+    if (!empty($_SERVER['HTTP_FORWARDED']) && pg_forwarded_first_hop_https(strtolower(trim((string) $_SERVER['HTTP_FORWARDED'])))) {
         return 'Forwarded';
     }
     if (!empty($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower($_SERVER['HTTP_X_FORWARDED_SSL']) === 'on') {

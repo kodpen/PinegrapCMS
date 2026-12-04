@@ -50,7 +50,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *   X-Forwarded-Proto  "https" as the FIRST value; a chain lists one value
  *                      per hop ("https, http") and the left-most is the
  *                      visitor's. Also sent by Cloudflare.
- *   Forwarded          RFC 7239, proto=https (quoted or not).
+ *   Forwarded          RFC 7239, proto=https (quoted or not) in the FIRST
+ *                      element; like X-Forwarded-Proto it lists one element
+ *                      per hop, and an https leg between two proxies is not
+ *                      the visitor's connection.
  *   X-Forwarded-Ssl    "on" (older nginx, AWS ELB).
  *   Front-End-Https    "on" (Microsoft ISA/TMG, IIS ARR).
  *   X-ARR-SSL          any value: IIS ARR sets it only on an HTTPS front
@@ -79,7 +82,7 @@ function pg_forwarded_https($server)
         return true;
     }
 
-    if (preg_match('/proto\s*=\s*"?https"?/', $header('HTTP_FORWARDED'))) {
+    if (pg_forwarded_first_hop_https($header('HTTP_FORWARDED'))) {
         return true;
     }
 
@@ -100,6 +103,25 @@ function pg_forwarded_https($server)
     }
 
     return ($header('HTTP_X_FORWARDED_PORT') === '443');
+}
+
+/**
+ * Whether the first element of a Forwarded header (RFC 7239), the visitor's
+ * hop, carries proto=https. Elements are comma-separated; a quoted value
+ * (an IPv6 address with its port) may hold any character but a quote.
+ *
+ * Pure.
+ *
+ * @param string $value the header's value, lower-cased
+ * @return bool
+ */
+function pg_forwarded_first_hop_https($value)
+{
+    if (!preg_match('/^(?:[^,"]|"[^"]*")*/', (string) $value, $hop)) {
+        return false;
+    }
+
+    return (bool) preg_match('/(?:^|;)\s*proto\s*=\s*(?:https|"https")\s*(?:;|$)/', $hop[0]);
 }
 
 /**
