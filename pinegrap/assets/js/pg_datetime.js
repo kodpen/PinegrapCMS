@@ -286,6 +286,7 @@
     // popup left under <body> lost its day click and its hour box. The
     // popup goes into it as into an overlay host; both are fixed, so the
     // popup is placed in their box.
+    /* @pg-site-output */
     function trapOf(box) {
         return box.closest ? (box.closest('.modal') || box.closest('.offcanvas')) : null;
     }
