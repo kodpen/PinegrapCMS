@@ -954,6 +954,49 @@ function pg_cf_option_trigger_text($option_row)
     return $name . '=' . implode(',', $values);
 }
 
+/**
+ * The name a form is given when another form already holds it: "[2]", "[3]"
+ * and on after the first 90 characters, while a page outside $share_with
+ * holds it. $names_by_page is page_id => form_name of the forms that may
+ * clash. The pages of one form widget share one name; every other form is
+ * numbered. Pure; pg_cf_free_form_name() reads the names.
+ */
+function pg_cf_number_form_name($form_name, $names_by_page, $share_with = array())
+{
+    $form_name = trim((string)$form_name);
+    if ($form_name === '') $form_name = 'Form';
+    $share = array();
+    foreach ((array)$share_with as $pid) $share[(int)$pid] = true;
+    $held = array();
+    foreach ((array)$names_by_page as $pid => $name) {
+        if (isset($share[(int)$pid])) continue;
+        $held[mb_strtolower(trim((string)$name), 'UTF-8')] = true;
+    }
+    $base = mb_substr($form_name, 0, 90);
+    $try  = $base;
+    for ($n = 2; $n < 100; $n++) {
+        if (!isset($held[mb_strtolower($try, 'UTF-8')])) break;
+        $try = $base . '[' . $n . ']';
+    }
+    return $try;
+}
+
+/**
+ * pg_cf_number_form_name() over the forms whose name starts like this one.
+ */
+function pg_cf_free_form_name($form_name, $share_with = array())
+{
+    $form_name = trim((string)$form_name);
+    if ($form_name === '') $form_name = 'Form';
+    $like  = addcslashes(mb_substr($form_name, 0, 90), '\\%_');
+    $names = array();
+    foreach ((array)db_items("SELECT page_id, form_name FROM custom_form_pages
+                              WHERE form_name LIKE '" . e($like) . "%'") as $row) {
+        $names[(int)$row['page_id']] = (string)$row['form_name'];
+    }
+    return pg_cf_number_form_name($form_name, $names, $share_with);
+}
+
 // Make sure `custom_form_pages` has a row for this page, and that the form is
 // enabled - custom_form.php refuses a submission when it is not, and a form
 // the operator just drew is a form they want to receive.
@@ -963,7 +1006,7 @@ function pg_cf_option_trigger_text($option_row)
 // and a NOT NULL column with no default would otherwise fail the INSERT under
 // strict mode. Only the three columns we actually mean are given values; the
 // rest get a type-appropriate empty so the row can exist.
-function pg_cf_ensure_form_page($page_id, $form_name)
+function pg_cf_ensure_form_page($page_id, $form_name, $share_with = array())
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return false;
@@ -979,15 +1022,9 @@ function pg_cf_ensure_form_page($page_id, $form_name)
     // number duplicates the same way), and the name is what an operator picks
     // the form by on every other screen. Two forms called "İletişim" is a
     // support call waiting to happen.
-    $form_name = trim($form_name);
-    if ($form_name === '') $form_name = 'Form';
-    $base = mb_substr($form_name, 0, 90);
-    $try  = $base;
-    for ($n = 2; $n < 100; $n++) {
-        if (!db_value("SELECT id FROM custom_form_pages WHERE form_name = '" . e($try) . "' LIMIT 1")) break;
-        $try = $base . '[' . $n . ']';
-    }
-    $form_name = $try;
+    // The pages of one form widget ($share_with) may hold one name: they are
+    // one form in the lists (pg_cf_number_form_name()).
+    $form_name = pg_cf_free_form_name($form_name, $share_with);
 
     $cols = db_items("SHOW COLUMNS FROM custom_form_pages");
     if (!is_array($cols) || empty($cols)) return false;
@@ -1474,7 +1511,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     if ($form_name === '') {
         $form_name = (string)db_value("SELECT page_name FROM page WHERE page_id = '$page_id' LIMIT 1");
     }
-    if (!pg_cf_ensure_form_page($page_id, $form_name)) return $result;
+    $share_with = (isset($settings['__share_with']) && is_array($settings['__share_with'])) ? $settings['__share_with'] : array();
+    if (!pg_cf_ensure_form_page($page_id, $form_name, $share_with)) return $result;
 
     // Guard rail, on the server where it counts: a form that belongs to a
     // LIVE page of its own is only rendered here, never rewritten from here.
@@ -4143,6 +4181,92 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
 }
 
 /**
+ * The pages a form widget's controls carry a row on (`_cf.ids` keys), in
+ * id order. A widget in "new form" mode standing on several pages makes one
+ * form on each. Pure.
+ */
+function pg_cf_widget_tree_page_ids($tree)
+{
+    $ids  = array();
+    $walk = function ($n) use (&$walk, &$ids) {
+        if (!is_array($n)) return;
+        if (isset($n['props']['_cf']['ids']) && is_array($n['props']['_cf']['ids'])) {
+            foreach ($n['props']['_cf']['ids'] as $pid => $fid) {
+                if ((int)$pid > 0) $ids[(int)$pid] = true;
+            }
+        }
+        if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $walk($c);
+    };
+    $walk($tree);
+    $ids = array_keys($ids);
+    sort($ids);
+    return $ids;
+}
+
+/**
+ * The name a form widget was saved with ("Form name" typed while it stands
+ * on several pages), cut to the column; '' when it never was, and each page
+ * then keeps the name it has. Pure.
+ */
+function pg_cf_widget_form_name($config)
+{
+    if (!is_array($config) || !isset($config['form_name'])) return '';
+    return mb_substr(trim((string)$config['form_name']), 0, 100);
+}
+
+/**
+ * Keep "Form name", typed on a widget that stands on several pages, on the
+ * widget itself, so every page it stands on takes it at the save
+ * (`form_name` in its config). A blank name is never kept. Returns $widgets
+ * with the config as written.
+ */
+function _pg_cf_widget_keep_name($widgets, $page_id, $form_name)
+{
+    $form_name = mb_substr(trim((string)$form_name), 0, 100);
+    if ($form_name === '') return $widgets;
+    foreach ($widgets as $i => $w) {
+        $pages = pg_cf_widget_tree_page_ids($w['tree']);
+        if (!in_array((int)$page_id, $pages, true)) $pages[] = (int)$page_id;
+        if (count($pages) < 2) continue;
+        $cfg = is_array($w['config']) ? $w['config'] : array();
+        if (pg_cf_widget_form_name($cfg) !== $form_name) {
+            $cfg['form_name'] = $form_name;
+            db("UPDATE shared_components
+                SET system_region_config = '" . e(json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
+                    updated_at = " . time() . "
+                WHERE id = '" . (int)$w['id'] . "' LIMIT 1");
+            $widgets[$i]['config'] = $cfg;
+        }
+        break;
+    }
+    return $widgets;
+}
+
+/**
+ * The shared name of the first form widget on the page saved with one, and
+ * the pages that may hold it: this page and the widget's other pages that
+ * still place it. array('name' => '', 'pages' => array()) when none.
+ */
+function _pg_cf_widget_shared_name($widgets, $page_id)
+{
+    $page_id = (int)$page_id;
+    foreach ((array)$widgets as $w) {
+        $name = pg_cf_widget_form_name(isset($w['config']) ? $w['config'] : null);
+        if ($name === '') continue;
+        $pages = array($page_id);
+        foreach (pg_cf_widget_tree_page_ids($w['tree']) as $pid) {
+            if ($pid === $page_id) continue;
+            // A page the widget was taken off keeps its id in the tree; it is
+            // no longer this form and its name is not shared.
+            $json = (string)pg_page_tree_json($pid);
+            if (preg_match('/"sharedId":\s*"?' . (int)$w['id'] . '(?!\d)/', $json)) $pages[] = $pid;
+        }
+        return array('name' => $name, 'pages' => $pages);
+    }
+    return array('name' => '', 'pages' => array());
+}
+
+/**
  * The custom_form widgets on a page that own the page's form: rows of
  * shared_components (id, tree_json, decoded tree), in page order.
  *
@@ -4189,7 +4313,7 @@ function _pg_cf_page_form_widgets($page_id, $tree = null)
         if (!$owns) continue;
         $wt = json_decode((string)$row['tree_json'], true);
         if (!is_array($wt)) continue;
-        $out[] = array('id' => $sid, 'tree' => $wt, 'tree_json' => (string)$row['tree_json']);
+        $out[] = array('id' => $sid, 'tree' => $wt, 'tree_json' => (string)$row['tree_json'], 'config' => $cfg);
     }
     return $out;
 }
@@ -4301,6 +4425,19 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
     }
     unset($field);
 
+    // A widget saved with a name stands on all its pages under that name:
+    // this page takes it, and so do the other pages it stands on.
+    if (!is_array($settings)) $settings = array();
+    if (!empty($settings['form_name_shared'])) {
+        $widgets = _pg_cf_widget_keep_name($widgets, $page_id, isset($settings['form_name']) ? $settings['form_name'] : '');
+    }
+    unset($settings['form_name_shared']);
+    $shared = _pg_cf_widget_shared_name($widgets, $page_id);
+    if ($shared['name'] !== '') {
+        $settings['form_name']    = pg_cf_free_form_name($shared['name'], $shared['pages']);
+        $settings['__share_with'] = $shared['pages'];
+    }
+
     $form_name = trim((string)(isset($settings['form_name']) ? $settings['form_name'] : ''));
     if ($form_name === '') {
         $form_name = (string)db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
@@ -4314,9 +4451,19 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
     // only into a form made just now).
     $had_form = (bool)db_value("SELECT id FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
 
-    $res = pg_cf_sync_page_form($page_id, array_values($wanted), $form_name, (int)$user_id,
-                                is_array($settings) ? $settings : array());
+    $res = pg_cf_sync_page_form($page_id, array_values($wanted), $form_name, (int)$user_id, $settings);
     $res['synced'] = true;
+
+    // The same name on the widget's other pages that already have a form;
+    // their fields, settings and submissions are left as they are.
+    if ($shared['name'] !== '' && empty($res['read_only'])) {
+        $others = array_diff(array_map('intval', $shared['pages']), array($page_id));
+        if ($others) {
+            db("UPDATE custom_form_pages SET form_name = '" . e($settings['form_name']) . "'
+                WHERE page_id IN (" . implode(',', $others) . ")
+                  AND form_name <> '" . e($settings['form_name']) . "'");
+        }
+    }
 
     // Translate on save: the form's new texts go to the engine.
     if (empty($res['read_only']) && function_exists('pg_tr_owner_auto_saved')) {
