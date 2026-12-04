@@ -136,6 +136,7 @@
 - bug-hunt-areas-file-manager.md: Bug hunt of the File Manager screen (2026-12-01): toolbar and New menu, right-click menu and its New submenu, list and grid, selection, search, preview; three faults fixed, what read clean
 - bug-hunt-areas-file-object-storage.md: Bug hunt of file and object storage (file_storage.php, object_storage.php, the Storage card): what it read, fixed and left
 - bug-hunt-areas-first-sign-in.md: Code hunt of a new site's first day (2026-11-29): the "Set up your site" sign-in request and the first-day module read clean; the one fault was #12421's
+- bug-hunt-areas-first-use-dead-ends.md: Bug hunt of first-use-dead-ends FU2, FU3 (2026-12-03, #13119): New menu, close question, single Delete in the panel dialog; two faults fixed, issue #13121
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
 - bug-hunt-areas-flow-waits.md: The bug hunt in Workspace flows that wait, the run side (architect 2026-11-26, request 3068): one fault fixed (the claim time a waiting box counts from), what was read clean, what was left [decision: here]
 - bug-hunt-areas-flows-outside-doors.md: The bug hunt in Workspace flows reached from outside and by another hand (web address start, shares, a role-3 member's flows; architect 2026-11-26, request 3045): fixed, read clean, left [decision: here]

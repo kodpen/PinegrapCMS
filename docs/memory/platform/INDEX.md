@@ -212,6 +212,7 @@
 - office-docx-undo.md: Undo and Redo of a Word document typed on its sheet (OP3, PR #11963): the bar's pair, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, what one change is, what a press puts back
 - office-dom-ceiling.md: How much of a docx or xlsx becomes a libxml tree (office.php, office_edit.php, PR #882): 8 MB a DOM part, a long document read from its beginning, rows and strings node by node
 - office-edit-test-own-folder.md: Why the workbook save test (tests/office_edit_test.php) saves into a folder of its own run and not into the shared temporary folder (#12096)
+- office-empty-file-kept.md: An empty (0-byte) .docx, .xlsx, .pptx or .ods is refused by pg_office_open() before ZipArchive opens it, because libzip deleted it on close (#13119)
 - office-files-scope.md: How far the own Word and Excel code goes: what is edited (simple formulas too), only shown, never built (charts, pivots, layout, other formulas), the rules every edit keeps [decision: decisions-made-product-115.md, decisions-made-product-120.md, decisions-made-product-79.md]
 - office-files.md: Word and Excel previews (includes/fn/office.php, pg_office_view.js): read on the server without a library, drawn in the file manager and the Workspace; limits, security, what is not read [decision: decisions-made-workspace-45.md]
 - office-formula-conditions.md: Order of operations, ^ and percent, comparisons, truth values and IF, IFERROR, AND, OR, NOT in the simple formula engine and its twin (SC2), and where Excel is not followed
