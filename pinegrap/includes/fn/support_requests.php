@@ -334,6 +334,20 @@ function pg_support_request_number($conversation_id)
 }
 
 /**
+ * The WHERE of the member's requests (pure): their conversations of boxes
+ * answered by e-mail, so WhatsApp and SMS talks, which a member may hold
+ * many of, are not among the rows read and cannot push requests out of
+ * them. pg_support_request_box_shown() still decides each row.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_support_request_account_where($user_id)
+{
+    return "c.user_id = '" . (int) $user_id . "' AND b.transport NOT IN ('whatsapp', 'sms')";
+}
+
+/**
  * The signed-in member's requests, last written first: conversations tied
  * to the user of support boxes answered by e-mail.
  *
@@ -354,7 +368,7 @@ function pg_support_request_account_rows($user_id)
     $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
         FROM ws_mail_conversations AS c
         JOIN ws_mail_boxes AS b ON b.id = c.box_id
-        WHERE c.user_id = '" . (int) $user_id . "'
+        WHERE " . pg_support_request_account_where($user_id) . "
         ORDER BY GREATEST(c.last_in_at, c.last_out_at, c.created_at) DESC, c.id DESC
         LIMIT " . (PG_SUPPORT_REQUEST_ACCOUNT_LIMIT * 2));
 

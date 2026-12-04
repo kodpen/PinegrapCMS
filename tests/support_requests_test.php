@@ -118,6 +118,13 @@ function test_support_requests_number()
 	pg_assert_same('#T42', pg_support_request_number(42));
 }
 
+function test_support_requests_account_reads_only_mail_boxes()
+{
+	// The rows read are capped before the box check; WhatsApp and SMS talks
+	// left in them could fill the cap and leave requests out.
+	pg_assert_same("c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms')", pg_support_request_account_where('5'));
+}
+
 function test_support_requests_account_view_and_section()
 {
 	// The answer at 2023-11-15 12:00 UTC: date() formats in the runner's
