@@ -5,7 +5,7 @@ module: output
 ---
 
 ## What is the rule, and why?
-- Owner (2026-12-04, agent channel poll 32): below 768 px a screen's buttons never pile; the rule in full: PR #13292. Issue #13283: the shared bar took three to nine rows on 72 screens at 360 px.
+- Owner (2026-12-04, agent channel poll 32): below 768 px a screen's buttons never pile; the rule in full: PR #13292. Issue #13283, PR #13303: the shared bar took three to nine rows on 72 screens at 360 px.
 
 ## How is the bar drawn?
 - A bar of `pg_screen_toolbar()` is `nav.pg-toolbar.pg-toolbar-rows`, drawn in the order of a phone's rows: `.pg-toolbar-head` (primary, the search item carrying `.pg-toolbar-search`, overflow), `.pg-toolbar-tools` (secondary, a grow made of controls, the rest of the search slot: sort, filter selects; view), then a grow of words. An empty row is not drawn.
