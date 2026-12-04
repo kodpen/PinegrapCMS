@@ -489,8 +489,12 @@
     // document being drawn, by layer id: a VideoFrame the caller closes, or
     // null off the clip's span. A clip whose frame cannot be decoded is left
     // out and paints its source in; a still asks for none.
+    // The document's very end (a scene transition draws the scene leaving
+    // at its duration) is drawn as the moment before it, so a clip running
+    // to the end shows its last frame there rather than nothing.
     Editor.prototype.clipFramesAt = function (time) {
-        var self = this, times = M.clipFramesAt(this.doc, time), frames = {}, waits = [];
+        var self = this, end = M.docMotion(this.doc).duration, frames = {}, waits = [];
+        var times = M.clipFramesAt(this.doc, ((time !== null) && (time !== undefined) && (end > 0) && (time >= end)) ? end - 1 : time);
 
         this.doc.layers.forEach(function (l) {
             var fs, ms;

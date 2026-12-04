@@ -81,3 +81,31 @@ function test_image_editor_clip_scenes_stage_closed_scene()
 	pg_assert_same('', $r['shown'], 'and its node shown');
 	pg_assert_same(array(array('a', 1000)), $r['open'], 'in the open scene its clips as before');
 }
+
+// A scene transition draws the scene leaving at its very end (the scenes
+// part's renderFrame()): a clip running to the end shows its last frame
+// there instead of nothing; one that ended before stays empty, and inside
+// the scene each clip's own frame is asked as before.
+function test_image_editor_clip_scenes_last_moment()
+{
+	$r = image_editor_groups_fx_node(
+		image_editor_detach_place_dom()
+		. 'window.location = { origin: "" };' . "\n"
+		. 'var e = clipEditor([C("a", { src: "/a.mp4", from: 0, to: 4000 }), C("b", { src: "/b.mp4", from: 0, to: 2000 })]), out = {};' . "\n"
+		. 'e.doc.motion = Object.assign({}, e.doc.motion || {}, { duration: 4000 });' . "\n"
+		. 'var fake = { frameAt: function (ms) { return Promise.resolve({ ms: ms, close: none }); } };' . "\n"
+		. 'e.clipFrameSource = function () { return { source: Promise.resolve(fake), queue: Promise.resolve() }; };' . "\n"
+		. 'function got(t) { return e.clipFramesAt(t).then(function (f) { var o = {}; Object.keys(f).sort().forEach(function (k) { o[k] = f[k] ? f[k].ms : null; }); return o; }); }' . "\n"
+		. 'got(4000).then(function (end) { out.end = end; return got(1000); }).then(function (mid) { out.mid = mid; console.log(JSON.stringify(out)); });',
+		true,
+		array('_artboard', '_sound', '_video', '_clip')
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('a' => 3999, 'b' => null), $r['end'], 'at the scene\'s end: the clip running to it holds its last frame, the other none');
+	pg_assert_same(array('a' => 1000, 'b' => 1000), $r['mid'], 'inside the scene: each clip\'s own frame');
+}
