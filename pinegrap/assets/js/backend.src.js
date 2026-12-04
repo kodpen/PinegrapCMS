@@ -376,6 +376,131 @@ window.pgSettingsFoldOpenKeys = function (scope) {
     });
 })();
 
+// The shared screen toolbar (.pg-toolbar-rows) is written in a phone's row
+// order; from 768 px up its rows are display: contents and each part takes
+// its slot's place with `order`. Where reading-flow is unknown (Firefox,
+// Safari) Tab and a screen reader would follow the markup across the wide
+// bar, so there the parts are moved into the drawn order from 768 px up and
+// back into the rows below it. pgToolbarFlow(bar) arranges a bar drawn later.
+(function () {
+    // pg-toolbar-flow:start
+    function isRow(el) {
+        return el.classList.contains('pg-toolbar-head') || el.classList.contains('pg-toolbar-tools');
+    }
+
+    // The bar's markup as written: each box (the bar, its rows) with its
+    // children, kept on the bar the first time it is seen.
+    function written(bar) {
+
+        if (!bar.pgToolbarWritten) {
+            var boxes = [];
+            var walk = function (box) {
+                var kids = Array.prototype.slice.call(box.children);
+                boxes.push({ box: box, kids: kids });
+                kids.forEach(function (kid) {
+                    if (isRow(kid)) {
+                        walk(kid);
+                    }
+                });
+            };
+            walk(bar);
+            bar.pgToolbarWritten = boxes;
+        }
+
+        return bar.pgToolbarWritten;
+    }
+
+    // The parts and loose controls of the rows, in markup order.
+    function units(boxes) {
+        var list = [];
+        var walk = function (box) {
+            boxes.some(function (entry) {
+                if (entry.box !== box) {
+                    return false;
+                }
+                entry.kids.forEach(function (kid) {
+                    if (isRow(kid)) {
+                        walk(kid);
+                    } else {
+                        list.push(kid);
+                    }
+                });
+                return true;
+            });
+        };
+        walk(boxes[0].box);
+        return list;
+    }
+
+    // The `order` a unit is drawn at: a part is display: contents, so its
+    // controls carry the slot's order.
+    function keyOf(unit, orderOf) {
+        var item = unit.classList.contains('pg-toolbar-part') ? unit.firstElementChild : unit;
+        return item ? orderOf(item) : 0;
+    }
+
+    function arrange(bar, wide, orderOf) {
+        var boxes = written(bar);
+
+        if (wide) {
+            // A stable sort, as a flex container breaks ties by markup order.
+            units(boxes).map(function (unit, i) {
+                return { unit: unit, key: keyOf(unit, orderOf), i: i };
+            }).sort(function (a, b) {
+                return (a.key - b.key) || (a.i - b.i);
+            }).forEach(function (entry) {
+                bar.appendChild(entry.unit);
+            });
+        } else {
+            boxes.forEach(function (entry) {
+                entry.kids.forEach(function (kid) {
+                    entry.box.appendChild(kid);
+                });
+            });
+        }
+    }
+    // pg-toolbar-flow:end
+
+    if (!window.matchMedia || (window.CSS && CSS.supports && CSS.supports('reading-flow', 'flex-visual'))) {
+        return;
+    }
+
+    var wide = window.matchMedia('(min-width: 768px)');
+
+    var computedOrder = function (el) {
+        return parseInt(window.getComputedStyle(el).order, 10) || 0;
+    };
+
+    var flow = function (bar) {
+        var focused = document.activeElement;
+
+        arrange(bar, wide.matches, computedOrder);
+
+        // A moved control loses the focus in some browsers.
+        if (focused && focused !== document.activeElement && bar.contains(focused)) {
+            focused.focus({ preventScroll: true });
+        }
+    };
+
+    var flowAll = function () {
+        document.querySelectorAll('.pg-toolbar-rows').forEach(flow);
+    };
+
+    window.pgToolbarFlow = flow;
+
+    if (wide.addEventListener) {
+        wide.addEventListener('change', flowAll);
+    } else if (wide.addListener) {
+        wide.addListener(flowAll);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', flowAll);
+    } else {
+        flowAll();
+    }
+})();
+
 // The folded rows of a settings pane: a click on a row's head opens it and
 // folds the others, as one row is open at a time; a second click folds it.
 // pgSettingsFoldReveal() opens the row an element sits in, for every way
