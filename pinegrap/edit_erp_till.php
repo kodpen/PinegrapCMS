@@ -289,6 +289,18 @@ if (!$_POST) {
         }
     }
 
+    // A till taken off leaves every total, so it has to be empty first: the
+    // balance it would have is the opening figure being saved plus every
+    // movement.
+    if ($liveform->get_field_value('is_active') === '0') {
+        $stored_active = (int) db_value("SELECT is_active FROM erp_cash_accounts WHERE id = '" . $till_id . "' LIMIT 1");
+        $passive_balance = erp_kurus($liveform->get_field_value('opening_balance')) + (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0)
+            FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "'");
+        if (($refusal = erp_till_passive_refusal($stored_active, '0', $passive_balance)) !== '') {
+            $liveform->mark_error('is_active', $refusal);
+        }
+    }
+
     if ($liveform->check_form_errors() == true) {
         go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_till.php?id=' . $till_id);
     }
