@@ -622,13 +622,14 @@ if (!$_POST) {
 
             if ($test_result['sent'] > 0) {
                 $edit_liveform->add_notice(lang(array('string' => 'The campaign was saved and a test was sent ({var:1}).', 'vars' => array(implode(', ', array_diff($test_addresses, $test_result['failed']))))));
+
+                // The activity line only for a test that went out.
+                log_activity(lang(array('string' => 'a test of campaign (subject: {var:1}) was sent', 'vars' => array($subject))), $_SESSION['sessionusername']);
             }
 
             if ($test_result['failed']) {
                 $edit_liveform->add_warning(lang(array('string' => 'The test could not be sent ({var:1}): check the campaign mail server in SMTP Settings.', 'vars' => array(implode(', ', $test_result['failed'])))));
             }
-
-            log_activity(lang(array('string' => 'a test of campaign (subject: {var:1}) was sent', 'vars' => array($subject))), $_SESSION['sessionusername']);
         }
 
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . (int) $_POST['id']);
