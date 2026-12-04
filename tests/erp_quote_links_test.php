@@ -42,7 +42,21 @@ function test_erp_quote_link_state_of_the_link()
 	pg_assert_same('used', erp_quote_link_state(erp_quote_links_test_link(array('used_at' => $now - 5)), erp_quote_links_test_quote(array('status' => 'accepted')), $now), 'used');
 	pg_assert_same('revoked', erp_quote_link_state(erp_quote_links_test_link(array('revoked_at' => $now - 5)), $quote, $now), 'revoked');
 	pg_assert_same('revoked', erp_quote_link_state(erp_quote_links_test_link(array('revoked_at' => 1, 'used_at' => 1)), $quote, $now), 'revoked wins');
-	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now - 1)), $quote, $now), 'expired by date');
+	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now - 1)), erp_quote_links_test_quote(array('valid_until' => date('Y-m-d', strtotime('-1 day')))), $now), 'expired by date');
+}
+
+// The link runs to the end of the quote's valid until day as it stands now:
+// a date moved on after the link was made (an edit, or Open again on an
+// expired quote) moves the link with it, as the Guest link card promises.
+function test_erp_quote_link_follows_the_quote_date()
+{
+	$now = time();
+	$issued_for = erp_quote_links_test_link(array('expires_at' => $now - 60));
+
+	pg_assert_same('open', erp_quote_link_state($issued_for, erp_quote_links_test_quote(), $now), 'valid until moved on after the link was made');
+	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now + 86400)), erp_quote_links_test_quote(array('valid_until' => date('Y-m-d', strtotime('-1 day')))), $now), 'valid until moved back');
+	pg_assert_same('open', erp_quote_link_state($issued_for, erp_quote_links_test_quote(array('valid_until' => '0000-00-00')), $now), 'a quote without a date');
+	pg_assert_same((int) mktime(23, 59, 59, 12, 31, 2026), erp_quote_link_runs_until(erp_quote_links_test_quote(array('valid_until' => '2026-12-31'))), 'what the card prints');
 }
 
 function test_erp_quote_link_state_asks_the_quote()
@@ -51,7 +65,7 @@ function test_erp_quote_link_state_asks_the_quote()
 	$link = erp_quote_links_test_link();
 	$past = date('Y-m-d', strtotime('-2 days'));
 
-	pg_assert_same('closed', erp_quote_link_state($link, erp_quote_links_test_quote(array('valid_until' => $past)), $now), 'expired quote');
+	pg_assert_same('expired', erp_quote_link_state($link, erp_quote_links_test_quote(array('valid_until' => $past)), $now), 'expired quote');
 	pg_assert_same('closed', erp_quote_link_state($link, erp_quote_links_test_quote(array('status' => 'invoiced', 'invoice_status' => 'issued')), $now), 'invoiced');
 	pg_assert_same('closed', erp_quote_link_state($link, erp_quote_links_test_quote(array('status' => 'cancelled')), $now), 'cancelled');
 	pg_assert_same('closed', erp_quote_link_state($link, erp_quote_links_test_quote(array('status' => 'rejected')), $now), 'rejected');
