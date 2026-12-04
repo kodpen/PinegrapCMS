@@ -12,7 +12,7 @@ description: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, wh
 - The Ad Region widget turned every second when autoplay was on and Interval blank (stored 0): `pg_aw_rotation()` gives five seconds then (`designer/ad-region-widget.md`).
 
 ## Which issue was opened?
-- #13199: the classic dynamic `<ad>` region with a blank Interval starts a 0 ms timer and flickers. `get_page_content.php` and `frontend.src.js` were held by #13193.
+- #13199: the classic dynamic `<ad>` region with a blank Interval started a 0 ms timer and flickered; fixed after the hunt (`designer/ad-region-interval-default.md`).
 
 ## What was read and found clean?
 - Rights: a user role (3) reaches the list, create and edit only with a granted region; picks, quick edits and moves stay inside its regions; edit and delete check the ad's current region. Ad regions: designers create, rename and delete; managers and granted users change behaviour only.

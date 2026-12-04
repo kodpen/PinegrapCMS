@@ -587,6 +587,13 @@ function change_quick_add_product_id(product_id)
 // this function initializes a dynamic ad region and starts the animation
 function software_initialize_dynamic_ad_region(ad_region_name, transition_type, transition_duration, slideshow, slideshow_interval, slideshow_continuous)
 {
+    // A blank Interval is stored as 0; turn every five seconds instead of
+    // starting a 0 ms timer (the slide and fade timers both read this).
+    slideshow_interval = parseInt(slideshow_interval, 10);
+    if (!(slideshow_interval >= 1)) {
+        slideshow_interval = 5;
+    }
+
     // when the document is ready, then continue
     software_$(document).ready(function () {
         var ad_elements = software_$('#software_ad_region_' + ad_region_name + ' .items > div');

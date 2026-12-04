@@ -49,6 +49,22 @@ function test_ad_region_widget_rotation()
 	pg_assert_same(array('__ad_ride' => 'false', '__ad_interval' => 'false', '__ad_wrap' => 'true'), pg_aw_rotation(null), 'no slideshow: the visitor turns it');
 }
 
+function test_ad_region_interval_seconds()
+{
+	pg_assert_same(5, pg_ad_region_interval_seconds(0), 'a blank Interval (stored 0) turns at five seconds');
+	pg_assert_same(5, pg_ad_region_interval_seconds(''), 'an empty value too');
+	pg_assert_same(5, pg_ad_region_interval_seconds(null), 'and a missing one');
+	pg_assert_same(5, pg_ad_region_interval_seconds(-3), 'a negative one');
+	pg_assert_same(1, pg_ad_region_interval_seconds(1), 'one second stays');
+	pg_assert_same(12, pg_ad_region_interval_seconds('12'), 'a stored number is read as seconds');
+}
+
+function test_ad_region_classic_interval_uses_default()
+{
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+	pg_assert_true(strpos($src, "pg_ad_region_interval_seconds(\$row['slideshow_interval'])") !== false, 'the classic <ad> region passes the defaulted interval to software_initialize_dynamic_ad_region()');
+}
+
 function test_ad_region_widget_first_active()
 {
 	pg_assert_same('<div class="carousel-item active" id="a"><p>x</p></div>', pg_aw_mark_first_active('<div class="carousel-item" id="a"><p>x</p></div>'), 'the first carousel item is active');
