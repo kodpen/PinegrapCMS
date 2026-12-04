@@ -293,3 +293,41 @@ function test_compare_changes_big_fixture()
 	pg_assert_same('same', $res['same'], 'the fixture equals its copy');
 	pg_assert_true($res['ms'] < 500, 'the 1,539-node page is read quickly (' . $res['ms'] . ' ms)');
 }
+
+// Props the editor writes for itself never reach the site: the style
+// panel's one-time move of an inline style (`_stylesInit`), a library
+// copy's amber mark (`_libraryUnbound`) and a sketch page's link on its
+// root (`_sketch`) are no "Other changes".
+function test_compare_changes_editor_marks_are_not_changes()
+{
+	$res = compare_changes_test_node('var a = T([S("s1", "Hero", [H("h1", "Hi"), N("w1", "component", { componentType: "cart", _libraryUnbound: ["page"] })])]);'
+		. ' var b = clone(a); b.props._sketch = { uid: "abcd1234", sig: "x" };'
+		. ' b.children[0].children[0].props._stylesInit = true; delete b.children[0].children[1].props._libraryUnbound;'
+		. ' var c = clone(a); c.children[0].children[0].props._stylesInit = true; c.children[0].children[0].props._styles = [{ prop: "color", val: "red" }];'
+		. ' out = [C.read(a, b).state, brief(C.read(a, c))];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same('same', $res[0], 'editor marks change nothing on the site');
+	pg_assert_same(array('look:h1:Heading look changed'), $res[1], 'a style moved by the panel is one look change, no other change beside it');
+}
+
+// The words under "Before" and "Now" are plain text: numeric and the
+// common named entities of imported pages read as their characters, and
+// a text only re-encoded is no words change.
+function test_compare_changes_words_entities()
+{
+	$res = compare_changes_test_node('var a = T([S("s1", "Hero", [H("h1", "Don&rsquo;t wait &#8211; caf&eacute; &#x2014; &hellip;")])]);'
+		. ' var b = clone(a); b.children[0].children[0].props.text = "Don’t wait – café — …";'
+		. ' var c = clone(a); c.children[0].children[0].props.text = "Do wait";'
+		. ' var r = C.read(a, c); out = [brief(C.read(a, b)), r.changes[0].before];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('look:h1:Heading look changed'), $res[0], 'the same words written with entities are no words change');
+	pg_assert_same("Don\u{2019}t wait \u{2013} caf\u{e9} \u{2014} \u{2026}", $res[1], 'the old words read as characters');
+}
