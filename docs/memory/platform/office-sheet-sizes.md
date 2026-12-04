@@ -15,7 +15,7 @@ module: office_size
 - Only the sheet part changes; values, styles, formula results stay (no `fullCalcOnLoad`).
 
 ## What does the reader give the grid?
-- Each .xlsx sheet of `pg_office_xlsx_read()` has `sizes`: `widths` (0-based column => characters, a later `<col>` wins, cut to 200 columns), `width` (`defaultColWidth`, else `baseColWidth`, else null), `height` (`defaultRowHeight` or null), `frozen` (the first view's frozen `ySplit`, else 0). A row with `ht` says `h` (points).
+- Each .xlsx sheet of `pg_office_xlsx_read()` has `sizes`: `widths` (0-based column => characters, a later `<col>` wins, cut to 200 columns), `width` (`defaultColWidth`, else `baseColWidth`, else null), `height` (`defaultRowHeight` or null), `frozen` (the first view's frozen `ySplit`, else 0), and `locked: true` on every sheet when the workbook's windows are locked (`office-sheet-freeze-locked-windows.md`). A row with `ht` says `h` (points).
 - Read in the same streaming walk as the rows (`pg_office_xlsx_rows()`, `pg_office_size_note()`), only before `sheetData`, so custom sheet views after it do not count. The grid draws them and sets them: `office-sheet-sizes-grid.md`.
 
 ## What is refused, with its reason?
