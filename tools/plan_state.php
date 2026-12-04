@@ -297,8 +297,59 @@ function plan_state_task_changes($steps, $tasks, $plan)
 }
 
 /**
+ * One argument quoted for a Windows command line that starts a program
+ * without cmd.exe, as the program's C runtime splits the line back into
+ * arguments: in double quotes, with a double quote escaped by a backslash and
+ * the backslashes before it, or before the closing quote, doubled. % and "
+ * stay as they are, where escapeshellarg() turns them into spaces for cmd.exe.
+ * The same rule as check_pr_windows_arg() in tools/check_pr.php.
+ *
+ * @param string $arg
+ * @return string
+ */
+function plan_state_windows_arg($arg)
+{
+	return '"' . preg_replace_callback('/(\\\\*)("|\z)/', function ($match) {
+		return $match[1] . $match[1] . (($match[2] === '"') ? '\\"' : '');
+	}, (string) $arg) . '"';
+}
+
+/**
+ * The command line that runs $args without a shell: quoted for the program
+ * itself on Windows, by escapeshellarg() elsewhere.
+ *
+ * @param string[] $args
+ * @param bool $windows
+ * @return string
+ */
+function plan_state_command(array $args, $windows)
+{
+	return implode(' ', array_map($windows ? 'plan_state_windows_arg' : 'escapeshellarg', $args));
+}
+
+/**
+ * The `gh api` arguments of a page of the merged-PR search. The query goes
+ * as a field that gh encodes itself, so no % reaches the command line.
+ *
+ * @param string $plan
+ * @param int $page
+ * @return string[]
+ */
+function plan_state_search_args($plan, $page)
+{
+	return array(
+		'gh', 'api', '-X', 'GET', 'search/issues',
+		'-f', 'q=repo:kodpen/pinegrapcms is:pr is:merged in:title "plan:' . $plan . '"',
+		'-F', 'per_page=100',
+		'-F', 'page=' . (int) $page,
+	);
+}
+
+/**
  * Runs a command (a list of arguments, without a shell); its stdout into
- * $out, stderr to ours.
+ * $out, stderr to ours. On Windows the command starts without cmd.exe
+ * (bypass_shell), so its arguments are quoted for the program itself; the
+ * argument list form of proc_open() that needs no quoting needs PHP 7.4.
  *
  * @param string[] $args
  * @param string|null $out
@@ -306,7 +357,8 @@ function plan_state_task_changes($steps, $tasks, $plan)
  */
 function plan_state_run(array $args, &$out = null)
 {
-	$process = proc_open(implode(' ', array_map('escapeshellarg', $args)), array(1 => array('pipe', 'w'), 2 => STDERR), $pipes);
+	$command = plan_state_command($args, DIRECTORY_SEPARATOR === '\\');
+	$process = proc_open($command, array(1 => array('pipe', 'w'), 2 => STDERR), $pipes, null, null, array('bypass_shell' => true));
 
 	if (!is_resource($process)) {
 		$out = '';
@@ -320,14 +372,14 @@ function plan_state_run(array $args, &$out = null)
 }
 
 /**
- * A GET through `gh api`, decoded; null when it fails.
+ * A `gh` call, decoded; null when it fails.
  *
- * @param string $path
+ * @param string[] $args
  * @return array<mixed>|null
  */
-function plan_state_gh($path)
+function plan_state_gh(array $args)
 {
-	if (plan_state_run(array('gh', 'api', '-X', 'GET', $path), $out) !== 0) {
+	if (plan_state_run($args, $out) !== 0) {
 		return null;
 	}
 
@@ -345,7 +397,7 @@ function plan_state_gh($path)
  */
 function plan_state_fetch_prs($plan)
 {
-	$open = plan_state_gh(PLAN_STATE_REPO . '/pulls?state=open&per_page=100');
+	$open = plan_state_gh(array('gh', 'api', '-X', 'GET', PLAN_STATE_REPO . '/pulls?state=open&per_page=100'));
 
 	if ($open === null) {
 		return null;
@@ -364,10 +416,8 @@ function plan_state_fetch_prs($plan)
 		);
 	}
 
-	$query = rawurlencode('repo:kodpen/pinegrapcms is:pr is:merged in:title "plan:' . $plan . '"');
-
 	for ($page = 1; $page <= PLAN_STATE_SEARCH_PAGES; $page++) {
-		$found = plan_state_gh('search/issues?q=' . $query . '&per_page=100&page=' . $page);
+		$found = plan_state_gh(plan_state_search_args($plan, $page));
 
 		if ($found === null) {
 			return null;
