@@ -316,6 +316,25 @@ function mp_invoiced_offer($row, $stage) {
 
 }
 
+// What is wrong with an invoice number typed for Mark invoiced, asked before
+// any call to the marketplace: an empty number, then the connector's own check
+// (capability 'invoice_number_problem', which answers '' or the sentence).
+// A connector without one leaves the number to its mark_invoiced call.
+function mp_invoiced_number_problem($provider, $number) {
+
+	$number = is_scalar($number) ? trim((string)$number) : '';
+
+	if ($number === '') {
+
+		return lang('Type the invoice number first.');
+
+	}
+
+	return mp_can($provider, 'invoice_number_problem')
+		? (string)mp_call($provider, 'invoice_number_problem', array($number)) : '';
+
+}
+
 // One batch's packages (a pull's pass or a webhook delivery) with the cancelled
 // ones first, the rest in the order they were read, each package once.
 //
