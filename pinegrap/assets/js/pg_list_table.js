@@ -1643,7 +1643,13 @@
         this.count.textContent = (count === 0) ? '' : text(this.selection.all ? this.texts.all : this.texts.selected, count);
         this.clearButton.hidden = (count === 0);
         this.allButton.innerHTML = '<i class="bi ' + (all ? 'bi-x-square' : 'bi-check2-all') + '" aria-hidden="true"></i>';
-        this.allButton.appendChild(document.createTextNode((all ? this.texts.deselectAll : this.texts.selectAll) || ''));
+        // The label is a span of its own: on a phone it shortens with an
+        // ellipsis rather than wrap the selection bar onto another row.
+        var allLabel = document.createElement('span');
+
+        allLabel.className = 'pg-btn-label';
+        allLabel.textContent = (all ? this.texts.deselectAll : this.texts.selectAll) || '';
+        this.allButton.appendChild(allLabel);
         this.allButton.hidden = this.browser ? (this.order().length === 0) : (this.total === 0);
         this.empty.hidden = this.browser ? (this.order().length > 0) : (this.tbody.rows.length > 0);
         this.more.hidden = !this.next || this.loading || !!this.failed;
