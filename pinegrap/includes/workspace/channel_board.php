@@ -437,6 +437,9 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'title'          => (string) $brief['title'],
         'status'         => (string) $brief['status'],
         'status_label'   => (string) $brief['status_label'],
+        // The channel's column it stands in, 0 when the channel made none
+        // (channel_stages.php).
+        'stage_id'       => (int) ($brief['stage_id'] ?? 0),
         'priority'       => (string) $brief['priority'],
         'priority_label' => (string) ($priorities[$brief['priority']] ?? ''),
         'open'           => (bool) $brief['open'],
@@ -646,6 +649,8 @@ function ws_channel_board($viewer, $channel, $options = array())
 
     $open = array_values(array_filter($tasks, function ($task) { return $task['open']; }));
     $columns = array();
+    $own_stages = (($group_by === 'status') && ws_channel_stages_ready()) ? ws_channel_stages($channel['id']) : array();
+    $can_manage = ws_channel_stages_ready() && ws_can_manage_channel($viewer, $channel);
 
     $column = function ($key, $title, $icon, $drop, $add, $items) {
         return array('key' => $key, 'title' => $title, 'icon' => $icon, 'drop' => $drop, 'add' => $add, 'items' => array_values($items), 'more' => 0);
@@ -654,6 +659,20 @@ function ws_channel_board($viewer, $channel, $options = array())
     switch ($group_by) {
         case 'status':
             $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
+
+            // A channel that made its own columns draws them, each tied to
+            // a status (channel_stages.php).
+            if (!empty($own_stages)) {
+                $drawn = ws_channel_board_stage_columns($own_stages, $tasks, ws_task_statuses(), array(
+                    'cancelled' => !empty($options['cancelled']),
+                    'done_all'  => !empty($options['done_all']),
+                    'cutoff'    => $cutoff,
+                    'totals'    => $can_manage ? ws_channel_board_stage_totals($channel, $own_stages) : array(),
+                ));
+                $columns = $drawn['columns'];
+                $done_hidden = $drawn['done_hidden'];
+                break;
+            }
 
             foreach (ws_task_statuses() as $status => $label) {
                 if (($status === 'cancelled') && empty($options['cancelled'])) {
@@ -672,6 +691,9 @@ function ws_channel_board($viewer, $channel, $options = array())
 
                 $entry = $column($status, $label, $icons[$status], $status, ws_task_is_open($status) ? array('status' => $status) : null, $items);
                 $entry['more'] = $more;
+                $entry['rule_key'] = $status;
+                // Its menu writes the channel's five columns first.
+                $entry['stage'] = ws_channel_board_default_stage($status, $label);
                 $columns[] = $entry;
             }
             break;
@@ -743,7 +765,205 @@ function ws_channel_board($viewer, $channel, $options = array())
         'counts'   => $counts,
         'members'  => $members,
         'can_post' => ws_can_post_channel($viewer, $channel),
+        // What the column menu and "Add a column" need ("By status" only).
+        'stages'   => ($group_by === 'status') ? ws_channel_board_stage_options($can_manage, !empty($own_stages) ? count($own_stages) : count(ws_task_statuses())) : null,
         'stamp'    => ws_channel_board_stamp($channel),
+    );
+}
+
+/**
+ * The board's columns in the order "By status" draws them: the statuses in
+ * their fixed order, inside a status by the column's place. Pure.
+ *
+ * @param array[] $stages   a channel's columns
+ * @param array   $statuses status => label (ws_task_statuses())
+ * @return array[]
+ */
+function ws_channel_board_stage_order($stages, $statuses)
+{
+    $rank = array_flip(array_keys((array) $statuses));
+    $stages = ws_channel_stages_sorted($stages);
+    $place = array();
+
+    foreach ($stages as $index => $stage) {
+        $place[(int) $stage['id']] = $index;
+    }
+
+    usort($stages, function ($a, $b) use ($rank, $place) {
+        $by = ($rank[$a['status']] ?? 99) - ($rank[$b['status']] ?? 99);
+
+        return ($by !== 0) ? $by : ($place[(int) $a['id']] - $place[(int) $b['id']]);
+    });
+
+    return $stages;
+}
+
+/**
+ * "By status" over a channel's own columns: a column a row, its cards those
+ * whose task stands in it (ws_channel_stage_of_task()). Every "Done" column
+ * keeps its own "n finished earlier"; "Cancelled" stands only when the
+ * cancelled tasks are shown. Pure but for the words.
+ *
+ * @param array[] $stages   a channel's columns
+ * @param array[] $tasks    ws_channel_board_task_card() cards
+ * @param array   $statuses status => label (ws_task_statuses())
+ * @param array   $options  cancelled, done_all, cutoff (when "earlier"
+ *                          starts), totals (column id => its tasks, for the
+ *                          question before a delete)
+ * @return array columns, done_hidden
+ */
+function ws_channel_board_stage_columns($stages, $tasks, $statuses, $options)
+{
+    $icons = array('todo' => 'bi-circle', 'doing' => 'bi-play-circle', 'waiting' => 'bi-pause-circle', 'done' => 'bi-check2-circle', 'cancelled' => 'bi-x-circle');
+    $ordered = ws_channel_board_stage_order($stages, $statuses);
+    $by_status = array();
+    $cards = array();
+
+    foreach ($ordered as $stage) {
+        $by_status[$stage['status']][] = (int) $stage['id'];
+        $cards[(int) $stage['id']] = array();
+    }
+
+    foreach ((array) $tasks as $task) {
+        $stage = ws_channel_stage_of_task($ordered, $task['status'], $task['stage_id'] ?? 0);
+
+        if ($stage !== null) {
+            $cards[(int) $stage['id']][] = $task;
+        }
+    }
+
+    $columns = array();
+    $done_hidden = 0;
+    $cutoff = (int) ($options['cutoff'] ?? 0);
+
+    foreach ($ordered as $stage) {
+        $id = (int) $stage['id'];
+        $status = (string) $stage['status'];
+
+        if (($status === 'cancelled') && empty($options['cancelled'])) {
+            continue;
+        }
+
+        $items = $cards[$id];
+        $more = 0;
+
+        if (($status === 'done') && empty($options['done_all'])) {
+            $recent = array_filter($items, function ($task) use ($cutoff) { return (int) $task['completed_at'] >= $cutoff; });
+            $more = count($items) - count($recent);
+            $items = $recent;
+            $done_hidden += $more;
+        }
+
+        $siblings = $by_status[$status];
+        $heir = ws_channel_stage_heir($ordered, $id);
+        $open = ws_task_is_open($status);
+
+        $columns[] = array(
+            'key'   => 'stage:' . $id,
+            'title' => (string) $stage['name'],
+            'icon'  => $icons[$status] ?? 'bi-circle',
+            'drop'  => $id,
+            'add'   => $open ? array('status' => $status, 'stage' => $id) : null,
+            'items' => array_values($items),
+            'more'  => $more,
+            // The rule lines of a status stand under its first column.
+            'rule_key' => ($siblings[0] === $id) ? $status : '',
+            'stage' => array(
+                'id'           => $id,
+                'ref'          => $id,
+                'status'       => $status,
+                'status_label' => (string) ($statuses[$status] ?? $status),
+                'tone'         => (string) $stage['tone'],
+                'work_limit'   => (int) $stage['work_limit'],
+                'takes_limit'  => ws_channel_stage_takes_limit($status),
+                'single'       => in_array($status, ws_channel_stage_single_statuses(), true),
+                'first'        => $siblings[0] === $id,
+                'last'         => $siblings[count($siblings) - 1] === $id,
+                'heir'         => ($heir !== null) ? (string) $heir['name'] : '',
+                'tasks'        => (int) ($options['totals'][$id] ?? 0),
+            ),
+        );
+    }
+
+    return array('columns' => $columns, 'done_hidden' => $done_hidden);
+}
+
+/**
+ * The column menu's facts of a status column on a board that made no
+ * column yet: its status key names it (ws_channel_stage_find()), and as the
+ * only column of its status it neither moves nor goes. Pure.
+ *
+ * @param string $status
+ * @param string $label
+ * @return array
+ */
+function ws_channel_board_default_stage($status, $label)
+{
+    return array(
+        'id'           => 0,
+        'ref'          => (string) $status,
+        'status'       => (string) $status,
+        'status_label' => (string) $label,
+        'tone'         => ws_channel_stage_status_tone($status),
+        'work_limit'   => 0,
+        'takes_limit'  => ws_channel_stage_takes_limit($status),
+        'single'       => in_array((string) $status, ws_channel_stage_single_statuses(), true),
+        'first'        => true,
+        'last'         => true,
+        'heir'         => '',
+        'tasks'        => 0,
+    );
+}
+
+/**
+ * How many tasks stand in each of a channel's columns, whatever the
+ * toolbar shows: what the question before a delete names.
+ *
+ * @param array   $channel
+ * @param array[] $stages the channel's columns
+ * @return array column id => count
+ */
+function ws_channel_board_stage_totals($channel, $stages)
+{
+    $totals = array();
+
+    foreach ((array) db_items("SELECT status, stage_id, COUNT(*) AS n FROM ws_tasks
+        WHERE channel_id = '" . (int) $channel['id'] . "' GROUP BY status, stage_id") as $row) {
+        $stage = ws_channel_stage_of_task($stages, (string) $row['status'], (int) $row['stage_id']);
+
+        if ($stage !== null) {
+            $totals[(int) $stage['id']] = ($totals[(int) $stage['id']] ?? 0) + (int) $row['n'];
+        }
+    }
+
+    return $totals;
+}
+
+/**
+ * What the Board tab needs to manage the columns: whether the person may,
+ * whether one more fits, the statuses "Add a column" offers and the tones.
+ * Pure but for the words.
+ *
+ * @param bool $can_manage ws_can_manage_channel() and the upgrade in place
+ * @param int  $count      the columns the board draws now
+ * @return array can_manage, can_add, max, statuses (key, label, tone), tones
+ */
+function ws_channel_board_stage_options($can_manage, $count)
+{
+    $statuses = array();
+
+    foreach (ws_task_statuses() as $key => $label) {
+        if (!in_array($key, ws_channel_stage_single_statuses(), true)) {
+            $statuses[] = array('key' => $key, 'label' => $label, 'tone' => ws_channel_stage_status_tone($key));
+        }
+    }
+
+    return array(
+        'can_manage' => (bool) $can_manage,
+        'can_add'    => $can_manage && ($count < WS_CHANNEL_STAGES_MAX),
+        'max'        => WS_CHANNEL_STAGES_MAX,
+        'statuses'   => $statuses,
+        'tones'      => ws_channel_stage_tones(),
     );
 }
 

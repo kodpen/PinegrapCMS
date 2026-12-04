@@ -1026,6 +1026,68 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(($action === 'ws_flow_bin') ? array() : array('flow' => ws_flow_detail($viewer, ws_flow_for($viewer, $flow['id'], 'edit'))));
 
+        // A channel's own board columns, managed from the Board tab's column
+        // menu and "Add a column" (channel_stages.php). stage is a column's
+        // id, or a status key on a board that made no column yet.
+        case 'ws_channel_stage_add':
+        case 'ws_channel_stage_change':
+        case 'ws_channel_stage_move':
+        case 'ws_channel_stage_delete':
+            $channel = ws_action_channel($viewer, $request);
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $ref = (string) ($request['stage'] ?? '');
+
+            if ($action === 'ws_channel_stage_add') {
+                $result = ws_channel_stage_add($viewer, $channel, array(
+                    'name'   => (string) ($request['name'] ?? ''),
+                    'status' => (string) ($request['status'] ?? ''),
+                    'tone'   => (string) ($request['tone'] ?? ''),
+                ));
+            } elseif ($action === 'ws_channel_stage_change') {
+                // Only the parts sent change.
+                $data = array();
+
+                foreach (array('name', 'tone', 'work_limit') as $field) {
+                    if (array_key_exists($field, $request)) {
+                        $data[$field] = (string) $request[$field];
+                    }
+                }
+
+                $result = ws_channel_stage_change($viewer, $channel, $ref, $data);
+            } elseif ($action === 'ws_channel_stage_move') {
+                $result = ws_channel_stage_move($viewer, $channel, $ref, ((int) ($request['direction'] ?? 1) < 0) ? -1 : 1);
+            } else {
+                $result = ws_channel_stage_delete($viewer, $channel, $ref);
+            }
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('stages' => ws_channel_stages($channel['id'])));
+
+        // A card put in another column of its channel's board: a column of
+        // another status changes the status through the one door
+        // (ws_task_set_status()), one of the same status only the column.
+        case 'ws_task_stage':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $result = ws_task_set_stage($viewer, $task, (string) ($request['stage'] ?? ''));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('task' => ws_task_brief(ws_task($task['id']), ws_task_assignee_ids($task['id']))));
+
         // The rules of a channel's board: its flows that start on a task
         // event and the ready rules, turned on and off (channel_board_rules.php).
         case 'ws_channel_board_rules':

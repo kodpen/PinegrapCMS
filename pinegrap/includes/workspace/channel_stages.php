@@ -426,8 +426,8 @@ function ws_channel_stage_change_rules($stage, $data)
 }
 
 /**
- * The board's columns after one moves a place left (-1) or right (1), as
- * the list of their ids. Pure.
+ * The board's columns after one moves a place left (-1) or right (1) among
+ * the columns of its status, as the list of their ids. Pure.
  *
  * @param array[] $stages    in the board's order
  * @param int     $stage_id
@@ -448,8 +448,11 @@ function ws_channel_stage_move_rules($stages, $stage_id, $direction)
     }
 
     $to = $at + $direction;
+    $stages = array_values((array) $stages);
 
-    if (($to < 0) || ($to >= count($ids))) {
+    // A column moves among the columns of its own status only: the board
+    // draws the statuses in their fixed order.
+    if (($to < 0) || ($to >= count($ids)) || ((string) $stages[$to]['status'] !== (string) $stages[$at]['status'])) {
         return array('ok' => false, 'error' => lang('The column cannot move further.'), 'order' => $ids);
     }
 
