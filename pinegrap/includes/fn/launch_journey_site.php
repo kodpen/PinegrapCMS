@@ -102,18 +102,31 @@ function pg_launch_journey_row_write($change, $read, $claim, $tries = 5)
 }
 
 /**
- * Note the purpose an installed design template suggests, while no purpose
- * was chosen: the purpose dialog then opens with it picked.
+ * Note what an installed or published design template tells the journey:
+ * the purpose it suggests, while no purpose was chosen (the purpose dialog
+ * then opens with it picked), and, read from the template itself, whether
+ * it places the booking widget (the card then asks for booking hours).
  *
  * @param string $template the template's key
  * @return void
  */
 function pg_launch_journey_template_noted($template)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_booking.php');
     $purpose = pg_launch_journey_template_purpose($template);
+    $stored = pg_launch_journey_stored();
+    $changes = array();
 
-    if (($purpose !== '') && (pg_launch_journey_stored()['purpose'] === '')) {
-        pg_launch_journey_store(array('suggested' => $purpose));
+    if (($purpose !== '') && ($stored['purpose'] === '')) {
+        $changes['suggested'] = $purpose;
+    }
+
+    if (!$stored['booking'] && pg_design_template_places_booking(pg_design_template($template))) {
+        $changes['booking'] = true;
+    }
+
+    if ($changes) {
+        pg_launch_journey_store($changes);
     }
 }
 
@@ -248,9 +261,11 @@ function pg_launch_journey_facts($user, $purpose)
         $facts['gateway_mode'] = defined('ECOMMERCE_PAYMENT_GATEWAY_MODE') ? (string) ECOMMERCE_PAYMENT_GATEWAY_MODE : '';
     }
 
-    // Bookings: a bookable service, and someone bookable with weekly hours.
-    // Before the booking tables exist nothing can be read.
-    if ((pg_launch_journey_purpose($purpose) === 'clinic') && pg_booking_ready()) {
+    // Bookings: a bookable service, and someone bookable with weekly hours,
+    // asked of a clinic and of a site whose template places the booking
+    // widget. Before the booking tables exist nothing can be read.
+    $facts['booking_template'] = pg_launch_journey_stored()['booking'];
+    if (((pg_launch_journey_purpose($purpose) === 'clinic') || $facts['booking_template']) && pg_booking_ready()) {
         $facts['booking_setup'] = (bool) db_value("SELECT 1 FROM booking_services LIMIT 1");
         $facts['booking_hours'] = false;
         foreach (db_values("SELECT hours FROM booking_staff") as $hours) {

@@ -210,6 +210,23 @@ $restaurant_css = implode("\n", array(
 return array(
     'name'        => lang('Restaurant'),
     'version'     => '1.0.3',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Table for two'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Table for four'), 'minutes' => 120, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            2 => array(array('12:00', '15:00'), array('18:00', '22:00')),
+            3 => array(array('12:00', '15:00'), array('18:00', '22:00')),
+            4 => array(array('12:00', '15:00'), array('18:00', '22:00')),
+            5 => array(array('12:00', '15:00'), array('18:00', '22:00')),
+            6 => array(array('12:00', '15:00'), array('18:00', '22:00')),
+            7 => array(array('12:00', '15:00'), array('18:00', '22:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 109,
     'icon'        => 'bi-egg-fried',

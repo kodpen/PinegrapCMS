@@ -214,6 +214,23 @@ $museum_css = implode("\n", array(
 return array(
     'name'        => lang('Museum'),
     'version'     => '2.0.3',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Guided tour'), 'minutes' => 60, 'price' => 1200),
+            array('name' => lang('School visit'), 'minutes' => 90, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            2 => array(array('10:00', '18:00')),
+            3 => array(array('10:00', '18:00')),
+            4 => array(array('10:00', '18:00')),
+            5 => array(array('10:00', '18:00')),
+            6 => array(array('10:00', '18:00')),
+            7 => array(array('10:00', '18:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 95,
     'icon'        => 'bi-bank2',

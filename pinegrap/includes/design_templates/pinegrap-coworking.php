@@ -198,6 +198,22 @@ $coworking_css = implode("\n", array(
 return array(
     'name'        => lang('Coworking'),
     'version'     => '2.0.4',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Meeting room'), 'minutes' => 60, 'price' => 2500),
+            array('name' => lang('Day desk'), 'minutes' => 480, 'price' => 3000),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '18:00')),
+            2 => array(array('08:00', '18:00')),
+            3 => array(array('08:00', '18:00')),
+            4 => array(array('08:00', '18:00')),
+            5 => array(array('08:00', '18:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 119,
     'icon'        => 'bi-laptop',

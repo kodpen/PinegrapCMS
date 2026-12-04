@@ -14,7 +14,7 @@ description: Writing a design template file (includes/design_templates/<id>.php)
 
 ## What do the other keys do?
 - `'requires' => 'ecommerce'` on a page or widget leaves it out without the shop; on the template it hides the template.
-- `'features'`: switches turned on at the first Publish ([[design-template-features]]).
+- `'features'`, `'booking'`: set up at the first Publish ([[design-template-features]], [[design-template-booking]]).
 - `'tree' => 'starter'`: the widget opens with the editor's starter layout (`StyleDesigner.starterTree()`); its row first holds a placeholder (`shared-component-editor-cache.md`). Any kind the editor knows, `comments` too (give it `'featured' => 'filter'` for the fixed block's behaviour: [[comments-widget-conversion]]). A starter widget keeps its page out of the installer preview, so the forum ships explicit trees ([[design-template-forum-replies]]).
 - A page's `'comments'` array turns comments on (`pg_design_template_page_comments()`): label, allow_new (on unless given), rating, auto_publish, show_date, login, email_page (`{{tab:<key>}}`), email_subject, notify_email (`{{site_email}}`), attachments, select_name, message, closed_message. A design's export writes the same keys (`pg_dtc_page_comments()`); watchers managed by the sender is not one.
 - A page's `'form'` may set `'schema_author'` (`contact`, `organization`, `field:<name>`): the BlogPosting author written into the form Publish makes (`pg_cf_template_schema_author()`); news and magazine use `field:byline`. `'schema_type'`: [[record-page-schema-type]].

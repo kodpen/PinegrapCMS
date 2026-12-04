@@ -176,6 +176,23 @@ $salon_css = implode("\n", array(
 return array(
     'name'        => lang('Beauty Salon'),
     'version'     => '1.2.2',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Haircut'), 'minutes' => 45, 'price' => 3500),
+            array('name' => lang('Hair colour'), 'minutes' => 120, 'price' => 9000),
+            array('name' => lang('Manicure'), 'minutes' => 45, 'price' => 2500),
+        ),
+        'staff'    => array('hours' => array(
+            2 => array(array('09:00', '19:00')),
+            3 => array(array('09:00', '19:00')),
+            4 => array(array('09:00', '19:00')),
+            5 => array(array('09:00', '19:00')),
+            6 => array(array('09:00', '19:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 55,
     'icon'        => 'bi-flower2',

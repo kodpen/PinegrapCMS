@@ -214,6 +214,23 @@ $gym_css = implode("\n", array(
 return array(
     'name'        => lang('Gym'),
     'version'     => '1.1.3',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Personal training session'), 'minutes' => 60, 'price' => 4000),
+            array('name' => lang('Fitness assessment'), 'minutes' => 45, 'price' => 2500),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('07:00', '21:00')),
+            2 => array(array('07:00', '21:00')),
+            3 => array(array('07:00', '21:00')),
+            4 => array(array('07:00', '21:00')),
+            5 => array(array('07:00', '21:00')),
+            6 => array(array('09:00', '14:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 79,
     'icon'        => 'bi-lightning-charge',

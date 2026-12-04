@@ -1099,6 +1099,7 @@
     "{var:1} day(s) overdue, past the {var:2}-day threshold. It will be announced in the next digest.": "{var:1} gün gecikmiş, {var:2} günlük eşiği geçti. Sıradaki özette duyurulacak.",
     "{var:1} day(s) overdue; the reminder threshold for this account is {var:2} days. It will be announced once it passes.": "{var:1} gün gecikmiş; bu cari için hatırlatma eşiği {var:2} gün. Eşiği geçince duyurulur.",
     "{var:1} days": "{var:1} gün",
+    "{var:1} days a week": "Haftada {var:1} gün",
     "{var:1} days after a booking": "Rezervasyondan {var:1} gün sonra",
     "{var:1} days after a course": "Kurstan {var:1} gün sonra",
     "{var:1} days after a delivery": "Teslimattan {var:1} gün sonra",

@@ -38,6 +38,9 @@
  * - booking_hours    bool, bookable hours are set
  * - booking_setup    bool, a bookable service exists (read once the
  *                    booking tables are there)
+ * - booking_template bool, a design template published on the site places
+ *                    the booking widget (the stored row's booking): the
+ *                    journey asks for booking hours whatever the purpose
  * - backup           pg_backup_age_state(): pass, warn, fail
  * - cron             ok, stalled (a job that ran stopped), never, unknown
  * - team_signed_in   bool, another user signed in at least once
@@ -125,20 +128,21 @@ function pg_launch_journey_steps($purpose, $facts = array())
 {
     $tail = array('mail', 'legal', 'search_open', 'search_tools', 'backups', 'cron', 'team');
     $first = (is_array($facts) && !empty($facts['design_later'])) ? array('design') : array();
+    // A clinic, or a site whose template places the booking widget, sets
+    // its booking hours right after its address.
+    $purpose = pg_launch_journey_purpose($purpose);
+    $booking = (($purpose === 'clinic') || (is_array($facts) && !empty($facts['booking_template']))) ? array('booking_hours') : array();
 
-    switch (pg_launch_journey_purpose($purpose)) {
+    switch ($purpose) {
 
         case 'shop':
-            return array_merge($first, array('domain_ssl', 'payment_live'), $tail);
-
-        case 'clinic':
-            return array_merge($first, array('domain_ssl', 'booking_hours'), $tail);
+            return array_merge($first, array('domain_ssl', 'payment_live'), $booking, $tail);
 
         case 'blog':
-            return array_merge($first, array('domain_ssl', 'search_open', 'search_tools', 'mail', 'legal', 'backups', 'cron', 'team'));
+            return array_merge($first, array('domain_ssl'), $booking, array('search_open', 'search_tools', 'mail', 'legal', 'backups', 'cron', 'team'));
 
         default:
-            return array_merge($first, array('domain_ssl'), $tail);
+            return array_merge($first, array('domain_ssl'), $booking, $tail);
     }
 }
 
@@ -689,11 +693,12 @@ define('PG_LAUNCH_JOURNEY_ROW', 'launch_journey');
 
 /**
  * The stored row made whole: purpose ('' while none was chosen), suggested
- * (a template's purpose, '' for none), live_at, hidden and closed. Anything
+ * (a template's purpose, '' for none), booking (a template placing the
+ * booking widget was published), live_at, hidden and closed. Anything
  * the row does not hold, or holds wrongly, takes its empty value. Pure.
  *
  * @param string $json the config_text value
- * @return array purpose, suggested, live_at, hidden, closed
+ * @return array purpose, suggested, booking, live_at, hidden, closed
  */
 function pg_launch_journey_stored_read($json)
 {
@@ -706,6 +711,7 @@ function pg_launch_journey_stored_read($json)
     return array(
         'purpose'   => $known('purpose'),
         'suggested' => $known('suggested'),
+        'booking'   => !empty($row['booking']),
         'live_at'   => isset($row['live_at']) ? max(0, (int) $row['live_at']) : 0,
         'hidden'    => pg_launch_journey_hidden_clean(isset($row['hidden']) ? $row['hidden'] : array()),
         'closed'    => !empty($row['closed']),
@@ -719,8 +725,8 @@ function pg_launch_journey_stored_read($json)
  * Pure.
  *
  * @param string $json    the config_text value
- * @param array  $changes purpose, suggested, live_at, hide (one step key),
- *                        closed
+ * @param array  $changes purpose, suggested, booking (true only: once noted
+ *                        it stays), live_at, hide (one step key), closed
  * @return string
  */
 function pg_launch_journey_stored_change($json, $changes)
@@ -733,6 +739,10 @@ function pg_launch_journey_stored_change($json, $changes)
         if (isset($changes[$name]) && in_array($changes[$name], pg_launch_journey_purposes(), true)) {
             $row[$name] = $changes[$name];
         }
+    }
+
+    if (!empty($changes['booking'])) {
+        $row['booking'] = true;
     }
 
     if (isset($changes['live_at'])) {

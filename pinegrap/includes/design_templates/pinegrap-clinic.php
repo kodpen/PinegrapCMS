@@ -3550,6 +3550,23 @@ foreach ($pages as $i => $p) {
 return array(
     'name'        => lang('Clinic'),
     'version'     => '1.3.2',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('First consultation'), 'minutes' => 30, 'price' => 6000),
+            array('name' => lang('Check-up'), 'minutes' => 20, 'price' => 4000),
+            array('name' => lang('Follow-up visit'), 'minutes' => 15, 'price' => 3000),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '12:00'), array('13:00', '17:00')),
+            2 => array(array('08:00', '12:00'), array('13:00', '17:00')),
+            3 => array(array('08:00', '12:00'), array('13:00', '17:00')),
+            4 => array(array('08:00', '12:00'), array('13:00', '17:00')),
+            5 => array(array('08:00', '12:00'), array('13:00', '17:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 50,
     'icon'        => 'bi-heart-pulse',

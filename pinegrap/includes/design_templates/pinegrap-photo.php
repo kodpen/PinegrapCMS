@@ -203,6 +203,22 @@ $photo_css = implode("\n", array(
 return array(
     'name'        => lang('Photography Studio'),
     'version'     => '2.0.3',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Portrait session'), 'minutes' => 60, 'price' => 12000),
+            array('name' => lang('Family session'), 'minutes' => 90, 'price' => 18000),
+        ),
+        'staff'    => array('hours' => array(
+            2 => array(array('10:00', '19:00')),
+            3 => array(array('10:00', '19:00')),
+            4 => array(array('10:00', '19:00')),
+            5 => array(array('10:00', '19:00')),
+            6 => array(array('10:00', '19:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 85,
     'icon'        => 'bi-camera',

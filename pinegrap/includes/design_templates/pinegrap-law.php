@@ -181,6 +181,22 @@ $law_css = implode("\n", array(
 return array(
     'name'        => lang('Law Firm'),
     'version'     => '1.1.3',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Initial consultation'), 'minutes' => 60, 'price' => 15000),
+            array('name' => lang('Document review'), 'minutes' => 30, 'price' => 8000),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+            2 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+            3 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+            4 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+            5 => array(array('09:00', '12:00'), array('13:00', '17:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 68,
     'icon'        => 'bi-bank',
