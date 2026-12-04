@@ -166,7 +166,9 @@ function pg_mail_mailgun_webhook_verify($raw, $headers, $signing, $now)
 
 /**
  * A Mailgun webhook message: one event a message. "failed" is a hard
- * bounce when its severity is permanent, a soft one when temporary. Pure.
+ * bounce when its severity is permanent, a soft one when Mailgun gave up
+ * retrying (reason "old"); a temporary one is an attempt Mailgun retries.
+ * Pure.
  *
  * @param string $raw
  * @param array  $headers lower-case name => value
@@ -184,8 +186,14 @@ function pg_mail_mailgun_webhook($raw, $headers)
     $kind = '';
 
     if ($event['event'] === 'failed') {
+        // A temporary failure is one delivery attempt: Mailgun tries again
+        // for hours and posts an event for every attempt, so counting each
+        // would stop an address after one deferred message. When it gives
+        // up it posts a permanent failure with reason "old": the message
+        // never got through, yet the address was never refused.
         $severity = isset($event['severity']) ? (string) $event['severity'] : '';
-        $kind = ($severity === 'permanent') ? 'hard' : (($severity === 'temporary') ? 'soft' : '');
+        $reason = isset($event['reason']) ? (string) $event['reason'] : '';
+        $kind = ($severity === 'permanent') ? (($reason === 'old') ? 'soft' : 'hard') : '';
     } elseif ($event['event'] === 'complained') {
         $kind = 'complaint';
     } elseif ($event['event'] === 'delivered') {

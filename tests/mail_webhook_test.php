@@ -74,8 +74,6 @@ function test_mail_webhook_mailgun()
 {
 	pg_assert_same(array(array('id' => 'mailgun:G9Bn5sl1TC6nu79C8C0bwg', 'kind' => 'hard', 'address' => 'alice@example.com', 'message_id' => '20130503182626.18666.16540@example.com')), pg_mail_mailgun_webhook(mail_webhook_test_mailgun('failed', 'permanent'), array()));
 
-	$read = pg_mail_mailgun_webhook(mail_webhook_test_mailgun('failed', 'temporary'), array());
-	pg_assert_same('soft', $read[0]['kind']);
 	$read = pg_mail_mailgun_webhook(mail_webhook_test_mailgun('complained'), array());
 	pg_assert_same('complaint', $read[0]['kind']);
 	$read = pg_mail_mailgun_webhook(mail_webhook_test_mailgun('opened'), array());
@@ -188,4 +186,15 @@ function test_mail_webhook_ses_not_spam_is_no_complaint()
 	$message['complaint']['complaintFeedbackType'] = 'abuse';
 	$read = pg_mail_ses_webhook(json_encode(array('Type' => 'Notification', 'MessageId' => 'n2', 'Message' => json_encode($message))), array());
 	pg_assert_same('complaint', $read[0]['kind']);
+}
+
+function test_mail_webhook_mailgun_retry_is_no_bounce()
+{
+	$read = pg_mail_mailgun_webhook(mail_webhook_test_mailgun('failed', 'temporary'), array());
+	pg_assert_same('', $read[0]['kind'], 'Mailgun retries a temporary failure: one attempt is no bounce');
+
+	$raw = json_decode(mail_webhook_test_mailgun('failed', 'permanent'), true);
+	$raw['event-data']['reason'] = 'old';
+	$read = pg_mail_mailgun_webhook(json_encode($raw), array());
+	pg_assert_same('soft', $read[0]['kind'], 'retries given up after hours: one soft bounce');
 }
