@@ -205,7 +205,7 @@ function test_link_resolve_lookup_names_cover_page_prefix_and_slug()
 {
 	$names = pg_link_lookup_names(array('about', 'shop/red-shirt', 'shop/red-shirt', 'blog/hello-world/'));
 
-	pg_assert_same(array('about', 'shop/red-shirt', 'shop', 'blog/hello-world/', 'blog'), $names['items']);
+	pg_assert_same(array('about', 'shop/red-shirt', 'shop', 'blog/hello-world/', 'blog/hello-world', 'blog'), $names['items']);
 	pg_assert_same(array('red-shirt', 'hello-world'), $names['slugs']);
 }
 
@@ -237,4 +237,69 @@ function test_link_resolve_names_match_without_letter_case()
 	$folded = pg_link_maps_fold(link_resolve_test_maps());
 	pg_assert_same(array('type' => 'page', 'id' => 7, 'class' => 'page'), pg_link_resolve_item('About Us', $folded), 'through the folded index');
 	pg_assert_same('unknown', pg_link_resolve_item('nothing', $folded)['type'], 'a miss through the folded index');
+}
+
+function test_link_resolve_other_uri_schemes_are_external()
+{
+	// A WhatsApp, Skype, Viber or map link opens an application, not an
+	// address of this site: never a broken link.
+	foreach (array('whatsapp:+905551112233', 'skype:someone?call', 'geo:41.0,29.0', 'callto:+90555', 'about:blank', 'file:///x', 'WHATSAPP:+90') as $href) {
+		$result = pg_link_resolve($href, link_resolve_test_maps(), link_resolve_test_env(), array());
+		pg_assert_same(array('type' => 'external', 'id' => 0, 'class' => 'scheme'), $result, $href);
+	}
+
+	// Another host under any scheme stays a host; http and https are read.
+	pg_assert_same('host', pg_link_resolve('viber://chat?number=1', link_resolve_test_maps(), link_resolve_test_env(), array())['class']);
+	pg_assert_same(array('page', 2), link_resolve_test_type_id('https:/about'));
+}
+
+function test_link_resolve_short_link_by_its_stored_form()
+{
+	// A short link pasted from an old address is stored with no slash at
+	// either end, one slash between parts and _ for a space; the router
+	// finds it by the old address as written, so the link is not broken.
+	$maps = link_resolve_test_maps();
+	$maps['short_links']['blog/old_post'] = true;
+	$maps['short_links']['Old_Page'] = true;
+
+	foreach (array('/blog/old_post/', '/blog//old_post', '/Old%20Page', '/old page', '/blog//old_post/') as $href) {
+		pg_assert_same('short_link', pg_link_resolve($href, $maps, link_resolve_test_env(), array())['type'], $href);
+		pg_assert_same('short_link', pg_link_resolve($href, pg_link_maps_fold($maps), link_resolve_test_env(), array())['type'], $href . ' folded');
+	}
+
+	// A page of the name still wins over the stored form, as in the router:
+	// the exact short link is looked up first, then its stored form.
+	pg_assert_same(array('page', 2), link_resolve_test_type_id('/about/'));
+
+	$names = pg_link_lookup_names(array('blog/old_post/', 'Old Page'));
+	pg_assert_true(in_array('blog/old_post', $names['items'], true), 'the stored form is looked up');
+	pg_assert_true(in_array('Old_Page', $names['items'], true), 'the stored form of a spaced name is looked up');
+}
+
+function test_link_resolve_old_address_format_reaches_the_new_name()
+{
+	// The router sends /pages/about and /files/logo.png to /about and
+	// /logo.png for good: an old link in content is not broken.
+	pg_assert_same(array('page', 2), link_resolve_test_type_id('/pages/about'));
+	pg_assert_same(array('page', 2), link_resolve_test_type_id('/PAGES/about'));
+	pg_assert_same(array('file', 10), link_resolve_test_type_id('/files/logo.png'));
+	pg_assert_same(array('product', 20), link_resolve_test_type_id('/pages/shop/red-shirt'));
+	pg_assert_same(array('page', 1), link_resolve_test_type_id('/pages/'));
+	pg_assert_same(array('unknown', 0), link_resolve_test_type_id('/pages/missing'));
+
+	$names = pg_link_lookup_names(array('pages/shop/red-shirt'));
+	pg_assert_true(in_array('shop', $names['items'], true), 'the page under the old address is looked up');
+	pg_assert_same(array('red-shirt'), $names['slugs']);
+}
+
+function test_link_resolve_bare_backend_directory_is_the_backend()
+{
+	// The web server opens /pinegrap as its directory /pinegrap/: the
+	// control panel, not a missing page.
+	foreach (array('/pinegrap', '/pinegrap?x=1', 'https://example.com/pinegrap') as $href) {
+		pg_assert_same('backend', pg_link_resolve($href, link_resolve_test_maps(), link_resolve_test_env(), array())['class'], $href);
+	}
+
+	pg_assert_same('backend', pg_link_resolve('/site/pinegrap', link_resolve_test_maps(), link_resolve_test_env('/site/'), array())['class']);
+	pg_assert_same(array('unknown', 0), link_resolve_test_type_id('/pinegrapx'));
 }

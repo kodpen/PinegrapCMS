@@ -49,7 +49,8 @@ function pg_link_resolve_env()
  * item name the router would look up.
  *
  * Classes of an early answer: empty, invalid (types 'unknown'); mailto, tel,
- * sms, script, data, ftp, anchor, host (another host), self (a bare query
+ * sms, script, data, ftp, anchor, host (another host), scheme (any other
+ * scheme but http and https: whatsapp:, skype:, geo:...), self (a bare query
  * string, or this host with no path), outside (another application on this
  * host), robots (robots.txt, sitemap.xml), backend (the control panel)
  * (type 'external').
@@ -90,6 +91,12 @@ function pg_link_parse($href, $env)
         }
     }
 
+    // Any other scheme (whatsapp:, skype:, geo:...) opens an application
+    // or another kind of address, never a name the router looks up.
+    if (isset($parts['scheme']) && !in_array(strtolower($parts['scheme']), array('http', 'https'), true)) {
+        return array('result' => array('type' => 'external', 'id' => 0, 'class' => 'scheme'), 'item' => '');
+    }
+
     $path = isset($parts['path']) ? $parts['path'] : '';
 
     // A bare query string or fragment points at the page it sits on.
@@ -120,9 +127,12 @@ function pg_link_parse($href, $env)
         return array('result' => array('type' => 'external', 'id' => 0, 'class' => 'robots'), 'item' => '');
     }
 
-    // Anything inside the control panel directory is a backend address, not
-    // site content.
-    if (isset($env['software_directory']) && (strpos($item_name, $env['software_directory'] . '/') === 0)) {
+    // Anything inside the control panel directory, or the directory itself
+    // (the web server adds its slash), is a backend address, not site
+    // content.
+    if (isset($env['software_directory'])
+        && (($item_name === (string) $env['software_directory']) || (strpos($item_name, $env['software_directory'] . '/') === 0))
+    ) {
         return array('result' => array('type' => 'external', 'id' => 0, 'class' => 'backend'), 'item' => '');
     }
 
@@ -192,6 +202,39 @@ function pg_link_maps_fold($maps)
 }
 
 /**
+ * The name an address in the old format (pages/about, files/logo.png) is
+ * sent to for good by the router: the rest after that first part, which
+ * the router compares without letter case.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_link_old_address_name($name)
+{
+    $name = (string) $name;
+
+    while (in_array(strtolower(substr($name, 0, 6)), array('pages/', 'files/'), true)) {
+        $name = (string) substr($name, 6);
+    }
+
+    return $name;
+}
+
+/**
+ * The form a short link stores a pasted old address in, which the router
+ * also looks a name up by: _ for a space, one slash between parts, none at
+ * either end. The rule of pg_short_link_path_name(), kept here as the
+ * resolver does not load the short link module.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_link_short_link_stored_name($name)
+{
+    return trim((string) preg_replace('#/{2,}#', '/', str_replace(' ', '_', (string) $name)), '/');
+}
+
+/**
  * Looks one item name up in the router's own order: the home page, files,
  * short links, pages, then a pretty address (a page name, a slash, an item
  * that page shows). 'unknown' is the only answer that counts as broken, and
@@ -212,7 +255,7 @@ function pg_link_maps_fold($maps)
  */
 function pg_link_resolve_item($item_name, $maps, $form_names = array())
 {
-    $item_name = (string) $item_name;
+    $item_name = pg_link_old_address_name($item_name);
     $pages = isset($maps['pages']) ? $maps['pages'] : array();
 
     if (($item_name === '') || ($item_name === 'index.php')) {
@@ -226,6 +269,14 @@ function pg_link_resolve_item($item_name, $maps, $form_names = array())
     }
 
     if (pg_link_map_key($maps, 'short_links', $item_name) !== null) {
+        return array('type' => 'short_link', 'id' => 0, 'class' => 'short_link');
+    }
+
+    // The router looks an old address up in the form a short link stores it
+    // (/blog/post/, /Old%20Page), when it is no name as it came.
+    $stored = pg_link_short_link_stored_name($item_name);
+
+    if (($stored !== '') && ($stored !== $item_name) && (pg_link_map_key($maps, 'short_links', $stored) !== null)) {
         return array('type' => 'short_link', 'id' => 0, 'class' => 'short_link');
     }
 
@@ -319,10 +370,10 @@ function pg_link_resolve($href, $maps, $env, $form_names = array())
 }
 
 /**
- * The names a set of item names can be looked up by: each item itself and,
- * for a pretty address, the page name before its slash; and the slugs after
- * it (products, product groups, form records). Kept in first-seen order,
- * each once.
+ * The names a set of item names can be looked up by: each item itself, the
+ * form a short link stores it in and, for a pretty address, the page name
+ * before its slash; and the slugs after it (products, product groups, form
+ * records). Kept in first-seen order, each once.
  *
  * @param string[] $items pg_link_parse() items
  * @return array items, slugs
@@ -333,13 +384,19 @@ function pg_link_lookup_names($items)
     $slugs = array();
 
     foreach ((array) $items as $item) {
-        $item = (string) $item;
+        $item = pg_link_old_address_name($item);
 
         if ($item === '') {
             continue;
         }
 
         $names[$item] = true;
+
+        $stored = pg_link_short_link_stored_name($item);
+
+        if ($stored !== '') {
+            $names[$stored] = true;
+        }
 
         if (mb_strpos($item, '/') !== false) {
             $names[mb_substr($item, 0, mb_strpos($item, '/'))] = true;
