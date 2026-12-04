@@ -79380,15 +79380,18 @@ const StyleDesigner = (function () {
                 '<div class="sd-th-head"><span class="sd-th-title">' + esc(_sdT('Colour palette')) + '</span>' +
                 '<span class="sd-th-sub">' + esc(_sdT('A main colour and a second colour, worked out into every shade, in light and dark mode.')) + '</span></div>' +
                 '<div class="sd-th-pals" role="radiogroup" aria-label="' + _thAttr(_sdT('Colour palette')) + '">';
-        var palChip = function (key, name, p, s, extra) {
+        // A palette of four colours shows its paper and accent after the
+        // two main colours; the new palettes come first in th.palettes.
+        var palChip = function (key, name, p, s, extra, paper, accent) {
             var on = (pal === key) && !_sdThemeTry.palette;
-            return '<button type="button" class="sd-th-pal' + (on ? ' is-on' : '') + (extra || '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-th-pal="' + _thAttr(key) + '" title="' + _thAttr(name + ' · ' + p + ' / ' + s) + '">' +
-                       '<span class="sd-th-sw" aria-hidden="true"><i style="background:' + _thAttr(p) + '"></i><i style="background:' + _thAttr(s) + '"></i></span>' +
+            var cols = [p, s].concat(paper ? [paper] : [], accent ? [accent] : []);
+            return '<button type="button" class="sd-th-pal' + (on ? ' is-on' : '') + (extra || '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-th-pal="' + _thAttr(key) + '" title="' + _thAttr(name + ' · ' + cols.join(' / ')) + '">' +
+                       '<span class="sd-th-sw" aria-hidden="true">' + cols.map(function (c) { return '<i style="background:' + _thAttr(c) + '"></i>'; }).join('') + '</span>' +
                        '<span class="sd-th-pal-name">' + esc(name) + '</span>' +
                    '</button>';
         };
         h += palChip('', _sdT('Bootstrap'), th.bootstrap.primary, th.bootstrap.secondary);
-        (th.palettes || []).forEach(function (p) { h += palChip(p.key, p.name, p.primary, p.secondary); });
+        (th.palettes || []).forEach(function (p) { h += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
         (th.customPalettes || []).forEach(function (p) { h += palChip(p.key, p.name, p.primary, p.secondary, ' is-custom'); });
         var buildingPal = !!_sdThemeBuilderState.palette;
         h += '<button type="button" class="sd-th-pal sd-th-new' + (buildingPal ? ' is-on' : '') + '" data-th-act="pal-new">' +

@@ -1,0 +1,78 @@
+/* Pinegrap colour palette: Berry. Generated from #b0224f, #1b3a4b, paper #fdf5f7 and accent #f6ae2d. */
+:root,
+[data-bs-theme=light] {
+    --bs-primary: #b0224f;
+    --bs-primary-rgb: 176, 34, 79;
+    --bs-primary-text-emphasis: #460e20;
+    --bs-primary-bg-subtle: #efd3dc;
+    --bs-primary-border-subtle: #dfa7b9;
+    --pg-on-primary: #ffffff;
+    --pg-primary-fg: #b0224f;
+    --pg-primary-fg-rgb: 176, 34, 79;
+    --pg-primary-hover: #961d43;
+    --pg-primary-hover-rgb: 141, 27, 63;
+    --pg-primary-active: #8d1b3f;
+    --pg-primary-line: #b0224f;
+    --pg-primary-line-rgb: 176, 34, 79;
+    --bs-link-color: #b0224f;
+    --bs-link-color-rgb: 176, 34, 79;
+    --bs-link-hover-color: #8d1b3f;
+    --bs-link-hover-color-rgb: 141, 27, 63;
+    --bs-focus-ring-color: rgba(176, 34, 79, 0.25);
+    --pg-primary-focus-border: #d891a7;
+    --bs-secondary: #1b3a4b;
+    --bs-secondary-rgb: 27, 58, 75;
+    --bs-secondary-text-emphasis: #0b171e;
+    --bs-secondary-bg-subtle: #d1d8db;
+    --bs-secondary-border-subtle: #a4b0b7;
+    --pg-on-secondary: #ffffff;
+    --pg-secondary-fg: #1b3a4b;
+    --pg-secondary-fg-rgb: 27, 58, 75;
+    --pg-secondary-hover: #173140;
+    --pg-secondary-hover-rgb: 22, 46, 60;
+    --pg-secondary-active: #162e3c;
+    --pg-secondary-line: #1b3a4b;
+    --pg-secondary-line-rgb: 27, 58, 75;
+    --pg-paper: #fdf5f7;
+    --bs-tertiary-bg: #f5eef0;
+    --bs-tertiary-bg-rgb: 245, 238, 240;
+    --bs-secondary-bg: #e9e1e3;
+    --bs-secondary-bg-rgb: 233, 225, 227;
+    --pg-accent: #f6ae2d;
+    --pg-accent-rgb: 246, 174, 45;
+    --pg-on-accent: #1c1d22;
+    --bs-highlight-bg: #f6ae2d;
+    --bs-highlight-color: #1c1d22;
+}
+
+[data-bs-theme=dark] {
+    --bs-primary-text-emphasis: #d07a95;
+    --bs-primary-bg-subtle: #230710;
+    --bs-primary-border-subtle: #6a142f;
+    --pg-primary-fg: #d3839c;
+    --pg-primary-fg-rgb: 211, 131, 156;
+    --pg-primary-hover-rgb: 220, 156, 176;
+    --pg-primary-line: #c4597b;
+    --pg-primary-line-rgb: 196, 89, 123;
+    --bs-link-color: #d3839c;
+    --bs-link-color-rgb: 211, 131, 156;
+    --bs-link-hover-color: #dc9cb0;
+    --bs-link-hover-color-rgb: 220, 156, 176;
+    --bs-focus-ring-color: rgba(192, 78, 114, 0.3);
+    --pg-primary-focus-border: #c86484;
+    --bs-secondary-text-emphasis: #768993;
+    --bs-secondary-bg-subtle: #050c0f;
+    --bs-secondary-border-subtle: #10232d;
+    --pg-secondary-fg: #8f9ea7;
+    --pg-secondary-fg-rgb: 143, 158, 167;
+    --pg-secondary-hover-rgb: 166, 178, 184;
+    --pg-secondary-line: #6b7f8a;
+    --pg-secondary-line-rgb: 107, 127, 138;
+    --pg-paper: var(--bs-body-bg);
+    --bs-tertiary-bg: #2b3035;
+    --bs-tertiary-bg-rgb: 43, 48, 53;
+    --bs-secondary-bg: #343a40;
+    --bs-secondary-bg-rgb: 52, 58, 64;
+    --bs-highlight-bg: #f6ae2d;
+    --bs-highlight-color: #1c1d22;
+}
