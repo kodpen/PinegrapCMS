@@ -763,6 +763,8 @@
 - workspace-task-duplicate.md: "Duplicate" in a task's menu (BD9): opens New task filled from the task, nothing written until Create the task; what is copied, the ws_task_duplicate panel action, what BD3 and BD5 still wire
 - workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", the paper clip, the API [decision: here]
 - workspace-task-filters.md: My Tasks, planning board and Work Calendar filters (workspace.js): named department selects, My Tasks' views that follow a department pick, pressed week buttons, the announced task count
+- workspace-task-labels-actions.md: The panel actions behind labels on the task screens: ws_labels, ws_label_save, ws_label_archive, ws_task_labels (a whole set, or add and remove for a drop)
+- workspace-task-labels-screens.md: Task labels on the task screens (BD5 first PR): the drawer's "Labels" row and picker, chips on the board card, List row and channel task card, "Label" in Filter, the Board's "By label"
 - workspace-task-labels.md: Task labels: ws_labels and ws_task_labels, team and channel labels, limits, rights, labels on tasks and the API, workspace.task.labels_changed, the Labels row in Team settings
 - workspace-task-overview.md: The workspace-task-* files as a whole: which file answers which question about a Workspace task (read page, saves, labels, files and cover, duplicate, filters, timer, reminders, dates, /task)
 - workspace-task-read-drawing.md: The drawing of a task opened to read in My Tasks (TM3): one sheet of eight boards, the read drawer, its states, New task, phone width, sizes and keys
