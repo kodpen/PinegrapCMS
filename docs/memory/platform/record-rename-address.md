@@ -18,7 +18,7 @@ module: record_old_address
 
 ## How does an old name answer?
 - `pg_record_old_address_record()` joins `forms`, so a row whose record is gone, is a draft or has no code answers as an unknown name. When two records held the name, the newest row wins.
-- An old name never draws a page: it answers 301 to the record's address of today, the visitor's query string kept (`pg_record_address_redirect()`).
+- An old name never draws a page: it answers 301 to the record's address of today, the visitor's query string kept (`pg_record_address_redirect()`); beside an address that carries `?r=<code>` (a record with no name today) it is joined with `&` and the address's own `r` wins (`pg_record_address_redirect_location()`, #13395).
 - On a record view page (`/<page>/<old name>`), `pg_sw_route_old_record_address()` checks a public record view, a folder the visitor may open and the view's filters, as a list's redirect does.
 - On a list page with a detail page (`pg_sw_route_record_address()`), the old name goes through the live name's checks.
 - On a classic form list view (`get_page.php`), the visitor must be able to open the form item view page's folder.
