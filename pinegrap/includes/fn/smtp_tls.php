@@ -541,6 +541,32 @@ function pg_smtp_tls_stored_port($key, $port = null)
 }
 
 /**
+ * The port a message to a host and port is sent through in this request:
+ * the sibling a repair moved that host and port to, else the port itself.
+ * A batch (the campaign job, the mail queue) reads the settings once, so
+ * without it every message failed on the old port and was repaired again:
+ * a failed connection, three handshakes, a config.php write and a Site Log
+ * line each.
+ *
+ * @param string   $host
+ * @param int      $port
+ * @param int|null $moved_to the port a repair moved $host:$port to
+ * @return int
+ */
+function pg_smtp_tls_moved_port($host, $port, $moved_to = null)
+{
+    static $moved = array();
+
+    $key = strtolower(trim((string) $host)) . ':' . (int) $port;
+
+    if ($moved_to !== null) {
+        $moved[$key] = (int) $moved_to;
+    }
+
+    return isset($moved[$key]) ? $moved[$key] : (int) $port;
+}
+
+/**
  * Stores the port a route now sends through, only while the route still
  * names the same host and the port that failed.
  *
@@ -647,6 +673,7 @@ function pg_smtp_tls_repair($mail, $route, $box_id, $error, $cafile)
             // A port that cannot be stored (config.php not writable) is
             // still used for this message; the next send probes again.
             pg_smtp_tls_store_port($route, $box_id, $host, $port, $sibling['port']);
+            pg_smtp_tls_moved_port($host, $port, $sibling['port']);
             log_activity($sentence);
 
             pg_smtp_tls_last_repair($sentence);

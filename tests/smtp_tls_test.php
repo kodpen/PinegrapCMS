@@ -141,7 +141,7 @@ function test_smtp_tls_store_passed_on_every_route()
 		pg_assert_contains("\$smtp_route = '" . $route . "';", $source, $route);
 	}
 
-	pg_assert_contains("if (\$smtp_route !== '') {\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
+	pg_assert_contains("pg_smtp_tls_moved_port(\$mail->Host, \$mail->Port);\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
 	pg_assert_contains('$smtp_cafile = function_exists(\'pg_ca_bundle_effective\') ? (string) pg_ca_bundle_effective() : \'\';', $source);
 }
 
