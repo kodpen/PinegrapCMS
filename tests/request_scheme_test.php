@@ -71,6 +71,17 @@ function test_request_scheme_forwarded_chain()
 	pg_assert_true(pg_forwarded_https(array('HTTP_X_FORWARDED_PROTO' => 'http', 'HTTP_FORWARDED' => 'proto=https')), 'Forwarded kept');
 }
 
+// Forwarded (RFC 7239) lists one element per hop as well, and the left-most
+// is the visitor's: an https leg between two proxies does not make a plain
+// http visitor's request https.
+function test_request_scheme_forwarded_first_hop()
+{
+	pg_assert_false(pg_forwarded_https(array('HTTP_FORWARDED' => 'for=192.0.2.1;proto=http, for=10.0.0.1;proto=https')), 'visitor http, inner hop https');
+	pg_assert_true(pg_forwarded_https(array('HTTP_FORWARDED' => 'for=192.0.2.1;proto=https, for=10.0.0.1;proto=http')), 'visitor https, inner hop http');
+	pg_assert_true(pg_forwarded_https(array('HTTP_FORWARDED' => 'for="[2001:db8::1]:4711";proto=https, for=10.0.0.1;proto=http')), 'quoted first hop');
+	pg_assert_false(pg_forwarded_https(array('HTTP_FORWARDED' => 'for=192.0.2.1;proto=httpsx')), 'another scheme');
+}
+
 // Whose word counts: the config constant from any peer, a peer in the
 // Trusted Proxies list, a Cloudflare edge address; nobody else, loopback
 // included, since shared hosts and container networks share those addresses.
