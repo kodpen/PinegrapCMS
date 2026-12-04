@@ -528,3 +528,33 @@ function test_vendor_update_steps_stable_release_on_beta()
 	$site['installed_build'] = '';
 	pg_assert_same('not_newer', pg_vendor_update_steps($same_pin, $site, $keys, $same['observed'])['reason'], 'stable over no build');
 }
+
+// An error page larger than the cap (a 4 KB signature, a 64 KB manifest) ends
+// the transfer at the cap; its status still makes it a file the server did
+// not give, named with that status, not a failed transfer.
+function test_vendor_update_file_answer_capped_error_page()
+{
+	$capped = array('ok' => false, 'status' => 0, 'body' => '', 'errno' => 23, 'error' => 'Failure writing output to destination', 'received' => 0, 'capped' => true, 'write_failed' => false, 'capped_status' => 500);
+	$read = pg_vendor_update_file_answer($capped);
+	pg_assert_same(500, $read['status'], 'the error page keeps its status');
+	pg_assert_same('', $read['body'], 'and no body');
+
+	$state = vendor_update_steps_test_vectors()['baseline'];
+	$arrived = array('http_status' => 200, 'bytes' => 96);
+	$observed = array_merge($state['observed'], array('manifest_fetch' => $arrived, 'signature_fetch' => array('http_status' => $read['status'], 'bytes' => strlen($read['body'])), 'openssl_verify_result' => null));
+	$result = pg_vendor_update_steps(vendor_update_steps_test_pin($state['answer']), vendor_update_steps_test_site($state), vendor_update_steps_test_keys($state), $observed);
+	pg_assert_same('signature_unavailable', $result['reason'], 'refused as not downloaded');
+	pg_assert_true(strpos(pg_vendor_update_refusal_message($result['reason'], $read['status']), 'HTTP 500') !== false, 'the text names the status');
+
+	// A 200 body past the cap is too large, not missing: still a failed transfer.
+	$large = array_merge($capped, array('capped_status' => 200));
+	pg_assert_same(0, pg_vendor_update_file_answer($large)['status'], 'a 200 past the cap stays a failed transfer');
+
+	// A transfer that failed without an answer stays as it is.
+	$none = array('ok' => false, 'status' => 0, 'body' => '', 'errno' => 28, 'error' => 'timeout', 'received' => 0, 'capped' => false, 'write_failed' => false);
+	pg_assert_same($none, pg_vendor_update_file_answer($none), 'a timeout stays as it is');
+
+	// A whole answer stays as it is.
+	$whole = array('ok' => true, 'status' => 200, 'body' => 'abc', 'errno' => 0, 'error' => '', 'received' => 3, 'capped' => false, 'write_failed' => false);
+	pg_assert_same($whole, pg_vendor_update_file_answer($whole), 'a whole answer stays as it is');
+}

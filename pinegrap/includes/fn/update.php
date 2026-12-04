@@ -317,7 +317,8 @@ function pg_curl_run_take(&$taken, $chunk)
  * 'sink' the body is read through a write callback (pg_curl_run_take()) and
  * the answer also has 'received' (body bytes taken), 'capped' (the cap ended
  * the transfer) and 'write_failed' (the sink took less than it was given);
- * either stop is cURL error 23.
+ * either stop is cURL error 23. A transfer the cap ended also has
+ * 'capped_status', the HTTP status of the answer that was cut off.
  */
 function pg_curl_run($method, $url, $options = array())
 {
@@ -424,6 +425,10 @@ function pg_curl_run($method, $url, $options = array())
     if ($body === false) {
         $result['errno'] = (int) curl_errno($ch);
         $result['error'] = (string) curl_error($ch);
+
+        if ($take && $taken['capped']) {
+            $result['capped_status'] = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        }
     } else {
         $result['status'] = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $result['body'] = (string) $body;
@@ -2853,6 +2858,28 @@ function pg_vendor_update_refusal_message($reason, $http_status = null)
 }
 
 /**
+ * A manifest or signature answer as the signature check reads it. An error
+ * page larger than the file's cap (a whole HTML page against the signature's
+ * 4 KB) ends the transfer at the cap; under another status than 200 it is
+ * that status with no body, a file the server did not give, rather than a
+ * transfer that failed. A 200 past the cap stays a failed transfer.
+ *
+ * @param array $answer pg_vendor_api_request()
+ * @return array
+ */
+function pg_vendor_update_file_answer($answer)
+{
+    $code = isset($answer['capped_status']) ? (int) $answer['capped_status'] : 0;
+
+    if (((int) $answer['status'] === 0) && !empty($answer['capped']) && ($code > 0) && ($code !== 200)) {
+        $answer['status'] = $code;
+        $answer['body'] = '';
+    }
+
+    return $answer;
+}
+
+/**
  * What pg_vendor_update_steps() reads of this installation.
  *
  * @return array
@@ -2920,13 +2947,13 @@ function pg_vendor_update_download($pin)
         return $refused($result);
     }
 
-    $manifest = pg_vendor_api_request('GET', $pin['manifest_url'], array('cap' => 65536));
+    $manifest = pg_vendor_update_file_answer(pg_vendor_api_request('GET', $pin['manifest_url'], array('cap' => 65536)));
 
     if ($manifest['status'] === 0) {
         return $fetch_failed($manifest);
     }
 
-    $signature = pg_vendor_api_request('GET', $pin['signature_url'], array('json' => false, 'cap' => 4096));
+    $signature = pg_vendor_update_file_answer(pg_vendor_api_request('GET', $pin['signature_url'], array('json' => false, 'cap' => 4096)));
 
     if ($signature['status'] === 0) {
         return $fetch_failed($signature);
