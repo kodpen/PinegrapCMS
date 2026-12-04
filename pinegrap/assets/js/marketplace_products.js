@@ -106,6 +106,33 @@
         host.appendChild(alert);
     }
 
+    // A message for the page a reload is about to draw (accepting many
+    // reloads the list), shown there once. Without storage it is lost, as
+    // before.
+    function keepFlash(message, kind) {
+        if (!message) {
+            return;
+        }
+
+        try {
+            window.sessionStorage.setItem('mpp-flash', JSON.stringify({ message: message, kind: kind }));
+        } catch (e) {
+            // Storage refused: the reload simply shows no message.
+        }
+    }
+
+    try {
+        var kept = JSON.parse(window.sessionStorage.getItem('mpp-flash') || 'null');
+
+        window.sessionStorage.removeItem('mpp-flash');
+
+        if (kept && kept.message) {
+            flash(String(kept.message), kept.kind === 'warning' ? 'warning' : 'success');
+        }
+    } catch (e) {
+        // Storage refused or a stored value that is not ours: nothing to show.
+    }
+
     function setCounts(counts) {
         if (!counts) {
             return;
@@ -453,6 +480,7 @@
             }
 
             setCounts(answer.counts);
+            keepFlash(answer.message, answer.refused ? 'warning' : 'success');
             window.location.reload();
         });
     }

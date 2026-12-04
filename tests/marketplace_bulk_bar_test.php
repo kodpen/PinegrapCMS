@@ -52,3 +52,19 @@ function test_marketplace_bulk_bar_announces_a_changed_count()
 
 	pg_assert_true(strpos($script, 'var announcedCount = selected().length;') !== false, 'the count on load is the baseline, never announced');
 }
+
+// Accepting many suggestions reloaded the page at once, so the answer's
+// "3 matched; 2 could not be matched and stay in the list." was never shown:
+// the refused rows stayed behind without a word. The message is kept over the
+// reload and shown on the fresh page.
+function test_marketplace_bulk_accept_tells_what_was_refused_after_the_reload()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/marketplace_products.js');
+	$start = strpos($script, 'function acceptMany(');
+	$body = substr($script, $start, strpos($script, 'window.location.reload();', $start) - $start);
+
+	pg_assert_contains('keepFlash(answer.message, answer.refused ? \'warning\' : \'success\');', $body,
+		'the message is kept before the page reloads');
+	pg_assert_contains('window.sessionStorage.setItem(\'mpp-flash\'', $script);
+	pg_assert_contains('window.sessionStorage.removeItem(\'mpp-flash\')', $script, 'shown once');
+}
