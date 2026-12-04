@@ -129,7 +129,7 @@ function test_workspace_channel_look_day_mark_is_a_chip()
 	pg_assert_false(strpos($css, '.ws-day::after') !== false, 'nor after it');
 
 	$day = workspace_channel_look_block($css, '.ws-day');
-	pg_assert_contains('border-radius: 999px;', $day, 'the day is a chip');
+	pg_assert_contains('border-radius: var(--pg-radius-round);', $day, 'the day is a pill chip');
 	pg_assert_contains('width: fit-content;', $day, 'as wide as its words');
 
 	$composer = workspace_channel_look_block($css, '.ws-composer');
