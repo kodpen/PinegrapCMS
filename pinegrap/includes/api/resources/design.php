@@ -1201,6 +1201,13 @@ function api_design_proposals_apply($params) {
 
 	if (!$check['ok']) {
 
+		// The real call keeps the verdict, as a designer's Apply does.
+		if (!api_dry_run_requested()) {
+
+			pg_design_ai_mark_stale($row['id'], isset($check['error']) ? $check['error'] : 'page changed');
+
+		}
+
 		api_fail(409, 'proposal_stale', lang('The proposal no longer fits the page as it is now; ask again.'));
 
 	}

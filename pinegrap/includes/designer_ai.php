@@ -4112,7 +4112,7 @@ function pg_design_ai_apply_to_page($user, $id)
     $result = pg_design_ai_apply_ops($tree, $ops);
 
     if (!$result['ok']) {
-        db("UPDATE design_proposals SET status = 'stale', error = '" . e(mb_substr($result['error'], 0, 250)) . "' WHERE id = '" . (int) $row['id'] . "'");
+        pg_design_ai_mark_stale($row['id'], $result['error']);
         return $fail(lang('The proposal no longer fits the page as it is now; ask again.'));
     }
 
@@ -4127,6 +4127,18 @@ function pg_design_ai_apply_to_page($user, $id)
         WHERE id = '" . (int) $row['id'] . "'");
 
     return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
+}
+
+/**
+ * Marks a pending proposal stale: its operations no longer find what they
+ * name on the page as it is now.
+ *
+ * @param int    $id
+ * @param string $error the operation's refusal, kept cut at 250 characters
+ */
+function pg_design_ai_mark_stale($id, $error)
+{
+    db("UPDATE design_proposals SET status = 'stale', error = '" . e(mb_substr((string) $error, 0, 250)) . "' WHERE id = '" . (int) $id . "' AND status = 'pending'");
 }
 
 /**

@@ -119,3 +119,19 @@ function test_designer_ai_words_only_update_keeps_the_markup()
 	pg_assert_false($kept('sd_3', 'Read <a href="https://example.com">about us</a>.'), 'another link address');
 	pg_assert_false($kept('sd_3', 'Read about us.'), 'the link taken away');
 }
+
+// A real apply whose operations no longer fit the page marks the proposal
+// stale, as a designer's Apply does; the dry run leaves it pending. The
+// route needs a database, so its source is read.
+function test_designer_ai_app_apply_marks_a_stale_proposal()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+	$start = strpos($src, 'function api_design_proposals_apply(');
+	$body = substr($src, $start, strpos($src, 'api_dry_run_stop(', $start) - $start);
+	$fail = strpos($body, "'proposal_stale'");
+
+	pg_assert_true($fail !== false, 'the stale refusal before the dry run stop');
+	pg_assert_contains('pg_design_ai_mark_stale(', substr($body, 0, $fail), 'marked stale before it answers');
+	pg_assert_contains('api_dry_run_requested()', substr($body, 0, $fail), 'not on a dry run');
+	pg_assert_true(function_exists('pg_design_ai_mark_stale'), 'pg_design_ai_mark_stale()');
+}
