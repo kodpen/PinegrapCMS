@@ -182,3 +182,18 @@ function test_smtp_tls_moved_port_reused_in_the_same_request()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 	pg_assert_contains("if (\$smtp_route !== '') {\n            \$mail->Port = pg_smtp_tls_moved_port(\$mail->Host, \$mail->Port);\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
 }
+
+function test_smtp_tls_failed_sentence_unreached_sibling()
+{
+	// A host that blocks outbound 465 never showed that port's certificate:
+	// the sentence says it was not reached, not that it failed to verify.
+	$expired = array('state' => 'expired', 'expired_on' => '2026-03-01', 'names' => array());
+	$sentence = pg_smtp_tls_failed_sentence('mail.shop.test', 587, $expired, 465, false);
+	pg_assert_contains('Port 465 could not be reached from this server.', $sentence);
+	pg_assert_false(strpos($sentence, 'did not verify either') !== false, 'not told as a certificate failure');
+	pg_assert_contains('Port 465 did not verify either.', pg_smtp_tls_failed_sentence('mail.shop.test', 587, $expired, 465, true));
+
+	// pg_smtp_tls_repair() passes whether the sibling's probe reached it.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
+	pg_assert_contains("(\$sibling !== null) ? \$sibling['port'] : null, (\$tried !== null) && \$tried['reached'])", $source);
+}
