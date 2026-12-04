@@ -37,10 +37,13 @@ $shop_symbol   = defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL 
 $shop_money    = function (array $prices) use ($shop_currency, $shop_symbol) {
     return pg_money_text(isset($prices[$shop_currency]) ? $prices[$shop_currency] : $prices['USD'], $shop_symbol);
 };
+// The e-mail is plain text: the sign as a character, not the entity the
+// setting may hold (&#8378;).
+$shop_mail_symbol = html_entity_decode($shop_symbol, ENT_QUOTES, 'UTF-8');
 $shop_card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the salon'), $shop_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the salon'), $shop_mail_symbol . '^^amount^^'),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone treated you: a %s gift card for the salon.'), $shop_symbol . '^^amount^^'),
+        sprintf(lang('Someone treated you: a %s gift card for the salon.'), $shop_mail_symbol . '^^amount^^'),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Book a visit and show this code when you pay at the salon.'),

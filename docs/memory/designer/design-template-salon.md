@@ -4,7 +4,7 @@ description: Beauty Salon template (pinegrap-salon): its parts folder, the booki
 ---
 
 ## What does it ship?
-- 40 pages: home, services (prices, durations, packages), team, lookbook, about; booking (`appointment`, `book_online`, `appointment_view`, `my_appointments`, `privacy`); contact, inbox, conversation, newsletter, blog, blog post, help-center search, error; sign-in and My Account pages; `staff_directory`; `staff`, `blog_new` (four sample posts), `staff_entry` in `private`; 8 e-mail pages.
+- 41 pages, 46 with the shop (1.3.0: [[design-template-salon-shop-map]]): home, services (prices, durations, packages), team, lookbook, about; booking (`appointment`, `book_online`, `appointment_view`, `my_appointments`, `privacy`); contact, inbox, conversation, newsletter, blog, blog post, help-center search, error; sign-in and My Account pages; `staff_directory`; `staff`, `blog_new` (four sample posts), `staff_entry`, `place_entry` in `private`; 8 e-mail pages.
 - Shared: account_bar, notice, header, footer, staff_bar, booking_band, email_header/footer. Order 55, icon `bi-flower2`, look `elegant`, palette `burgundy`, no gallery drawing of its own (the generic one). Contact group `newsletter` (Salon Newsletter). Built in #4470, #4508, #4524, #4570 and #4583; 1.1.0 (#4871) moved the threads to the Comments widget and added Google Reviews beside the testimonials.
 
 ## Why is it a main file plus a folder?

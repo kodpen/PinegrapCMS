@@ -625,6 +625,7 @@ function test_salon_gift_cards()
 		$cols = _pg_tpl_gift_card_columns($p);
 		pg_assert_same('1', isset($cols['gift_card']) ? $cols['gift_card'] : '', $p['sku'] . ': a gift card product');
 		pg_assert_true(strpos($cols['gift_card_email_body'], '^^code^^') !== false, $p['sku'] . ': the e-mail carries the code');
+		pg_assert_true(strpos($cols['gift_card_email_subject'] . $cols['gift_card_email_body'], '&#') === false, $p['sku'] . ': plain text, no entity');
 		pg_assert_true(isset($p['price']['USD']), $p['sku'] . ': a USD price');
 	}
 	foreach ($d['shop']['pages'] as $p) pg_assert_same('ecommerce', $p['requires'], $p['key'] . ': needs the shop');
