@@ -89,7 +89,7 @@ function test_erp_overdue_followup_input_passes_the_followup_check()
 // for the first time open one, after their stamp.
 function test_erp_overdue_followup_is_off_by_default()
 {
-	$source = pg_test_function_source('erp_overdue_check');
+	$source = pg_test_function_source('erp_overdue_send');
 
 	pg_assert_false(ERP_OVERDUE_FOLLOWUP, 'off by default');
 	pg_assert_same(0, (int) ERP_OVERDUE_FOLLOWUP_USER, 'nobody chosen by default');
