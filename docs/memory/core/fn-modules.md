@@ -291,7 +291,7 @@ description: Generated from the module field of the memory files: each includes/
 - `legacy_to_designer_plan`: [[legacy-one-door]], [[legacy-set]], [[legacy-to-designer-bulk-run]], [[legacy-types-step]]
 - `legacy_to_designer_run`: [[legacy-one-door]], [[legacy-set-run]], [[legacy-to-designer-run]], [[legacy-types-step]]
 - `legal_documents`: [[bug-hunt-areas-order-legal-documents]], [[order-documents-address]]
-- `link_resolve`: [[designer-prototype-viewer]], [[link-resolve-letter-case]], [[seo-link-graph-self-links]]
+- `link_resolve`: [[designer-prototype-viewer]], [[link-resolve-letter-case]], [[link-resolve-router-forms]], [[seo-link-graph-self-links]]
 - `list_excel`: [[list-excel-export]], [[list-excel-export-limits]]
 - `list_paging`: [[list-label-sort]], [[list-page-number]], [[server-paged-lists]]
 - `list_period`: [[list-period-navigator-and-clock]], [[list-period-order]], [[list-period-week]]
