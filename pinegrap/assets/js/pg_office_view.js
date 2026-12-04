@@ -1406,16 +1406,29 @@
 
     // A sheet's sizes as the reader sent them (pg_office_size_out()),
     // copied: widths by 0-based column, the default width and height, the
-    // number of rows frozen on top.
+    // number of rows frozen on top, and whether the workbook's windows are
+    // locked (the panes cannot change).
     function sheetSizes(sheet) {
         var sizes = (sheet && sheet.sizes) || {};
-
-        return {
+        var out = {
             widths: copyOf(sizes.widths),
             width: (sizes.width === undefined) ? null : sizes.width,
             height: (sizes.height === undefined) ? null : sizes.height,
             frozen: sizes.frozen || 0
         };
+
+        if (sizes.locked) {
+            out.locked = true;
+        }
+
+        return out;
+    }
+
+    // Whether Freeze top row (on or off) is offered on a sheet: not when
+    // the workbook's windows are locked, as the save refuses it there
+    // (size_windows) and every change of the save with it.
+    function freezable(sheet) {
+        return !sheetSizes(sheet).locked;
     }
 
     // A sheet with a size of the list laid on it: a row's height on its
@@ -4716,9 +4729,11 @@
                 } };
             });
 
-            items.push({ label: frozen ? strings.freeze_off : strings.freeze_on, icon: frozen ? 'bi-pin-angle-fill' : 'bi-pin-angle', run: function () {
-                setSize('freeze', 0, !frozen);
-            } });
+            if (freezable(workbook.sheets[shown.index])) {
+                items.push({ label: frozen ? strings.freeze_off : strings.freeze_on, icon: frozen ? 'bi-pin-angle-fill' : 'bi-pin-angle', run: function () {
+                    setSize('freeze', 0, !frozen);
+                } });
+            }
 
             return items;
         }
@@ -11793,7 +11808,8 @@
             heightPx: heightPx,
             widthOf: widthOf,
             heightOf: heightOf,
-            typed: sizeTyped
+            typed: sizeTyped,
+            freezable: freezable
         },
         // A document's bold, italic and underline, which read no page: the
         // look the server sent, carried over a changed text, and the

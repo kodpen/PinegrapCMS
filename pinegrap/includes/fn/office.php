@@ -1540,6 +1540,9 @@ function pg_office_xlsx_read($path, $edit = false)
     // A password to modify closes the whole workbook, whatever its sheets.
     $reserved = $edit && !$signed && pg_office_xlsx_write_reserved($workbook_xml);
     $styles = $edit ? pg_office_xlsx_style_kinds($zip) : array();
+    // Locked windows keep every sheet's panes as they are: the grid leaves
+    // Freeze top row out, which the save refuses (size_windows).
+    $windows_locked = function_exists('pg_office_size_windows_locked') && pg_office_size_windows_locked($workbook_xml);
 
     foreach ($sheets as $sheet) {
         $cut = false;
@@ -1561,6 +1564,10 @@ function pg_office_xlsx_read($path, $edit = false)
 
         if ($sizes !== null) {
             $entry['sizes'] = pg_office_size_out($sizes);
+
+            if ($windows_locked) {
+                $entry['sizes']['locked'] = true;
+            }
         }
 
         if ($edit) {
