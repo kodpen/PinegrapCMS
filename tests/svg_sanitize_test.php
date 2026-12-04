@@ -293,3 +293,13 @@ function test_svg_sanitize_rule_on_root_id()
 	$old = pg_svg_sanitize(svg_sanitize_doc('<style>#logo #logo{fill:red}</style><rect width="1" height="1"/>', ' id="logo"'));
 	pg_assert_contains('<style>#logo{fill: red}</style>', $old, 'a rule saved doubled is mended');
 }
+
+// CSS function names ignore case: URL(#g) follows its renamed gradient.
+function test_svg_sanitize_upper_case_url_renamed()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<style>.a{stroke:blue}</style><linearGradient id="g"/><rect class="a" width="1" height="1" fill="URL(#g)" style="stroke: Url(#g)"/>'));
+
+	pg_assert_true((bool) preg_match('#<linearGradient id="(pgsvg-[0-9a-f]{10}-)g"/>#', $out, $m), 'the gradient is renamed');
+	$p = isset($m[1]) ? $m[1] : '?';
+	pg_assert_contains('fill="url(#' . $p . 'g)" style="stroke: url(#' . $p . 'g)"', $out, 'the references follow it');
+}

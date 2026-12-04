@@ -230,7 +230,7 @@ function pg_svg_sanitize_name($name, $context, $class = false)
  */
 function pg_svg_sanitize_rename_urls($value, $context)
 {
-    return preg_replace_callback('/url\(\s*(["\']?)#([^"\')\s]+)\1\s*\)/', function ($m) use ($context) {
+    return preg_replace_callback('/url\(\s*(["\']?)#([^"\')\s]+)\1\s*\)/i', function ($m) use ($context) {
         return 'url(' . $m[1] . '#' . pg_svg_sanitize_name($m[2], $context) . $m[1] . ')';
     }, $value);
 }
