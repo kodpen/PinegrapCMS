@@ -46,3 +46,13 @@ function test_erp_return_takes_the_rest_of_the_base_value()
 	// Everything back at once copies the invoice's base value.
 	pg_assert_same(9242, erp_return_grand_total_base(303, 30.5, $invoice, 0, 0));
 }
+
+// A refused date or quantity sends the form back with the order it was
+// opened from: the way back was dropped, and the saved return then went to
+// the invoice, not to the order's documents card and its money step.
+function test_erp_return_form_keeps_the_order_after_an_error()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php');
+
+	pg_assert_contains("(\$back_order_id > 0) ? '&back_order=' . \$back_order_id : ''", $source);
+}
