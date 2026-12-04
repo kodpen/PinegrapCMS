@@ -1096,6 +1096,27 @@ function pg_panel_designer($request, $action)
             respond($tp);
             break;
 
+        // The Publish sheet of a design opened from a template and never
+        // saved: what Publish sets up on the site (the features the
+        // template needs that are off), listed first; with `run`, done
+        // just before the save. Each set-up does only what is still
+        // missing, so a second run does nothing.
+        case 'template_setup':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+            $ts_tpl = (isset($request['template']) && is_scalar($request['template'])) ? pg_design_template((string)$request['template']) : null;
+            if (!$ts_tpl) {
+                respond(array('status' => 'error', 'message' => lang('The template could not be found.')));
+            }
+            $ts_run = !empty($request['run']);
+            $ts_items = $ts_run ? pg_design_template_publish_run($ts_tpl, $user) : pg_design_template_publish_preview($ts_tpl, $user);
+            respond(array(
+                'status'  => 'success',
+                'items'   => $ts_items,
+                'heading' => $ts_run ? lang('Set up on the site') : lang('Publish also sets up the site'),
+                'note'    => $ts_run ? '' : lang('The template needs these. They are switched on with this Publish; you can switch them off in Site Settings later.'),
+            ));
+            break;
+
         // Design settings › "Turn this design into a template": the
         // design's saved pages, with everything they place, become a
         // template under Choose a Template

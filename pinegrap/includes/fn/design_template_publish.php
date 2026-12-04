@@ -281,7 +281,7 @@ function pg_design_template_features_items($names)
             'setup' => 'features',
             'key'   => $name,
             'label' => pg_design_template_feature_label($name),
-            'line'  => lang('Switched on in Site Settings, Features.'),
+            'line'  => lang('Site Settings, Features'),
         );
     }
 
