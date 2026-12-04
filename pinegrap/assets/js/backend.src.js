@@ -13296,6 +13296,14 @@ var pgSettingsModal = (function () {
             gestureControl = controlOf(event.target);
             gestureKey = true;
             gestureWriter = pgSettingsFill.writes(gestureControl);
+
+            // Enter, Tab and the editor's own keys change a code field with
+            // no beforeinput: the key itself marks the pane (review() still
+            // asks whether anything changed).
+            if (event.isTrusted && inCodeField(event.target)) {
+                touched = true;
+            }
+
             review();
         }, true);
 
@@ -13308,6 +13316,12 @@ var pgSettingsModal = (function () {
 
             if (control) {
                 typed.add(control);
+            }
+
+            // A code field's editor is no control: its edit is the pane's.
+            if (event.isTrusted && inCodeField(event.target)) {
+                touched = true;
+                review();
             }
         }, true);
 
@@ -13868,8 +13882,30 @@ var pgSettingsModal = (function () {
                     touched = true;
                 }
             }
+
+            // A control of the pane nothing holds -- the textarea under a
+            // code field's editor, which SEO's "Block All Search Engines"
+            // writes -- is a change of the pane all the same.
+            if (control && (control.form === form)) {
+                touched = true;
+            }
         });
+
+        review();
     };
+
+
+    /**
+     * Whether an event landed in the editor a code field puts over its
+     * hidden textarea (pg_code_editor_attach(), class pg-code-field) inside
+     * the pane. The textarea is no control on screen, so the guard holds it
+     * not, and a person's edit there must mark the pane touched itself, or
+     * Save stays disabled when a code field is the only change.
+     */
+    function inCodeField(target) {
+
+        return !!(form && target && target.closest && target.closest('.pg-code-field') && form.contains(target));
+    }
 
 
     /**

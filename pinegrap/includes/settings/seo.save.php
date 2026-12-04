@@ -95,6 +95,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             $liveform->mark_error('merchant_return_days', lang('The return window must be a whole number of days, 0 for no returns, or empty.'));
         }
 
+        if (pg_merchant_shipping_rate_minor(post_value('merchant_shipping_rate')) === null) {
+            $liveform->mark_error('merchant_shipping_rate', lang('The shipping rate must be an amount, 0 for free shipping, or empty.'));
+        }
+
         $merchant_transit_min_check = pg_whole_number_in_range(post_value('merchant_transit_days_min'), 0, 60);
         $merchant_transit_max_check = pg_whole_number_in_range(post_value('merchant_transit_days_max'), 0, 60);
 
@@ -130,11 +134,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
 
         // Blank means "not configured, emit nothing" and is stored as -1;
-        // zero is a real answer (free shipping / no returns).
-        $merchant_shipping_rate_input = trim(post_value('merchant_shipping_rate'));
-        $merchant_shipping_rate_value = ($merchant_shipping_rate_input === '')
-            ? -1
-            : max(0, (int) round(pg_parse_amount($merchant_shipping_rate_input) * 100));
+        // zero is a real answer (free shipping / no returns). A rate that
+        // cannot be read was refused above.
+        $merchant_shipping_rate_value = (int) pg_merchant_shipping_rate_minor(post_value('merchant_shipping_rate'));
 
         $merchant_return_days_input = trim(post_value('merchant_return_days'));
         $merchant_return_days_value = ($merchant_return_days_input === '')
