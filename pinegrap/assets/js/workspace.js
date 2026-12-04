@@ -28758,12 +28758,13 @@
                         var item = button('ws-board-item' + (task.due ? ' ws-item-due' : '') + (task.priority === 'urgent' ? ' ws-item-urgent' : ''), task.title);
                         item.title = task.title + ' · ' + t('minutes_short', task.minutes) + (task.estimated ? '' : ' · ' + t('not_estimated'));
 
-                        // The labels' tone dots after the title.
+                        // The labels' tone dots before the title, which the
+                        // cell cuts with three dots.
                         var boardDots = window.PGWsTaskLabels ? window.PGWsTaskLabels.dots(task.labels) : null;
 
                         if (boardDots) {
-                            boardDots.classList.add('ms-1');
-                            item.appendChild(boardDots);
+                            boardDots.classList.add('me-1');
+                            item.insertBefore(boardDots, item.firstChild);
                             item.title += ' · ' + boardDots.title;
                         }
 
