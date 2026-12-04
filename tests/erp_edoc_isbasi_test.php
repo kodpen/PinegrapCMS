@@ -164,3 +164,36 @@ function test_erp_edoc_isbasi_withholding_line_item_code()
 	pg_assert_same('', $payload['salesInvoiceDetails'][1]['productDetail']['itemCode'] ?? null, 'the plain line');
 	pg_assert_same(4, $payload['eGovernmentInvoice']['eGovernmentType'] ?? null, 'TEVKIFAT');
 }
+
+// The outgoing e-document list, read when the invoice's own record gave no
+// ETTN. When that record could not be read at all (İşbaşı answered 500, say)
+// and the list does not carry the document, nothing is known: the question
+// fails with İşbaşı's words instead of calling a draft "sent" (which hid the
+// hand-over button) or a failed hand-over a success.
+function test_erp_edoc_isbasi_poll_list_read()
+{
+	$out = array('success' => false, 'status' => 'sent', 'gib_uuid' => '', 'gib_number' => '', 'kind' => '', 'message' => '', 'error' => '', 'party' => array());
+	$rows = array(
+		array('salesInvoiceId' => '1966', 'invoiceId' => 'REE2026000000172', 'uuId' => 'A7E0F552', 'status' => 'Başarıyla tamamlandı'),
+	);
+
+	$unread = erp_edoc_isbasi_poll_list_read($out, array(), '1966', '', false, 'Internal Server Error');
+	pg_assert_false($unread['success'], 'record unread, list without it: no answer');
+	pg_assert_same('Internal Server Error', $unread['error'], 'İşbaşı\'s words');
+
+	$other = erp_edoc_isbasi_poll_list_read($out, array(array('salesInvoiceId' => '7', 'invoiceId' => 'REE1', 'status' => 'Başarılı')), '1966', '', false, 'HTTP 502');
+	pg_assert_false($other['success'], 'another document in the list is no answer');
+
+	$found = erp_edoc_isbasi_poll_list_read($out, $rows, '1966', '', false, 'HTTP 502');
+	pg_assert_true($found['success'], 'record unread, but the list has it');
+	pg_assert_same('accepted', $found['status']);
+	pg_assert_same('A7E0F552', $found['gib_uuid']);
+
+	$by_number = erp_edoc_isbasi_poll_list_read($out, array(array('invoiceId' => 'ree2026000000172', 'status' => 'Reddedildi')), '1966', 'REE2026000000172', false, '');
+	pg_assert_same('rejected', $by_number['status'], 'matched by the GİB number');
+
+	$draft = array('status' => 'created') + $out;
+	$read = erp_edoc_isbasi_poll_list_read($draft, array(), '1966', '', true, '');
+	pg_assert_true($read['success'], 'the record was read: its answer stands');
+	pg_assert_same('created', $read['status'], 'a draft stays a draft');
+}
