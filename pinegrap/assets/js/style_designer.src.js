@@ -90111,6 +90111,39 @@ const StyleDesigner = (function () {
                 _sdPartCall('collection', 'open', [win, _pgCollectionHost(back)]).catch(_sdPartFailed);
             },
             open: function (key) { if (key !== _activeKey) _pgTabsSwitch(key); },
+            // The "Content" tab's read (designer/content_records): the
+            // collections with a record page in this design and their records.
+            content: function (body) {
+                var b = { style_id: (_design && _design.styleId) || 0 };
+                Object.keys(body || {}).forEach(function (k) { b[k] = body[k]; });
+                return _pgApiPost('content_records', b);
+            },
+            // The record the open page's widget `sid` shows in the Preview,
+            // 0 when the page is not `pageId` or keeps no choice.
+            shownRecord: function (pageId, sid) {
+                var p = _pgActivePage();
+                if (!p || parseInt(p.page_id, 10) !== pageId) return 0;
+                return parseInt(_sdPvAsChoice().records[sid], 10) || 0;
+            },
+            // A row of the "Content" tab: the record's page, the record kept
+            // as its widget's "Preview as" choice, the Preview opened and
+            // "Edit content here" turned on once the record is read
+            // (_sdRecEdit.want, the part 'recordedit'). Changes to a record not
+            // saved yet are asked about first, in the Preview.
+            openRecord: function (pageId, sid, id, title) {
+                var key = 'p' + pageId;
+                if (!_pgPageByKey(key)) { sdToast(esc(_sdT('This record cannot be opened from here.')), 'warning'); return false; }
+                if (_sdPartLoaded('recordedit') && _sdPartApis.recordedit.holds(_sdPvAsChoice())) return false;
+                if (key !== _activeKey) _pgTabsSwitch(key);
+                if (key !== _activeKey) return false;
+                var c = _sdPvAsChoice();
+                c.records[sid] = id;
+                c.labels[sid] = String(title || '');
+                _sdPvAsChoose(c, true);
+                openPreview();
+                _sdRecEdit.want = { node: '' };
+                return true;
+            },
             add: function () { _pgTabsAddNew(); },
             rename: function (key, val) {
                 var p = _pgPageByKey(key);

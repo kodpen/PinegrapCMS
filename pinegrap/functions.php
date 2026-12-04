@@ -264,6 +264,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_base_version.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/collections.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_revisions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/reviews.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_questions.php');
