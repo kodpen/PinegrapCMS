@@ -283,3 +283,30 @@ function test_office_pptx_slides_changed_since_read()
 
 	@unlink($path);
 }
+
+// A picture the browser is never sent (an .emf logo, a .tif) is told in the
+// line over the slides: the slide showed a blank where it stood and nothing
+// said so.
+function test_office_pptx_slides_unreadable_picture_told()
+{
+	$path = office_pptx_slides_package();
+
+	if ($path === '') {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	pg_assert_false(strpos((string) pg_office_pptx_slides_drawn($path)['left'], 'Pictures that could not be read') !== false, 'PNG pictures are drawn: not told');
+
+	$zip = new ZipArchive();
+	$zip->open($path);
+	$zip->addFromString('ppt/media/logo.emf', "\x01\x00\x00\x00 not a picture the browser is sent");
+	$zip->addFromString('ppt/slides/_rels/slide1.xml.rels', str_replace('../media/image1.png', '../media/logo.emf', (string) $zip->getFromName('ppt/slides/_rels/slide1.xml.rels')));
+	$zip->close();
+
+	$design = pg_office_pptx_slides_drawn($path);
+	pg_assert_contains('Pictures that could not be read (2)', $design['left'], 'both layers of the .emf are told');
+	pg_assert_same(2, pg_office_pptx_slide_pictures($path, 1)['lost'], 'and left out of the slide\'s pictures');
+
+	@unlink($path);
+}

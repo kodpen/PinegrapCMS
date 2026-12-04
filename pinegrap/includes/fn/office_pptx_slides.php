@@ -46,9 +46,19 @@ function pg_office_pptx_slides_drawn($path)
     }
 
     $pages = array();
+    $report = $read['report'];
 
     foreach ($read['pages'] as $page) {
         $pages[] = array('n' => $page['n'], 'hidden' => $page['hidden'], 'doc' => $page['doc']);
+
+        // A picture whose part is no PNG, JPEG, GIF or WebP (an .emf logo, a
+        // .tif) is never sent to the browser (pg_office_pptx_slide_pictures()),
+        // so the line tells it beside what the mapper counts.
+        foreach ($page['pictures'] as $picture) {
+            if (!in_array(strtolower((string) ($picture['ext'] ?? '')), array('png', 'jpg', 'jpeg', 'jpe', 'jfif', 'gif', 'webp'), true)) {
+                $report['left']['picture'] = (int) ($report['left']['picture'] ?? 0) + 1;
+            }
+        }
     }
 
     return array(
@@ -57,8 +67,8 @@ function pg_office_pptx_slides_drawn($path)
         'count'     => $read['count'],
         'truncated' => $read['truncated'],
         'pages'     => $pages,
-        'report'    => $read['report'],
-        'left'      => pg_office_pptx_left_line($read['report']),
+        'report'    => $report,
+        'left'      => pg_office_pptx_left_line($report),
         'stamp'     => pg_office_pptx_stamp($path),
     );
 }
