@@ -687,7 +687,8 @@ function pg_backup_copy_failure_message(array $failed, $shown = 3)
  * finds the table empty and reads the whole window again (pg_gsc_resume_day()).
  * The other SEO and search tables keep their rows: seo_issue and seo_link are
  * the findings and the link graph behind the scores stored on every page and
- * product, which would point at nothing until each one is checked again, and
+ * product, and seo_record holds the scores of every record shown on a record
+ * page; they would point at nothing until each one is checked again, and
  * they grow with the content rather than the traffic. So does search_items,
  * the index of the advanced site search, which only update_search_index.php
  * rebuilds; search_results_pages is the settings of the search results pages.
