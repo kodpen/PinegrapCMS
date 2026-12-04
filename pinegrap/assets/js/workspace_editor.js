@@ -6309,7 +6309,8 @@
 
         // The expanded box shows every tool of the row (the stylesheet hides
         // the groups of a narrow one) and the composer's hint names the keys
-        // that send there.
+        // that send there. A touch screen has no Ctrl key and sends with the
+        // button only (enterSends()), so it names none.
         function expanded() {
             var on = !!editor.expanded;
             var hint = row.querySelector('.ws-composer-hint');
@@ -6322,7 +6323,7 @@
                     hint.wsHint = hint.textContent;
                 }
 
-                var text = on ? keyLabel(t('tool_expand_hint'), MAC) : hint.wsHint;
+                var text = (on && !touchScreen()) ? keyLabel(t('tool_expand_hint'), MAC) : hint.wsHint;
 
                 if (hint.textContent !== text) {
                     hint.textContent = text;

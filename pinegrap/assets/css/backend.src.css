@@ -2178,6 +2178,15 @@ body:not(.toolbar) .software-content > #footer {
   transition: width 0.3s ease;
   z-index: 1030;
 }
+/* A phone browser's 100vh is the window with its address bar hidden: while
+   the bar shows, the drawer ran that bar's height under the screen and its
+   foot (the Workspace's Tools, the menu's last items) could not be reached.
+   100dvh is the window as it is seen. */
+@supports (height: 100dvh) {
+  .software-sidebar {
+    height: calc(100dvh - var(--pg-navbar-h) + 1px);
+  }
+}
 
 /* The bar and the rail read as one continuous surface - the sidebar sits a pixel
    high on purpose and its opaque background already swallows the bar's hairline
@@ -25912,9 +25921,37 @@ button.ws-cal-more {
   .ws-composer {
     padding: .3rem .35rem;
   }
-  /* Send keeps its icon and a narrow pad, so the row fits a phone. */
+  /* Send keeps its icon and a narrow pad, and the row's gaps narrow, so
+     the inserts, "Aa", Send and Send later share one line at 360 px. */
+  .ws-composer-tools {
+    gap: .1rem;
+  }
   .ws-composer-tools .pg-button-fill {
-    padding-inline: .6rem;
+    padding-inline: .5rem;
+  }
+  /* The expanded box (Aa) keeps the same row: the inserts, "Aa" and Send
+     on one line, its marks on one line of their own under it (the empty
+     ::after breaks the row before them). A group's divider stands only
+     between two groups, never at the line's start. The field starts lower,
+     so the conversation keeps the screen. */
+  .ws-composer .ws-rich.is-expanded {
+    min-height: 4.5rem;
+  }
+  .ws-composer-tools.is-expanded::after {
+    content: "";
+    flex-basis: 100%;
+    order: 1;
+  }
+  .ws-composer-tools.is-expanded .ws-composer-format {
+    order: 2;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .ws-composer-tools.is-expanded .ws-composer-format + .ws-composer-format {
+    margin-left: .1rem;
+    padding-left: .25rem;
+    border-left: 1px solid var(--pg-border-color-translucent);
   }
   /* A recording row as tall as the box it stands in for, with buttons a
      finger hits; the player's small buttons the same. */
