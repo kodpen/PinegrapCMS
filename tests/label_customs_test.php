@@ -110,6 +110,28 @@ function test_label_customs_lines_multibyte_names()
 	pg_assert_true(mb_check_encoding($built['lines'][1]['name'], 'UTF-8'), 'no character cut in half');
 }
 
+// products.name holds 100 characters, not bytes: a product code with Turkish
+// letters is kept whole, so the carrier request can still be encoded.
+function test_label_customs_lines_multibyte_sku()
+{
+	$sku = 'Ş' . str_repeat('ç', 99);
+	$built = pg_label_customs_lines(array(
+		label_customs_test_goods(array('sku' => $sku, 'hs_code' => '7013.37', 'origin_country' => 'TR')),
+		label_customs_test_goods(array('sku' => str_repeat('A', 99) . 'ğ', 'hs_code' => '7013.37', 'origin_country' => 'TR')),
+	), array());
+
+	pg_assert_true($built['ok']);
+	pg_assert_same($sku, $built['lines'][0]['sku'], 'a 100-character code is not cut');
+	pg_assert_same(str_repeat('A', 99) . 'ğ', $built['lines'][1]['sku'], 'the last letter is not cut in half');
+	pg_assert_true(json_encode($built['lines']) !== false, 'the lines can be sent as JSON');
+
+	$longer = pg_label_customs_lines(array(
+		label_customs_test_goods(array('sku' => str_repeat('ğ', 120), 'hs_code' => '7013.37', 'origin_country' => 'TR')),
+	), array());
+
+	pg_assert_same(str_repeat('ğ', 100), $longer['lines'][0]['sku'], 'cut to 100 characters');
+}
+
 // A line with no weight shares what the parcel weighs beyond the lines
 // that have one, at least 10 g a unit.
 function test_label_customs_lines_weight()
