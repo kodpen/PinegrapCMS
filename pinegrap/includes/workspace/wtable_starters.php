@@ -48,14 +48,14 @@ function ws_wtable_starters()
                 array('name' => lang('Company'), 'type' => 'text', 'options' => array()),
                 array('name' => lang('E-mail'), 'type' => 'text', 'options' => array()),
                 array('name' => lang('Phone'), 'type' => 'text', 'options' => array()),
-                array('name' => lang('Stage'), 'type' => 'status', 'options' => $status(array(lang('Lead'), lang('Contacted'), lang('Proposal'), lang('Won'), lang('Lost')))),
+                array('name' => lang('Stage'), 'type' => 'status', 'options' => $status(array(lang('New lead'), lang('Contacted'), lang('Proposal sent'), lang('Won'), lang('Lost')))),
                 array('name' => lang('Value'), 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => '')),
                 array('name' => lang('Owner'), 'type' => 'person', 'options' => array()),
                 array('name' => lang('Next step'), 'type' => 'date', 'options' => array('time' => false)),
             ),
             'rows'        => array(
-                array('Ada Yılmaz', 'Yılmaz Tekstil', 'ada@example.com', '', lang('Lead'), '1500', 'me', array('days' => 2)),
-                array('Can Demir', 'Demir Yapı', 'can@example.com', '', lang('Proposal'), '8200', 'me', array('days' => 5)),
+                array('Ada Yılmaz', 'Yılmaz Tekstil', 'ada@example.com', '', lang('New lead'), '1500', 'me', array('days' => 2)),
+                array('Can Demir', 'Demir Yapı', 'can@example.com', '', lang('Proposal sent'), '8200', 'me', array('days' => 5)),
             ),
         ),
         'checklist' => array(

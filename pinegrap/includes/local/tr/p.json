@@ -3997,6 +3997,7 @@
     "published": "yayınlandı",
     "published {var:1}": "{var:1} sayfasını yayımladı",
     "published {var:1} with a release bundle": "{var:1} sayfasını bir yayın paketiyle yayımladı",
+    "publishing the design template \"{var:1}\" as the site's design moved to the Recycle Bin: {var:2}": "\"{var:1}\" tasarım şablonu sitenin tasarımı olarak yayınlanınca şunlar Geri Dönüşüm Kutusuna taşındı: {var:2}",
     "publishing the design template \"{var:1}\" made its sample booking services: {var:2}": "\"{var:1}\" tasarım şablonunun yayımlanması örnek randevu hizmetlerini oluşturdu: {var:2}",
     "publishing the design template \"{var:1}\" switched on: {var:2}": "\"{var:1}\" tasarım şablonunun yayınlanması şunları açtı: {var:2}",
     "purchase, restore, subscription, refund": "satın alma, geri yükleme, abonelik, iade",

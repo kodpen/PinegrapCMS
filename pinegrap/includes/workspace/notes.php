@@ -3549,6 +3549,9 @@ function ws_notes_js_strings()
         'notes_claude_answered' => lang('Claude answered'),
         'notes_claude_working'  => lang('Claude is on it'),
         'notes_search'          => lang('Search the notes'),
+        // The bar's short hint, which fits beside the buttons on a phone;
+        // notes_search stays the field's name.
+        'notes_search_hint'     => lang('Search'),
         'notes_empty'           => lang('No note yet.'),
         'notes_empty_shared'    => lang('Nothing is shared with you yet.'),
         'notes_empty_search'    => lang('No note matches.'),

@@ -239,6 +239,9 @@ function pg_panel_designer($request, $action)
         // A bound element's row "Edit this record's content" / "Open the
         // record": the answer checks the record's own rights.
         $content_ok[] = 'preview_record_open';
+        // The Pages window's "Content" tab: the read lists only the
+        // collections whose records the person may edit on their own screen.
+        $content_ok[] = 'content_records';
         if (pg_designer_access($user) === PG_DESIGNER_ACCESS_NONE
             || !in_array($sub, $content_ok, true)) {
             respond(array('status' => 'error', 'message' => lang('Permission denied.')));
@@ -1086,6 +1089,18 @@ function pg_panel_designer($request, $action)
             respond(array('status' => 'success', 'open' => pg_rec_edit_open($user, $po_cfg, $po_page, $po_record)));
             break;
 
+        // The Pages window's "Content" tab: each collection with a record
+        // page in this design, its count and latest records; with `form`,
+        // more of one group; with `q`, the records whose title or address
+        // holds the text (includes/fn/record_content.php).
+        case 'content_records':
+            respond(array('status' => 'success', 'content' => pg_rec_content_read($user, array(
+                'form'   => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'q'      => isset($request['q']) ? $request['q'] : '',
+                'offset' => isset($request['offset']) && is_scalar($request['offset']) ? (int)$request['offset'] : 0,
+            ), pg_rec_content_io($user, isset($request['style_id']) && is_scalar($request['style_id']) ? (int)$request['style_id'] : 0))));
+            break;
+
         case 'template_prepare':
             $tp = pg_design_template_prepare(isset($request['template']) ? (string)$request['template'] : '', $user);
             if (empty($tp['ok'])) {
@@ -1108,12 +1123,28 @@ function pg_panel_designer($request, $action)
                 respond(array('status' => 'error', 'message' => lang('The template could not be found.')));
             }
             $ts_run = !empty($request['run']);
+            // A site with a home page or a page of a name the template
+            // brings: the sheet asks first, and "Make this the site's
+            // design" (`replace`) moves those pages to the Recycle Bin
+            // before the save and answers the tabs' names.
+            $ts_replace = $ts_run
+                ? (!empty($request['replace'])
+                    ? pg_design_template_replace_run($ts_tpl, $user,
+                        pg_design_template_replace_tabs(isset($request['tabs']) ? $request['tabs'] : array()),
+                        (isset($request['rows']) && is_array($request['rows'])) ? $request['rows'] : array())
+                    : null)
+                : pg_design_template_replace_preview($ts_tpl, $user);
             $ts_items = $ts_run ? pg_design_template_publish_run($ts_tpl, $user) : pg_design_template_publish_preview($ts_tpl, $user);
+            if ($ts_run && $ts_replace) {
+                $ts_items = array_merge($ts_replace['items'], $ts_items);
+                unset($ts_replace['items']);
+            }
             respond(array(
                 'status'  => 'success',
                 'items'   => $ts_items,
                 'heading' => $ts_run ? lang('Set up on the site') : lang('Publish also sets up the site'),
                 'note'    => $ts_run ? '' : pg_design_template_publish_note($ts_items),
+                'replace' => $ts_replace,
             ));
             break;
 

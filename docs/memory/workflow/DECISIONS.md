@@ -1189,6 +1189,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-55.md: Whose are task labels? (owner, 2026-12-04, agent channel poll 5, message 290)
 - decisions-made-workspace-55.md: What becomes of the archived cards of an imported Trello board? (owner, 2026-12-04, agent channel poll 3, message 288)
 - decisions-made-workspace-55.md: Is the schema of plan workspace-board-depth approved, and when is it built? (owner, 2026-12-04, agent channel poll 6, message 291)
+- decisions-made-workspace-56.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-56.md: Is a table added to a channel from one place? (owner, 2026-12-04, agent channel poll 26, message 363)
+- decisions-made-workspace-56.md: Is a document a note? (owner, 2026-12-04, agent channel poll 27, message 364)
+- decisions-made-workspace-56.md: When is the rounder look built, and for which screens? (owner, 2026-12-04, agent channel poll 28, message 365)
+- decisions-made-workspace-56.md: Where is it built?
 - decisions-made-workspace-6.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-6.md: What does a change made in the person's own calendar do to the Workspace task? (#4490)
 - decisions-made-workspace-6.md: Why does the pinned My Notes row open the Workspace list? (#4889)

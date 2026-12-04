@@ -266,7 +266,7 @@ function test_custom_form_rules_browser_side()
 {
 	$fn = _test_cf_rules_source('includes/fn/custom_form.php');
 	pg_assert_contains("\$set_attr(\$tree['props']['_attrs'], 'min', pg_cf_rules_today());", $fn, 'min on a day picker');
-	pg_assert_contains("'data-pg-required-when'", $fn, 'the condition on the control');
+	pg_assert_contains("pg_cf_rule_attrs(\$cf_rules['required_when'], \$map, 'data-pg-required')", $fn, 'the condition on the control');
 	$start = strpos($fn, 'function pg_cf_validation_script()');
 	$end   = strpos($fn, "\n}\n", $start);
 	pg_assert_contains('[data-pg-required-when]', substr($fn, $start, $end - $start), 'the script reads the condition');
