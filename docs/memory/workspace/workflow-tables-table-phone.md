@@ -1,6 +1,6 @@
 ---
 name: workflow-tables-table-phone
-description: A Data table's page in the rounder look (RL9): the head under 576 px, round New row, the Table/Board and Filter line, the grid with no frame, the narrow "#" column, the totals lines
+description: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the Table/Board and Filter line, the grid with no frame, the narrow "#" column, the totals lines
 ---
 
 ## What does a table's head show under 576 px?
@@ -21,6 +21,6 @@ description: A Data table's page in the rounder look (RL9): the head under 576 p
 
 ## What pins it?
 - `tests/workspace_wtable_grid_test.php` (`test_ws_wtable_grid_totals_foot`), `tests/workspace_wtable_screen_bar_test.php` (the host's `pg-round`), `tests/workspace_wtable_list_test.php` (the body class).
-- Why: plan `workspace-rounder-look` step RL9, board L3 of `workspace-rounder-look-lists-drawing.md` (owner 2026-12-04).
+- Why: plan `workspace-rounder-look` step RL9 (#13362), board L3 of `workspace-rounder-look-lists-drawing.md` (owner 2026-12-04).
 
 Related: docs/memory/workspace/workflow-tables-screen-bar.md, docs/memory/workspace/workflow-tables-grid-drawer.md, docs/memory/ui/look-rounder-tokens.md, docs/memory/ui/phone-bars-one-row.md
