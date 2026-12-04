@@ -42,7 +42,8 @@ function pg_page_bulk_sitemap_types()
  * @param array $page  The page as stored: page_type, page_folder,
  *                     page_search, sitemap, noindex, nofollow (0 while the
  *                     columns are missing), is_visual (1 when the visual
- *                     editor opens the page)
+ *                     editor opens the page), is_draft (1 for a page in the
+ *                     Drafts folder)
  * @param array $set   The values asked for; a missing key or null leaves
  *                     the field alone: folder, search, sitemap, comments,
  *                     noindex, nofollow ('0'/'1', the last two only where
@@ -51,7 +52,8 @@ function pg_page_bulk_sitemap_types()
  * @param int   $role  The operator's role
  * @return array  'columns' (column => value to write), 'styles'
  *                ('desktop'/'mobile' => style id), 'style_skipped' (a
- *                style was asked for a visual-editor page), 'stale'
+ *                style was asked for a visual-editor page),
+ *                'folder_skipped' (a draft was asked to move), 'stale'
  *                (a column the SEO score reads changes; a style written
  *                to the page marks it too), 'tag_cloud'
  *                ('add', 'remove' or '')
@@ -61,6 +63,7 @@ function pg_page_bulk_decide($page, $set, $role)
     $columns = array();
     $styles = array();
     $style_skipped = false;
+    $folder_skipped = false;
 
     $flag = function ($key) use ($set) {
         if (!isset($set[$key])) {
@@ -72,7 +75,14 @@ function pg_page_bulk_decide($page, $set, $role)
 
     $folder = (isset($set['folder']) && ((int) $set['folder'] > 0)) ? (int) $set['folder'] : null;
     if (($folder !== null) && ($folder != (int) $page['page_folder'])) {
-        $columns['page_folder'] = $folder;
+        // A draft leaves the Drafts folder only through Publish in the Page
+        // Design Studio, which applies its approval, experiment and bundle
+        // holds; a move is not a publish.
+        if (!empty($page['is_draft'])) {
+            $folder_skipped = true;
+        } else {
+            $columns['page_folder'] = $folder;
+        }
     }
 
     $search = $flag('search');
@@ -142,6 +152,7 @@ function pg_page_bulk_decide($page, $set, $role)
         'columns' => $columns,
         'styles' => $styles,
         'style_skipped' => $style_skipped,
+        'folder_skipped' => $folder_skipped,
         'stale' => (count($stale_columns) > 0),
         'tag_cloud' => $tag_cloud,
     );
@@ -157,6 +168,7 @@ function pg_page_bulk_tally_start()
     return array_fill_keys(array(
         'pages', 'folder', 'search_on', 'search_off', 'sitemap_on', 'sitemap_off',
         'style_desktop', 'style_mobile', 'style_skipped', 'sitemap_noindex', 'sitemap_type',
+        'folder_draft',
     ), 0);
 }
 
@@ -173,7 +185,7 @@ function pg_page_bulk_tally_start()
  * @param array $decision  pg_page_bulk_decide()
  * @return array  pages, folder, search_on, search_off, sitemap_on,
  *                sitemap_off, style_desktop, style_mobile, style_skipped,
- *                sitemap_noindex, sitemap_type
+ *                sitemap_noindex, sitemap_type, folder_draft
  */
 function pg_page_bulk_tally($tally, $page, $set, $decision)
 {
@@ -207,6 +219,10 @@ function pg_page_bulk_tally($tally, $page, $set, $decision)
         $tally['style_skipped']++;
     }
 
+    if (!empty($decision['folder_skipped'])) {
+        $tally['folder_draft']++;
+    }
+
     // Asked on, not on before and not written: say why.
     if (isset($set['sitemap']) && ((string) $set['sitemap'] === '1')
         && ((int) $page['sitemap'] !== 1) && empty($columns['sitemap'])) {
@@ -222,19 +238,22 @@ function pg_page_bulk_tally($tally, $page, $set, $decision)
  * Whether pages may be moved into a folder: it exists, and it is neither in
  * the Recycle Bin (a page moved there would have no restore record) nor the
  * Workspace's folder or below it, which the page folder picker leaves out
- * (pg_page_folder_left_out()). Pure over the rows.
+ * (pg_page_folder_left_out()), nor the Drafts folder, which a page enters
+ * only from the Page Design Studio. Pure over the rows.
  *
  * @param int   $folder_id
  * @param array $rows      folder_id => array('folder_parent' => …)
  * @param int   $workspace the Workspace's folder, 0 when there is none
  * @param int   $bin       the Recycle Bin folder, 0 when there is none
+ * @param int   $drafts    the Drafts folder, 0 when there is none
  * @return bool
  */
-function pg_page_bulk_folder_ok($folder_id, $rows, $workspace, $bin)
+function pg_page_bulk_folder_ok($folder_id, $rows, $workspace, $bin, $drafts = 0)
 {
     $folder_id = (int) $folder_id;
 
     return ($folder_id > 0)
+        && ($folder_id !== (int) $drafts)
         && isset($rows[$folder_id])
         && !pg_folder_in_bin_chain($rows, $folder_id, (int) $bin)
         && !pg_page_folder_left_out($folder_id, $rows, (int) $workspace);
@@ -356,7 +375,13 @@ function pg_page_bulk_fetch($page_id)
         WHERE page_id = ?", array((int) $page_id));
     $row = $result ? mysqli_fetch_assoc($result) : null;
 
-    return $row ? $row : false;
+    if (!$row) {
+        return false;
+    }
+
+    $row['is_draft'] = pg_page_is_draft($row['page_folder']) ? 1 : 0;
+
+    return $row;
 }
 
 /**

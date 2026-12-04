@@ -4785,6 +4785,7 @@
     "The folder was created successfully.": "Klasör başarıyla oluşturuldu.",
     "The folder was deleted successfully.": "Klasör başarıyla silindi.",
     "The folder was edited successfully.": "Klasör başarıyla düzenlendi.",
+    "The folder was left alone on {var:1} of them, because a draft leaves the Drafts folder only when it is published in the Page Design Studio.": "{var:1} tanesinde klasör değiştirilmedi, çünkü taslak Taslaklar klasöründen yalnızca Sayfa Tasarım Stüdyosu'nda yayımlanınca çıkar.",
     "The folder whose images the gallery shows: its sub-folders the visitor may view are the albums, and an album link opens only folders below it. A folder a visitor may not view shows them nothing.": "Galerinin görsellerini gösterdiği klasör: ziyaretçinin görebildiği alt klasörleri albümlerdir ve bir albüm bağlantısı yalnızca bunun altındaki klasörleri açar. Ziyaretçinin göremediği bir klasör ona hiçbir şey göstermez.",
     "The folder you selected no longer exists. Please select another folder.": "Seçtiğiniz klasör artık yok. Lütfen başka bir klasör seçin.",
     "The folder {var:1} and everything inside it will be moved to the Recycle Bin.": "{var:1} klasörü, içindeki her şeyle birlikte Geri Dönüşüm Kutusuna taşınacak.",

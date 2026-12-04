@@ -183,3 +183,32 @@ function test_page_bulk_folder_target()
 	pg_assert_false(pg_page_bulk_folder_ok(2, $rows, 2, 4), 'the Workspace');
 	pg_assert_false(pg_page_bulk_folder_ok(3, $rows, 2, 4), 'a folder below the Workspace');
 }
+
+// A draft leaves the Drafts folder only through Publish in the Page Design
+// Studio, past its approval, experiment and bundle holds: a bulk move keeps
+// it where it is and says so, and the Drafts folder is no move target.
+function test_page_bulk_draft_keeps_its_folder()
+{
+	$draft = page_bulk_test_page(array('page_folder' => '9', 'is_draft' => '1'));
+	$set = array('folder' => '6', 'search' => '0');
+	$decision = pg_page_bulk_decide($draft, $set, 2);
+
+	pg_assert_same(array('page_search' => 0), $decision['columns'], 'the draft is not moved, the rest is written');
+	pg_assert_same(true, $decision['folder_skipped']);
+
+	$tally = pg_page_bulk_tally(array(), $draft, $set, $decision);
+	pg_assert_same(0, $tally['folder']);
+	pg_assert_same(1, $tally['folder_draft'], 'the draft is named as left alone');
+
+	$live = pg_page_bulk_decide(page_bulk_test_page(), $set, 2);
+	pg_assert_same(6, $live['columns']['page_folder'], 'a live page moves');
+	pg_assert_same(false, $live['folder_skipped']);
+
+	$rows = array(
+		1 => array('folder_id' => 1, 'folder_parent' => 0),
+		6 => array('folder_id' => 6, 'folder_parent' => 1),
+		9 => array('folder_id' => 9, 'folder_parent' => 1),
+	);
+	pg_assert_false(pg_page_bulk_folder_ok(9, $rows, 0, 0, 9), 'the Drafts folder is no move target');
+	pg_assert_true(pg_page_bulk_folder_ok(6, $rows, 0, 0, 9), 'another folder is');
+}
