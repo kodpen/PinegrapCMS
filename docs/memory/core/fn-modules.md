@@ -159,6 +159,7 @@ description: Generated from the module field of the memory files: each includes/
 - `design_cleanup_remove`: [[designer-cleanup-removal]]
 - `design_file_list_edit`: [[list-table-quick-edit-design-files]]
 - `design_later`: [[install-design-later]]
+- `design_leftovers`: [[design-delete-template-parts]]
 - `design_previews`: [[design-live-pictures]], [[design-preview-address]], [[designer-home-pictures]]
 - `design_style_guide`: [[bug-hunt-designer-accessibility-style-guide]], [[bug-hunt-style-guide-theme]], [[design-style-guide-model]], [[designer-style-guide-rules]], [[designer-style-guide-sheet]]
 - `design_template_booking`: [[design-template-booking]]
