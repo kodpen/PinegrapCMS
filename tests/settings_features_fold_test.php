@@ -241,3 +241,59 @@ function test_settings_features_fold_registry_anchors_and_open_row()
 	pg_assert_contains('aria-expanded="true" aria-controls="pg-fold-search-body"', $html, 'the first row arrives open');
 	pg_assert_contains('id="pg-fold-speed"', $html, 'a row\'s id is pg-fold- and its key');
 }
+
+// A data/config.php that cannot be written keeps the old page lifetime, but
+// every other setting of the pane is stored: a refusal (add_error) would
+// tell the dialog nothing was stored, keep it dirty, leave the pane unread
+// and the change out of the Site Log, so it is a warning.
+function test_settings_features_fold_page_cache_write_failure_is_a_warning()
+{
+	$save = settings_features_fold_test_source('includes/settings/features.save.php');
+	$at = strpos($save, "lang('The page cache setting was not saved");
+
+	pg_assert_true($at !== false, 'the sentence is there');
+
+	$call = substr($save, strrpos(substr($save, 0, $at), '$liveform->'), 40);
+
+	pg_assert_contains('$liveform->add_warning(', $call, 'a warning: the other settings were saved');
+	pg_assert_true(strpos($call, 'add_error') === false, 'no refusal of the whole save');
+}
+
+// Images' line names the formats offered from the stored bits and what the
+// server writes. Before the 2026.11.0 columns exist the defaults (both)
+// apply, so the line is not "Pictures sent as uploaded" there.
+function test_settings_features_fold_images_offered_formats()
+{
+	pg_assert_same(array('WebP', 'AVIF'), pg_features_fold_images_offered(3, array('webp' => true, 'avif' => true)), 'both offered and written');
+	pg_assert_same(array('WebP'), pg_features_fold_images_offered(3, array('webp' => true, 'avif' => false)), 'a format the server cannot write is not offered');
+	pg_assert_same(array('AVIF'), pg_features_fold_images_offered(2 | 4, array('webp' => true, 'avif' => true)), 'the own-address bits name no format');
+	pg_assert_same(array(), pg_features_fold_images_offered(0, array('webp' => true, 'avif' => true)), 'none chosen');
+
+	$card = settings_features_fold_test_card('pgset-images');
+	$delivery = strpos($card, 'if ($image_delivery_ready) {');
+
+	pg_assert_true($delivery !== false, 'the delivery fields are drawn once their columns exist');
+	pg_assert_contains('pg_features_fold_images_offered(', substr($card, 0, $delivery), 'the offered formats are read before, whatever the columns');
+}
+
+// Content approval's line says a channel is asked in only when the stored
+// one is among the channels the card lists: an archived or deleted channel
+// shows None in the list and is never asked (pg_content_proposals_ask_where()).
+function test_settings_features_fold_content_approval_channel_listed()
+{
+	$card = settings_features_fold_test_card('pgset-content-approval');
+
+	pg_assert_contains('$content_approval_channel_listed = true;', $card, 'set while the stored channel is drawn as an option');
+	pg_assert_contains('pg_features_fold_content_approval($content_approval[\'on\'], $content_approval_channel_listed)', $card, 'the line reads it');
+	pg_assert_same('Changes to published pages wait for approval', pg_features_fold_content_approval(true, false)['line'], 'no channel named');
+}
+
+// Badge's line reads the label trimmed; the save stores it trimmed too, so a
+// label of spaces is no label on pages either (BADGE_LABEL != '' draws one).
+function test_settings_features_fold_badge_label_saved_trimmed()
+{
+	$save = settings_features_fold_test_source('includes/settings/features.save.php');
+
+	pg_assert_contains("badge_label = '\" . escape(trim((string) post_value('badge_label'))) . \"',", $save, 'the label is stored trimmed');
+	pg_assert_same('No default label', pg_features_fold_badge('   ')['line'], 'spaces are no label');
+}
