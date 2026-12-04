@@ -14,7 +14,7 @@ description: Plan workspace-board-depth: the screens in words (column head and m
 ## How does a column's head look? (BD2)
 - As today: the status's dot in the column's tone, the name, the count in a pill; with a work limit "7/5", amber when over. At the row's end a ghost "⋯" shown on hover and focus, always on touch, only for who may change the channel's settings.
 - The menu: "Rename" (the name becomes a field; Enter saves, Esc gives up), "Colour" (the eight tones as dots), "Work limit" (a small number field, empty for none), "Move left", "Move right", "Delete the column" (asks, naming the column its tasks go to).
-- "Add a column": a dashed button 150 px wide after the last column of "Waiting", before "Done". It asks the name and the status ("To do", "In progress", "Waiting") in one small form.
+- "Add a column": a dashed button 150 px wide after the last column of "Waiting", before "Done". It asks the name and the status ("To do", "In progress", "Waiting", "Done") in one small form.
 - At phone width the menu is a bottom sheet; the column picker lists the columns under their statuses.
 
 ## How does the card look? (BD5, BD7, BD8)
