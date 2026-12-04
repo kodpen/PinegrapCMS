@@ -70,11 +70,11 @@
         });
     }
 
-    // The parts of parse_url() the resolver reads: host and path; null where
-    // parse_url() answers false (an authority with no host).
+    // The parts of parse_url() the resolver reads: scheme, host and path;
+    // null where parse_url() answers false (an authority with no host).
     function parseUrl(href) {
         var match = /^(?:([a-z][a-z0-9+.\-]*):)?(\/\/([^\/?#]*))?([^?#]*)/i.exec(href);
-        var out = { host: '', path: '' };
+        var out = { scheme: '', host: '', path: '' };
 
         if (!match) {
             return out;
@@ -92,6 +92,7 @@
             out.host = host;
         }
 
+        out.scheme = match[1] || '';
         out.path = match[4] || '';
 
         return out;
@@ -125,6 +126,10 @@
             if ((ownHost === '') || (lower(linkHost) !== lower(ownHost))) {
                 return { result: answer('external', 'host'), item: '' };
             }
+        }
+
+        if ((parts.scheme !== '') && (lower(parts.scheme) !== 'http') && (lower(parts.scheme) !== 'https')) {
+            return { result: answer('external', 'scheme'), item: '' };
         }
 
         var path = parts.path;

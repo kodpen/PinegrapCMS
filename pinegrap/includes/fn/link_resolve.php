@@ -49,7 +49,8 @@ function pg_link_resolve_env()
  * item name the router would look up.
  *
  * Classes of an early answer: empty, invalid (types 'unknown'); mailto, tel,
- * sms, script, data, ftp, anchor, host (another host), self (a bare query
+ * sms, script, data, ftp, anchor, host (another host), scheme (any other
+ * scheme but http and https: whatsapp:, skype:, geo:...), self (a bare query
  * string, or this host with no path), outside (another application on this
  * host), robots (robots.txt, sitemap.xml), backend (the control panel)
  * (type 'external').
@@ -88,6 +89,12 @@ function pg_link_parse($href, $env)
         if (($own_host === '') || (strcasecmp($link_host, $own_host) !== 0)) {
             return array('result' => array('type' => 'external', 'id' => 0, 'class' => 'host'), 'item' => '');
         }
+    }
+
+    // Any other scheme (whatsapp:, skype:, geo:...) opens an application
+    // or another kind of address, never a name the router looks up.
+    if (isset($parts['scheme']) && !in_array(strtolower($parts['scheme']), array('http', 'https'), true)) {
+        return array('result' => array('type' => 'external', 'id' => 0, 'class' => 'scheme'), 'item' => '');
     }
 
     $path = isset($parts['path']) ? $parts['path'] : '';

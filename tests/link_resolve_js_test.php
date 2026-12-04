@@ -53,7 +53,7 @@ function link_resolve_js_test_hrefs()
 		'/shop/red-shirt', '/shop/shirts', '/shop/nothing', '/shop/', '/shop//', '/Shop/Red-Shirt',
 		'/blog/hello-world', '/blog/Hello-World', '/blog/nothing', '/old-blog/anything', '/old-blog/red-shirt',
 		'/events/2026-11-02', '/home/x/y/', '/2024', '/2024/x', '/robots.txt', '/Sitemap.xml',
-		'/pinegrap/', '/pinegrap/edit.php', '/pinegrapx/a', '/about?x=1#y', '/about#team', 'about/', '///about',
+		'/pinegrap/', '/pinegrap/edit.php', '/pinegrapx/a', 'whatsapp:+905551112233', 'skype:someone?call', 'geo:41.0,29.0', 'viber://chat?number=1', 'https:/about', '/about?x=1#y', '/about#team', 'about/', '///about',
 	);
 }
 

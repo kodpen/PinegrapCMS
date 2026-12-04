@@ -238,3 +238,17 @@ function test_link_resolve_names_match_without_letter_case()
 	pg_assert_same(array('type' => 'page', 'id' => 7, 'class' => 'page'), pg_link_resolve_item('About Us', $folded), 'through the folded index');
 	pg_assert_same('unknown', pg_link_resolve_item('nothing', $folded)['type'], 'a miss through the folded index');
 }
+
+function test_link_resolve_other_uri_schemes_are_external()
+{
+	// A WhatsApp, Skype, Viber or map link opens an application, not an
+	// address of this site: never a broken link.
+	foreach (array('whatsapp:+905551112233', 'skype:someone?call', 'geo:41.0,29.0', 'callto:+90555', 'about:blank', 'file:///x', 'WHATSAPP:+90') as $href) {
+		$result = pg_link_resolve($href, link_resolve_test_maps(), link_resolve_test_env(), array());
+		pg_assert_same(array('type' => 'external', 'id' => 0, 'class' => 'scheme'), $result, $href);
+	}
+
+	// Another host under any scheme stays a host; http and https are read.
+	pg_assert_same('host', pg_link_resolve('viber://chat?number=1', link_resolve_test_maps(), link_resolve_test_env(), array())['class']);
+	pg_assert_same(array('page', 2), link_resolve_test_type_id('https:/about'));
+}
