@@ -59,6 +59,7 @@
 - visitor-ip-early-removal.md: A visit's IP address set to 0 after config.visitor_ip_days (default 30, step 10.8) by the visitor cleanup, chunked with a cursor marker; dedup check safety, screens that show 0
 - visitor-item-links-and-chart-labels.md: How visitor report rows build item URLs, why chart and tooltip numbers differ, and why the home page is stored under many names.
 - visitor-monthly-partitions.md: The visitors table split into one partition per month (step 10.7, #499): how months are dropped, opened, converted, and what happens without partitioning
+- visitor-record-rows.md: Records (blog posts, collection records) in the visitor page lists: one row by title with the form's name, ranked among the pages, the drawing page left out, a deleted record by its address (RP3)
 - visitor-records-card-texts.md: What the Visitor records card says and offers (#9418): month names, why Clean up is off, every record inside the period, a rebuild that gave nothing back, Shrink now
 - visitor-report-filters-and-form.md: Visitor report filter checks (unknown field, date, day count), paid/organic rule, the form after a save error, the report name, the period presets, order columns, Visit Details landing page
 - visitor-report-ready-reports.md: The visitor report's ready reports (over time, by source, by landing page, by country), the &p= period, the strip, and the Visitor Summaries, Visitor map and On the site now cards' See all (#8800)
@@ -72,7 +73,7 @@
 - visitor-table-size-figures.md: Where the visitor card, the System Status line and the shrink/move before-after sizes get their record count and file size, and how each figure says its source
 - visitor-texts-list.md: Referring address and user agent of a visit kept once each in visitor_texts and named by number in visitors (step 10.6): writer, readers, prune, old rows, upgrade limits
 - visitors-alerts.md: The alerts section of the Visitors overview (includes/visitors/alerts.php): the six rules, their thresholds and minimums, the Google window, the quiet-day check, drawn only when something fell
-- visitors-content.md: The content section of visitors.php: most viewed pages, products, groups and form entries from the content rollup, landing pages with the home page folded, each with the earlier figure
+- visitors-content.md: The content section of visitors.php: most viewed pages with records among them, products and groups from the content rollup, landing pages with the home folded, each with its earlier figure
 - visitors-conversions.md: The conversions section of the Visitors overview (includes/visitors/conversions.php): which tiles, the conversion rate, the funnel, the chart by grain, commerce off, the empty state
 - visitors-google.md: The Google search section of visitors.php: its window ending on the latest day with figures, tiles, top lists, the two opportunity rules, the unlinked card
 - visitors-pages.md: The pages section of visitors.php and the visitor_pages module: Google figures joined per page to visits, views, forms, orders and SEO score on pg_visitor_page_key()
