@@ -54,7 +54,6 @@ function test_design_theme_paper_accent_paper_is_the_light_page_only()
 	$css = pg_design_palette_css('#a8492a', '#2f3e46', 'Terracotta', '#fbf6f0');
 	pg_assert_contains('Generated from #a8492a, #2f3e46 and paper #fbf6f0. */', $css, 'the comment names the paper');
 	pg_assert_same('#fbf6f0', design_theme_paper_accent_test_var($css, $light, '--pg-paper'), 'the page wears the paper');
-	pg_assert_same('251, 246, 240', design_theme_paper_accent_test_var($css, $light, '--pg-paper-rgb'), 'and its RGB list');
 	// Cards, fields and menus are drawn on the body colour: it stays white.
 	pg_assert_same(null, design_theme_paper_accent_test_var($css, $light, '--bs-body-bg'), 'the body colour is left to Bootstrap');
 	// The soft surfaces are the paper a step darker, so a band still shows.

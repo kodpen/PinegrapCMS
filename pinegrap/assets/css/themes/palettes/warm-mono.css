@@ -34,7 +34,6 @@
     --pg-secondary-line: #7a6f66;
     --pg-secondary-line-rgb: 122, 111, 102;
     --pg-paper: #f8f5f1;
-    --pg-paper-rgb: 248, 245, 241;
     --bs-tertiary-bg: #f1eeea;
     --bs-tertiary-bg-rgb: 241, 238, 234;
     --bs-secondary-bg: #e4e1de;
@@ -70,7 +69,6 @@
     --pg-secondary-line: #81766e;
     --pg-secondary-line-rgb: 129, 118, 110;
     --pg-paper: var(--bs-body-bg);
-    --pg-paper-rgb: var(--bs-body-bg-rgb);
     --bs-tertiary-bg: #2b3035;
     --bs-tertiary-bg-rgb: 43, 48, 53;
     --bs-secondary-bg: #343a40;

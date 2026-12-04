@@ -701,7 +701,6 @@ function _pg_theme_paper($c)
     $secondary = _pg_theme_shade($c, 0.08);
     $light = array(
         '--pg-paper'              => _pg_theme_hex($c),
-        '--pg-paper-rgb'          => _pg_theme_rgb_list($c),
         '--bs-tertiary-bg'        => _pg_theme_hex($tertiary),
         '--bs-tertiary-bg-rgb'    => _pg_theme_rgb_list($tertiary),
         '--bs-secondary-bg'       => _pg_theme_hex($secondary),
@@ -709,7 +708,6 @@ function _pg_theme_paper($c)
     );
     $dark = array(
         '--pg-paper'              => 'var(--bs-body-bg)',
-        '--pg-paper-rgb'          => 'var(--bs-body-bg-rgb)',
         '--bs-tertiary-bg'        => '#2b3035',
         '--bs-tertiary-bg-rgb'    => '43, 48, 53',
         '--bs-secondary-bg'       => '#343a40',
