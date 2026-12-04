@@ -8,7 +8,7 @@ description: A Data table's page in the rounder look (RL9, #13362): the head und
 - `pg_wtable_head.js` (`placeSlot()`, query `(max-width: 575.98px)`) moves the slot between the head's holder (`.ws-wt-head-holder`) and `.ws-wt-head-line`, also when the width changes; the head's menu then holds no slot (its empty holder is hidden).
 - 576-639 px keeps the shared head's phone shape (slot in "⋯"); from 640 px one line. The host `.ws-wt-head` carries `.pg-round`: pills and round icon buttons at every width.
 - The page's name line "Data" (`pg_header_phone_name()`) is hidden under 576 px on a table's page (body class `ws-wt-table-page`): the trail "Data › name" and the head say it. The list keeps it.
-- Rules: block "A table's head under 576 px" after the `.ws-wt-head` rules in `backend.src.css`.
+- Rules: `ws_wtable_screen_head_style()` (`wtable_screen_bar.php`), printed with the head on a table's page only, kept out of `backend.src.css` (`workflow/large-file-growth-check.md`).
 
 ## How does the grid sit in its card?
 - The rows card's body has no padding when it holds the grid (`$rows_grid`): the card's line is the grid's only frame; the grid takes the card's bottom corners when last. The first and last cells keep 1.25 rem, the card head's inset.

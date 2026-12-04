@@ -2117,7 +2117,7 @@ if (!$table) {
         // A query that does not fit the table is told under the bar; the
         // rows show unfiltered.
         . ((!$on_board && ($query_refusal !== '')) ? '<div class="alert theme-warning small py-3 mb-5" role="alert">' . h($query_refusal) . ' ' . h(lang('The rows show unfiltered.')) . '</div>' : '')
-        . $flow_window . $show_assets . pg_doc_head_includes()
+        . $flow_window . $show_assets . pg_doc_head_includes() . ws_wtable_screen_head_style()
         . '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_wtable_head.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_wtable_head.js')) . '"></script>';
 
     $title = (string) $table['name'];

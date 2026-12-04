@@ -277,3 +277,19 @@ function test_ws_wtable_screen_rows_empty()
 
 	pg_assert_false(strpos($screen, 'pg_empty_state(') !== false, 'the table screen draws no old empty state');
 }
+
+// The head's own rules under 576 px: the name line hidden on a table's page,
+// New row the round plus, the slot's line that scrolls sideways.
+function test_ws_wtable_screen_head_style()
+{
+	$css = ws_wtable_screen_head_style();
+
+	pg_assert_true(strpos($css, '<style>') === 0);
+	pg_assert_contains('@layer custom', $css);
+	pg_assert_contains('@media (max-width: 575.98px)', $css);
+	pg_assert_contains('.ws-wt-table-page .pg-phone-name', $css);
+	pg_assert_contains('width: var(--pg-icon-button-touch);', $css);
+	pg_assert_contains('border-radius: var(--pg-radius-round);', $css);
+	pg_assert_contains('.ws-wt-head-line > .ws-wt-head-slot', $css);
+	pg_assert_false((bool) preg_match('/--bs-|!important/', $css));
+}
