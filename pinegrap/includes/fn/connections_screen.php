@@ -129,8 +129,13 @@ function pg_connections_screen_state($row, $facts)
             break;
 
         case 'marketplace':
-            $list = 'marketplaces';
-            break;
+            $active = $fact('marketplaces', $state['key']);
+
+            if ($active === null) {
+                return 'not_connected';
+            }
+
+            return $active ? 'connected' : 'off';
 
         case 'model':
             $list = 'models';
@@ -149,6 +154,26 @@ function pg_connections_screen_state($row, $facts)
     }
 
     return $fact($list, $state['key']) ? 'connected' : 'not_connected';
+}
+
+/**
+ * The marketplaces the site holds an account of: provider => true while
+ * one of its accounts is active, false while every one is paused or
+ * stopped on an error (the sync reads only active accounts). Pure.
+ *
+ * @param array $accounts mp_accounts() rows (provider, status)
+ * @return array provider => bool
+ */
+function pg_connections_screen_marketplace_facts($accounts)
+{
+    $found = array();
+
+    foreach ((array) $accounts as $account) {
+        $provider = (string) $account['provider'];
+        $found[$provider] = !empty($found[$provider]) || ((string) $account['status'] === 'active');
+    }
+
+    return $found;
 }
 
 /**
@@ -1259,9 +1284,7 @@ function pg_connections_screen_facts()
     if (function_exists('waf_table_has_column') && waf_table_has_column('marketplace_accounts', 'provider')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/connectors/base.php');
 
-        foreach (mp_accounts() as $account) {
-            $facts['marketplaces'][(string) $account['provider']] = true;
-        }
+        $facts['marketplaces'] = pg_connections_screen_marketplace_facts(mp_accounts());
     }
 
     // The e-document drivers live in the ERP module; the gate its files

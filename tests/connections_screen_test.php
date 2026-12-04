@@ -121,6 +121,30 @@ function test_connections_screen_state_from_facts()
 	pg_assert_same('not_connected', pg_connections_screen_provider_state(array(), 'not_set_up'), 'a provider with nothing');
 }
 
+// A marketplace whose accounts are all paused (or stopped on an error)
+// syncs nothing: its row is off, not connected; one active account makes
+// it connected.
+function test_connections_screen_a_marketplace_reads_its_accounts_status()
+{
+	$facts = array('marketplaces' => pg_connections_screen_marketplace_facts(array(
+		array('provider' => 'ebay', 'status' => 'paused'),
+		array('provider' => 'ebay', 'status' => 'active'),
+		array('provider' => 'etsy', 'status' => 'paused'),
+		array('provider' => 'amazon', 'status' => 'error'),
+	)));
+
+	pg_assert_same(array('ebay' => true, 'etsy' => false, 'amazon' => false), $facts['marketplaces'], 'true only for a provider with an active account');
+
+	$state = function ($key) use ($facts) {
+		return pg_connections_screen_state(array('state' => array('kind' => 'marketplace', 'key' => $key)), $facts);
+	};
+
+	pg_assert_same('connected', $state('ebay'), 'an active account connects the marketplace');
+	pg_assert_same('off', $state('etsy'), 'only a paused account: off, counted as not connected');
+	pg_assert_same('off', $state('amazon'), 'only an account stopped on an error: off');
+	pg_assert_same('not_connected', $state('n11'), 'no account');
+}
+
 function test_connections_screen_every_registry_row_reads_a_state()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_registry.php');

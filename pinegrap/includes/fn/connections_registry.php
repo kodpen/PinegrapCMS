@@ -68,7 +68,8 @@ function pg_connections_groups()
  *   first of them holds that value.
  * - reader: the function 'function' answers true from stored data, called
  *   with 'args' when given.
- * - marketplace: an account of the marketplace provider 'key'.
+ * - marketplace: an active account of the marketplace provider 'key';
+ *   accounts all paused or stopped on an error read off.
  * - edoc: the e-document provider 'key' is the active one.
  * - model: a Workspace assistant runs on the model provider 'key'.
  * - mcp: a Workspace MCP server was added from the catalogue entry 'key'

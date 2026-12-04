@@ -12,7 +12,7 @@ module: connections_screen
 
 ## How is a row's state read?
 - `pg_connections_screen_facts()` reads what is stored once (accounts, `connect_apps`, constants, readers, marketplace accounts, the active e-document driver, model assistants, MCP servers, chat targets); `pg_connections_screen_state()` turns it into attention, connected, not_connected, off or none. Pure, in `includes/fn/connections_screen.php`. No outside call while the list is drawn.
-- Needs attention only from an account marked `reauth` on a row with `'attention' => true`. Off is an application switched off; the filter counts it as Not connected. None (no reader) shows "State cannot be read" and is listed only under All.
+- Needs attention only from an account marked `reauth` on a row with `'attention' => true`. Off is an application switched off, or a marketplace whose accounts are all paused or stopped on an error (`pg_connections_screen_marketplace_facts()`; it showed Connected before #PR); the filter counts it as Not connected. None (no reader) shows "State cannot be read" and is listed only under All.
 - A provider row: attention for a site account in `reauth`, connected with an active one, off when its application is switched off.
 
 ## In what order, and who sees what?
