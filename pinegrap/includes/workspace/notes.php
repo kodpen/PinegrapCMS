@@ -2507,6 +2507,43 @@ function ws_note_channel_word($viewer, $channel, $data)
 }
 
 /**
+ * "Send as Word" of a note's card in a channel: the note's newest text
+ * written as a Word file (includes/fn/note_docx.php, read for the sender as
+ * the download is) and posted as the person's file message in the channel,
+ * with the upload checks of any file. The note is only read.
+ *
+ * @param array $viewer
+ * @param array $channel a channel the person may post in
+ * @param int   $note_id
+ * @return array ok, error, message_id
+ */
+function ws_note_card_word($viewer, $channel, $note_id)
+{
+    if (!is_array($channel) || !ws_can_post_channel($viewer, $channel)) {
+        return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'message_id' => 0);
+    }
+
+    $note = ws_note_for($viewer, (int) $note_id, 'view');
+
+    if ($note === null) {
+        return array('ok' => false, 'error' => lang('That note could not be found.'), 'message_id' => 0);
+    }
+
+    // Empty for a note behind the person's closed notes lock too.
+    $bytes = pg_note_docx_bytes($viewer, $note);
+
+    if ($bytes === '') {
+        return array('ok' => false, 'error' => lang('The Word file could not be made.'), 'message_id' => 0);
+    }
+
+    $taken = array();
+    $name = pg_note_docx_name(ws_note_title($viewer, $note), (int) $note['id'], $taken);
+    $sent = ws_message_send_file_bytes($viewer, $channel, '', $name, $bytes);
+
+    return array('ok' => !empty($sent['ok']), 'error' => (string) ($sent['error'] ?? ''), 'message_id' => (int) ($sent['message_id'] ?? 0));
+}
+
+/**
  * What moving a person's note into a channel does to its share rows. Pure.
  *
  * The note keeps one card, in the channel it moves to: the channel share of

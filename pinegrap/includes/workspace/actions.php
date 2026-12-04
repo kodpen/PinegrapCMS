@@ -1995,6 +1995,23 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('message_id' => $result['message_id']));
 
+        // "Send as Word" of a note's card: the note's newest text posted as
+        // a .docx file message; the note stays.
+        case 'ws_note_card_word':
+            $channel = ws_action_channel($viewer, $request, 'post');
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $result = ws_note_card_word($viewer, $channel, (int) ($request['note_id'] ?? 0));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('message_id' => $result['message_id']));
+
         // "Send as Word" of the same window: the text posted as a .docx file
         // message, no note kept.
         case 'ws_note_channel_word':
