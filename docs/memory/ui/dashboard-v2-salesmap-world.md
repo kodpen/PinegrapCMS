@@ -12,7 +12,7 @@ description: The Sales map card's world map when the home country has no region 
 - A sale with no known country keeps its "Unknown" row and moves no step. A country the file has no outline for keeps its row; the renderer skips an id it cannot find.
 - `places` are only the countries that sold, by sales; tip "<country in the panel language>\n<money> · N orders". With the `shop` gate a country is an SVG link to the same orders as its row (`pg_sales_map_orders_url()` by the stored name).
 
-## What do both maps (home regions and world) share since the bug hunt PR?
+## What do both maps (home regions and world) share since #13328?
 - Steps rank only places with a code, the home map's provinces too: an "Unknown" region (orders without a state) no longer pushes the provinces down a step.
 - A place whose orders totalled 0 (full discount) takes no step but keeps its tip (money · N orders) and link; it read "No sales" before.
 - The home map's "Unknown" region row opens nothing: by its country alone the link listed every order of that country.
