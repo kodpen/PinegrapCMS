@@ -375,7 +375,7 @@ function ws_task_brief($task, $assignees)
         'delegate_avatar'  => ((string) ($task['delegate'] ?? '') !== '') ? ws_task_holder_avatar($task['delegate']) : '',
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
-    );
+    ) + ws_task_stage_fields($task);
 }
 
 /**
@@ -437,6 +437,9 @@ function ws_task_detail($viewer, $task)
     $detail['created_label'] = ws_time_label($task['created_at']);
     $detail['completed_label'] = ((int) $task['completed_at'] > 0) ? ws_time_label($task['completed_at']) : '';
     $detail['can_edit'] = ws_can_edit_task($viewer, $task, $assignees);
+    // The columns of the channel's board the task may be put in
+    // (channel_stages.php): its own, or the five statuses.
+    $detail['stages'] = (($detail['channel'] !== null) && ws_channel_stages_ready()) ? ws_channel_stages_view($channel) : array();
     $detail['work'] = ws_task_work_ready();
     $detail['checklist'] = ws_task_checklist_detail($viewer, $task, $detail['can_edit']);
     $detail['notes'] = ws_task_notes($viewer, $task);
@@ -954,6 +957,12 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         }
     }
 
+    // A task moved to another channel stands in the first column of its
+    // status there (channel_stages.php).
+    if (array_key_exists('channel_id', $clean) && ((int) $clean['channel_id'] !== (int) $task['channel_id']) && ws_channel_stages_ready()) {
+        $set[] = 'stage_id = 0';
+    }
+
     if (function_exists('ws_task_reminder_set')) {
         $set = array_merge($set, ws_task_reminder_set($clean));
     }
@@ -1092,14 +1101,17 @@ function ws_task_set_status_check($viewer, $task, $status)
 /**
  * Moves a task to another status and says so where it matters: the person
  * who created it hears that it is done, and the channel it came from gets a
- * line when it is finished.
+ * line when it is finished. The task goes to the given column of its
+ * channel's board, or with 0 to the first column of the status
+ * (channel_stages.php).
  *
  * @param array  $viewer
  * @param array  $task
  * @param string $status
+ * @param int    $stage_id a column of that status, 0 for its first
  * @return array ok, error
  */
-function ws_task_set_status($viewer, $task, $status)
+function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
 {
     $check = ws_task_set_status_check($viewer, $task, $status);
 
@@ -1118,6 +1130,7 @@ function ws_task_set_status($viewer, $task, $status)
             status = '" . e($status) . "',
             completed_at = '" . ($done ? $now : 0) . "',
             completed_by = '" . ($done ? (int) $viewer['id'] : 0) . "',
+            " . (ws_channel_stages_ready() ? "stage_id = '" . (int) $stage_id . "'," : '') . "
             updated_at = '" . $now . "'
         WHERE id = '" . (int) $task['id'] . "'");
 
@@ -1160,6 +1173,9 @@ function ws_task_set_status($viewer, $task, $status)
         ws_task_links_done($viewer, $updated);
     }
 
+    // The column it stood in is another now.
+    ws_task_stage_announce($viewer, $task, $updated);
+
     return array('ok' => true, 'error' => '');
 }
 
@@ -1182,7 +1198,7 @@ function ws_task_event_payload($task, $assignees)
         'channel_id'    => (int) $task['channel_id'],
         'assignees'     => array_map('intval', (array) $assignees),
         'creator_id'    => (int) $task['creator_id'],
-    );
+    ) + ws_task_stage_fields($task);
 }
 
 /**
