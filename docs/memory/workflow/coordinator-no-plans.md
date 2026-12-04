@@ -8,6 +8,7 @@ description: Design template plans are paused (2026-11-09) but for the lines the
 - `tools/free_work.php` prints the low-priority list as "paused" while `FREE_WORK_LOW_PRIORITY_PAUSED` is true; setting it back to false lists those steps again, after the main list.
 - A template PR already open is finished by its own session and lands as usual; it takes no next template step.
 - The exceptions are the owner's of 2026-11-11, his own line and two workers of one more coordinator: [[design-template-owner-line]].
+- Owner (2026-12-04): new templates still wait, and polishing the shipped ones widens to what a template lacks (`decisions-made-product-154.md`). Those steps come from a plan the architect writes after his answers; until it stands the pause is as written here.
 - Why: coordinators still took template steps first while feature plan steps waited.
 
 ## Are design template plans low priority?
