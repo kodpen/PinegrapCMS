@@ -992,6 +992,18 @@ function main() {
     rf.win.pgDatePicker.refresh(fd);
     out.refresh.named = [fd.nextSibling.value, fd.nextSibling.getAttribute('placeholder'), ft.nextSibling.getAttribute('aria-label'), ft.nextSibling.getAttribute('aria-describedby')];
 
+    // A date a person typed into the box is written into the hidden field
+    // by this script: the Site Settings guard against password managers
+    // (pgSettingsAdopt()) is told the field is the operator's, or it puts
+    // the old value back before the save. A change no person made is not.
+    var adopted = [];
+    rf.win.pgSettingsAdopt = function (list) { adopted.push(list[0].id + '=' + list[0].value); };
+    fd.nextSibling.value = '4/5/2026';
+    fd.nextSibling.dispatchEvent({ type: 'change', isTrusted: true });
+    fd.nextSibling.value = '6/7/2026';
+    fd.nextSibling.dispatchEvent({ type: 'change' });
+    out.adopt = adopted;
+
 
     return out;
 }
@@ -1625,6 +1637,16 @@ function test_pg_fields_focus_goes_to_the_box_people_type_in()
 	}
 
 	pg_assert_same(array(true, true), $r['focus'], 'pgFields.focus() focuses the box after a hidden store (the calendar opens on focus) and a site-text date field itself');
+}
+
+function test_pg_fields_typed_date_is_the_operators()
+{
+	$r = pg_fields_test_result();
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array('fd=2026-05-04'), $r['adopt'] ?? null, 'a date typed into the box is adopted by the Site Settings guard; a change no person made is not');
 }
 
 function test_pg_fields_refresh_shows_a_store_a_script_wrote()
