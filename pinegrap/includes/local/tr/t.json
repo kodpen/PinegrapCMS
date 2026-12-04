@@ -4215,6 +4215,7 @@
     "The email preferences link is not valid.": "E-posta tercihleri bağlantısı geçerli değil.",
     "The empty cell width must be a numeric value.": "Boş hücre genişliği sayısal bir değer olmalıdır.",
     "The enabled products of this group are offered, in the group's order.": "Bu grubun etkin ürünleri, grubun sırasıyla sunulur.",
+    "The encryption key could not be reset, because its line in the config.php file could not be found.": "Şifreleme anahtarı sıfırlanamadı, çünkü config.php dosyasındaki satırı bulunamadı.",
     "The encryption key could not be reset, because the MCrypt PHP extension is not enabled": "MCrypt PHP uzantısı etkinleştirilmediğinden şifreleme anahtarı sıfırlanamadı",
     "The encryption key could not be reset, because the OpenSSL PHP extension is not enabled": "OpenSSL PHP uzantısı etkinleştirilmediğinden şifreleme anahtarı sıfırlanamadı",
     "The encryption key could not be reset, because the config.php file ({var:1}) is not writable. Please configure the config.php file so it can be written to and then try again. For Unix, set the permissions for the file to 777. For Windows, give the anonymous web user rights to write to and delete the file.": "config.php dosyası ({var:1}) yazılabilir olmadığı için şifreleme anahtarı sıfırlanamadı. Lütfen config.php dosyasını, yazılabilmesi için yapılandırın ve ardından yeniden deneyin. Unix için, dosyanın izinlerini 777 olarak ayarlayın. Windows için, anonim web kullanıcısına dosyaya yazma ve dosyayı silme haklarını verin.",

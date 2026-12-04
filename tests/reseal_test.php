@@ -418,3 +418,82 @@ function test_reseal_event_tickets_key()
 	pg_assert_same($key, pg_event_tickets_key_open($result['value'], 'new-key'));
 	pg_assert_same('', pg_event_tickets_key_open($result['value'], 'old-key'));
 }
+
+// The supplier feed's download secret, a GitHub channel link's webhook
+// secret, the map tiles key and a prototype link's address are sealed with
+// the site's key too: each is in the registry, under an area with a label,
+// and opens with the new key after a reset.
+function test_reseal_registry_covers_feeds_links_and_tiles()
+{
+	$labels = pg_encryption_key_reset_labels();
+
+	$feed = reseal_test_entry('supplier_feeds', 'secret');
+	pg_assert_true(is_array($feed), 'supplier_feeds.secret');
+
+	if (is_array($feed)) {
+		list($cipher, $iv) = encrypt_string_with_iv(json_encode(array('key' => 'k-1', 'key_param' => 'apikey')), 'old-key');
+		$result = pg_reseal_value($feed, $cipher . ':' . $iv, '', 'old-key', 'new-key');
+		$parts = explode(':', $result['value'], 2);
+
+		pg_assert_same('done', $result['status']);
+		pg_assert_same(array('key' => 'k-1', 'key_param' => 'apikey'), json_decode(decode_ssl_keys($parts[0], $parts[1], 'new-key'), true));
+		pg_assert_true(isset($labels[$feed['area']]), $feed['area']);
+	}
+
+	$link = reseal_test_entry('ws_channel_links', 'secret');
+	pg_assert_true(is_array($link), 'ws_channel_links.secret');
+
+	if (is_array($link)) {
+		$result = pg_reseal_value($link, pg_connect_seal(array('secret' => 'hook-1'), 'old-key'), '', 'old-key', 'new-key');
+
+		pg_assert_same('done', $result['status']);
+		pg_assert_same(array('secret' => 'hook-1'), pg_connect_unseal($result['value'], 'new-key'));
+		pg_assert_same('id', $link['key']);
+	}
+
+	$proto = reseal_test_entry('prototype_links', 'token_secret');
+	pg_assert_true(is_array($proto), 'prototype_links.token_secret');
+
+	if (is_array($proto)) {
+		list($cipher, $iv) = encrypt_string_with_iv('tok-1', 'old-key');
+		$result = pg_reseal_value($proto, $cipher . ':' . $iv, '', 'old-key', 'new-key');
+		$parts = explode(':', $result['value'], 2);
+
+		pg_assert_same('tok-1', decode_ssl_keys($parts[0], $parts[1], 'new-key'));
+		pg_assert_true(isset($labels[$proto['area']]), $proto['area']);
+	}
+
+	$tiles = reseal_test_config_text_entry('place_map_tiles');
+	pg_assert_true(is_array($tiles), 'config_text.place_map_tiles');
+
+	if (is_array($tiles)) {
+		$stored = json_encode(array('url' => 'https://tiles.example.com/{z}/{x}/{y}.png', 'key' => pg_connect_seal(array('key' => 'map-1'), 'old-key')), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		$result = pg_reseal_value($tiles, $stored, '', 'old-key', 'new-key');
+		$data = json_decode($result['value'], true);
+
+		pg_assert_same('done', $result['status']);
+		pg_assert_same(array('key' => 'map-1'), pg_connect_unseal($data['key'], 'new-key'));
+		pg_assert_contains('https://tiles.example.com/{z}', $result['value']);
+		pg_assert_true(isset($labels[$tiles['area']]), $tiles['area']);
+	}
+}
+
+// An old key longer than 32 characters (set by hand) never sealed a card
+// number: the card is skipped instead of stopping the whole re-seal with the
+// card cipher's "key is too large" error, which left every later area under a
+// key that was already gone. The other kinds still carry over.
+function test_reseal_long_old_key_does_not_stop_the_run()
+{
+	$long = str_repeat('k', 40);
+	$card = encrypt_credit_card_number('4111111111111111', 'other-key');
+
+	pg_assert_same('skipped', pg_reseal_value(array('area' => 'cards', 'kind' => 'card'), $card, '', $long, 'new-key')['status']);
+	$plain = pg_reseal_value(array('area' => 'cards', 'kind' => 'card'), '4111111111111111', '', $long, 'new-key');
+	pg_assert_same('4111111111111111', decrypt_credit_card_number($plain['value'], 'new-key'));
+
+	list($cipher, $iv) = encrypt_string_with_iv('token-1', $long);
+	$result = pg_reseal_value(array('area' => 't', 'kind' => 'iv'), $cipher . ':' . $iv, '', $long, 'new-key');
+	$parts = explode(':', $result['value'], 2);
+
+	pg_assert_same('token-1', decode_ssl_keys($parts[0], $parts[1], 'new-key'));
+}
