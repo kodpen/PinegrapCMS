@@ -181,6 +181,10 @@
         var d, mo, y = p[2];
         if (C.date_format === 'month_day') { mo = p[0]; d = p[1]; } else { d = p[0]; mo = p[1]; }
         if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(d) || !/^\d{1,2}$/.test(mo)) { return ''; }
+        // A day the month does not have (31/2, 0/5, 1/13) is no date: the
+        // server's checkdate() refuses it, so it is not passed on as one.
+        var probe = new Date(Date.UTC(+y, +mo - 1, +d));
+        if (probe.getUTCFullYear() !== +y || probe.getUTCMonth() !== +mo - 1 || probe.getUTCDate() !== +d) { return ''; }
         return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2);
     }
     function icon(name) { return '<i class="bi ' + name + '" aria-hidden="true"></i>'; }
