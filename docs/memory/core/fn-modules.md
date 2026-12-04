@@ -572,6 +572,7 @@ description: Generated from the module field of the memory files: each includes/
 - `visitor_insights`: [[visitors-ai-section]], [[visitors-speed-section]]
 - `visitor_pages`: [[visitors-pages]]
 - `visitor_periods`: [[visitors-screen]]
+- `visitor_record_landing`: [[record-landing-page]]
 - `visitor_report`: [[visitor-report-filters-and-form]]
 - `visitor_retention`: [[visitor-channel-rule]], [[visitor-daily-summary]], [[visitor-disk-unknown]], [[visitor-retention-bounds]]
 - `voice_text`: [[voice-browser-to-text]], [[workspace-voice-browser-route]]
