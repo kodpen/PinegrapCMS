@@ -869,6 +869,17 @@ StyleDesigner.definePart('variables', function (K) {
         host.set(expr);
     }
 
+    // Elements that read the variables came into a design that has no
+    // variables stylesheet (a paste, a drop): it gets its variables as
+    // choose() gives them.
+    function ensure(host) {
+        return ready(host).then(function (res) {
+            if (!res || host.hasCss()) return;
+            host.setModel(current() || S.model);
+            host.tryCss(S.css);
+        });
+    }
+
     function pick(host) {
         if (L && L.host.anchor === host.anchor) { close(); return; }
         close();
@@ -939,5 +950,5 @@ StyleDesigner.definePart('variables', function (K) {
         });
     }
 
-    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, exportTokens: exportTokens, importTokens: importTokens, curve: curve };
+    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, ensure: ensure, exportTokens: exportTokens, importTokens: importTokens, curve: curve };
 });
