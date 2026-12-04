@@ -502,6 +502,13 @@ function test_booking_settings_messages()
 
 	pg_assert_same(false, $messages['warning']);
 	pg_assert_same('0 of 4 mails · 0 of 4 texts', $messages['line']);
+
+	// Reminders left empty: a switched-on reminder mail or text sends nothing.
+	$messages = pg_booking_settings_messages(array('booking_confirmed', 'booking_reminder'), array('booking_reminder'), array());
+
+	pg_assert_same('Goes out when confirmed · Reminder: Not sent', $messages['rows']['mails']['line']);
+	pg_assert_same('Nothing is sent', $messages['rows']['texts']['line']);
+	pg_assert_same(false, $messages['warning']);
 }
 
 // The pane draws the Messages row as value rows leading to the campaign

@@ -1030,7 +1030,14 @@ function pg_booking_settings_messages($mail_actions, $sms_events, $reminder_hour
         'booking_cancelled'   => lang('when cancelled'),
     );
 
-    $sentence = function ($on) use ($phrases) {
+    // With Reminders left empty no reminder goes, whatever is switched on.
+    $reminding = count((array) $reminder_hours) > 0;
+
+    $sentence = function ($on) use ($phrases, $reminding) {
+        if (!$reminding) {
+            $on = array_values(array_diff($on, array('booking_reminder')));
+        }
+
         $parts = array_values(array_intersect_key($phrases, array_flip($on)));
 
         if (!$parts) {
