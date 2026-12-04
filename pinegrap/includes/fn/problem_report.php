@@ -1,0 +1,682 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The problem report: a counted summary of the site's own error records, with
+ * no personal data in it. Site Settings › Updates and maintenance › Problem
+ * report shows it and offers it as a JSON download; nothing here sends it.
+ *
+ * Each record the report reads has a source function of its own, listed in
+ * pg_problem_report_sources(): a new record is one line there. A source
+ * returns plain arrays; pg_problem_report_build() runs them, and a source
+ * that fails leaves its section marked unreadable without stopping the rest.
+ *
+ * Nothing in a report may name a person or a request: messages are folded
+ * (numbers, quoted values, addresses, URLs and server paths replaced), files
+ * are named relative to the software directory, and the finished report is
+ * scanned once more (pg_problem_report_leaks()) and any string that still
+ * carries an e-mail address, an IP address or a full path is folded again.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The report's sources in the order they appear in it: section key =>
+ * function name. Every function takes ($since, $now) and returns an array.
+ *
+ * @return array
+ */
+function pg_problem_report_sources()
+{
+    return array(
+        'environment'  => 'pg_problem_report_source_environment',
+        'php_errors'   => 'pg_problem_report_source_php_errors',
+        'slow_screens' => 'pg_problem_report_source_slow_screens',
+        'stopped_jobs' => 'pg_problem_report_source_stopped_jobs',
+        'upgrade'      => 'pg_problem_report_source_upgrade',
+        'alerts'       => 'pg_problem_report_source_alerts',
+        'integrity'    => 'pg_problem_report_source_integrity',
+    );
+}
+
+/**
+ * How many hours a report covers, ending now.
+ *
+ * @return int
+ */
+function pg_problem_report_hours()
+{
+    return 24;
+}
+
+/**
+ * The software directory as the paths in records may spell it: as defined,
+ * resolved, and with either slash. Longest first, so the most specific
+ * spelling is stripped first.
+ *
+ * @return string[]
+ */
+function pg_problem_report_roots()
+{
+    $roots = array();
+
+    foreach (array(PG_FUNCTIONS_DIR, realpath(PG_FUNCTIONS_DIR)) as $root) {
+        if (is_string($root) && ($root !== '')) {
+            $root = rtrim(str_replace('\\', '/', $root), '/');
+            $roots[] = $root;
+            $roots[] = str_replace('/', '\\', $root);
+        }
+    }
+
+    $roots = array_values(array_unique($roots));
+
+    usort($roots, function ($a, $b) {
+        return strlen($b) - strlen($a);
+    });
+
+    return $roots;
+}
+
+/**
+ * Build the report. Reads files and the database.
+ *
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_build($now)
+{
+    $now = (int) $now;
+    $hours = pg_problem_report_hours();
+    $since = $now - ($hours * 3600);
+
+    $report = array(
+        'format' => 1,
+        'generated' => gmdate('Y-m-d\TH:i:s\Z', $now),
+        'period' => array(
+            'from' => gmdate('Y-m-d\TH:i:s\Z', $since),
+            'to' => gmdate('Y-m-d\TH:i:s\Z', $now),
+            'hours' => $hours,
+        ),
+    );
+
+    foreach (pg_problem_report_sources() as $key => $source) {
+        try {
+            $report[$key] = is_callable($source) ? (array) call_user_func($source, $since, $now) : array('unreadable' => true);
+        } catch (Throwable $error) {
+            $report[$key] = array('unreadable' => true);
+        }
+    }
+
+    return pg_problem_report_scrub($report, pg_problem_report_roots());
+}
+
+/**
+ * The report as the JSON a person downloads and, later, the site sends.
+ *
+ * @param array $report
+ * @return string
+ */
+function pg_problem_report_json(array $report)
+{
+    $flags = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE;
+
+    if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+        $flags |= JSON_INVALID_UTF8_SUBSTITUTE; // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined() above
+    } else {
+        $flags |= JSON_PARTIAL_OUTPUT_ON_ERROR;
+    }
+
+    $json = json_encode($report, $flags);
+
+    return is_string($json) ? $json : '{}';
+}
+
+// ── Folding ──────────────────────────────────────────────────────────────────
+
+/**
+ * A message with everything that could name a person, a request or the
+ * server taken out: "Duplicate entry 'a@b.c' for key 5" becomes
+ * "Duplicate entry '?' for key N". Pure.
+ *
+ * @param string   $message
+ * @param string[] $roots pg_problem_report_roots(); paths under them become relative
+ * @return string
+ */
+function pg_problem_report_fold_message($message, array $roots = array())
+{
+    $text = (string) $message;
+
+    // PHP's own "Uncaught ..." text carries a stack trace with arguments.
+    $text = preg_replace('/\s*Stack trace:.*$/s', '', $text);
+
+    if (strlen($text) > 2000) {
+        $text = substr($text, 0, 2000);
+    }
+
+    // A file of the software keeps its relative name: it says where.
+    foreach ($roots as $root) {
+        if ((string) $root !== '') {
+            $text = str_ireplace(array($root . '/', $root . '\\'), '', $text);
+            $text = str_ireplace($root, '<path>', $text);
+        }
+    }
+
+    $rules = array(
+        // Addresses with a scheme: a query string or a visitor's page.
+        '#\b[a-z][a-z0-9+.\-]*://[^\s\'"<>]+#i' => '<url>',
+        // Quoted values: SQL values, array keys a visitor chose, file names.
+        '#\'[^\']*\'#' => '\'?\'',
+        '#"[^"]*"#' => '"?"',
+        '#“[^”]*”#u' => '"?"',
+        '#[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}#i' => '<email>',
+        // Windows and UNC paths, then Unix paths not part of a word.
+        '#\b[A-Z]:[\\\\/][^\s\'"<>(),;]*#i' => '<path>',
+        '#\\\\\\\\[^\s\'"<>(),;]+#' => '<path>',
+        '#(?<![\w.:/<>-])/[\w.~@+\-]+(?:/[\w.~@+\-]*)*#' => '<path>',
+        // IPv4, then IPv6 in full or compressed form.
+        '#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#' => '<ip>',
+        '#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
+        '#(?<![\w:])(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i' => '<ip>',
+        // Long hexadecimal runs (tokens, hashes) holding a digit.
+        '#\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b#i' => 'X',
+        '#\b\d+(?:[.,]\d+)*\b#' => 'N',
+    );
+
+    foreach ($rules as $pattern => $replacement) {
+        $folded = preg_replace($pattern, $replacement, $text);
+
+        // Broken UTF-8 fails a /u pattern; that rule is then skipped.
+        if (is_string($folded)) {
+            $text = $folded;
+        }
+    }
+
+    $text = trim(preg_replace('/\s+/', ' ', $text));
+
+    if (function_exists('mb_substr') && (mb_strlen($text, 'UTF-8') > 300)) {
+        $text = mb_substr($text, 0, 300, 'UTF-8') . '…';
+    }
+
+    return $text;
+}
+
+/**
+ * A file named relative to the software directory, or "<outside>" for a file
+ * elsewhere on the server (PHP's own, a library outside the software). Pure.
+ *
+ * @param string   $file
+ * @param string[] $roots
+ * @return string
+ */
+function pg_problem_report_file($file, array $roots)
+{
+    $file = str_replace('\\', '/', (string) $file);
+
+    if ($file === '') {
+        return '';
+    }
+
+    foreach ($roots as $root) {
+        $root = str_replace('\\', '/', (string) $root);
+
+        if (($root !== '') && (stripos($file, $root . '/') === 0)) {
+            return substr($file, strlen($root) + 1);
+        }
+    }
+
+    return '<outside>';
+}
+
+/**
+ * The function an error happened in, from a log entry's short trace
+ * ("file:line Class->method()" lines, pg_error_trace_short()). Pure.
+ *
+ * For an error the handler's trace holds the call made at the error's own
+ * line; the function around it is the next frame's call. For an exception
+ * the first frame's call is the function that threw.
+ *
+ * @param string[] $trace
+ * @param string   $file
+ * @param int      $line
+ * @return string
+ */
+function pg_problem_report_trace_function(array $trace, $file, $line)
+{
+    $frames = array();
+
+    foreach ($trace as $frame) {
+        if (!is_string($frame)) {
+            continue;
+        }
+
+        if (preg_match('/^(.*?):(\d+)(?: (.+)\(\))?$/', $frame, $match) === 1) {
+            $frames[] = array('at' => $match[1] . ':' . $match[2], 'call' => isset($match[3]) ? $match[3] : '');
+        } elseif (preg_match('/^\[internal\](?: (.+)\(\))?$/', $frame, $match) === 1) {
+            $frames[] = array('at' => '', 'call' => isset($match[1]) ? $match[1] : '');
+        }
+    }
+
+    if (!$frames) {
+        return '';
+    }
+
+    $at = (string) $file . ':' . (int) $line;
+    $call = $frames[0]['call'];
+
+    foreach ($frames as $index => $frame) {
+        if ($frame['at'] === $at) {
+            $call = isset($frames[$index + 1]) ? $frames[$index + 1]['call'] : '';
+            break;
+        }
+    }
+
+    // A closure's name and an include are kept as PHP names them; anything
+    // else that is not a PHP name is left out.
+    if (!preg_match('/^[A-Za-z0-9_\\\\{}]+(?:(?:->|::)[A-Za-z0-9_{}]+)?$/', $call)) {
+        return '';
+    }
+
+    return $call;
+}
+
+// ── PHP errors ───────────────────────────────────────────────────────────────
+
+/**
+ * The PHP error signatures in log lines written since $since. Pure.
+ *
+ * A signature is the level, the type, the folded message, the file under the
+ * software directory and the function; the line numbers seen are kept beside
+ * it (at most five), not in it, so the same fault on two builds counts once.
+ *
+ * @param string[] $lines raw lines of data/temp/php_errors.log
+ * @param int      $since
+ * @param string[] $roots
+ * @param int      $limit signatures kept, the most frequent first
+ * @return array lines (entries counted), signatures, more (signatures left out)
+ */
+function pg_problem_report_php_signatures(array $lines, $since, array $roots, $limit = 50)
+{
+    $signatures = array();
+    $counted = 0;
+
+    foreach ($lines as $raw) {
+        if (preg_match('/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] (\{.*\})\s*$/', (string) $raw, $parts) !== 1) {
+            continue;
+        }
+
+        $stamp = strtotime($parts[1]);
+
+        if (($stamp === false) || ($stamp < (int) $since)) {
+            continue;
+        }
+
+        $entry = json_decode($parts[2], true);
+
+        if (!is_array($entry) || !isset($entry['message'])) {
+            continue;
+        }
+
+        $counted++;
+
+        $file = isset($entry['file']) ? (string) $entry['file'] : '';
+        $line = isset($entry['line']) ? (int) $entry['line'] : 0;
+        $type = isset($entry['type']) ? (string) $entry['type'] : '';
+
+        $signature = array(
+            'level' => isset($entry['level']) ? preg_replace('/[^a-z]/', '', strtolower((string) $entry['level'])) : '',
+            'type' => preg_match('/^[A-Za-z0-9_\\\\]{1,100}$/', $type) ? $type : '',
+            'message' => pg_problem_report_fold_message((string) $entry['message'], $roots),
+            'file' => pg_problem_report_file($file, $roots),
+            'function' => pg_problem_report_trace_function((isset($entry['trace']) && is_array($entry['trace'])) ? $entry['trace'] : array(), $file, $line),
+        );
+
+        $id = substr(sha1(implode('|', $signature)), 0, 12);
+
+        if (!isset($signatures[$id])) {
+            $signatures[$id] = array('id' => $id) + $signature + array('lines' => array(), 'count' => 0, 'first' => $stamp, 'last' => $stamp);
+        }
+
+        $signatures[$id]['count']++;
+        $signatures[$id]['first'] = min($signatures[$id]['first'], $stamp);
+        $signatures[$id]['last'] = max($signatures[$id]['last'], $stamp);
+
+        if (($line > 0) && !in_array($line, $signatures[$id]['lines'], true) && (count($signatures[$id]['lines']) < 5)) {
+            $signatures[$id]['lines'][] = $line;
+        }
+    }
+
+    $signatures = array_values($signatures);
+
+    usort($signatures, function ($a, $b) {
+        if ($a['count'] !== $b['count']) {
+            return $b['count'] - $a['count'];
+        }
+
+        return $b['last'] - $a['last'];
+    });
+
+    $kept = array_slice($signatures, 0, max(0, (int) $limit));
+
+    foreach ($kept as $index => $signature) {
+        sort($kept[$index]['lines']);
+        $kept[$index]['first'] = gmdate('Y-m-d\TH:i:s\Z', $signature['first']);
+        $kept[$index]['last'] = gmdate('Y-m-d\TH:i:s\Z', $signature['last']);
+    }
+
+    return array('lines' => $counted, 'signatures' => $kept, 'more' => count($signatures) - count($kept));
+}
+
+/**
+ * Source: the PHP error log's end (the last megabyte of each file written
+ * within the period, as the error_spike alert reads it).
+ *
+ * @param int $since
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_source_php_errors($since, $now)
+{
+    $text = '';
+
+    // Oldest first, so the lines keep their order.
+    foreach (array_reverse(pg_error_log_files()) as $file) {
+        if ((int) @filemtime($file) >= (int) $since) {
+            $text .= pg_ops_read_tail($file, 1048576) . "\n";
+        }
+    }
+
+    return pg_problem_report_php_signatures(preg_split('/\r?\n/', $text), $since, pg_problem_report_roots());
+}
+
+// ── Slow panel screens ───────────────────────────────────────────────────────
+
+/**
+ * Panel screens by script from perf_stats rows, the screens with the most
+ * slow requests first. A label that is not a script's name is left out.
+ * Pure.
+ *
+ * @param array $rows label, hits, slow_hits, total_ms, max_ms
+ * @param int   $limit
+ * @return array[] script, hits, slow, average_ms, max_ms
+ */
+function pg_problem_report_screens(array $rows, $limit = 20)
+{
+    $screens = array();
+
+    foreach ($rows as $row) {
+        $script = basename(str_replace('\\', '/', (string) $row['label']));
+
+        if (!preg_match('/^[A-Za-z0-9_\-]{1,80}\.php$/', $script)) {
+            continue;
+        }
+
+        if (!isset($screens[$script])) {
+            $screens[$script] = array('script' => $script, 'hits' => 0, 'slow' => 0, 'total_ms' => 0, 'max_ms' => 0);
+        }
+
+        $screens[$script]['hits'] += (int) $row['hits'];
+        $screens[$script]['slow'] += (int) $row['slow_hits'];
+        $screens[$script]['total_ms'] += (int) $row['total_ms'];
+        $screens[$script]['max_ms'] = max($screens[$script]['max_ms'], (int) $row['max_ms']);
+    }
+
+    $screens = array_values(array_filter($screens, function ($screen) {
+        return $screen['slow'] > 0;
+    }));
+
+    usort($screens, function ($a, $b) {
+        return ($a['slow'] !== $b['slow']) ? ($b['slow'] - $a['slow']) : ($b['max_ms'] - $a['max_ms']);
+    });
+
+    $out = array();
+
+    foreach (array_slice($screens, 0, max(0, (int) $limit)) as $screen) {
+        $out[] = array(
+            'script' => $screen['script'],
+            'hits' => $screen['hits'],
+            'slow' => $screen['slow'],
+            'average_ms' => ($screen['hits'] > 0) ? (int) round($screen['total_ms'] / $screen['hits']) : 0,
+            'max_ms' => $screen['max_ms'],
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * Source: panel screens that answered slowly in the period.
+ *
+ * @param int $since
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_source_slow_screens($since, $now)
+{
+    $rows = db_items(
+        "SELECT label, SUM(hits) AS hits, SUM(slow_hits) AS slow_hits, SUM(total_ms) AS total_ms, MAX(max_ms) AS max_ms
+        FROM perf_stats
+        WHERE (area = 'backend') AND (hour_start >= '" . (int) ($since - ((int) $since % 3600)) . "')
+        GROUP BY label
+        HAVING SUM(slow_hits) > 0
+        ORDER BY SUM(slow_hits) DESC
+        LIMIT 200");
+
+    return array('screens' => pg_problem_report_screens(is_array($rows) ? $rows : array()));
+}
+
+// ── The other records ────────────────────────────────────────────────────────
+
+/**
+ * Source: versions, the build and the PHP limits.
+ *
+ * @param int $since
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_source_environment($since, $now)
+{
+    $build = function_exists('pg_update_build_read') ? pg_update_build_read() : array();
+    $database = (string) db_value("SELECT VERSION()");
+    $server = isset($_SERVER['SERVER_SOFTWARE']) ? (string) $_SERVER['SERVER_SOFTWARE'] : '';
+
+    return array(
+        'version' => (string) pg_code_version(),
+        'build' => isset($build['build']) ? (string) $build['build'] : '',
+        'git_ref' => isset($build['git_ref']) ? (string) $build['git_ref'] : '',
+        'php' => PHP_VERSION,
+        'php_sapi' => PHP_SAPI,
+        'os' => PHP_OS,
+        'database' => preg_match('/^[\w.\-+~]{1,80}$/', $database) ? $database : '',
+        // The product and its version only: "Apache/2.4.58".
+        'web_server' => preg_match('#^[A-Za-z][\w\-]*(?:/[\d.]+)?#', $server, $match) ? $match[0] : '',
+        'limits' => array(
+            'memory_limit' => (string) ini_get('memory_limit'),
+            'max_execution_time' => (string) ini_get('max_execution_time'),
+            'upload_max_filesize' => (string) ini_get('upload_max_filesize'),
+            'post_max_size' => (string) ini_get('post_max_size'),
+        ),
+    );
+}
+
+/**
+ * Source: the scheduled jobs that stopped, by key, as the cron_stalled
+ * alert judges them.
+ *
+ * @param int $since
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_source_stopped_jobs($since, $now)
+{
+    $runs = pg_cron_health_last_runs();
+
+    if ($runs === null) {
+        return array('jobs' => array());
+    }
+
+    return array('jobs' => pg_ops_cron_stalled(
+        pg_cron_jobs(),
+        $runs,
+        $now,
+        pg_cron_dispatch_list(),
+        (defined('JOB_DISPATCH_ENABLED') && JOB_DISPATCH_ENABLED)
+    ));
+}
+
+/**
+ * The failed upgrade step from data/temp/upgrade_last.json's content: the
+ * version, the MySQL error number and the folded message. The statement is
+ * left out: it carries the values it wrote. Pure.
+ *
+ * @param array|null $marker
+ * @param string[]   $roots
+ * @return array empty when no step failed
+ */
+function pg_problem_report_upgrade(array $marker = null, array $roots = array())
+{
+    if (!is_array($marker) || empty($marker['version'])) {
+        return array();
+    }
+
+    $message = isset($marker['message']) ? (string) $marker['message'] : '';
+
+    return array(
+        'version' => preg_match('/^[\d.]{1,20}$/', (string) $marker['version']) ? (string) $marker['version'] : '',
+        // "MySQL error 1062: ...", in any language.
+        'mysql_error' => preg_match('/\b([1-9]\d{3})\b/', $message, $match) ? (int) $match[1] : 0,
+        'message' => pg_problem_report_fold_message($message, $roots),
+        'at' => !empty($marker['time']) ? gmdate('Y-m-d\TH:i:s\Z', (int) $marker['time']) : '',
+    );
+}
+
+/**
+ * Source: the upgrade step that failed last, while it has not passed.
+ *
+ * @param int $since
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_source_upgrade($since, $now)
+{
+    $path = PG_FUNCTIONS_DIR . '/data/temp/upgrade_last.json';
+    $marker = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
+
+    return array('failed' => pg_problem_report_upgrade(is_array($marker) ? $marker : null, pg_problem_report_roots()));
+}
+
+/**
+ * Source: operations alerts told in the period, counted by code.
+ *
+ * @param int $since
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_source_alerts($since, $now)
+{
+    $codes = pg_ops_alert_codes();
+    $rows = db_items(
+        "SELECT order_total AS code, COUNT(*) AS number
+        FROM notifications
+        WHERE (action = 'ops') AND (timestamp >= '" . (int) $since . "')
+        GROUP BY order_total");
+
+    $counts = array();
+
+    foreach ((array) $rows as $row) {
+        // Only the catalogue's codes: the column is free text elsewhere.
+        if (isset($codes[(string) $row['code']])) {
+            $counts[(string) $row['code']] = (int) $row['number'];
+        }
+    }
+
+    arsort($counts);
+
+    return array('codes' => $counts);
+}
+
+/**
+ * Source: the file integrity check's last answer, from its state file.
+ *
+ * @param int $since
+ * @param int $now
+ * @return array
+ */
+function pg_problem_report_source_integrity($since, $now)
+{
+    $path = PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json';
+    $state = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
+    $result = (is_array($state) && isset($state['last_local_result'])) ? (string) $state['last_local_result'] : '';
+
+    return array(
+        'result' => preg_match('/^[a-z_]{1,40}$/', $result) ? $result : '',
+        'checked' => (is_array($state) && !empty($state['last_local_check'])) ? gmdate('Y-m-d\TH:i:s\Z', (int) $state['last_local_check']) : '',
+    );
+}
+
+// ── The last check ───────────────────────────────────────────────────────────
+
+/**
+ * What in a text could still name a person or the server: e-mail
+ * addresses, IP addresses, the software directory, a full path. Pure.
+ *
+ * @param string   $text
+ * @param string[] $roots
+ * @return string[] the kinds found: email, ip, path
+ */
+function pg_problem_report_leaks($text, array $roots = array())
+{
+    $text = (string) $text;
+    $found = array();
+
+    if (preg_match('#[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}#i', $text)) {
+        $found[] = 'email';
+    }
+
+    if (preg_match('#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#', $text)
+        || preg_match('#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i', $text)) {
+        $found[] = 'ip';
+    }
+
+    $path = preg_match('#\b[A-Z]:[\\\\/]#i', $text)
+        || preg_match('#(?<![\w.:/<>-])/(?:[\w.~@+\-]+/)+#', $text);
+
+    foreach ($roots as $root) {
+        if (((string) $root !== '') && (stripos($text, (string) $root) !== false)) {
+            $path = true;
+        }
+    }
+
+    if ($path) {
+        $found[] = 'path';
+    }
+
+    return $found;
+}
+
+/**
+ * The report with every string that still leaks folded once more. Keys are
+ * the report's own and stay. Pure.
+ *
+ * @param array    $report
+ * @param string[] $roots
+ * @return array
+ */
+function pg_problem_report_scrub(array $report, array $roots)
+{
+    foreach ($report as $key => $value) {
+        if (is_array($value)) {
+            $report[$key] = pg_problem_report_scrub($value, $roots);
+        } elseif (is_string($value) && pg_problem_report_leaks($value, $roots)) {
+            $report[$key] = pg_problem_report_fold_message($value, $roots);
+        }
+    }
+
+    return $report;
+}

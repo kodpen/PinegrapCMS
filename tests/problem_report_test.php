@@ -1,0 +1,236 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the problem report (includes/fn/problem_report.php): how a
+ * message is folded, how a file and a function are named, how log lines
+ * become counted signatures, how panel screens and a failed upgrade step are
+ * read, and the gate: a log seeded with an e-mail address, an IP address and
+ * a full path gives a report that carries none of them.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/problem_report.php');
+
+// A log line as pg_error_write() writes it.
+function problem_report_test_line($time, array $entry)
+{
+	return pg_error_format_line($entry + array(
+		'level' => 'warning',
+		'type' => 'E_WARNING',
+		'message' => '',
+		'file' => '',
+		'line' => 0,
+		'request_id' => 'abc123def456',
+		'method' => 'POST',
+		'url' => '/pinegrap/edit_user.php?id=7&email=ada@example.com',
+		'user_id' => 12,
+		'ip' => '203.0.113.9',
+		'trace' => array(),
+	), $time);
+}
+
+// The plan's own example, and numbers.
+function test_problem_report_fold_quoted_and_numbers()
+{
+	pg_assert_same("Duplicate entry '?' for key N", pg_problem_report_fold_message("Duplicate entry 'a@b.c' for key 5"));
+	pg_assert_same('Allowed memory size of N bytes exhausted (tried to allocate N bytes)', pg_problem_report_fold_message('Allowed memory size of 134217728 bytes exhausted (tried to allocate 20480 bytes)'));
+	pg_assert_same('Undefined array key "?"', pg_problem_report_fold_message('Undefined array key "first_name"'));
+}
+
+// Addresses, URLs and paths go; a file of the software keeps its relative name.
+function test_problem_report_fold_addresses_and_paths()
+{
+	$roots = array('/var/www/site/pinegrap');
+
+	pg_assert_same('Mail to <email> from <ip> failed', pg_problem_report_fold_message('Mail to ada@example.com from 203.0.113.9 failed'));
+	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to 2001:db8::1 refused'));
+	pg_assert_same('Fetching <url> timed out', pg_problem_report_fold_message('Fetching https://example.com/page?token=abc timed out'));
+	pg_assert_same('include(includes/fn/x.php): Failed to open stream', pg_problem_report_fold_message('include(/var/www/site/pinegrap/includes/fn/x.php): Failed to open stream', $roots));
+	pg_assert_same('fopen(<path>): Permission denied', pg_problem_report_fold_message('fopen(/home/ada/tmp/upload.csv): Permission denied', $roots));
+	pg_assert_same('fopen(<path>): Permission denied', pg_problem_report_fold_message('fopen(C:\\Users\\Ada\\site\\file.txt): Permission denied', $roots));
+}
+
+// What is no data stays readable.
+function test_problem_report_fold_keeps_names()
+{
+	pg_assert_same('Call to undefined function pg_seo_schema_ready()', pg_problem_report_fold_message('Call to undefined function pg_seo_schema_ready()'));
+	pg_assert_same('Database::query(): Argument #N must be of type string', pg_problem_report_fold_message('Database::query(): Argument #1 must be of type string'));
+	pg_assert_same('Uncaught Error: oops', pg_problem_report_fold_message("Uncaught Error: oops\nStack trace:\n#0 /var/www/x.php(3): f('secret')"));
+	pg_assert_same('token X expired', pg_problem_report_fold_message('token 9f86d081884c7d659a2f expired'));
+}
+
+// A file under the software directory by its relative name, anything else "<outside>".
+function test_problem_report_file_names()
+{
+	$roots = array('/var/www/site/pinegrap', 'C:\\site\\pinegrap');
+
+	pg_assert_same('includes/fn/seo.php', pg_problem_report_file('/var/www/site/pinegrap/includes/fn/seo.php', $roots));
+	pg_assert_same('includes/fn/seo.php', pg_problem_report_file('C:\\site\\pinegrap\\includes\\fn\\seo.php', $roots));
+	pg_assert_same('<outside>', pg_problem_report_file('/usr/share/php/Foo.php', $roots));
+	pg_assert_same('', pg_problem_report_file('', $roots));
+}
+
+// The function around the error line; an exception's first frame.
+function test_problem_report_trace_function()
+{
+	$trace = array(
+		'/s/pinegrap/includes/fn/seo.php:40 strpos()',
+		'/s/pinegrap/edit_page.php:12 pg_seo_check()',
+		'/s/pinegrap/index.php:3 include()',
+	);
+
+	pg_assert_same('pg_seo_check', pg_problem_report_trace_function($trace, '/s/pinegrap/includes/fn/seo.php', 40));
+	pg_assert_same('Store->load', pg_problem_report_trace_function(array('/s/pinegrap/a.php:9 Store->load()'), '/s/pinegrap/b.php', 70));
+	pg_assert_same('', pg_problem_report_trace_function(array(), '/s/x.php', 1));
+	pg_assert_same('', pg_problem_report_trace_function(array('/s/a.php:1 evil name()'), '/s/b.php', 2));
+}
+
+// Lines become signatures: the same fault on two lines counts once; old lines are out.
+function test_problem_report_signatures_count()
+{
+	$roots = array('/var/www/site/pinegrap');
+	$now = mktime(12, 0, 0, 12, 4, 2026);
+	$file = '/var/www/site/pinegrap/includes/fn/orders.php';
+
+	$lines = array(
+		problem_report_test_line($now - 90000, array('message' => 'Too old', 'file' => $file, 'line' => 1)),
+		problem_report_test_line($now - 600, array('message' => "Duplicate entry 'x1' for key 2", 'file' => $file, 'line' => 10)),
+		problem_report_test_line($now - 500, array('message' => "Duplicate entry 'y2' for key 2", 'file' => $file, 'line' => 14)),
+		problem_report_test_line($now - 400, array('message' => "Duplicate entry 'z3' for key 2", 'file' => $file, 'line' => 10)),
+		problem_report_test_line($now - 300, array('level' => 'fatal', 'type' => 'Error', 'message' => 'Call to undefined function f()', 'file' => $file, 'line' => 3)),
+		'not a log line',
+	);
+
+	$found = pg_problem_report_php_signatures($lines, $now - 86400, $roots);
+
+	pg_assert_same(4, $found['lines']);
+	pg_assert_same(2, count($found['signatures']));
+	pg_assert_same(0, $found['more']);
+
+	$top = $found['signatures'][0];
+	pg_assert_same(3, $top['count']);
+	pg_assert_same("Duplicate entry '?' for key N", $top['message']);
+	pg_assert_same('includes/fn/orders.php', $top['file']);
+	pg_assert_same(array(10, 14), $top['lines']);
+	pg_assert_same('Error', $found['signatures'][1]['type']);
+
+	$limited = pg_problem_report_php_signatures($lines, $now - 86400, $roots, 1);
+	pg_assert_same(1, count($limited['signatures']));
+	pg_assert_same(1, $limited['more']);
+}
+
+// Panel screens by script; a label that is no script name is left out.
+function test_problem_report_screens()
+{
+	$screens = pg_problem_report_screens(array(
+		array('label' => '/pinegrap/view_orders.php', 'hits' => 10, 'slow_hits' => 2, 'total_ms' => 5000, 'max_ms' => 3000),
+		array('label' => '/sub/pinegrap/view_orders.php', 'hits' => 10, 'slow_hits' => 1, 'total_ms' => 3000, 'max_ms' => 1500),
+		array('label' => '/pinegrap/edit_page.php', 'hits' => 4, 'slow_hits' => 4, 'total_ms' => 8000, 'max_ms' => 2500),
+		array('label' => '/pinegrap/fast.php', 'hits' => 4, 'slow_hits' => 0, 'total_ms' => 40, 'max_ms' => 20),
+		array('label' => '/users/ada@example.com', 'hits' => 1, 'slow_hits' => 1, 'total_ms' => 2000, 'max_ms' => 2000),
+	));
+
+	pg_assert_same(array(
+		array('script' => 'edit_page.php', 'hits' => 4, 'slow' => 4, 'average_ms' => 2000, 'max_ms' => 2500),
+		array('script' => 'view_orders.php', 'hits' => 20, 'slow' => 3, 'average_ms' => 400, 'max_ms' => 3000),
+	), $screens);
+}
+
+// A failed upgrade step: version, MySQL error number, folded message; never the statement.
+function test_problem_report_upgrade()
+{
+	pg_assert_same(array(), pg_problem_report_upgrade(null));
+	pg_assert_same(array(), pg_problem_report_upgrade(array('version' => '')));
+
+	$failed = pg_problem_report_upgrade(array(
+		'version' => '2026.11.0',
+		'message' => "MySQL error 1062: Duplicate entry 'ada@example.com' for key 'email'",
+		'statement' => "INSERT INTO user (email) VALUES ('ada@example.com')",
+		'time' => 2000000000,
+	));
+
+	pg_assert_same('2026.11.0', $failed['version']);
+	pg_assert_same(1062, $failed['mysql_error']);
+	pg_assert_same("MySQL error N: Duplicate entry '?' for key '?'", $failed['message']);
+	pg_assert_false(isset($failed['statement']));
+}
+
+// The scrub folds a string that still leaks and leaves the rest alone.
+function test_problem_report_scrub()
+{
+	$roots = array('/var/www/site/pinegrap');
+	$report = pg_problem_report_scrub(array(
+		'environment' => array('php' => '8.3.6', 'web_server' => 'Apache/2.4.58', 'git_ref' => 'a1b2c3d4e5f6'),
+		'odd' => array('note' => 'seen at /var/www/site/pinegrap/data/x by 198.51.100.4'),
+	), $roots);
+
+	pg_assert_same('8.3.6', $report['environment']['php']);
+	pg_assert_same('Apache/2.4.58', $report['environment']['web_server']);
+	pg_assert_same('a1b2c3d4e5f6', $report['environment']['git_ref']);
+	pg_assert_same('seen at data/x by <ip>', $report['odd']['note']);
+	pg_assert_same(array(), pg_problem_report_leaks(json_encode($report, JSON_UNESCAPED_SLASHES), $roots));
+}
+
+// The gate: a log seeded with an e-mail address, an IP address and a full path
+// gives a report with none of them, nor the request's address, user or id.
+function test_problem_report_seeded_log_is_clean()
+{
+	$roots = array('/var/www/site/pinegrap', 'C:\\inetpub\\site\\pinegrap');
+	$now = mktime(12, 0, 0, 12, 4, 2026);
+
+	$lines = array(
+		problem_report_test_line($now - 60, array(
+			'message' => 'Mail to ada.lovelace@example.com was refused by 192.0.2.17',
+			'file' => '/var/www/site/pinegrap/includes/fn/mail_queue.php',
+			'line' => 88,
+			'trace' => array('/var/www/site/pinegrap/includes/fn/mail_queue.php:88 fsockopen()', '/var/www/site/pinegrap/job.php:20 pg_mail_queue_run()'),
+		)),
+		problem_report_test_line($now - 50, array(
+			'level' => 'fatal',
+			'type' => 'RuntimeException',
+			'message' => 'Cannot write /var/www/site/data/exports/ada.lovelace@example.com.csv from 2001:db8:85a3::8a2e:370:7334',
+			'file' => '/home/ada/vendor/lib/Writer.php',
+			'line' => 5,
+		)),
+		problem_report_test_line($now - 40, array(
+			'message' => 'fopen(C:\\inetpub\\site\\pinegrap\\data\\temp\\x.json): Failed for "Ada Lovelace" <ada@example.com>',
+			'file' => 'C:\\inetpub\\site\\pinegrap\\includes\\fn\\core.php',
+			'line' => 7,
+		)),
+	);
+
+	$report = array(
+		'php_errors' => pg_problem_report_php_signatures($lines, $now - 86400, $roots),
+		'upgrade' => array('failed' => pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => "MySQL error 1062: Duplicate entry 'ada@example.com' for key 'email'"), $roots)),
+	);
+
+	$json = pg_problem_report_json(pg_problem_report_scrub($report, $roots));
+
+	pg_assert_same(array(), pg_problem_report_leaks($json, $roots), 'no leak kind found');
+
+	foreach (array('ada', 'Lovelace', '192.0.2.17', '203.0.113.9', '/var/www', 'inetpub', 'abc123def456', 'edit_user', 'user_id', 'request_id', '"ip"', '"url"') as $needle) {
+		pg_assert_false(stripos($json, $needle) !== false, 'the report carries ' . $needle);
+	}
+
+	pg_assert_same(3, $report['php_errors']['lines']);
+	pg_assert_contains('includes/fn/mail_queue.php', $json);
+	pg_assert_contains('pg_mail_queue_run', $json);
+	pg_assert_contains('<outside>', $json);
+}
+
+// Every source named is a function of the module, so a new one is one line.
+function test_problem_report_sources_exist()
+{
+	foreach (pg_problem_report_sources() as $key => $function) {
+		pg_assert_true(function_exists($function), $key . ' => ' . $function);
+	}
+}
