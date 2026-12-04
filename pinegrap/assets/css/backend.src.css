@@ -3573,8 +3573,10 @@ body:not(.toolbar) .software-content > #footer {
    to the bar. Not every .btn in it: a button inside an input group keeps the
    group's corners. */
 #button_bar > .btn,
+#button_bar .pg-toolbar-part > .btn,
 #button_bar .btn-group > .btn,
-#button_bar > form > .btn {
+#button_bar > form > .btn,
+#button_bar .pg-toolbar-part > form > .btn {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -3591,7 +3593,10 @@ body:not(.toolbar) .software-content > #footer {
    itself an input group (the round search box) keeps its own layout. */
 #button_bar > form:not(.input-group):not(.d-none):not([hidden]),
 #button_bar > span:not(.d-none):not([hidden]),
-#button_bar > .d-inline-block:not(.d-none):not([hidden]) {
+#button_bar > .d-inline-block:not(.d-none):not([hidden]),
+#button_bar .pg-toolbar-part > form:not(.input-group):not(.d-none):not([hidden]),
+#button_bar .pg-toolbar-part > span:not(.d-none):not([hidden]),
+#button_bar .pg-toolbar-part > .d-inline-block:not(.d-none):not([hidden]) {
   display: inline-flex !important;
   align-items: center;
   gap: inherit;
@@ -3603,7 +3608,10 @@ body:not(.toolbar) .software-content > #footer {
    its fields carry w-auto - or a date range splits from its label. */
 #button_bar > form:not(.input-group):not(:has(.form-control, :is(select.form-control))),
 #button_bar > span,
-#button_bar > .d-inline-block {
+#button_bar > .d-inline-block,
+#button_bar .pg-toolbar-part > form:not(.input-group):not(:has(.form-control, :is(select.form-control))),
+#button_bar .pg-toolbar-part > span,
+#button_bar .pg-toolbar-part > .d-inline-block {
   flex-wrap: wrap;
 }
 
@@ -9904,7 +9912,86 @@ button.no-popover:focus-visible {
   }
 
   .pg-toolbar-grow:empty { display: none; }
+
+  /* The two rows of a bar in .pg-toolbar-rows (pg_screen_toolbar() draws
+     every bar so; a hand-written bar takes the same classes). The markup is
+     in the order of these rows, so Tab follows them as drawn. */
+  .pg-toolbar-rows { position: relative; }
+
+  /* Row one: the primary action, the search field taking the room left and
+     the overflow menu. It never wraps. */
+  .pg-toolbar-head {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .35rem;
+    min-width: 0;
+  }
+  .pg-toolbar-head .pg-toolbar-search { flex: 1 1 auto; }
+  /* With no search the overflow menu still sits at the right end. */
+  .pg-toolbar-head > .pg-toolbar-at-7 > :first-child { margin-left: auto; }
+
+  /* Row two: the tools, on one line that scrolls sideways when it does not
+     fit, with no scrollbar drawn. The padding keeps a focus ring inside the
+     scrolling box, which clips what leaves it. */
+  .pg-toolbar-tools {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .35rem;
+    min-width: 0;
+    margin: -.25rem;
+    padding: .25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pg-toolbar-tools::-webkit-scrollbar { display: none; }
+  /* A bar with no primary action and no search: the tools take the head's
+     room left of the overflow menu. */
+  .pg-toolbar-head > .pg-toolbar-tools {
+    flex: 1 1 auto;
+    margin-block: -.25rem;
+    margin-inline: -.25rem 0;
+  }
+  .pg-toolbar-tools .pg-toolbar-part > *,
+  .pg-toolbar-tools > .pg-toolbar-grow { flex: 0 0 auto; }
+  .pg-toolbar-tools > .pg-toolbar-grow {
+    display: flex;
+    min-width: auto;
+    overflow: visible;
+  }
+  /* Filter tabs and selects passed as one group keep to the line too. */
+  .pg-toolbar-tools > .pg-toolbar-grow > *,
+  .pg-toolbar-tools .pg-toolbar-part > :is(div, form, span) { flex-wrap: nowrap; }
+
+  /* A menu opened from the scrolling row would be clipped by it: its wrapper
+     gives up being the menu's anchor, so the menu takes the bar's box and
+     opens under the bar, at its left edge or, for .pg-menu-end, its right. */
+  .pg-toolbar-tools .pg-menu-wrap,
+  #button_bar .pg-toolbar-tools .pg-menu-wrap { position: static; }
 }
+
+/* From 768 px up the rows dissolve into the one wrapping bar and each part
+   takes its slot's place: primary, secondary, grow, search, the rest of the
+   search slot, view, overflow. Where reading-flow is known, Tab follows that
+   drawn order; elsewhere it follows the rows of a phone. */
+@media (min-width: 768px) {
+  .pg-toolbar-rows { reading-flow: flex-visual; }
+  .pg-toolbar-rows :is(.pg-toolbar-head, .pg-toolbar-tools) { display: contents; }
+  .pg-toolbar-rows .pg-toolbar-at-1 > * { order: 1; }
+  .pg-toolbar-rows .pg-toolbar-at-2 > * { order: 2; }
+  .pg-toolbar-rows .pg-toolbar-grow { order: 3; }
+  .pg-toolbar-rows .pg-toolbar-at-4 > * { order: 4; }
+  .pg-toolbar-rows .pg-toolbar-at-5 > * { order: 5; }
+  .pg-toolbar-rows .pg-toolbar-at-6 > * { order: 6; }
+  .pg-toolbar-rows .pg-toolbar-at-7 > * { order: 7; }
+}
+
+/* A slot's part is never a box of its own: its controls are items of the
+   row (a phone) or of the bar (wider). */
+.pg-toolbar-part { display: contents; }
 
 /* iOS Safari zooms the page in when a field under 16px takes the focus and
    leaves it zoomed: a list screen's search, its filter selects, the sort
