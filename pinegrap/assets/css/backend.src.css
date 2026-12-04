@@ -29340,19 +29340,10 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-wt-board .ws-cb-picker {
     display: none;
 }
-/* The Data list's New table on a phone (workspace_wtables.php): the filled
-   button floating at the bottom right, above the page. */
-.ws-wt-fab {
-  position: fixed;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 1010;
-}
-/* A floating button on a phone (Data's New table, My calendar's New plan)
-   stands over the page's end: the panel footer keeps room for it under its
-   last line, so the button never covers the version text. */
+/* A floating button on a phone (My calendar's New plan) stands over the
+   page's end: the panel footer keeps room for it under its last line, so
+   the button never covers the version text. */
 @media (max-width: 575.98px) {
-  html:has(.ws-wt-fab) #footer,
   html:has(.ws-mycal-screen .ws-mycal-fab:not(.d-none)) #footer {
     padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   }
@@ -36670,6 +36661,15 @@ select.pg-input {
   color: var(--pg-fg-body);
   box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
 }
+/* A filled icon button: the main action where its word does not fit (a
+   Workspace list bar's "new" under 576 px, ws_bar_new_html()). It keeps
+   .pg-button-fill's fill on hover. */
+.pg-icon-button.pg-icon-button-fill,
+.pg-icon-button.pg-icon-button-fill:hover {
+  color: var(--pg-on-accent-fill);
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 18px -8px var(--pg-accent-glow);
+}
 .pg-button:focus-visible,
 .pg-icon-button:focus-visible,
 .pg-seg-item:focus-visible,
@@ -36782,6 +36782,9 @@ select.pg-input {
 }
 .pg-round textarea.pg-input {
   border-radius: var(--pg-radius-field);
+}
+.pg-round .menu {
+  --bs-menu-border-radius: var(--pg-radius-menu);
 }
 @media (max-width: 575.98px) {
   .pg-round {
@@ -40487,6 +40490,28 @@ textarea.pg-campaign-text {
     max-width: none;
     width: 100%;
   }
+  /* A list screen's bar (board L1 of the rounder look, Data first): one
+     row of the round "new", the search taking the free width, the views'
+     select and "⋯"; it never wraps or scrolls sideways at 375 px. */
+  .ws-bar-list > .pg-toolbar-grow {
+    display: none;
+  }
+  .ws-bar-list > .ws-bar-search {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 5rem;
+  }
+  .ws-bar-list > .ws-bar-views {
+    order: 2;
+    flex: 0 1 auto;
+  }
+  .ws-bar-list .ws-bar-views-select {
+    min-width: 0;
+    max-width: 10rem;
+  }
+  .ws-bar-list > .ws-more {
+    order: 3;
+  }
   /* A bar with no search (the Planning board) has nothing that gives way:
      its main action, the week's steps, Clashes and "Filter" need about
      400 px, so it wraps rather than run past a 390 px screen. */
@@ -40506,6 +40531,69 @@ textarea.pg-campaign-text {
    stood beside the rows open as drawers from "⋯".
    ========================================================================== */
 @layer custom {
+
+/* The Data list's phone card (board L2 of the rounder look): under 576 px
+   a table is its tile and name with "⋯" at the line's end, the
+   description under them cut at two lines and one muted line of rows,
+   columns and where it belongs; no column labels. Wider, the meta line
+   and the card's "⋯" are not drawn (the details sheet neither). */
+.ws-wt-card-meta,
+.ws-wt-card-menu {
+  display: none;
+}
+@media (max-width: 575.98px) {
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .pg-list-table-grid > tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 8px;
+    padding: 12px 14px;
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .pg-list-table-grid > tbody > tr > td {
+    display: none;
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .pg-list-table-grid > tbody > tr > td:is([data-pg-col="name"], [data-pg-col="actions"]):not([hidden]) {
+    display: block;
+    min-height: 0;
+    padding: 0;
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .pg-list-table-grid > tbody > tr > td::before {
+    content: none;
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .ws-wt-name {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] :is(.ws-wt-description, .ws-wt-card-meta) {
+    grid-column: 2;
+    margin-top: 2px;
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .ws-wt-description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .ws-wt-dot,
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .ws-wt-row-tools {
+    display: none;
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .ws-wt-card-meta {
+    display: block;
+    color: var(--pg-fg-3);
+  }
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .ws-wt-card-menu {
+    display: inline-block;
+  }
+  /* The card's head keeps Select all and Sort; the column picker and
+     Details show from 576 px. */
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .pg-list-table-tools > .pg-menu-wrap:has(> .pg-list-table-columns),
+  .ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .pg-list-table-details-switch {
+    display: none;
+  }
+}
 
 .ws-wt-filter {
   position: relative;

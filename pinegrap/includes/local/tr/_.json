@@ -1020,6 +1020,7 @@
     "{var:1} closed this channel to Pinegrap AI.": "{var:1}, bu kanalı Pinegrap AI'a kapattı.",
     "{var:1} colleague{suffix:1} signed in": "{var:1} çalışma arkadaşı oturumda",
     "{var:1} collected": "{var:1} tahsil edildi",
+    "{var:1} columns": "{var:1} sütun",
     "{var:1} columns × {var:2} rows": "{var:1} sütun × {var:2} satır",
     "{var:1} commented on the prototype of {var:2}.": "{var:1}, {var:2} prototipine yorum yazdı.",
     "{var:1} comments are waiting for approval.": "{var:1} yorum onay bekliyor.",
