@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New palettes and looks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Drawing of plan template-refresh, step TF3: twelve new palettes of four colours and three new looks.
+   ?lang=tr gives Turkish labels. The sheet draws itself from the lists in the script. */
+:root { --ink: #1c1d22; --muted: #6b7280; --line: #e5e7eb; --page: #f3f4f6; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 36px 48px; background: var(--page); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 26px; margin: 0 0 4px; }
+h2 { font-size: 19px; margin: 40px 0 6px; }
+p.lead { margin: 0 0 18px; color: var(--muted); max-width: 980px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.grid.six { grid-template-columns: repeat(6, 1fr); gap: 14px; }
+.tile { border-radius: 16px; overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.tile .cap { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border-top: 1px solid var(--line); font-size: 13px; }
+.tile .cap b { font-size: 14px; }
+.tile .cap .n { width: 22px; height: 22px; border-radius: 50%; background: #dc2626; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; flex: none; }
+.sw { display: flex; gap: 4px; margin-left: auto; }
+.sw i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); display: block; }
+.hex { color: var(--muted); font: 11px/1.3 Consolas, monospace; padding: 0 14px 10px; background: #fff; }
+/* The small page inside a tile. */
+.mock { padding: 18px 18px 20px; }
+.mock .bar { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 18px; }
+.mock .bar .logo { width: 20px; height: 20px; border-radius: 6px; }
+.mock .bar .links { margin-left: auto; display: flex; gap: 12px; opacity: .75; }
+.mock .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
+.mock h3 { margin: 0 0 8px; font-size: 22px; line-height: 1.15; }
+.mock p { margin: 0 0 14px; font-size: 13px; opacity: .8; }
+.mock .btns { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+.mock .btn { font-size: 13px; font-weight: 600; padding: 8px 16px; border: 1.5px solid transparent; }
+.mock .card { padding: 12px 14px; display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.mock .card .dot { width: 30px; height: 30px; border-radius: 50%; flex: none; }
+.mock .card .badge { margin-left: auto; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.grid.six .mock { padding: 12px; }
+.grid.six .mock h3 { font-size: 15px; }
+.grid.six .mock p, .grid.six .mock .bar .links, .grid.six .mock .card { display: none; }
+.grid.six .mock .btn { padding: 6px 10px; font-size: 12px; }
+table { border-collapse: collapse; width: 100%; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); font-size: 13.5px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #f9fafb; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { width: 58px; white-space: nowrap; font-weight: 700; color: #dc2626; }
+</style>
+</head>
+<body>
+<h1 data-t="title"></h1>
+<p class="lead" data-t="lead"></p>
+
+<h2 data-t="h_today"></h2>
+<p class="lead" data-t="p_today"></p>
+<div class="grid six" id="today"></div>
+
+<h2 data-t="h_new"></h2>
+<p class="lead" data-t="p_new"></p>
+<div class="grid" id="fresh"></div>
+
+<h2 data-t="h_looks"></h2>
+<p class="lead" data-t="p_looks"></p>
+<div class="grid" id="looks"></div>
+
+<h2 data-t="h_list"></h2>
+<table id="list"></table>
+
+<script>
+(function () {
+	var tr = /[?&]lang=tr/.test(location.search);
+	var T = {
+		title: ['New palettes and looks (plan template-refresh, TF3)', 'Yeni paletler ve görünümler (şablon turu, TF3)'],
+		lead: ['A palette today is two colours on a white page. The new ones carry four: primary, secondary, a tinted paper for the page, and an accent for small marks. The 22 palettes of today stay and keep working.', 'Bugün bir palet beyaz sayfa üstünde iki renkten oluşuyor. Yenileri dört renk taşır: ana renk, ikinci renk, sayfa için hafif renkli bir zemin ve küçük işaretler için bir vurgu rengi. Bugünkü 22 palet yerinde kalır ve aynen çalışır.'],
+		h_today: ['A. Today: six of the 22 palettes', 'A. Bugün: 22 paletten altısı'],
+		p_today: ['Two strong colours that do not belong together, always on plain white.', 'Birbirine yakışmayan iki güçlü renk, her zaman düz beyaz üstünde.'],
+		h_new: ['B. New: twelve palettes of four colours', 'B. Yeni: dört renkli on iki palet'],
+		p_new: ['Each tile is a small page wearing the palette. Swatches, left to right: primary, secondary, paper, accent.', 'Her kutu paleti giymiş küçük bir sayfadır. Renk noktaları soldan sağa: ana renk, ikinci renk, zemin, vurgu.'],
+		h_looks: ['C. Three new looks', 'C. Üç yeni görünüm'],
+		p_looks: ['A look sets corners, shadows, lines and type; it goes with any palette. Shown with the palette beside its name.', 'Görünüm köşeleri, gölgeleri, çizgileri ve yazıyı belirler; her paletle birlikte giyilir. Adının yanındaki paletle gösterildi.'],
+		h_list: ['What changes, line by line', 'Değişiklikler, tek tek'],
+		eyebrow: ['Since 1998', '1998\'den beri'], head: ['A place that feels like yours', 'Kendinizi evinizde hissedin'],
+		text: ['Fresh every morning, served with care in the heart of the old town.', 'Her sabah taze, eski şehrin kalbinde özenle sunulur.'],
+		b1: ['Book a table', 'Masa ayırt'], b2: ['See the menu', 'Menüyü gör'], card: ['Open today until 22:00', 'Bugün 22:00\'ye kadar açık'], badge: ['New', 'Yeni'],
+		l1: ['Home', 'Ana sayfa'], l2: ['Menu', 'Menü'], l3: ['Contact', 'İletişim'], brand: ['Brand', 'Marka'],
+		c_no: ['No', 'No'], c_part: ['Part', 'Parça'], c_today: ['Today', 'Bugün'], c_new: ['New', 'Yeni']
+	};
+	function t(k) { return T[k][tr ? 1 : 0]; }
+	document.documentElement.lang = tr ? 'tr' : 'en';
+	Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (el) { el.textContent = t(el.getAttribute('data-t')); });
+
+	// key, name, primary, secondary (today's values of pg_design_palettes()).
+	var today = [
+		['sunset', 'Sunset', '#c2410c', '#6b21a8'], ['coral', 'Coral', '#e11d48', '#0f766e'], ['lavender', 'Lavender', '#7c3aed', '#be185d'],
+		['cocoa', 'Cocoa', '#6f4e37', '#0f766e'], ['sage', 'Sage', '#4a6b53', '#9a3412'], ['midnight', 'Midnight', '#1e3a8a', '#b45309']
+	];
+	// key, English name, Turkish name, primary, secondary, paper, accent.
+	var fresh = [
+		['terracotta', 'Terracotta', 'Kiremit', '#a8492a', '#2f3e46', '#fbf6f0', '#e9c46a'],
+		['olive', 'Olive Grove', 'Zeytinlik', '#5a6b2f', '#3a2e25', '#f8f6ec', '#d9a441'],
+		['ink-sand', 'Ink and Sand', 'Mürekkep ve Kum', '#1f2933', '#946026', '#f7f3ea', '#d1495b'],
+		['deep-teal', 'Deep Teal', 'Derin Turkuaz', '#0b5563', '#a84a1a', '#f1f8f8', '#f4b942'],
+		['plum', 'Plum', 'Mürdüm', '#6d2e5b', '#2d3047', '#faf5f8', '#e0a458'],
+		['nordic', 'Nordic', 'Kuzey', '#2e4a62', '#4f6f66', '#f3f7f9', '#e07a5f'],
+		['rosewood', 'Rosewood', 'Gül Ağacı', '#a23b4a', '#3d405b', '#fdf6f4', '#81b29a'],
+		['pine', 'Pine', 'Çam', '#1f5c4a', '#23302b', '#f2f8f4', '#e9b44c'],
+		['royal', 'Royal', 'Saray Mavisi', '#3a3fa8', '#111827', '#f5f6fd', '#f2a65a'],
+		['clay-sky', 'Clay and Sky', 'Kil ve Gök', '#96553a', '#2f6690', '#faf6f2', '#86bbd8'],
+		['warm-mono', 'Warm Mono', 'Sıcak Tek Renk', '#262220', '#7a6f66', '#f8f5f1', '#c8553d'],
+		['berry', 'Berry', 'Böğürtlen', '#b0224f', '#1b3a4b', '#fdf5f7', '#f6ae2d']
+	];
+	// key, English name, Turkish name, palette index, card radius, button radius, shadow, border, heading weight, serif heading.
+	var looks = [
+		['pill', 'Pill', 'Oval', 5, 22, 999, '0 6px 18px rgba(20,30,50,.08)', '0', 700, false],
+		['layered', 'Layered', 'Katmanlı', 8, 18, 14, '0 1px 2px rgba(20,30,50,.08), 0 12px 32px rgba(20,30,50,.14)', '0', 800, false],
+		['paper', 'Paper', 'Kâğıt', 0, 10, 8, 'none', '1.5px solid rgba(0,0,0,.14)', 600, true]
+	];
+
+	// Dark or white text, whichever reads better on the colour.
+	function on(hex) {
+		var l = [1, 3, 5].map(function (i) { var c = parseInt(hex.substr(i, 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+		var y = 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+		return (y + 0.05) / 0.062 > 1.05 / (y + 0.05) ? '#1c1d22' : '#ffffff';
+	}
+	function mock(p, s, paper, accent, look) {
+		look = look || { card: 12, btn: 10, shadow: '0 2px 8px rgba(0,0,0,.06)', border: '0', weight: 700, serif: false };
+		var ink = '#1c1d22';
+		return '<div class="mock" style="background:' + paper + ';color:' + ink + '">' +
+			'<div class="bar"><span class="logo" style="background:' + p + '"></span><b>' + t('brand') + '</b><span class="links"><span>' + t('l1') + '</span><span>' + t('l2') + '</span><span>' + t('l3') + '</span></span></div>' +
+			'<div class="eyebrow" style="color:' + s + '">' + t('eyebrow') + '</div>' +
+			'<h3 style="font-weight:' + look.weight + (look.serif ? ';font-family:Georgia,serif' : '') + '">' + t('head') + '</h3>' +
+			'<p>' + t('text') + '</p>' +
+			'<div class="btns"><span class="btn" style="background:' + p + ';color:#fff;border-radius:' + look.btn + 'px">' + t('b1') + '</span>' +
+			'<span class="btn" style="border-color:' + s + ';color:' + s + ';border-radius:' + look.btn + 'px">' + t('b2') + '</span></div>' +
+			'<div class="card" style="background:#fff;border-radius:' + look.card + 'px;box-shadow:' + look.shadow + ';border:' + look.border + '"><span class="dot" style="background:' + s + '"></span><span>' + t('card') + '</span>' +
+			'<span class="badge" style="background:' + accent + ';color:' + on(accent) + '">' + t('badge') + '</span></div></div>';
+	}
+	function tile(n, name, colours, inner) {
+		var sw = colours.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('');
+		return '<div class="tile">' + inner + '<div class="cap">' + (n ? '<span class="n">' + n + '</span>' : '') + '<b>' + name + '</b><span class="sw">' + sw + '</span></div><div class="hex">' + colours.join(' · ') + '</div></div>';
+	}
+
+	document.getElementById('today').innerHTML = today.map(function (x) {
+		return tile(0, x[1], [x[2], x[3]], mock(x[2], x[3], '#ffffff', x[3]));
+	}).join('');
+	document.getElementById('fresh').innerHTML = fresh.map(function (x, i) {
+		return tile(i + 1, tr ? x[2] + ' (' + x[1] + ')' : x[1], [x[3], x[4], x[5], x[6]], mock(x[3], x[4], x[5], x[6]));
+	}).join('');
+	document.getElementById('looks').innerHTML = looks.map(function (x, i) {
+		var f = fresh[x[3]];
+		return tile(13 + i, (tr ? x[2] + ' (' + x[1] + ')' : x[1]) + ' + ' + (tr ? f[2] : f[1]), [f[3], f[4], f[5], f[6]],
+			mock(f[3], f[4], f[5], f[6], { card: x[4], btn: x[5], shadow: x[6], border: x[7], weight: x[8], serif: x[9] }));
+	}).join('');
+
+	var rows = [
+		['1-12', ['Palette', 'Palet'], ['Two colours: primary and secondary. The page is white.', 'İki renk: ana ve ikinci. Sayfa beyaz.'], ['Twelve more palettes, each with four colours: primary, secondary, paper (the page and its soft surfaces), accent (badges, marks, highlights). Values under each tile.', 'On iki palet daha, her biri dört renkli: ana, ikinci, zemin (sayfa ve yumuşak yüzeyler), vurgu (rozet, işaret, öne çıkarma). Değerler her kutunun altında.']],
+		['—', ['Paper', 'Zemin'], ['No palette sets the page colour.', 'Hiçbir palet sayfa rengini belirlemez.'], ['Optional third colour of a palette. Cards stay white on it. In a dark design the paper is not used.', 'Paletin isteğe bağlı üçüncü rengi. Kartlar üstünde beyaz kalır. Koyu tasarımda zemin kullanılmaz.']],
+		['—', ['Accent', 'Vurgu'], ['None.', 'Yok.'], ['Optional fourth colour, for small parts only; text on it is dark or white by contrast.', 'İsteğe bağlı dördüncü renk, yalnız küçük parçalar için; üstündeki yazı karşıtlığa göre koyu ya da beyaz olur.']],
+		['—', ['The 22 palettes of today', 'Bugünkü 22 palet'], ['Listed in the Theme pane.', 'Tema bölmesinde listelenir.'], ['Unchanged: no paper, no accent, same files. A design that wears one looks as it did. Listed under the new ones.', 'Değişmez: zemin yok, vurgu yok, aynı dosyalar. Birini giyen tasarım eskisi gibi görünür. Listede yenilerin altında durur.']],
+		['13', ['Look "Pill"', '"Oval" görünümü'], ['—', '—'], ['Fully rounded buttons and fields, 22 px cards, a soft wide shadow, no lines.', 'Tam yuvarlak düğmeler ve alanlar, 22 px kartlar, yumuşak geniş gölge, çizgi yok.']],
+		['14', ['Look "Layered"', '"Katmanlı" görünümü'], ['—', '—'], ['18 px cards that float on a deep two-step shadow, 14 px buttons, heavy headings.', '18 px kartlar iki kademeli derin gölgeyle yüzer, 14 px düğmeler, kalın başlıklar.']],
+		['15', ['Look "Paper"', '"Kâğıt" görünümü'], ['—', '—'], ['Flat: 1.5 px lines instead of shadows, 10 px corners, serif headings.', 'Düz: gölge yerine 1,5 px çizgi, 10 px köşe, tırnaklı başlıklar.']],
+		['—', ['A template\'s suggestion', 'Şablonun önerisi'], ['One look and one palette.', 'Bir görünüm ve bir palet.'], ['Three palettes and two looks that fit its trade; the first pair is worn, the others are offered first in the Theme pane.', 'Mesleğine uyan üç palet ve iki görünüm; ilk çift giyilir, ötekiler Tema bölmesinde en başta sunulur.']]
+	];
+	document.getElementById('list').innerHTML = '<tr><th>' + t('c_no') + '</th><th>' + t('c_part') + '</th><th>' + t('c_today') + '</th><th>' + t('c_new') + '</th></tr>' +
+		rows.map(function (r) { var i = tr ? 1 : 0; return '<tr><td>' + r[0] + '</td><td><b>' + r[1][i] + '</b></td><td>' + r[2][i] + '</td><td>' + r[3][i] + '</td></tr>'; }).join('');
+})();
+</script>
+</body>
+</html>

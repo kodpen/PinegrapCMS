@@ -17,6 +17,9 @@ description: Who looks at a landed screen (owner 2026-11-30): the owner, or the 
 - What differs goes into one `bug` issue a screen: what is seen, what is drawn (the board), where in the code, what stays, what was not looked at, when it is done. One worker takes it as any `bug` issue (`Fixes #n`). Two screens that lack the same part of the look say so in both issues, so that the part is added once.
 - The owner is told what is a fault and what is only not built yet. The architect fixes nothing itself (no product code).
 
+## Which looks are assigned?
+- Owner (2026-12-04, agent channel poll 12, message 315): "A: Mimar baksın", asked who looks at the landed screens of plan `workspace-board-depth` (BD2, BD3, BD5 to BD9). Not chosen: "B: Ben bakacağım". The architect looks at each of them and writes the owner only the summary.
+
 ## What starts an assigned look?
 - The coordinator that gave the step out names the landed step to the architect (`coordinator-worker-brief.md`): the architect follows no PR to its merge (`architect-open-prs.md`), so without that word no look is made.
 
