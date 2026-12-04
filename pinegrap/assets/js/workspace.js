@@ -1118,8 +1118,9 @@
 
     // An empty screen in the content's card: a 44 px tile in the screen's
     // tone, a title, one sentence and the screen's main action when it has
-    // one ({ label, icon, onClick }). A filtered list that finds nothing
-    // offers "Clear" there instead (barEmptyFound()).
+    // one ({ label, icon, onClick, fill }): quiet, or filled (fill) where
+    // the bar then holds no main action. A filtered list that finds
+    // nothing offers "Clear" there instead (barEmptyFound()).
     function emptyScreen(spec) {
         var box = el('div', 'ws-empty-screen');
         var tile = el('span', 'pg-icon-tile ws-empty-screen-tile pg-tone-' + (spec.tone || 'gray'));
@@ -1142,7 +1143,7 @@
         }
 
         if (spec.action) {
-            var go = lookButton('pg-button pg-button-quiet pg-button-sm', spec.action.label, spec.action.icon || '');
+            var go = lookButton('pg-button ' + (spec.action.fill ? 'pg-button-fill' : 'pg-button-quiet') + ' pg-button-sm', spec.action.label, spec.action.icon || '');
 
             go.addEventListener('click', spec.action.onClick);
             box.appendChild(go);
@@ -31606,13 +31607,15 @@
 
         // One line: New note, My highlights, Lock; the search; "⋯" for
         // the list's order and the rare ones (Pin to the menu, Import,
-        // Export all).
-        var frame = el('div', 'ws-bar-frame');
-        var bar = el('nav', 'pg-toolbar ws-bar');
+        // Export all). Under 576 px (the list bar of the rounder look):
+        // the round filled New note, the search taking the free width and
+        // "⋯", which then also holds My highlights and Lock.
+        var frame = el('div', 'ws-bar-frame pg-round');
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list');
         // Two cards side by side (one at a time below 1024 px): the list,
         // a card of its own with a head ("Notes", the count, New group, the
         // order) over a body that scrolls by itself, and the note.
-        var layout = el('div', 'ws-nb');
+        var layout = el('div', 'ws-nb pg-round');
         var listCol = el('div', 'ws-nb-list-col');
         var paneCol = el('div', 'ws-nb-pane-col');
         var listCard = el('section', 'pg-card ws-nb-list-card');
@@ -31640,9 +31643,25 @@
 
         // ── toolbar ──
 
-        var newNote = lookButton('pg-button pg-button-fill', t('notes_new'), 'bi-plus-lg');
-        newNote.addEventListener('click', function () { startNew(); });
-        bar.appendChild(newNote);
+        // New note: the worded pill from 576 px, the round filled icon
+        // button under it; neither while the screen has no note, whose
+        // empty card holds the one New note.
+        var newNote = lookButton('pg-button pg-button-fill ws-bar-new-word d-none sm:d-inline-flex', t('notes_new'), 'bi-plus-lg');
+        var newNoteRound = button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('notes_new'));
+
+        [newNote, newNoteRound].forEach(function (node) {
+            node.addEventListener('click', function () { startNew(); });
+            bar.appendChild(node);
+        });
+
+        // No note at all: the bar holds no "new" (hidden, which outweighs
+        // the display utilities), and on a phone it stays over the empty
+        // card, which is not a note open.
+        function barNone(on) {
+            frame.classList.toggle('ws-bar-none', on);
+            newNote.hidden = on;
+            newNoteRound.hidden = on;
+        }
 
         // My Notes pinned to the panel menu, right under the workspace: the
         // person's own choice, offered in "⋯" once the list says it can be
@@ -31723,7 +31742,7 @@
         // My highlights: the person's own highlights of messages, drawn
         // where a note opens (workspace_highlights.js).
         if (CFG.highlights && window.PGWsHighlights) {
-            var myHighlights = barLabel(lookButton('pg-button pg-button-ghost', t('hl_mine'), 'bi-highlighter'));
+            var myHighlights = lookButton('pg-button pg-button-ghost d-none sm:d-inline-flex', t('hl_mine'), 'bi-highlighter');
             myHighlights.addEventListener('click', function () { savedToLeave().then(function (ok) { if (ok) { openHighlights(); } }); });
             bar.appendChild(myHighlights);
         }
@@ -31744,8 +31763,12 @@
         }
 
         // The notes lock: Lock and its menu (workspace_note_lock.js).
+        var lockButton = null;
+
         if (lockCtx()) {
-            bar.appendChild(barLabel(window.PGWsNoteLock.button(lockCtx())));
+            lockButton = window.PGWsNoteLock.button(lockCtx());
+            lockButton.classList.add('d-none', 'sm:d-inline-flex');
+            bar.appendChild(lockButton);
         }
 
         bar.appendChild(el('div', 'pg-toolbar-grow'));
@@ -31764,7 +31787,26 @@
         // them) and Export all (every note as a zip that opens as a vault in
         // Obsidian and the like).
         function barMenuItems() {
-            var items = window.PGWsNoteList.menuItems(window.PGWsKit, drawList).concat(['-']);
+            var items = [];
+
+            // Under 576 px My highlights and Lock stand here, with their
+            // icons and words (board L1 line 6); Lock's own menu opens
+            // under "⋯".
+            if (barMatches(BAR_PHONE)) {
+                if (myHighlights) {
+                    items.push({ icon: 'bi-highlighter', label: t('hl_mine'), action: function () { myHighlights.click(); } });
+                }
+
+                if (lockButton) {
+                    items.push({ icon: 'bi-lock', label: t('nlock_lock'), action: function () { lockButton.wsAnchor = barMore; lockButton.click(); } });
+                }
+
+                if (items.length) {
+                    items.push('-');
+                }
+            }
+
+            items = items.concat(window.PGWsNoteList.menuItems(window.PGWsKit, drawList)).concat(['-']);
 
             if (menuPinReady) {
                 items.push({ icon: menuPinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', label: menuPinned ? t('notes_menu_unpin') : t('notes_menu_pin'), action: toggleMenuPin });
@@ -31787,7 +31829,7 @@
         }
 
         // Always shown: the order is in it.
-        var barMore = menuButton(button('pg-icon-button ws-nb-bar-more', '', 'bi-three-dots', t('more')));
+        var barMore = menuButton(button('pg-icon-button ws-nb-bar-more ws-more', '', 'bi-three-dots', t('more')));
 
         barMore.addEventListener('click', function (event) {
             var box = barMore.getBoundingClientRect();
@@ -32288,6 +32330,7 @@
             // the list card is back, and on a wide screen the note opens.
             if (layout.classList.contains('ws-nb-none') && (!none || current)) {
                 layout.classList.remove('ws-nb-none');
+                barNone(false);
 
                 if (!current) {
                     clear(pane);
@@ -32728,12 +32771,14 @@
 
             clear(pane);
             layout.classList.toggle('ws-nb-none', nothing);
+            // The empty card's New note is the screen's one "new".
+            barNone(nothing);
             root.classList.toggle('ws-nb-open', nothing);
 
             if (nothing) {
                 var card = el('div', 'card pg-card ws-nb-card ws-nb-first');
 
-                card.appendChild(emptyScreen({ tone: 'amber', icon: 'bi-journal-plus', menuIcon: 'notes', title: t('notes_first_title'), text: t('notes_first_text'), action: { label: t('notes_new'), icon: 'bi-plus-lg', onClick: function () { startNew(); } } }));
+                card.appendChild(emptyScreen({ tone: 'amber', icon: 'bi-journal-plus', menuIcon: 'notes', title: t('notes_first_title'), text: t('notes_first_text'), action: { label: t('notes_new'), icon: 'bi-plus-lg', fill: true, onClick: function () { startNew(); } } }));
                 pane.appendChild(card);
             }
         }
