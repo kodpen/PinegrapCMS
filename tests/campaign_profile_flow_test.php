@@ -112,6 +112,10 @@ function test_campaign_profile_flow_waits()
 	// the day of the start or the day before, never after the start.
 	pg_assert_false($wait($calendar + array('schedule_time' => '09:00:00'))['ok'], 'a time of day before the start, length 0, moves later');
 	pg_assert_true($wait($calendar)['ok'], 'at the start itself');
+	// A Wait box refuses to wait more than 90 days before its date too.
+	$far = $wait($calendar + array('schedule_length' => 91));
+	pg_assert_false($far['ok'], 'longer before the start than the Wait box may');
+	pg_assert_same('It waits longer than a flow\'s Wait box may.', $far['reason']['string'] ?? '');
 }
 
 function test_campaign_profile_flow_email()

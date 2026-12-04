@@ -120,6 +120,11 @@ function pg_profile_flow_wait($profile, $max)
             return $refuse(array('string' => 'It sends at a time of day before the calendar event\'s start, which a Wait box would move to later.'));
         }
 
+        // The Wait box keeps the time before its date within the same limit.
+        if ($minutes > (int) $max) {
+            return $refuse(array('string' => 'It waits longer than a flow\'s Wait box may.'));
+        }
+
         return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until', 'at' => '{{trigger.start_at}}',
             'amount' => $length, 'unit' => $unit, 'time' => $time, 'passed' => 'end'));
     }
