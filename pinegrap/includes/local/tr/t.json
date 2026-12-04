@@ -2135,6 +2135,7 @@
     "The account's discount was saved.": "Carinin iskontosu kaydedildi.",
     "The account's discount: {var:1}": "Cari iskontosu: {var:1}",
     "The account's own price (list price {var:1})": "Cari fiyatı (liste fiyatı {var:1})",
+    "The account's own price is {var:1}; type it in the document's currency": "Carinin kendi fiyatı {var:1}; belgenin para biriminde yazın",
     "The account's prices were saved.": "Cari fiyatları kaydedildi.",
     "The accountant pack comes with the software update; run the update to use it.": "Muhasebeci paketi yazılım güncellemesiyle gelir; kullanmak için güncellemeyi çalıştırın.",
     "The accountant pack for {var:1} - {var:2} could not be built: {var:3}": "{var:1} - {var:2} dönemi muhasebeci paketi hazırlanamadı: {var:3}",
