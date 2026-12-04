@@ -28378,8 +28378,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     color: var(--pg-fg-2);
 }
 /* A note's row is a .pg-list-row (workspace.js, drawItem()) with a hairline
-   under it, square in the card: the open note is the chosen row, a faint
-   accent tint with a 3 px accent edge at its start; its ⋯ stays shown.
+   under it, square in the card: the open note is the chosen row, set in
+   6 px from the card's sides with the chip's corners, the raised fill and
+   a 3 px accent line at its start that follows the corner; its ⋯ stays
+   shown. Its text stays where an unchosen row's stands.
    Scoped to the list so it outweighs .pg-list-row, defined later. */
 .ws-nb-list .ws-nb-item {
     padding: 12px;
@@ -28393,11 +28395,19 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     outline-offset: calc(var(--pg-focus-ring-width) * -1);
 }
 .ws-nb-list .ws-nb-item.is-chosen {
-    background: color-mix(in srgb, var(--pg-accent) var(--pg-tint-select), transparent);
-    box-shadow: inset 3px 0 0 var(--pg-accent);
+    margin-inline: 6px;
+    padding-inline: 10px 6px;
+    border-bottom-color: transparent;
+    border-radius: var(--pg-radius-chip);
+    background: var(--pg-thumb);
+    box-shadow: inset 3px 0 0 var(--pg-accent), var(--pg-thumb-shadow);
 }
 [dir="rtl"] .ws-nb-list .ws-nb-item.is-chosen {
-    box-shadow: inset -3px 0 0 var(--pg-accent);
+    box-shadow: inset -3px 0 0 var(--pg-accent), var(--pg-thumb-shadow);
+}
+/* In a folder, set in 30 px: the chosen row's text stays there too. */
+.ws-nb-list .ws-nb-group-body > .ws-nb-item.is-chosen {
+    padding-inline-start: 24px;
 }
 /* A note dragged beside the chosen row: the drop line takes the edge's
    place. */
@@ -40928,6 +40938,12 @@ textarea.pg-campaign-text {
   }
   .ws-bar-list > .ws-more {
     order: 3;
+  }
+  /* My notes: a note open (or My highlights, the lock's pane) takes the
+     screen and its own head (Back, title, state, "⋯") is the top line;
+     the bar stays over the empty card of a screen with no note. */
+  #ws-root.ws-nb-open > .ws-bar-frame:not(.ws-bar-none) {
+    display: none;
   }
   /* A bar with no search (the Planning board) has nothing that gives way:
      its main action, the week's steps, Clashes and "Filter" need about
