@@ -429,9 +429,9 @@ $account_widgets = array(
         )),
     ),
 
-    // My Account: the member's card and menu beside the volunteering and
-    // the pledge cards and the gifts given online (drawn only for a member
-    // who has any).
+    // My Account: the member's card and menu beside the volunteering card,
+    // the member's volunteer shifts, the pledge card and the gifts given
+    // online (the shifts and the gifts drawn only for a member who has any).
     'my_account' => array(
         'page'   => 'my_account',
         'slug'   => lang('my-account'),
@@ -459,6 +459,10 @@ $account_widgets = array(
                                 $link(lang('My Volunteering'), '{{page:my_volunteering}}', 'btn btn-primary rounded-pill px-4'),
                                 $link(lang('Volunteer'), '{{page:volunteer}}', 'btn btn-outline-primary rounded-pill px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        $el('div', 'mb-4', lang('My Shifts'), array(
+                            $heading('h2', lang('My Shifts'), 'h5 fw-semibold mb-3'),
+                            $el('div', '', lang('Volunteering'), array(), array('_bindings' => array('section' => 'volunteering'))),
+                        ), $show_when('has_volunteering')),
                         $request_card(lang('Pledges Card'), 'bi-heart', lang('Your pledges'),
                             lang('A bank transfer, a company gift or a gift in your will: follow each pledge and write to us about it.'), array(
                                 $link(lang('My Pledges'), '{{page:my_pledges}}', 'btn btn-primary rounded-pill px-4'),
