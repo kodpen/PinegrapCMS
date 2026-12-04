@@ -21,6 +21,10 @@ module: output
 ## What about 768 px and up?
 - From 768 px up the rows and parts are `display: contents` and each slot's part (`.pg-toolbar-part.pg-toolbar-at-1` to `-7`, the grow 3) takes its old place with `order`: the wide bar looks as before. `reading-flow: flex-visual` makes Tab follow that drawn order in Chromium; Safari and Firefox tab in the phone's row order there.
 
+## Why the phone's order in the markup and `order` on a wide screen?
+- Architect (2026-12-04): decision A on PR #13303. B (the wide bar in the phone's order) was not taken: the wide bar's slot order is the owner's (`workflow/decisions-made-product-14.md`) and nothing changes from 768 px up. C (the wide order in the markup, the phone rows placed by grid) was not taken: a screen reader and Tab would cross between the two rows on the width the rule is for. A's gap is bounded.
+- Open: in Firefox and Safari (no `reading-flow`) Tab on a wide screen follows the phone's rows; #13309 closes it with the same classes.
+
 ## Which classes does a hand-written bar take?
 - A hand-written bar (issues #13285, #13286, #13287, #13290) takes the same classes: `pg-toolbar-rows` on the bar, the two rows `pg-toolbar-head` and `pg-toolbar-tools`, each slot's controls in a `div.pg-toolbar-part.pg-toolbar-at-N` (N = slot place) when the wide order differs from the markup.
 - A bar without `.pg-toolbar-rows` keeps the old phone rule: `.pg-toolbar-grow` and `.pg-toolbar-search` a full line each at their markup position.
