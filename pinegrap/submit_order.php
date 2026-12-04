@@ -1395,8 +1395,11 @@ function submit_order($type) {
         $liveform->mark_error('', pg_gift_card_line_quantity_error());
     }
     
-    // check inventory for order items in order to make sure they are still all in stock
-    check_inventory($liveform);
+    // check inventory for order items in order to make sure they are still all in stock;
+    // a payment's return leaves other checkouts' stock holds out: the payment
+    // may already be taken, and a return that outlived its own hold completes
+    // as before (includes/fn/stock_holds.php)
+    check_inventory($liveform, !pg_payment_is_return_mode($_GET['mode'] ?? ''));
     
     // check reservations for calendar events in order to make sure they are still valid and available
     check_reservations($liveform);
