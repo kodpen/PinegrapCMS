@@ -330,6 +330,42 @@ function test_share_card_target_items()
 	pg_assert_same(null, pg_share_card_target(array('record' => 9, 'status' => 404) + share_card_test_facts()), 'a record that is not there');
 }
 
+function test_share_card_two_pages_printing_one_item()
+{
+	$state = share_card_test_state();
+	$a = pg_share_card_signature('product', 7, 'Blue cup', $state, 'key');
+	$b = pg_share_card_signature('product', 7, 'Blue cup | Kitchen', $state, 'key');
+	$request = array('kind' => 'product', 'id' => 7);
+
+	// Two pages show one product under different titles in one language:
+	// each page's address keeps answering.
+	$order = pg_share_card_order_put(pg_share_card_order_put(array(), 'en', 'Blue cup', $a, 3, 100), 'en', 'Blue cup | Kitchen', $b, 5, 100);
+	pg_assert_same(array('title' => 'Blue cup', 'page' => 3, 'language' => 'en'), pg_share_card_find(array('signature' => $a) + $request, $order, true, $state, 'key'), 'the first page\'s address still answers');
+	pg_assert_same(5, pg_share_card_find(array('signature' => $b) + $request, $order, true, $state, 'key')['page']);
+	pg_assert_same($order, pg_share_card_order_put($order, 'en', 'Blue cup', $a, 3, 200), 'the pages printing in turn write nothing new within a day');
+
+	// The same title printed by a private page and an open one: the open
+	// page's entry answers.
+	$same = pg_share_card_order_put(pg_share_card_order_put(array(), 'en', 'Blue cup', $a, 3, 100), 'en', 'Blue cup', $a, 5, 100);
+	$open = function ($entry) {
+		return $entry['page'] === 5;
+	};
+	pg_assert_same(5, pg_share_card_find(array('signature' => $a) + $request, $same, $open, $state, 'key')['page']);
+
+	// A page's new title still replaces its own old one.
+	$c = pg_share_card_signature('product', 7, 'Red cup', $state, 'key');
+	$renamed = pg_share_card_order_put($order, 'en', 'Red cup', $c, 3, 200);
+	pg_assert_same(null, pg_share_card_find(array('signature' => $a) + $request, $renamed, true, $state, 'key'), 'the old title of that page is stale');
+	pg_assert_same(5, pg_share_card_find(array('signature' => $b) + $request, $renamed, true, $state, 'key')['page']);
+
+	// An entry written before entries were kept per page is replaced by
+	// the same page's entry.
+	$legacy = array('en' => array('t' => 'Blue cup', 's' => $a, 'p' => 3, 'at' => 100));
+	$moved = pg_share_card_order_put($legacy, 'en', 'Red cup', $c, 3, 200);
+	pg_assert_same(null, pg_share_card_find(array('signature' => $a) + $request, $moved, true, $state, 'key'), 'the legacy entry of that page goes');
+	pg_assert_same('en', pg_share_card_find(array('signature' => $a) + $request, $legacy, true, $state, 'key')['language'], 'a legacy entry still answers');
+}
+
 function test_share_card_custom_meta_tag_wins()
 {
 	pg_assert_same(null, pg_share_card_target(array('custom_image' => true) + share_card_test_facts()), 'a custom og:image tag wins');
