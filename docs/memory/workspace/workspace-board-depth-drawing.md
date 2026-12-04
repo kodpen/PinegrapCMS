@@ -29,10 +29,11 @@ description: The drawing of plan workspace-board-depth (BD2 to BD8): one sheet o
 - "Add a column" is 150 px wide and 120 px high, not a column wide; opened, its form takes its place.
 - Columns share the board's width while each keeps 220 px; past that the board scrolls sideways.
 - Deleting a column asks, and names the column that takes its tasks.
+- The "Add a column" form chooses the status in a pill select: "To do", "In progress", "Waiting", "Done".
 - A label's pencil in the picker opens the form that makes a label, with "Archive".
 
-## What was asked of the owner?
-- Four agent questions on 2026-12-04, the pictures in the first three: columns, with "Done" and "Cancelled" one column each (message 289); labels' scope with the card and the drawer (290); the import and archived cards (288); the schema and when the steps start (291).
-- His answers go to the decisions list; then the plan's lines are freed. Until then no line of the plan is free.
+## What did the owner answer?
+- Four agent questions on 2026-12-04, the pictures in the first three, all answered that day (`workflow/decisions-made-workspace-55.md`): columns as drawn, "Done" open to several columns (message 289); the team's and a channel's labels together, card and drawer as drawn (290); the import as drawn, archived cards off (288); the schema approved, built now (291).
+- After message 289 three lines of B and C changed: several "Done" columns, a "Done" column's menu, the form's status as a pill select of four. The picture in the channel still shows a Segmented control of three.
 
 Related: docs/memory/plans/workspace-board-depth.md, docs/memory/plans/workspace-board-depth-screens.md, docs/memory/workflow/architect-draws-new-part.md, docs/memory/workspace/workspace-channel-board-drawing.md

@@ -1,13 +1,13 @@
 ---
 name: workspace-board-depth-labels
-description: Plan workspace-board-depth: task labels (BD4, BD5): proposed tables, team-wide and channel labels, the eight tones, where a label is made, read, filtered and grouped
+description: Plan workspace-board-depth: task labels (BD4, BD5): tables, team-wide and channel labels, the eight tones, where a label is made, read, filtered and grouped
 ---
 
 ## What is a label?
-- A name with one of the look's eight tones, put on tasks: several a task, at most 10. Either the team's (every channel) or one channel's own. The scope is the owner's open question (`workspace-board-depth-rules.md`); both are built unless he says otherwise.
+- A name with one of the look's eight tones, put on tasks: several a task, at most 10. Either the team's (every channel) or one channel's own. Owner (2026-12-04): both together (`workflow/decisions-made-workspace-55.md`).
 - Not the `@` tags of `workspace/channel-item-tags.md` and not the "Tagged records" of a task: on screen always "Labels" ("Etiketler").
 
-## Which schema is proposed?
+## Which schema is it? (approved by the owner, 2026-12-04)
 - Table `ws_labels`: `id`, `channel_id` (0 the team's), `name` (40), `tone` VARCHAR(12), `position`, `archived_at`, `created_by`, `created_at`; `KEY idx_channel (channel_id, position)`.
 - Table `ws_task_labels`: `task_id`, `label_id`, `PRIMARY KEY (task_id, label_id)`, `KEY idx_label (label_id)`.
 - Limits as constants: 50 team labels, 30 a channel. An archived label stays on its tasks and leaves the pickers.
