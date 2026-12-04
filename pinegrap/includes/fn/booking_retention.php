@@ -83,15 +83,19 @@ function pg_booking_erase_live_statuses()
 
 /**
  * The condition, added to the person's rows, of the bookings an erasure
- * cancels first: live and not yet begun. A booking under way or past stays
- * in its status. Pure.
+ * cancels first: live, not yet begun and on their slot, so the slot opens
+ * again. A booking under way or past stays in its status, and so does a
+ * request without a slot: only a deposit paid after its hold ran out and
+ * found the time taken leaves one, and its "Deposit awaiting refund" state
+ * (pg_booking_deposit_view()) is what tells the shop the money is owed;
+ * cancelling it would hide the refund and open nothing. Pure.
  *
  * @param int $now
  * @return string
  */
 function pg_booking_erase_cancel_where($now)
 {
-    return "(status IN ('" . implode("', '", pg_booking_erase_live_statuses()) . "')) AND (start_at > '" . (int) $now . "')";
+    return "(status IN ('" . implode("', '", pg_booking_erase_live_statuses()) . "')) AND (start_at > '" . (int) $now . "') AND (slot_at IS NOT NULL)";
 }
 
 /**
