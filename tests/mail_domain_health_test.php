@@ -196,3 +196,51 @@ function test_mail_reputation_counts_compare_campaign_start_as_datetime()
 	pg_assert_contains('email_campaigns.start_time >= FROM_UNIXTIME(', $body);
 	pg_assert_same(false, strpos($body, "start_time >= '\" . \$since"), 'no timestamp string against the DATETIME column');
 }
+
+// A sending subdomain without a DMARC record of its own is covered by the
+// record of the domain above it (RFC 7489, 6.6.3), with that record's
+// subdomain policy (sp=) when it has one.
+function test_mail_dmarc_found_at_the_domain_above()
+{
+	pg_assert_same(array('_dmarc.mail.example.com', '_dmarc.example.com'), pg_mail_dmarc_names('mail.example.com'));
+	pg_assert_same(array('_dmarc.example.com'), pg_mail_dmarc_names('example.com'));
+
+	$dns = array(
+		'_dmarc.mail.example.com' => array(),
+		'_dmarc.example.com'      => array('v=DMARC1; p=reject; sp=quarantine'),
+	);
+	$lookup = function ($name) use ($dns) {
+		return isset($dns[$name]) ? $dns[$name] : array();
+	};
+
+	$line = pg_mail_dmarc_find('mail.example.com', '', $lookup);
+	pg_assert_same('ok', $line['state']);
+	pg_assert_same('quarantine', $line['policy'], 'the subdomain policy applies');
+	pg_assert_same('_dmarc.example.com', $line['name']);
+
+	$dns['_dmarc.example.com'] = array('v=DMARC1; p=reject');
+	$line = pg_mail_dmarc_find('mail.example.com', '', function ($name) use ($dns) {
+		return isset($dns[$name]) ? $dns[$name] : array();
+	});
+	pg_assert_same('reject', $line['policy'], 'no sp: the policy of the domain above');
+
+	// The subdomain's own record wins.
+	$line = pg_mail_dmarc_find('mail.example.com', '', function ($name) {
+		return ($name === '_dmarc.mail.example.com') ? array('v=DMARC1; p=none') : array('v=DMARC1; p=reject');
+	});
+	pg_assert_same('none_policy', $line['reason']);
+	pg_assert_same('_dmarc.mail.example.com', $line['name']);
+
+	// None anywhere: red, offered under the sending domain.
+	$line = pg_mail_dmarc_find('mail.example.com', '', function ($name) {
+		return array();
+	});
+	pg_assert_same('none', $line['reason']);
+	pg_assert_same('_dmarc.mail.example.com', $line['name']);
+	pg_assert_same('_dmarc.mail.example.com IN TXT "v=DMARC1; p=none"', $line['copy']);
+
+	// A failed lookup is never red.
+	pg_assert_same('unknown', pg_mail_dmarc_find('mail.example.com', '', function ($name) {
+		return ($name === '_dmarc.mail.example.com') ? array() : null;
+	})['state']);
+}

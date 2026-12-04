@@ -374,25 +374,23 @@ function pg_mail_dkim_check($records, $expected, $transport)
 /**
  * Judges the DMARC record of the sending domain.
  *
- * @param string[]|null $records  the TXT records at _dmarc.<domain>
+ * @param string[]|null $records   the TXT records at _dmarc.<domain>, or at
+ *                                  the domain above it
  * @param string        $domain
- * @param string        $report   the address aggregate reports go to
+ * @param string        $report    the address aggregate reports go to
+ * @param bool          $inherited true: the records are those of a domain
+ *                                  above the sending domain, whose subdomain
+ *                                  policy (sp=) applies when it has one
  * @return array pg_mail_dns_line() with 'policy'; reason none, several,
  *               invalid, none_policy, enforced
  */
-function pg_mail_dmarc_check($records, $domain, $report)
+function pg_mail_dmarc_check($records, $domain, $report, $inherited = false)
 {
     if (!is_array($records)) {
         return pg_mail_dns_line('unknown', 'lookup') + array('policy' => '');
     }
 
-    $dmarc = array();
-
-    foreach ($records as $record) {
-        if (preg_match('/^v\s*=\s*DMARC1\s*(;|$)/i', $record)) {
-            $dmarc[] = $record;
-        }
-    }
+    $dmarc = pg_mail_dmarc_records($records);
 
     $suggest = function ($policy) use ($domain, $report) {
         return '_dmarc.' . $domain . ' IN TXT "v=DMARC1; p=' . $policy
@@ -411,6 +409,10 @@ function pg_mail_dmarc_check($records, $domain, $report)
     $tags = pg_mail_dns_tags($dmarc[0]);
     $policy = isset($tags['p']) ? strtolower($tags['p']) : '';
 
+    if ($inherited && isset($tags['sp']) && in_array(strtolower($tags['sp']), array('none', 'quarantine', 'reject'), true)) {
+        $policy = strtolower($tags['sp']);
+    }
+
     if (!in_array($policy, array('none', 'quarantine', 'reject'), true)) {
         return pg_mail_dns_line('error', 'invalid', $dmarc[0], $suggest('none')) + array('policy' => $policy);
     }
@@ -420,6 +422,77 @@ function pg_mail_dmarc_check($records, $domain, $report)
     }
 
     return pg_mail_dns_line('ok', 'enforced', $dmarc[0]) + array('policy' => $policy);
+}
+
+/**
+ * The DMARC records among a name's TXT records.
+ *
+ * @param string[] $records
+ * @return string[]
+ */
+function pg_mail_dmarc_records(array $records)
+{
+    $dmarc = array();
+
+    foreach ($records as $record) {
+        if (preg_match('/^v\s*=\s*DMARC1\s*(;|$)/i', $record)) {
+            $dmarc[] = $record;
+        }
+    }
+
+    return $dmarc;
+}
+
+/**
+ * The names a receiver looks for the DMARC record of a domain at: its own,
+ * then, when it has none, the organizational domain's (RFC 7489, 6.6.3).
+ * Without a public suffix list each domain above is tried in turn, down to
+ * two labels; a public suffix publishes no DMARC record.
+ *
+ * @param string $domain
+ * @return string[]
+ */
+function pg_mail_dmarc_names($domain)
+{
+    $names = array();
+    $domain = rtrim(strtolower((string) $domain), '.');
+
+    while (strpos($domain, '.') !== false) {
+        $names[] = '_dmarc.' . $domain;
+        $domain = substr((string) strstr($domain, '.'), 1);
+    }
+
+    return $names;
+}
+
+/**
+ * Looks up and judges the DMARC record that applies to the sending domain:
+ * its own, else the first one found above it.
+ *
+ * @param string   $domain
+ * @param string   $report  the address aggregate reports go to
+ * @param callable $lookup  name => TXT records, null when the lookup failed
+ * @return array pg_mail_dmarc_check() with 'name', the name the record was
+ *               read at (the sending domain's own when none was found)
+ */
+function pg_mail_dmarc_find($domain, $report, $lookup = 'pg_mail_dns_txt')
+{
+    $names = pg_mail_dmarc_names($domain);
+    $own = $names ? $names[0] : '_dmarc.' . $domain;
+
+    foreach ($names as $i => $name) {
+        $records = call_user_func($lookup, $name);
+
+        if (!is_array($records)) {
+            return pg_mail_dmarc_check(null, $domain, $report) + array('name' => $own);
+        }
+
+        if (pg_mail_dmarc_records($records)) {
+            return pg_mail_dmarc_check($records, $domain, $report, $i > 0) + array('name' => $name);
+        }
+    }
+
+    return pg_mail_dmarc_check(array(), $domain, $report) + array('name' => $own);
 }
 
 /**
@@ -603,7 +676,7 @@ function pg_mail_domain_health()
     } else {
         $health['spf'] = pg_mail_spf_check(pg_mail_dns_txt($domain), pg_mail_spf_expected($transport, $smtp_host));
         $health['dkim'] = pg_mail_dkim_check(pg_mail_dns_txt($selector . '._domainkey.' . $domain), $dkim_record, $transport);
-        $health['dmarc'] = pg_mail_dmarc_check(pg_mail_dns_txt('_dmarc.' . $domain), $domain, defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '');
+        $health['dmarc'] = pg_mail_dmarc_find($domain, defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '');
     }
 
     $counts = pg_mail_reputation_counts(time());
@@ -685,7 +758,7 @@ function pg_mail_domain_health_card(array $health, $wrap_column = true, array $d
     $names = array(
         'spf'   => array('SPF', $health['domain'], 'shield-check'),
         'dkim'  => array('DKIM', $health['selector'] . '._domainkey.' . $health['domain'], 'key'),
-        'dmarc' => array('DMARC', '_dmarc.' . $health['domain'], 'shield-lock'),
+        'dmarc' => array('DMARC', isset($health['dmarc']['name']) ? $health['dmarc']['name'] : '_dmarc.' . $health['domain'], 'shield-lock'),
     );
 
     $rows = '';
