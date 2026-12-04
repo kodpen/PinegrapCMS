@@ -18013,6 +18013,7 @@ const StyleDesigner = (function () {
             __currency_disclaimer: _sdT('Your card is charged in Turkish Lira; the amounts in other currencies are estimates.'),
             // Payment.
             __po_number: 'PO-7781',
+            __vat_note: _sdT('Reverse charge: VAT id {var:1} confirmed by VIES.').replace('{var:1}', 'DE123456789'),
             // The express order form's id, for its hidden inputs.
             __form_id: 'eo_form',
             // The billing address.
@@ -48142,6 +48143,7 @@ const StyleDesigner = (function () {
             ['__custom_field_2_label',  _sdT('Custom field 2 label')],
             ['__custom_field_2',        _sdT('Custom field 2')],
             ['__po_number',             _sdT('PO Number')],
+            ['__vat_note',              _sdT('Reverse charge note (VAT id confirmed by VIES)')],
             ['__billing_form_title',    _sdT('Custom billing form title')]
         ]},
         { label: _sdT('Payment'), tokens: [
@@ -52826,6 +52828,7 @@ const StyleDesigner = (function () {
             ['has_custom_field_2',         _sdT('Custom field 2 has a label')],
             ['has_po_number',              _sdT('A PO number was given')],
             ['is_tax_exempt',              _sdT('The order is tax-exempt')],
+            ['has_vat_note',               _sdT('A VAT id VIES confirmed puts the order under reverse charge')],
             ['has_currency_choice', _sdT('The site offers more than one currency')],
             ['has_shipping_cost',          _sdT('Shipping is charged')],
             ['no_surcharge',               _sdT('No card surcharge applies')],
@@ -76395,6 +76398,7 @@ const StyleDesigner = (function () {
                                 createNode('content', { contentType: 'span', text: _sdT('PO Number'), cssClass: '', _bindings: { text: '__po_number' } })
                             ]),
                             opP(_sdT('Tax-exempt'), 'small mb-0', '', 'is_tax_exempt'),
+                            opP(_sdT('Reverse charge note'), 'small mb-0', '__vat_note', 'has_vat_note'),
                             createNode('semantic', { tag: 'div', cssClass: 'mt-2', customName: _sdT('Custom Billing Form'),
                                 _bindings: { eo_visible_if: 'has_billing_form' } }, [
                                 opP(_sdT('Custom billing form title'), 'fw-semibold small mb-1', '__billing_form_title'),

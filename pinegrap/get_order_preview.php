@@ -2892,6 +2892,7 @@ function get_order_preview_content($properties) {
                     orders.billing_state,
                     orders.billing_zip_code,
                     countries.name AS billing_country,
+                    orders.billing_country AS billing_country_code,
                     orders.billing_phone_number,
                     orders.billing_fax_number,
                     orders.billing_email_address,
@@ -2912,7 +2913,8 @@ function get_order_preview_content($properties) {
             $billing_city = $order['billing_city'];
             $billing_state = $order['billing_state'];
             $billing_zip_code = $order['billing_zip_code'];
-            $billing_country = $order['billing_country'];
+            // The country in the visitor's language, as the receipt prints it.
+            $billing_country = pg_geo_country_label($order['billing_country'] ?? '', $order['billing_country_code'] ?? '');
             $billing_phone_number = $order['billing_phone_number'];
             $billing_fax_number = $order['billing_fax_number'];
             $billing_email_address = $order['billing_email_address'];
