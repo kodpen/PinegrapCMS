@@ -12,7 +12,7 @@ description: Site Settings boxes a save refuses instead of clamping or blanking:
 
 ## What else does a settings save refuse rather than change?
 - Membership expiration warning switched on: a page and 1-999 days are required (`security.save.php`); 0 or negative days warned members already expired, no page sent nothing.
-- Merchant country not two letters, return window not a whole number: refused (`seo.save.php`). Before, the country was blanked (no shipping or return markup site-wide) and "abc" days became 0, "returns not permitted" on every product.
+- Merchant country not two letters, return window not a whole number, shipping rate with no figure or a minus sign (`pg_merchant_shipping_rate_minor()`, #13136): refused (`seo.save.php`). Before, the country was blanked (no shipping or return markup site-wide), "abc" days became 0, "returns not permitted" on every product, and an "abc" rate became 0, free shipping told to Google.
 - IndexNow: the trimmed key is stored, the key file uses the same; a stored key is trimmed when read, so its old file is removed on change (`pg_indexnow_key_save()`, on IndexNow's page of Connections since CX11a).
 
 ## How are the analytics settings checked and printed?
