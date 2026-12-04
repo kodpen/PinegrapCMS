@@ -126,3 +126,20 @@ function test_marketplace_remote_products_unmatch_drops_the_sure_flag()
 		'the row is no longer accepted by "Accept all sure"');
 	pg_assert_contains("WHERE (id = '\" . e((int) \$row['id']) . \"')", $body, 'only this row');
 }
+
+// The catalogue view's search box: remote_code is utf8mb4_bin, so a plain
+// LIKE on it told case apart and "abc" did not find "ABC-1", while the title,
+// the barcode and the shop view's search ignore case.
+function test_marketplace_remote_products_search_ignores_case_in_the_code()
+{
+	remote_products_test_db_stub();
+
+	pg_assert_same('', mp_remote_products_search_sql('  '), 'an empty box adds nothing');
+
+	$sql = mp_remote_products_search_sql(' abc_1 ');
+
+	pg_assert_contains("(remote_code COLLATE utf8mb4_unicode_ci LIKE '%abc\\\\_1%')", $sql,
+		'the code is searched case-blind, an underscore taken literally');
+	pg_assert_contains("(title LIKE '%abc\\\\_1%')", $sql);
+	pg_assert_contains("(barcode LIKE '%abc\\\\_1%')", $sql);
+}

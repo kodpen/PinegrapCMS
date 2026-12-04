@@ -450,21 +450,32 @@ function mp_remote_products_counts($account_id) {
 
 }
 
+// The search box: title, code or barcode. The code column compares byte for
+// byte (utf8mb4_bin); the search names the panel's collation for it so that
+// it ignores case as the other columns do.
+function mp_remote_products_search_sql($search) {
+
+	$search = trim((string) $search);
+
+	if ($search === '') {
+
+		return '';
+
+	}
+
+	$like = "'%" . e(escape_like($search)) . "%'";
+
+	return " AND ((title LIKE " . $like . ") OR (remote_code COLLATE utf8mb4_unicode_ci LIKE " . $like . ") OR (barcode LIKE " . $like . "))";
+
+}
+
 // One page of a filter's rows, with the shop product each one is matched or
 // suggested to (matched_product_id, the product row under 'product').
 function mp_remote_products_page($account_id, $filter, $search, $page, $per_page) {
 
 	$where = "WHERE (account_id = '" . e((int) $account_id) . "')" . mp_remote_products_filter_sql($filter);
 
-	$search = trim((string) $search);
-
-	if ($search !== '') {
-
-		$like = "'%" . e(escape_like($search)) . "%'";
-
-		$where .= " AND ((title LIKE " . $like . ") OR (remote_code LIKE " . $like . ") OR (barcode LIKE " . $like . "))";
-
-	}
+	$where .= mp_remote_products_search_sql($search);
 
 	$order = ($filter === 'suggested' || $filter === '')
 		? 'suggestion_sure DESC, suggestion_score DESC, title ASC, id ASC'
