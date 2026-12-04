@@ -131,6 +131,9 @@ function test_campaign_profile_flow_fields()
 {
 	pg_assert_same(array('name', 'order_number', 'x'), pg_profile_flow_fields_used(array('Hi [[^^name^^, ||]]', '^^order_number^^ ^^name^^', '<p>^^x^^%%d%%</p>')));
 	pg_assert_same(array('order_reference_code'), pg_profile_flow_fields_missing(array('name', 'order_number', 'order_reference_code'), array('order_number')), 'name comes from the contact');
+	// A form field may be named with a hyphen, a space or a letter outside
+	// a-z; the campaign fills it, the flow's e-mail box never does.
+	pg_assert_same(array('e-mail', 'ad soyad', 'şehir'), pg_profile_flow_fields_used(array('^^e-mail^^ ^^ad soyad^^', '<p>^^şehir^^%%d%%</p>')));
 }
 
 function test_campaign_profile_flow_chains()

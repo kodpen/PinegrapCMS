@@ -167,7 +167,9 @@ function pg_profile_flow_email($profile)
 }
 
 /**
- * The ^^fields^^ a profile's texts use, each once, in their order. Pure.
+ * The ^^fields^^ a profile's texts use, each once, in their order, read as
+ * the campaign reads them (replace_variables()): any name, a form field's
+ * hyphen, space or non-ASCII letter included. Pure.
  *
  * @param string[] $texts subject, plain text, the page's regions
  * @return string[]
@@ -177,7 +179,7 @@ function pg_profile_flow_fields_used($texts)
     $names = array();
 
     foreach ((array) $texts as $text) {
-        if (preg_match_all('/\^\^([a-z0-9_]+)\^\^/i', (string) $text, $matches)) {
+        if (preg_match_all('/\^\^(.*?)\^\^/i', (string) $text, $matches)) {
             foreach ($matches[1] as $name) {
                 $names[$name] = $name;
             }
