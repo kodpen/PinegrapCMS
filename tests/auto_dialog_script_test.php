@@ -219,3 +219,34 @@ function test_the_rows_printed_into_the_inline_script_hold_no_markup()
 	pg_assert_same(2, substr_count($page, "auto_dialogs: ' . pg_auto_dialogs_script_json("), 'the page and the preview print the rows through it');
 	pg_assert_same(0, substr_count($page, "auto_dialogs: ' . encode_json("), 'never through encode_json()');
 }
+
+function test_escape_closes_a_bar_or_corner_popup()
+{
+	// A bar or corner pop-up opens with show(), which the browser does not
+	// close on Escape as it does a centred (showModal()) one: a keyboard
+	// visitor had no key to close it. Its own keydown handler closes it,
+	// and it is remembered and counted as closed.
+	$code = <<<'JS'
+software.show_auto_dialog({id: 5, url: '/news', place: 'bottom', content: 'url'}, false, memory);
+var dialog = document.body.children[0];
+var prevented = false;
+dialog.dispatch('keydown', {key: 'Enter', preventDefault: function () {}});
+var after_enter = dialog.open;
+dialog.dispatch('keydown', {key: 'Escape', preventDefault: function () { prevented = true; }});
+out = {after_enter: after_enter, open: dialog.open, prevented: prevented, marks: marks, counted: counted};
+JS;
+
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog'), $code);
+
+		if ($out === null) {
+			continue;
+		}
+
+		pg_assert_same('plain', $out['after_enter'], $script . ': another key leaves it open');
+		pg_assert_same(false, $out['open'], $script . ': Escape closes a bottom bar');
+		pg_assert_same(true, $out['prevented'], $script . ': and the key goes no further');
+		pg_assert_same(array('5s', '5c'), $out['marks'], $script . ': remembered as closed');
+		pg_assert_same(array('shown', 'closed'), $out['counted'], $script . ': and counted');
+	}
+}
