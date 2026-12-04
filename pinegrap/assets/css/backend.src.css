@@ -4031,6 +4031,13 @@ body.workspace #header .pg-searchbar-kbd {
 .pg-phone-name {
   display: none;
 }
+/* A screen with a back arrow puts it on the name's line (.pg-phone-head,
+   pg_header_phone_name()'s $back, or viewBack() in workspace.js): one row,
+   the arrow a 44px touch target at the left, then the name. The strip's own
+   copy of the arrow and a strip holding nothing else give way below 768px. */
+.pg-phone-head {
+  display: none;
+}
 @media (max-width: 767.98px) {
   .pg-phone-name {
     display: block;
@@ -4043,6 +4050,52 @@ body.workspace #header .pg-searchbar-kbd {
     color: var(--pg-fg-body);
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+
+  .pg-phone-head {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding: 0 1rem 0 calc(1rem - 10px);
+  }
+
+  .pg-phone-head .pg-phone-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .pg-phone-head .pg-backbtn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 2px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--pg-radius);
+    background: transparent;
+    color: var(--pg-fg-2);
+    font-size: 0.9375rem;
+    line-height: 1;
+  }
+
+  .pg-phone-head .pg-backbtn .bi::before {
+    vertical-align: 0;
+    line-height: 1;
+  }
+
+  .pg-phone-head .pg-backbtn:hover,
+  .pg-phone-head .pg-backbtn:focus-visible {
+    background: var(--pg-tint-hover);
+    color: var(--pg-primary-ink);
+  }
+
+  .pg-breadcrumb .pg-backbtn-wide,
+  .pg-breadcrumb.pg-breadcrumb-wide {
+    display: none;
   }
 }
 /* A finger needs more than the 26px the strip gives a mouse, so the bar grows

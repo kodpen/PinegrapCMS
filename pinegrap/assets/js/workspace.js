@@ -35518,36 +35518,89 @@
     // page (a flow, a scheduled action). Workspace screens print no arrow of
     // their own, so while such a view is open the arrow is drawn here at the
     // head of the breadcrumb strip, as output_header() draws it, and the
-    // strip is made where the screen has none. One step at a time: a new
-    // one replaces the last; viewBack(null) takes it away when the view
-    // closes. refocusKey is the data-refocus a caller restores focus with.
-    function viewBack(label, onBack, refocusKey) {
-        var arrow = document.getElementById('ws-view-back');
-        var strip = arrow ? arrow.parentNode : document.querySelector('.pg-breadcrumb');
+    // strip is made where the screen has none. Below 768px, where the
+    // screen's name stands in its own line (h1.pg-phone-name), the arrow sits
+    // on that line instead, before the name, as output_header() puts a panel
+    // screen's arrow (div.pg-phone-head): one row, not two. The one button
+    // moves between the two places when the width crosses 768px. One step at
+    // a time: a new one replaces the last; viewBack(null) takes it away when
+    // the view closes. refocusKey is the data-refocus a caller restores focus
+    // with.
+    var VIEW_BACK_PHONE = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
 
-        if (arrow) {
+    // Takes the arrow out of where it stands and undoes what was made only
+    // to hold it: a strip made for it, the name line's row.
+    function viewBackLift(arrow) {
+        var strip = arrow ? arrow.parentNode : null;
+
+        if (strip) {
             strip.removeChild(arrow);
         }
 
-        if (strip && (strip.getAttribute('data-ws-view-back') === '1') && !strip.children.length) {
+        if (strip && (strip.getAttribute('data-ws-view-back') === '1') && strip.classList.contains('pg-breadcrumb') && !strip.children.length) {
             strip.parentNode.removeChild(strip);
-            strip = null;
         }
 
-        if (!label) {
-            return null;
+        var head = document.querySelector('.pg-phone-head[data-ws-view-back="1"]');
+        var name = head ? head.querySelector('.pg-phone-name') : null;
+
+        if (head && name) {
+            name.classList.add('pg-print-none');
+            head.parentNode.insertBefore(name, head);
         }
+
+        if (head) {
+            head.parentNode.removeChild(head);
+        }
+    }
+
+    function viewBackPlace(arrow) {
+        var name = document.querySelector('h1.pg-phone-name');
+
+        if (name && VIEW_BACK_PHONE && VIEW_BACK_PHONE.matches) {
+            var head = name.parentNode.classList.contains('pg-phone-head') ? name.parentNode : null;
+
+            if (!head) {
+                head = el('div', 'pg-phone-head pg-print-none');
+                head.setAttribute('data-ws-view-back', '1');
+                name.parentNode.insertBefore(head, name);
+                name.classList.remove('pg-print-none');
+                head.appendChild(name);
+            }
+
+            head.insertBefore(arrow, name);
+
+            return true;
+        }
+
+        var strip = document.querySelector('.pg-breadcrumb');
 
         if (!strip) {
             var main = document.getElementById('content');
 
             if (!main || !main.parentNode) {
-                return null;
+                return false;
             }
 
             strip = el('div', 'pg-breadcrumb pg-print-none');
             strip.setAttribute('data-ws-view-back', '1');
             main.parentNode.insertBefore(strip, main);
+        }
+
+        strip.insertBefore(arrow, strip.firstChild);
+
+        return true;
+    }
+
+    function viewBack(label, onBack, refocusKey) {
+        var arrow = document.getElementById('ws-view-back');
+
+        if (arrow) {
+            viewBackLift(arrow);
+        }
+
+        if (!label) {
+            return null;
         }
 
         arrow = el('button', 'pg-backbtn no-popover');
@@ -35562,9 +35615,35 @@
 
         arrow.appendChild(el('span', 'bi bi-arrow-left')).setAttribute('aria-hidden', 'true');
         arrow.addEventListener('click', onBack);
-        strip.insertBefore(arrow, strip.firstChild);
 
-        return arrow;
+        return viewBackPlace(arrow) ? arrow : null;
+    }
+
+    // The width crossed 768px while a view's arrow shows: it moves to the
+    // other place, keeping focus when it had it.
+    function viewBackWidth() {
+        var arrow = document.getElementById('ws-view-back');
+
+        if (!arrow) {
+            return;
+        }
+
+        var focused = (document.activeElement === arrow);
+
+        viewBackLift(arrow);
+        viewBackPlace(arrow);
+
+        if (focused) {
+            arrow.focus();
+        }
+    }
+
+    if (VIEW_BACK_PHONE) {
+        if (VIEW_BACK_PHONE.addEventListener) {
+            VIEW_BACK_PHONE.addEventListener('change', viewBackWidth);
+        } else if (VIEW_BACK_PHONE.addListener) {
+            VIEW_BACK_PHONE.addListener(viewBackWidth);
+        }
     }
 
     // ── The Flows editor over a channel ───────────────────────────────
