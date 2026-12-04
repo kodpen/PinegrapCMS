@@ -679,7 +679,22 @@ function pg_picture_tr_language_place($src, $room, $before, $after)
             $x += $w0 - $w;
         }
 
-        return array('x' => pg_picture_tr_js_round($x, 2), 'y' => pg_picture_tr_js_round($num('y') + ($before['h'] - $h) / 2, 2));
+        $y = $num('y') + ($before['h'] - $h) / 2;
+
+        if (!$num('rot')) {
+            return array('x' => pg_picture_tr_js_round($x, 2), 'y' => pg_picture_tr_js_round($y, 2));
+        }
+
+        // A turned text: the aligned end moves along its own turned line,
+        // around the source's middle, not along the picture's axes.
+        $a = $num('rot') * M_PI / 180;
+        $px = $x + $w / 2 - ($num('x') + $w0 / 2);
+        $py = $y + $h / 2 - ($num('y') + $h0 / 2);
+
+        return array(
+            'x' => pg_picture_tr_js_round($num('x') + $w0 / 2 + $px * cos($a) - $py * sin($a) - $w / 2, 2),
+            'y' => pg_picture_tr_js_round($num('y') + $h0 / 2 + $px * sin($a) + $py * cos($a) - $h / 2, 2),
+        );
     }
 
     $x = $num('x');

@@ -288,6 +288,34 @@ function test_picture_fit_place()
 	}
 }
 
+// A turned text whose translation is shorter keeps its aligned end on its
+// own turned line: it is not slid across the picture's axes.
+function test_picture_fit_place_turned_inside()
+{
+	if (!function_exists('pg_picture_tr_language_place')) {
+		pg_assert_true(false, 'pg_picture_tr_language_place() is missing');
+
+		return;
+	}
+
+	$src = array('x' => 100, 'y' => 100, 'w' => 100, 'h' => 25, 'align' => 'left', 'rot' => 90);
+	$room = array('x' => 20, 'y' => 20, 'w' => 300, 'h' => 200);
+
+	pg_assert_same(array('x' => 125.0, 'y' => 75.0), pg_picture_tr_language_place($src, $room, array('w' => 100, 'h' => 25), array('w' => 50, 'h' => 25)), 'turned 90: its start stays on its line');
+	$src['align'] = 'right';
+	pg_assert_same(array('x' => 125.0, 'y' => 125.0), pg_picture_tr_language_place($src, null, array('w' => 100, 'h' => 25), array('w' => 50, 'h' => 25)), 'turned 90, right: its end stays on its line');
+	$src['align'] = 'center';
+	pg_assert_same(array('x' => 125.0, 'y' => 100.0), pg_picture_tr_language_place($src, $room, array('w' => 100, 'h' => 25), array('w' => 50, 'h' => 25)), 'turned 90, centred: its middle kept');
+
+	$r = picture_fit_node('console.log(JSON.stringify(['
+		. 'M.languagePlace({ x: 100, y: 100, w: 100, h: 25, align: "left", rot: 90 }, { x: 20, y: 20, w: 300, h: 200 }, { w: 100, h: 25 }, { w: 50, h: 25 }),'
+		. 'M.languagePlace({ x: 100, y: 100, w: 100, h: 25, align: "right", rot: 90 }, null, { w: 100, h: 25 }, { w: 50, h: 25 })]));');
+
+	if ($r !== null) {
+		pg_assert_same(array(array('x' => 125, 'y' => 75), array('x' => 125, 'y' => 125)), $r, 'the script keeps it on its line alike');
+	}
+}
+
 // The measure: every layout at each ratio, fitted by the old rule (the
 // source's box) and by the room. No text ends smaller than before, no
 // layout is marked that was not, fewer are, and both twins agree.

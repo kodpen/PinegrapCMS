@@ -3075,7 +3075,20 @@
         var w0 = Number(src.w) || 0, h0 = Number(src.h) || 0, w = after.w, h = after.h;
 
         if (!room || ((w <= w0 + 1e-9) && (h <= before.h + 1e-9))) {
-            return { x: textFit(src, after).x, y: Math.round(((Number(src.y) || 0) + (before.h - h) / 2) * 100) / 100 };
+            var ix = textFit(src, after).x, iy = (Number(src.y) || 0) + (before.h - h) / 2, ia = (Number(src.rot) || 0) * Math.PI / 180;
+
+            if (!ia) {
+                return { x: ix, y: Math.round(iy * 100) / 100 };
+            }
+
+            // A turned text: the aligned end moves along its own turned
+            // line, around the source's middle, not along the picture's axes.
+            var ipx = ix + w / 2 - ((Number(src.x) || 0) + w0 / 2), ipy = iy + h / 2 - ((Number(src.y) || 0) + h0 / 2);
+
+            return {
+                x: Math.round(((Number(src.x) || 0) + w0 / 2 + ipx * Math.cos(ia) - ipy * Math.sin(ia) - w / 2) * 100) / 100,
+                y: Math.round(((Number(src.y) || 0) + h0 / 2 + ipx * Math.sin(ia) + ipy * Math.cos(ia) - h / 2) * 100) / 100
+            };
         }
 
         var x = Number(src.x) || 0, y = (Number(src.y) || 0) + (h0 - h) / 2, cx = (Number(src.x) || 0) + w0 / 2, cy = (Number(src.y) || 0) + h0 / 2;
