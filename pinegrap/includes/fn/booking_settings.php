@@ -461,28 +461,38 @@ function pg_booking_settings_new_member_hours($own, $workweek)
 
 /**
  * A staff member's line in their row: whether they take bookings, how many
- * of the known services they take, and the days of their weekly hours, a run
- * of three days or more as "Mon–Fri". Pure.
+ * of the known services they take, and the days of their weekly hours in
+ * the order the week starts on, a run of three days or more as "Mon–Fri" (in
+ * a week starting on Sunday, "Sun–Thu"). Pure.
  *
- * @param array $member a booking_staff row
- * @param int[] $known  the ids of the services
+ * @param array $member    a booking_staff row
+ * @param int[] $known     the ids of the services
+ * @param int   $first_day 0 (Sunday) or 1 (Monday), as the hours grid
  * @return string
  */
-function pg_booking_settings_staff_line($member, $known)
+function pg_booking_settings_staff_line($member, $known, $first_day = 1)
 {
     $short = array(1 => lang('Mon'), 2 => lang('Tue'), 3 => lang('Wed'), 4 => lang('Thu'), 5 => lang('Fri'), 6 => lang('Sat'), 7 => lang('Sun'));
     $count = count(pg_booking_settings_service_ids(pg_booking_json($member['service_ids'] ?? array()), array_map('intval', (array) $known)));
-    $days = array_keys(pg_booking_hours_clean($member['hours'] ?? array()));
+    $hours = pg_booking_hours_clean($member['hours'] ?? array());
     $runs = array();
+    $previous = null;
 
-    foreach ($days as $day) {
-        $last = count($runs) - 1;
+    // Runs follow the week's positions, so Sunday joins Monday in a week
+    // that starts on Sunday.
+    foreach (pg_booking_settings_week_days($first_day) as $position => $day) {
 
-        if (($last >= 0) && (end($runs[$last]) === $day - 1)) {
-            $runs[$last][] = $day;
+        if (!isset($hours[$day])) {
+            continue;
+        }
+
+        if (($previous !== null) && ($previous === $position - 1)) {
+            $runs[count($runs) - 1][] = $day;
         } else {
             $runs[] = array($day);
         }
+
+        $previous = $position;
     }
 
     $parts = array();

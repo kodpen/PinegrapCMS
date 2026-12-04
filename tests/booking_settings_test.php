@@ -350,6 +350,13 @@ function test_booking_settings_staff_line()
 	pg_assert_same('Takes no bookings · 1 service · Mon, Wed', pg_booking_settings_staff_line(array('enabled' => 0, 'service_ids' => '[3]', 'hours' => '{"1":[["09:00","17:00"]],"3":[["09:00","17:00"]]}'), array(3)));
 	pg_assert_same('Takes bookings · No service · Mon–Wed, Sat, Sun', pg_booking_settings_staff_line(array('enabled' => 1, 'service_ids' => '[]', 'hours' => '{"1":[["09:00","17:00"]],"2":[["09:00","17:00"]],"3":[["09:00","17:00"]],"6":[["10:00","14:00"]],"7":[["10:00","14:00"]]}'), array(3)));
 	pg_assert_same('Takes bookings · 1 service · No weekly hours', pg_booking_settings_staff_line(array('enabled' => 1, 'service_ids' => '[3]', 'hours' => '{}'), array(3)));
+
+	// A week that starts on Sunday reads its days in the grid's order.
+	$sunday = array('enabled' => 1, 'service_ids' => '[3]', 'hours' => '{"7":[["09:00","17:00"]],"1":[["09:00","17:00"]],"2":[["09:00","17:00"]],"3":[["09:00","17:00"]],"4":[["09:00","17:00"]]}');
+
+	pg_assert_same('Takes bookings · 1 service · Sun–Thu', pg_booking_settings_staff_line($sunday, array(3), 0), 'Sunday to Thursday is one run');
+	pg_assert_same('Takes bookings · 1 service · Mon–Thu, Sun', pg_booking_settings_staff_line($sunday, array(3), 1), 'in a Monday week Sunday comes last');
+	pg_assert_same('Takes bookings · 1 service · Mon, Wed, Sat', pg_booking_settings_staff_line(array('enabled' => 1, 'service_ids' => '[3]', 'hours' => '{"6":[["09:00","17:00"]],"1":[["09:00","17:00"]],"3":[["09:00","17:00"]]}'), array(3), 0), 'Saturday ends a Sunday week');
 }
 
 // A service's row says its length, its price and whether it can be booked.
@@ -439,7 +446,7 @@ function test_booking_settings_staff_rows_and_drawers()
 	pg_assert_contains("lang('Add a staff member')", $pane);
 	pg_assert_contains('pg_settings_drawer($drawer, h($member[\'person\'])', $pane);
 	pg_assert_contains('pg_booking_settings_member_drawer(\'new\')', $pane);
-	pg_assert_contains('pg_booking_settings_staff_line($member, $booking_service_ids)', $pane);
+	pg_assert_contains('pg_booking_settings_staff_line($member, $booking_service_ids, $booking_first_day)', $pane);
 	pg_assert_contains('href="#settings/workspace_team/pgset-ws-calendar"', $pane);
 	pg_assert_contains("\$booking_hours_grid('booking_staff[new]'", $pane);
 	pg_assert_contains('data-pg-booking-hours="', $pane);
