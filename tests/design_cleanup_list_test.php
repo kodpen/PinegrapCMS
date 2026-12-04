@@ -249,3 +249,17 @@ function test_design_cleanup_list_page_row_reads_meta_tags_and_structured_data()
 	pg_assert_true(isset($refs['files']['share-card.png']), 'a share picture of the page meta tags');
 	pg_assert_true(isset($refs['files']['brand-logo.svg']), 'a logo of the page structured data');
 }
+
+// An ad's caption is rich text as its content is, and may hold a picture:
+// the Files list must read it, or "Remove" deletes a picture an ad shows.
+function test_design_cleanup_list_reads_the_ad_caption()
+{
+	$ads = null;
+	foreach (pg_cleanup_text_sources() as $src) {
+		if ($src[0] === 'ads') {
+			$ads = $src;
+		}
+	}
+	pg_assert_true(is_array($ads), 'ads are read');
+	pg_assert_same(array('content', 'caption'), $ads[2], 'content and caption');
+}

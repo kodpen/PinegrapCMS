@@ -347,7 +347,7 @@ function pg_cleanup_text_sources()
         array('product_groups', 'id', array('image_name', 'description', 'short_description'), 'markup'),
         array('calendar_events', 'id', array('full_description'), 'markup'),
         array('email_campaigns', 'id', array('body'), 'markup'),
-        array('ads', 'id', array('content'), 'markup'),
+        array('ads', 'id', array('content', 'caption'), 'markup'),
     );
 }
 
