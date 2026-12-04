@@ -113,8 +113,10 @@ function pg_profile_flow_wait($profile, $max)
         }
 
         // The Wait box moves a moment on to its time of day, never back: a
-        // send time before the start would land later than the profile's.
-        if ($before && ($length > 0) && ($time !== '')) {
+        // send time before the start would land later than the profile's,
+        // with no length too (the profile then sends on the start's day or
+        // the day before, the Wait box after the start).
+        if ($before && ($time !== '')) {
             return $refuse(array('string' => 'It sends at a time of day before the calendar event\'s start, which a Wait box would move to later.'));
         }
 

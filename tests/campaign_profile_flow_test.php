@@ -108,6 +108,10 @@ function test_campaign_profile_flow_waits()
 	pg_assert_false($wait($calendar + array('schedule_length' => 2, 'schedule_time' => '09:00:00'))['ok'], 'a time of day before the start moves later');
 	pg_assert_false($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_length' => 1))['ok'], 'after the start');
 	pg_assert_true($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_time' => '18:00:00'))['ok'], 'at the start, then a time of day');
+	// Before the start with no length: the profile sends at that time on
+	// the day of the start or the day before, never after the start.
+	pg_assert_false($wait($calendar + array('schedule_time' => '09:00:00'))['ok'], 'a time of day before the start, length 0, moves later');
+	pg_assert_true($wait($calendar)['ok'], 'at the start itself');
 }
 
 function test_campaign_profile_flow_email()
