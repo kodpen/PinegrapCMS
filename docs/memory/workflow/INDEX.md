@@ -58,6 +58,7 @@
 - bug-hunt-areas-amazon-connector.md: Bug hunt of the Amazon marketplace connector (2026-12-01, PR #12695): what was read, the three faults fixed, the two issues opened, what read clean
 - bug-hunt-areas-api-new-routes.md: The bug hunt of the API routes and MCP tools new in 2026.11.0 (VS8, WQ8, LJ6, SJ6, DV6, share links; PR of 2026-11-24): the two queue faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-api-shared-layer.md: The bug hunt of the external API's shared layer (fault, manners, response, router, preconditions, idempotency; channel message 10241, area c, PR #10615): three faults fixed, what was read clean
+- bug-hunt-areas-app-key-mail-send.md: Third bug hunt of an application key sending e-mail under its own permission (2026-12-04, #13132): the row with the Workspace off and its Turkish label fixed, what read clean, the sandbox
 - bug-hunt-areas-app-key-mail.md: Bug hunt of Application Access's Advanced e-mail row (2026-12-02): two faults fixed, a finding left to #12896, what read clean, the screens on a sandbox
 - bug-hunt-areas-app-mail-send.md: The bug hunt of an application key's own e-mail send and the outgoing mail queue, 2026-12-02, #12896: four faults fixed, what read clean
 - bug-hunt-areas-application-review.md: Bug hunt of the application review desk (Forms › Application programmes, named by the architect 2026-11-26, request 3016): five faults fixed in #11757, what was read clean, what was left [decision: here]
@@ -186,6 +187,7 @@
 - bug-hunt-areas-notes-export.md: Bug hunt in the Workspace notes export (2026-12-01, PR #12613): zip file names, the print page's last editor, time for a large vault, shared_by in a single download; fixed
 - bug-hunt-areas-notes-import.md: The bug hunt of the notes import (zip, Evernote, Keep, web page, Notion, OneNote), 2026-11-29, PR #12495: three faults fixed (tags made by a file, OneNote page size, YAML escapes); what read clean
 - bug-hunt-areas-notes-lock.md: Bug hunt in the notes lock (2026-11-29, PR #12492): locked notes named by their first line, table headers in the import picker, the notes import compare; fixed
+- bug-hunt-areas-notes-screen.md: The bug hunt in the My Notes screen as redrawn by NR1 to NR3 (2026-12-04, #13138): two folder faults fixed, three workspace.js faults left as issues, what read clean
 - bug-hunt-areas-notifications-bell.md: The bug hunt of the panel's bell and the mails it sends (2026-11-24, #11438): the seven faults fixed, what was read clean, what was judged decided [decision: here]
 - bug-hunt-areas-oauth-connected-accounts.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
 - bug-hunt-areas-office-docx-edit.md: Bug hunt of Word documents edited in place, server side (DA1-DA7, 2026-11-28): what was fixed, what read clean, what was left [decision: here]
@@ -224,6 +226,7 @@
 - bug-hunt-areas-product-editing.md: The bug hunt of product editing in the panel (2026-12-01): four faults fixed, what was read clean, what earlier hunts had read
 - bug-hunt-areas-product-feeds.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
 - bug-hunt-areas-product-form-uploads.md: The bug hunt of product form file uploads (#10782, 2026-11-20): the two faults fixed, the issue opened, what was read clean [decision: here]
+- bug-hunt-areas-product-insights.md: Second bug hunt of Edit Product's Performance card (2026-12-04, #13139): three faults fixed, issue #13145 opened, a Returns question for the architect, what was read clean
 - bug-hunt-areas-product-picture-tiles.md: Bug hunt of the product picture tiles PT3 to PT7 (2026-12-03): picture menu, file actions, compress switch, variant strip, contact photo; fixed, clean, left
 - bug-hunt-areas-product-questions.md: The bug hunt of product questions (2026-12-02): four faults fixed in the reply rules, the second answer, the answer's notification and the widget, what was read clean
 - bug-hunt-areas-product-variants-stock.md: The bug hunt of product variants and stock (area 30, 2026-11-24): three faults fixed, what was left for a decision, what was read clean

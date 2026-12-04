@@ -418,7 +418,7 @@ description: Generated from the module field of the memory files: each includes/
 - `product_customs`: [[carrier-label-customs]], [[product-customs-fields]]
 - `product_feeds`: [[bug-hunt-areas-product-feeds]], [[market-product-feed]]
 - `product_form_uploads`: [[bug-hunt-areas-product-form-uploads]], [[cart-product-form-file-field]], [[product-form-upload-api-csv-completion]], [[product-form-upload-field]], [[product-form-upload-order-readers]], [[product-form-upload-sweep]], [[product-form-uploads]]
-- `product_insights`: [[bug-hunt-product-insights]], [[product-insights]], [[product-insights-card]], [[product-insights-module]]
+- `product_insights`: [[bug-hunt-areas-product-insights]], [[bug-hunt-product-insights]], [[product-insights]], [[product-insights-card]], [[product-insights-module]]
 - `product_list`: [[main-menu-products-out-of-stock]], [[product-list-paging]], [[product-list-stock-views]], [[product-modify-dialog]]
 - `product_questions`: [[bug-hunt-areas-product-questions]], [[comments-widget-two-forms]], [[product-questions]], [[product-questions-output]]
 - `prototype`: [[designer-prototype-viewer]], [[designer-prototype-viewer-links]], [[prototype-flow-viewer]], [[prototype-viewer-missed-click]], [[prototype-viewer-sizes]], [[release-bundle-preview]]
