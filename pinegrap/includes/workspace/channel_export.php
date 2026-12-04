@@ -257,11 +257,11 @@ function ws_channel_export_task_due($task)
 
 /**
  * A task posted to the channel as one line: its number, title and status,
- * then its due date and people when it has them. A task the reader may not
- * see is only its number, as its card on the screen.
+ * then its due date, people and labels when it has them. A task the reader
+ * may not see is only its number, as its card on the screen.
  *
  * @param array $task number, title, status (its label), due ('' for none),
- *                    people (names), hidden
+ *                    people (names), labels (names), hidden
  * @return string
  */
 function ws_channel_export_task_line($task)
@@ -280,6 +280,10 @@ function ws_channel_export_task_line($task)
 
     if (!empty($task['people'])) {
         $parts[] = implode(', ', (array) $task['people']);
+    }
+
+    if (!empty($task['labels'])) {
+        $parts[] = lang(array('string' => 'Labels: {var:1}', 'vars' => implode(', ', (array) $task['labels'])));
     }
 
     return lang(array('string' => 'Task: {var:1}', 'vars' => implode(' · ', array_filter($parts, 'strlen'))));
@@ -545,8 +549,8 @@ function ws_channel_export_payloads($viewer, $rows)
  * The tasks posted in these messages (kind task), each given the parts of
  * its line (ws_channel_export_task_line()) as task, for this reader: the
  * same tasks the screen draws as cards (ws_message_payload()). A task the
- * reader may not see is its number only. Three queries in all: the tasks,
- * their people, the people's names.
+ * reader may not see is its number only. Four queries in all: the tasks,
+ * their people, the people's names, their labels.
  *
  * @param array   $viewer
  * @param array[] $messages payloads; a discussion's messages included
@@ -589,6 +593,7 @@ function ws_channel_export_tasks($viewer, $messages)
     }
 
     $people = ws_people(array_values($everyone));
+    $labels = function_exists('ws_task_labels_map') ? ws_task_labels_map(array_keys($tasks)) : array();
     $lines = array();
 
     foreach ($tasks as $task_id => $task) {
@@ -613,6 +618,7 @@ function ws_channel_export_tasks($viewer, $messages)
             'status' => ws_task_status_label((string) $task['status']),
             'due'    => ws_channel_export_task_due($task),
             'people' => $names,
+            'labels' => array_column($labels[$task_id] ?? array(), 'name'),
         );
     }
 

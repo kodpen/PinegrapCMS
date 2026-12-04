@@ -708,7 +708,9 @@
                     due_in_days: (due.value === '') ? null : parseInt(due.value, 10),
                     estimate_minutes: parseInt(estimate.value, 10) || 0,
                     assign: assign.value,
-                    checklist: checklist
+                    checklist: checklist,
+                    // Carried as the template holds them; no field edits them.
+                    labels: row.data.labels || []
                 };
             };
 
@@ -842,7 +844,8 @@
                 }),
                 notes: notes.map(function (row) { return row.data; }).filter(function (note) {
                     return (note.title || '').trim() !== '' || (note.body || '').trim() !== '';
-                })
+                }),
+                labels: body.labels || []
             });
 
             rich.forEach(function (item) {

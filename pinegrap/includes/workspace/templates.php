@@ -126,7 +126,7 @@ function ws_template_days($value)
  */
 function ws_template_body_clean($json)
 {
-    $empty = array('tasks' => array(), 'notes' => array());
+    $empty = array('tasks' => array(), 'notes' => array(), 'labels' => array());
     $fail = function ($error) use ($empty) {
         return array('ok' => false, 'error' => $error, 'body' => $empty);
     };
@@ -216,6 +216,7 @@ function ws_template_body_clean($json)
             'assign'           => ws_template_assign_valid($assign) ? $assign : 'none',
             'checklist'        => $checklist,
             'depends_on'       => array_values($depends),
+            'labels'           => ws_template_task_labels_clean($task['labels'] ?? array()),
         );
     }
 
@@ -236,13 +237,205 @@ function ws_template_body_clean($json)
         $notes[] = array('title' => $title, 'body' => $body);
     }
 
-    $body = array('tasks' => $tasks, 'notes' => $notes);
+    $body = array('tasks' => $tasks, 'notes' => $notes, 'labels' => ws_template_labels_clean($data['labels'] ?? array()));
 
     if (strlen(json_encode($body, JSON_UNESCAPED_UNICODE)) > WS_TEMPLATE_BODY_BYTES) {
         return $fail(lang('The template is too long to keep: shorten its notes or take some tasks out.'));
     }
 
     return array('ok' => true, 'error' => '', 'body' => $body);
+}
+
+/**
+ * The key two label names are the same by in a template: case and spaces
+ * run together do not count. Pure.
+ *
+ * @param mixed $name
+ * @return string
+ */
+function ws_template_label_key($name)
+{
+    return is_scalar($name) ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $name)), 'UTF-8') : '';
+}
+
+/**
+ * The channel's own labels a template carries: name (40 characters) and one
+ * of the eight tones, each name once, 30 at most (a channel's limit). Pure.
+ *
+ * @param mixed $labels
+ * @return array[] name, tone
+ */
+function ws_template_labels_clean($labels)
+{
+    $tones = array('gray', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'violet');
+
+    if (function_exists('ws_label_tones')) {
+        $tones = ws_label_tones();
+    }
+
+    $max = defined('WS_LABELS_CHANNEL_MAX') ? (int) WS_LABELS_CHANNEL_MAX : 30;
+    $out = array();
+    $seen = array();
+
+    foreach (is_array($labels) ? $labels : array() as $label) {
+        if (!is_array($label)) {
+            continue;
+        }
+
+        $name = mb_substr(trim((string) preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', is_scalar($label['name'] ?? null) ? (string) $label['name'] : '')), 0, 40, 'UTF-8');
+        $key = ws_template_label_key($name);
+
+        if (($name === '') || isset($seen[$key]) || (count($out) >= $max)) {
+            continue;
+        }
+
+        $seen[$key] = true;
+        $tone = (string) ($label['tone'] ?? '');
+        $out[] = array('name' => $name, 'tone' => in_array($tone, $tones, true) ? $tone : 'gray');
+    }
+
+    return $out;
+}
+
+/**
+ * The label names one task of a template carries: each once, ten at most
+ * (what a task carries). Pure.
+ *
+ * @param mixed $names
+ * @return string[]
+ */
+function ws_template_task_labels_clean($names)
+{
+    $max = defined('WS_TASK_LABELS_MAX') ? (int) WS_TASK_LABELS_MAX : 10;
+    $out = array();
+    $seen = array();
+
+    foreach (is_array($names) ? $names : array() as $name) {
+        $name = is_scalar($name) ? mb_substr(trim((string) preg_replace('/[\x00-\x1F\x7F\s]+/u', ' ', (string) $name)), 0, 40, 'UTF-8') : '';
+        $key = ws_template_label_key($name);
+
+        if (($name === '') || isset($seen[$key]) || (count($out) >= $max)) {
+            continue;
+        }
+
+        $seen[$key] = true;
+        $out[] = $name;
+    }
+
+    return $out;
+}
+
+/**
+ * The labels a template's task gets in the channel it is applied to: each
+ * name the first offered label of that name (the team's before the
+ * channel's); a name no label has is left out. Pure.
+ *
+ * @param string[] $names   ws_template_task_labels_clean()
+ * @param array[]  $offered id, name (ws_labels_offered())
+ * @return int[]
+ */
+function ws_template_label_ids($names, $offered)
+{
+    $by_key = array();
+
+    foreach ((array) $offered as $label) {
+        $key = ws_template_label_key($label['name'] ?? '');
+
+        if (($key !== '') && !isset($by_key[$key])) {
+            $by_key[$key] = (int) $label['id'];
+        }
+    }
+
+    $ids = array();
+
+    foreach ((array) $names as $name) {
+        $id = $by_key[ws_template_label_key($name)] ?? 0;
+
+        if (($id > 0) && !in_array($id, $ids, true)) {
+            $ids[] = $id;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The template's channel labels a channel does not have yet by name, the
+ * team's counting as had: what applying it makes. Pure.
+ *
+ * @param array[] $wanted ws_template_labels_clean()
+ * @param array[] $have   name (the team's and the channel's labels)
+ * @return array[] name, tone
+ */
+function ws_template_labels_missing($wanted, $have)
+{
+    $keys = array();
+
+    foreach ((array) $have as $label) {
+        $keys[ws_template_label_key($label['name'] ?? '')] = true;
+    }
+
+    $out = array();
+
+    foreach ((array) $wanted as $label) {
+        if (!isset($keys[ws_template_label_key($label['name'])])) {
+            $out[] = $label;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Makes the channel labels a template carries that the channel lacks, when
+ * the person may make the channel's labels, and gives back the labels the
+ * channel's tasks may take.
+ *
+ * @param array   $viewer
+ * @param array   $channel
+ * @param array[] $wanted ws_template_labels_clean()
+ * @return array[] ws_labels_offered()
+ */
+function ws_template_labels_apply($viewer, $channel, $wanted)
+{
+    if (!function_exists('ws_labels_ready') || !ws_labels_ready()) {
+        return array();
+    }
+
+    $channel_id = (int) $channel['id'];
+
+    if (!empty($wanted) && ws_label_can_manage($viewer, $channel_id)) {
+        $have = array_merge(ws_labels_rows(0, true), ws_labels_rows($channel_id, true));
+
+        foreach (ws_template_labels_missing($wanted, $have) as $label) {
+            // A refusal (the channel's limit) leaves the rest unmade too.
+            if (!ws_label_save($viewer, array('name' => $label['name'], 'tone' => $label['tone']), null, $channel_id)['ok']) {
+                break;
+            }
+        }
+    }
+
+    return ws_labels_offered($viewer, $channel_id);
+}
+
+/**
+ * The names of a task's labels a template keeps: archived ones are left
+ * out, as no picker offers them any more. Pure.
+ *
+ * @param array[] $labels ws_task_labels_map() entries: name, archived
+ * @return string[]
+ */
+function ws_template_task_label_names($labels)
+{
+    $names = array();
+
+    foreach ((array) $labels as $label) {
+        if (is_array($label) && empty($label['archived'])) {
+            $names[] = (string) ($label['name'] ?? '');
+        }
+    }
+
+    return ws_template_task_labels_clean($names);
 }
 
 /**
@@ -1078,7 +1271,9 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         }
     }
 
-    foreach ($planned as $data) {
+    $offered = ($broke === '') ? ws_template_labels_apply($viewer, $channel, $body['labels'] ?? array()) : array();
+
+    foreach ($planned as $index => $data) {
         if ($broke !== '') {
             break;
         }
@@ -1091,6 +1286,15 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         }
 
         $made[] = (int) $created['task_id'];
+        $label_ids = ws_template_label_ids($body['tasks'][$index]['labels'] ?? array(), $offered);
+
+        if (!empty($label_ids) && is_array($task = ws_task($created['task_id']))) {
+            $check = ws_task_labels_check($viewer, $task, $label_ids);
+
+            if ($check['ok']) {
+                ws_task_labels_write($task, $check['ids']);
+            }
+        }
     }
 
     // The order of the tasks (task links are kept by ws_task_link_add(),
@@ -1260,10 +1464,13 @@ function ws_template_from_channel($viewer, $channel)
 {
     $today = date('Y-m-d');
     $tasks = array();
-
-    foreach ((array) db_items("SELECT * FROM ws_tasks
+    $rows = (array) db_items("SELECT * FROM ws_tasks
         WHERE channel_id = '" . (int) $channel['id'] . "' AND status IN ('todo', 'doing', 'waiting')
-        ORDER BY (due_date IS NULL), due_date, id LIMIT " . WS_TEMPLATE_TASKS_MAX) as $row) {
+        ORDER BY (due_date IS NULL), due_date, id LIMIT " . WS_TEMPLATE_TASKS_MAX);
+    $labels_ready = function_exists('ws_labels_ready') && ws_labels_ready();
+    $task_labels = $labels_ready ? ws_task_labels_map(array_column($rows, 'id')) : array();
+
+    foreach ($rows as $row) {
 
         $split = ws_template_split_checklist($row['description']);
         $start = ws_template_days_until($today, (string) $row['start_date']);
@@ -1285,7 +1492,15 @@ function ws_template_from_channel($viewer, $channel)
             'assign'           => !empty($assignees) ? 'user:' . (int) $assignees[0] : (((int) $row['department_id'] > 0) ? 'department:' . (int) $row['department_id'] : 'none'),
             'checklist'        => $split['items'],
             'depends_on'       => array(),
+            'labels'           => ws_template_task_label_names($task_labels[(int) $row['id']] ?? array()),
         );
+    }
+
+    // The channel's own labels; the team's are every channel's already.
+    $labels = array();
+
+    foreach ($labels_ready ? ws_labels_rows((int) $channel['id']) : array() as $label) {
+        $labels[] = array('name' => (string) $label['name'], 'tone' => (string) $label['tone']);
     }
 
     $notes = array();
@@ -1317,10 +1532,10 @@ function ws_template_from_channel($viewer, $channel)
 
     // Cut to what a template keeps; the screen shows the draft as it will be
     // kept.
-    $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => $notes));
+    $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => $notes, 'labels' => $labels));
 
     if (!$clean['ok']) {
-        $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => array()));
+        $clean = ws_template_body_clean(array('tasks' => $tasks, 'notes' => array(), 'labels' => $labels));
     }
 
     return array(

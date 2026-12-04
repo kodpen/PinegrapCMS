@@ -152,6 +152,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
     }
 
     $assignees = ws_task_assignees_map($ids);
+    $dots = function_exists('ws_task_label_dots_map') ? ws_task_label_dots_map($ids) : array();
     $department_people = ((int) $department_id > 0) ? ws_department_member_ids($department_id) : array();
     $month_tasks = array();
     $spans = array();
@@ -216,6 +217,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
             'dated'    => ($due !== ''),
             'due_date' => $due,
             'people'   => array_values($people),
+            'labels'   => $dots[$task_id] ?? array(),
         );
 
         if ($first === $last) {
