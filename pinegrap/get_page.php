@@ -3394,11 +3394,23 @@ if (function_exists('pg_page_cache_apply')) {
 	));
 }
 
+// The name this view and visit are counted on: a public record's own
+// address, the one its canonical link prints, else the page that drew it
+// (includes/fn/visitor_record_landing.php). The page cache's beacon carries
+// the same name, so a view answered from the copy counts alike.
+$pg_visitor_page_name = $page_name;
+if ((VISITOR_TRACKING == true) && !$pg_panel_preview) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_record_landing.php');
+	$pg_visitor_page_name = pg_visitor_record_landing_name($page_name,
+		pg_visitor_record_landing($page_id, $page_name, (string) $page_type, ($access_control_type == 'public')),
+		PATH);
+}
+
 // The page cache's own copy, for the router to answer the next anonymous
 // visit with: only a page the gate above found cacheable, asked for by its
 // own address (includes/fn/page_cache.php).
 if (function_exists('pg_page_cache_store_page')) {
-	pg_page_cache_store_page($content, $page_id, $page_name);
+	pg_page_cache_store_page($content, $page_id, $pg_visitor_page_name);
 }
 
 // A feed answered to a reader who is not signed in carries its validators,
@@ -3441,7 +3453,7 @@ if (($rendered_html_page == true) && ($toolbar == false)) {
 // if visitor tracking is on, and this is not the panel's own preview
 if ((VISITOR_TRACKING == true) && !$pg_panel_preview)
 {
-	update_visitor_page_data($page_name, $page_id);
+	update_visitor_page_data($pg_visitor_page_name, $page_id);
 }
 // If this is a private page, then log access so admins can keep track of users accessing private
 // content.  We wait until now to log, for performance reasons, so that the page content will
