@@ -14,7 +14,7 @@ module: design_template_booking
 - The person who publishes. A Bookings staff member is a panel user (`booking_staff.user_id`, no name column), so a sample person would need a new sign-in; none is made. They get every sample service and the template's hours. Already staff: their hours stay when they have some, the services are added.
 
 ## When does Publish make them?
-- One set-up of `pg_design_template_publish_setups()` ('booking', after 'features'), so the Publish sheet of a never-saved template design lists each service with its minutes and "You, as the staff member who is booked" with its days, under the note "Sample services for the booking page: …".
+- One set-up of `pg_design_template_publish_setups()` ('booking', after 'features'), so the Publish sheet of a never-saved template design lists each service with its minutes and "Staff: you" with its days, under the note "Sample services for the booking page: …".
 - Only while `booking_services` is empty and the booking tables exist (`pg_design_template_booking_due()`); a site that set its bookings up keeps them. One Site Log line names the services.
 - A site installed with a template gets them too (`includes/install_design_template.php` runs the set-ups).
 

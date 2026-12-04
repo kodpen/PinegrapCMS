@@ -5302,6 +5302,7 @@
     "Staff sign in with their own panel account. The permissions are the most a device may reach.": "Ekip kendi panel hesabıyla oturum açar. İzinler, bir cihazın en çok erişebileceği sınırdır.",
     "Staff who open the page in edit mode see and fill this; on a visitor's submission the field's default value is saved (Input → Value).": "Sayfayı düzenleme modunda açan yetkili personel görür ve doldurur; ziyaretçinin gönderiminde alanın varsayılan değeri kaydedilir (Input → Value).",
     "Staff, from the panel": "Personel, panelden",
+    "Staff: you": "Personel: siz",
     "Staff: {var:1}": "Yönetici: {var:1}",
     "Stage": "Aşama",
     "Stage Body": "Aşama Gövdesi",

@@ -190,7 +190,7 @@ function pg_design_template_booking_items($booking)
             'setup' => 'booking',
             'key'   => 'staff',
             'icon'  => 'bi-person-check',
-            'label' => lang('You, as the staff member who is booked'),
+            'label' => lang('Staff: you'),
             'line'  => lang(array('string' => '{var:1} days a week', 'vars' => count($booking['hours']))),
         );
     }
