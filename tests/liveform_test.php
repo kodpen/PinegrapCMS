@@ -292,3 +292,21 @@ function test_liveform_prefill_only_stops_after_a_posted_save()
 		pg_assert_false($form->prefill(), 'a posted save keeps the posted values');
 	});
 }
+
+// A marked field gets is-invalid; a form-ghost input inside a form-adorn
+// wrapper gets no inline red border, which drew a second frame inside the
+// wrapper's own, and a plain field after it still gets one.
+function test_liveform_ghost_field_error_has_no_inline_border()
+{
+	_test_liveform_with_session(function ($form) {
+		$form->mark_error('amount', 'Too large.');
+		$form->mark_error('note', 'Required.');
+
+		$ghost = $form->output_field(array('type' => 'text', 'name' => 'amount', 'id' => 'amount', 'class' => 'form-ghost text-end'));
+		pg_assert_contains('is-invalid', $ghost, 'the ghost input is marked');
+		pg_assert_false(strpos($ghost, 'border: red') !== false, 'the ghost input has no inline border');
+
+		$plain = $form->output_field(array('type' => 'text', 'name' => 'note', 'id' => 'note'));
+		pg_assert_contains('border: red 1px solid', $plain, 'a plain field still has it');
+	});
+}
