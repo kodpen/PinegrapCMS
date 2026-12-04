@@ -1586,7 +1586,12 @@
         });
 
         port.addEventListener('pointerdown', function (event) {
-            if (up && view.here && (event.target === view.here) && ((event.pointerType === 'touch') || (event.button === 0))) {
+            // A press anywhere inside the window holds it, also on a bar
+            // drawn over it while pointed at.
+            var windowBox = (up && view.here && !view.here.hidden) ? view.here.getBoundingClientRect() : null;
+            var inWindow = !!windowBox && (event.clientY >= windowBox.top) && (event.clientY <= windowBox.bottom);
+
+            if (inWindow && ((event.pointerType === 'touch') || (event.button === 0))) {
                 event.preventDefault();
                 hide(view);
                 hold = { from: pointAlong(view, event), start: parseFloat(view.here.style.top) || 0 };
