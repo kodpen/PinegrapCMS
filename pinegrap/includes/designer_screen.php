@@ -777,7 +777,7 @@ function pg_designer_screen_render($ctx)
             // The Listen block\'s labels in the page\'s language, as the
             // published page gets them (pg_listen_inject()); the Preview
             // writes them before pg_listen.js.
-            window.sdListenLabels = ' . encode_json(pg_listen_labels()) . ';
+            window.sdListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';
         </script>
         <script src="assets/js/codemirror_modal.js?v=' . pg_designer_asset_stamp('assets/js/codemirror_modal.js') . '"></script>
         <!-- Smart completion: the predictor and the Bootstrap vocabulary are

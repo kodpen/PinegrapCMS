@@ -296,6 +296,26 @@ function test_listen_inject()
 	pg_assert_same(array('Listen', 'Pause', 'Resume', 'Stop'), array_keys(pg_listen_labels()));
 }
 
+// A label is written into a <script> on the page and in the editor: a
+// translation holding "</script>" or "<!--" must not end or bend it.
+function test_listen_labels_cannot_end_the_script()
+{
+	pg_assert_true(function_exists('pg_listen_labels_json'), 'pg_listen_labels_json() exists');
+	if (!function_exists('pg_listen_labels_json')) {
+		return;
+	}
+	$labels = array('Listen' => 'Dinle </script><script>alert(1)</script>', 'Stop' => '<!-- Dur & "kes"');
+	$json = pg_listen_labels_json($labels);
+	pg_assert_false(strpos($json, '<') !== false, 'no "<" left: ' . $json);
+	pg_assert_same($labels, json_decode($json, true), 'the same labels');
+	pg_assert_contains('Dinleyin', pg_listen_labels_json(array('Listen' => 'Dinleyin')), 'letters stay unescaped');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');
+	pg_assert_contains("'<script>window.pgListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';</script>'", $page, 'the published page');
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains("window.sdListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';", $screen, 'the editor');
+}
+
 // -- the Preview's labels (L11, L13) ------------------------------------------
 
 // The editor's _sdPreviewListenLabels(), from its declaration to its end.
@@ -340,7 +360,7 @@ console.log(JSON.stringify({
 	pg_assert_contains("_pvJsInject += _sdPreviewListenLabels(src, window.sdListenLabels) + '    <script src=\"' + esc(src) + '\" defer><\\/script>\\n';", $core, 'the Preview writes them before the script');
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');", $screen);
-	pg_assert_contains("window.sdListenLabels = ' . encode_json(pg_listen_labels()) . ';", $screen, 'the editor gets pg_listen_labels()');
+	pg_assert_contains("window.sdListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';", $screen, 'the editor gets pg_listen_labels()');
 }
 
 function test_listen_wiring()

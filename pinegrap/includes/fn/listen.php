@@ -60,6 +60,20 @@ function pg_listen_labels()
 }
 
 /**
+ * The labels as a JSON object to print inside a <script>: "<", ">", "&"
+ * and quotes as \u escapes, so a translation holding "</script>" or "<!--"
+ * cannot end or bend the script; letters stay as they are.
+ *
+ * @param array $labels by English key
+ * @return string
+ */
+function pg_listen_labels_json($labels)
+{
+    $json = json_encode((array) $labels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+    return ($json === false) ? '{}' : $json;
+}
+
+/**
  * The script and its labels before the page's last </body>, once, for a
  * page holding the block (pg_listen_on_page()). Asked once every shared
  * component and system widget is drawn in, so the file follows the block
@@ -79,7 +93,7 @@ function pg_listen_inject($content, $src = null)
         $src = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_listen.js?v='
              . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_listen.js');
     }
-    $file = '<script>window.pgListenLabels = ' . encode_json(pg_listen_labels()) . ';</script>' . "\n"
+    $file = '<script>window.pgListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';</script>' . "\n"
           . '<script src="' . h($src) . '" defer></script>' . "\n";
 
     // The last </body>: an earlier one can belong to markup the page shows
