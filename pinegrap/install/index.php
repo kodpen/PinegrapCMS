@@ -2011,6 +2011,47 @@ if (($install_locked == true) && (isset($_POST['install_action'])) && (in_array(
 
 }
 
+// A continuation the lock turned away runs in the screen's hidden frame, where the lock
+// screen would be read as a cut request and posted again for ever. The request before it may
+// have finished the installation (its session lock held this one back until then): the
+// result says so. Otherwise the way on is signing in on the installation screen, which goes
+// on from where it stopped.
+if (pg_restore_continuation_refused($_POST, $install_locked) == true) {
+
+	$install_cut_progress = ((isset($_POST['progress_id'])) && (is_string($_POST['progress_id'])) && (preg_match('/^[a-f0-9]{8,32}$/', $_POST['progress_id']) == 1))
+		? (string) @file_get_contents(dirname(__FILE__) . '/../data/temp/install_progress_' . $_POST['progress_id'] . '.json')
+		: '';
+
+	$install_cut_progress_done = pg_install_progress_done($install_cut_progress);
+
+	start_install_stream();
+
+	if ($install_cut_progress_done == true) {
+
+		@file_put_contents($install_progress_file, $install_cut_progress, LOCK_EX);
+
+		print '
+		<div id="pg_stream_result">' . pg_install_ui_cut_done() . '</div>
+		<script>pg_install_stream_complete();</script>' . get_footer();
+
+		exit();
+
+	}
+
+	print '
+	<div id="pg_stream_result">
+		' . pg_install_ui_fault(
+			lang('This installation can no longer be continued from this window.'),
+			'<div class="small mt-1">' . h(lang('Your session expired or the installation waited too long. What was done is kept: sign in on the installation screen as an administrator, and it goes on from where it stopped.')) . '</div>',
+			'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Sign in')) . '</a>'
+		) . '
+	</div>
+	<script>pg_install_stream_complete();</script>' . get_footer();
+
+	exit();
+
+}
+
 // if the install screen is locked, then handle the unlock form and output the authentication
 // screen.  This function never returns.
 if ($install_locked == true) {
@@ -3527,10 +3568,18 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// that continues.
 		var pg_install_cut_point = null;
 
+		var pg_install_cut_done_html = ' . json_encode(pg_install_ui_cut_done()) . ';
+
 		// The server that cut the request may need a moment before it answers again: the
 		// progress file is asked a few times, two seconds apart, before the cut is judged.
 		function pg_install_poll_after_cut(tries) {
 			pg_install_poll(function(answer) {
+				// The server finished the run all the same: its end came from the progress file,
+				// without the result of the answer, which is drawn here with the way on.
+				if ((answer) && (answer.done === true) && (!answer.error) && ($("#pg_run_result").children().length === 0)) {
+					pg_install_stream_complete(pg_install_cut_done_html);
+					return;
+				}
 				if (pg_install_finished !== false) { return; }
 				if ((!answer) && (tries > 1)) {
 					setTimeout(function() { pg_install_poll_after_cut(tries - 1); }, 2000);
@@ -4994,12 +5043,66 @@ else {
 		start_install_stream();
 
 		// One restore per database at a time: a second window would drop the tables the first
-		// one is loading.  The lock goes with the connection when the request ends.
-		if (pg_restore_lock($liveform->get_field_value('db_database')) == false) {
+		// one is loading.  The lock goes with the connection when the request ends.  A request
+		// that continues the installation waits for it: the request before it, cut off for the
+		// browser by the web server, may still be at work, since PHP goes on with it.
+		$install_restore_lock_step = pg_restore_continuation_step($install_restore_continues, pg_restore_lock($liveform->get_field_value('db_database'), ($install_restore_continues == true) ? pg_restore_continuation_wait() : 0), true);
+
+		// Still at work: the steps written so far stay on the screen, which posts once more.
+		if ($install_restore_lock_step === 'again') {
+
+			$install_log = (isset($install_restore['log'])) ? (array) $install_restore['log'] : array();
+
+			$install_expected_steps = (isset($install_restore['expected'])) ? (int) $install_restore['expected'] : $install_expected_steps;
+
+			write_install_progress_file(false);
+
+			print '
+			<div id="pg_stream_continue" data-restore-id="' . h($install_restore['id']) . '"></div>
+			<script>pg_install_stream_continue(' . json_encode($install_restore['id']) . ');</script>' . get_footer();
+
+			exit();
+
+		}
+
+		if ($install_restore_lock_step === 'busy') {
 
 			$liveform->mark_error('', lang('Another window is restoring a backup into this database right now. Wait for it to finish, then try again.'));
 
 			return_to_form();
+
+		}
+
+		// What the state says now, under the lock: the request before this one may have moved
+		// it on while this one waited, or ended the installation and forgotten it.
+		if ($install_restore_continues == true) {
+
+			$install_restore = pg_restore_state_read();
+
+			$install_restore_lock_step = pg_restore_continuation_step(true, true, pg_restore_matches($install_restore, $install_restore_id, $install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host')));
+
+		}
+
+		// Never a new installation over the one the request before ended: the screen says so and
+		// leads to the control panel, or to the installation screen when it stopped.
+		if ($install_restore_lock_step === 'ended') {
+
+			write_install_progress_file(true);
+
+			unset($_SESSION['software']['install']['continue_id']);
+
+			print '
+			<div id="pg_stream_result">
+				' . pg_install_ui_fault(
+					lang('The request before this one ended the installation while this one waited.'),
+					'<div class="small mt-1">' . h(lang('If it finished, the site is in place and you can sign in to the control panel. If it stopped, open the installation screen again to see where it stands.')) . '</div>',
+					'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>'
+						. '<a class="pg-button pg-button-quiet" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Installation')) . '</a>'
+				) . '
+			</div>
+			<script>pg_install_stream_complete();</script>' . get_footer();
+
+			exit();
 
 		}
 
@@ -6042,7 +6145,7 @@ else {
 		$install_note_waits = pg_install_owed_note_waits($install_restore['owed'], is_file(pg_install_owed_design_note_path()), time());
 
 		// Another door running the last steps right now keeps the state until it is done.
-		if (($install_owed_result['busy'] == false) && (count($install_owed_result['pending']) == 0) && ($install_note_waits == false)) {
+		if (($install_owed_result['busy'] == false) && ($install_owed_result['gone'] == false) && (count($install_owed_result['pending']) == 0) && ($install_note_waits == false)) {
 
 			pg_restore_state_clear();
 

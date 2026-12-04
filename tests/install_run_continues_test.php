@@ -117,7 +117,7 @@ function test_install_run_continues_installer_wiring()
 	$config_at = strpos($source, "add_install_step(lang('Wrote the configuration'), 'data/config.php');");
 	$phase_at = strpos($source, "\$install_restore['phase'] = 'upgrade';");
 	$run_at = strpos($source, "'deadline' => \$install_versions_deadline");
-	$cleared_at = strpos($source, "unset(\$_SESSION['software']['install']['continue_id']);");
+	$cleared_at = strpos($source, "unset(\$_SESSION['software']['install']['continue_id']);", (int) $run_at);
 
 	pg_assert_true(($config_at !== false) && ($phase_at > $config_at) && ($run_at > $phase_at), 'config.php, then the state, then the versions');
 	pg_assert_true(($cleared_at !== false) && ($cleared_at > $run_at), 'the last step forgets the id');

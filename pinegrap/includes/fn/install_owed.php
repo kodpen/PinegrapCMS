@@ -212,6 +212,31 @@ function pg_install_owed_panel_request(array $server, $role, $checked, $panel_di
     return !in_array(strtolower(substr($script, $slash + 1)), array('api.php', 'mcp.php', 'index.php'), true);
 }
 
+// The last steps to work from once a door holds the lock: those in the state
+// on disk ($fresh, pg_restore_state_read()) when it is still this
+// installation's ($state), since another door may have run some since this
+// request read it; null when the state is gone or belongs to another
+// installation, which means the installation was finished elsewhere and a
+// copy read earlier must not run its steps again. Pure.
+function pg_install_owed_current(array $state, $fresh)
+{
+    if (!is_array($fresh) || !isset($fresh['id'], $state['id'], $fresh['owed']) || !is_array($fresh['owed']) || ((string) $fresh['id'] !== (string) $state['id'])) {
+        return null;
+    }
+
+    return $fresh['owed'];
+}
+
+// Whether an installation's progress file ($contents, its text) says the run
+// was finished: done, and no step failed. A request the web server cut off
+// for the browser may have been finished by the server all the same. Pure.
+function pg_install_progress_done($contents)
+{
+    $progress = json_decode((string) $contents, true);
+
+    return is_array($progress) && isset($progress['done']) && ($progress['done'] === true) && empty($progress['error']);
+}
+
 // Runs one last step on the site's database. Returns array('line' =>
 // array(label, detail, state) or null when there is nothing to report,
 // 'key' => the design template note's key).
@@ -349,10 +374,12 @@ function pg_install_owed_step($key, array $owed)
 // nothing. Without a screen to send the design template's request ($design
 // false) that step stays owed. Returns array('lines' => list of array(label,
 // detail, state), 'ran' => keys run by this call (the new dashboard has no
-// line), 'design_key' => string, 'pending' => keys still owed, 'busy' => bool).
+// line), 'design_key' => string, 'pending' => keys still owed, 'busy' => bool,
+// 'gone' => true when another door had finished the installation and forgotten
+// its state, so nothing was run and the state is not written again).
 function pg_install_owed_run(array &$state, $save, $design = true)
 {
-    $answer = array('lines' => array(), 'ran' => array(), 'design_key' => '', 'pending' => array(), 'busy' => false);
+    $answer = array('lines' => array(), 'ran' => array(), 'design_key' => '', 'pending' => array(), 'busy' => false, 'gone' => false);
 
     $lock = "CONCAT('pg_install_owed_', LEFT(MD5(DATABASE()), 16))";
 
@@ -362,12 +389,18 @@ function pg_install_owed_run(array &$state, $save, $design = true)
         return $answer;
     }
 
-    // Another door may have run some of them since this request read the state.
-    $fresh = pg_restore_state_read();
+    // Another door may have run some of them since this request read the state, or
+    // finished the installation and forgotten it: a copy read before then would run
+    // every step again (the design template too) and write the state back.
+    $current = pg_install_owed_current($state, pg_restore_state_read());
 
-    if (is_array($fresh) && isset($fresh['id'], $state['id'], $fresh['owed']) && ($fresh['id'] === $state['id'])) {
-        $state['owed'] = $fresh['owed'];
+    if ($current === null) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+        $answer['gone'] = true;
+        return $answer;
     }
+
+    $state['owed'] = $current;
 
     foreach (pg_install_owed_pending(isset($state['owed']) ? $state['owed'] : null) as $key) {
         if (($key === 'design_template') && !$design) {
@@ -443,7 +476,7 @@ function pg_install_owed_finish($design = true)
 
     $answer = pg_install_owed_run($state, $save, $design);
 
-    if (!$answer['busy'] && !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+    if (!$answer['busy'] && !$answer['gone'] && !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
         pg_restore_state_clear();
     }
 

@@ -1379,6 +1379,7 @@
     "Your selections, their status and the studio's answers, with the finished files.": "Seçimleriniz, durumları ve stüdyonun yanıtları, bitmiş dosyalarla birlikte.",
     "Your services, working hours and days off are set by an administrator in Settings, Bookings. The times offered are your free times: bookings and team events you are in are busy, your private plans are not.": "Hizmetlerinizi, çalışma saatlerinizi ve izin günlerinizi bir yönetici Ayarlar, Randevular'da belirler. Sunulan saatler boş saatlerinizdir: randevular ve içinde olduğunuz ekip etkinlikleri dolu sayılır, özel planlarınız sayılmaz.",
     "Your session expired": "Oturumunuzun süresi doldu",
+    "Your session expired or the installation waited too long. What was done is kept: sign in on the installation screen as an administrator, and it goes on from where it stopped.": "Oturumunuz sona erdi ya da kurulum çok uzun süre bekledi. Yapılanlar korunuyor: kurulum ekranında yönetici olarak giriş yapın, kurulum kaldığı yerden devam eder.",
     "Your session expired or you logged out. Sign in again and send the campaign again to resume it.": "Oturumunuzun süresi doldu veya çıkış yaptınız. Yeniden giriş yapın ve kampanyayı kaldığı yerden sürdürmek için yeniden gönderin.",
     "Your session expired. Reload the page and try again.": "Oturumunuzun süresi doldu. Sayfayı yenileyip tekrar deneyin.",
     "Your session has ended. Start again from the application.": "Oturumunuz sona erdi. Uygulamadan yeniden başlayın.",
