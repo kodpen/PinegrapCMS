@@ -1035,7 +1035,7 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . '<i class="bi bi-layout-three-columns" aria-hidden="true"></i></button>'
         . '<div class="menu pg-menu-end pg-list-table-columns-menu"></div></span>'
         . '<button type="button" class="pg-button pg-button-ghost pg-button-sm pg-list-table-details-switch" aria-pressed="false">'
-        . '<i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i>' . h(lang('Details')) . '</button>'
+        . '<i class="bi bi-layout-sidebar-reverse" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Details')) . '</span></button>'
         . '</span></div>';
     $output .= '<div class="pg-list-table-body">';
     $output .= '<div class="pg-list-table-scroll" tabindex="-1">';
