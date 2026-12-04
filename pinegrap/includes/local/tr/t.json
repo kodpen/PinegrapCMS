@@ -11021,6 +11021,7 @@
     "This site": "Bu site",
     "This site already has an OAuth app: {var:1}; change its scopes there.": "Bu sitede zaten bir OAuth uygulaması var: {var:1}; izinlerini onun üzerinden değiştirin.",
     "This site already runs the version offered, so nothing was installed.": "Bu site sunulan sürümü zaten çalıştırıyor, bu yüzden hiçbir şey kurulmadı.",
+    "This site cannot keep a cover yet: its database has to be upgraded.": "Bu site henüz kapak tutamıyor: veritabanının güncellenmesi gerekiyor.",
     "This site cannot run assistant jobs yet: its database has to be upgraded.": "Bu site henüz asistan işi çalıştıramıyor: veritabanının güncellenmesi gerekiyor.",
     "This site cannot show your address again because it has no encryption key. Make a new address below and copy it while it is on screen.": "Bu sitede şifreleme anahtarı olmadığı için adresiniz yeniden gösterilemiyor. Aşağıdan yeni bir adres oluşturun ve ekrandayken kopyalayın.",
     "This site cannot take proposed changes yet: its database has to be upgraded.": "Bu site henüz önerilen değişiklikleri alamıyor: veritabanı yükseltilmeli.",

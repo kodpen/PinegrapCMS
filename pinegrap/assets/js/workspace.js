@@ -7895,6 +7895,10 @@
         helpers.taskMenu = taskMenu;
         helpers.warningList = warningList;
         helpers.dateShown = dateShown;
+        // "Files": the writing box's upload, its card and its sizes.
+        helpers.apiUpload = apiUpload;
+        helpers.uploadCard = uploadCard;
+        helpers.sizeLabel = sizeLabel;
 
         return helpers;
     }
@@ -27940,6 +27944,15 @@
                 notes.appendChild(document.createTextNode(String(task.notes_count)));
                 notes.title = t('notes_count', task.notes_count);
                 row.appendChild(notes);
+            }
+
+            // The files the task tags: a paper clip and the count, no picture.
+            if (task.files_count) {
+                var clip = el('span', 'ws-row-notes ws-row-files');
+                clip.appendChild(icon('bi-paperclip', 'me-1'));
+                clip.appendChild(document.createTextNode(String(task.files_count)));
+                clip.title = t('files_count', task.files_count);
+                row.appendChild(clip);
             }
 
             if (task.priority === 'urgent' || task.priority === 'high') {

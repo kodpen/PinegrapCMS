@@ -365,6 +365,11 @@ function ws_task_brief($task, $assignees)
         'updated_at'       => (int) $task['updated_at'],
         'progress'         => ws_task_progress($task),
         'notes_count'      => (int) ($task['notes_count'] ?? 0),
+        // The files it tags and the cover chosen in its drawer's "Files"
+        // (ws_task_files.php); a list read counts the files for all its
+        // tasks at once.
+        'files_count'      => (int) ($task['_ws_files'] ?? 0),
+        'cover_file_id'    => (int) ($task['cover_file_id'] ?? 0),
         'time_minutes'     => $time,
         'time_label'       => ($time > 0) ? ws_task_time_label($time) : '',
         'blocked_by'       => $blockers,
@@ -440,6 +445,9 @@ function ws_task_detail($viewer, $task)
     $detail['work'] = ws_task_work_ready();
     $detail['checklist'] = ws_task_checklist_detail($viewer, $task, $detail['can_edit']);
     $detail['notes'] = ws_task_notes($viewer, $task);
+    // "Files": the tagged files, the cover shown and the one stored.
+    $detail = array_merge($detail, ws_task_files_detail($viewer, $task));
+    $detail['files_count'] = count($detail['files']);
     $detail['recurrence'] = function_exists('ws_recurrence_detail') ? ws_recurrence_detail($task) : null;
     $detail['time'] = ws_task_time_detail($viewer, $task, $assignees);
     $detail['links'] = ws_task_links_detail($viewer, $task, $detail['can_edit']);
@@ -1717,6 +1725,7 @@ function ws_tasks_list($viewer, $filters)
     $blockers = ws_task_links_open_map($ids);
     $waiting = ws_task_delegation_waiting_map($ids);
     ws_task_app_names(array_column($rows, 'app_id'));
+    $files = ws_task_files_count_map($ids);
     $out = array();
 
     foreach ($rows as $row) {
@@ -1729,6 +1738,7 @@ function ws_tasks_list($viewer, $filters)
         $row['_ws_time'] = $times[$task_id] ?? 0;
         $row['_ws_blockers'] = $blockers[$task_id] ?? array();
         $row['_ws_waiting'] = $waiting[$task_id] ?? 0;
+        $row['_ws_files'] = $files[$task_id] ?? 0;
         $row['_ws_today'] = (string) ($filters['today'] ?? '');
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());
@@ -1820,7 +1830,13 @@ function ws_task_card_html($viewer, $task, $assignees)
 
     $buttons .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-task-open="' . (int) $task['id'] . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . h(lang('Open task')) . '</button>';
 
+    // The cover the Board shows (ws_task_files.php); hidden where the
+    // browser turned the Board's "Show covers" off.
+    $cover = ws_task_covers_map($viewer, array($task))[(int) $task['id']] ?? null;
+    $cover = $cover ? '<img class="ws-task-card-cover" src="' . h($cover['url']) . '" alt="" loading="lazy">' : '';
+
     return '<div class="ws-task-card ws-task-' . h($task['status']) . ' ws-priority-' . h($task['priority']) . '" data-ws-task-card="' . (int) $task['id'] . '" data-ws-status="' . h($task['status']) . '" data-ws-due="' . h((string) $brief['due_date']) . '" data-ws-updated="' . (int) $task['updated_at'] . '">
+            ' . $cover . '
             <div class="ws-task-card-head">
                 <span class="ws-task-number">' . h($brief['number']) . '</span>
                 <span class="ws-task-status badge">' . h($brief['status_label']) . '</span>

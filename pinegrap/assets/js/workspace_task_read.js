@@ -247,6 +247,12 @@
         var task = ctx.task;
         var data = ctx.drawer.values();
 
+        // A value the page sets itself (a file added under "Files" joins the
+        // description) rides along with the form's.
+        Object.keys(ctx.patch || {}).forEach(function (name) {
+            data[name] = ctx.patch[name];
+        });
+
         if (data.title === '') {
             redraw(ctx, task, { why: { key: key, text: h.t('title_required') }, focus: key });
             return;
@@ -1121,6 +1127,193 @@
         return wrap;
     }
 
+    // ── Files ────────────────────────────────────────────────────────────
+
+    // The files the description and the notes tag, as cards two a row (one
+    // on a phone); a card's "⋯" holds "Use as cover", "Open", "Download".
+    // Last, for who may change the task, "Add a file": the channel's upload,
+    // the file then tagged in the description.
+    function filesPart(ctx) {
+        var h = ctx.h;
+        var part = h.el('div', 'ws-tr-files-part');
+        var box = part.appendChild(h.el('div', 'ws-tr-files'));
+
+        (ctx.task.files || []).forEach(function (file) {
+            box.appendChild(fileCard(ctx, file));
+        });
+
+        if (ctx.editable && ctx.task.channel) {
+            box.appendChild(fileAdder(ctx));
+        } else if (!(ctx.task.files || []).length) {
+            box.appendChild(h.el('div', 'ws-tr-quiet', h.t('tr_none')));
+        }
+
+        return part;
+    }
+
+    function fileCard(ctx, file) {
+        var h = ctx.h;
+        var card = h.el('div', 'ws-tr-file' + (file.cover ? ' is-cover' : ''));
+        var tile = h.el(file.thumb ? 'img' : 'span', 'ws-tr-file-tile');
+        var text = h.el('div', 'ws-tr-file-text');
+        var name = h.el(file.url ? 'a' : 'span', 'ws-tr-file-name', file.name);
+        var meta = h.el('div', 'ws-tr-file-meta');
+
+        if (file.thumb) {
+            tile.src = file.thumb;
+            tile.alt = '';
+            tile.loading = 'lazy';
+        } else {
+            var extension = String(file.name).split('.').length > 1 ? String(file.name).split('.').pop().slice(0, 4) : '';
+
+            tile.appendChild(extension ? document.createTextNode(extension.toUpperCase()) : h.icon('bi-file-earmark', ''));
+        }
+
+        if (file.url) {
+            name.href = file.url;
+            name.target = '_blank';
+            name.rel = 'noopener';
+        }
+
+        name.title = file.name;
+        meta.appendChild(document.createTextNode(h.sizeLabel(file.size || 0)));
+
+        if (file.cover) {
+            meta.appendChild(h.el('span', 'ws-tr-file-cover', h.t('tr_cover')));
+        }
+
+        text.appendChild(name);
+        text.appendChild(meta);
+        card.appendChild(tile);
+        card.appendChild(text);
+
+        if (file.url) {
+            var more = h.button('pg-icon-button pg-icon-button-sm ws-tr-file-more', '', 'bi-three-dots', h.t('tr_file_menu', file.name));
+
+            more.addEventListener('click', function (event) {
+                var rect = more.getBoundingClientRect();
+
+                event.stopPropagation();
+                h.ctxMenu(Math.max(8, rect.right - 220), rect.bottom + 4, fileMenu(ctx, file));
+            });
+            card.appendChild(more);
+        }
+
+        return card;
+    }
+
+    function fileMenu(ctx, file) {
+        var h = ctx.h;
+        var items = [];
+
+        if (ctx.editable && file.picture) {
+            items.push({ icon: 'bi-image', label: h.t('tr_use_cover'), checked: !!file.cover, action: function () { setCover(ctx, file); } });
+            items.push('-');
+        }
+
+        items.push({ icon: 'bi-box-arrow-up-right', label: h.t('tr_file_open'), action: function () {
+            window.open(file.url, '_blank', 'noopener');
+        } });
+        items.push({ icon: 'bi-download', label: h.t('download'), action: function () {
+            var link = h.el('a');
+
+            link.href = file.url;
+            link.setAttribute('download', file.name);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        } });
+
+        return items;
+    }
+
+    // "Use as cover": the picture becomes the card's cover; pressed on the
+    // cover shown, the card shows none.
+    function setCover(ctx, file) {
+        var h = ctx.h;
+        var task = ctx.task;
+
+        h.api('ws_task_cover', { task_id: task.id, file_id: file.id }).then(function (data) {
+            if (stillShown(ctx.drawer, task.id)) {
+                redraw(ctx, data.task, { saved: true, focus: 'fold-files' });
+            }
+
+            ctx.drawer.changed();
+        }).catch(function (error) {
+            redraw(ctx, task, { why: { key: 'files', text: (error && error.message) ? error.message : h.t('error_generic') }, focus: 'fold-files' });
+        });
+    }
+
+    function fileAdder(ctx) {
+        var h = ctx.h;
+        var add = h.button('ws-tr-file-add', h.t('tr_add_file'), 'bi-plus-lg');
+        var input = h.el('input');
+
+        input.type = 'file';
+        input.hidden = true;
+        add.setAttribute('data-ws-tr-key', 'files');
+        add.addEventListener('click', function () { input.click(); });
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+
+            input.value = '';
+
+            if (file) {
+                uploadFile(ctx, file);
+            }
+        });
+
+        var wrap = h.el('div', 'ws-tr-file-add-wrap');
+
+        wrap.appendChild(add);
+        wrap.appendChild(input);
+
+        return wrap;
+    }
+
+    // Sent as the channel's writing box sends a file, with the task's tag for
+    // words; then tagged at the end of the description and the task saved.
+    function uploadFile(ctx, file) {
+        var h = ctx.h;
+        var task = ctx.task;
+        var max = (h.boot().upload || {}).max || 0;
+
+        if (max && (file.size > max)) {
+            h.toast(file.name + ': ' + h.t('file_too_large', Math.floor(max / 1048576)), 'danger');
+            return;
+        }
+
+        var request = null;
+        var card = h.uploadCard(h.t('uploading'), file.name, function () {
+            if (request) {
+                request.xhr.abort();
+            }
+        });
+
+        request = h.apiUpload('ws_attach', { channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
+            card.progress(loaded, total);
+        });
+        request.done.then(function (data) {
+            card.remove();
+
+            if (!data.file_id || !stillShown(ctx.drawer, task.id)) {
+                return;
+            }
+
+            opened.keys.files = true;
+            ctx.patch = { description: String(task.description || '').replace(/\s+$/, '') + (task.description ? '\n' : '') + '<#file:' + data.file_id + '>' };
+            saveValue(ctx, 'files');
+        }).catch(function (error) {
+            card.remove();
+
+            if (error && error.aborted) {
+                h.toast(h.t('upload_cancelled'), 'secondary');
+            } else {
+                h.fail(error);
+            }
+        });
+    }
+
     function folds(ctx, form) {
         var h = ctx.h;
         var t = h.t;
@@ -1132,6 +1325,19 @@
         var links = form.querySelector('.ws-task-links:not(.ws-task-feedback):not(.ws-task-approvals)');
         var approvals = form.querySelector('.ws-task-approvals');
         var feedback = form.querySelector('.ws-task-feedback');
+
+        // "Files" stands before "Tagged records"; a refused cover or file
+        // says why with the part open.
+        if (task.files) {
+            var files = filesPart(ctx);
+
+            if (ctx.state.why && (ctx.state.why.key === 'files')) {
+                opened.keys.files = true;
+            }
+
+            why(ctx, files, 'files', null);
+            box.appendChild(fold(ctx, 'files', 'bi-paperclip', t('tr_files'), String(task.files.length), files));
+        }
 
         if (refs) {
             // A record refused says why under the search it was added from,
