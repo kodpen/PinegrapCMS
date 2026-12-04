@@ -572,11 +572,11 @@ if (!$_POST) {
             }
 
             $js_error_rows .= '<tr>
-                <td class="small text-break pg-log-msg"><span class="pg-log-msg-code">' . h($entry['m']) . '</span>'
+                <td class="small pg-log-msg" style="min-width:14rem;"><span class="pg-log-msg-code">' . h($entry['m']) . '</span>'
                     . ((($entry['k'] ?? '') === 'rejection') ? ' <span class="badge border fw-normal bg-subtle-secondary fg-emphasis-secondary border-subtle-secondary">' . lang('Promise rejection') . '</span>' : '') . '</td>
-                <td class="small font-monospace text-break">' . h($js_error_where) . ((($entry['fn'] ?? '') !== '') ? '<div class="fg-secondary">' . h($entry['fn']) . '()</div>' : '') . '</td>
-                <td class="small text-break">' . h((string) ($entry['sc'] ?? '')) . '</td>
-                <td class="small"><span class="badge bg-subtle-secondary fg-emphasis-secondary border">&times;' . pg_format_number((int) $entry['n'], 0) . '</span></td>
+                <td class="small font-monospace text-nowrap">' . h($js_error_where) . ((($entry['fn'] ?? '') !== '') ? '<div class="fg-secondary">' . h($entry['fn']) . '()</div>' : '') . '</td>
+                <td class="small text-nowrap">' . h((string) ($entry['sc'] ?? '')) . '</td>
+                <td class="small text-nowrap"><span class="badge bg-subtle-secondary fg-emphasis-secondary border">&times;' . pg_format_number((int) $entry['n'], 0) . '</span></td>
                 <td class="small text-nowrap">' . get_relative_time(array('timestamp' => (int) $entry['l'])) . '</td>
             </tr>';
         }
