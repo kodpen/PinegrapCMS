@@ -20,7 +20,7 @@ module: shipment_lookup
 ## How is it limited?
 - Every POST that passed the token check is counted with `waf_rate_record()` under scope `shiplookup` per `waf_ip_subject()`, one-hour fixed window, `PG_SHIPMENT_LOOKUP_LIMIT` 10: the 11th is refused with 429 + `Retry-After`, `waf_log_event('rate', 'rate-shipment-lookup', …)` and a `DENY rule=rate-shipment-lookup` line. No offence registered.
 - As with the firewall's own limits (`waf_ip_is_counted()`), private/reserved addresses, Trusted Proxies and a standing unlisted public proxy (`waf_ip_is_unlisted_proxy()`, `waf/waf-unlisted-public-proxy.md`) are not counted (`pg_shipment_lookup_address_counted()`): behind such a proxy every visitor would share one bucket. Fails open; works with the firewall off; `waf.php` unchanged.
-- Before the bug hunt PR (PR_NO) a standing unlisted public proxy was counted: behind it, ten lookups an hour from all customers together got every later customer "Too many requests from your address".
+- Before #13393 a standing unlisted public proxy was counted: behind it, ten lookups an hour from all customers together got every later customer "Too many requests from your address".
 - The page answers `Cache-Control: private, no-store`; its POST does not mark the page cache dirty (`pg_page_cache_request_dirties()` list).
 
 ## How do operators place it?
