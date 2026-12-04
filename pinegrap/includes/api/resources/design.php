@@ -1189,6 +1189,14 @@ function api_design_proposals_apply($params) {
 	// Checked against the page as it is now, as the apply does.
 	$tree = pg_design_ai_tree($page['tree_json']);
 
+	// Words written with a link, a class or a style of their own change the
+	// layout, which a designer applies.
+	if ($tree && !pg_design_ai_ops_keep_markup($tree, $row['ops'])) {
+
+		api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Visual Page Editor.'));
+
+	}
+
 	$check = $tree ? pg_design_ai_apply_ops($tree, pg_design_ai_ops_in($row['ops'])) : array('ok' => false);
 
 	if (!$check['ok']) {

@@ -3987,6 +3987,46 @@ function pg_design_ai_ops_words_only($ops)
 }
 
 /**
+ * Whether each update's text leaves the markup of its element as it is: the
+ * same tags with the same attributes, in the same order, as the save would
+ * keep them (pg_design_ai_clean_inline()). A link, a class or a style that
+ * comes or goes with the words is a change of the layout. A semantic
+ * element's text is written without tags, and an unknown node is left to
+ * the operations' own check.
+ *
+ * @param array $tree the page as it is now
+ * @param mixed $ops  a list, one operation, or its JSON
+ * @return bool
+ */
+function pg_design_ai_ops_keep_markup($tree, $ops)
+{
+    $tags = function ($html) {
+        $dropped = array();
+        preg_match_all('~<[^>]*>~', pg_design_ai_clean_inline((string) $html, $dropped), $found);
+
+        return $found[0];
+    };
+
+    foreach ((array) pg_design_ai_ops_in($ops) as $op) {
+        if (!is_array($op) || (($op['op'] ?? '') !== 'update') || !array_key_exists('text', $op)) {
+            continue;
+        }
+
+        $node = pg_design_ai_node($tree, isset($op['node']) ? (string) $op['node'] : '');
+
+        if (!$node || (($node['type'] ?? '') !== 'content')) {
+            continue;
+        }
+
+        if ($tags(isset($node['props']['text']) ? $node['props']['text'] : '') !== $tags($op['text'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Why an application may not apply a proposal itself, or '' when it may:
  * only a pending proposal it made over the API on its own (no workspace
  * request, which the person who asked decides), changing words only.
