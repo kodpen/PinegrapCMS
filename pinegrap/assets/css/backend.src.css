@@ -29314,10 +29314,11 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
    sheet at phone width), the name renamed in place and the dashed
    "Add a column" with its form. "By status" columns share the board's
    width while each keeps 220 px. */
-.ws-pane-board:not(.ws-mt-board) .ws-cb-by-status > .ws-cb-col {
-    flex: 1 1 220px;
-    min-width: 220px;
-    border-radius: 20px;
+@media (min-width: 768px) {
+    .ws-pane-board:not(.ws-mt-board) .ws-cb-by-status > .ws-cb-col {
+        flex: 1 1 220px;
+        min-width: 220px;
+    }
 }
 .ws-cb-tone-gray { --ws-cb-tone: var(--pg-tone-gray); }
 .ws-cb-tone-blue { --ws-cb-tone: var(--pg-tone-blue); }
@@ -29421,7 +29422,7 @@ label.ws-cb-mi:hover {
     display: flex;
     flex-basis: 100%;
     gap: 8px;
-    padding-inline-start: 26px;
+    padding-inline-start: 12px;
 }
 .ws-cb-tone {
     width: 18px;
@@ -29438,16 +29439,21 @@ label.ws-cb-mi:hover {
     outline: 2px solid var(--ws-accent);
     outline-offset: 3px;
 }
-.ws-cb-limit {
+.ws-cb-mi > span {
+    white-space: nowrap;
+}
+.ws-cb-mi .ws-cb-limit {
+    flex: none;
     width: 56px;
     height: 28px;
     margin-inline-start: auto;
     text-align: center;
     font-variant-numeric: tabular-nums;
 }
-.ws-cb-rename {
-    flex: 1 1 auto;
-    min-width: 0;
+.ws-cb-col-head .ws-cb-rename {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 80px;
     height: 30px;
     border-color: var(--pg-primary);
     border-radius: 14px;
@@ -29564,7 +29570,7 @@ label.ws-cb-mi:hover {
     width: 30px;
     height: 30px;
 }
-.ws-cb-sheet .ws-cb-limit {
+.ws-cb-sheet .ws-cb-mi .ws-cb-limit {
     width: 72px;
     height: 40px;
 }
