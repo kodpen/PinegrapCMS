@@ -3491,6 +3491,7 @@
     "Write the title": "Başlığı yazın",
     "Write the title of the next task.": "Sonraki görevin başlığını yazın.",
     "Write the tracking number after the order; separate several with commas.": "Kargo numarasını siparişin ardından yazın; birden fazlasını virgülle ayırın.",
+    "Write the {var:1}": "{var:1} yazın",
     "Write this": "Bunu yaz",
     "Write this expense again by itself (rent, the internet line, a subscription)": "Bu gideri kendiliğinden yeniden yaz (kira, internet, abonelik)",
     "Write to": "Kime yazılsın",
