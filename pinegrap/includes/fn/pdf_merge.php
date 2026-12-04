@@ -341,7 +341,8 @@ function pg_pdf_merge($documents, &$skipped = array())
                 }
 
                 $dictionary = preg_replace('#/Parent\s+\d+\s+\d+\s+R#', '', $dictionary);
-                $dictionary = preg_replace('/^\s*<</', '<< /Parent PG_PDF_PAGES' . $add, $dictionary, 1);
+                // Spliced in, not preg_replace()d: a "\1" or "$0" in a value is text.
+                $dictionary = '<< /Parent PG_PDF_PAGES' . $add . substr(ltrim($dictionary), 2);
                 $written[$number] = $map[$number];
             }
 

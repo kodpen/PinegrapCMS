@@ -266,3 +266,19 @@ function test_pdf_merge_reads_nested_values_around_strings()
 
 	pg_assert_same(1, substr_count($pages[0], '<</Properties<</MC0<</Metadata<feff0041>>>>>>>'), 'the inherited resources copied whole');
 }
+
+// Inherited values are written onto the page as they stand: a backslash
+// or a dollar sign in them is not read as a replacement pattern.
+function test_pdf_merge_copies_inherited_values_literally()
+{
+	$resources = '<< /Properties << /P0 << /Name (Price \\\\1 $0 \\0) >> >> >>';
+	$pdf = pdf_merge_test_document(array(
+		1 => "<< /Type /Catalog /Pages 2 0 R >>",
+		2 => "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 9 9] /Resources " . $resources . " >>",
+		3 => "<< /Type /Page /Parent 2 0 R >>",
+	), 1);
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array($pdf)));
+
+	pg_assert_same(1, substr_count($pages[0], '/Resources ' . $resources), 'the inherited resources unchanged');
+	pg_assert_same(0, strpos($pages[0], '<< /Parent '), 'the page starts with its parent');
+}
