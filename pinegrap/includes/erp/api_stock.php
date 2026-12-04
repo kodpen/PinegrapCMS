@@ -571,10 +571,15 @@ function erp_api_stock_counts_items($params)
         $quantity = 0;
 
         if ($mode !== 'remove') {
-            if ((int) $product['inventory'] !== 1) {
-                $name = (trim((string) ($product['short_description'] ?? '')) !== '') ? (string) $product['short_description'] : (string) $product['name'];
+            $name = (trim((string) ($product['short_description'] ?? '')) !== '') ? (string) $product['short_description'] : (string) $product['name'];
 
+            if ((int) $product['inventory'] !== 1) {
                 api_fail_validation(lang(array('string' => '{var:1} does not track stock, so it is not counted.', 'vars' => $name)), $field . ($has_id ? 'product_id' : 'code'));
+            }
+
+            // The screen's refusal, asked before anything is written.
+            if (pg_bundle_ids_among(array($product['id']))) {
+                api_fail_validation(lang(array('string' => '{var:1} is a bundle: count the products in it instead.', 'vars' => $name)), $field . ($has_id ? 'product_id' : 'code'));
             }
 
             // One piece for a scan; a count that is set has to say what to.
@@ -588,7 +593,7 @@ function erp_api_stock_counts_items($params)
             $quantity = (int) $raw;
         }
 
-        $steps[] = array('mode' => $mode, 'product' => $product, 'quantity' => $quantity);
+        $steps[] = array('mode' => $mode, 'product' => $product, 'quantity' => $quantity, 'field' => $field . 'quantity');
     }
 
     if (empty($steps)) {
@@ -612,7 +617,16 @@ function erp_api_stock_counts_items($params)
 
         if (!$done['success']) {
             erp_tx_rollback();
-            api_fail(409, 'stock_count_not_open', (string) $done['error']);
+
+            // A count closed meanwhile is a conflict; anything else the add
+            // refuses (the sum of the reads past the limit) is this item's.
+            $now = erp_stock_count((int) $count['id']);
+
+            if (($now === null) || ((string) $now['status'] !== 'open')) {
+                api_fail(409, 'stock_count_not_open', (string) $done['error']);
+            }
+
+            api_fail_validation((string) $done['error'], $step['field']);
         }
     }
 
@@ -633,7 +647,9 @@ function erp_api_stock_counts_apply($params)
 {
     $count = erp_api_stock_count_for_write((int) $params['id']);
 
-    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(i.counted <> p.inventory_quantity) AS changes
+    // A line whose product stopped tracking stock is not applied, so it is
+    // no change (erp_stock_count_line_skip()).
+    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND i.counted <> p.inventory_quantity) AS changes
         FROM erp_stock_count_items i
         INNER JOIN products p ON p.id = i.product_id
         WHERE i.count_id = '" . (int) $count['id'] . "'");

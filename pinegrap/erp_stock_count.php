@@ -97,6 +97,16 @@ if ($_POST) {
 
         log_activity(lang(array('string' => 'erp stock count ({var:1}) was applied: {var:2} of {var:3} product(s) changed', 'vars' => array((string) $count['title'], $applied['changed'], $applied['lines']))), $_SESSION['sessionusername']);
         $liveform->add_notice(h(lang(array('string' => 'The count was applied: the stock of {var:1} of {var:2} product(s) changed.', 'vars' => array($applied['changed'], $applied['lines'])))));
+
+        if ($applied['skipped'] > 0) {
+            $liveform->add_warning(h(lang(array('string' => '{var:1} product(s) on the count were left as they are: they no longer track stock or are bundles now.', 'vars' => $applied['skipped']))));
+        }
+
+        $above = erp_stock_count_above_notice($applied['above']);
+
+        if ($above !== '') {
+            $liveform->add_warning(h($above));
+        }
         go($self);
     }
 
@@ -116,6 +126,7 @@ $statuses = erp_stock_count_statuses();
 $status = $statuses[(string) $count['status']] ?? array((string) $count['status'], 'secondary');
 $applied = ((string) $count['status'] === 'applied');
 $items = erp_stock_count_items($count_id);
+$bundles = pg_bundle_ids_among(array_column($items, 'product_id'));
 
 $output_rows = '';
 $total_diff = 0;
@@ -123,17 +134,20 @@ $total_diff = 0;
 foreach ($items as $item) {
     $name = (trim((string) $item['product_name']) !== '') ? (string) $item['product_name'] : (string) $item['product_sku'];
     $system = $applied ? (int) $item['system_before'] : (int) $item['inventory_quantity'];
-    $diff = (int) $item['counted'] - $system;
+    // A product that stopped tracking stock or became a bundle while the
+    // count was open is not applied: it has no difference to set.
+    $skip = erp_stock_count_line_skip((string) $item['inventory'] === '1', isset($bundles[(int) $item['product_id']]));
+    $diff = ($skip === '') ? (int) $item['counted'] - $system : 0;
     $total_diff += abs($diff);
 
     $output_rows .= '
         <tr>
             <td class="text-wrap text-break" style="max-width:14rem">' . h($name) . ((trim((string) $item['product_sku']) !== '' && trim((string) $item['product_sku']) !== trim($name)) ? '<div class="pg-text-2 font-monospace">' . h((string) $item['product_sku']) . '</div>' : '') . '</td>
-            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . '</td>
+            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . (($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '') . '</td>
             <td style="width:6rem" data-sort="' . (int) $item['counted'] . '">' . ($open
                 ? '<input type="text" class="form-control form-control-sm text-end" name="counted[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" inputmode="numeric" maxlength="7" aria-label="' . h(lang('Counted')) . '" />'
                 : '<span class="d-block text-end">' . h(erp_quantity_text((int) $item['counted'])) . '</span>') . '</td>
-            <td class="text-end fw-semibold ' . (($diff < 0) ? 'fg-danger' : (($diff > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $diff . '">' . (($diff > 0) ? '+' : '') . h(erp_quantity_text($diff)) . '</td>
+            <td class="text-end fw-semibold ' . (($diff < 0) ? 'fg-danger' : (($diff > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $diff . '">' . (($skip !== '') ? '&ndash;' : (($diff > 0) ? '+' : '') . h(erp_quantity_text($diff))) . '</td>
         </tr>';
 }
 
