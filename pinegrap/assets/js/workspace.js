@@ -4701,6 +4701,29 @@
     // The theme a sender's face is drawn in (avatar()), without its
     // "theme-" prefix: a message's box takes a faint tint of it on a wide
     // screen.
+    // Scrolls a pane so a message stands at its top, without opening or
+    // flashing it: the first loaded message at or after it (the rail's
+    // window, dragged).
+    function timelineReach(pane, messageId) {
+        var nodes = pane ? pane.querySelectorAll('[data-ws-message]') : [];
+        var target = null;
+
+        for (var i = 0; i < nodes.length; i++) {
+            if ((Number(nodes[i].getAttribute('data-ws-message')) >= messageId) && (nodes[i].offsetParent !== null)) {
+                target = nodes[i];
+                break;
+            }
+        }
+
+        if (!target && nodes.length) {
+            target = nodes[nodes.length - 1];
+        }
+
+        if (target) {
+            pane.scrollTop += Math.round(target.getBoundingClientRect().top - pane.getBoundingClientRect().top - 8);
+        }
+    }
+
     // The first and the last message of a pane on the screen, as their ids;
     // null when none is. The messages stand top to bottom, so each end is
     // found by halving.
@@ -13927,17 +13950,20 @@
             card.appendChild(tabs);
             self.drawTabMarks();
 
-            // The conversation timeline beside the tabs, in the room they
-            // leave (workspace_conversation_timeline.js); mounted once the
-            // pane below is made, whose scroll its frame follows. The
-            // current conversation only: none over an earlier version.
-            var timelineHolder = (window.PGWsConversationTimeline && !self.era) ? el('div', 'ws-ctl') : null;
+            // The conversation timeline as an upright rail at the
+            // conversation's right edge (workspace_conversation_timeline.js),
+            // mounted once the pane beside it is made, whose scroll its
+            // window follows. The current conversation only: none over an
+            // earlier version. Under 992 px and on the other tabs it stands
+            // in Channel info.
+            var timelineHolder = (window.PGWsConversationTimeline && !self.era && (self.tab === 'messages')) ? el('div', 'ws-ctl') : null;
 
-            if (timelineHolder) {
-                card.appendChild(timelineHolder);
-            } else if (window.PGWsConversationTimeline) {
-                window.PGWsConversationTimeline.unmount('head');
+            if (window.PGWsConversationTimeline && !timelineHolder) {
+                window.PGWsConversationTimeline.unmount('rail');
             }
+
+            self.root.classList.toggle('ws-ctl-narrow', !!window.PGWsConversationTimeline && !self.era && !timelineHolder);
+            center.classList.toggle('ws-has-rail', !!timelineHolder);
 
             window.requestAnimationFrame(function () {
                 var active = tabs.querySelector('.active');
@@ -13971,17 +13997,32 @@
             pane.id = paneId;
             pane.setAttribute('role', 'tabpanel');
             pane.setAttribute('aria-labelledby', paneId + '-' + self.tab);
-            center.appendChild(pane);
+
+            // With the rail the pane and the rail share one row; the rail
+            // stands in the pane's scrollbar's place.
+            if (timelineHolder) {
+                var paneRow = el('div', 'ws-pane-row');
+
+                paneRow.appendChild(pane);
+                paneRow.appendChild(timelineHolder);
+                center.appendChild(paneRow);
+            } else {
+                center.appendChild(pane);
+            }
+
             self.pane = pane;
             messageKeys(pane);
 
             if (timelineHolder) {
-                window.PGWsConversationTimeline.mount(timelineHolder, channel, 'head', {
+                window.PGWsConversationTimeline.mount(timelineHolder, channel, 'rail', {
                     root: self.root,
                     go: function (messageId) { self.timelineGo(messageId); },
                     open: function (go, row, messageId) { self.timelineOpen(go, row, messageId); },
-                    pane: function () { return (self.tab === 'messages') ? pane : null; },
-                    visible: function () { return (self.tab === 'messages') ? visibleMessages(pane) : null; }
+                    pane: function () { return (self.pane === pane) ? pane : null; },
+                    visible: function () { return (self.pane === pane) ? visibleMessages(pane) : null; },
+                    reach: function (messageId) { timelineReach(pane, messageId); },
+                    marks: function () { return self.timelineMarks(); },
+                    chips: function (messageId) { return self.timelineChips(messageId); }
                 });
             }
 
@@ -14860,9 +14901,10 @@
             }
 
             // The conversation timeline at the foot, under "The
-            // conversation", shown while the tabs row has no room for it
-            // (.ws-ctl-narrow on the screen, set by
-            // workspace_conversation_timeline.js).
+            // conversation", shown while the rail beside the conversation
+            // is not drawn (.ws-ctl-narrow on the screen: under 992 px, set
+            // by workspace_conversation_timeline.js, and on the other tabs,
+            // set by drawCenter()).
             if (window.PGWsConversationTimeline && !self.era) {
                 var timeline = el('div', 'ws-ctl-section');
                 var timelineHolder = el('div', 'ws-ctl');
@@ -14873,6 +14915,7 @@
                 window.PGWsConversationTimeline.mount(timelineHolder, channel, 'info', {
                     go: function (messageId) { self.timelineGo(messageId); },
                     open: function (go, row, messageId) { self.timelineOpen(go, row, messageId); },
+                    chips: function (messageId) { return self.timelineChips(messageId); },
                     visible: function () { return ((self.tab === 'messages') && self.pane) ? visibleMessages(self.pane) : null; }
                 });
             } else if (window.PGWsConversationTimeline) {
@@ -14901,6 +14944,47 @@
             }
 
             self.jumpTo(messageId, true);
+        },
+
+        // The counts on the timeline's rail: where the "New" line stands,
+        // and each discussion with replies the reader has not seen, among
+        // the loaded messages.
+        timelineMarks: function () {
+            var self = app;
+            var out = [];
+            var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
+
+            if (fresh) {
+                out.push({ id: fresh.id, count: fresh.count, kind: 'unread' });
+            }
+
+            (self.messages || []).forEach(function (message) {
+                if (message.thread && message.thread.unread && !message.thread.closed && !message.deleted) {
+                    out.push({ id: message.id, count: message.thread.unread, kind: 'replies' });
+                }
+            });
+
+            return out;
+        },
+
+        // The words the timeline's card adds for a loaded message: its
+        // discussion and how many replies it has.
+        timelineChips: function (messageId) {
+            var self = app;
+            var message = (self.messages || []).filter(function (one) { return one.id === messageId; })[0];
+            var thread = message ? message.thread : null;
+
+            if (!thread) {
+                return [];
+            }
+
+            var chips = [t('ctl_discussion')];
+
+            if (thread.count) {
+                chips.push((thread.count === 1) ? t('ctl_reply') : t('ctl_replies', thread.count));
+            }
+
+            return chips;
         },
 
         // A shortcut row of the timeline's card: the thing opens in its own

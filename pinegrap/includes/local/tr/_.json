@@ -1794,6 +1794,7 @@
     "{var:1} new message{suffix:1}": "{var:1} yeni mesaj",
     "{var:1} new order{suffix:1}": "{var:1} yeni sipariş",
     "{var:1} new people joined your contacts this week.": "Bu hafta rehbere {var:1} yeni kişi katıldı.",
+    "{var:1} new replies": "{var:1} yeni yanıt",
     "{var:1} new subscriber{suffix:1}": "{var:1} yeni abone",
     "{var:1} new-window link{suffix:1} without rel=\"noopener\"": "{var:1} yeni sekme bağlantısında rel=\"noopener\" yok",
     "{var:1} no longer gives the label of this parcel.": "{var:1} bu paketin etiketini artık vermiyor.",

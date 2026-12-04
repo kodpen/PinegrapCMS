@@ -16602,6 +16602,221 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
   flex-basis: 100%;
   color: var(--pg-fg-3);
 }
+/* The upright rail (board R3 of the rounder look): from 992 px one rail
+   28px wide at the conversation's right edge, in the place of the pane's
+   scrollbar, which is not drawn. It reads from top to bottom, oldest
+   first; each day's name stands upright at the day's start, the bars
+   beside it. Under 992 px it is not drawn: measured at no width, the
+   script marks the screen .ws-ctl-narrow and the timeline stands at the
+   foot of Channel info. A discussion pane, when open, stands to its
+   right. */
+.ws-pane-row {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ws-pane-row > .ws-pane {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-ctl.ws-ctl-rail {
+  display: none;
+}
+@media (min-width: 992px) {
+  .ws-pane-row > .ws-pane {
+    scrollbar-width: none;
+  }
+  .ws-pane-row > .ws-pane::-webkit-scrollbar {
+    display: none;
+  }
+  .ws-ctl.ws-ctl-rail {
+    display: flex;
+    flex: none;
+    padding: 6px 6px 6px 0;
+  }
+  /* The jump to the newest message steps aside from the rail. */
+  .ws-center.ws-has-rail .ws-jump-end {
+    right: calc(1.5rem + 28px);
+  }
+}
+.ws-ctl-rail .ws-ctl-bar {
+  flex: none;
+  flex-direction: column;
+  width: 28px;
+  min-width: 0;
+  height: auto;
+  border-radius: var(--pg-radius-round);
+}
+.ws-ctl-rail .ws-ctl-port {
+  border-radius: var(--pg-radius-round) var(--pg-radius-round) 0 0;
+  touch-action: none;
+}
+.ws-ctl-rail .ws-ctl-port.is-cut-l {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, var(--pg-surface-1) 22px);
+  mask-image: linear-gradient(180deg, transparent 0, var(--pg-surface-1) 22px);
+}
+.ws-ctl-rail .ws-ctl-port.is-cut-r {
+  -webkit-mask-image: linear-gradient(0deg, transparent 0, var(--pg-surface-1) 22px);
+  mask-image: linear-gradient(0deg, transparent 0, var(--pg-surface-1) 22px);
+}
+.ws-ctl-rail .ws-ctl-port.is-cut-l.is-cut-r {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, var(--pg-surface-1) 22px, var(--pg-surface-1) calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, var(--pg-surface-1) 22px, var(--pg-surface-1) calc(100% - 22px), transparent 100%);
+}
+.ws-ctl-rail .ws-ctl-track {
+  right: 0;
+  bottom: auto;
+  min-width: 0;
+  min-height: 100%;
+}
+.ws-ctl-rail .ws-ctl-bar:has(.ws-ctl-track:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--ws-ctl-line), 0 0 0 2px var(--pg-accent);
+}
+/* The zoom buttons: two round icon buttons at the rail's foot. */
+.ws-ctl-rail .ws-ctl-zoom {
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+  padding: 3px 0;
+  border-top: 1px solid var(--ws-ctl-line);
+  border-left: 0;
+}
+.ws-ctl-rail .ws-ctl-zoom .pg-icon-button {
+  border-radius: var(--pg-radius-round);
+}
+.ws-ctl-rail[data-ws-ctl-state="reading"] .ws-ctl-track::before {
+  top: 8px;
+  right: auto;
+  bottom: 8px;
+  left: 15px;
+  width: 6px;
+  height: auto;
+  background: linear-gradient(180deg, var(--pg-quiet) 0%, color-mix(in srgb, var(--pg-fg-2) 18%, transparent) 50%, var(--pg-quiet) 100%);
+  background-size: 100% 200%;
+}
+.ws-ctl-rail .ws-ctl-day {
+  top: auto;
+  right: 4px;
+  bottom: auto;
+  left: 4px;
+  width: auto;
+  height: 1px;
+}
+/* A day's name upright at its start, reading downwards. */
+.ws-ctl-rail .ws-ctl-date {
+  left: 2px;
+  writing-mode: vertical-rl;
+}
+.ws-ctl-rail .ws-ctl-turn {
+  left: 15px;
+  width: 6px;
+}
+.ws-ctl-rail .ws-ctl-turn.is-first {
+  border-radius: 3px 3px 0 0;
+}
+.ws-ctl-rail .ws-ctl-turn.is-last {
+  border-radius: 0 0 3px 3px;
+}
+.ws-ctl-rail .ws-ctl-turn.is-first.is-last {
+  border-radius: 3px;
+}
+.ws-ctl-rail .ws-ctl-turn[data-mark="decision"]::after {
+  top: 50%;
+  left: 0;
+  margin: -3px 0 0;
+}
+.ws-ctl-rail .ws-ctl-track.is-pointing .ws-ctl-turn.is-on {
+  left: 13px;
+  width: 10px;
+}
+.ws-ctl-rail .ws-ctl-cursor {
+  right: 1px;
+  bottom: auto;
+  left: 11px;
+  width: auto;
+  height: 2px;
+  margin: -1px 0 0;
+}
+/* The part of the conversation on the screen: a rounded window across the
+   rail; dragging it moves the conversation. */
+.ws-ctl-rail .ws-ctl-here {
+  z-index: 1;
+  right: 2px;
+  bottom: auto;
+  left: 2px;
+  border-radius: var(--pg-radius-round);
+  background: color-mix(in srgb, var(--pg-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pg-accent) 70%, transparent);
+  opacity: 1;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+.ws-ctl-rail .ws-ctl-here.is-held {
+  background: color-mix(in srgb, var(--pg-accent) 20%, transparent);
+  cursor: grabbing;
+}
+/* A count: where unread messages begin, and a discussion's replies not yet
+   seen; a round badge at its message. */
+.ws-ctl-count {
+  position: absolute;
+  z-index: 4;
+  right: 1px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  padding: 0 4px;
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-accent);
+  box-shadow: 0 0 0 2px var(--pg-surface-inset);
+  color: var(--pg-on-accent);
+  font-size: var(--pg-text-count);
+  font-weight: var(--pg-weight-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.ws-ctl-count.is-replies {
+  background: var(--pg-tone-amber);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ws-ctl-rail .ws-ctl-here {
+    transition: top .2s ease, height .2s ease;
+  }
+  .ws-ctl-rail .ws-ctl-here.is-held {
+    transition: none;
+  }
+  .ws-ctl-rail .ws-ctl-turn.is-new {
+    animation-name: ws-ctl-turn-in-up;
+  }
+  .ws-ctl-card.is-upright:not([hidden]) {
+    animation-name: ws-ctl-card-in-side;
+  }
+}
+@keyframes ws-ctl-turn-in-up {
+  0% { opacity: 0; transform: scaleY(.2); }
+  60% { opacity: 1; transform: scaleY(1.1); }
+  100% { transform: none; }
+}
+@keyframes ws-ctl-card-in-side {
+  from { opacity: 0; transform: translateX(4px); }
+  to { opacity: 1; transform: none; }
+}
+/* On the rail the card stands to its left with two lines of the text. */
+.ws-ctl-card.is-upright .ws-ctl-card-text {
+  -webkit-line-clamp: 2;
+}
+.ws-ctl-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.ws-ctl-card-chips .pg-pill {
+  border-radius: var(--pg-radius-chip);
+  font-size: var(--pg-text-count);
+}
 /* The card of the message pointed at: a floating surface under the well
    that the pointer can reach; it stays while the pointer is on the turn or
    on it. */
@@ -16611,7 +16826,7 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
   width: 304px;
   max-width: calc(100vw - 1rem);
   padding: 12px 14px 11px;
-  border-radius: 14px;
+  border-radius: var(--pg-radius-menu);
   background: var(--pg-surface-float);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
