@@ -113,9 +113,8 @@
             button.disabled = false;
 
             if ((answer.status === 'success') && answer.files && answer.files.length) {
-                var sendTo = document.getElementById('send_to');
-
-                window.location = (sendTo && sendTo.value) ? sendTo.value : 'view_folders.php?view=files';
+                // Checked on the server (pg_send_to_url()): only a path on this site.
+                window.location = config.done;
 
                 return;
             }
