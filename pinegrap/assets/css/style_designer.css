@@ -7739,7 +7739,9 @@ textarea.sd-as-co-input { resize: vertical; min-height: 38px; }
 .sd-readonly #sd-comp-outer,
 .sd-readonly #sd-left-vsep,
 .sd-readonly .sd-panel-right,
-.sd-readonly .sd-bp-bar,
+/* The canvas bar stays in the Prototype view: it holds the way back to
+   Design, Problems, the zoom, Play and Share. */
+body:not(.sd-proto-on) .sd-readonly .sd-bp-bar,
 /* The whole bottom panel, not just the strips inside it: it is a flex child
    of the canvas wrapper with a height of its own, so hiding only its
    contents left a ~210px blank band under the canvas — a gap with no

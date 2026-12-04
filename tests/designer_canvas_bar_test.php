@@ -462,3 +462,12 @@ function test_designer_canvas_bar_zoom_shown()
 
 	pg_assert_same(array(100, 110, 70, 42, 78, 100), $res, 'the zoom times the fit scale, rounded; no scale reads as none');
 }
+
+// View mode hides the canvas bar in Design mode only: in the Prototype view
+// it holds the way back to Design, Problems, the zoom, Play and Share.
+function test_designer_canvas_bar_prototype_view_mode_keeps_bar()
+{
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	pg_assert_contains('body:not(.sd-proto-on) .sd-readonly .sd-bp-bar,', $css, 'the bar hides in view mode outside the Prototype view');
+	pg_assert_true(strpos($css, "\n.sd-readonly .sd-bp-bar,") === false, 'no rule hides the bar in the Prototype view');
+}
