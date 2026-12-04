@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests that the list bars of Forms, Contacts, Users, the Accessibility report
- * and the Database engine are drawn by pg_screen_toolbar(), so below 768 px
+ * the Database engine and Subscriptions are drawn by pg_screen_toolbar(), so below 768 px
  * they are its two rows (primary and search, then the scrolling tools) and
  * not a hand-written bar that wraps every control onto a line of its own.
  *
@@ -29,6 +29,20 @@ function test_list_bar_phone_rows_screens_use_shared_toolbar()
 		pg_assert_true(strpos($source, '<nav id="button_bar"') === false, $file . ' writes no bar by hand');
 		pg_assert_true(strpos($source, 'pg_screen_toolbar(array(') !== false, $file . ' draws its bar with pg_screen_toolbar()');
 	}
+}
+
+function test_list_bar_phone_rows_subscriptions_filters_are_tools()
+{
+	$source = list_bar_phone_rows_test_source('view_subscriptions.php');
+	pg_assert_true(strpos($source, '<nav id="button_bar"') === false, 'Subscriptions writes no list bar by hand');
+
+	// The list search leads the search slot (head row); the filter form
+	// follows it, so it lands in the scrolling tools row.
+	$slot = strpos($source, "'search' => array(");
+	$box = strpos($source, "pg_list_table_search_box('view_subscriptions')", (int) $slot);
+	$form = strpos($source, '<form action="view_subscriptions.php"', (int) $slot);
+	pg_assert_true($slot !== false && $box !== false && $form !== false && $box < $form, 'Subscriptions passes the search field, then the filter form');
+	pg_assert_true(strpos($source, 'btn-text') === false, 'Subscriptions Clear takes look A\'s ghost button');
 }
 
 function test_list_bar_phone_rows_search_and_primary_in_their_slots()

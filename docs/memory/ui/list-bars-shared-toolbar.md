@@ -1,6 +1,6 @@
 ---
 name: list-bars-shared-toolbar
-description: Forms, Contacts, Users, Accessibility report and Database engine draw their list bar with pg_screen_toolbar() (#13285): which control is in which slot, the phone rows they give
+description: Forms, Contacts, Users, Accessibility report, Database engine (#13285) and Subscriptions (#13397) draw their list bar with pg_screen_toolbar(): which control is in which slot, the phone rows they give
 module: output
 ---
 
@@ -13,6 +13,7 @@ module: output
 - Forms: primary the Create menu (`pg_submitted_form_create_button()`); secondary Find missing coordinates and the Import / Export / Excel / Delete All Forms form; search the field, Sort, Custom Form, Unread, Not answered, Unpaid, Advanced Filters; view the period navigator.
 - Contacts: primary Create (out of `#export_form`, or it could not lead the head row); secondary the export form (Import, Export, Excel, Merge, Delete All Contacts); search the field, Show Contact Groups, Sort, the view and group selects, Advanced Filters; view the period navigator.
 - Users: primary Create, secondary Import, search the field, Sort and the view select.
+- Subscriptions (#13397, was four rows, 166-205 px at 360): search the list field, then the filter form (status, next-charge range, customer field, Filter, Clear); the field is the head row, the form the scrolling tools row, 88 px. Wide the same 87 px bar as before. Clear became `pg-button pg-button-ghost` (was `btn btn-text`).
 - Accessibility report: secondary the four buttons; search the Automatic check filter (no field, so a tools row only). Database engine: secondary the four buttons.
 - The slots keep the wide bar's old order (the period navigator last, after the filters): from 768 px up it looks as before.
 
