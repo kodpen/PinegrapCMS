@@ -803,6 +803,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // places are checked around the stock, as the legacy cart does: left to
     // the submit, the cart showed and totalled a quantity the payment step
     // then refused.
+    // The visitor is back at the cart: units held for a payment they left
+    // (includes/fn/stock_holds.php) are freed for other checkouts before the
+    // stock is checked, as get_shopping_cart.php does; a submit holds them
+    // again.
+    if ($_pg_cart_write) pg_stock_hold_release((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     if ($_pg_cart_write && function_exists('check_quantity') && $_pg_cart_form_lf) check_quantity($_pg_cart_form_lf);
     if ($_pg_cart_write && function_exists('check_inventory') && $_pg_cart_form_lf) check_inventory($_pg_cart_form_lf);
     if ($_pg_cart_write && function_exists('check_reservations') && $_pg_cart_form_lf) check_reservations($_pg_cart_form_lf);
@@ -3123,6 +3128,9 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     if ($_eo_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
     // Quantity limits and event places as well as the stock, as the legacy
     // express order page checks them (see the shopping cart widget above).
+    // Units held for a payment the visitor left are freed (see the shopping
+    // cart widget above), as get_express_order.php does.
+    if ($_eo_write) pg_stock_hold_release((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
     if ($_eo_write && function_exists('check_quantity') && $_eo_lf) check_quantity($_eo_lf);
     if ($_eo_write && function_exists('check_inventory') && $_eo_lf) check_inventory($_eo_lf);
     if ($_eo_write && function_exists('check_reservations') && $_eo_lf) check_reservations($_eo_lf);
