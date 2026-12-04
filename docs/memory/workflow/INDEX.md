@@ -325,6 +325,7 @@
 - bug-hunt-areas-tiktok-shop.md: Bug hunt of the TikTok Shop connector as landed in TT1 to TT4 (2026-12-02): what was read, the two faults fixed, the screens opened on a sandbox, what read clean, what was left open
 - bug-hunt-areas-toolbar-side-menu.md: Bug hunt of the panel's top bar and main menu (2026-12-01): menus opening by themselves, the phone at 390 px; the drawer's scroll and cut-off panel entries fixed, what read clean
 - bug-hunt-areas-translations-screen.md: The bug hunt of the Translations screen (night of 2026-11-29, area 5): the faults fixed in the Activity drawer, the issues opened, what was read clean
+- bug-hunt-areas-trendyol-returns-label-invoice.md: The bug hunt of Trendyol returns, common label and the invoiced push (area 58, 2026-12-04): no fault in the connector, two in the screen opened as issues #13298 and #13299, what was read clean
 - bug-hunt-areas-two-step-sign-in.md: Bug hunt area 45, two-step sign-in (2026-11-24, PR #11452): the two faults fixed, what read clean, issue #11454, two questions for the architect
 - bug-hunt-areas-update-backup-repair.md: Bug hunt of the backup taken before an update and before a repair, and the Repair Software rollback (architect, 2026-12-01, area 5): two faults fixed in PR #12622, one bug issue (#12631) [decision: here]
 - bug-hunt-areas-users.md: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later [decision: here]
