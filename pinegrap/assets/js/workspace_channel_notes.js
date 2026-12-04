@@ -1097,7 +1097,9 @@
 
         if (card.html) {
             var text = kit.el('div', 'ws-nb-msg-card-text ws-nb-msg-card-html ws-cn-fold');
-            var more = kit.el('div', 'ws-cn-more d-none');
+            // Its own name: the menu button above is "more", and one var
+            // of that name here put the menu at the window's corner.
+            var moreRow = kit.el('div', 'ws-cn-more d-none');
             var toggle = kit.el('button', 'pg-button pg-button-quiet pg-button-sm');
 
             hooks.setHtml(text, card.html);
@@ -1107,10 +1109,10 @@
             text.id = 'ws-cn-fold-' + (++seq);
             toggle.type = 'button';
             toggle.setAttribute('aria-controls', text.id);
-            more.appendChild(toggle);
+            moreRow.appendChild(toggle);
             box.appendChild(text);
-            box.appendChild(more);
-            fold(kit, card, text, more, toggle);
+            box.appendChild(moreRow);
+            fold(kit, card, text, moreRow, toggle);
         } else if (card.excerpt) {
             box.appendChild(kit.el('div', 'ws-nb-msg-card-text', card.excerpt));
         }

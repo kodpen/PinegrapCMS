@@ -485,6 +485,7 @@ console.log(JSON.stringify({
 	pg_assert_contains("canPost: !!self.channel && !!self.channel.can_post && !self.era", $workspace, 'who may post here, not in an earlier era');
 	pg_assert_contains('window.PGWsChannelNotes.downloadWord(window.PGWsKit, CFG.urls.notes_export, note.id, done)', $workspace, 'My notes downloads through the same function');
 	pg_assert_true(substr_count($workspace . $script, "'&docx=1'") === 1, 'one fetch of the Word file');
+	pg_assert_true(strpos($script, "var more = kit.el('div'") === false, 'the fold row does not take the menu button\'s name, so the menu opens under its button');
 
 	if ($result === null) {
 		return;
