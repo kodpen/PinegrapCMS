@@ -20,9 +20,10 @@ description: Auto dialogs on the site: the browser's <dialog> in place of jQuery
 
 ## How is the dialog drawn?
 - A designed pop-up (`content` component, #10450) is drawn from a `<template>` instead: `auto-dialog-content.md`.
-- `software.open_dialog({url, width, height, title, class_name, modal, opened})`: a `<dialog class="pg-dialog …">`, title bar, close button, the address in an iframe; `showModal()`, or `show()` with `modal: false`. Escape (for `show()` its own keydown: the browser closes only a modal one), the close button and the backdrop close it; removed on close. Height + 25 for the bar; 75 % of the window on a mobile device. Returns the dialog, `false` for a non-web address.
-- `software.dialog_style()` adds the rules once (`#pg-dialog-style`): white box, grey line, shadow, backdrop. No `ui-dialog` classes; not draggable or resizable.
+- `software.open_dialog({url, width, height, title, class_name, modal, opened})`: a `<dialog class="pg-dialog …">`, title bar, close button, the address in an iframe; `showModal()`, or `show()` with `modal: false`. Escape (for `show()` its own keydown: the browser closes only a modal one), the close button and the backdrop close it; removed on close. Height + 25 for the bar; 75 % of the window on mobile. Returns the dialog, `false` for a non-web one.
+- A same-site address is framed with `pg_popup=1`: `visitors/popup-frame-not-a-page-view.md`.
+- `software.dialog_style()` adds the rules once (`#pg-dialog-style`): box, line, shadow, backdrop; no `ui-dialog` classes, no drag or resize.
 - While the notice's card is open (reopened by the visitor), a modal dialog waits for `pg:consent` and opens a tick later (it would make the notice inert). `open_dialog()` then calls `properties.opened(dialog)`, where `show_auto_dialog()` marks and counts it; before the hunt of message 10243 the waiting one was never marked and opened again on every page.
 
 ## Tested?
-- `tests/auto_dialog_form_test.php` (consent wait, one cookie, rows the same for all, the script in both files), `tests/auto_dialog_script_test.php` (`show_auto_dialog()` and `open_dialog()` of both scripts run in Node: the waiting dialog, the escaped rows), `tests/web_address_test.php`, `tests/page_cache_test.php`.
+- `tests/auto_dialog_form_test.php` (consent wait, one cookie, same rows for all), `tests/auto_dialog_script_test.php` (both scripts in Node: the waiting dialog, escaped rows, framed address), `tests/web_address_test.php`, `tests/page_cache_test.php`.
