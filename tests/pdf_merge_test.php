@@ -247,3 +247,22 @@ function test_pdf_merge_takes_the_later_copy_from_an_object_stream()
 
 	pg_assert_same(1, preg_match('#/MediaBox \[0 0 600 600\]#', $pages[0]), 'the last copy');
 }
+
+// A nested value ends at its own closing bracket: a hex string just before
+// ">>" and brackets inside a literal string do not end it.
+function test_pdf_merge_reads_nested_values_around_strings()
+{
+	pg_assert_same('<</Properties<</MC0<</Metadata<feff0041>>>>>>>', pg_pdf_value('<</Resources<</Properties<</MC0<</Metadata<feff0041>>>>>>>/MediaBox[0 0 9 9]>>', 'Resources'), 'hex string before the end');
+	pg_assert_same('<< /Properties << /P0 << /Name (Price >> [TL\\)) >> >> >>', pg_pdf_value('<< /Resources << /Properties << /P0 << /Name (Price >> [TL\\)) >> >> >> >>', 'Resources'), 'brackets in a literal string');
+	pg_assert_same('[3 0 R (a]b) 4 0 R]', pg_pdf_value('<< /Kids [3 0 R (a]b) 4 0 R] >>', 'Kids'), 'a bracket in a string in an array');
+	pg_assert_same('[(a(b)c) 1]', pg_pdf_value('<< /X [(a(b)c) 1] >>', 'X'), 'balanced parentheses in a string');
+
+	$pdf = pdf_merge_test_document(array(
+		1 => "<< /Type /Catalog /Pages 2 0 R >>",
+		2 => "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 9 9] /Resources <</Properties<</MC0<</Metadata<feff0041>>>>>>> >>",
+		3 => "<< /Type /Page /Parent 2 0 R >>",
+	), 1);
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array($pdf)));
+
+	pg_assert_same(1, substr_count($pages[0], '<</Properties<</MC0<</Metadata<feff0041>>>>>>>'), 'the inherited resources copied whole');
+}

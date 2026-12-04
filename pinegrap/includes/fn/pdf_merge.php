@@ -204,7 +204,22 @@ function pg_pdf_value($dictionary, $key)
     $depth = 0;
 
     for ($index = 0; $index < strlen($rest); $index++) {
-        if (substr($rest, $index, strlen($open)) === $open) {
+        // A literal string (escapes, balanced parentheses) or a hex string
+        // is skipped whole: its brackets and its closing ">" end nothing.
+        if ($rest[$index] === '(') {
+            for ($parens = 0; $index < strlen($rest); $index++) {
+                if ($rest[$index] === '\\') {
+                    $index++;
+                } elseif ($rest[$index] === '(') {
+                    $parens++;
+                } elseif (($rest[$index] === ')') && (--$parens === 0)) {
+                    break;
+                }
+            }
+        } elseif (($rest[$index] === '<') && (substr($rest, $index, 2) !== '<<')) {
+            $hex_end = strpos($rest, '>', $index);
+            $index = ($hex_end === false) ? strlen($rest) : $hex_end;
+        } elseif (substr($rest, $index, strlen($open)) === $open) {
             $depth++;
             $index += strlen($open) - 1;
         } elseif (substr($rest, $index, strlen($close)) === $close) {
