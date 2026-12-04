@@ -304,6 +304,7 @@
 - design-theme-pale-colours.md: A palette colour too pale for a white page (Silver, Electric Blue's second colour): outline button border, focus ring, tick, radio dot and switch knob drawn in its readable shade
 - design-theme-product-looks.md: The looks and palettes for bold product pages (display, precision; onyx, silver, electric): values, why the names, the catalog test
 - design-variables-files.md: Export and Import of a design's variables (DV5): the Design Tokens file written and read, the More menu rows, the question before a file is used, the reasons a file is refused
+- design-variables-keys-reset-paste.md: A design's variables: the key of a new own variable, what "Back to the look and palette" keeps, and a paste or drop of bound elements into a design without a variables file (PR #13126)
 - design-variables-model.md: A design's variables (DV1, 2026.11.0): the list, defaults from look and palette, the variables stylesheet with its pg-theme head, the reader, the text-on-surface contrast check
 - design-variables-options.md: Options controls offering a design's variables (DV3): which rows, the list, the chip and Detach, the expression a bound control holds, "Used in n places"
 - design-variables-overview.md: A design's variables (colour, type, spacing, shape): what the feature is, the rules that bind it, the Variables tab, the Options chip, start questions, Export and Import, which file holds what [decision: decisions-made-product-105.md, decisions-made-product-106.md]
@@ -425,6 +426,7 @@
 - designer-cleanup-drawing.md: The drawing of the designer's "Clean up" window (built in #11668 and #11864): boards U1 what opens it and U2 the window with its four lists and rows
 - designer-cleanup-removal.md: "Remove" of the Clean up window (#11864): the snapshot first, what the server re-checks and removes, rules and variables saved by the editor, the closing line, rows that stay
 - designer-cleanup-states-drawing.md: The drawing of the designer's "Clean up" window, boards U3 and U4: "Show", ticked rows and the foot, what is not listed, the closing line after "Remove", the states [decision: here]
+- designer-cleanup-variables-files.md: Clean up and the designs' variables files: never listed as unused files, never read as references for the Variables list (PR #13126)
 - designer-cleanup-window.md: The designer's "Clean up" window as built (#11668): what opens it, the four lists and what each counts as unused, "Show", the states, the endpoint and the part
 - designer-cleanup.md: The designer's "Clean up" (command palette row and the Publish check's button): what it lists, what it never counts as unused or removes, and which file holds each part (#11560, #11668, #11864) [decision: decisions-made-product-108.md]
 - designer-code-editor-decisions.md: The designer's code editor: owner rules (2026-10-19) and lasting decisions behind it (CodeMirror 6 facade, lazy load, half-locked code, one emitter), and which PRs built which part

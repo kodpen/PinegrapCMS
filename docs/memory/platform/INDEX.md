@@ -278,6 +278,7 @@
 - place-list-near.md: Near me and the typed-address box of the Map of places block (#10613): position kept in the browser, the POST lookup in places.php, 10 a minute, nothing typed kept [decision: here]
 - place-list.md: The "Map of places" block's list (#10062, #10535): places.php and its gate, the records an answer carries, the cut at 500, the designer's note, pg_map.js, the locations-map block [decision: decisions-made-product-74.md]
 - place-provider-terms.md: Place map providers: why coordinates come only from Photon (Google, Mapbox terms), what OpenStreetMap tiles require, what was left out; read 2026-11-16
+- pptx-slides-narrow-changed.md: The .pptx Slides tab in a narrow view, a file saved over while open (stamp, changed), pictures it cannot show told, and the wrap's speed on very long text (bug hunt 2026-12-04)
 - product-import-sheets.md: How the product import turns a .xlsx, .ods or .xls upload into its CSV (pg_products_import_to_csv(), import_products_f.php): its own .xlsx walk, the sheet reader for .ods and .xls, the refusal texts
 - proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which. [decision: decisions-made-product-19.md]
 - record-breadcrumb-list-step.md: The middle step of a post's BreadcrumbList JSON-LD: the list page that links its records to the record page (pg_record_list_page(), #2181), how one is picked, when there is none

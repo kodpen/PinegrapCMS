@@ -116,7 +116,9 @@
 - bug-hunt-areas-designer-sketch.md: Hunt of designer-sketch (bug-hunt-areas-12, 2026-11-29): the sketch reader, builder, details, sketch_ai.php and the "Describe it" run; what it fixed, what read clean
 - bug-hunt-areas-designer-states.md: The bug hunt in the designer's states, interactions, collection window and Google Fonts browser (agent channel 15408, 2026-11-28): what was fixed, what was read clean, what is left
 - bug-hunt-areas-designer-tour.md: The bug hunt of the designer's first tour (2026-11-28, area of bug-hunt-areas-7.md): the four faults fixed in style_designer_tour.js, what was read clean
+- bug-hunt-areas-designer-variables.md: Second bug hunt in design variables (2026-12-04, PR #13126): five faults fixed in Clean up, reset, paste and new keys; what was read clean and left
 - bug-hunt-areas-direct-messages.md: Bug hunt of Workspace direct messages (2026-12-02, plan chat-direct-messages CD1-CD6, FU1): five faults fixed, what was read clean, the screens opened on a sandbox with the Workspace on and off
+- bug-hunt-areas-document-family-slides.md: Bug hunt of a .pptx drawn as slides in the preview (DF1 measure, DF2 Slides tab) on 2026-12-04: what it fixed, what read clean, what was left
 - bug-hunt-areas-document-head.md: Hunt of document-head (bug-hunt-areas-10, 2026-11-29, #12485): pg_doc_head.js and what each window passes it; what it fixed, what read clean
 - bug-hunt-areas-document-to-page.md: Bug hunt "Page from a document" (2026-11-26, PR #11769): seven faults fixed (file pick, pictures, words, how much was read), what read clean, the two faults left built in PR #11792
 - bug-hunt-areas-ebay-etsy.md: Bug hunt of the eBay and Etsy marketplace connectors (2026-12-01): what was read, the two faults fixed, issue #12742, the screens opened on a sandbox, what read clean and what was left open
@@ -227,6 +229,7 @@
 - bug-hunt-areas-products-bulk-edit.md: Bug hunt of products bulk editing (2026-12-02): Modify Selected (edit_products.php) and the Catalog Manager bulk edit; four faults fixed, what was read clean, the sandbox screen check
 - bug-hunt-areas-prototype-approval.md: The bug hunt of prototype approval (2026-11-25, hunt 56, PA1 to PA6): the four faults fixed in #11701, the issue opened, what was read clean
 - bug-hunt-areas-prototype-comments.md: The bug hunt of prototype comments, the guest's side (architect 2026-11-20, channel message 10096): the five faults fixed, the issues opened, what was read clean [decision: here]
+- bug-hunt-areas-prototype-modern.md: Bug hunt of the Prototype view's modern look (2026-12-04, plan prototype-modern PM1-PM5) on a sandbox at 1440 and 390 px, light and dark; five faults fixed, what read clean, what was left
 - bug-hunt-areas-prototype-share-visitors.md: Bug hunt of the Prototype view after PF5-PF9 (2026-12-01): flow in the viewer, Visitors lens, Export site map, pages opened; six faults fixed, what read clean
 - bug-hunt-areas-prototype-view.md: Bug hunt of the Prototype view's site map (PF2), Status lens (PF3) and Flows tab (PF4) on 2026-12-02 (#12939): five faults fixed, what read clean, what was left
 - bug-hunt-areas-publish-check-server.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
