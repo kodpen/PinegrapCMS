@@ -95,6 +95,23 @@ function test_campaign_profile_switch_twice()
 	pg_assert_contains('became flow #40', implode("\n", pg_profile_flow_report_lines($plan, $profiles, array())));
 }
 
+// The flow the switch made keeps the profile: a start box pasted into
+// another flow later copies profile_id, and that copy is not the profile's flow.
+function test_campaign_profile_switch_first_flow_kept()
+{
+	$draft = function ($profile_id) {
+		return json_encode(array('v' => 1, 'nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'order.shipped', 'profile_id' => $profile_id, 'switched_at' => 1234)))));
+	};
+	$rows = array(
+		array('id' => 55, 'draft' => $draft(1)),
+		array('id' => 40, 'draft' => $draft(1)),
+		array('id' => 41, 'draft' => $draft(2)),
+		array('id' => 42, 'draft' => json_encode(array('v' => 1, 'nodes' => array()))),
+	);
+
+	pg_assert_same(array(1 => 40, 2 => 41), pg_profile_flow_switched_rows($rows));
+}
+
 // A follower goes off once no campaign above it waits; outside a switched
 // chain nothing is touched.
 function test_campaign_profile_switch_followers_done()
