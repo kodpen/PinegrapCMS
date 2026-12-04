@@ -4,8 +4,8 @@ description: A note's card in a channel and its windows: look (plain card, full 
 ---
 
 ## Where is the card drawn?
-- `assets/js/workspace_channel_notes.js` (`window.PGWsChannelNotes`, in the workspace bundle before `workspace.js`). `noteCardNode()` in workspace.js only calls `card()` with `noteHooks()`: the screen's `setHtml`, `chipMenus`, `richField`, the context menu, `openNoteView`, `openNoteEdit` and `sync`.
-- The card map `ws_note_cards_map()` also gives the share's `channel_id`, `channel_edit` (its `can_edit`), `via_group` and `versions` (kept versions, one grouped COUNT). The API's `note_card` picks its own fields and does not show these.
+- `assets/js/workspace_channel_notes.js` (`window.PGWsChannelNotes`, in the workspace bundle before `workspace.js`). `noteCardNode()` in workspace.js only calls `card()` with `noteHooks()`: the screen's `setHtml`, `chipMenus`, `richField`, the context menu, `openNoteView`, `openNoteEdit`, `sync`, the Word hooks.
+- The card map `ws_note_cards_map()` also gives the share's `channel_id`, `channel_edit` (its `can_edit`), `via_group` and `versions` (kept versions, one grouped COUNT). The API's `note_card` picks its own fields.
 
 ## How does the card look?
 - Look A's plain card (`pg-card ws-cn-card`): thin line, surface, 16 px corners, no strip; as wide as the message column, on a phone too (no max-width). Its own `.ws-cn-*` rules in `backend.src.css` only place the parts.
@@ -18,8 +18,8 @@ description: A note's card in a channel and its windows: look (plain card, full 
 - An opened card stays open while the screen is: kept by note and channel (`foldKey()`), so the redraw a save's touch causes keeps it. `FOLD_REM` in the script and the stylesheet's 18rem go together.
 
 ## What do the foot and the menu hold?
-- Foot: one small muted line (`ws-cn-foot pg-text-meta`): "Belongs to <owner> · Changed by <name> · <when>", "Written by <writer>" for a channel's note (the card map's `owned`) (`footLine()` joins `footWords()`; `changedWords()` reads the server's `changed_by`), cut with an ellipsis where too long, then a small ghost "Versions" button with its `pg-count` at the end when the note keeps any (icon and count only under 576 px).
-- Menu (⋯, `menuItems()`): Read, Edit (owner or edit access), Versions, Open on the notes screen (not on a channel's note); for the owner on the channel's own share (not a note group's) the switch "People who may post here can edit" (`ws_note_channel_edit`); Move and Copy to my notes: `channel-note-move.md`.
+- Foot: one small muted line (`ws-cn-foot pg-text-meta`): "Belongs to <owner> · Changed by <name> · <when>", "Written by <writer>" for a channel's note (the card map's `owned`) (`footLine()` joins `footWords()`; `changedWords()` reads the server's `changed_by`), cut with an ellipsis where too long, then a small ghost "Versions" button with its `pg-count` at the end when the note keeps any (icon, count under 576 px).
+- Menu (⋯, `menuItems()`): Read, Edit (owner or edit access), the Word lines (`channel-note-send-as-word.md`), Versions, Open on the notes screen (not on a channel's note); for the owner on the channel's own share (not a note group's) the switch "People who may post here can edit" (`ws_note_channel_edit`); Move, Copy to my notes: `channel-note-move.md`.
 
 ## What do the windows do?
 - Write a note: the paperclip's menu and Insert's "Document", for who may post, not in a thread or an archive era; title, the note's writing box; the foot's split button: `channel-note-send-as-word.md`.

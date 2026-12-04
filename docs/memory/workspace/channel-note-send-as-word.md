@@ -1,6 +1,6 @@
 ---
 name: channel-note-send-as-word
-description: Insert's "Document" and the note window's split foot (DN2): "Save as a note" or "Send as Word", the action ws_note_channel_word posting a .docx file message, the refusals under their fields
+description: A channel's document as Word: Insert's "Document", the note window's split foot (ws_note_channel_word), the note card's "Send as Word" (ws_note_card_word) and "Download as Word"
 ---
 
 ## Where is a document written in a channel?
@@ -21,7 +21,12 @@ description: Insert's "Document" and the note window's split foot (DN2): "Save a
 - The text's tags are written out for the writer (`ws_note_export_tokens()`), the file made by `pg_note_docx_document()` (DN1, `workspace-note-word-file.md`) with no pictures (a note not yet written has no files: a picture stands as its name), named by `pg_note_docx_name($title, 0)`.
 - Posted as the person's file message by `ws_message_send_file_bytes()`: the upload checks of any file. No note is kept. The file opens in the preview as any Word file.
 
+## What does a note card's menu offer?
+- "Send as Word" right after Edit, for who may post in the channel, not in an earlier era (`hooks.canPost`): action `ws_note_card_word` (channel_id, note_id), the right to post (`ws_action_channel(…, 'post')`), the note by `ws_note_for(…, 'view')`, the file by DN1's `pg_note_docx_bytes()` read for the sender (its own pictures in; empty behind the notes lock), named by `pg_note_docx_name()`, posted by `ws_message_send_file_bytes()`. The note is only read. An item in a direct message.
+- "Download as Word" next, for any reader: DN1's route `workspace_notes_export.php?note=N&docx=1` through `PGWsChannelNotes.downloadWord()`, the one fetch My notes uses too.
+- Both lines are `wait: true` (busy, menu open while the file is made); a failure is a toast. Board B2, PR (DN3).
+
 ## How is it tested?
-- `tests/workspace_channel_notes_test.php` (the fields, the file read back with `pg_office_docx_read()`, the action's gate and routes) and `tests/workspace_channel_notes_js_test.php` (`emptyField()`, `sendChoices()`, the Insert item after Table).
+- `tests/workspace_channel_notes_test.php` (the fields, the file read back with `pg_office_docx_read()`, the action's gate and routes) and `tests/workspace_channel_notes_js_test.php` (`emptyField()`, `sendChoices()`, the Insert item after Table, the card's Word lines `test_workspace_channel_notes_js_card_word_lines`; the card's action `test_workspace_channel_notes_card_word_action`).
 
 Related: docs/memory/workspace/channel-document-drawing.md, docs/memory/workspace/channel-note-card.md, docs/memory/plans/workspace-document-note.md

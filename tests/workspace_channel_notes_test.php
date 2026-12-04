@@ -418,3 +418,25 @@ function test_workspace_channel_notes_word_action()
 	pg_assert_contains('ws_note_export_tokens(', $source, 'tags are written out for the writer');
 	pg_assert_true(strpos($source, 'ws_note_save(') === false && strpos($source, 'ws_note_channel_write(') === false, 'no note is kept');
 }
+
+// The card's Send as Word: the note read for the sender as its download is,
+// posted with the upload checks, the note never written.
+function test_workspace_channel_notes_card_word_action()
+{
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$direct = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
+	$source = ws_channel_notes_test_source('ws_note_card_word');
+
+	pg_assert_contains("case 'ws_note_card_word':\n            \$channel = ws_action_channel(\$viewer, \$request, 'post');", $actions, 'the action needs the right to post');
+	pg_assert_contains("'ws_note_card_word'", $panel, 'the panel routes it to the workspace');
+	pg_assert_contains("'ws_note_card_word'    => 'item'", $direct, 'a direct message takes it as an item');
+	pg_assert_contains("ws_note_for(\$viewer, (int) \$note_id, 'view')", $source, 'only a note the sender may view');
+	pg_assert_contains('pg_note_docx_bytes($viewer, $note)', $source, 'the file is the download\'s, read for the sender');
+	pg_assert_contains('ws_message_send_file_bytes(', $source, 'the file goes with the upload checks of any file');
+	pg_assert_true(strpos($source, 'ws_note_save(') === false && strpos($source, 'ws_note_update(') === false, 'the note is only read');
+
+	$refused = ws_note_card_word(array('id' => 1), null, 5);
+
+	pg_assert_true(!$refused['ok'] && $refused['message_id'] === 0, 'no channel, nothing posted');
+}
