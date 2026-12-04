@@ -25,4 +25,4 @@ module: importers
 - Only a designer or an administrator's import writes pages (the tree is design markup); otherwise failed with a reason.
 - Body pictures localised first, then the body wrapped in a document with the title and passed through `pg_designer_import_single_html()`; saved by `pg_designer_save_page()` with `page_draft` 1, `revision_source` import, the name from the slug (else the title) made unique, the excerpt as meta description, `page_folder` = mapping `page_folder` (where it is published from the drafts).
 - Design: the folder's inherited `folder_style`, else the home page's, else the newest `visual_designer` style; none fails the item.
-- Undo: `pg_delete_page_record()` (the pages screen's delete path).
+- Undo: `pg_delete_page_record()` (the pages screen's delete path). A page it refuses (form submissions arrived after the import) answers `array('kept' => name)` (`pg_import_page_unwrite_answer()`): it stays and the report lists it as Kept. Before #13340 its row went and it was counted removed while the page stayed.
