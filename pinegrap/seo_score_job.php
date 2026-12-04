@@ -105,6 +105,15 @@ foreach ($types as $type) {
     $total_remaining += $run['remaining'];
 }
 
+// Public records (blog posts, collection records) are scored when the
+// structure job audits them, since their title and description come from the
+// rendered record page. Here only the speed half can move without a render:
+// their record page's measured speed.
+if (pg_schema_has('seo_record')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+    $total_processed += pg_seo_record_recompose();
+}
+
 // If at least one record was processed, then log activity.
 if ($total_processed) {
 
