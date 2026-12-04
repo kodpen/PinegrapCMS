@@ -212,3 +212,18 @@ function test_sms_codes_cod_checked_after_the_order_checks()
 	$hold_failed = substr($source, $hold, (int) strpos($source, 'exit();', $hold) - $hold);
 	pg_assert_contains("\$_SESSION['software']['sms_code']['cod'] = \$sms_code_kept;", $hold_failed, 'a units refusal gives the code back');
 }
+
+// A code sent to the account's earlier mobile number is no longer shown as
+// sent once the contact's number changed: it can only read as expired.
+function test_sms_codes_signin_sent_to_the_number()
+{
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array('software' => array());
+
+	pg_sms_code_keep($_SESSION['software']['sms_code']['signin'], 'signin', 'user:5', '905321234567', '123456', time());
+	pg_assert_true(pg_sms_signin_sent(5, '905321234567'));
+	pg_assert_false(pg_sms_signin_sent(5, '905339999999'), 'the number changed since');
+	pg_assert_same('code_expired', pg_sms_code_verify('signin', 'user:5', '0533 999 99 99', '123456'), 'and the code reads as expired');
+
+	$_SESSION = $saved;
+}
