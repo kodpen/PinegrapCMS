@@ -10179,6 +10179,7 @@
     "This deletes the record for good. What it held stays on this card and in the decision.": "Bu işlem kaydı kalıcı olarak siler. İçerdiği bilgiler bu kartta ve kararda kalır.",
     "This deletes {var:1} records at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?": "Bu, {var:1} kaydı birden siler. Geri dönüşüm kutusu olan kayıtlar oraya gider; diğerleri kalıcı olarak silinir. Devam edilsin mi?",
     "This delivery has not been sent yet. The order can be cancelled instead.": "Bu teslimat henüz gönderilmedi. Bunun yerine sipariş iptal edilebilir.",
+    "This delivery note has a draft invoice. Delete the draft first, then cancel the note.": "Bu irsaliyenin taslak bir faturası var. Önce taslağı silin, sonra irsaliyeyi iptal edin.",
     "This delivery note has been invoiced already.": "Bu irsaliye zaten faturalanmış.",
     "This delivery note has been invoiced. Cancel or return the invoice instead.": "Bu irsaliye faturalanmış. Onun yerine faturayı iptal edin ya da iade kesin.",
     "This delivery note is already cancelled.": "Bu irsaliye zaten iptal edilmiş.",

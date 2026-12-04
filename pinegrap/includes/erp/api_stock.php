@@ -390,8 +390,10 @@ function erp_api_waybills_cancel($params)
         api_fail(409, 'waybill_cancelled', lang('This delivery note is already cancelled.'));
     }
 
+    // A drafted note is told to delete the draft, an invoiced one to reverse
+    // the invoice, in the screen's words.
     if (erp_waybill_invoice_state($waybill) !== 'none') {
-        api_fail(409, 'waybill_invoiced', lang('This delivery note has been invoiced. Cancel or return the invoice instead.'));
+        api_fail(409, 'waybill_invoiced', erp_waybill_cancel_refusal($waybill));
     }
 
     api_dry_run_stop('cancelled', 'erp_waybill', array('id' => (int) $waybill['id'], 'number' => (string) $waybill['full_number']));
