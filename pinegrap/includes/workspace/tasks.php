@@ -334,6 +334,8 @@ function ws_task_brief($task, $assignees)
     $time = array_key_exists('_ws_time', $task) ? (int) $task['_ws_time'] : (int) (ws_task_time_totals(array($task['id']))[(int) $task['id']] ?? 0);
     $blockers = array_key_exists('_ws_blockers', $task) ? (array) $task['_ws_blockers'] : (ws_task_links_open_map(array($task['id']))[(int) $task['id']] ?? array());
     $waiting = array_key_exists('_ws_waiting', $task) ? (int) $task['_ws_waiting'] : (int) (ws_task_delegation_waiting_map(array($task['id']))[(int) $task['id']] ?? 0);
+    // Its labels (labels.php); a list hands them in, read for all its rows.
+    $labels = array_key_exists('_ws_labels', $task) ? (array) $task['_ws_labels'] : (ws_task_labels_map(array($task['id']))[(int) $task['id']] ?? array());
 
     // The application that created it (ws_tasks.app_id, 0 before the upgrade).
     $app_id = (int) ($task['app_id'] ?? 0);
@@ -375,6 +377,7 @@ function ws_task_brief($task, $assignees)
         'delegate_avatar'  => ((string) ($task['delegate'] ?? '') !== '') ? ws_task_holder_avatar($task['delegate']) : '',
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
+        'labels'           => array_values($labels),
     );
 }
 
@@ -908,6 +911,17 @@ function ws_task_update_check($viewer, $task, $data)
         return $fail($check['error'], $check['field']);
     }
 
+    // The task's labels, the whole set (labels.php).
+    if (array_key_exists('labels', (array) $data)) {
+        $labels = ws_task_labels_check($viewer, $task, $data['labels']);
+
+        if (!$labels['ok']) {
+            return $fail($labels['error'], 'labels');
+        }
+
+        $check['clean']['labels'] = $labels['ids'];
+    }
+
     $added = array();
 
     if (array_key_exists('assignees', $check['clean'])) {
@@ -1000,6 +1014,10 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
 
     if (array_key_exists('status', $clean) && ($clean['status'] !== $task['status'])) {
         ws_task_set_status($viewer, ws_task($task['id']), $clean['status']);
+    }
+
+    if (array_key_exists('labels', $clean)) {
+        ws_task_labels_write(ws_task($task['id']), $clean['labels']);
     }
 
     // A tag the title or the description adds wakes as on the task's card.
@@ -1716,6 +1734,7 @@ function ws_tasks_list($viewer, $filters)
     $times = ws_task_time_totals($ids);
     $blockers = ws_task_links_open_map($ids);
     $waiting = ws_task_delegation_waiting_map($ids);
+    $labels = ws_task_labels_map($ids);
     ws_task_app_names(array_column($rows, 'app_id'));
     $out = array();
 
@@ -1729,6 +1748,7 @@ function ws_tasks_list($viewer, $filters)
         $row['_ws_time'] = $times[$task_id] ?? 0;
         $row['_ws_blockers'] = $blockers[$task_id] ?? array();
         $row['_ws_waiting'] = $waiting[$task_id] ?? 0;
+        $row['_ws_labels'] = $labels[$task_id] ?? array();
         $row['_ws_today'] = (string) ($filters['today'] ?? '');
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());

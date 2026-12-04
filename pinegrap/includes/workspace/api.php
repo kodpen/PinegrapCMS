@@ -56,6 +56,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail_drafts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_saved_replies.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_note_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agents.php');
@@ -161,6 +162,7 @@ function ws_webhook_events()
         'workspace.task.assigned'       => 'People were added to an existing workspace task (added lists them)',
         'workspace.task.status_changed' => 'A workspace task moved to another status (previous_status says from where)',
         'workspace.task.completed'      => 'A workspace task was marked done',
+        'workspace.task.labels_changed' => 'The labels of a workspace task changed: labels holds the label ids it carries now, added and removed the ids put on and taken off (read the labels with GET /workspace/labels?channel_id=)',
         'workspace.message.created'     => 'A message was written in a public workspace channel. Private channels are never announced',
         'workspace.message.transcribed' => 'A voice message in a public workspace channel was transcribed: the message (id, channel_id, sender_id or app_id), its file (file_id, file_name, duration_ms) and the machine text (transcript, language, provider, model). Private channels and discussions are never announced',
         'workspace.task.note_added'     => 'A note was added to a workspace task (text is null for a task of a private channel)',
@@ -206,6 +208,7 @@ function ws_webhook_event_scopes()
         'workspace.task.assigned'                => 'tasks:read',
         'workspace.task.status_changed'          => 'tasks:read',
         'workspace.task.completed'               => 'tasks:read',
+        'workspace.task.labels_changed'          => 'tasks:read',
         'workspace.message.created'              => 'workspace:read',
         'workspace.message.transcribed'          => 'workspace:read',
         'workspace.task.note_added'              => 'tasks:read',
@@ -256,6 +259,7 @@ function ws_openapi_objects()
         'WorkspaceTaskDetail' => 'ws_api_task_detail_schema',
         'WorkspaceTaskLinks'  => 'ws_api_task_links_schema',
         'WorkspaceTaskLink'   => 'ws_api_task_link_schema',
+        'WorkspaceLabel'      => 'ws_api_label_schema',
         'WorkspaceRecurrence' => 'ws_api_recurrence_schema',
         'WorkspaceDepartment' => 'ws_api_department_schema',
         'WorkspaceRefs'       => 'ws_api_refs_schema',
@@ -3362,5 +3366,5 @@ function ws_api_routes()
     // live call, read only (api_calls.php), and a note written in a channel
     // (api_channel_notes.php), and an agent channel's share links
     // (api_share_links.php).
-    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
+    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
 }

@@ -5626,6 +5626,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'delegated_at'      => ($delegate !== '') ? api_time((int) ($task['delegated_at'] ?? 0)) : null,
         'assistant_working' => isset($working[$id]) ? (string) $working[$id] : null,
         'waiting_changes'   => (int) ($waiting[$id] ?? 0),
+        // The labels it carries, the team's first (labels.php).
+        'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
         'created_at'        => api_time($task['created_at']),
         'updated_at'        => api_time($task['updated_at']),
         'warnings'          => array_values($warnings),
@@ -5666,6 +5668,7 @@ function ws_api_task_schema()
         'delegated_at'      => 'datetime?',
         'assistant_working' => 'string?',
         'waiting_changes'   => 'integer',
+        'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
         'created_at'        => 'datetime',
         'updated_at'        => 'datetime',
         'warnings'          => array('string'),
@@ -5696,6 +5699,7 @@ function ws_api_tasks_known($ids)
         'time'    => ws_task_time_totals($ids),
         'waiting' => ws_task_delegation_waiting_map($ids),
         'working' => ws_task_delegation_open_map($ids),
+        'labels'  => ws_task_labels_map($ids),
     );
 }
 
