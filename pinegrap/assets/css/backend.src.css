@@ -10040,7 +10040,10 @@ button.no-popover:focus-visible {
    drawn order; elsewhere it follows the rows of a phone. */
 @media (min-width: 768px) {
   .pg-toolbar-rows { reading-flow: flex-visual; }
-  .pg-toolbar-rows :is(.pg-toolbar-head, .pg-toolbar-tools) { display: contents; }
+  .pg-toolbar-rows :is(.pg-toolbar-head, .pg-toolbar-tools) {
+    display: contents;
+    gap: inherit;
+  }
   .pg-toolbar-rows .pg-toolbar-at-1 > * { order: 1; }
   .pg-toolbar-rows .pg-toolbar-at-2 > * { order: 2; }
   .pg-toolbar-rows .pg-toolbar-grow { order: 3; }
@@ -10051,8 +10054,13 @@ button.no-popover:focus-visible {
 }
 
 /* A slot's part is never a box of its own: its controls are items of the
-   row (a phone) or of the bar (wider). */
-.pg-toolbar-part { display: contents; }
+   row (a phone) or of the bar (wider). It hands the row's gap on, so a group
+   inside it that takes `gap: inherit` (a period navigator, a form of
+   buttons) keeps the bar's spacing. */
+.pg-toolbar-part {
+  display: contents;
+  gap: inherit;
+}
 
 /* iOS Safari zooms the page in when a field under 16px takes the focus and
    leaves it zoomed: a list screen's search, its filter selects, the sort
@@ -10068,7 +10076,7 @@ button.no-popover:focus-visible {
 }
 
 /* All Orders (view_orders.php). The bar: a rule before the period navigator;
-   under 1280 px the rule becomes a line break, so the navigator starts the
+   from 768 px to 1280 px the rule becomes a line break, so the navigator starts the
    bar's second row with the controls after it, in markup order. A sparkline
    at the right of its figure: Chart.js draws with maintainAspectRatio off, so
    the box sets the size. */
@@ -10117,28 +10125,29 @@ button.no-popover:focus-visible {
    the whole text. The utility w-auto sets the width, so the cap is a
    max-width. */
 .pg-orders-bar-end #status { max-width: 200px; }
-/* On a phone the status select takes the rest of Sort's row and the type
-   select and the filters button start the next one. Sharing one row left
-   the status select 66 px, which cut Incomplete and Complete to the same
-   "Tamaml…"; 10rem holds its longest word at 16px, and a longer Sort label
-   (German "Sortieren nach") only moves it under Sort. Everything keeps its
-   markup place, so Tab follows the rows. */
-@media (max-width: 575.98px) {
-  .pg-orders-bar-end {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-  .pg-orders-bar-end > .pg-toolbar-filter:has(#status) {
-    flex: 1 1 10rem;
-    min-width: 0;
-  }
-  .pg-orders-bar-end #status {
-    min-width: 100%;
-    max-width: 100%;
+/* On a phone the bar is the two rows of .pg-toolbar-rows: Add Order alone in
+   the head, every other tool on the scrolling tools row. The rule's line
+   break has no place on a row that never wraps, and the end group is one
+   more run of that row. */
+@media (max-width: 767.98px) {
+  .pg-toolbar-tools .pg-orders-bar-rule { display: none; }
+  .pg-toolbar-tools .pg-orders-bar-end {
+    flex-wrap: nowrap;
+    margin-left: 0;
   }
 }
-/* The quick filters stand under the bar, above the figure strip. */
+/* The quick filters stand under the bar, above the figure strip. On a phone
+   they are one line that scrolls sideways, as the tools row. */
 .pg-orders-quick { margin: 0 0 12px; }
+@media (max-width: 767.98px) {
+  .pg-seg.pg-seg-wrap.pg-orders-quick {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .pg-seg.pg-seg-wrap.pg-orders-quick::-webkit-scrollbar { display: none; }
+  .pg-seg.pg-seg-wrap.pg-orders-quick > .pg-seg-item { flex: 0 0 auto; }
+}
 /* A change note stands between a figure and its sparkline, in the figure
    grid's change inks. */
 .pg-figure-strip-line > .pg-figure-note {

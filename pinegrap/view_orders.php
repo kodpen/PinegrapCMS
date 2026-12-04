@@ -3384,8 +3384,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
-                <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
+                <nav id="button_bar" class="pg-toolbar pg-toolbar-rows navigation" aria-label="' . h(lang('Button Bar')) . '">
+                    <div class="pg-toolbar-head"><div class="pg-toolbar-part">
                     <a class="pg-button pg-button-fill" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . lang(array('string' => 'Add {var:1}', 'vars' => array(lang('Order')))) . '</a>
+                    </div></div>
+                    <div class="pg-toolbar-tools"><div class="pg-toolbar-part">
                     <form id="search" action="view_orders.php" class="disable_shortcut" method="get">
                         ' . get_token_field() . '
                         <div class="pg-menu-wrap d-inline-block">
@@ -3408,6 +3411,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . ($order_profit_on ? pg_filter_select('profit', array('' => lang('Any profit'), 'loss' => lang('Sold at a loss')), (string) ($_SESSION['software']['ecommerce']['view_orders']['profit'] ?? ''), array('label' => lang('Profit'), 'action' => 'view_orders.php', 'id' => 'profit')) : '') . '
                     <a class="btn btn-sm btn-text theme-secondary' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_orders.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>
                     </div>
+                    </div></div>
                 </nav>
                 ' . $output_quick_filters . '
                 ' . $output_product_filter . '

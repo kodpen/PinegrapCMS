@@ -27,7 +27,9 @@ module: output
 
 ## Which classes does a hand-written bar take?
 - A hand-written bar (issues #13285, #13286, #13287, #13290) takes the same classes: `pg-toolbar-rows` on the bar, the two rows `pg-toolbar-head` and `pg-toolbar-tools`, each slot's controls in a `div.pg-toolbar-part.pg-toolbar-at-N` (N = slot place) when the wide order differs from the markup.
+- A hand-written row's controls sit in a `div.pg-toolbar-part` even with no `-at-N` (All Orders): `#button_bar .pg-toolbar-part > …` gives its forms and groups their inline-flex shape, and parts and rows pass the bar's `gap` on, or a period navigator stacks (#13286).
+- #13286: Offers, Products, Returns, Key Codes use `pg_screen_toolbar()`; All Orders is by hand. Offers' chips are its secondary slot: wide, its search now sits beside ⋯.
 - A bar without `.pg-toolbar-rows` keeps the old phone rule: `.pg-toolbar-grow` and `.pg-toolbar-search` a full line each at their markup position.
-- `order` on the location and search below 768 px drew them lower but Tab reached them first; removed in #3513 (`tests/toolbar_narrow_order_test.php`).
+- `order` below 768 px drew parts lower than Tab reached them; removed in #3513 (`tests/toolbar_narrow_order_test.php`).
 
-Related: docs/memory/ui/admin-screen-toolbar-rules.md, docs/memory/ui/admin-screen-toolbar.md, docs/memory/ui/toolbar-phone-fit.md
+Related: ui/admin-screen-toolbar-rules.md, ui/admin-screen-toolbar.md, ui/toolbar-phone-fit.md
