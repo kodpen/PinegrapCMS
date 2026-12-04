@@ -4,7 +4,8 @@ description: Flow box "Complete with an assistant" (kind assist): settings, chec
 ---
 
 ## What is the box?
-- "Complete with an assistant" (kind `assist`, group and palette group "Assistant" after People) hands Pinegrap AI or a model assistant a job: an instruction, memory texts, one record or a list, by proposals a person decides. Code `includes/workspace/flow_assist_box.php` (prefix `ws_step_assist_`), tests `tests/workspace_flow_assist_box_test.php`. Its jobs: `workspace-flows-assist-jobs.md`; its work card: `workspace-flows-assist-card.md`.
+- "Complete with an assistant" (kind `assist`, group and palette group "Assistant" after People) hands Pinegrap AI or a model assistant a job: an instruction, memory texts, one record or a list, by proposals a person decides. Code `includes/workspace/flow_assist_box.php` (prefix `ws_step_assist_`), tests `tests/workspace_flow_assist_box_test.php`.
+- Its jobs: `workspace-flows-assist-jobs.md`; its work card: `workspace-flows-assist-card.md`; its job record in the run view: `workspace-flows-assist-record.md`.
 
 ## Is it offered?
 - Yes: in the palette and Pinegrap AI's catalogue while `ws_assist_ready()` (the tables exist); not in Quick setup's groups (`ws_flow_quick_kinds_left_out()`: its Job tab is set on the canvas). No flow template uses it.

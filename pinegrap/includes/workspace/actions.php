@@ -369,8 +369,8 @@ function ws_action_flow_shares_answer($viewer, $flow)
 }
 
 /**
- * The run as it stands now, read again, with its boxes; null when the person
- * no longer reaches it.
+ * The run as it stands now, read again, with its boxes and the job records
+ * of its assistant boxes; null when the person no longer reaches it.
  *
  * @param array $viewer
  * @param int   $run_id
@@ -385,8 +385,13 @@ function ws_action_flow_run_answer($viewer, $run_id)
     }
 
     $version = ws_flow_version($run['version_id']);
+    $answer = ws_action_flow_run_present($viewer, $run, is_array($version) ? (int) $version['n'] : 0, true);
 
-    return ws_action_flow_run_present($viewer, $run, is_array($version) ? (int) $version['n'] : 0, true);
+    // The job records of its assistant boxes, for the reader who may see
+    // the run (assist_record.php).
+    $answer['assist'] = function_exists('ws_assist_records_of_run') ? ws_assist_records_of_run($viewer, $run, ws_flow_run_graph($run)) : array();
+
+    return $answer;
 }
 
 /**

@@ -4611,3 +4611,76 @@ JS
 	pg_assert_same(array('high' => 'High'), $result['given'] ?? null, 'priorities given win');
 	pg_assert_same(1, $result['people'], 'the people still reach it');
 }
+
+// The job record of an assistant box in the run shown, drawn from the run's
+// assist list for the box's pass: the head with the run's time and version,
+// the six figures, a row a line with its time, tile, sentence, details and
+// tokens, the work card's link; a job that never started says why in place
+// of the log; another kind, or another pass, draws nothing. A run read
+// again whose records moved on counts as changed, so it is drawn again.
+function test_workspace_flows_canvas_run_draws_the_job_record()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'stepOf', 'assistRecord', 'applyRun', 'runOpen', 'stopPoll'),
+		<<<'JS'
+function rememberRun() {}
+var CFG = {};
+var FL = {};
+var drawn = 0;
+function drawRunViews() { drawn++; }
+function nameOf(node) { return node.id; }
+function stepWord(status) { return status; }
+function runWord(status) { return status; }
+var figures = ['looked', 'skipped', 'applied', 'rejected', 'tokens', 'duration'].map(function (key) { return { key: key, label: key, value: '1' }; });
+var record = { job_id: 9, state: 'done', pill: { label: '5 changes applied', tone: 'teal' }, title: 'Pinegrap AI', figures: figures, empty: '', card_url: 'workspace.php?channel=2&message=70', lines: [
+    { time: '09:00:02', kind: 'started', icon: 'bi-stars', tone: 'violet', text: 'Job started', detail: 'Pinegrap AI · One job', tokens: 0, tokens_text: '0' },
+    { time: '09:01:44', kind: 'refused', icon: 'bi-shield-x', tone: 'rose', text: 'Outside its permission', detail: 'not done', tokens: 0, tokens_text: '0' },
+    { time: '09:02:30', kind: 'folded', icon: 'bi-arrows-collapse', tone: '', text: '21 records read or skipped, folded', detail: '', tokens: 1240, tokens_text: '1,240' }
+] };
+state = { graph: { nodes: [{ id: 'assist_1', kind: 'assist' }, { id: 'post_1', kind: 'post' }], edges: [] }, poll: {}, run: { id: 4, status: 'running', started_at: 'Dec 3, 09:00', version: 4, steps: [
+    { node_id: 'assist_1', pass: 0, status: 'done' }, { node_id: 'post_1', pass: 0, status: 'done' }
+], assist: [{ node_id: 'assist_1', pass: 0, record: record }] } };
+var card = assistRecord(nodeById('assist_1'), stepOf('assist_1'));
+var lines = card.children.filter(function (child) { return child.className === 'wsf-assist-log'; })[0];
+var never = JSON.parse(JSON.stringify(record));
+never.figures = []; never.lines = []; never.empty = 'This run started no job.'; never.pill = null; never.card_url = '';
+state.run.assist = [{ node_id: 'assist_1', pass: 0, record: never }];
+var empty = assistRecord(nodeById('assist_1'), stepOf('assist_1'));
+var otherPass = assistRecord(nodeById('assist_1'), { node_id: 'assist_1', pass: 2 });
+var before = state.run;
+var moved = JSON.parse(JSON.stringify(before));
+moved.assist[0].record.empty = 'The job has not started yet.';
+var changed = applyRun(moved);
+console.log(JSON.stringify({
+    text: textOf(card),
+    classes: card.children.map(function (child) { return child.className; }),
+    rows: lines.children.map(function (row) { return [row.className, row.children[0].tag, row.children[1].className, row.children.length]; }),
+    role: [lines.attrs.role, lines.tabIndex],
+    tokens: lines.children[2].children[3].attrs['aria-label'],
+    link: card.children[3].children[0].href,
+    empty: [textOf(empty), empty.children.map(function (child) { return child.className; })],
+    none: [assistRecord(nodeById('post_1'), stepOf('post_1')), otherPass],
+    changed: [changed, drawn]
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('fl_assist_record_head Dec 3, 09:00 4 Pinegrap AI 5 changes applied 1 looked 1 skipped 1 applied 1 rejected 1 tokens 1 duration '
+		. '09:00:02 Job started · Pinegrap AI · One job 09:01:44 Outside its permission · not done 09:02:30 21 records read or skipped, folded 1,240 fl_assist_record_card', $result['text']);
+	pg_assert_same(array('wsf-assist-record-head', 'pg-figure-grid wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-record-foot'), array_slice($result['classes'], 0, 4));
+	pg_assert_same(array(
+		array('wsf-assist-line pg-tone-violet wsf-assist-started', 'time', 'pg-icon-tile wsf-assist-line-tile pg-tone-violet', 3),
+		array('wsf-assist-line pg-tone-rose wsf-assist-refused', 'time', 'pg-icon-tile wsf-assist-line-tile pg-tone-rose', 3),
+		array('wsf-assist-line wsf-assist-folded', 'time', 'pg-icon-tile wsf-assist-line-tile', 4),
+	), $result['rows'], 'a row a line, its tone on the row and the tile; tokens only where it cost some');
+	pg_assert_same(array('list', 0), $result['role'], 'the log scrolls in its own area, reachable by Tab');
+	pg_assert_same('fl_assist_record_tokens 1,240', $result['tokens']);
+	pg_assert_same('workspace.php?channel=2&message=70', $result['link']);
+	pg_assert_same(array('fl_assist_record_head Dec 3, 09:00 4 Pinegrap AI This run started no job.', array('wsf-assist-record-head', 'pg-text-2 wsf-assist-record-empty')), $result['empty']);
+	pg_assert_same(array(null, null), $result['none'], 'another kind or another pass draws nothing');
+	pg_assert_same(array(true, 1), $result['changed'], 'a record that moved on is drawn again');
+}

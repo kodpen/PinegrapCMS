@@ -1,9 +1,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The work card of an assistant's flow job in a Workspace channel
- * (includes/workspace/assist_card.php, assets/js/workspace_assist.js). A
- * source of backend.min.css (includes/asset_lists/css/backend.txt).
+ * The flow box "Complete with an assistant" on screen: the work card of a
+ * job in a Workspace channel (includes/workspace/assist_card.php,
+ * assets/js/workspace_assist.js) and the job record in a flow's run view
+ * (assistRecord() in assets/js/workspace_flow.js). A source of
+ * backend.min.css (includes/asset_lists/css/backend.txt).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -13,10 +15,10 @@
 
 @layer custom {
 
-  /* Look A's inner card holding a head with the state's pill, a line, rows
-     of .pg-card-inner-row and a foot. A long title is cut with its whole
-     text in the tooltip; in a narrow column a row's link and buttons go
-     under its title. */
+  /* The work card: look A's inner card holding a head with the state's
+     pill, a line, rows of .pg-card-inner-row and a foot. A long title is
+     cut with its whole text in the tooltip; in a narrow column a row's
+     link and buttons go under its title. */
   .ws-assist-card {
     container: ws-assist / inline-size;
     max-width: 36rem;
@@ -116,5 +118,122 @@
       justify-content: flex-start;
       padding-left: 38px;
     }
+  }
+
+  /* The job record of an assistant box in the run view (assistRecord() in
+     workspace_flow.js): look A's inner card with a head (tile, the run's
+     time and version over the assistant, the state's pill), the figure grid
+     three across, the log a row a line in an area of its own that scrolls,
+     and a foot. A line's tone colours its tile and its sentence: a refusal
+     rose, a question violet, a proposal amber, an applied change teal. */
+  .wsf-assist-record {
+    margin: var(--ws-space-3) 0;
+    overflow: hidden;
+  }
+  .wsf-assist-record-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 14px;
+  }
+  .wsf-assist-record-words {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    min-width: 0;
+  }
+  /* In a narrow panel the pill goes under the words, in line with them. */
+  .wsf-assist-record-head > .pg-pill {
+    margin-left: 38px;
+  }
+  .wsf-assist-record-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wsf-assist-record-kicker {
+    font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-strong);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--pg-fg-3);
+  }
+  .wsf-assist-record-title {
+    font-weight: var(--pg-weight-strong);
+  }
+  .wsf-assist-record .wsf-assist-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wsf-assist-figures > .pg-figure-grid-cell.pg-figure-grid-cell {
+    padding: 8px 12px;
+    border-right: 1px solid var(--pg-border-color-translucent);
+  }
+  .wsf-assist-figures > .pg-figure-grid-cell.pg-figure-grid-cell:nth-child(3n) {
+    border-right: 0;
+  }
+  .wsf-assist-figures > .pg-figure-grid-cell > .pg-figure-value.pg-figure-value {
+    margin: 0;
+  }
+  .wsf-assist-record-empty {
+    margin: 12px 14px;
+  }
+  .wsf-assist-log {
+    max-height: 24rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .wsf-assist-log:focus-visible {
+    outline: 2px solid var(--pg-accent);
+    outline-offset: -2px;
+  }
+  .wsf-assist-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 14px;
+    font-size: var(--pg-text-2);
+  }
+  .wsf-assist-line + .wsf-assist-line {
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+  .wsf-assist-line-time {
+    flex: none;
+    padding-top: 2px;
+    font-family: var(--pg-font-mono);
+    font-size: var(--pg-text-meta);
+    color: var(--pg-fg-3);
+  }
+  .wsf-assist-line > .wsf-assist-line-tile {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .wsf-assist-line-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .wsf-assist-line[class*="pg-tone-"] > .wsf-assist-line-text {
+    color: color-mix(in srgb, var(--pg-tone) 80%, var(--pg-fg-emphasis));
+  }
+  .wsf-assist-line-tokens {
+    flex: none;
+    padding-top: 2px;
+  }
+  /* From 768 px the panel of a box with a record is wider, so a line of the
+     log reads on one or two lines. */
+  @media (min-width: 768px) {
+    .wsf-app .wsf-side:has(> .wsf-run-step .wsf-assist-record) {
+      width: 420px;
+    }
+  }
+  .wsf-assist-record-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px 12px;
+    border-top: 1px solid var(--pg-border-color-translucent);
   }
 }

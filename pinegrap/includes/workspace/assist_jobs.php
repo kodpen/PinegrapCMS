@@ -774,6 +774,15 @@ function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
     $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"));
     $last = array_pop($lines);
     $open = array_map('intval', (array) db_values("SELECT id FROM ws_assist_items WHERE job_id = '" . (int) $job_id . "' AND status IN ('queued', 'running')"));
+    $spent = array();
+
+    // Each item's tokens go onto its line before it folds, so the folded
+    // line carries what the records it stands for cost.
+    foreach ((array) db_items("SELECT id, tokens FROM ws_assist_items WHERE job_id = '" . (int) $job_id . "' AND tokens > 0") as $item) {
+        $spent[(int) $item['id']] = (int) $item['tokens'];
+    }
+
+    $lines = ws_assist_record_item_tokens($lines, $spent);
     $lines = ws_assist_log_add($lines, $last['kind'], $last['values'], $last['tokens'], $last['item'], $last['t'], $open);
 
     db_q("UPDATE ws_assist_jobs SET log = ? WHERE id = ?", array(implode('', array_map('ws_assist_log_line', $lines)), (int) $job_id));
@@ -1227,6 +1236,9 @@ function ws_assist_answered($row, $text)
         ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
     }
 
+    // What the request cost goes onto its record and the job.
+    ws_assist_request_tokens($row);
+
     // A list's record is done; the job goes on with the next.
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
 
@@ -1292,6 +1304,7 @@ function ws_assist_request_failed($row, $reason)
         db("UPDATE ws_assist_jobs SET error = '" . e(mb_substr((string) $reason, 0, 255)) . "' WHERE id = '" . (int) $job['id'] . "'");
     }
 
+    ws_assist_request_tokens($row);
     ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)), $item ? (int) $item['id'] : 0);
 
     // Refused for its tokens (a model assistant's month, Pinegrap AI's day):

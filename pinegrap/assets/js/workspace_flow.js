@@ -16236,6 +16236,12 @@
             wrap.appendChild(el('p', 'small wsf-run-result', step.result));
         }
 
+        var record = assistRecord(node, step);
+
+        if (record) {
+            wrap.appendChild(record);
+        }
+
         var fixes = emptyFixes(node, step);
 
         if (fixes) {
@@ -16312,6 +16318,110 @@
 
             wrap.appendChild(row);
         });
+
+        return wrap;
+    }
+
+    // The job record of an assistant box in the run shown (the run's assist
+    // list, assist_record.php): a head with the run's time and version and
+    // the job's state, six figures as the figure grid draws them, the log a
+    // row a line (its time, a tile by the line's kind, the sentence with its
+    // details, the tokens it cost) in an area of its own that scrolls, and
+    // Open the work card. A job that never started says why in place of the
+    // log. Null for another kind, or a box with no record yet.
+    function assistRecord(node, step) {
+        var pass = (step && step.pass) || 0;
+        var found = (node.kind === 'assist') && step && state.run ? (state.run.assist || []).filter(function (one) {
+            return (one.node_id === node.id) && ((one.pass || 0) === pass);
+        }).pop() : null;
+        var record = found && found.record;
+
+        if (!record) {
+            return null;
+        }
+
+        var wrap = el('section', 'pg-card-inner wsf-assist-record');
+        var head = el('div', 'wsf-assist-record-head');
+        var tile = el('span', 'pg-icon-tile pg-tone-violet');
+        var words = el('div', 'wsf-assist-record-words');
+
+        tile.setAttribute('aria-hidden', 'true');
+        tile.appendChild(K.icon('bi-clock-history'));
+        head.appendChild(tile);
+        words.appendChild(el('span', 'wsf-assist-record-kicker', t('fl_assist_record_head', when(state.run.started_at), state.run.version)));
+        words.appendChild(el('strong', 'wsf-assist-record-title', record.title || t('fl_assist_record')));
+        head.appendChild(words);
+
+        if (record.pill) {
+            head.appendChild(el('span', 'pg-pill pg-tone-' + record.pill.tone, record.pill.label));
+        }
+
+        wrap.setAttribute('aria-label', t('fl_assist_record'));
+        wrap.appendChild(head);
+
+        if ((record.figures || []).length) {
+            var grid = el('div', 'pg-figure-grid wsf-assist-figures');
+
+            record.figures.forEach(function (figure) {
+                var cell = el('div', 'pg-figure-grid-cell');
+
+                cell.setAttribute('data-figure', figure.key);
+                cell.appendChild(el('span', 'pg-figure-value', figure.value));
+                cell.appendChild(el('span', 'pg-figure-label', figure.label));
+                grid.appendChild(cell);
+            });
+            wrap.appendChild(grid);
+        }
+
+        if (record.empty) {
+            wrap.appendChild(el('p', 'pg-text-2 wsf-assist-record-empty', record.empty));
+        } else {
+            var log = el('div', 'wsf-assist-log');
+
+            log.setAttribute('role', 'list');
+            log.tabIndex = 0;
+            log.setAttribute('aria-label', t('fl_assist_record_log'));
+
+            (record.lines || []).forEach(function (line) {
+                var row = el('div', 'wsf-assist-line' + (line.tone ? ' pg-tone-' + line.tone : '') + ' wsf-assist-' + line.kind);
+                var mark = el('span', 'pg-icon-tile wsf-assist-line-tile' + (line.tone ? ' pg-tone-' + line.tone : ''));
+                var text = el('span', 'wsf-assist-line-text', line.text);
+
+                row.setAttribute('role', 'listitem');
+                row.appendChild(el('time', 'pg-tabular wsf-assist-line-time', line.time));
+                mark.setAttribute('aria-hidden', 'true');
+                mark.appendChild(K.icon(line.icon));
+                row.appendChild(mark);
+
+                if (line.detail) {
+                    text.appendChild(el('span', 'pg-text-meta', ' · ' + line.detail));
+                }
+
+                row.appendChild(text);
+
+                // The tokens the line cost, named for a screen reader.
+                if (line.tokens) {
+                    var cost = el('span', 'pg-text-meta pg-tabular wsf-assist-line-tokens', line.tokens_text);
+
+                    cost.title = t('fl_assist_record_tokens', line.tokens_text);
+                    cost.setAttribute('aria-label', cost.title);
+                    row.appendChild(cost);
+                }
+
+                log.appendChild(row);
+            });
+            wrap.appendChild(log);
+        }
+
+        if (record.card_url && (FL.workspace !== false)) {
+            var foot = el('div', 'wsf-assist-record-foot');
+            var link = el('a', 'pg-button pg-button-ghost pg-button-sm', t('fl_assist_record_card'));
+
+            link.href = record.card_url;
+            link.setAttribute('data-refocus', 'assist-card-' + node.id);
+            foot.appendChild(link);
+            wrap.appendChild(foot);
+        }
 
         return wrap;
     }
@@ -16433,6 +16543,12 @@
 
         if (step && step.result) {
             box.appendChild(el('p', 'small mb-1 wsf-run-result', step.result));
+        }
+
+        var record = assistRecord(node, step);
+
+        if (record) {
+            box.appendChild(record);
         }
 
         var fixes = emptyFixes(node, step);
@@ -16669,7 +16785,9 @@
             told.push(t('fl_run_pair', t('fl_run_name', run.id), runWord(run.status)));
         }
 
-        var changed = !!told.length || (before.can_cancel !== run.can_cancel) || (JSON.stringify(before.steps) !== JSON.stringify(run.steps));
+        // An assistant box's job record moves on while its box still waits.
+        var changed = !!told.length || (before.can_cancel !== run.can_cancel) || (JSON.stringify(before.steps) !== JSON.stringify(run.steps))
+            || (JSON.stringify(before.assist || []) !== JSON.stringify(run.assist || []));
 
         state.run = run;
         rememberRun(run);

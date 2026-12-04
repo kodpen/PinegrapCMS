@@ -360,6 +360,14 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     if ($state === 'waiting') {
         $card['line'] = lang(array('string' => 'Looked at {var:1} records: {var:2} changes wait for a yes, {var:3} are up to date.',
             'vars' => array((int) $counts['looked'] + $skipped, (int) $counts['pending'], $current + $skipped)));
+
+        // A job stopped before its list ended says so while its proposals
+        // still wait, not only once it ends.
+        $log = ws_assist_log_lines((string) ($job['log'] ?? ''));
+
+        if (in_array('stopped', array_column($log, 'kind'), true)) {
+            $card['line'] = ws_assist_card_stop_reason($log, (string) ($reader['stopped_by'] ?? '')) . ' ' . $card['line'];
+        }
         $approve = 0;
         $dismiss = 0;
 
