@@ -193,6 +193,19 @@ function test_support_requests_reply_to_a_long_subject_threads_back()
 	pg_assert_same(9, ws_mail_subject_tag((string) $parsed['subject']), 'the tag survives the cut');
 }
 
+function test_support_requests_reply_to_a_subject_with_another_tag_threads_back()
+{
+	// A request opened by a mail whose subject carried another request's tag
+	// keeps it; the intake reads the first tag, so the answer would open a
+	// new conversation or join that other request.
+	$conversation = array('id' => 9, 'subject' => 'Re: [#T4] Broken mug', 'customer_email' => 'ayse@example.com', 'customer_name' => '');
+	$raw = pg_support_request_reply_raw($conversation, array('address' => 'help@shop.test'), 'Again.', 'pg-request-9-ghi@shop.test', 1700000000);
+	$parsed = pg_mail_parse($raw, array('with_content' => true));
+
+	pg_assert_same(9, ws_mail_subject_tag((string) $parsed['subject']));
+	pg_assert_same('Re: Broken mug [#T9]', $parsed['subject']);
+}
+
 function test_support_requests_page_html()
 {
 	$conversation = array('id' => 9, 'subject' => 'Broken <mug>', 'status' => 'waiting', 'customer_name' => 'Ayşe');

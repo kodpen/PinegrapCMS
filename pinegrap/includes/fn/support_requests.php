@@ -443,7 +443,9 @@ function pg_support_request_reply_raw($conversation, $box, $text, $message_id, $
         'from_email' => (string) $conversation['customer_email'],
         'from_name'  => (string) $conversation['customer_name'],
         'to'         => (string) $box['address'],
-        'subject'    => ws_mail_reply_subject(preg_replace('/[\r\n\t]+/', ' ', (string) $conversation['subject']), (int) $conversation['id']),
+        // Another request's tag kept in the subject would be read first by
+        // the intake and lead the answer away from this request.
+        'subject'    => ws_mail_reply_subject(pg_support_form_subject_untagged(preg_replace('/[\r\n\t]+/', ' ', (string) $conversation['subject'])), (int) $conversation['id']),
         'text'       => (string) $text,
         'message_id' => (string) $message_id,
         'date'       => (int) $date,
