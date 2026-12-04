@@ -558,3 +558,33 @@ function test_vendor_update_file_answer_capped_error_page()
 	$whole = array('ok' => true, 'status' => 200, 'body' => 'abc', 'errno' => 0, 'error' => '', 'received' => 3, 'capped' => false, 'write_failed' => false);
 	pg_assert_same($whole, pg_vendor_update_file_answer($whole), 'a whole answer stays as it is');
 }
+
+// A package the update server answered with another status than 200 (no
+// redirect) was not downloaded: the vectors keep it download_refused, but the
+// screen names the status and the log does not call it a security event.
+function test_vendor_update_package_not_given()
+{
+	$state = vendor_update_steps_test_vectors()['baseline'];
+	$pin = vendor_update_steps_test_pin($state['answer']);
+	$site = vendor_update_steps_test_site($state);
+	$keys = vendor_update_steps_test_keys($state);
+	$host = strtolower((string) parse_url($pin['package_url'], PHP_URL_HOST));
+
+	foreach (array(404 => true, 500 => true, 302 => false) as $status => $not_given) {
+		$download = array('url_host' => $host, 'http_status' => $status, 'redirected' => ($status >= 300) && ($status < 400));
+		$observed = array_merge($state['observed'], array('download' => $download));
+		$result = pg_vendor_update_steps($pin, $site, $keys, $observed);
+
+		pg_assert_same('download_refused', $result['reason'], $status . ' stays the vectors\' reason');
+		pg_assert_same($not_given, pg_vendor_update_package_not_given($result, $download, $site['api_base']), $status . ' not given');
+	}
+
+	$foreign = array('url_host' => 'downloads.example.net', 'http_status' => 404, 'redirected' => false);
+	$result = pg_vendor_update_steps($pin, $site, $keys, array_merge($state['observed'], array('download' => $foreign)));
+	pg_assert_same(false, pg_vendor_update_package_not_given($result, $foreign, $site['api_base']), 'another host stays a refusal');
+
+	$text = pg_vendor_update_refusal_message('package_unavailable', 404);
+	pg_assert_true(strpos($text, 'HTTP 404') !== false, 'the status is named');
+	pg_assert_true($text !== pg_vendor_update_refusal_message('download_refused'), 'not the address text');
+	pg_assert_same(false, pg_vendor_update_security_event('package_unavailable'), 'not a security event');
+}

@@ -2823,7 +2823,8 @@ function pg_vendor_update_security_event($reason)
  *
  * @param string   $reason
  * @param int|null $http_status what the update server answered, for
- *                              manifest_unavailable and signature_unavailable
+ *                              manifest_unavailable, signature_unavailable
+ *                              and package_unavailable
  * @return string
  */
 function pg_vendor_update_refusal_message($reason, $http_status = null)
@@ -2831,6 +2832,7 @@ function pg_vendor_update_refusal_message($reason, $http_status = null)
     switch ($reason) {
         case 'manifest_unavailable':
         case 'signature_unavailable':
+        case 'package_unavailable':
             return (($http_status !== null) && ((int) $http_status !== 200))
                 ? lang(array('string' => 'The update files could not be downloaded from the update server (HTTP {var:1}). Nothing was installed.', 'vars' => array((int) $http_status)))
                 : lang('The update server sent empty update files, so they could not be downloaded. Nothing was installed.');
@@ -2855,6 +2857,31 @@ function pg_vendor_update_refusal_message($reason, $http_status = null)
     }
 
     return lang('An error occurred.');
+}
+
+/**
+ * Whether a refusal at the download check is a package the update server did
+ * not give: its own host answered another status than 200 without a
+ * redirect. The steps keep it download_refused (update_steps.json); the
+ * download step tells it as a file not downloaded (package_unavailable),
+ * not as a package served from elsewhere, and logs no security event.
+ *
+ * @param array $result   pg_vendor_update_steps()
+ * @param mixed $download the download observation
+ * @param string|null $base pg_vendor_api_base() when null
+ * @return bool
+ */
+function pg_vendor_update_package_not_given($result, $download, $base = null)
+{
+    if (!is_array($result) || ($result['stopped_at'] !== 'download') || ($result['reason'] !== 'download_refused') || !is_array($download)) {
+        return false;
+    }
+
+    $home = @parse_url(($base === null) ? pg_vendor_api_base() : (string) $base);
+    $host = (is_array($home) && isset($home['host'])) ? strtolower($home['host']) : '';
+
+    return ($host !== '') && (strtolower((string) $download['url_host']) === $host)
+        && ($download['redirected'] === false) && ((int) $download['http_status'] !== 200);
 }
 
 /**
@@ -3012,6 +3039,10 @@ function pg_vendor_update_download($pin)
     $result = pg_vendor_update_steps($pin, $site, $keys, $observed);
 
     if ($result['outcome'] === 'refuse') {
+        if (pg_vendor_update_package_not_given($result, $observed['download'], $site['api_base'])) {
+            return $refused(array('stopped_at' => 'download', 'reason' => 'package_unavailable'), $observed['download']['http_status']);
+        }
+
         return $refused($result);
     }
 
