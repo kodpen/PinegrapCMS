@@ -317,7 +317,7 @@ function test_workspace_flow_assist_jobs_second_run()
 	pg_assert_contains('still open', $busy['text']);
 
 	$start = workspace_flow_assist_jobs_test_source('ws_assist_job_start');
-	pg_assert_contains("AND status IN ('queued', 'running', 'waiting') LIMIT 1", $start, 'a job of the same box still open');
+	pg_assert_contains("AND j.status IN ('queued', 'running', 'waiting')", $start, 'a job of the same box still open');
 	pg_assert_contains('ws_assist_busy_settlement()', $start);
 	pg_assert_contains("?, 'running', ?", $start, 'its mode as the box keeps it');
 	pg_assert_contains("(int) \$actor['id']", $start, 'asked by the run\'s actor');
@@ -416,4 +416,56 @@ function test_workspace_flow_assist_jobs_report_channel_allowed()
 	pg_assert_contains('ws_model_channel_allowed($model, $channel)', $check);
 	pg_assert_contains('ws_ai_channel_allowed($channel)', $check);
 	pg_assert_contains('ws_step_assist_channel_refusal(', workspace_flow_assist_jobs_test_source('ws_assist_job_start'), 'and again as the job starts');
+}
+
+// A job left open by a run that ended holds its box no more: a run
+// cancelled while its job worked or waited left the box starting no job
+// in every run after it, and the job's card working for ever.
+function test_workspace_flow_assist_jobs_ended_run_frees_the_box()
+{
+	pg_assert_true(ws_assist_job_holds_box('running', 'waiting'));
+	pg_assert_true(ws_assist_job_holds_box('waiting', 'running'));
+	pg_assert_true(ws_assist_job_holds_box('queued', 'waiting'));
+	pg_assert_false(ws_assist_job_holds_box('running', 'cancelled'), 'the run was cancelled');
+	pg_assert_false(ws_assist_job_holds_box('waiting', 'failed'), 'the run ended failed');
+	pg_assert_false(ws_assist_job_holds_box('done', 'waiting'), 'the job ended');
+	pg_assert_false(ws_assist_job_holds_box('running', ''), 'the run is gone');
+
+	$start = workspace_flow_assist_jobs_test_source('ws_assist_job_start');
+	pg_assert_contains('ws_assist_job_holds_box(', $start, 'the busy check asks whether the run still goes');
+	pg_assert_contains('ws_assist_job_end_with_run(', $start, 'and ends a job its run left open');
+
+	$cancel = workspace_flow_assist_jobs_test_source('ws_flow_run_cancel');
+	pg_assert_contains('ws_assist_jobs_end_with_run(', $cancel, 'Cancel ends the run\'s jobs');
+	pg_assert_contains('ws_assist_job_end_with_run(', workspace_flow_assist_jobs_test_source('ws_assist_recheck'));
+
+	$end = workspace_flow_assist_jobs_test_source('ws_assist_job_end_with_run');
+	pg_assert_contains("status = 'stopped'", $end);
+	pg_assert_contains("status IN ('queued', 'running', 'waiting')", $end, 'only an open job, once');
+	pg_assert_contains("'why' => 'run'", $end);
+	pg_assert_contains("SET status = 'left'", $end, 'records not handed over wait for the next run');
+}
+
+// Stop cancels a request the assistant has not taken up yet: a job whose
+// request waited in the queue went on working after Stop.
+function test_workspace_flow_assist_jobs_stop_cancels_a_waiting_request()
+{
+	pg_assert_contains('ws_assist_requests_cancel(', workspace_flow_assist_jobs_test_source('ws_assist_job_stop'));
+	pg_assert_contains('ws_assist_requests_cancel(', workspace_flow_assist_jobs_test_source('ws_assist_job_end_with_run'));
+
+	$stop = workspace_flow_assist_jobs_test_source('ws_assist_requests_cancel');
+	pg_assert_contains("SET status = 'cancelled'", $stop);
+	pg_assert_contains("AND status = 'queued'", $stop, 'never a request already at work');
+	pg_assert_contains("i.status = 'left'", $stop, 'its record waits for the next run');
+}
+
+// A record is handed over once: the item is claimed before its request is
+// written, so two moves of the job at once cannot ask about it twice.
+function test_workspace_flow_assist_jobs_record_handed_over_once()
+{
+	$advance = workspace_flow_assist_jobs_test_source('ws_assist_job_advance');
+	$claim = strpos($advance, "SET status = 'running', started_at = ");
+	pg_assert_true($claim !== false, 'the item is claimed');
+	pg_assert_contains("AND status = 'queued'", substr($advance, $claim, 300));
+	pg_assert_true($claim < strpos($advance, 'ws_assist_request_add('), 'before its request is written');
 }

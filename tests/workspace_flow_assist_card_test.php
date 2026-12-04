@@ -420,3 +420,21 @@ function test_workspace_flow_assist_card_wiring()
 	pg_assert_contains("'ws_ai_change_dismiss'", $card);
 	pg_assert_contains('view.changesNode(', $card, 'View change opens today\'s card of the proposal');
 }
+
+// A job its run left (the run was cancelled while proposals waited) keeps
+// those proposals decidable on its card: the card said "Left unfinished"
+// with the rows and no way to decide them.
+function test_workspace_flow_assist_card_run_ended_keeps_proposals_decidable()
+{
+	list($change, $entry) = workspace_flow_assist_card_test_change(1, 'pending');
+	$job = workspace_flow_assist_card_test_job(array('status' => 'stopped', 'log' => ws_assist_log_line(array('t' => 1, 'kind' => 'stopped', 'values' => array('why' => 'run'), 'tokens' => 0, 'item' => 0))));
+	$card = ws_assist_card_data($job, workspace_flow_assist_card_test_items(array(array('proposed'))), array($change), array(101 => $entry), workspace_flow_assist_card_test_reader(), 2000);
+
+	pg_assert_same('unfinished', $card['state']);
+	pg_assert_same('The run was cancelled.', $card['line']);
+	pg_assert_same(array('view', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
+
+	// While the job works a proposal is only shown.
+	$working = ws_assist_card_data(workspace_flow_assist_card_test_job(), workspace_flow_assist_card_test_items(array(array('proposed'))), array($change), array(101 => $entry), workspace_flow_assist_card_test_reader(), 2000);
+	pg_assert_same(array(), $working['rows'][0]['buttons']);
+}
