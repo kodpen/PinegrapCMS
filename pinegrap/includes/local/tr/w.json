@@ -2090,6 +2090,7 @@
     "When the follow-up is still open.": "Takip hâlâ açıksa.",
     "When the goal is reached": "Hedefe ulaşıldığında",
     "When the goods of a return arrive back": "Bir iadenin ürünleri geri ulaştığında",
+    "When the last open sub-task of a task closes": "Bir görevin son açık alt görevi kapandığında",
     "When the model is wrong: measuring AI features": "Model yanıldığında: yapay zekâ özelliklerini ölçmek",
     "When the ovens are lit": "Fırınların yandığı saat",
     "When the overdue reminders first list a sales invoice": "Vadesi geçmiş hatırlatmaları bir satış faturasını ilk kez listelediğinde",

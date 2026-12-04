@@ -375,6 +375,8 @@ function ws_task_brief($task, $assignees)
         'delegate_avatar'  => ((string) ($task['delegate'] ?? '') !== '') ? ws_task_holder_avatar($task['delegate']) : '',
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
+        // The task an item of whose checklist it was made of (subtasks.php).
+        'parent'           => ((int) ($task['parent_task_id'] ?? 0) > 0) ? array('id' => (int) $task['parent_task_id'], 'number' => ws_task_number($task['parent_task_id'])) : null,
     );
 }
 
@@ -439,6 +441,7 @@ function ws_task_detail($viewer, $task)
     $detail['can_edit'] = ws_can_edit_task($viewer, $task, $assignees);
     $detail['work'] = ws_task_work_ready();
     $detail['checklist'] = ws_task_checklist_detail($viewer, $task, $detail['can_edit']);
+    $detail['parent'] = ws_subtask_parent_detail($viewer, $task);
     $detail['notes'] = ws_task_notes($viewer, $task);
     $detail['recurrence'] = function_exists('ws_recurrence_detail') ? ws_recurrence_detail($task) : null;
     $detail['time'] = ws_task_time_detail($viewer, $task, $assignees);
@@ -1159,6 +1162,9 @@ function ws_task_set_status($viewer, $task, $status)
         // The tasks that waited for this one and wait for nothing now.
         ws_task_links_done($viewer, $updated);
     }
+
+    // A sub-task: its parent's item follows it (subtasks.php).
+    ws_subtask_status_changed($viewer, $updated, (string) $task['status']);
 
     return array('ok' => true, 'error' => '');
 }

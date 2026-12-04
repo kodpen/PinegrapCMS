@@ -5513,6 +5513,18 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id'])))) : ws_action_error($result['error'], 'text');
 
+        // One item of the task's own checklist made a sub-task (subtasks.php).
+        case 'ws_task_item_task':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $result = ws_subtask_create($viewer, $task, (int) ($request['item'] ?? -1));
+
+            return $result['ok'] ? ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id'])), 'task_id' => $result['task_id'])) : ws_action_error($result['error']);
+
         case 'ws_task_note_add':
             $task = ws_task((int) ($request['task_id'] ?? 0));
 

@@ -352,6 +352,11 @@ function ws_events_catalog()
         'workspace.task.overdue'        => array('label' => lang('A task becomes overdue'), 'when' => lang('When a task becomes overdue'), 'record' => 'task', 'right' => 'member', 'filter' => '', 'channel' => true),
     );
 
+    // About the parent, when the last open sub-task closes (subtasks.php).
+    if (function_exists('ws_subtasks_ready') && ws_subtasks_ready()) {
+        $catalog['workspace.task.subtasks_completed'] = array('label' => lang('A task\'s sub-tasks are all closed'), 'when' => lang('When the last open sub-task of a task closes'), 'record' => 'task', 'right' => 'member', 'filter' => '', 'channel' => true);
+    }
+
     if (function_exists('ws_approvals_ready') && ws_approvals_ready()) {
         $catalog['workspace.approval.decided'] = array('label' => lang('An approval request is settled'), 'when' => lang('When an approval request is settled'), 'record' => 'approval', 'right' => 'member', 'filter' => 'outcome', 'channel' => true);
     }
@@ -388,6 +393,7 @@ function ws_events_own()
         'workspace.task.completed',
         'workspace.task.status_changed',
         'workspace.task.overdue',
+        'workspace.task.subtasks_completed',
         'workspace.approval.decided',
         'workspace.guest.message',
         'workspace.mail.received',

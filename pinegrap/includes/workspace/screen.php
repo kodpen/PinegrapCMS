@@ -295,6 +295,7 @@ function ws_js_strings()
         'tr_none'                => lang('None'),
         'tr_no_assistant'        => lang('Not handed to an assistant'),
         'tr_no_description'      => lang('No description'),
+        'tr_part_of'             => ws_js_template('Part of {var:1}', 1),
         'tr_prev_month'          => lang('Previous month'),
         'tr_remind'              => lang('Remind'),
         'tr_repeat'              => lang('Repeat'),

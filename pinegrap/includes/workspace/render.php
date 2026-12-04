@@ -696,13 +696,20 @@ function ws_render_text($text, $refs)
  *
  * @param int        $item       the item's number in the list
  * @param array      $refs       ws_refs_resolve() output, the task's tag among them
- * @param array|null $item_tasks tasks (item => task id), make (bool)
+ * @param array|null $item_tasks tasks (item => task id), make (bool); html
+ *                               (item => a tag drawn as given) and pill (the
+ *                               button in words) for a task's own list
  * @return string
  */
 function ws_check_task_html($item, $refs, $item_tasks)
 {
     if (!is_array($item_tasks)) {
         return '';
+    }
+
+    // A task's own list: the sub-task's tag drawn by subtasks.php.
+    if (isset($item_tasks['html'][$item])) {
+        return '<span class="ws-check-task">' . $item_tasks['html'][$item] . '</span>';
     }
 
     $task_id = (int) ($item_tasks['tasks'][$item] ?? 0);
@@ -716,6 +723,11 @@ function ws_check_task_html($item, $refs, $item_tasks)
     }
 
     $label = lang('Make a task');
+
+    // In the task drawer the button says it in words, as a small pill.
+    if (!empty($item_tasks['pill'])) {
+        return '<button type="button" class="ws-check-make ws-check-make-pill" data-ws-item-task="' . (int) $item . '">' . h($label) . '</button>';
+    }
 
     return '<button type="button" class="ws-check-make" data-ws-item-task="' . (int) $item . '" title="' . h($label) . '" aria-label="' . h($label) . '">'
         . '<i class="bi bi-check2-square" aria-hidden="true"></i></button>';
@@ -956,10 +968,12 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
             while (($i < $count) && preg_match($check_pattern, $lines[$i], $match)) {
                 $state = $checks[$item] ?? null;
                 $checked = ($state !== null) ? $state['checked'] : ($match[1] !== ' ');
-                $who = ($state !== null) ? '<span class="ws-check-who">' . h($state['name'] . ' · ' . $state['at']) . '</span>' : '';
+                // An item that follows a sub-task takes no press and names it.
+                $locked = !empty($state['locked']);
+                $who = (($state !== null) && !$locked) ? '<span class="ws-check-who">' . h($state['name'] . ' · ' . $state['at']) . '</span>' : '';
 
-                $list .= '<li class="ws-check' . ($checked ? ' ws-checked' : '') . '"><label>'
-                    . '<input type="checkbox" class="check" data-ws-check="' . $item . '"' . ($checked ? ' checked' : '') . ($can_check ? '' : ' disabled') . '>'
+                $list .= '<li class="ws-check' . ($checked ? ' ws-checked' : '') . ($locked ? ' is-followed' : '') . '"' . ($locked ? ' title="' . h($state['title'] ?? '') . '"' : '') . '><label>'
+                    . '<input type="checkbox" class="check" data-ws-check="' . $item . '"' . ($checked ? ' checked' : '') . (($can_check && !$locked) ? '' : ' disabled') . '>'
                     . '<span class="ws-check-text">' . ws_render_inline(trim($match[2]), $refs) . '</span></label>' . $who
                     . ws_check_task_html($item, $refs, $item_tasks) . '</li>';
 
