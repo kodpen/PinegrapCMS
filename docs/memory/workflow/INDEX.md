@@ -199,6 +199,7 @@
 - bug-hunt-areas-mcp-job-product.md: Job hunt mcp-job-product (2026-11-29, #12556): a product with variants walked through the MCP tools; two faults fixed, the price in a second market is the gap
 - bug-hunt-areas-member-accounts.md: Bug hunt area 21, member accounts (2026-11-24): sign-up, sign-in, reset, e-mail change, blocked and deleted members; the four faults fixed, what read clean, what was left
 - bug-hunt-areas-menus-navigation.md: The bug hunt of site menus and navigation (2026-11-24, hunt 36): the faults fixed, what was left for a decision, what was read clean
+- bug-hunt-areas-merchant-center-push.md: Bug hunt of the Merchant Center push (2026-12-04): what was read, the three faults fixed (market currency, an ended offer kept, the update source left after stopping), what read clean
 - bug-hunt-areas-message-link-preview-translate.md: The bug hunt in a Workspace message's link preview and Translate (2026-11-28): what was fixed, what was read clean, what is left
 - bug-hunt-areas-migration-steps-11.md: Bug hunt of the 2026.11.0 migration steps (area 13, #11376): no fault; run twice, cut off at 57 points, paused, upgraded from a real 2026.4.10 install, tables of schema-46 to -49 matched
 - bug-hunt-areas-multi-language-pages.md: Bug hunt 32, multi-language pages (#11423): the language lost on a payment's return and in the form sender's subject, what was read clean, what needs an order language column
@@ -251,6 +252,7 @@
 - bug-hunt-areas-product-form-uploads.md: The bug hunt of product form file uploads (#10782, 2026-11-20): the two faults fixed, the issue opened, what was read clean [decision: here]
 - bug-hunt-areas-product-insights.md: Second bug hunt of Edit Product's Performance card (2026-12-04, #13139): three faults fixed, issue #13145 opened, a Returns question for the architect, what was read clean
 - bug-hunt-areas-product-picture-tiles.md: Bug hunt of the product picture tiles PT3 to PT7 (2026-12-03): picture menu, file actions, compress switch, variant strip, contact photo; fixed, clean, left
+- bug-hunt-areas-product-preorder.md: Bug hunt of product pre-order (2026-12-04): what was fixed, what read clean, what was left
 - bug-hunt-areas-product-questions.md: The bug hunt of product questions (2026-12-02): four faults fixed in the reply rules, the second answer, the answer's notification and the widget, what was read clean
 - bug-hunt-areas-product-variants-stock.md: The bug hunt of product variants and stock (area 30, 2026-11-24): three faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-products-bulk-edit.md: Bug hunt of products bulk editing (2026-12-02): Modify Selected (edit_products.php) and the Catalog Manager bulk edit; four faults fixed, what was read clean, the sandbox screen check
