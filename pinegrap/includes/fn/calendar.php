@@ -267,13 +267,17 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 $increase_date = date('m', $increase_timestamp) . '-' . date('d', $increase_timestamp) . '-' . date('Y', $increase_timestamp);
                 // If we are in softwares backend, then prepare items that only appear in the backend
                 if ($user) {
+                    // One row on a phone (.pg-toolbar-head): the stepper and
+                    // the month's name; a block as before from 768 px up.
                     $output_date_selection = '
-                    <div class="btn-group my-3">
+                    <div class="pg-toolbar-head">
+                    <div class="btn-group md:my-3">
                         <a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary previous" aria-label="' . h(lang('Previous month')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span></a>
                         <a href="?date" class="btn btn-outline theme-primary this_month">' . lang('This Month') . '</a>
                         <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary next" aria-label="' . h(lang('Next month')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></a>
                     </div>
-                    <span class="fw-bolder">' . h(lang(date('F', $start_timestamp))) . ' ' . h(date('Y', $start_timestamp)) . '</span>';
+                    <span class="fw-bolder text-nowrap">' . h(lang(date('F', $start_timestamp))) . ' ' . h(date('Y', $start_timestamp)) . '</span>
+                    </div>';
                 } else {
                     // else this is for a front-end view
                     $output_date_selection = '<a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="button_3d_secondary software_button_small_secondary" class="previous">&lt;</a> 
@@ -319,8 +323,13 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 $increase_date = $next_week['start_month'] . '-' . $next_week['start_day'] . '-' . $next_week['start_year'];
                 // If we are in softwares backend, then prepare items that only appear in the backend
                 if ($user) {
+                    // One row on a phone (.pg-toolbar-head): the stepper and
+                    // the week as its short range ('30 Nov – 6 Dec 2026'),
+                    // which fits beside it; the long dates above the stepper
+                    // from 768 px up, as before.
                     $output_date_selection = '
-                    <span class="d-block fw-bold mb-2">
+                    <div class="pg-toolbar-head">
+                    <span class="d-none md:d-block fw-bold mb-2">
                         ' . get_absolute_time(array(
                             'timestamp' => $week_start_time,
                             'type' => 'date',
@@ -335,6 +344,8 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         <a href="?date=' . h($decrease_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary" aria-label="' . h(lang('Previous week')) . '"><span class="bi bi-chevron-left" aria-hidden="true"></span></a>
                         <a href="?date" class="btn btn-outline theme-primary this_week">' . lang('This Week') . '</a>
                         <a href="?date=' . h($increase_date) . '&amp;calendar_id=' . h($calendar_id) . '&amp;view=' . h($view) . '&amp;status=' . h($status) . '" class="btn btn-outline theme-primary" aria-label="' . h(lang('Next week')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></a>
+                    </div>
+                    <span class="md:d-none small fw-bold lh-sm min-w-0">' . h(pg_list_period_heading($week, null, true)) . '</span>
                     </div> ';
                 } else {
                     // else this is for a front-end view
@@ -429,23 +440,23 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
 
                 $output_update_calendar_view_form = '
                     <div class="card-header">
-                        <div class="calendar_view row my-3">
+                        <div class="calendar_view row gx-0 md:gx-7 my-2 md:my-3">
                             <div class="col-12 xl:col-4 text-center xl:text-start">
                                 ' . $output_date_selection . '
                             </div>
                             <div class="col-12 xl:col-8 text-center xl:text-start">
-                                <form id="form" method="get" class="row justify-content-end">
+                                <form id="form" method="get" class="row gx-0 md:gx-7 md:justify-content-end pg-toolbar-tools">
                                     <input type="hidden" name="date" value="' . h($date) . '">
-                                    <div class="col-12 md:col-6 lg:col-5 align-self-center">
+                                    <div class="col-auto md:col-6 lg:col-5 align-self-center">
                                         ' . $output_calendar_pick_list . '
                                     </div>
-                                    <div class="col-12 sm:col-5 md:col-2 lg:col-3 align-self-center">
+                                    <div class="col-auto md:col-2 lg:col-3 align-self-center">
                                         <select name="view" class="form-control my-1" aria-label="' . h(lang('View')) . '" onchange="submit_form(\'form\')">
                                             <option value="monthly"' . $output_view_monthly_selected . '>' . lang('Monthly') . '</option>
                                             <option value="weekly"' . $output_view_weekly_selected . '>' . lang('Weekly') . '</option>
                                         </select>
                                     </div>
-                                    <div class="col-12 sm:col-7 md:col-4 lg:col-4 align-self-center">
+                                    <div class="col-auto md:col-4 lg:col-4 align-self-center">
                                         <div class="input-group">
                                             <div class="input-group-text my-1">' . lang('Status') . ':</div>
                                             <select name="status" class="form-control my-1" aria-label="' . h(lang('Status')) . '" onchange="submit_form(\'form\')"><option value=""' . $all_selected . '>-' . lang('All') . '-</option><option value="published"' . $published_selected . '>' . lang('Published') . '</option><option value="not_published"' . $not_published_selected . '>' . lang('Not Published') . '</option></select>
