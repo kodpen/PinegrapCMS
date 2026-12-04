@@ -89,7 +89,7 @@ if ($_POST) {
     if ($action === 'add') {
         if (erp_account_prices_add($account_id, (int) ($_POST['product_id'] ?? 0), (int) $user['id'])) {
             log_activity(lang(array('string' => 'erp price list of account ({var:1}) was changed', 'vars' => (string) $account['title'])), $_SESSION['sessionusername']);
-            $liveform->add_notice(h(lang('The product is on the list at its list price; type the account\'s price or discount below.')));
+            $liveform->add_notice(h(lang('The product is on the list. Type the account\'s price or discount for it below; until then the discount on everything else applies.')));
         }
         go($self . '#erp_prices');
     }
