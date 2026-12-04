@@ -352,6 +352,71 @@ function pg_order_export_date_cell($date)
 }
 
 /**
+ * The exact country a sales map link opened the orders list on, kept while the
+ * Country filter still names that country: the link sends the stored name with
+ * its code, and a person who edits or clears the field gets the free-text
+ * filter (part of a name) back. '' when there is no exact country.
+ *
+ * @param string   $code    the billing_country_code request value
+ * @param string   $text    the Country filter's text
+ * @param callable $resolve stored country text => ISO code (pg_sales_map_country_code)
+ * @return string code or ''
+ */
+function pg_order_country_exact_code($code, $text, callable $resolve)
+{
+    $code = strtoupper(trim((string) $code));
+
+    if (($code === '') || (trim((string) $text) === '')) {
+        return '';
+    }
+
+    return (strtoupper((string) $resolve(trim((string) $text))) === $code) ? $code : '';
+}
+
+/**
+ * The values of a country column that mean one country: its code, and every
+ * stored spelling that resolves to it (an imported order may carry "Niger"
+ * instead of "NE"). Matched exactly, so Niger never takes Nigeria's orders.
+ *
+ * @param string   $code    the ISO code
+ * @param array    $stored  the distinct values of the column
+ * @param callable $resolve stored country text => ISO code
+ * @return array values, the code first
+ */
+function pg_order_country_spellings($code, array $stored, callable $resolve)
+{
+    $code = strtoupper(trim((string) $code));
+    $spellings = array($code);
+
+    foreach ($stored as $value) {
+        $value = (string) $value;
+
+        if (($value !== '') && !in_array($value, $spellings, true) && (strtoupper((string) $resolve($value)) === $code)) {
+            $spellings[] = $value;
+        }
+    }
+
+    return $spellings;
+}
+
+/**
+ * The orders list's condition for one exact billing country
+ * (pg_order_country_spellings() over the stored values of orders.billing_country).
+ *
+ * @param string $code the ISO code
+ * @return string ' AND (orders.billing_country IN (...))'
+ */
+function pg_order_billing_country_exact_sql($code)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    $stored = array_column((array) db_items("SELECT DISTINCT billing_country FROM orders"), 'billing_country');
+    $spellings = pg_order_country_spellings($code, $stored, 'pg_sales_map_country_code');
+
+    return " AND (orders.billing_country IN ('" . implode("', '", array_map('escape', $spellings)) . "'))";
+}
+
+/**
  * The country codes whose name, as the panel shows it, contains the text of
  * the orders list's Country filter ("Türkiye" finds TR on a Turkish panel,
  * while countries.name holds "Turkey"). Case is ignored.

@@ -81,6 +81,19 @@ foreach ($_REQUEST as $key => $value) {
     }
 }
 
+// A sales map link opens one exact country (billing_country_code with its
+// stored name in billing_country); the Country filter's free text matches part
+// of a name, so "Niger" alone also found Nigeria. The code is dropped once the
+// field no longer names that country.
+if ((string) ($_SESSION['software']['ecommerce']['view_orders']['billing_country_code'] ?? '') !== '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    $_SESSION['software']['ecommerce']['view_orders']['billing_country_code'] = pg_order_country_exact_code(
+        $_SESSION['software']['ecommerce']['view_orders']['billing_country_code'],
+        $_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? '',
+        'pg_sales_map_country_code');
+}
+
 // if advanced filters value was passed in the query string
 if (isset($_REQUEST['advanced_filters']) == true) {
     // if advanced filters should be turned on
@@ -427,7 +440,8 @@ if (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? ''
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_city'] ?? '')) {$where .= " AND (orders.billing_city LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_city'] ?? ''))) . "')";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? '')) {$where .= " AND ((orders.billing_state LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? ''))) . "') OR (billing_states.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? ''))) . "'))";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_zip_code'] ?? '')) {$where .= " AND (orders.billing_zip_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_zip_code'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? '')) {$where .= " AND ((orders.billing_country LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "') OR (billing_countries.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "')" . pg_order_country_filter_sql('orders.billing_country', $_SESSION['software']['ecommerce']['view_orders']['billing_country']) . ")";}
+    if (($_SESSION['software']['ecommerce']['view_orders']['billing_country_code'] ?? '') !== '') {$where .= pg_order_billing_country_exact_sql($_SESSION['software']['ecommerce']['view_orders']['billing_country_code']);}
+    elseif (($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? '')) {$where .= " AND ((orders.billing_country LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "') OR (billing_countries.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "')" . pg_order_country_filter_sql('orders.billing_country', $_SESSION['software']['ecommerce']['view_orders']['billing_country']) . ")";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_phone_number'] ?? '')) {$where .= " AND (orders.billing_phone_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_phone_number'] ?? ''))) . "')";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_fax_number'] ?? '')) {$where .= " AND (orders.billing_fax_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_fax_number'] ?? ''))) . "')";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_email_address'] ?? '')) {$where .= " AND (orders.billing_email_address LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_email_address'] ?? ''))) . "')";}

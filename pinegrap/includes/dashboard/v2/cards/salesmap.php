@@ -84,7 +84,8 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
                 $on_map ? (string) ($entry['country_name'] ?? '') : (string) $entry['name'],
                 $on_map ? (string) ($entry['state'] ?? '') : '',
                 (int) ($period['from'] ?? 0),
-                (int) ($collect['first'] ?? 0));
+                (int) ($collect['first'] ?? 0),
+                $on_map ? (string) ($entry['country'] ?? '') : $code);
         }
 
         // A region by its tip with cities, a country by its name in the
