@@ -18,7 +18,8 @@ module: custom_form_kind
 - Form Field panel: "How many" rewrites the row's pairs (`_cfRatingFill()`, the radios already there kept in order); "Shape" writes the kind and the row's `data-pg-rating`. The Options panel is not shown for a rating.
 
 ## How is it drawn?
-- `pg_cf_rating_css()`: 44 px targets; star or heart glyphs 28 px in the warning colour, filled for the chosen one and those before it (`:has(~ .btn-check:checked)`); Number keeps the round buttons filled the same way. The canvas has the same text in `IFRAME_CSS` (a test compares them).
+- `pg_cf_rating_css()`: 44 px targets; star or heart glyphs 28 px in the warning colour, filled for the chosen one and those before it (`:has(~ .btn-check:checked)`); Number draws grey outlined round buttons (the editor's contrast check refused warning-coloured digits) filled in the warning colour the same way.
+- The selectors are descendant ones and the row has `clear:left`: the canvas wraps every node in `.sd-wrap`, which also kept Bootstrap's floated `<legend>` from being cleared. The canvas has the same text in `IFRAME_CSS` (a test compares them).
 - Site: `pg_cf_rating_draw()` (in `pg_cf_apply_field_bindings()`) sets `data-pg-rating` from the stored kind; the custom form widget adds `pg_cf_rating_assets()` once a page when the output has a rating: the stylesheet and a click script that clears the chosen one of a field that is not required. Without the script a rating is answered and sent.
 
 ## Where is "4 / 5" shown?

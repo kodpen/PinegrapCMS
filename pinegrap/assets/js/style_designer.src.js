@@ -2899,7 +2899,7 @@ const StyleDesigner = (function () {
             _cfSetAttr(inp, 'required', required ? '' : null);
             var lb = labelOf(inp);
             if (!lb) {
-                lb = createNode('semantic', { tag: 'label', cssClass: 'btn btn-outline-warning rounded-circle', customName: _sdT('Label'),
+                lb = createNode('semantic', { tag: 'label', cssClass: 'btn btn-outline-secondary rounded-circle', customName: _sdT('Label'),
                     _attrs: [{ name: 'for', value: _cfNodeAttr(inp, 'id') || '' }] });
             }
             lb.props.text = String(i);
@@ -7813,7 +7813,9 @@ const StyleDesigner = (function () {
         '[data-pg-course][hidden] { display:block !important; }',
         // A star rating's row (board N1): the same text as the site's
         // pg_cf_rating_css() (includes/fn/custom_form_kind.php).
-        '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem}.pg-rating>.btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.pg-rating[data-pg-rating=number]>.btn:has(~.btn-check:checked){color:var(--bs-btn-active-color);background-color:var(--bs-btn-active-bg);border-color:var(--bs-btn-active-border-color)}.pg-rating[data-pg-rating=star]>.btn,.pg-rating[data-pg-rating=heart]>.btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}.pg-rating[data-pg-rating=star]>.btn::before{content:"\\2606";font-size:28px;line-height:1}.pg-rating[data-pg-rating=star]>.btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star]>.btn:has(~.btn-check:checked)::before{content:"\\2605"}.pg-rating[data-pg-rating=heart]>.btn::before{content:"\\2661";font-size:28px;line-height:1}.pg-rating[data-pg-rating=heart]>.btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart]>.btn:has(~.btn-check:checked)::before{content:"\\2665"}',
+        '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem;clear:left}.pg-rating .btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.pg-rating[data-pg-rating=number] .btn-check:checked+.btn,.pg-rating[data-pg-rating=number] .btn:has(~.btn-check:checked){color:#000;background-color:var(--bs-warning);border-color:var(--bs-warning)}.pg-rating[data-pg-rating=star] .btn,.pg-rating[data-pg-rating=heart] .btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}.pg-rating[data-pg-rating=star] .btn::before{content:"\\2606";font-size:28px;line-height:1}.pg-rating[data-pg-rating=star] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star] .btn:has(~.btn-check:checked)::before{content:"\\2605"}.pg-rating[data-pg-rating=heart] .btn::before{content:"\\2661";font-size:28px;line-height:1}.pg-rating[data-pg-rating=heart] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart] .btn:has(~.btn-check:checked)::before{content:"\\2665"}',
+        // On the canvas every node stands in its own wrapper (.sd-wrap).
+        '.pg-rating > .sd-wrap { display:inline-flex; align-items:center; }',
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,

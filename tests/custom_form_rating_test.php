@@ -98,7 +98,7 @@ function _test_cf_rating_tree($count, $kind)
 	$kids = array();
 	for ($i = 1; $i <= $count; $i++) {
 		$kids[] = _test_cf_rating_radio($i, ($i === 1 && $kind !== null) ? array('rules' => array('kind' => $kind)) : null);
-		$kids[] = array('type' => 'semantic', 'children' => array(), 'props' => array('tag' => 'label', 'cssClass' => 'btn btn-outline-warning rounded-circle',
+		$kids[] = array('type' => 'semantic', 'children' => array(), 'props' => array('tag' => 'label', 'cssClass' => 'btn btn-outline-secondary rounded-circle',
 			'text' => (string)$i, '_attrs' => array(array('name' => 'for', 'value' => 'r_' . $i))));
 	}
 	return array('type' => 'semantic', 'props' => array('tag' => 'fieldset'), 'children' => array(

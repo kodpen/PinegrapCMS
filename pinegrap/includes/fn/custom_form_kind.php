@@ -110,8 +110,8 @@ function pg_cf_kind_answer_text($field, $value)
 /**
  * The stylesheet of a rating's row (`.pg-rating`, board N1): 44 px targets;
  * a star or a heart drawn in the warning colour, filled for the chosen one
- * and those before it, outlined for the rest; numbered round buttons filled
- * the same way. The radios stay in the page (Bootstrap's `.btn-check`), so
+ * and those before it, outlined for the rest; numbered round buttons
+ * (outlined grey, readable on any background) filled the same way. The radios stay in the page (Bootstrap's `.btn-check`), so
  * keyboard, required and sending need no script. The designer's canvas
  * carries the same text in IFRAME_CSS (assets/js/style_designer.src.js).
  *
@@ -119,14 +119,14 @@ function pg_cf_kind_answer_text($field, $value)
  */
 function pg_cf_rating_css()
 {
-    return '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem}'
-         . '.pg-rating>.btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}'
-         . '.pg-rating[data-pg-rating=number]>.btn:has(~.btn-check:checked){color:var(--bs-btn-active-color);background-color:var(--bs-btn-active-bg);border-color:var(--bs-btn-active-border-color)}'
-         . '.pg-rating[data-pg-rating=star]>.btn,.pg-rating[data-pg-rating=heart]>.btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}'
-         . '.pg-rating[data-pg-rating=star]>.btn::before{content:"\2606";font-size:28px;line-height:1}'
-         . '.pg-rating[data-pg-rating=star]>.btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star]>.btn:has(~.btn-check:checked)::before{content:"\2605"}'
-         . '.pg-rating[data-pg-rating=heart]>.btn::before{content:"\2661";font-size:28px;line-height:1}'
-         . '.pg-rating[data-pg-rating=heart]>.btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart]>.btn:has(~.btn-check:checked)::before{content:"\2665"}';
+    return '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem;clear:left}'
+         . '.pg-rating .btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}'
+         . '.pg-rating[data-pg-rating=number] .btn-check:checked+.btn,.pg-rating[data-pg-rating=number] .btn:has(~.btn-check:checked){color:#000;background-color:var(--bs-warning);border-color:var(--bs-warning)}'
+         . '.pg-rating[data-pg-rating=star] .btn,.pg-rating[data-pg-rating=heart] .btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}'
+         . '.pg-rating[data-pg-rating=star] .btn::before{content:"\\2606";font-size:28px;line-height:1}'
+         . '.pg-rating[data-pg-rating=star] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star] .btn:has(~.btn-check:checked)::before{content:"\\2605"}'
+         . '.pg-rating[data-pg-rating=heart] .btn::before{content:"\\2661";font-size:28px;line-height:1}'
+         . '.pg-rating[data-pg-rating=heart] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart] .btn:has(~.btn-check:checked)::before{content:"\\2665"}';
 }
 
 /**
