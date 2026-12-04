@@ -58,7 +58,7 @@ description: Generated from the module field of the memory files: each includes/
 - `asset_lists`: [[asset-list-files]], [[bug-hunt-areas-large-files-split]], [[designer-stylesheet-sources]], [[panel-stylesheet-sources]]
 - `audience_doors`: [[audiences-door-join]], [[audiences-doors]]
 - `audiences`: [[audiences-group-loop]], [[audiences-interest]], [[audiences-overview]], [[audiences-recompute]], [[audiences-rules]], [[bug-hunt-areas-audiences]], [[contact-group-rules]], [[customer-rhythm-group-rule]]
-- `audit`: [[audit-trail-diff]], [[audit-trail-file-content]], [[consent-log-and-audit-trail]]
+- `audit`: [[audit-cut-openings]], [[audit-trail-diff]], [[audit-trail-file-content]], [[consent-log-and-audit-trail]]
 - `audit_list`: [[audit-log-paging]]
 - `audit_rules`: [[audit-rule-registry]]
 - `audit_view`: [[audit-trail-screen]], [[audit-trail-settings-name]]
