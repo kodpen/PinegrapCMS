@@ -2012,11 +2012,31 @@ if (($install_locked == true) && (isset($_POST['install_action'])) && (in_array(
 }
 
 // A continuation the lock turned away runs in the screen's hidden frame, where the lock
-// screen would be read as a cut request and posted again for ever: it is answered there with
-// the way on, signing in on the installation screen, which goes on from where it stopped.
+// screen would be read as a cut request and posted again for ever. The request before it may
+// have finished the installation (its session lock held this one back until then): the
+// result says so. Otherwise the way on is signing in on the installation screen, which goes
+// on from where it stopped.
 if (pg_restore_continuation_refused($_POST, $install_locked) == true) {
 
+	$install_cut_progress = ((isset($_POST['progress_id'])) && (is_string($_POST['progress_id'])) && (preg_match('/^[a-f0-9]{8,32}$/', $_POST['progress_id']) == 1))
+		? (string) @file_get_contents(dirname(__FILE__) . '/../data/temp/install_progress_' . $_POST['progress_id'] . '.json')
+		: '';
+
+	$install_cut_progress_done = pg_install_progress_done($install_cut_progress);
+
 	start_install_stream();
+
+	if ($install_cut_progress_done == true) {
+
+		@file_put_contents($install_progress_file, $install_cut_progress, LOCK_EX);
+
+		print '
+		<div id="pg_stream_result">' . pg_install_ui_cut_done() . '</div>
+		<script>pg_install_stream_complete();</script>' . get_footer();
+
+		exit();
+
+	}
 
 	print '
 	<div id="pg_stream_result">
@@ -3548,10 +3568,18 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// that continues.
 		var pg_install_cut_point = null;
 
+		var pg_install_cut_done_html = ' . json_encode(pg_install_ui_cut_done()) . ';
+
 		// The server that cut the request may need a moment before it answers again: the
 		// progress file is asked a few times, two seconds apart, before the cut is judged.
 		function pg_install_poll_after_cut(tries) {
 			pg_install_poll(function(answer) {
+				// The server finished the run all the same: its end came from the progress file,
+				// without the result of the answer, which is drawn here with the way on.
+				if ((answer) && (answer.done === true) && (!answer.error) && ($("#pg_run_result").children().length === 0)) {
+					pg_install_stream_complete(pg_install_cut_done_html);
+					return;
+				}
 				if (pg_install_finished !== false) { return; }
 				if ((!answer) && (tries > 1)) {
 					setTimeout(function() { pg_install_poll_after_cut(tries - 1); }, 2000);

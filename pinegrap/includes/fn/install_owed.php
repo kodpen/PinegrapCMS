@@ -227,6 +227,16 @@ function pg_install_owed_current(array $state, $fresh)
     return $fresh['owed'];
 }
 
+// Whether an installation's progress file ($contents, its text) says the run
+// was finished: done, and no step failed. A request the web server cut off
+// for the browser may have been finished by the server all the same. Pure.
+function pg_install_progress_done($contents)
+{
+    $progress = json_decode((string) $contents, true);
+
+    return is_array($progress) && isset($progress['done']) && ($progress['done'] === true) && empty($progress['error']);
+}
+
 // Runs one last step on the site's database. Returns array('line' =>
 // array(label, detail, state) or null when there is nothing to report,
 // 'key' => the design template note's key).

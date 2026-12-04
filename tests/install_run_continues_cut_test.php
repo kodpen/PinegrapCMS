@@ -109,3 +109,24 @@ function test_install_continuation_refused_at_the_lock_is_told_so()
 	$lock_at = strpos($source, "\toutput_install_lock_screen();");
 	pg_assert_true(($refused_at !== false) && ($lock_at > $refused_at), 'before the lock screen');
 }
+
+function test_install_cut_request_the_server_finished_shows_its_result()
+{
+	pg_assert_true(pg_install_progress_done('{"steps":[{"i":0}],"done":true,"error":null,"restore":"0123456789abcdef"}'), 'the progress of a run the server finished');
+	pg_assert_false(pg_install_progress_done('{"steps":[],"done":false}'), 'not one still at work');
+	pg_assert_false(pg_install_progress_done('{"steps":[],"done":true,"error":{"message":"x"}}'), 'nor one that failed');
+	pg_assert_false(pg_install_progress_done(''), 'nor no file');
+	pg_assert_false(pg_install_progress_done('{"done":"1"}'), 'nor a broken one');
+
+	$source = install_run_cut_test_source('install/index.php');
+
+	// The continuation the lock turns away after the cut request finished the installation.
+	pg_assert_contains('$install_cut_progress_done = pg_install_progress_done($install_cut_progress);', $source, 'the refused continuation reads the progress first');
+	pg_assert_contains('@file_put_contents($install_progress_file, $install_cut_progress, LOCK_EX);', $source, 'and keeps it, which the new stream would empty');
+	pg_assert_contains("<div id=\"pg_stream_result\">' . pg_install_ui_cut_done() . '</div>", $source, 'it says the installation is complete, with the way on');
+	pg_assert_contains("lang('The connection was cut before the answer reached this window, but the server finished the installation.')", install_run_cut_test_source('includes/install/run.php'), 'in one place');
+
+	// The screen that reads the end from the progress file shows the way on too.
+	pg_assert_contains('if ((answer) && (answer.done === true) && (!answer.error) && ($("#pg_run_result").children().length === 0)) {', $source, 'a cut run the server finished gets its result block');
+	pg_assert_contains('pg_install_stream_complete(pg_install_cut_done_html);', $source, 'with Control Panel');
+}

@@ -86,6 +86,23 @@ function pg_install_ui_result($title, $line, $person, $actions, $notes)
         . '</div>';
 }
 
+// The result of a run the server finished after the web server had cut the
+// request off for the browser: the screen read the end from the progress
+// file, without the answer's own result, so it has the way on here.
+function pg_install_ui_cut_done()
+{
+    return pg_install_ui_result(
+        lang('The installation is complete'),
+        lang('The connection was cut before the answer reached this window, but the server finished the installation.'),
+        '',
+        pg_install_ui_result_actions(
+            '<a class="pg-button pg-button-fill" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/') . '" target="_top"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>',
+            '<a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH) . '" target="_blank"><i class="bi bi-eye" aria-hidden="true"></i>' . h(lang('View site')) . '</a>'
+        ),
+        array()
+    );
+}
+
 // A run that stopped: the red notice with what stopped it ($title), the
 // step's message and what to do ($body, markup), then the way on ($actions:
 // Try again first). The page's script draws the same from the progress file.

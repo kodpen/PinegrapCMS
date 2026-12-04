@@ -3504,6 +3504,7 @@
     "The connection test failed": "Bağlantı denemesi başarısız oldu",
     "The connection to the server was lost while a version was being applied. The server may still be working on it, or a limit stopped it. The versions before it are recorded, so the upgrade can continue from the same version.": "Bir sürüm uygulanırken sunucuyla bağlantı koptu. Sunucu hâlâ üzerinde çalışıyor olabilir ya da bir sınır onu durdurmuş olabilir. Önceki sürümler kaydedildi; yükseltme aynı sürümden devam edebilir.",
     "The connection took too long. Please start it again.": "Bağlantı çok uzun sürdü. Lütfen yeniden başlatın.",
+    "The connection was cut before the answer reached this window, but the server finished the installation.": "Yanıt bu pencereye ulaşmadan bağlantı kesildi, ancak sunucu kurulumu tamamladı.",
     "The connection was lost.": "Bağlantı koptu.",
     "The connection was lost. Please try again.": "Bağlantı koptu. Lütfen yeniden deneyin.",
     "The connection was lost. Trying again…": "Bağlantı koptu. Yeniden deneniyor…",
