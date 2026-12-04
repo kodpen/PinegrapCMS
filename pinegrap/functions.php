@@ -180,6 +180,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_docx_link.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_docx_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_docx_picture.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_new.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/note_docx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/xlsx_write.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sheet_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sheet_import.php');

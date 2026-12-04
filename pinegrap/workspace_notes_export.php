@@ -5,6 +5,7 @@
  * Workspace - a note, or all of a person's notes, leaving as files:
  *
  *   GET workspace_notes_export.php?note=12          one note as Markdown
+ *   GET workspace_notes_export.php?note=12&docx=1   the note as a Word file
  *   GET workspace_notes_export.php?note=12&print=1  the note as a page to print
  *   GET workspace_notes_export.php?all=1            every note as a zip (a vault)
  *
@@ -108,6 +109,19 @@ if (function_exists('ws_note_lock_closed') && ws_note_lock_closed($viewer, $note
 
 $refs = ws_refs_resolve($viewer, ws_tokens((string) $note['body']));
 $title = ws_note_title($viewer, $note);
+
+// The note as a Word file (includes/fn/note_docx.php), read as the Markdown
+// file is: for this reader, with the tags written out.
+if (!empty($_GET['docx'])) {
+    $taken = array();
+    $bytes = pg_note_docx_bytes($viewer, $note, $refs);
+
+    if ($bytes === '') {
+        output_error(lang('The Word file could not be made.'), 500);
+    }
+
+    ws_notes_export_send(pg_note_docx_name($title, (int) $note['id'], $taken), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', $bytes);
+}
 
 if (empty($_GET['print'])) {
     $extra = ws_note_export_extra((int) $viewer['id'], $note, ws_note_export_source($viewer, $note), ws_person_name((int) $note['user_id']));
