@@ -415,9 +415,31 @@ function pg_course_list()
 }
 
 /**
+ * The SQL condition matching a private access grant (aclfolder_rights 1)
+ * on one of the folders: the course folder or a parent of it, the folders
+ * check_private_access() walks. Pure; an empty chain matches nothing.
+ *
+ * @param array $chain pg_course_folder_chain()
+ * @return string
+ */
+function pg_course_member_acl_sql(array $chain)
+{
+    $ids = array();
+
+    foreach ($chain as $id) {
+        if ((int) $id > 0) {
+            $ids[] = "'" . (int) $id . "'";
+        }
+    }
+
+    return $ids ? "((aclfolder_folder IN (" . implode(', ', $ids) . ")) AND (aclfolder_rights = '1'))" : '(1 = 0)';
+}
+
+/**
  * The members a course's learners list shows: every member given the
- * folder (private access, an editor's rights left out) and every member
- * with progress in the course, whose access may have ended.
+ * folder or a parent of it (private access, an editor's rights left out)
+ * and every member with progress in the course, whose access may have
+ * ended.
  *
  * @param int $folder_id
  * @param int $course_id
@@ -427,7 +449,7 @@ function pg_course_member_ids($folder_id, $course_id)
 {
     $ids = array();
 
-    foreach ((array) db_items("SELECT aclfolder_user FROM aclfolder WHERE (aclfolder_folder = '" . (int) $folder_id . "') AND (aclfolder_rights = '1')") as $row) {
+    foreach ((array) db_items("SELECT DISTINCT aclfolder_user FROM aclfolder WHERE " . pg_course_member_acl_sql(pg_course_folder_ids($folder_id))) as $row) {
         $ids[(int) $row['aclfolder_user']] = true;
     }
 
