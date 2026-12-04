@@ -4349,6 +4349,7 @@ const StyleDesigner = (function () {
         if (last) { selectedNode = last; expandAncestors(last, tree); }
         if (owner && owner.sid) _sharedDirty[owner.sid] = true;
         render();
+        if (typeof _sdVarsEnsure === 'function') _sdVarsEnsure(copies);
     }
 
     // Markup as literal text on the selected element.
@@ -20202,6 +20203,7 @@ const StyleDesigner = (function () {
         // "the form has that field" should not be two separate actions.
         _cfAdoptOnDrop(_origDroppedNode);
         render();
+        if (typeof _sdVarsEnsure === 'function') _sdVarsEnsure([_origDroppedNode]);
         // If a shared_ref was just dropped and its tree isn't cached yet, fetch it and re-render.
         if (_origDroppedNode && _origDroppedNode.type === 'shared_ref') {
             var _droppedSid = parseInt((_origDroppedNode.props && _origDroppedNode.props.sharedId) || 0, 10);
@@ -59648,6 +59650,15 @@ const StyleDesigner = (function () {
         }
         return out;
     }
+    // Whether elements pasted or dropped into a design need its variables
+    // stylesheet: they read a built-in variable and the design reads none
+    // (`hasSheet`). An own variable ('c-…') of another design is not in the
+    // defaults, so it alone asks for nothing.
+    function _sdVarsNeedSheet(nodes, hasSheet) {
+        if (hasSheet) return false;
+        var used = _sdVarUsage(nodes);
+        return Object.keys(used).some(function (t) { return t.indexOf('c-') !== 0; });
+    }
     // ── end of the design variables in Options ──
 
     // ── Design variables in Options
@@ -79562,6 +79573,18 @@ const StyleDesigner = (function () {
                 return out;
             }
         };
+    }
+
+    // Elements pasted or dropped that read the design's variables (a copy
+    // from another design or site, an item of My library) give a design
+    // without a variables stylesheet its variables, as binding a control
+    // does: the model goes into the hidden input and its stylesheet is
+    // tried on, so Save writes the file. Without it they read no value.
+    function _sdVarsEnsure(nodes) {
+        var th = _sdThemes();
+        if (!th || !_sdUsesBootstrap()) return;
+        if (!_sdVarsNeedSheet(nodes, !!(_sdThemeTry.variables || th.variables))) return;
+        _sdPartCall('variables', 'ensure', [_sdVarsHost(null)]).catch(_sdPartFailed);
     }
 
     // The Variables tab's "More" menu closes as a menu does: on a click

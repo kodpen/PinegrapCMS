@@ -115,6 +115,31 @@ StyleDesigner.definePart('variables', function (K) {
         return (used || {})[_sdVarsToken(c.key, true)] || 0;
     }
 
+    // The key of a new own colour or size ('colour-' / 'size-' and a
+    // number, counted on from the rows there): neither a row's key nor the
+    // token of one removed while elements still read it (`used`, token =>
+    // places), or they would take the new value without a word.
+    function _sdVarsNewKey(prefix, custom, used) {
+        var n = (custom || []).length + 1, key;
+        for (;; n++) {
+            key = prefix + n;
+            if ((custom || []).some(function (c) { return c.key === key; })) continue;
+            if ((used || {})[_sdVarsToken(key, true)]) continue;
+            return { key: key, n: n };
+        }
+    }
+
+    // "Back to the look and palette": the defaults' values in a copy, with
+    // the designer's own variables and the page transition of the model
+    // kept (Settings, Theme, "Page transition" rides in the same model, and
+    // the save would write the file without it).
+    function _sdVarsResetModel(m, defaults) {
+        var out = JSON.parse(JSON.stringify(defaults));
+        out.custom = (m && m.custom) || [];
+        if (m && m.page) out.page = m.page; else delete out.page;
+        return out;
+    }
+
     // ── end of the pure helpers ──────────────────────────────────────────
 
     // Asks the server for the state of a model (null: the stored one, or
@@ -400,20 +425,17 @@ StyleDesigner.definePart('variables', function (K) {
     function act(what, b) {
         var m = copyModel();
         if (what === 'reset') {
-            var keep = m.custom;
-            m = JSON.parse(JSON.stringify(S.defaults));
-            m.custom = keep;
+            m = _sdVarsResetModel(m, S.defaults);
         } else if (what === 'add-color' || what === 'add-size') {
             m.custom = m.custom || [];
             if (m.custom.length >= 24) {
                 sdToast(esc(_sdT('A design keeps at most 24 of its own variables.')), 'warning', 4000);
                 return;
             }
-            var n = m.custom.length + 1, key;
-            do { key = (what === 'add-color' ? 'colour-' : 'size-') + n++; } while (m.custom.some(function (c) { return c.key === key; }));
+            var nk = _sdVarsNewKey(what === 'add-color' ? 'colour-' : 'size-', m.custom, H.usage ? H.usage() : {});
             m.custom.push(what === 'add-color'
-                ? { key: key, name: _sdT('Colour {var}', n - 1), kind: 'color', light: m.values.brand.light, dark: m.values.brand.dark }
-                : { key: key, name: _sdT('Size {var}', n - 1), kind: 'size', value: '1rem' });
+                ? { key: nk.key, name: _sdT('Colour {var}', nk.n), kind: 'color', light: m.values.brand.light, dark: m.values.brand.dark }
+                : { key: nk.key, name: _sdT('Size {var}', nk.n), kind: 'size', value: '1rem' });
             open.custom = true;
         } else if (what === 'remove') {
             var gone = m.custom[+b.getAttribute('data-custom')];
@@ -860,6 +882,17 @@ StyleDesigner.definePart('variables', function (K) {
         host.set(expr);
     }
 
+    // Elements that read the variables came into a design that has no
+    // variables stylesheet (a paste, a drop): it gets its variables as
+    // choose() gives them.
+    function ensure(host) {
+        return ready(host).then(function (res) {
+            if (!res || host.hasCss()) return;
+            host.setModel(current() || S.model);
+            host.tryCss(S.css);
+        });
+    }
+
     function pick(host) {
         if (L && L.host.anchor === host.anchor) { close(); return; }
         close();
@@ -930,5 +963,5 @@ StyleDesigner.definePart('variables', function (K) {
         });
     }
 
-    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, exportTokens: exportTokens, importTokens: importTokens, curve: curve };
+    return { render: render, refresh: refresh, reveal: reveal, pick: pick, detach: detach, ensure: ensure, exportTokens: exportTokens, importTokens: importTokens, curve: curve };
 });

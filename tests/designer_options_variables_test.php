@@ -137,3 +137,23 @@ function test_designer_options_variables_usage()
 	ksort($out);
 	pg_assert_same(array('brand' => 1, 'brand-2' => 1, 'scale' => 1, 'size-base' => 1, 'space-unit' => 1), $out);
 }
+
+// Elements pasted or dropped into a design that has no variables stylesheet
+// and that read a built-in variable give the design its variables, as
+// binding a control does: without the stylesheet they read no value. Own
+// variables of another design are not defined by the defaults.
+function test_designer_options_variables_pasted_nodes_need_the_sheet()
+{
+	$out = designer_options_variables_test_run(
+		"var bound = { props: { _attrs: [{ name: 'style', value: 'color: var(--pg-var-brand)' }] }, children: [] };"
+		. " var deep = { props: {}, children: [{ props: { _attrs: [{ name: 'style', value: 'font-size: calc(var(--pg-var-size-base) * var(--pg-var-scale))' }] } }] };"
+		. " var own = { props: { _attrs: [{ name: 'style', value: 'color: var(--pg-var-c-sand)' }] } };"
+		. " var plain = { props: { _attrs: [{ name: 'style', value: 'color: red' }] } };"
+		. " out = [ _sdVarsNeedSheet([bound], false), _sdVarsNeedSheet([plain, deep], false), _sdVarsNeedSheet([bound], true),"
+		. " _sdVarsNeedSheet([own], false), _sdVarsNeedSheet([plain], false), _sdVarsNeedSheet([], false) ];"
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(true, true, false, false, false, false), $out);
+}
