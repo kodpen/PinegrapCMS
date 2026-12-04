@@ -13,7 +13,7 @@ description: Steps RP4 to RP6 of plan record-pages-measured: the SEO tables take
   - A record deleted for good loses its `seo_record`, `seo_issue` and `seo_link` rows; the backup and the privacy erase know the table.
   - The PR body names the `[SCHEME]` item. No reader yet.
 
-- RP5 (M) The pass audits each public record. After RP4.
+- RP5 (M, `free`) The pass audits each public record. After RP4.
   - The SEO jobs (`seo_analyze_job.php`, `seo_score_job.php`, `seo_links.php`, `seo_structure.php`) walk the records the sitemap lists, each at its own address on its record page.
   - The score is `pg_seo_compose()` with all four groups, as a page's (`designer/seo-score-live-check-parity.md`); issues and links are written with kind `record`.
   - Resumable inside the jobs' time budget: never-audited records first, then the most viewed, then the oldest audit. Saving a record marks its audit stale.

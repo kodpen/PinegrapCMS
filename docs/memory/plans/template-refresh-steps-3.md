@@ -18,7 +18,7 @@ description: Steps TF3 to TF7 of plan template-refresh: new palettes and looks, 
   - "Make this the site's design": the template's home page becomes the site's home page, earlier pages of the same name go to the Recycle Bin, no "-2" name is made.
   - "Install beside it": as today. Nothing is deleted for good.
 
-- TF5 (M) A template suggests several: top-level `palettes` (up to three) and `looks` (up to two) beside today's `look` and `palette`; the first pair is worn at Publish, the others stand first in the Theme pane under "Suggested for this template". A test over all templates refuses an unknown key. After TF3 and TF4. Every template's lists: `designer/design-template-theme-suggestions.md`.
+- TF5 (M, `free`) A template suggests several: top-level `palettes` (up to three) and `looks` (up to two) beside today's `look` and `palette`; the first pair is worn at Publish, the others stand first in the Theme pane under "Suggested for this template". A test over all templates refuses an unknown key. After TF3 and TF4. Every template's lists: `designer/design-template-theme-suggestions.md`.
 
 - TF6 (S) The lists of the templates still without them, copied from that table: after the TR steps.
 

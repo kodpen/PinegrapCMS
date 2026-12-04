@@ -14,7 +14,7 @@ description: Steps FS1 to FS4 of plan forms-stronger, the conditions: the rule's
   - The vectors file and the JavaScript twin of the verdict, used by the site script and later by FS4.
   - Test: each test, both joins, a cycle, a gone field, parity of an old rule.
 
-- FS2 (M) The condition rows: board C1, lines 1 to 9. After FS1.
+- FS2 (M, `free`) The condition rows: board C1, lines 1 to 9. After FS1.
   - Both rows of the Form Field panel ("Shown when", "Required when") become the rows of C1 and write the shape of FS1; an old rule is rewritten only when its rows are changed.
   - Renaming the other field, or an option's text, moves the rule with it (`_cfRenameField()` and the Options panel).
   - Screen check: one row, three rows with "any of these", a gone field, a phone.
