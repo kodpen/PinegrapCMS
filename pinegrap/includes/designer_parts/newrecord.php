@@ -8,8 +8,8 @@
  * "New post" / "New record": the Pages window's view opened from a group of
  * the "Content" tab, which asks the Title and the required fields the record
  * page prints nowhere and makes the record saved for later, then opens it on
- * its page. The pure list of a page's spots (window.PGRecordEditSpots)
- * comes first: the window asks only what the page does not print.
+ * its page. The page's spots come from window.PGRecordEditSpots, which the
+ * part 'recordedit' brings: the host loads that part first.
  *
  * Memory: docs/memory/designer/record-write-new-post.md
  *
@@ -25,7 +25,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 return array(
 	'sources' => array(
-		'assets/js/pg_record_edit_spots.js',
 		'assets/js/style_designer_newrecord.js',
 	),
 	'when'    => 'always',

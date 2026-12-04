@@ -90078,7 +90078,9 @@ const StyleDesigner = (function () {
             // (PGRecordEditSpots), its widgets loaded first; null when the
             // page's tree is not at hand, so every required field is asked.
             spots: function (fields) {
-                return new Promise(function (resolve) {
+                // PGRecordEditSpots comes with the part 'recordedit', which
+                // the record's Preview loads next anyway.
+                return _sdPartLoad('recordedit').then(function () { return new Promise(function (resolve) {
                     var p = _pgPageByKey('p' + group.page_id);
                     var t = p ? (p.key === _activeKey ? tree : p.tree) : null;
                     var P = window.PGRecordEditSpots;
@@ -90099,7 +90101,7 @@ const StyleDesigner = (function () {
                     collectSharedIds(t, acc);
                     var miss = Object.keys(acc).map(Number).filter(function (n) { return n > 0 && !(_sharedCache[n] && _sharedCache[n].tree); });
                     if (miss.length) prefetchShared(miss, run); else run();
-                });
+                }); }, function () { return null; });
             },
             itemUrl: function () {
                 return (window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/add_submitted_form.php?page_id=' + group.form_page_id;

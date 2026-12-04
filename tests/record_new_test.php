@@ -309,7 +309,7 @@ function test_record_new_wiring()
 
 	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/functions.php'), "/includes/fn/record_new.php'") !== false);
 	$part = include PG_FUNCTIONS_DIR . '/includes/designer_parts/newrecord.php';
-	pg_assert_same(array('assets/js/pg_record_edit_spots.js', 'assets/js/style_designer_newrecord.js'), $part['sources']);
+	pg_assert_same(array('assets/js/style_designer_newrecord.js'), $part['sources']);
 
 	$pages = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
 	pg_assert_true(strpos($pages, 'h.newRecord(win,') !== false, 'the button opens the window');
@@ -318,4 +318,5 @@ function test_record_new_wiring()
 	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($core, "_sdPartCall('newrecord', 'open', [win, _pgNewRecordHost(group, back, done)])") !== false);
 	pg_assert_true(strpos($core, "_pgApiPost('record_new_' + op, body || {})") !== false);
+	pg_assert_true(strpos($core, "return _sdPartLoad('recordedit').then(function () { return new Promise(") !== false, 'the spots\' module comes with the part recordedit');
 }
