@@ -492,15 +492,13 @@ function pg_picker_kind_types($kind)
  */
 function pg_picker_files_where($kind, $public_where, $bin_ids, $folders, $folder = null)
 {
-    $where = array("(name != '')", '(attachment = 0)');
+    // Files without a folder belong to other modules: an ERP document's
+    // kept PDF (erp/archive.php) is in no File Manager folder, and
+    // get_file.php serves it only with the ERP right.
+    $where = array("(name != '')", '(attachment = 0)', '(folder > 0)');
 
     if (empty($kind['design'])) {
         $where[] = '(design = 0)';
-    }
-
-    // Files without a folder belong to other modules (ERP documents).
-    if (!empty($kind['channel'])) {
-        $where[] = '(folder > 0)';
     }
 
     $types = array();

@@ -69,7 +69,9 @@ function test_picker_channel_and_canvas_kinds()
 	pg_assert_same('id', $kinds['channel_file']['value'], 'ws_library_attach takes the file id');
 	pg_assert_same(array(), $kinds['channel_file']['types'], 'any type, a refused one marked');
 	pg_assert_contains('(folder > 0)', pg_picker_files_where($kinds['channel_file'], '', array(9), null), 'files without a folder are other modules\'');
-	pg_assert_false(strpos(pg_picker_files_where($kinds['file'], '', array(9), null), '(folder > 0)') !== false, 'other kinds as before');
+	foreach (array('file', 'image', 'public_image', 'site_icon', 'document', 'canvas_picture') as $name) {
+		pg_assert_contains('(folder > 0)', pg_picker_files_where($kinds[$name], '1', array(9), null), $name . ': an ERP document (folder 0) is never offered or counted');
+	}
 	pg_assert_contains('(folder NOT IN (9, 12))', pg_picker_files_where($kinds['channel_file'], '', array(9, 12), null), 'the closed folders are left out');
 
 	pg_assert_same(array('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'), $kinds['canvas_picture']['types'], 'Import: what the editor draws, SVG as a layer');
@@ -189,18 +191,18 @@ function test_picker_files_where()
 	$kinds = pg_picker_kinds();
 
 	pg_assert_same(
-		"(name != '') AND (attachment = 0) AND (type IN ('png', 'svg')) AND ((LOWER(name) LIKE '%.png') OR (LOWER(name) LIKE '%.svg')) AND ((attachment = 0) AND (folder IN (1, 4))) AND (folder NOT IN (9, 10)) AND (folder = '4')",
+		"(name != '') AND (attachment = 0) AND (folder > 0) AND (type IN ('png', 'svg')) AND ((LOWER(name) LIKE '%.png') OR (LOWER(name) LIKE '%.svg')) AND ((attachment = 0) AND (folder IN (1, 4))) AND (folder NOT IN (9, 10)) AND (folder = '4')",
 		pg_picker_files_where($kinds['site_icon'], '(attachment = 0) AND (folder IN (1, 4))', array(9, '10', 9), null, '4'),
 		'one folder of the site icon kind');
 
 	pg_assert_same(
-		"(name != '') AND (attachment = 0) AND (folder NOT IN (9)) AND (folder IN (3, 5))",
+		"(name != '') AND (attachment = 0) AND (folder > 0) AND (folder NOT IN (9)) AND (folder IN (3, 5))",
 		pg_picker_files_where($kinds['file'], '', array(9), array('3', 5, 3)),
 		'a User kept to their folders');
 
 	pg_assert_contains("(type IN ('gif', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'svg', 'webp', 'avif'))", pg_picker_files_where($kinds['image'], '', array(), null));
 	pg_assert_same(
-		"(name != '') AND (attachment = 0) AND (design = 0) AND (type IN ('jpg')) AND ((LOWER(name) LIKE '%.jpg'))",
+		"(name != '') AND (attachment = 0) AND (folder > 0) AND (design = 0) AND (type IN ('jpg')) AND ((LOWER(name) LIKE '%.jpg'))",
 		pg_picker_files_where(array('types' => array('JPG', "png') OR (1=1"), 'design' => false), '', array(), null),
 		'only plain types; design files left out when the kind says so');
 	pg_assert_contains('(folder IN (-1))', pg_picker_files_where($kinds['public_image'], '', array(), null), 'a public kind without its condition lists nothing');
