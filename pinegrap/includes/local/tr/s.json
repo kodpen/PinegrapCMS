@@ -2113,7 +2113,7 @@
     "Send e-mail campaigns": "E-posta kampanyası gönderebilir",
     "Send e-mail regardless of opt-in. Example: 'Your order has been shipped'": "İleti izninden bağımsız olarak e-posta gönderir. Örnek: 'Siparişiniz gönderildi'",
     "Send e-mail to opted-in contacts only. Example: 'We have an offer for you'": "Yalnızca ileti izni veren kişilere e-posta gönderir. Örnek: 'Size bir teklifimiz var'",
-    "Send e-mail without approval": "Onaysız e-posta gönderme",
+    "Send e-mail without approval": "Onay beklemeden e-posta gönderimi",
     "Send either amount or percentage, not both.": "amount ya da percentage gönderin, ikisini birden değil.",
     "Send either content_base64 or source_url, not both and not neither.": "content_base64 ya da source_url gönderin; ikisini birden veya hiçbirini göndermeyin.",
     "Send either lines or all true, not both.": "Ya lines ya da all true gönderin, ikisini birden değil.",
