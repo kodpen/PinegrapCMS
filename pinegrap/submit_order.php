@@ -1560,28 +1560,6 @@ function submit_order($type) {
         eval(prepare_for_eval($pre_save_hook_code));
     }
 
-    // A cash-on-delivery order is placed only with the code texted to its
-    // billing phone number (the SMS Messages card's cod_code event). Checked
-    // last, once nothing else stops the order, so a right code is not used
-    // up by a submit that comes back for another reason; a code sent to
-    // another number than the order's reads as expired.
-    $sms_code_posted = (isset($_POST['sms_code']) && is_string($_POST['sms_code'])) ? $_POST['sms_code'] : '';
-    $liveform->assign_field_value('sms_code', '');
-
-    if (
-        !pg_payment_is_return_mode($_GET['mode'] ?? '')
-        && (($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE))
-        && ($liveform->check_form_errors() == FALSE)
-        && ($liveform->check_form_notices() == FALSE)
-        && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'))
-    ) {
-        $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted);
-
-        if ($sms_code_refusal !== '') {
-            $liveform->mark_error(($sms_code_refusal === 'number') ? 'billing_phone_number' : 'sms_code', pg_sms_code_sentence($sms_code_refusal));
-        }
-    }
-    
     // The offers the order uses are asked again before the payment: the cart
     // worked their discount out earlier, and an offer may have ended or
     // reached its usage limit since. The limited ones stay locked until the
@@ -1598,6 +1576,31 @@ function submit_order($type) {
         }
     }
 
+    // A cash-on-delivery order is placed only with the code texted to its
+    // billing phone number (the SMS Messages card's cod_code event). Checked
+    // last, once nothing else stops the order, so a right code is not used
+    // up by a submit that comes back for another reason (the stock hold
+    // below gives it back); a code sent to another number than the order's
+    // reads as expired.
+    $sms_code_posted = (isset($_POST['sms_code']) && is_string($_POST['sms_code'])) ? $_POST['sms_code'] : '';
+    $liveform->assign_field_value('sms_code', '');
+    $sms_code_kept = $_SESSION['software']['sms_code']['cod'] ?? null;
+    $sms_code_refusal = null;
+
+    if (
+        !pg_payment_is_return_mode($_GET['mode'] ?? '')
+        && (($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE))
+        && ($liveform->check_form_errors() == FALSE)
+        && ($liveform->check_form_notices() == FALSE)
+        && pg_sms_cod_applies($liveform->get_field_value('payment_method'), $erp_on_account_requested, pg_sms_code_on('cod'))
+    ) {
+        $sms_code_refusal = pg_sms_code_verify('cod', 'order:' . (int) ($_SESSION['ecommerce']['order_id'] ?? 0), (string) $billing_phone_number, $sms_code_posted);
+
+        if ($sms_code_refusal !== '') {
+            $liveform->mark_error(($sms_code_refusal === 'number') ? 'billing_phone_number' : 'sms_code', pg_sms_code_sentence($sms_code_refusal));
+        }
+    }
+    
     // if an error or notice exists, then send user back to previous screen
     if (($liveform->check_form_errors() == TRUE) || ($liveform->check_form_notices() == TRUE)) {
         // A hold left by an earlier submit (the visitor came back from the
@@ -1629,6 +1632,12 @@ function submit_order($type) {
 
         if (!$stock_hold['placed']) {
             check_inventory($liveform);
+
+            // The order was not placed: a right code it used stays good for
+            // the submit after this one.
+            if ($sms_code_refusal === '') {
+                $_SESSION['software']['sms_code']['cod'] = $sms_code_kept;
+            }
 
             if ($liveform->check_form_notices() == FALSE) {
                 $liveform->add_notice(lang('We\'re sorry, the availability of an item in your order could not be confirmed. Please review your order and submit it again.'));
