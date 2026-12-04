@@ -22,12 +22,12 @@ description: Plan (owner 2026-12-04): a document written in a channel is a note;
   - Test: each part of B3 read back with the product's own reader (`pg_office_docx_*`); a note the reader may not view; a name that collides.
   - Screen check: the menu line on My notes.
 
-- DN2 (M) Insert's "Document": board B1. After DN1.
+- DN2 (M, `free`) Insert's "Document": board B1. After DN1, landed as #13253.
   - The item in the Insert menu; the note window's foot with the split button; "Send as Word" through a new action that builds the file with DN1 and posts it as a file message with the channel's upload checks.
   - The paperclip's "Write a note" stays until OT4 of plan `workspace-one-table` takes it away.
   - Screen check: both choices, a refusal, a phone.
 
-- DN3 (S) "Send as Word" and "Download as Word" in the note card's menu: board B2, lines 1 and 4. After DN2.
+- DN3 (S, `free` after DN2) "Send as Word" and "Download as Word" in the note card's menu: board B2, lines 1 and 4. After DN2.
   - Closes the plan: what lasts goes into `workspace/workspace-notes-export.md`, `workspace/channel-notes-written.md` and `platform/office-direction.md`; the `[NEW]` line in its body; the drawing file stays, this file is deleted.
 
 ## Who builds it?
