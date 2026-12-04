@@ -3769,6 +3769,49 @@ const StyleDesigner = (function () {
         return p.formSettings;
     }
 
+    // The pages a form widget's controls carry a row on (`_cf.ids` keys)
+    // and the page it is drawn on now, in id order. Twin of
+    // pg_cf_widget_tree_page_ids().
+    function _cfWidgetPageIds(tree, pageId) {
+        var seen = {};
+        (function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            var ids = n.props && n.props._cf && n.props._cf.ids;
+            if (ids && typeof ids === 'object') {
+                Object.keys(ids).forEach(function (k) { if (parseInt(k, 10) > 0) seen[parseInt(k, 10)] = true; });
+            }
+            (n.children || []).forEach(walk);
+        })(tree);
+        if (parseInt(pageId, 10) > 0) seen[parseInt(pageId, 10)] = true;
+        return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
+    }
+
+    // A page's name by id: the design's tabs first, then the site's pages.
+    function _cfPageNameOf(pageId) {
+        var name = '';
+        ((typeof _pages !== 'undefined' && _pages) ? _pages : []).forEach(function (p) {
+            if (!name && parseInt(p.page_id, 10) === pageId) name = p.page_name || '';
+        });
+        (_allPagesCache || []).forEach(function (p) {
+            if (!name && parseInt(p.page_id, 10) === pageId) name = p.page_name || '';
+        });
+        return name || ('#' + pageId);
+    }
+
+    // "Form name" typed on a widget standing on several pages: the page's
+    // save keeps it on the widget (form_name_shared) and writes it to every
+    // page; the open tabs of those pages show it already.
+    function _cfShareFormName(pageIdList, value) {
+        var ids = String(pageIdList || '').split(',').map(Number);
+        var name = ('' + value).slice(0, 100);
+        _cfPageSettings().form_name_shared = 1;
+        ((typeof _pages !== 'undefined' && _pages) ? _pages : []).forEach(function (p) {
+            if (p.page_id > 0 && ids.indexOf(parseInt(p.page_id, 10)) !== -1 && String(name).trim() !== '') {
+                _cfPageSettings(p).form_name = name;
+            }
+        });
+    }
+
     // A form that sends no e-mail at all: no notification address and no
     // auto-reply. Allowed (some forms are meant to be quiet), but said.
     function _cfSettingsSilent(fs) {
@@ -43081,10 +43124,19 @@ const StyleDesigner = (function () {
                     var _cfPageOpts = _swPageOptions(_cfFS.confirmation_page_id, _allPagesCache, { none: _sdT('— Show a message —') });
                     if (!_allPagesCache) _fetchAllPages(function () { renderProperties(); });
 
+                    // A widget standing on several pages gives them one
+                    // form name: typed here, it is kept on the widget and
+                    // written to each of its pages at the save.
+                    var _cfOnPages = _cfWidgetPageIds(_cfTree, _cfActive && _cfActive.page_id);
+                    var _cfShared  = _cfOnPages.length > 1;
                     _cfDeliveryRow =
                         row(_sdT('Form name'),
-                            '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="form_name" value="' + esc(_cfFS.form_name || '') + '" maxlength="100" placeholder="' + esc((_pgActivePage() || {}).page_title || _sdT('Contact us')) + '">' +
-                            '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('This form\'s name in the submission lists and the form pickers.')) + '</div>'
+                            '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="form_name"' + (_cfShared ? ' data-cf-shared="' + esc(_cfOnPages.join(',')) + '"' : '') + ' value="' + esc(_cfFS.form_name || '') + '" maxlength="100" placeholder="' + esc((_pgActivePage() || {}).page_title || _sdT('Contact us')) + '">' +
+                            '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('This form\'s name in the submission lists and the form pickers.')) + '</div>' +
+                            (_cfShared
+                                ? '<div style="font-size:.66rem;color:#888;margin-top:3px" id="sd-cf-on-pages">' + esc(_sdT('This form stands on {var} pages', _cfOnPages.length)) + ': ' +
+                                      esc(_cfOnPages.map(_cfPageNameOf).join(', ')) + '</div>'
+                                : '')
                         ) +
                         // Pretty URLs: the record's name in its address,
                         // made from the Title field (the server names the
@@ -45534,6 +45586,7 @@ const StyleDesigner = (function () {
         document.querySelectorAll('.sd-cf-s').forEach(function (el) {
             el.addEventListener('change', function () {
                 _cfPageSettings()[el.dataset.s] = ('' + el.value).slice(0, 255);
+                if (el.dataset.s === 'form_name' && el.dataset.cfShared) _cfShareFormName(el.dataset.cfShared, el.value);
                 var warn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-silent-warn') : null;
                 if (warn) warn.style.display = _cfSettingsSilent(_cfPageSettings()) ? '' : 'none';
                 var shareWarn = (el.dataset.s === 'share_image_field') ? document.getElementById('sd-cf-share-warn') : null;
