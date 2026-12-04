@@ -2758,6 +2758,24 @@
             entry.addEventListener('click', function (event) {
                 event.preventDefault();
                 event.stopPropagation();
+
+                // A line whose work takes a while (a file being made) keeps
+                // the menu open, disabled and marked busy, until its action
+                // says it is done; then the menu closes, if still this one.
+                if (item.wait) {
+                    entry.disabled = true;
+                    entry.setAttribute('aria-busy', 'true');
+                    item.action(function () {
+                        entry.disabled = false;
+                        entry.removeAttribute('aria-busy');
+
+                        if (ctxNode === menu) {
+                            closeCtx();
+                        }
+                    });
+                    return;
+                }
+
                 closeCtx();
                 item.action();
 
@@ -31687,6 +31705,54 @@
 
         // ── the lists ──
 
+        // The note as a Word file (workspace_notes_export.php?docx=1), fetched
+        // so that the menu line can show it is busy and a failure is a notice
+        // rather than an error page; the file is then saved under the name
+        // the answer gives. Keyed 'download' so that the note's own head menu
+        // (pg_doc_head.js) keeps it with Markdown and Print.
+        function downloadWord(note, done) {
+            var url = CFG.urls.notes_export + '?note=' + note.id + '&docx=1';
+
+            fetch(url, { credentials: 'same-origin' }).then(function (response) {
+                var type = response.headers.get('Content-Type') || '';
+
+                if (!response.ok || (type.indexOf('wordprocessingml') === -1)) {
+                    throw new Error('word');
+                }
+
+                var disposition = response.headers.get('Content-Disposition') || '';
+                var named = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+                var name = 'note-' + note.id + '.docx';
+
+                if (named) {
+                    try {
+                        name = decodeURIComponent(named[1]);
+                    } catch (e) {
+                        name = 'note-' + note.id + '.docx';
+                    }
+                }
+
+                return response.blob().then(function (blob) {
+                    var link = document.createElement('a');
+                    var address = URL.createObjectURL(blob);
+
+                    link.href = address;
+                    link.download = name;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    window.setTimeout(function () { URL.revokeObjectURL(address); }, 1000);
+                });
+            }).catch(function () {
+                toast(t('notes_export_docx_failed'), 'danger');
+            }).then(function () {
+                // The note's own head menu runs the line without a callback.
+                if (typeof done === 'function') {
+                    done();
+                }
+            });
+        }
+
         function noteMenu(note) {
             var items = [{ header: note.name }];
             var mine = (note.access === 'owner');
@@ -31719,6 +31785,7 @@
             if (CFG.urls.notes_export) {
                 items.push('-');
                 items.push({ icon: 'bi-filetype-md', label: t('notes_export_md'), key: 'export', action: function () { window.location.href = CFG.urls.notes_export + '?note=' + note.id; } });
+                items.push({ icon: 'bi-file-earmark-word', label: t('notes_export_docx'), key: 'download', wait: true, action: function (done) { downloadWord(note, done); } });
                 items.push({ icon: 'bi-printer', label: t('notes_print'), key: 'print', action: function () { window.open(CFG.urls.notes_export + '?note=' + note.id + '&print=1', '_blank', 'noopener'); } });
             }
 
@@ -32702,7 +32769,9 @@
 
                 options.menu = window.PGWsNotePage.headMenu(noteMenu(note), note.versions ? {
                     label: t('notes_versions'),
-                    count: note.versions,
+                    // My notes says only whether versions are kept (true);
+                    // a count is drawn only when one is given.
+                    count: (typeof note.versions === 'number') ? note.versions : null,
                     onClick: function () { showVersions(note); }
                 } : null);
             }

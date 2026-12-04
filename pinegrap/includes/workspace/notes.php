@@ -3432,6 +3432,8 @@ function ws_notes_js_strings()
         'my_notes'              => lang('My Notes'),
         'nav_notes'             => lang('My Notes'),
         'notes_export_md'       => lang('Download as Markdown'),
+        'notes_export_docx'     => lang('Download as Word'),
+        'notes_export_docx_failed' => lang('The Word file could not be made.'),
         'notes_print'           => lang('Print'),
         'notes_group_new'       => lang('New group'),
         'notes_group_edit'      => lang('Change the group'),
