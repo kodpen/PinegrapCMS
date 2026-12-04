@@ -1227,7 +1227,16 @@
             box.value = shownParts(iso, time || '00:00', mode);
             writeParts(el, box, mode);
         }, boundsOf(el));
-        box.addEventListener('change', function () { writeParts(el, box, mode); });
+        box.addEventListener('change', function (event) {
+            writeParts(el, box, mode);
+            // The person typed into the box, not into the hidden field this
+            // writes: the Site Settings guard against password managers
+            // takes an untyped change of that field for a fill and puts it
+            // back before the save unless it is told whose it is.
+            if (event && event.isTrusted && typeof window.pgSettingsAdopt === 'function') {
+                window.pgSettingsAdopt([el]);
+            }
+        });
     }
 
     function drawDateTime(el) {
