@@ -184,7 +184,8 @@ function pg_https_peer_trusted($remote, $trusted_raw, $override = null)
  * be turned on in one step. The peer's own address, never its network:
  *
  *   loopback  both 127.0.0.1 and ::1, since a local tunnel or TLS proxy on
- *             this host may connect over either family;
+ *             this host may connect over either family, and the peer's own
+ *             address when it is another loopback one (127.0.0.53);
  *   private   that one address (10/8, 172.16/12, 192.168/16, a ULA); a proxy
  *             that moves within its network is listed by hand;
  *   public    nothing: a CDN or load balancer is listed with all of its
@@ -217,7 +218,15 @@ function pg_https_peer_offer($remote)
         : ($packed === str_repeat("\0", 15) . "\x01");
 
     if ($loopback) {
-        return array('kind' => 'loopback', 'entries' => array('127.0.0.1', '::1'));
+        $entries = array('127.0.0.1', '::1');
+
+        // Another loopback address (127.0.0.53, 127.0.1.1) is covered by
+        // neither, and the save checks the peer against the list it offers.
+        if (!in_array(@inet_ntop($packed), $entries, true)) {
+            $entries[] = $remote;
+        }
+
+        return array('kind' => 'loopback', 'entries' => $entries);
     }
 
     if (filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
