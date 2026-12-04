@@ -277,6 +277,7 @@
 - design-template-realestate.md: Real Estate Agency template (pinegrap-realestate): listings as a collection, neighbourhoods, agents, viewing and valuation requests followed from the account, pre- look, tests.
 - design-template-record-schema.md: What the built-in design templates preset for record pages: Item page (ItemPage) on every non-article collection form, sample photos ending in .jpg so sample records carry a picture (TP1)
 - design-template-recruitment.md: Recruitment Agency template (pinegrap-recruitment): jobs as a collection, applications and staff requests followed from the account, Career Advice, job alerts, no shop, prc- look, tests.
+- design-template-replace.md: Publish onto a site that has pages (TF4): when the sheet asks, what "Make this the site's design" does (Recycle Bin, names without -2, home page), "Install beside it"
 - design-template-restaurant.md: Restaurant template (pinegrap-restaurant): menu and events as collections, reservation requests, chef's table, private dining enquiries, gift vouchers in the shop, prt- look, tests.
 - design-template-salon-words.md: Beauty Salon template wording (1.1.1, #4807): hizmet and randevu, own keys for the booking field, staff shortcut and statuses, e-posta page names; sample days and times fit the opening hours (#4944).
 - design-template-salon.md: Beauty Salon template (pinegrap-salon): its parts folder, the booking on the Clinic's request pattern, what is not built, the psl- look, tests.
@@ -976,6 +977,7 @@
 - record-view-counts.md: Views on record pages (form counters, people only, counted after sending) and form lists ordered by views, comments, recent views or newest activity; why not visitor_content_hourly
 - record-view-filters.md: form_item_view filters (opt-in record visibility, e.g. Status = Published): where they apply, fail-closed cases, the e-mail bypass, viewer_filter lists without feed or sitemap (#1194) [decision: decisions-made-product-132.md]
 - record-view-staff-preview.md: Staff see a record that is not live (draft, future date) on its record page: who, the "not live" strip, noindex, no cache, "View on the page" (#12788) [decision: here]
+- record-write-content-tab.md: The Pages window's "Content" tab (RW1 of record-write-on-page): the read content_records, its groups, rights, search and "N more", a row opening the record in the Preview with "Edit content here" on
 - record-write-on-page-drawing.md: Drawing of a record written on its page, boards W1 to W3 in words: the Pages window's "Content" tab, the "New post" window, the record page with the side panel and the foot bar [decision: decisions-made-product-159.md]
 - region-node-to-widget.md: "Make designable" on a classic menu, menu sequence, ad or tag cloud region node: the widget kind and setting per type, where the widget goes, what stays the same.
 - release-bundle-dialogs.md: The publish and take-back dialogs of a release bundle: where the Bundles screen shows them, what they post and the screen does with it, the "changed since" choice, focus on Cancel, their words [decision: here]
