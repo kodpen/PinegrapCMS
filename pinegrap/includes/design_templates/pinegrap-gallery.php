@@ -226,6 +226,8 @@ return array(
     // look and palette.
     'look'        => 'minimal',
     'palette'     => 'graphite',
+    'palettes'    => array('terracotta', 'warm-mono', 'graphite'),
+    'looks'       => array('minimal', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

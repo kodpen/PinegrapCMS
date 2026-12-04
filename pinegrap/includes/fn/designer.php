@@ -8506,10 +8506,11 @@ function pg_design_template_summary($tpl)
     );
 }
 
-// The look and the colour palette a template is made for ('look' and
-// 'palette' in the template file), each checked against the built-in ones.
-// null where the template names none, or one this installation does not
-// have: the pickers then keep their own default.
+// The look and the colour palette a template is made for, each checked
+// against the built-in ones: the first of its 'looks' and 'palettes' lists
+// (pg_design_template_suggestions()), else its single 'look' and
+// 'palette'. null where the template names none, or one this installation
+// does not have: the pickers then keep their own default.
 function pg_design_template_theme($tpl)
 {
     $out = array('look' => null, 'palette' => null);
@@ -8522,7 +8523,85 @@ function pg_design_template_theme($tpl)
         $palettes = pg_design_palettes();
         if ($tpl['palette'] === '' || isset($palettes[$tpl['palette']])) $out['palette'] = $tpl['palette'];
     }
+    $sug = pg_design_template_suggestions($tpl);
+    if (isset($tpl['looks']) && $sug['looks']) $out['look'] = $sug['looks'][0];
+    if (isset($tpl['palettes']) && $sug['palettes']) $out['palette'] = $sug['palettes'][0];
     return $out;
+}
+
+// How many palettes and looks a template may suggest.
+function pg_design_template_suggestion_limits()
+{
+    return array('palettes' => 3, 'looks' => 2);
+}
+
+/**
+ * The palettes and looks a template suggests, in its order: its top-level
+ * 'palettes' (up to three) and 'looks' (up to two), else its single
+ * 'palette' and 'look'. The first of each is worn at Publish; the Theme
+ * pane lists them all first, under "Suggested for this template". A key
+ * this installation does not have, a repeat or a non-string is dropped.
+ *
+ * @param array|null $tpl a template (shipped or made from a design)
+ * @return array array('palettes' => string[], 'looks' => string[])
+ */
+function pg_design_template_suggestions($tpl)
+{
+    $out = array('palettes' => array(), 'looks' => array());
+    if (!is_array($tpl) || !function_exists('pg_design_looks')) return $out;
+    $have   = array('palettes' => pg_design_palettes(), 'looks' => pg_design_looks());
+    $single = array('palettes' => 'palette', 'looks' => 'look');
+    $limits = pg_design_template_suggestion_limits();
+    foreach ($have as $list => $known) {
+        if (isset($tpl[$list]) && is_array($tpl[$list])) {
+            $keys = $tpl[$list];
+        } else {
+            $keys = isset($tpl[$single[$list]]) ? array($tpl[$single[$list]]) : array();
+        }
+        foreach ($keys as $k) {
+            if (count($out[$list]) >= $limits[$list]) break;
+            if (!is_string($k) || $k === '' || !isset($known[$k]) || in_array($k, $out[$list], true)) continue;
+            $out[$list][] = $k;
+        }
+    }
+    return $out;
+}
+
+/**
+ * What is wrong with a template's 'palettes' and 'looks' lists, one line
+ * each (the test over the shipped templates expects none): a list that is
+ * not a list, too long, a key that is not a built-in palette or look, or a
+ * key named twice. A template without the lists has nothing wrong.
+ *
+ * @param array $tpl
+ * @return string[]
+ */
+function pg_design_template_suggestions_unknown($tpl)
+{
+    $bad = array();
+    if (!is_array($tpl)) return $bad;
+    $have   = array('palettes' => pg_design_palettes(), 'looks' => pg_design_looks());
+    $limits = pg_design_template_suggestion_limits();
+    foreach ($have as $list => $known) {
+        if (!array_key_exists($list, $tpl)) continue;
+        $keys = $tpl[$list];
+        if (!is_array($keys) || array_values($keys) !== $keys || !$keys) {
+            $bad[] = $list . ': not a list';
+            continue;
+        }
+        if (count($keys) > $limits[$list]) $bad[] = $list . ': more than ' . $limits[$list];
+        $seen = array();
+        foreach ($keys as $k) {
+            $name = is_scalar($k) ? (string)$k : gettype($k);
+            if (!is_string($k) || !isset($known[$k])) {
+                $bad[] = $list . ': ' . $name;
+            } elseif (isset($seen[$k])) {
+                $bad[] = $list . ': ' . $name . ' twice';
+            }
+            if (is_string($k)) $seen[$k] = true;
+        }
+    }
+    return $bad;
 }
 
 // A page name nobody uses yet: the template's own, else with -2, -3 … A

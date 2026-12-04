@@ -79542,6 +79542,34 @@ const StyleDesigner = (function () {
     // The builders' working state, kept while the settings are redrawn.
     var _sdThemeBuilderState = { look: null, palette: null };
 
+    // The palettes and looks the design's template suggests
+    // (designer/template_theme), asked once per template id; the pane is
+    // drawn again when they come. null while asking or without a template.
+    var _sdThemeSuggest = null;
+    function _sdThemeSuggestions() {
+        var id = _sdLgTemplateId();
+        if (!id) return null;
+        if (_sdThemeSuggest && _sdThemeSuggest.id === id) return _sdThemeSuggest.loading ? null : _sdThemeSuggest;
+        var entry = _sdThemeSuggest = { id: id, loading: true, palettes: [], looks: [] };
+        var keys = function (v) { return Array.isArray(v) ? v.filter(function (k) { return typeof k === 'string' && k; }) : []; };
+        _pgApiPost('template_theme', { template: id }).then(function (res) {
+            entry.loading = false;
+            if (_sdThemeSuggest !== entry || !res || res.status !== 'success') return;
+            entry.palettes = keys(res.palettes);
+            entry.looks = keys(res.looks);
+            if (entry.palettes.length || entry.looks.length) _sdThemeRender();
+        }, function () { entry.loading = false; });
+        return null;
+    }
+
+    // One group of a Theme pane section: its small heading, then its cards
+    // as one radio group. Empty when it has no cards.
+    function _sdThemeGroup(cls, label, icon, cards) {
+        if (!cards) return '';
+        return '<div class="sd-th-group">' + (icon ? '<span class="bi ' + icon + '" aria-hidden="true"></span>' : '') + esc(label) + '</div>' +
+               '<div class="' + cls + '" role="radiogroup" aria-label="' + _thAttr(label) + '">' + cards + '</div>';
+    }
+
     function _sdThemeRender() {
         var host = document.getElementById('sd-theme-picker');
         if (!host) return;
@@ -79586,6 +79614,11 @@ const StyleDesigner = (function () {
         }
         var look = _sdThemeValue('look'), pal = _sdThemeValue('palette');
         var colors = _sdThemeColors();
+        // The template's suggestions stand first in each section, under
+        // their own heading, and are left out of the full list below.
+        var sug = _sdThemeSuggestions();
+        var sugLooks = sug ? sug.looks.filter(function (k) { return !!_sdThemeFind('look', k); }) : [];
+        var sugPals = sug ? sug.palettes.filter(function (k) { return !!_sdThemeFind('palette', k); }) : [];
         var h = tabs;
         if (!th.ready) {
             h += '<div class="sd-th-warn"><span class="bi bi-exclamation-triangle me-1"></span>' +
@@ -79595,8 +79628,7 @@ const StyleDesigner = (function () {
         // ── Look ──
         h += '<div class="sd-th-sec">' +
                 '<div class="sd-th-head"><span class="sd-th-title">' + esc(_sdT('Look')) + '</span>' +
-                '<span class="sd-th-sub">' + esc(_sdT('Corners, shadows, lines, type and how buttons and cards behave.')) + '</span></div>' +
-                '<div class="sd-th-looks" role="radiogroup" aria-label="' + _thAttr(_sdT('Look')) + '">';
+                '<span class="sd-th-sub">' + esc(_sdT('Corners, shadows, lines, type and how buttons and cards behave.')) + '</span></div>';
         var lookCard = function (key, name, desc, pv, extra) {
             var on = (look === key) && !_sdThemeTry.look;
             return '<button type="button" class="sd-th-look' + (on ? ' is-on' : '') + (extra || '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-th-look="' + _thAttr(key) + '">' +
@@ -79605,27 +79637,33 @@ const StyleDesigner = (function () {
                        (desc ? '<span class="sd-th-look-desc">' + esc(desc) + '</span>' : '') +
                    '</button>';
         };
-        h += lookCard('', _sdT('Plain Bootstrap'), _sdT('Plain Bootstrap 5.3, as it comes.'), _SD_PLAIN_LOOK_PREVIEW);
-        (th.looks || []).forEach(function (l) { h += lookCard(l.key, l.name, l.description, l.preview); });
+        var sugCards = '';
+        sugLooks.forEach(function (k) { var l = _sdThemeFind('look', k); sugCards += lookCard(l.key, l.name, l.description, l.preview); });
+        var lookCards = lookCard('', _sdT('Plain Bootstrap'), _sdT('Plain Bootstrap 5.3, as it comes.'), _SD_PLAIN_LOOK_PREVIEW);
+        (th.looks || []).forEach(function (l) { if (sugLooks.indexOf(l.key) < 0) lookCards += lookCard(l.key, l.name, l.description, l.preview); });
         (th.customLooks || []).forEach(function (l) {
             var base = _sdThemeFind('look', l.base);
-            h += lookCard(l.key, l.name, _sdT('Custom look, based on {var}', base ? base.name : '—'), base ? base.preview : null, ' is-custom');
+            lookCards += lookCard(l.key, l.name, _sdT('Custom look, based on {var}', base ? base.name : '—'), base ? base.preview : null, ' is-custom');
         });
         var buildingLook = !!_sdThemeBuilderState.look;
-        h += '<button type="button" class="sd-th-look sd-th-new' + (buildingLook ? ' is-on' : '') + '" data-th-act="look-new">' +
+        lookCards += '<button type="button" class="sd-th-look sd-th-new' + (buildingLook ? ' is-on' : '') + '" data-th-act="look-new">' +
                  '<span class="sd-th-new-icon bi bi-sliders" aria-hidden="true"></span>' +
                  '<span class="sd-th-look-name">' + esc(_sdT('Make your own look')) + '</span>' +
                  '<span class="sd-th-look-desc">' + esc(_sdT('Start from a look and change what you like.')) + '</span>' +
              '</button>';
-        h += '</div>';
+        if (sugCards) {
+            h += _sdThemeGroup('sd-th-looks', _sdT('Suggested for this template'), 'bi-stars', sugCards) +
+                 _sdThemeGroup('sd-th-looks', _sdT('All looks'), '', lookCards);
+        } else {
+            h += '<div class="sd-th-looks" role="radiogroup" aria-label="' + _thAttr(_sdT('Look')) + '">' + lookCards + '</div>';
+        }
         if (buildingLook) h += _sdThemeLookBuilderHtml();
         h += '</div>';
 
         // ── Palette ──
         h += '<div class="sd-th-sec">' +
                 '<div class="sd-th-head"><span class="sd-th-title">' + esc(_sdT('Colour palette')) + '</span>' +
-                '<span class="sd-th-sub">' + esc(_sdT('A main colour and a second colour, worked out into every shade, in light and dark mode.')) + '</span></div>' +
-                '<div class="sd-th-pals" role="radiogroup" aria-label="' + _thAttr(_sdT('Colour palette')) + '">';
+                '<span class="sd-th-sub">' + esc(_sdT('A main colour and a second colour, worked out into every shade, in light and dark mode.')) + '</span></div>';
         // A palette of four colours shows its paper and accent after the
         // two main colours; the new palettes come first in th.palettes.
         var palChip = function (key, name, p, s, extra, paper, accent) {
@@ -79636,15 +79674,22 @@ const StyleDesigner = (function () {
                        '<span class="sd-th-pal-name">' + esc(name) + '</span>' +
                    '</button>';
         };
-        h += palChip('', _sdT('Bootstrap'), th.bootstrap.primary, th.bootstrap.secondary);
-        (th.palettes || []).forEach(function (p) { h += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
-        (th.customPalettes || []).forEach(function (p) { h += palChip(p.key, p.name, p.primary, p.secondary, ' is-custom'); });
+        var sugChips = '';
+        sugPals.forEach(function (k) { var p = _sdThemeFind('palette', k); sugChips += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
+        var palChips = palChip('', _sdT('Bootstrap'), th.bootstrap.primary, th.bootstrap.secondary);
+        (th.palettes || []).forEach(function (p) { if (sugPals.indexOf(p.key) < 0) palChips += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
+        (th.customPalettes || []).forEach(function (p) { palChips += palChip(p.key, p.name, p.primary, p.secondary, ' is-custom'); });
         var buildingPal = !!_sdThemeBuilderState.palette;
-        h += '<button type="button" class="sd-th-pal sd-th-new' + (buildingPal ? ' is-on' : '') + '" data-th-act="pal-new">' +
+        palChips += '<button type="button" class="sd-th-pal sd-th-new' + (buildingPal ? ' is-on' : '') + '" data-th-act="pal-new">' +
                  '<span class="sd-th-sw sd-th-sw-new bi bi-plus-lg" aria-hidden="true"></span>' +
                  '<span class="sd-th-pal-name">' + esc(_sdT('Your colours')) + '</span>' +
              '</button>';
-        h += '</div>';
+        if (sugChips) {
+            h += _sdThemeGroup('sd-th-pals', _sdT('Suggested for this template'), 'bi-stars', sugChips) +
+                 _sdThemeGroup('sd-th-pals', _sdT('All palettes'), '', palChips);
+        } else {
+            h += '<div class="sd-th-pals" role="radiogroup" aria-label="' + _thAttr(_sdT('Colour palette')) + '">' + palChips + '</div>';
+        }
         if (buildingPal) h += _sdThemePaletteBuilderHtml();
         h += '</div>';
 

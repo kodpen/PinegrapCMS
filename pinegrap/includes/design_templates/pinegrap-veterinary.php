@@ -247,6 +247,8 @@ return array(
     // look and palette.
     'look'        => 'playful',
     'palette'     => 'emerald',
+    'palettes'    => array('deep-teal', 'pine', 'emerald'),
+    'looks'       => array('playful', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

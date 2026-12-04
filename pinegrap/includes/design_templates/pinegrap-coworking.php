@@ -226,6 +226,8 @@ return array(
     // ('assets'), so it holds under any look and palette.
     'look'        => 'modern-sharp',
     'palette'     => 'coral',
+    'palettes'    => array('warm-mono', 'clay-sky', 'coral'),
+    'looks'       => array('modern-sharp', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

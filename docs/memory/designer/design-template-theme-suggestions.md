@@ -1,6 +1,6 @@
 ---
 name: design-template-theme-suggestions
-description: The palettes and looks each shipped design template suggests once plan template-refresh's TF5 has landed: three palettes (a new one first) and two looks a template
+description: The palettes and looks each shipped design template suggests (TF5, #13274): three palettes (a new one first) and two looks a template, the table the template files copy
 ---
 
 ## How is a line read?
@@ -8,7 +8,7 @@ description: The palettes and looks each shipped design template suggests once p
 - The first two palettes are new ones (`design-theme-new-palettes-drawing.md`); the third is the one the template suggested until now.
 - The first look is the one the template's blocks were drawn for; the second is `pill`, `layered` or `paper`.
 - No two templates lead with the same palette and look. A new template takes a pair no line here has.
-- Architect (2026-12-04), on the owner's "renk opsiyonlarını sen genişlet" (`workflow/decisions-made-product-154.md`). A TR step or TF6 copies its line and does not choose anew.
+- Architect (2026-12-04), on the owner's "renk opsiyonlarını sen genişlet" (`workflow/decisions-made-product-154.md`). Every line below is in its template file since TF5; a changed line is changed in both.
 - `hello-pinegrap` names no look and no palette and gets no lists.
 
 ## Which lists? (appstudio to law)

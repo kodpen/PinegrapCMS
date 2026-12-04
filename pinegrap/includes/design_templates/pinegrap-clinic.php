@@ -3579,6 +3579,8 @@ return array(
     // before opening it, and change it later in the editor.
     'look'        => 'modern-soft',
     'palette'     => 'ocean',
+    'palettes'    => array('deep-teal', 'nordic', 'ocean'),
+    'looks'       => array('modern-soft', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

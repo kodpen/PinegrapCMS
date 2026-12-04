@@ -202,6 +202,8 @@ return array(
     // Styles ('assets'), so it holds under any look and palette.
     'look'        => 'bold',
     'palette'     => 'amber',
+    'palettes'    => array('ink-sand', 'terracotta', 'amber'),
+    'looks'       => array('bold', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

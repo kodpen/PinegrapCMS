@@ -209,6 +209,8 @@ return array(
     // look and palette.
     'look'        => 'elegant',
     'palette'     => 'cocoa',
+    'palettes'    => array('clay-sky', 'plum', 'cocoa'),
+    'looks'       => array('elegant', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
