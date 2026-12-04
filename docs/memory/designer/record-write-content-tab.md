@@ -11,7 +11,7 @@ module: record_content
 ## Which read, and what does it answer?
 - Designer sub action `content_records` (`includes/panel/designer.php`, open to the content roles): body `{style_id, form?, offset?, q?}`. `pg_rec_content_read()` in `includes/fn/record_content.php` answers `groups` (form_page_id, name, blog, count, page_id, sid, rows, more) and `without`.
 - Without `form`: every group with its count and first 8 rows (`PG_REC_CONTENT_FIRST`). With `form` and `offset` ("N more"): that group's next 50 rows (`PG_REC_CONTENT_PAGE`). With `q`: only groups with a match, up to 50 rows each.
-- A row: id, title (the first field whose RSS role is the title, tags removed, else the reference code), address (`address_name`, else the reference code; a record with neither shows no address line), `live`, `changed` (the later of submitted and last modified).
+- A row: id, title (the first field whose RSS role is the title, tags removed, else the reference code), address (`address_name`, else the reference code; a record with neither shows no address line), `live`, `changed` (the later of submitted and last modified). Records saved for later are listed too, not live (RW2, `record-write-new-post.md`).
 - `blog`: the form is `pg_blog_form_page_id()` (the read loads `fn/blog_form.php`); its head reads "Blog · 12 posts" and its button "New post", the others "… records" and "New record". The first group's button is the primary pill.
 - `content_records` writes nothing: it is in the page cache's clean list (`pg_page_cache_panel_sub_actions()`).
 
@@ -28,11 +28,11 @@ module: record_content
 ## What does a row do?
 - The host's `openRecord()` (`_pgPagesHost()` in `style_designer.src.js`): switches to the record page's tab, keeps the record as the widget's "Preview as" choice (`_sdPvAsChoose(c, true)`), opens the Preview and sets `_sdRecEdit.want`, so the part `recordedit` turns "Edit content here" on once its read answers without `waits`.
 - The open record's row (the active page's kept choice for that widget) carries " · open".
-- "New post" / "New record" is drawn and opens nothing until RW2.
+- "New post" / "New record" opens the window of `record-write-new-post.md`.
 
 ## Which test guards it?
 - `tests/record_content_test.php`: groups and order, rights, rows, "N more", search; `tests/designer_pages_window_test.php`: the head line, "N more" merged once, the tab kept, the host's wiring.
 
 ## What did RW1 leave for later steps?
-- The "New post" button's window (RW2); the side panel, Publish and warnings (RW3 to RW5).
+- The side panel, Publish and warnings (RW3 to RW5).
 - A record page is found in the design's saved trees (`pg_sw_page_widgets()`): a form item view added and not yet saved is not seen until the page is saved.

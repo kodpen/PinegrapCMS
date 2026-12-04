@@ -531,6 +531,7 @@
     "Fill {var:1}.": "{var:1} değerini doldurun.",
     "Filled": "Dolu",
     "Filled By": "Dolduran",
+    "Filled beside the page afterwards: {names}.": "Sonra sayfanın yanında doldurulur: {names}.",
     "Filled by the server": "Sunucu doldurur",
     "Filled by the site: one row for each payment method switched on in the store settings": "Site doldurur: mağaza ayarlarında açık olan her ödeme yöntemi için bir satır",
     "Filled in by Connect. Write it only when the Paraşüt user works in more than one company; an empty box keeps the saved number.": "Bağla doldurur. Yalnız Paraşüt kullanıcısı birden çok firmada çalışıyorsa yazın; boş kutu kayıtlı numarayı korur.",
