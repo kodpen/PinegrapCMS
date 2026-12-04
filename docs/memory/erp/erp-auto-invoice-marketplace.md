@@ -21,6 +21,7 @@ description: Marketplace orders (Trendyol, n11) in the automatic invoice: config
 - `pg_erp_auto_invoice_run()` (`includes/fn/ecommerce.php`): after a done answer for an order of type `marketplace`, `mp_invoice_push_order()` (`includes/api/outbound/invoice_push.php`). With the switch off it does nothing.
 - The invoice's public address (`erp/erp-invoice-public-link.md`) goes as the package's invoice link (Trendyol seller-invoice-links, n11 SOAP SaveLinkSellerInvoice), and on Trendyol the Invoiced push with the invoice number, only for a package already `Picking` (no accept on the store's behalf): `mp_invoice_push_plan()`, pure.
 - A failure: an activity-log line with the reason, never `last_error`. The Imported orders card marks every invoiced row whose link has not gone ("Invoice link not sent", `mp_invoice_push_pending()`); the retry is the "Send invoice link" form, which comes ticked to send the public address (`use_public`), and "Mark invoiced" comes with the number filled in.
+- A cancelled package (`mp_order_stage()` `cancelled`: Trendyol Cancelled / UnSupplied / UnPacked) gets no link, by hand or by itself, and no "Invoice link not sent" pill: the row shows only its marketplace status pill (#13298).
 
 ## What stays manual?
 - A package invoiced while still `Created`: Invoiced is not pushed when it is accepted later; "Mark invoiced" (filled in) does it.
