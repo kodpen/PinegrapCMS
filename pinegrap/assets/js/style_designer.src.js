@@ -90065,6 +90065,48 @@ const StyleDesigner = (function () {
         else _pgTabGroupRemove(key);
     }
 
+    // What the "New post" window (the part 'newrecord') works through:
+    // its group of the "Content" tab, the reads and the create
+    // (designer/record_new_*), and the fields the record page prints.
+    function _pgNewRecordHost(group, back, done) {
+        return {
+            group: group,
+            back: back,
+            done: done,
+            api: function (op, body) { return _pgApiPost('record_new_' + op, body || {}); },
+            // The spots of the record page for a record of the group's form
+            // (PGRecordEditSpots), its widgets loaded first; null when the
+            // page's tree is not at hand, so every required field is asked.
+            spots: function (fields) {
+                return new Promise(function (resolve) {
+                    var p = _pgPageByKey('p' + group.page_id);
+                    var t = p ? (p.key === _activeKey ? tree : p.tree) : null;
+                    var P = window.PGRecordEditSpots;
+                    if (!t || !P) { resolve(null); return; }
+                    var lookup = function (node) {
+                        var sid = parseInt((node.props || {}).sharedId, 10) || 0;
+                        var c = sid ? _sharedCache[sid] : null;
+                        if (!c) return null;
+                        var cfg = null;
+                        try { cfg = c.system_region_config ? JSON.parse(c.system_region_config) : null; } catch (e) { cfg = null; }
+                        if (!cfg) return { kind: '', formId: 0, tree: c.tree };
+                        return { kind: String(cfg.regionType || 'widget'), formId: parseInt(cfg.custom_form_page_id || cfg.form_page_id, 10) || 0, tree: c.tree };
+                    };
+                    var run = function () {
+                        try { resolve(P.find(t, fields, { formId: group.form_page_id, lookup: lookup })); } catch (e) { resolve(null); }
+                    };
+                    var acc = {};
+                    collectSharedIds(t, acc);
+                    var miss = Object.keys(acc).map(Number).filter(function (n) { return n > 0 && !(_sharedCache[n] && _sharedCache[n].tree); });
+                    if (miss.length) prefetchShared(miss, run); else run();
+                });
+            },
+            itemUrl: function () {
+                return (window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/add_submitted_form.php?page_id=' + group.form_page_id;
+            }
+        };
+    }
+
     // What the Pages window reads the pages through.
     function _pgPagesHost() {
         return {
@@ -90143,6 +90185,12 @@ const StyleDesigner = (function () {
                 openPreview();
                 _sdRecEdit.want = { node: '' };
                 return true;
+            },
+            // "New post" / "New record" of the "Content" tab: the part
+            // 'newrecord' draws its view in the window; `back` shows the tab
+            // again, `done(record)` follows a record made.
+            newRecord: function (win, group, back, done) {
+                _sdPartCall('newrecord', 'open', [win, _pgNewRecordHost(group, back, done)]).catch(_sdPartFailed);
             },
             add: function () { _pgTabsAddNew(); },
             rename: function (key, val) {

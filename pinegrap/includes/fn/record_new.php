@@ -301,6 +301,7 @@ function pg_rec_new_read($user, $req, $io)
             'name' => (string) $field['name'],
             'label' => (string) $field['label'],
             'control' => (string) $field['control'],
+            'edit' => (string) ($field['edit'] ?? ''),
             'required' => !empty($field['required']),
             'rss' => (string) $field['rss_field'],
             'multiline' => (($field['type'] ?? '') === 'text area') && ($field['control'] === 'text'),
@@ -528,6 +529,9 @@ function pg_rec_new_fields($form)
         ORDER BY sort_order ASC, id ASC") as $field
     ) {
         $field['control'] = pg_rec_new_control($field, $kinds[(int) $field['id']]['kind'] ?? '');
+        // The in-place control, which the record page's spots are found by
+        // (PGRecordEditSpots).
+        $field['edit'] = pg_rec_edit_control($field, $kinds[(int) $field['id']]['kind'] ?? '');
         $field['options'] = array();
         $field['start'] = pg_submitted_form_start_value($field, $folder_name);
 

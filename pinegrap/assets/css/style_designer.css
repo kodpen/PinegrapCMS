@@ -624,6 +624,16 @@
 .sd-nc-btn { height: 30px; padding: 0 .8rem; border: 1px solid var(--sd-panel-border); border-radius: 8px; background: transparent; color: var(--sd-text); font-size: 12px; }
 .sd-nc-btn.sd-nc-primary { border-color: var(--sd-accent); background: var(--sd-accent); color: var(--sd-on-accent); }
 .sd-nc-btn:disabled { opacity: .45; }
+/* "New post" (the part 'newrecord'): the head's two lines, a field's
+   star, the address line under the Title, a text of several lines. */
+.sd-nr-titles { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.sd-nr-titles .sd-pw-title, .sd-nr-titles .sd-nc-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-nr-req { margin-left: .15rem; color: var(--sd-danger); }
+.sd-nr-addr { display: flex; align-items: center; gap: .35rem; margin-top: .3rem; min-width: 0; }
+.sd-nr-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-nc-input.sd-nr-area { height: auto; min-height: 72px; padding: .35rem .5rem; resize: vertical; }
+.sd-nr-line { margin-top: .9rem; }
+.sd-pw-sheet .sd-nc-input.sd-nr-area { height: auto; }
 /* A phone: a sheet of the full height from the bottom, under the top bar;
    rows of 44 px, the three-dot button always shown, no key hints. */
 .sd-pw.sd-pw-sheet { left: 0; right: 0; top: 58px; bottom: 0; width: auto; max-height: none; border-radius: 20px 20px 0 0; border-bottom: 0; }
