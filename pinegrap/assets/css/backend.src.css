@@ -36721,6 +36721,17 @@ select.pg-input {
     --pg-icon-button-size: var(--pg-icon-button-touch);
     --pg-icon-button-size-sm: var(--pg-icon-button-touch);
   }
+  /* Tabs span the width and share it, so their words stand whole at
+     375 px and the track never scrolls sideways. */
+  .pg-round .pg-seg[role="tablist"] {
+    display: flex;
+    width: 100%;
+  }
+  .pg-round .pg-seg[role="tablist"] > .pg-seg-item {
+    flex: 1 1 auto;
+    gap: 4px;
+    padding: 0 4px;
+  }
 }
 
 /* Tones: a class sets --pg-tone, the pill and the tile read it. */

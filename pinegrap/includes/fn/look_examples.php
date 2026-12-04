@@ -255,7 +255,7 @@ function pg_look_examples_round_section($p)
 
     foreach (array(lang('Messages'), lang('Board'), lang('Decisions'), lang('Files'), lang('Summary')) as $index => $tab) {
         $tabs .= '<button type="button" class="pg-seg-item" role="tab" aria-selected="' . ($index ? 'false' : 'true') . '"' . ($index ? ' tabindex="-1"' : '') . '>' . h($tab)
-            . (($index === 3) ? ' <em class="pg-seg-badge">4</em>' : '') . '</button>';
+            . (($index === 3) ? '<em class="pg-seg-badge">4</em>' : '') . '</button>';
     }
 
     $corners = array(
