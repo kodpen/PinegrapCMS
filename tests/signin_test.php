@@ -577,6 +577,26 @@ function test_signin_block_addresses()
 		'the callback asks the stored address of the account it reaches, not for a Connect');
 }
 
+// An account opened by a provider sign-in tells the Registration e-mail
+// address as a sign-up through the form does; before, the operator who asked
+// to hear of every new member never heard of these. The notice reads the
+// signed-in account, so it is sent once the session is signed in.
+function test_signin_new_account_tells_registration_address()
+{
+	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$opened = strpos($cb, '$opened = true;');
+	$sign_in = strpos($cb, 'pg_session_sign_in($user_id, $username);');
+	$notice = strpos($cb, "if (\$opened) {\n    pg_member_registration_notice();");
+	pg_assert_true($opened !== false && $sign_in !== false && $notice !== false && $opened < $sign_in && $sign_in < $notice,
+		'the notice goes after the new account is signed in');
+
+	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$start = strpos($fn, 'function pg_member_register(');
+	$end = ($start === false) ? false : strpos($fn, "\n}\n", $start);
+	$body = ($end === false) ? '' : substr($fn, $start, $end - $start);
+	pg_assert_true(strpos($body, 'pg_member_registration_notice();') !== false, 'the form sign-up sends the same notice');
+}
+
 // The forgot password form takes one address: email[]=x reached e() as an
 // array, a TypeError on PHP 8 (an error page on an anonymous endpoint).
 function test_signin_password_reset_email_is_one_address()

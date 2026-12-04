@@ -228,10 +228,14 @@ if (!$user_id && ($signup_mode === 'membership')) {
     exit();
 }
 
+$opened = false;
+
 if (!$user_id) {
     $user_id = pg_signin_create_member($identity);
 
     if ($user_id) {
+        $opened = true;
+
         log_activity(pg_log_lang(array(
             'string' => 'member account opened with {var:1} ({var:2})',
             'vars'   => array($label, $email))), '');
@@ -254,6 +258,11 @@ pg_mfa_gate($user_id, $username, $send_to, true, 'registration_entrance.php');
 pg_device_limit_gate($user_id, $username, $send_to, true);
 
 pg_session_sign_in($user_id, $username);
+
+// The operator's notice of a new member, as for a sign-up through the form.
+if ($opened) {
+    pg_member_registration_notice();
+}
 
 pg_login_set_device_cookie($user_id, true);
 setcookie('software[remember_me]', 'true', time() + 315360000, '/');
