@@ -274,6 +274,24 @@ function erp_receipt_rate_refusal($amount, $exchange_rate)
 }
 
 /**
+ * The box a receipt's rate refusal belongs on: 'exchange_rate' for a rate
+ * the column cannot store, 'amount' for a base figure past the bound, ''
+ * when erp_receipt_rate_refusal() has nothing to say.
+ *
+ * @param int   $amount         minor units in the receipt's currency
+ * @param float $exchange_rate  base units per unit
+ * @return string
+ */
+function erp_receipt_rate_refusal_field($amount, $exchange_rate)
+{
+    if (erp_exchange_rate_refusal($exchange_rate) !== '') {
+        return 'exchange_rate';
+    }
+
+    return erp_base_amount_fits($amount, $exchange_rate) ? '' : 'amount';
+}
+
+/**
  * Why a till movement cannot take this date, or ''.
  *
  * The till ledger holds money that moved: a receipt dated next year counted
@@ -790,6 +808,13 @@ function erp_post_transfer($data)
                     'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates, then record the transfer.',
                     'vars' => array($currency, prepare_form_data_for_output((string) ($data['doc_date'] ?? date('Y-m-d')), 'date')),
                 )));
+            }
+
+            // A rate sent by the API stands in when none is recorded: one the
+            // rate column cannot store, or a base figure past the integer
+            // range, is refused before either row is written.
+            if (($refusal = erp_receipt_rate_refusal($amount, $exchange_rate)) !== '') {
+                return $fail($refusal);
             }
         }
     }
