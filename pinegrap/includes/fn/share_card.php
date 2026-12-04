@@ -552,12 +552,16 @@ function pg_share_card_order_path($directory, $kind, $id)
 }
 
 /**
- * An order with the title a page printed in a language. The same title,
- * signature and page within a day give the order back unchanged, so a
- * page drawn again writes nothing. Pure.
+ * An order with the title a page printed in a language: one entry for each
+ * language and page, so two pages showing one item under different titles
+ * both keep their address, and a page's new title replaces its own old
+ * one. The same title, signature and page within a day give the order back
+ * unchanged, so a page drawn again writes nothing. Pure.
  *
- * @param array  $order     language => t (title), s (signature), p (the
- *                          page that printed it), at (time)
+ * @param array  $order     "<language>#<page>" => t (title), s (signature),
+ *                          p (the page that printed it), l (the language),
+ *                          at (time); an entry keyed by the language alone
+ *                          was written before entries were kept per page
  * @param string $language
  * @param string $title
  * @param string $signature
@@ -568,14 +572,20 @@ function pg_share_card_order_path($directory, $kind, $id)
 function pg_share_card_order_put($order, $language, $title, $signature, $page_id, $now)
 {
     $language = (string) $language;
-    $entry = $order[$language] ?? null;
+    $key = $language . '#' . (int) $page_id;
+    $entry = $order[$key] ?? null;
 
     if (is_array($entry) && (($entry['t'] ?? '') === $title) && (($entry['s'] ?? '') === $signature)
-        && ((int) ($entry['p'] ?? 0) === (int) $page_id) && ((int) $now - (int) ($entry['at'] ?? 0) < 86400)) {
+        && ((int) $now - (int) ($entry['at'] ?? 0) < 86400)) {
         return $order;
     }
 
-    $order[$language] = array('t' => (string) $title, 's' => (string) $signature, 'p' => (int) $page_id, 'at' => (int) $now);
+    // The entry this page wrote before entries were kept per page.
+    if (isset($order[$language]['p']) && ((int) $order[$language]['p'] === (int) $page_id)) {
+        unset($order[$language]);
+    }
+
+    $order[$key] = array('t' => (string) $title, 's' => (string) $signature, 'p' => (int) $page_id, 'l' => $language, 'at' => (int) $now);
 
     return $order;
 }
@@ -583,8 +593,8 @@ function pg_share_card_order_put($order, $language, $title, $signature, $page_id
 /**
  * The entry of an order a request names, when its title signs to the
  * request's signature against the site as it is now and the item is one
- * every visitor may open; null for anything else (404). Pure but for a
- * callable $public.
+ * every visitor may open through the page that printed it; null for
+ * anything else (404). Pure but for a callable $public.
  *
  * @param array         $request pg_share_card_request()
  * @param array         $order   pg_share_card_order_put()
@@ -607,9 +617,12 @@ function pg_share_card_find($request, $order, $public, $state, $key)
             continue;
         }
 
-        $found = array('title' => (string) $entry['t'], 'page' => (int) ($entry['p'] ?? 0), 'language' => (string) $language);
+        $found = array('title' => (string) $entry['t'], 'page' => (int) ($entry['p'] ?? 0), 'language' => (string) ($entry['l'] ?? $language));
 
-        return (is_callable($public) ? call_user_func($public, $found) : $public) ? $found : null;
+        // The same title printed by another page may be the open one.
+        if (is_callable($public) ? call_user_func($public, $found) : $public) {
+            return $found;
+        }
     }
 
     return null;
@@ -953,12 +966,37 @@ function pg_share_card_answer($request)
         if ($drawn !== 'drawn') {
             return array('status' => ($drawn === 'busy') ? 503 : 404, 'path' => '');
         }
-    } elseif ((int) @filemtime($path) < time() - 86400) {
-        // Asked for: the sweep keeps it another 30 days.
-        @touch($path);
     }
 
+    // Asked for: the sweep keeps the card and the order that names its
+    // title another 30 days, also while no page prints the item (a page
+    // served from its cache, an item no longer linked).
+    pg_share_card_keep(array($path, pg_share_card_order_path($directory, $request['kind'], $request['id'])), time());
+
     return array('status' => 200, 'path' => $path);
+}
+
+/**
+ * Touches the files of a card asked for, at most once a day each, so the
+ * sweep counts its days from the last request.
+ *
+ * @param string[] $paths
+ * @param int      $now
+ * @return int files touched
+ */
+function pg_share_card_keep($paths, $now)
+{
+    $touched = 0;
+
+    foreach ((array) $paths as $path) {
+        $time = is_file($path) ? (int) @filemtime($path) : 0;
+
+        if (($time > 0) && ($time < (int) $now - 86400) && @touch($path, (int) $now)) {
+            $touched++;
+        }
+    }
+
+    return $touched;
 }
 
 /**

@@ -224,6 +224,32 @@ function test_share_card_sweep()
 	@rmdir($dir);
 }
 
+function test_share_card_served_card_keeps_its_order()
+{
+	$dir = sys_get_temp_dir() . '/pg_share_card_test_' . bin2hex(random_bytes(4));
+	@mkdir($dir, 0755, true);
+	$now = time();
+	$card = $dir . '/page-1-' . str_repeat('a', 32) . '.png';
+	$order = $dir . '/page-1.json';
+	$fresh = $dir . '/page-2.json';
+
+	foreach (array($card => $now - 29 * 86400, $order => $now - 29 * 86400, $fresh => $now - 3600) as $path => $time) {
+		file_put_contents($path, 'x');
+		touch($path, $time);
+	}
+
+	// A card served while no page printed its item: the order that names
+	// its title is kept as long as the card, or the address answers 404.
+	pg_assert_same(2, pg_share_card_keep(array($card, $order, $fresh, $dir . '/missing.json'), $now), 'only files older than a day are touched');
+	clearstatcache();
+	pg_assert_same(0, pg_share_card_sweep($dir, $now + 2 * 86400), 'neither the card nor its order is swept');
+	pg_assert_true(is_file($order));
+	pg_assert_same($now - 3600, filemtime($fresh), 'a file touched within the day is left as it is');
+
+	array_map('unlink', (array) glob($dir . '/*'));
+	@rmdir($dir);
+}
+
 function test_share_card_wrap_with_the_bundled_font()
 {
 	$limits = pg_share_card_limits();
@@ -302,6 +328,42 @@ function test_share_card_target_items()
 	pg_assert_same(null, pg_share_card_target(array('page_type' => 'error') + share_card_test_facts()));
 	pg_assert_same(null, pg_share_card_target(array('email' => true) + share_card_test_facts()), 'never in an e-mail');
 	pg_assert_same(null, pg_share_card_target(array('record' => 9, 'status' => 404) + share_card_test_facts()), 'a record that is not there');
+}
+
+function test_share_card_two_pages_printing_one_item()
+{
+	$state = share_card_test_state();
+	$a = pg_share_card_signature('product', 7, 'Blue cup', $state, 'key');
+	$b = pg_share_card_signature('product', 7, 'Blue cup | Kitchen', $state, 'key');
+	$request = array('kind' => 'product', 'id' => 7);
+
+	// Two pages show one product under different titles in one language:
+	// each page's address keeps answering.
+	$order = pg_share_card_order_put(pg_share_card_order_put(array(), 'en', 'Blue cup', $a, 3, 100), 'en', 'Blue cup | Kitchen', $b, 5, 100);
+	pg_assert_same(array('title' => 'Blue cup', 'page' => 3, 'language' => 'en'), pg_share_card_find(array('signature' => $a) + $request, $order, true, $state, 'key'), 'the first page\'s address still answers');
+	pg_assert_same(5, pg_share_card_find(array('signature' => $b) + $request, $order, true, $state, 'key')['page']);
+	pg_assert_same($order, pg_share_card_order_put($order, 'en', 'Blue cup', $a, 3, 200), 'the pages printing in turn write nothing new within a day');
+
+	// The same title printed by a private page and an open one: the open
+	// page's entry answers.
+	$same = pg_share_card_order_put(pg_share_card_order_put(array(), 'en', 'Blue cup', $a, 3, 100), 'en', 'Blue cup', $a, 5, 100);
+	$open = function ($entry) {
+		return $entry['page'] === 5;
+	};
+	pg_assert_same(5, pg_share_card_find(array('signature' => $a) + $request, $same, $open, $state, 'key')['page']);
+
+	// A page's new title still replaces its own old one.
+	$c = pg_share_card_signature('product', 7, 'Red cup', $state, 'key');
+	$renamed = pg_share_card_order_put($order, 'en', 'Red cup', $c, 3, 200);
+	pg_assert_same(null, pg_share_card_find(array('signature' => $a) + $request, $renamed, true, $state, 'key'), 'the old title of that page is stale');
+	pg_assert_same(5, pg_share_card_find(array('signature' => $b) + $request, $renamed, true, $state, 'key')['page']);
+
+	// An entry written before entries were kept per page is replaced by
+	// the same page's entry.
+	$legacy = array('en' => array('t' => 'Blue cup', 's' => $a, 'p' => 3, 'at' => 100));
+	$moved = pg_share_card_order_put($legacy, 'en', 'Red cup', $c, 3, 200);
+	pg_assert_same(null, pg_share_card_find(array('signature' => $a) + $request, $moved, true, $state, 'key'), 'the legacy entry of that page goes');
+	pg_assert_same('en', pg_share_card_find(array('signature' => $a) + $request, $legacy, true, $state, 'key')['language'], 'a legacy entry still answers');
 }
 
 function test_share_card_custom_meta_tag_wins()
