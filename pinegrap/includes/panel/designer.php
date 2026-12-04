@@ -1108,12 +1108,28 @@ function pg_panel_designer($request, $action)
                 respond(array('status' => 'error', 'message' => lang('The template could not be found.')));
             }
             $ts_run = !empty($request['run']);
+            // A site with a home page or a page of a name the template
+            // brings: the sheet asks first, and "Make this the site's
+            // design" (`replace`) moves those pages to the Recycle Bin
+            // before the save and answers the tabs' names.
+            $ts_replace = $ts_run
+                ? (!empty($request['replace'])
+                    ? pg_design_template_replace_run($ts_tpl, $user,
+                        pg_design_template_replace_tabs(isset($request['tabs']) ? $request['tabs'] : array()),
+                        (isset($request['rows']) && is_array($request['rows'])) ? $request['rows'] : array())
+                    : null)
+                : pg_design_template_replace_preview($ts_tpl, $user);
             $ts_items = $ts_run ? pg_design_template_publish_run($ts_tpl, $user) : pg_design_template_publish_preview($ts_tpl, $user);
+            if ($ts_run && $ts_replace) {
+                $ts_items = array_merge($ts_replace['items'], $ts_items);
+                unset($ts_replace['items']);
+            }
             respond(array(
                 'status'  => 'success',
                 'items'   => $ts_items,
                 'heading' => $ts_run ? lang('Set up on the site') : lang('Publish also sets up the site'),
                 'note'    => $ts_run ? '' : pg_design_template_publish_note($ts_items),
+                'replace' => $ts_replace,
             ));
             break;
 
