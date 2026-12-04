@@ -3711,6 +3711,12 @@ function ws_notes_js_strings()
         'notes_menu_unpinned'   => lang('My Notes is no longer in the menu; the workspace menu still has it.'),
         // A note in a channel: its card and windows (workspace_channel_notes.js).
         'cn_write'              => lang('Write a note'),
+        'cn_document'           => lang('Document'),
+        'cn_save_note'          => lang('Save as a note'),
+        'cn_send_word'          => lang('Send as Word'),
+        'cn_send_choices'       => lang('Other ways to send'),
+        'cn_title_needed'       => lang('Write a title.'),
+        'cn_text_needed'        => lang('Write the text.'),
         'cn_channel_edit'       => lang('People who may post here can edit'),
         'cn_close_unsaved'      => lang('Close without saving? The changes to this note are lost.'),
         'cn_close_discard'      => lang('Discard the changes'),

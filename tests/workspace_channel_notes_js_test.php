@@ -416,3 +416,49 @@ console.log(JSON.stringify({ touch: titleTouchClass(true), mouse: titleTouchClas
 
 	pg_assert_true(preg_match('/@media \(pointer: coarse\) \{[^}]*\.pg-input\.ws-tip-touch[^{]*\{\s*font-size: var\(--pg-text-field-touch\);/s', $css) === 1, 'the touch class is 16px on a touch screen');
 }
+
+// The note window's foot: the empty field refused first, the arrow's two
+// lines with the tick on the choice, Insert's Document opening the window.
+function test_workspace_channel_notes_js_send_as_word()
+{
+	$empty = workspace_channel_notes_js_test_function('emptyField');
+	$choices = workspace_channel_notes_js_test_function('sendChoices');
+	$script = workspace_channel_notes_js_test_source();
+	$workspace = workspace_channel_notes_js_test_source('assets/js/workspace.js');
+	$notes = workspace_channel_notes_js_test_source('includes/workspace/notes.php');
+
+	pg_assert_true($empty !== '' && $choices !== '', 'emptyField() and sendChoices() are in the card\'s script');
+	pg_assert_contains("'ws_note_channel_word' : 'ws_note_channel_write'", $script, 'the main part sends the chosen action');
+	pg_assert_contains("var choice = 'note';", $script, 'the window opens on Save as a note every time');
+	pg_assert_contains("kit.el('span', 'pg-button-split')", $script, 'the foot\'s main button is the look\'s split button');
+	pg_assert_contains("label: t('cn_document'), action: function () {\n                        window.PGWsChannelNotes.write(", $workspace, 'Insert\'s Document opens the note window');
+	pg_assert_true(strpos($workspace, "label: t('cn_document')") > strpos($workspace, "label: t('insert_table')"), 'right after Table');
+	pg_assert_contains('noteHere ? { icon: \'bi-journal-plus\', label: t(\'cn_document\')', $workspace, 'where Write a note is offered');
+	pg_assert_contains("label: t('cn_write')", $workspace, 'the paperclip keeps Write a note');
+
+	foreach (array('cn_document', 'cn_save_note', 'cn_send_word', 'cn_send_choices', 'cn_title_needed', 'cn_text_needed') as $key) {
+		pg_assert_contains("'" . $key . "'", $notes, 'the string ' . $key . ' is sent to the screen');
+	}
+
+	$result = workspace_channel_notes_js_test_node($empty . $choices . '
+console.log(JSON.stringify({
+	noTitle: emptyField("  ", "text"),
+	noText: emptyField("Plan", " \n "),
+	both: emptyField("", ""),
+	fine: emptyField("Plan", "text"),
+	note: sendChoices("note"),
+	word: sendChoices("word")
+}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('title', $result['noTitle'], 'an empty title is refused under the title');
+	pg_assert_same('body', $result['noText'], 'an empty text under the text');
+	pg_assert_same('title', $result['both'], 'the title first when both are empty');
+	pg_assert_same('', $result['fine'], 'a title and a text go');
+	pg_assert_same(array('note', 'word'), array_column($result['note'], 'key'), 'the arrow\'s lines: Save as a note, then Send as Word');
+	pg_assert_same(array(true, false), array_column($result['note'], 'checked'), 'Save as a note ticked when chosen');
+	pg_assert_same(array(false, true), array_column($result['word'], 'checked'), 'Send as Word ticked once picked');
+}
