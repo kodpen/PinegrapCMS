@@ -122,30 +122,32 @@ function pg_campaign_test_sample_photos($html)
 function pg_campaign_test_fields($user_id)
 {
     $row = db_item(
-        "SELECT contacts.first_name, contacts.last_name, contacts.nickname
+        "SELECT contacts.first_name, contacts.last_name, contacts.nickname, contacts.salutation, contacts.suffix
         FROM user
         INNER JOIN contacts ON contacts.id = user.user_contact
         WHERE user.user_id = '" . (int) $user_id . "' LIMIT 1"
     );
-    $first = is_array($row) ? trim((string) $row['first_name']) : '';
-    $last = is_array($row) ? trim((string) $row['last_name']) : '';
 
-    if ($first === '' && $last === '') {
-        $first = lang('Jane');
-        $last = lang('Doe');
+    return pg_campaign_test_merge(is_array($row) ? $row : null);
+}
+
+/**
+ * The merge fields of a test from the user's contact, filled as the
+ * campaign send fills them (pg_mail_merge_contact_fields()); a contact
+ * with no name at all, or none, takes the sample Jane Doe. Pure.
+ *
+ * @param array|null $contact first_name, last_name, nickname, salutation, suffix
+ * @return array name, fields
+ */
+function pg_campaign_test_merge($contact)
+{
+    $fields = pg_mail_merge_contact_fields($contact);
+
+    if ($fields[0]['data'] === '') {
+        $fields = pg_mail_merge_contact_fields(array('first_name' => lang('Jane'), 'last_name' => lang('Doe')));
     }
 
-    $nickname = is_array($row) ? trim((string) $row['nickname']) : '';
-    $name = ($nickname !== '') ? $nickname : trim($first . ' ' . $last);
-
-    return array(
-        'name'   => $name,
-        'fields' => array(
-            array('name' => 'name', 'data' => $name, 'type' => ''),
-            array('name' => 'first_name', 'data' => $first, 'type' => ''),
-            array('name' => 'last_name', 'data' => $last, 'type' => ''),
-        ),
-    );
+    return array('name' => $fields[0]['data'], 'fields' => $fields);
 }
 
 /**

@@ -86,3 +86,19 @@ function test_campaign_test_plain_text_footer()
 	pg_assert_contains('&lt;b&gt;', $out, 'a name escaped in HTML');
 	pg_assert_false(strpos($out, '<reference_code>') !== false || strpos($out, '<email_address_id>') !== false, 'no reference code, no address id');
 }
+
+function test_campaign_test_merge_fields_as_sent()
+{
+	$contact = array('first_name' => 'Ann', 'last_name' => 'Lee', 'nickname' => '', 'salutation' => 'Dr.', 'suffix' => 'PhD');
+	$merge = pg_campaign_test_merge($contact);
+	pg_assert_same(pg_mail_merge_contact_fields($contact), $merge['fields'], 'the fields the campaign send fills');
+	pg_assert_same('Dr. Ann Lee, PhD', $merge['name'], 'the name with salutation and suffix');
+
+	$nick = pg_campaign_test_merge(array('first_name' => '', 'last_name' => '', 'nickname' => 'Annie', 'salutation' => '', 'suffix' => ''));
+	pg_assert_same('Annie', $nick['name'], 'the nickname');
+	pg_assert_same(pg_mail_merge_contact_fields(array('nickname' => 'Annie')), $nick['fields'], 'no sample names beside one\'s own nickname');
+
+	$none = pg_campaign_test_merge(null);
+	pg_assert_same(lang('Jane') . ' ' . lang('Doe'), $none['name'], 'no contact: the sample name');
+	pg_assert_same(lang('Jane'), $none['fields'][1]['data'], 'the sample first name');
+}
