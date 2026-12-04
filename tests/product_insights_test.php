@@ -371,6 +371,19 @@ function test_product_insights_script_keeps_the_default_failure_line()
 	pg_assert_true(strpos($js, 'failed(answer && answer.message') !== false, 'the server message goes to this failure only');
 }
 
+// A failed read stands in the grid's place with the card's own padding
+// (the figure grid's empty recipe): a bare paragraph sat against the card's
+// left edge, with no room above or below.
+function test_product_insights_script_failure_uses_the_empty_recipe()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/product_insights.js');
+	$start = strpos($js, 'function failed(');
+	$body = ($start === false) ? '' : substr($js, $start, strpos($js, 'function load(') - $start);
+
+	pg_assert_contains('pg-figure-grid-empty', $body, 'the failure line takes the empty recipe');
+	pg_assert_true(strpos($body, "createElement('p')") === false, 'no bare paragraph');
+}
+
 function test_product_insights_head_pills()
 {
 	$pills = pg_product_insights_head_pills(array('enabled' => '1', 'inventory' => '1', 'inventory_quantity' => '14', 'backorder' => '0'));
