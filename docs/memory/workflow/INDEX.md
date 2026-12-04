@@ -132,6 +132,7 @@
 - bug-hunt-areas-erp-cash-vat-reports.md: Bug hunt of the ERP money reports (2026-12-04): cash forecast, cash flow, VAT report, account reconciliation; what was fixed, what read clean, what was left
 - bug-hunt-areas-erp-cheques.md: The bug hunt of ERP cheques and promissory notes (2026-11-26, PR #11844): the five faults fixed, the product question asked, what was read clean and what was left [decision: here]
 - bug-hunt-areas-erp-credit-limit.md: The bug hunt of the ERP credit limit and "Put it on my account" (architect, 2026-11-26, request 3141): two orders and two invoices passing one limit at once; what was read clean, what was asked [decision: here]
+- bug-hunt-areas-erp-credit-notes-refunds.md: The bug hunt of ERP credit notes, cancellations and the card refund by line (2026-12-04): what it fixed, what it read clean, what was left
 - bug-hunt-areas-erp-edoc-incoming.md: The bug hunt in ERP incoming e-invoices and account sync (k2, 2026-11-26): hostile UBL, a document taken in twice, reads and decisions, automatic links; one fault fixed, what is clean and left
 - bug-hunt-areas-erp-edoc-send-cancel.md: The bug hunt in the ERP's outgoing e-documents (2026-12-04): send, hand-over to GİB, status question, cancel; three faults fixed (PR #13156), one issue, what is clean and left
 - bug-hunt-areas-erp-expenses.md: The bug hunt of ERP expenses and repeating expenses (2026-11-26, PR #11843): three races fixed, what was read clean and what was left [decision: here]
