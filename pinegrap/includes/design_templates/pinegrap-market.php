@@ -199,7 +199,7 @@ $market_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marketplace'),
-    'version'     => '1.0.2',
+    'version'     => '1.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 77,
     'icon'        => 'bi-shop',
@@ -214,6 +214,11 @@ return array(
     'palette'     => 'sunset',
     'palettes'    => array('pine', 'terracotta', 'sunset'),
     'looks'       => array('organic', 'pill'),
+
+    // What Publish switches on when it is off: the shop (its pages, the
+    // product reviews and Favourites) and the designed forms (the makers,
+    // the applications and the help requests).
+    'features'    => array('commerce', 'forms'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
