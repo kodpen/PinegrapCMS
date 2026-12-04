@@ -18,6 +18,10 @@
  * other than the submitter: a panel reply or a staff comment in the
  * conversation on the site.
  *
+ * A content form (pg_form_is_content()) is one whose records are published
+ * pages: the blog form and every collection. Its records wait for no reply,
+ * so no count of submissions waiting for one includes them.
+ *
  * Loaded where it is needed (require_once), not by functions.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -87,6 +91,111 @@ function pg_form_answered_sql($forms_alias = 'forms')
         . " AND (answer_comment.published = '1')"
         . " AND (answer_comment.created_user_id > 0)"
         . " AND (answer_comment.created_user_id <> $f.user_id)))";
+}
+
+/**
+ * Is the form content, its records published pages rather than messages
+ * waiting for a reply? The site's blog form and every form with the
+ * collection flag are. Pure.
+ *
+ * @param int   $page_id      the form's page
+ * @param mixed $collection   custom_form_pages.collection (0 before the
+ *                            collections upgrade)
+ * @param int   $blog_page_id pg_blog_form_page_id(), 0 for no blog
+ * @return bool
+ */
+function pg_form_is_content($page_id, $collection, $blog_page_id)
+{
+    $page_id = (int) $page_id;
+
+    if ($page_id <= 0) {
+        return false;
+    }
+
+    return (($page_id === (int) $blog_page_id) || ((int) $collection === 1));
+}
+
+/**
+ * What pg_form_content_sql() reads from the site: the blog form's page and
+ * whether the collection flag exists yet (pg_coll_ready()).
+ *
+ * @return array array('blog_page_id' => int, 'collections' => bool)
+ */
+function pg_form_content_context()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+
+    return array(
+        'blog_page_id' => (int) pg_blog_form_page_id(),
+        'collections'  => function_exists('pg_coll_ready') && pg_coll_ready(),
+    );
+}
+
+/**
+ * The condition true for a submission on a content form, the rule of
+ * pg_form_is_content() in SQL. Pure.
+ *
+ * @param string $forms_alias the forms table's name or alias in the query
+ * @param array  $context     pg_form_content_context()
+ * @return string a parenthesised SQL condition
+ */
+function pg_form_content_sql($forms_alias, array $context)
+{
+    $f = pg_form_reply_alias($forms_alias, 'forms');
+    $parts = array();
+    $blog = (int) ($context['blog_page_id'] ?? 0);
+
+    if ($blog > 0) {
+        $parts[] = "($f.page_id = $blog)";
+    }
+
+    if (!empty($context['collections'])) {
+        $parts[] = "(EXISTS (SELECT 1 FROM custom_form_pages AS content_form"
+            . " WHERE (content_form.page_id = $f.page_id)"
+            . " AND (content_form.collection = 1)))";
+    }
+
+    return $parts ? '(' . implode(' OR ', $parts) . ')' : '(0 = 1)';
+}
+
+/**
+ * Which of the given form pages are content forms, read in one query.
+ *
+ * @param array $page_ids
+ * @return int[] the content forms among them
+ */
+function pg_form_content_page_ids(array $page_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $page_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (!$ids) {
+        return array();
+    }
+
+    $context = pg_form_content_context();
+    $collection = array();
+
+    if ($context['collections']) {
+        $result = db_q(
+            'SELECT page_id, collection FROM custom_form_pages WHERE page_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')',
+            array_map('strval', $ids));
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $collection[(int) $row['page_id']] = (int) $row['collection'];
+        }
+    }
+
+    $content = array();
+
+    foreach ($ids as $id) {
+        if (pg_form_is_content($id, $collection[$id] ?? 0, $context['blog_page_id'])) {
+            $content[] = $id;
+        }
+    }
+
+    return $content;
 }
 
 /**

@@ -5646,6 +5646,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'waiting_changes'   => (int) ($waiting[$id] ?? 0),
         // The labels it carries, the team's first (labels.php).
         'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
+        // The task whose checklist item it was made of (subtasks.php).
+        'parent'            => ((int) ($task['parent_task_id'] ?? 0) > 0) ? (int) $task['parent_task_id'] : null,
         'created_at'        => api_time($task['created_at']),
         'updated_at'        => api_time($task['updated_at']),
         'warnings'          => array_values($warnings),
@@ -5689,6 +5691,7 @@ function ws_api_task_schema()
         'assistant_working' => 'string?',
         'waiting_changes'   => 'integer',
         'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
+        'parent'            => 'integer?',
         'created_at'        => 'datetime',
         'updated_at'        => 'datetime',
         'warnings'          => array('string'),
@@ -5791,6 +5794,8 @@ function ws_api_tasks_get($params)
     // The linked tasks as the panel's drawer draws them, so a client needs no
     // read per linked task; null when the links table is not there.
     $out['links'] = ws_task_links_detail($viewer, $task, ws_can_edit_task($viewer, $task, $out['assignees']));
+    // The tasks made of its checklist's items (subtasks.php).
+    $out['children'] = ws_subtask_ids($task['id']);
 
     // The person read it: what their inbox said about it is read, as when
     // the panel opens it; an assistant reading it reads nothing.
@@ -5804,7 +5809,7 @@ function ws_api_tasks_get($params)
 // What GET /workspace/tasks/{id} returns: the task and its links.
 function ws_api_task_detail_schema()
 {
-    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?');
+    return ws_api_task_schema() + array('links' => 'WorkspaceTaskLinks?', 'children' => array('integer'));
 }
 
 // The links of GET /workspace/tasks/{id}, as ws_task_links_detail() answers
@@ -6010,6 +6015,43 @@ function ws_api_messages_item_task($params)
     ));
 
     $result = ws_checklist_item_task($viewer, $message, $item);
+
+    if (!$result['ok']) {
+        api_fail_validation($result['error'], 'item');
+    }
+
+    ws_api_log(lang(array('string' => 'workspace task ({var:1}) was created', 'vars' => ws_task_number($result['task_id']))));
+
+    api_ok(ws_api_task_present($viewer, ws_task($result['task_id']), array()), 201);
+}
+
+/**
+ * Makes one item of a task's own checklist a sub-task, the way the button
+ * beside the item in the task drawer does (subtasks.php, ws_subtask_create()).
+ */
+function ws_api_tasks_item_task($params)
+{
+    $viewer = ws_api_viewer();
+    $task = ws_api_task_or_404($viewer, $params['id']);
+    $item = (int) $params['item'];
+
+    // The checks ws_subtask_create() makes, made first so that a dry run
+    // meets the same refusals.
+    $checked = ws_subtask_check($viewer, $task, $item);
+
+    if (!$checked['ok']) {
+        api_fail_validation($checked['error'], 'item');
+    }
+
+    api_dry_run_stop('created', 'workspace_task', array(
+        'title'      => $checked['data']['title'],
+        'channel_id' => (int) $checked['data']['channel_id'],
+        'parent'     => (int) $task['id'],
+        'item'       => $item,
+        'assignees'  => $checked['data']['assignees'],
+    ));
+
+    $result = ws_subtask_create($viewer, $task, $item);
 
     if (!$result['ok']) {
         api_fail_validation($result['error'], 'item');

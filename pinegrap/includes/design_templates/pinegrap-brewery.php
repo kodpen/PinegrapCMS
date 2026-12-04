@@ -202,6 +202,22 @@ $brewery_css = implode("\n", array(
 return array(
     'name'        => lang('Craft Brewery'),
     'version'     => '2.0.4',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Brewery tour'), 'minutes' => 60, 'price' => 1800),
+            array('name' => lang('Private tasting'), 'minutes' => 90, 'price' => 4500),
+        ),
+        'staff'    => array('hours' => array(
+            3 => array(array('12:00', '20:00')),
+            4 => array(array('12:00', '20:00')),
+            5 => array(array('12:00', '20:00')),
+            6 => array(array('12:00', '20:00')),
+            7 => array(array('12:00', '20:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 129,
     'icon'        => 'bi-cup-straw',

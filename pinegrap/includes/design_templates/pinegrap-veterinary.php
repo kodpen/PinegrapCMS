@@ -218,6 +218,24 @@ $veterinary_css = implode("\n", array(
 return array(
     'name'        => lang('Veterinary'),
     'version'     => '1.0.3',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Check-up'), 'minutes' => 20, 'price' => 3500),
+            array('name' => lang('Vaccination'), 'minutes' => 15, 'price' => 2500),
+            array('name' => lang('Dental check'), 'minutes' => 30, 'price' => 4500),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '19:00')),
+            2 => array(array('08:00', '19:00')),
+            3 => array(array('08:00', '19:00')),
+            4 => array(array('08:00', '19:00')),
+            5 => array(array('08:00', '19:00')),
+            6 => array(array('09:00', '13:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 125,
     'icon'        => 'bi-heart-pulse',

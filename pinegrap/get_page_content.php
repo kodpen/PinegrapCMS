@@ -1655,7 +1655,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $ad_region_transition_type = $row['transition_type'];
                 $ad_region_transition_duration = $row['transition_duration'];
                 $ad_region_slideshow = $row['slideshow'];
-                $ad_region_slideshow_interval = $row['slideshow_interval'];
+                $ad_region_slideshow_interval = pg_ad_region_interval_seconds($row['slideshow_interval']);
                 $ad_region_slideshow_continuous = $row['slideshow_continuous'];
                 
                 // if this is a static ad region, then prepare content for static ad region

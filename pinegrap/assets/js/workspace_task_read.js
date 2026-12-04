@@ -963,6 +963,7 @@
                 }
             });
             ticks(ctx, text);
+            subTasks(ctx, text);
 
             if (task.can_edit) {
                 part.appendChild(itemAdder(ctx));
@@ -1009,6 +1010,76 @@
                 });
             });
         });
+    }
+
+    // "Make a task" on an item makes it a sub-task (ws_task_item_task); the
+    // item then shows the sub-task's tag, which opens that task.
+    function subTasks(ctx, container) {
+        Array.prototype.forEach.call(container.querySelectorAll('[data-ws-item-task]'), function (button) {
+            var item = parseInt(button.getAttribute('data-ws-item-task'), 10);
+
+            button.setAttribute('data-ws-tr-key', 'item-task-' + item);
+            button.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (button.disabled) {
+                    return;
+                }
+
+                button.disabled = true;
+                button.closest('li').classList.add('is-busy');
+
+                ctx.h.api('ws_task_item_task', { task_id: ctx.task.id, item: item }).then(function (data) {
+                    if (stillShown(ctx.drawer, ctx.task.id)) {
+                        redraw(ctx, data.task, { focus: 'tick-' + item });
+                    }
+
+                    ctx.drawer.changed();
+                }).catch(function (error) {
+                    button.disabled = false;
+                    button.closest('li').classList.remove('is-busy');
+                    ctx.h.fail(error);
+                });
+            });
+        });
+
+        Array.prototype.forEach.call(container.querySelectorAll('[data-ws-subtask]'), function (tag) {
+            tag.addEventListener('click', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                ctx.drawer.open(parseInt(tag.getAttribute('data-ws-subtask'), 10), null, ctx.drawer.onSaved);
+            });
+        });
+    }
+
+    // On a sub-task, under the title: "Part of T-128", the number opening
+    // the parent's drawer when the reader may see it.
+    function partOf(ctx) {
+        var h = ctx.h;
+        var parent = ctx.task.parent;
+        var line = h.el('div', 'ws-tr-part-of');
+        var words = h.t('tr_part_of', '\u0001').split('\u0001');
+
+        line.appendChild(document.createTextNode(words[0] || ''));
+
+        if (parent.can_open) {
+            var link = h.el('a', 'ws-tr-part-of-link', parent.number);
+
+            link.href = '#';
+            link.title = parent.title;
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                ctx.drawer.open(parent.id, null, ctx.drawer.onSaved);
+            });
+            line.appendChild(link);
+        } else {
+            line.appendChild(h.el('span', '', parent.number));
+        }
+
+        line.appendChild(document.createTextNode(words[1] || ''));
+
+        return line;
     }
 
     function itemAdder(ctx) {
@@ -1423,6 +1494,11 @@
         node.querySelector('.drawer-footer').classList.add('d-none');
         head(ctx);
         body.appendChild(titlePart(ctx));
+
+        if (task.parent) {
+            body.appendChild(partOf(ctx));
+        }
+
         body.appendChild(rows(ctx));
         body.appendChild(description(ctx));
         body.appendChild(folds(ctx, form));

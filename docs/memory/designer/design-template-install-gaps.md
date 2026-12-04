@@ -13,9 +13,8 @@ description: What publishing a design template leaves undone (architect's review
 - Since TF1 a template's `features` list is switched on at its first Publish (`design-template-features.md`); no shipped template fills it yet.
 
 ## What does a booking template set up?
-- The page and the widget only. 14 of the 56 templates place the booking widget (`booking-templates.md`). None makes a service, a staff member or working hours, so the page shows the widget's `no_services` text until Settings › Bookings has a service with enabled staff.
+- Found: the page and the widget only; no service, staff member or hours, so the widget showed its `no_services` text. Since TF2 the 14 templates that place the widget carry a `booking` key that Publish makes while Bookings has no service, and the journey asks for "Booking hours" for each of them (`design-template-booking.md`).
 - Bookings has no on/off switch: `pg_booking_ready()` checks only the schema.
-- The set-up journey gives its "Booking hours" step to three templates: clinic, veterinary, salon (`pg_launch_journey_template_purpose()`, `includes/fn/launch_journey.php`).
 - Trades that take appointments but ship a request form only: realestate, dealership, cafe, gallery, homeservices, bakery, school, sportsclub, planetarium, zoo, cityhall, library, skiresort, architecture, construction.
 - Date-range trades (hotel, carrental, travel, campsite, ferry, marina) do not fit the widget as it is.
 - The walk-in queue and live chat are in no template.

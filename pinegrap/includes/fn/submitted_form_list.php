@@ -604,7 +604,9 @@ function pg_submitted_form_list_filter($user)
     // The Not answered filter and the dashboard's "last 24 hours" chip: with
     // both on, the list shows the set the Next up card's Reply row counts
     // (pg_submitted_form_list_waiting()).
-    if (pg_submitted_form_list_value($state, 'answered') === 'no') {
+    // Narrowed to content forms, the filter is not offered and a kept one
+    // is not applied, or it would hide every row with no way to take it off.
+    if ((pg_submitted_form_list_value($state, 'answered') === 'no') && !pg_submitted_form_list_content_only($state)) {
         $conditions[] = pg_submitted_form_list_unanswered_sql();
     }
 
@@ -694,15 +696,62 @@ function pg_submitted_form_list_filter($user)
 /**
  * The Not answered filter's condition: a submission sent whole (a form the
  * submitter saved to finish later waits for nobody) that nobody answered
- * (pg_form_answered_sql()). Pure.
+ * (pg_form_answered_sql()), on a form that is not content (the blog form or
+ * a collection, pg_form_is_content(): its records are published, not
+ * waiting for a reply). Pure when the context is given.
  *
+ * @param array|null $context pg_form_content_context(); null reads it
  * @return string SQL without bound values
  */
-function pg_submitted_form_list_unanswered_sql()
+function pg_submitted_form_list_unanswered_sql($context = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
-    return "((forms.complete = '1') AND (NOT " . pg_form_answered_sql('forms') . '))';
+    if (!is_array($context)) {
+        $context = pg_form_content_context();
+    }
+
+    return "((forms.complete = '1') AND (NOT " . pg_form_answered_sql('forms') . ') AND (NOT ' . pg_form_content_sql('forms', $context) . '))';
+}
+
+/**
+ * The form pages the list is narrowed to: the chosen custom form, or the
+ * checked ones with the advanced filters on; null for every form. Pure.
+ *
+ * @param array $state the list's session filters
+ * @return string[]|null
+ */
+function pg_submitted_form_list_narrowed_forms($state)
+{
+    if (($state['advanced_filters'] ?? false) == true) {
+        $checked = (isset($state['custom_forms']) && is_array($state['custom_forms'])) ? array_filter($state['custom_forms'], 'is_scalar') : array();
+
+        return array_values(array_unique(array_map('strval', $checked)));
+    }
+
+    $form = pg_submitted_form_list_value($state, 'custom_form');
+
+    return (($form === '') || ($form === '[All]')) ? null : array($form);
+}
+
+/**
+ * Is the list narrowed to content forms only? Then none of its rows waits
+ * for a reply, and the Not answered filter is neither offered nor applied.
+ *
+ * @param array $state the list's session filters
+ * @return bool
+ */
+function pg_submitted_form_list_content_only($state)
+{
+    $forms = pg_submitted_form_list_narrowed_forms($state);
+
+    if (!$forms) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    return count(pg_form_content_page_ids($forms)) === count(array_unique(array_map('intval', $forms)));
 }
 
 /**

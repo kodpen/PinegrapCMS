@@ -60,6 +60,12 @@
 - flows-assist-box.md: Plan (owner 2026-12-03): the flow box "Complete with an assistant" (kind `assist`): an assistant checks and changes site records and reports on a work card; Phase 1 steps AB1-AB6
 - flows-first-use-steps.md: Steps FF1 to FF4 of flows-first-use: box names by kind in the trial, notices, card and log; the editor's List view, run card, badge and bar; Quick setup's dry check; words
 - flows-first-use.md: Plan (owner 2026-12-02): what a first flow meets on the Flows screens; four steps FF1-FF4: box names, the editor's List and run views, Quick setup's Summary, words
+- forms-counted-right-steps.md: Steps FN1 to FN5 of plan forms-counted-right: one name for a shared form widget, the dashboard card and Submitted Forms by form name, the awaits_reply column, the "Waits for a reply" setting
+- forms-counted-right.md: Plan (owner 2026-12-04): a form widget standing on several pages is held as one form by its form name, and a form says whether it waits for a reply
+- forms-stronger-steps-2.md: Steps FF1 to FF6 of plan forms-stronger, the new form fields: the kind key with star rating, scale, table question, ranking, picture choice, the "Other" option
+- forms-stronger-steps-3.md: Steps FA1 and FA2 of plan forms-stronger, the answers summary: the read that sums a form's answers by each field's kind, the "Summary" tab of Submitted Forms
+- forms-stronger-steps.md: Steps FS1 to FS4 of plan forms-stronger, the conditions: the rule's wider shape on the server and the site, the condition rows of the panel, a rule on a group and a step, "Try the form" on the canvas
+- forms-stronger.md: Plan (owner 2026-12-04): designed forms get wider conditions with "Try the form" on the canvas, six new fields (rating, scale, table, ranking, pictures, "Other"), an answers summary
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
@@ -91,6 +97,8 @@
 - record-pages-measured-steps-2.md: Steps RP4 to RP6 of plan record-pages-measured: the SEO tables take records, the pass audits each public record, the SEO panel and score column on the record screens
 - record-pages-measured-steps.md: Steps RP1 to RP3 of plan record-pages-measured: content forms out of the reply counts, a visit landing on its record, records ranked among the pages by title
 - record-pages-measured.md: Plan (owner 2026-12-04): a record page (blog post, collection record) is measured as a page of its own: no reply count, its own visits in the page lists, its own SEO audit
+- record-write-on-page-steps.md: Steps RW1 to RW6 of plan record-write-on-page: the Content tab, the New post window, fields not on the page, Publish, the record's warnings, the site's link into the designer
+- record-write-on-page.md: Plan (owner 2026-12-04): a blog post or collection record is added from the designer's Pages window and written on its own record page, with its other fields and warnings beside it
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - sales-map-world.md: Plan (owner 2026-12-03): the Sales map card draws the world map when the home country has no region map; one step, SW1, from a tested branch
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file

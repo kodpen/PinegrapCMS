@@ -33,8 +33,12 @@ const PG_VISITOR_PAGES_DEPTH = 1000;
  * The key a page is known by on both sides: the path under the site root
  * without scheme, host, query, fragment, slashes at either end or an .html
  * ending, decoded and lower-cased. The root, its aliases (index.php, a bare
- * host) and every name in $home_names are ''. A Google address is first
- * cut to its path under the property with pg_gsc_page_label(). Pure.
+ * host) and every name in $home_names are ''. A record's reference code
+ * (?r=) is the one part of the query kept, as ?r=<code> after the path: a
+ * record shown without pretty URLs is a page of its own, and its visits
+ * land on that name (pg_visitor_record_landing_name()). A Google address
+ * is first cut to its path under the property with pg_gsc_page_label().
+ * Pure.
  *
  * @param string $address    a page name, a path or an address
  * @param array  $home_names the names of the pages marked as home
@@ -50,6 +54,17 @@ function pg_visitor_page_key($address, array $home_names = array())
         $key = $match[1];
     }
 
+    // The reference code, before the query is cut off.
+    $record = '';
+
+    if (preg_match('/\?(?:[^#]*&)?r=([^&#]*)/s', $key, $match)) {
+        $code = trim(urldecode($match[1]));
+
+        if ($code !== '') {
+            $record = '?r=' . (function_exists('mb_strtolower') ? mb_strtolower($code, 'UTF-8') : strtolower($code));
+        }
+    }
+
     $key = preg_replace('/[?#].*$/s', '', $key);
     $key = trim(rawurldecode($key));
     $key = trim($key, '/');
@@ -59,7 +74,7 @@ function pg_visitor_page_key($address, array $home_names = array())
     // The root's aliases, as pg_home_page_group_expression() lists them;
     // 'example.com/' is a value some installs recorded for the root.
     if (in_array($key, array('', 'index.php', 'index', 'example.com'), true)) {
-        return '';
+        return $record;
     }
 
     foreach ($home_names as $name) {
@@ -67,11 +82,11 @@ function pg_visitor_page_key($address, array $home_names = array())
         $name = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
 
         if (($name !== '') && ($key === $name)) {
-            return '';
+            return $record;
         }
     }
 
-    return $key;
+    return $key . $record;
 }
 
 /**

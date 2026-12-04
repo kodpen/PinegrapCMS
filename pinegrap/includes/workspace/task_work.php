@@ -158,6 +158,9 @@ function ws_task_progress_refresh($task_id)
             $ticks[(int) $row['item']] = ((int) $row['checked'] === 1);
         }
 
+        // An item made into a sub-task counts as done while that task is.
+        $ticks = ws_subtask_ticks($ticks, ws_subtask_items_of($task));
+
         $total += count($items);
         $done += ws_checklist_done_count($items, $ticks);
     }
@@ -261,6 +264,10 @@ function ws_task_check_set($viewer, $task, $item, $checked)
         return array('ok' => false, 'error' => lang('That item is no longer in the list.'));
     }
 
+    if (isset(ws_subtask_items_of($task)[$item])) {
+        return array('ok' => false, 'error' => lang('That item follows its sub-task.'));
+    }
+
     db("INSERT INTO ws_task_checks (task_id, item, checked, user_id, updated_at)
         VALUES ('" . (int) $task['id'] . "', '" . $item . "', '" . ($checked ? 1 : 0) . "', '" . (int) $viewer['id'] . "', '" . time() . "')
         ON DUPLICATE KEY UPDATE checked = VALUES(checked), user_id = VALUES(user_id), updated_at = VALUES(updated_at)");
@@ -277,9 +284,10 @@ function ws_task_check_set($viewer, $task, $item, $checked)
  * @param string $body
  * @param array  $checks item => [checked, name, at]
  * @param bool   $can_check
+ * @param array|null $item_tasks what each item shows about its task (ws_render_body())
  * @return string
  */
-function ws_checklist_only_html($viewer, $body, $checks, $can_check)
+function ws_checklist_only_html($viewer, $body, $checks, $can_check, $item_tasks = null)
 {
     $lines = array();
 
@@ -293,7 +301,7 @@ function ws_checklist_only_html($viewer, $body, $checks, $can_check)
 
     $text = implode("\n", $lines);
 
-    return ws_render_body($text, ws_refs_resolve($viewer, ws_tokens($text)), $checks, $can_check);
+    return ws_render_body($text, ws_refs_resolve($viewer, ws_tokens($text)), $checks, $can_check, null, $item_tasks);
 }
 
 /**
@@ -317,7 +325,10 @@ function ws_task_checklist_detail($viewer, $task, $can_edit)
 
     if (!empty($own)) {
         $checks = ws_task_checks_map(array($task['id']));
-        $detail['own_html'] = ws_checklist_only_html($viewer, $task['description'], $checks[(int) $task['id']] ?? array(), $can_edit && ws_task_work_ready());
+        // Items made into sub-tasks follow them and carry their tags; the
+        // others offer "Make a task" (subtasks.php).
+        $parts = ws_subtask_list_parts($viewer, $task, $can_edit, $checks[(int) $task['id']] ?? array());
+        $detail['own_html'] = ws_checklist_only_html($viewer, $task['description'], $parts['checks'], $can_edit && ws_task_work_ready(), $parts['item_tasks']);
     }
 
     $message = ws_task_checklist_message($task);

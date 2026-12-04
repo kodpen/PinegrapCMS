@@ -198,6 +198,23 @@ $wedding_css = implode("\n", array(
 return array(
     'name'        => lang('Wedding Planner and Venue'),
     'version'     => '2.0.3',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Venue visit'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('Planning meeting'), 'minutes' => 90, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            2 => array(array('10:00', '19:00')),
+            3 => array(array('10:00', '19:00')),
+            4 => array(array('10:00', '19:00')),
+            5 => array(array('10:00', '19:00')),
+            6 => array(array('10:00', '19:00')),
+            7 => array(array('10:00', '19:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 87,
     'icon'        => 'bi-balloon-heart',

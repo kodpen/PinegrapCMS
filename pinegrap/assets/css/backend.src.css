@@ -17467,6 +17467,79 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
     opacity: 1;
   }
 }
+/* A task's own checklist in its drawer: "Make a task" as a small pill in
+   words at the item's end, the row gray while pointed at; an item made into
+   a sub-task shows the sub-task's tag and follows its state, closed to a
+   press (includes/workspace/subtasks.php). */
+.ws-tr-desc .ws-check {
+  margin: 0 -8px;
+  padding: 3px 8px;
+  border-radius: 10px;
+}
+.ws-tr-desc .ws-check:has(.ws-check-make-pill):hover,
+.ws-tr-desc .ws-check:has(.ws-check-make-pill:focus-visible) {
+  background: var(--pg-tint-hover);
+}
+.ws-check-make-pill {
+  margin-left: auto;
+  padding: 0 10px;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: 999px;
+  background: var(--pg-body-bg);
+  color: var(--pg-fg-body);
+  line-height: 22px;
+  font-size: var(--pg-text-meta);
+  font-weight: 550;
+}
+.ws-subtask-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  margin-left: auto;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: 999px;
+  background: var(--pg-body-bg);
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-meta);
+  white-space: nowrap;
+}
+.ws-subtask-tag:hover {
+  background: var(--pg-tint-hover);
+}
+.ws-subtask-tag.is-muted {
+  padding: 0 10px;
+  color: var(--pg-fg-3);
+}
+.ws-subtask-number {
+  padding-left: 6px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.ws-subtask-face {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ws-subtask-due,
+.ws-subtask-state {
+  color: var(--pg-fg-2);
+}
+.ws-subtask-due.is-late {
+  color: var(--pg-tone-rose-text);
+}
+.ws-subtask-state.is-done {
+  color: var(--pg-success-ink);
+}
+.ws-check.is-followed .check:disabled {
+  opacity: 1;
+}
+.ws-check.is-followed.ws-checked .check {
+  border-color: var(--pg-success);
+  background-color: var(--pg-success);
+}
 
 /* A poll in the conversation. */
 /* The box is the container its narrow layout is read from (below), so it
@@ -21635,6 +21708,20 @@ button.ws-tr-row:focus-visible > .ws-tr-pen {
 .ws-tr-fold-body > .ws-plan-field > .pg-field-label,
 .ws-tr-fold-body > .mb-5 > .pg-field-label {
   display: none;
+}
+/* On a sub-task, under the title: "Part of T-128". */
+.ws-tr-part-of {
+  margin: -2px 20px 8px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-tr-part-of-link {
+  color: var(--pg-accent);
+  font-weight: 550;
+  text-decoration: none;
+}
+.ws-tr-part-of-link:hover {
+  text-decoration: underline;
 }
 .ws-tr-made {
   margin: 14px 20px 20px;

@@ -337,10 +337,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-158.md: Does a post wait for a reply? (owner, 2026-12-04, agent channel poll 19, message 338)
 - decisions-made-product-158.md: Where does a visit to a post land? (owner, 2026-12-04, agent channel poll 20, message 339)
 - decisions-made-product-158.md: Is a record audited for SEO? (owner, 2026-12-04, agent channel poll 21, message 341)
+- decisions-made-product-159.md: Where are the rules and the earlier parts?
+- decisions-made-product-159.md: Is a post written in the designer, on its page? (owner, 2026-12-04, agent channel poll 22, message 348)
 - decisions-made-product-16.md: Where are the rules and the earlier parts?
 - decisions-made-product-16.md: Design templates finished: comment threads, events, testimonials (2026-11-01)
 - decisions-made-product-16.md: Turkish address fields: İl and İlçe (2026-11-01)
 - decisions-made-product-16.md: Image editor: animation, video and presentation (2026-11-01)
+- decisions-made-product-160.md: Where are the rules and the earlier parts?
+- decisions-made-product-160.md: Is a form widget on several pages one form? (owner, 2026-12-04, agent channel poll 18, message 334)
+- decisions-made-product-160.md: Does a form say whether it waits for a reply? (owner, 2026-12-04, agent channel poll 16, message 329)
+- decisions-made-product-161.md: Where are the rules and the earlier parts?
+- decisions-made-product-161.md: Are a form's conditions widened? (owner, 2026-12-04, agent channel poll 23, message 354)
+- decisions-made-product-161.md: Which fields are added to the Form palette? (owner, 2026-12-04, agent channel poll 24, message 355)
+- decisions-made-product-161.md: Is a form's answers summary shown? (owner, 2026-12-04, agent channel poll 25, message 356)
+- decisions-made-product-161.md: Where is it built?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
@@ -1437,6 +1447,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values, step 11.0.26): three-state _cf.translate, extraction and render skip, legacy screens, stale store and pages
 - designer/custom-style.md: Per-element custom style: a User Styles rule keyed by a pgs- class, pg_custom_style.js, the Styles "This element" card and Attributes css row, Split, where it is off
 - designer/design-colour-mode.md: A design's colour mode (style.style_color_mode, 11.0.186): light, dark or the system on <html>, the early script's order (a visitor's stored choice wins), canvas and Preview
+- designer/design-delete-template-parts.md: What a deleted design takes to the Recycle Bin besides its pages (TF7): its template's components and folders left empty, how they are told apart, how a restore brings them back
 - designer/design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame), the preview address of a template page or tour, the tour page; what the browser side does
 - designer/design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates
 - designer/design-template-forum-blog.md: Forum template 1.3.0: the standard blog pages in the forum's look (blog, blog_post, blog_new, home_posts), the Blog Posts form and its samples, the post comments thread
@@ -1841,6 +1852,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-revealed-groups.md: Fields a switch opens inside a Site Settings card: no frame, tint or arrow, lined up with the label text, the indent dropped under 576 px; the divider over a nested row's first field and .pg-set-ruled
 - ui/settings-system-tools.md: The System tools screen (system_tools.php): the screens beside Site Settings as cards, the dialog's one row to it, the palette rows; gates from pg_settings_tool_groups()
 - ui/site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused
+- ui/submitted-forms-answered-filter.md: Submitted Forms' pill "Answered", the quiet toggle "Not answered" (never on a content form), the chip "Last 24 hours", the content form rule, a pressed quiet toggle
 - ui/system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost
 - ui/translations-screen-overview.md: The Translations screen (translations.php) as a whole: what it is, the rules of its 2026-11 redraw, its parts by label and which memory file holds each
 - ui/variable-chips.md: Variable chips (WA8b): a message's {{n}} drawn as chips naming what they stand for, the shared pgVarChips editor and pg_var_chip_html(), drag, click, move and remove, what the textarea keeps
@@ -2210,6 +2222,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-sales-quote-change.md: A sales quote added from a change card (kind erp_quote, PR #1705): fields, the erp_lines value kind, what is filled in and checked, the writer erp_quote_save(), how the card and the assistants show it
 - workspace/workspace-scheduled-actions-api.md: The /workspace/scheduled-actions routes were removed before 2026.11.0 shipped (PR #2107): why, what took their place, what stays (scheduled messages, the draft card)
 - workspace/workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what
+- workspace/workspace-subtasks.md: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist, ws_tasks.parent_task_id, the item following its sub-task, "Part of T-n", subtasks_completed, API parent/children
 - workspace/workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", the paper clip, the API
 - workspace/workspace-task-read-page.md: The task drawer's read page (TM3): an existing task as a page whose rows save at once through ws_task_save and the hidden form; New task's five fields and More
 - workspace/workspace-today-design.md: Why the Workspace Today page is drawn as new-dashboard cards: fixed cards, the look it borrows, where styles and methods live, no .ws-home-* rule left

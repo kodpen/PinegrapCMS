@@ -19,9 +19,10 @@ module: design_template_publish
 ## Why does the sheet call it, not the save?
 - `includes/designer_screen.php` and `style_designer.src.js` were held by an open PR when this was built (TF1); the sheet's script (`pg_designer_publish.js`) carries its own small post and the words come with the server's answer.
 - So Save on a draft tab or Ctrl+S on a never-saved template design switches nothing; a later step can call `pg_design_template_publish_run()` from the first save of a template design.
-- `pg_design_template_install()` (setup, Migration) does not run the set-ups yet.
+- A site installed with a template (`includes/install_design_template.php`) runs the set-ups as its administrator since TF2. Migration (`site_migration.php`) does not: it moves a site's own designs, not a new one.
 
 ## How is a second set-up added?
-- One entry in `pg_design_template_publish_setups()` beside 'features': `preview($tpl)` and `run($tpl, $user)`, each returning items `setup`, `key`, `label`, `line`. A run does only what is missing, so a second run does nothing. The sheet draws any set-up's items.
+- One entry in `pg_design_template_publish_setups()` beside 'features': `preview($tpl)` and `run($tpl, $user)`, each returning items `setup`, `key`, `icon` (`bi-…`, else the toggle), `label`, `line`, and `note`, the line under the preview when it has items. A run does only what is missing, so a second run does nothing. The sheet draws any set-up's items. The second is 'booking' ([[design-template-booking]]).
+- A run also notes the template for the set-up journey (`pg_launch_journey_template_noted()`).
 
 Related: docs/memory/designer/design-templates-file-format.md, docs/memory/designer/design-template-install-gaps.md, docs/memory/ui/settings-features.md, docs/memory/designer/designer-publish-sheet.md

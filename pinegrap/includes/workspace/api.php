@@ -2142,7 +2142,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceTaskDetail',
             'summary'     => 'One task',
             'description' => 'created_by_app is the application that created the task (id and name; name is null once it is deleted), null when a person did. delegate is the assistant the task was handed to (ai or claude; the people on it stay responsible), assistant_working the one on a run on it now, and waiting_changes how many changes the assistants proposed on it wait to be applied or set aside. links draws the tasks it waits for (blocked_by) and those waiting for it (blocks) with their number, status and open mark.',
-            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet.',
+            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2179,6 +2179,24 @@ function ws_api_routes()
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'item', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The checklist item, counted from 0 in the order of the message.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.tasks.item_task',
+            'method'      => 'POST',
+            'path'        => '/workspace/tasks/{id}/item-task',
+            'scope'       => 'tasks:write',
+            'handler'     => 'ws_api_tasks_item_task',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceTask',
+            'status'      => 201,
+            'summary'     => 'Make one item of a task\'s own checklist a sub-task',
+            'description' => 'Makes one item of the task\'s own checklist ("- [ ] " lines of its description) a sub-task in the same channel, as "Make a task" beside the item in the task drawer does. Its words are read as /task reads them; a task given to nobody is the caller\'s own. The new task\'s parent is the task; the item is ticked while the sub-task is done and takes no tick of its own. For whoever may change the task. Refused (422): an item of a sub-task (one level only), an item already made a task, an item that gives no title, a leave clash.',
+            'details'     => 'The sub-task\'s description is the item as written, which ties the item to it: changing the item\'s words or the sub-task\'s description unties them. GET /workspace/tasks/{id} lists a task\'s sub-tasks in children; every task carries its parent. A dry run makes the same checks and gives the title, channel and people.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'item', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The checklist item, counted from 0 in the order of the description.'),
             ),
         ),
 

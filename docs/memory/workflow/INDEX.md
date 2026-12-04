@@ -45,6 +45,7 @@
 - bug-hunt-areas-8.md: The three bug-hunt areas of 2026-11-28 (k1, request 3610): help centre, Word documents edited in place (server side), link previews and Translate on a message; what each leaves alone
 - bug-hunt-areas-9.md: The ten bug-hunt areas of the night of 2026-11-29 (k1, request 3678): the owner's 15 workers until 05:00, no free plan step; main menu counts, money paths, Workspace screens [decision: here]
 - bug-hunt-areas-abandoned-carts.md: Bug hunt of abandoned carts and orders (2026-12-02, #12950): the abandoned-order pass and mail, carts on the Orders list, View Order and dashboard; five fixes, what read clean, what is left
+- bug-hunt-areas-accessibility-report.md: Bug hunt of the accessibility report (seo_a11y_job.php, includes/fn/a11y.php, view_accessibility.php, its PDF and the statement), 2026-12-04: faults fixed, the issue opened, what read clean
 - bug-hunt-areas-accounting-sync.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
 - bug-hunt-areas-ad-conversions.md: The bug hunt in the ad conversions (agent channel request 3045, 2026-11-26): what was fixed, what was read clean against the consent rule, what is left
 - bug-hunt-areas-address-autocomplete.md: Bug hunt of address autocomplete (coordinator 3, 2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
@@ -302,6 +303,7 @@
 - bug-hunt-areas-site-themes-and-style-switch.md: The bug hunt in site themes and the style switch (area 51, #11474): activating a theme, copying and deleting a style, what a page keeps when its style goes; what was fixed, read clean and left
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - bug-hunt-areas-sms.md: The bug hunt in SMS sending (2026-12-01): the SMS layer, the Netgsm, İleti Merkezi and Twilio drivers, what was fixed, what was read clean, what is left
+- bug-hunt-areas-social-signin-device-pairing.md: Code hunt of social sign-in (Google, Microsoft, Apple) and device pairing (2026-12-04, #13210): three faults fixed, what read clean, the pairing screen on a sandbox
 - bug-hunt-areas-stock-locations.md: The bug hunt of stock by location and the barcode stock screens (2026-11-20): the three faults fixed, the two issues opened, what was read clean [decision: decisions-made-product-19.md]
 - bug-hunt-areas-stock-planning.md: The second bug hunt of Stock Planning (2026-12-01, #12709): the screen, the API reader, the night job script and the record's unit count; four faults fixed, one issue opened, what was read clean
 - bug-hunt-areas-store-currencies.md: The store currencies bug hunt (2026-12-02, PR #12920): six faults fixed (rate refresh, visitor's pick, names, price sign, two screen faults), what read clean, what was left
@@ -465,7 +467,10 @@
 - decisions-made-product-156.md: Decisions made, product part 156 (2026-12-04), theme colours: twelve palettes of four colours and three looks as drawn; the 22 palettes of today stay untouched, listed under the new ones
 - decisions-made-product-157.md: Decisions made, product part 157 (2026-12-04), design templates: Publish asks on a site that has pages; a deleted design takes its template's folders, components and menu items to the Recycle Bin
 - decisions-made-product-158.md: Decisions made, product part 158 (2026-12-04), record pages: a content form waits for no reply, a visit lands on the record it opened, every public record gets its own SEO audit
+- decisions-made-product-159.md: Decisions made, product part 159 (2026-12-04), designer: a blog post or collection record is added and written on its own page, from a "Content" tab of the Pages window
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
+- decisions-made-product-160.md: Decisions made, product part 160 (2026-12-04), forms: a form widget standing on several pages is held as one form by its form name; a form gets a "Waits for a reply" setting that starts by its fields
+- decisions-made-product-161.md: Decisions made, product part 161 (2026-12-04), designed forms: wider conditions and "Try the form" on the canvas, six new form fields, a summary of answers
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)

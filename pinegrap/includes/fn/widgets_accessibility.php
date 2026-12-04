@@ -196,13 +196,14 @@ function pg_a11y_statement_data()
     $runs = function_exists('pg_cron_health_last_runs') ? pg_cron_health_last_runs() : array();
     // The pages the last full pass rendered: a page it could not render was
     // not checked and is not claimed.
-    $pass = pg_a11y_pass_record(pg_config_text('a11y_last_pass'), count(pg_a11y_pages()));
+    $pass = pg_a11y_pass_record(pg_config_text('a11y_last_pass'), count(pg_a11y_covered_page_ids()));
 
     return array(
         'summary'     => pg_a11y_report_summary(),
         'error_pages' => (int) db_value(
             "SELECT COUNT(DISTINCT entity_id) FROM seo_issue
-            WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_') AND (severity = 'error')"),
+            WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_') AND (severity = 'error')
+                AND " . pg_a11y_page_scope_sql('entity_id', pg_a11y_covered_page_ids())),
         'pages'       => $pass['checked'],
         'scope_pages' => $pass['pages'],
         'nightly'     => function_exists('pg_cron_job_is_enabled') && pg_cron_job_is_enabled('seo_a11y_job'),

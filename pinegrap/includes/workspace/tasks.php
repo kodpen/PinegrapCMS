@@ -383,6 +383,8 @@ function ws_task_brief($task, $assignees)
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
         'labels'           => array_values($labels),
+        // The task an item of whose checklist it was made of (subtasks.php).
+        'parent'           => ((int) ($task['parent_task_id'] ?? 0) > 0) ? array('id' => (int) $task['parent_task_id'], 'number' => ws_task_number($task['parent_task_id'])) : null,
     ) + ws_task_stage_fields($task);
 }
 
@@ -450,6 +452,7 @@ function ws_task_detail($viewer, $task)
     $detail['stages'] = (($detail['channel'] !== null) && ws_channel_stages_ready()) ? ws_channel_stages_view($channel) : array();
     $detail['work'] = ws_task_work_ready();
     $detail['checklist'] = ws_task_checklist_detail($viewer, $task, $detail['can_edit']);
+    $detail['parent'] = ws_subtask_parent_detail($viewer, $task);
     $detail['notes'] = ws_task_notes($viewer, $task);
     // "Files": the tagged files, the cover shown and the one stored.
     $detail = array_merge($detail, ws_task_files_detail($viewer, $task));
@@ -1201,6 +1204,9 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
 
     // The column it stood in is another now.
     ws_task_stage_announce($viewer, $task, $updated);
+
+    // A sub-task: its parent's item follows it (subtasks.php).
+    ws_subtask_status_changed($viewer, $updated, (string) $task['status']);
 
     return array('ok' => true, 'error' => '');
 }

@@ -136,13 +136,34 @@ function test_dashboard_v2_forms_rows()
 
 	pg_assert_same(5, count($rows), 'five rows');
 	pg_assert_same(5, PG_DASHBOARD_V2_FORMS_ROWS);
-	pg_assert_same(array('page_id', 'name', 'submissions'), array_keys($rows[0]), 'shape');
+	pg_assert_same(array('page_id', 'name', 'submissions', 'content'), array_keys($rows[0]), 'shape');
+	pg_assert_same(false, $rows[0]['content'], 'a form without the flag');
 	pg_assert_same('Contact', $rows[0]['name'], 'the form name');
 	pg_assert_same('quote-request', $rows[1]['name'], 'else the page name');
 	pg_assert_same('Custom Form', $rows[2]['name'], 'a form whose page is gone');
 	pg_assert_same(41, $rows[0]['submissions']);
 	pg_assert_same(10, $rows[0]['page_id']);
 	pg_assert_same(array(), pg_dashboard_v2_forms_rows(array(), array()), 'nothing submitted');
+}
+
+// A content form (the blog, a collection) keeps its count and goes after the
+// forms that may wait for a reply, even with more submissions.
+function test_dashboard_v2_forms_rows_content_last()
+{
+	$groups = array(
+		array('page_id' => '20', 'submissions' => '90', 'content' => '1'),
+		array('page_id' => '21', 'submissions' => '12', 'content' => '0'),
+		array('page_id' => '22', 'submissions' => '7', 'content' => '1'),
+		array('page_id' => '23', 'submissions' => '3', 'content' => '0'),
+	);
+	$names = array(20 => array('form_name' => 'Blog', 'page_name' => 'blog'));
+
+	$rows = pg_dashboard_v2_forms_rows($groups, $names);
+
+	pg_assert_same(array(21, 23, 20, 22), array_column($rows, 'page_id'), 'waiting forms first, content after, each by count');
+	pg_assert_same(90, $rows[2]['submissions'], 'the blog keeps its count');
+	pg_assert_same(true, $rows[2]['content'], 'marked as content');
+	pg_assert_same(false, $rows[0]['content'], 'a contact form is not');
 }
 
 // The period from its first midnight to tomorrow's, and the period before

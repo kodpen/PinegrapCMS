@@ -230,7 +230,7 @@ function test_launch_journey_first_week_ends()
 function test_launch_journey_stored_row()
 {
 	$empty = pg_launch_journey_stored_read('not json');
-	pg_assert_same(array('purpose' => '', 'suggested' => '', 'live_at' => 0, 'hidden' => array(), 'closed' => false), $empty);
+	pg_assert_same(array('purpose' => '', 'suggested' => '', 'booking' => false, 'live_at' => 0, 'hidden' => array(), 'closed' => false), $empty);
 
 	$read = pg_launch_journey_stored_read('{"purpose":"spaceship","hidden":["team","maintenance","team","x"],"live_at":-5,"closed":1}');
 	pg_assert_same('', $read['purpose'], 'an unknown purpose is not kept');
@@ -251,6 +251,24 @@ function test_launch_journey_stored_row()
 	$ignored = json_decode(pg_launch_journey_stored_change('', array('purpose' => 'nope', 'hide' => 'maintenance')), true);
 	pg_assert_same('', $ignored['purpose']);
 	pg_assert_same(array(), $ignored['hidden']);
+
+	// A booking template, once noted, stays noted.
+	$booked = pg_launch_journey_stored_change('', array('booking' => true));
+	pg_assert_true(pg_launch_journey_stored_read($booked)['booking'], 'a booking template is noted');
+	pg_assert_true(pg_launch_journey_stored_read(pg_launch_journey_stored_change($booked, array('booking' => false)))['booking'], 'and is never taken back');
+}
+
+// "Booking hours" for a site whose template places the booking widget,
+// whatever its purpose, right after the address; once only for a clinic.
+function test_launch_journey_booking_template_step()
+{
+	$facts = array('booking_template' => true);
+	pg_assert_same(array('domain_ssl', 'payment_live', 'booking_hours', 'mail'), array_slice(pg_launch_journey_steps('shop', $facts), 0, 4), 'a shop');
+	pg_assert_same(array('domain_ssl', 'booking_hours', 'search_open'), array_slice(pg_launch_journey_steps('blog', $facts), 0, 3), 'a blog');
+	pg_assert_same(array('domain_ssl', 'booking_hours', 'mail'), array_slice(pg_launch_journey_steps('company', $facts), 0, 3), 'a company');
+	pg_assert_same(1, count(array_keys(pg_launch_journey_steps('clinic', $facts), 'booking_hours')), 'a clinic once');
+	pg_assert_false(in_array('booking_hours', pg_launch_journey_steps('company', array('booking_template' => false)), true), 'no booking template, no step');
+	pg_assert_same(pg_launch_journey_steps('clinic'), pg_launch_journey_steps('clinic', array('booking_template' => false)), 'a clinic as before');
 }
 
 // What a request may change, and the template map.
