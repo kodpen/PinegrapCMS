@@ -94,7 +94,7 @@ function software_update_check($return_details = false)
     $details['available'] = ($decision['outcome'] === 'update');
 
     if (is_array($decision['release'])) {
-        $details['response'] = array('version' => $decision['release']['version'] . (($decision['release']['build'] !== '') ? ' (' . $decision['release']['build'] . ')' : ''));
+        $details['response'] = array('version' => pg_update_version_label($decision['release']['version'], $decision['release']['build']));
     }
 
     return $return_details ? $details : $details['available'];

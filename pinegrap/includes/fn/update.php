@@ -2301,7 +2301,7 @@ function pg_vendor_release_message($decision, $installed)
     $release = is_array($decision['release']) ? $decision['release'] : array('version' => '', 'build' => '');
 
     // A beta build is named with its version.
-    $label = $release['version'] . (($release['build'] !== '') ? ' (' . $release['build'] . ')' : '');
+    $label = pg_update_version_label($release['version'], $release['build']);
 
     switch ($decision['outcome']) {
         case 'update':
@@ -3194,6 +3194,20 @@ function pg_update_build_write($version, $build, $git_ref, $path = null)
     }
 
     return true;
+}
+
+/**
+ * A version as the update screens name it: with its beta build in brackets,
+ * so another build of the same version, or its stable release over a beta
+ * build, does not read as the same number twice.
+ *
+ * @param string $version
+ * @param string $build '' for a stable release
+ * @return string
+ */
+function pg_update_version_label($version, $build)
+{
+    return (string) $version . (((string) $build !== '') ? ' (' . $build . ')' : '');
 }
 
 /**
