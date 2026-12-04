@@ -60,8 +60,7 @@ function pg_aw_pick($ads, $display, $shuffle = null)
 function pg_aw_rotation($region)
 {
     $on = is_array($region) && !empty($region['slideshow']);
-    $seconds = $on ? (int)$region['slideshow_interval'] : 0;
-    if ($on && $seconds < 1) $seconds = 5;
+    $seconds = $on ? pg_ad_region_interval_seconds($region['slideshow_interval']) : 0;
     return array(
         '__ad_ride'     => $on ? 'carousel' : 'false',
         '__ad_interval' => $on ? (string)($seconds * 1000) : 'false',
