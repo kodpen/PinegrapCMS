@@ -16,6 +16,7 @@ module: look_examples
 ## What does `.pg-round` do?
 - It sets the control corner tokens to `--pg-radius-round`: `.pg-button` (and `-sm`), `.pg-seg` and `.pg-seg-item` (tabs are the same track, the chosen one the raised thumb, no underline), `.pg-input-sm` (a search field or select in a row), a search field of full size; a textarea keeps `--pg-radius-field`.
 - `.pg-icon-button` becomes a circle, 30 px; under 576 px both sizes are 40 px. Pressed (`aria-pressed`, `.is-active`) or open (`aria-expanded="true"`) it keeps the quiet gray fill. Its name goes in `title` and `aria-label`.
+- Under 576 px a tablist (`.pg-seg[role="tablist"]`) inside `.pg-round` spans the width and its tabs share it with 4 px padding, so five words stand whole at 375 px and the track never scrolls.
 - A tab's count is `.pg-seg-badge` (a small round badge after the word); it works outside the scope too.
 
 ## Where is it shown, and what pins it?
