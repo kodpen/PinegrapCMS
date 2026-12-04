@@ -6,7 +6,8 @@
  * (assets/js/workspace_note_groups.js), run in Node against a small stand-in
  * for the page (skipped where Node cannot run): what the My notes section
  * draws during a search, and how a move inside a folder is sent while a
- * search shows only part of the folder or a pinned note stands first.
+ * search shows only part of the folder or a pinned note stands first; the
+ * count of the My notes section.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -106,8 +107,9 @@ function ctxFor(search, notes, groups) {
         search: search,
         title: 'My notes',
         emptyText: search ? 'No note matches.' : 'No notes yet.',
-        section: function (key, title) {
+        section: function (key, title, count) {
             var box = new Node('div', 'section');
+            box.count = count;
             var head = new Node('div', 'head', title);
             var body = new Node('div', 'body');
             box.appendChild(head);
@@ -255,3 +257,25 @@ function test_workspace_note_groups_order_with_pinned()
 	pg_assert_same(array(), $result['topUp'], 'Move up on A, the first under the pinned note, sends nothing');
 }
 
+// A note shared with the person and kept in one of their folders is drawn
+// under My notes, so the section's count holds it: one loose own note and
+// that shared note make 2, where the own notes alone made 1.
+function test_workspace_note_groups_section_count()
+{
+	$result = workspace_note_groups_js_test_node('
+		var groups = [{ id: 7, name: "Work", count: 1 }];
+		var notes = [
+			{ id: 1, name: "mine", access: "owner", group_id: 0 },
+			{ id: 2, name: "theirs", access: "edit", group_id: 7, group_sort: 1 }
+		];
+
+		return { count: G.mine(ctxFor("", notes, groups)).count, found: G.mine(ctxFor("the", [notes[1]], groups)).count };
+	');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(2, $result['count'], 'the count holds the shared note drawn in a folder');
+	pg_assert_same(1, $result['found'], 'during a search the count is what was found');
+}

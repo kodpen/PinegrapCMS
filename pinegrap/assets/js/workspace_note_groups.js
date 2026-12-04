@@ -567,8 +567,6 @@
     // setGroups(groups), reload().
     function mine(ctx) {
         var kit = ctx.kit;
-        var parts = ctx.section('mine', ctx.title, ctx.mine.length, 'ws-nb-section-groups');
-        var section = parts.box;
         var groups = ctx.groups || [];
         var known = {};
 
@@ -577,19 +575,24 @@
         // A note whose group the list does not hold is drawn in no group.
         var loose = ctx.mine.filter(function (note) { return !known[Number(note.group_id || 0)]; });
 
-        // The notes a search found in the folders.
-        var foundInFolders = 0;
+        // Each folder with its notes; a search shows only the folders that
+        // hold what it found.
+        var folders = groups.map(function (group) {
+            return { group: group, notes: groupNotes(ctx.notes, group.id) };
+        }).filter(function (one) {
+            return !ctx.search || one.notes.length;
+        });
 
-        groups.forEach(function (group) {
-            var notes = groupNotes(ctx.notes, group.id);
+        // The notes in the folders, shared ones kept there included.
+        var foundInFolders = folders.reduce(function (sum, one) { return sum + one.notes.length; }, 0);
 
-            // A search shows only the folders that hold what it found.
-            if (ctx.search && !notes.length) {
-                return;
-            }
+        // The count is every note drawn under the section: the loose ones
+        // and each folder's.
+        var parts = ctx.section('mine', ctx.title, loose.length + foundInFolders, 'ws-nb-section-groups');
+        var section = parts.box;
 
-            foundInFolders += notes.length;
-            parts.body.appendChild(folder(ctx, group, notes));
+        folders.forEach(function (one) {
+            parts.body.appendChild(folder(ctx, one.group, one.notes));
         });
 
         // "No note matches." only when the search found nothing here, in a
