@@ -1127,11 +1127,18 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_billing_information .= lang('PO Number') . ': ' . $po_number . "\n";
     }
     
-    if (ECOMMERCE_TAX_EXEMPT == true) {
-        // if tax-exempt was checked
-        if ($tax_exempt) {
-            $output_billing_information .= lang('Tax-Exempt') . "\n";
-        }
+    // The tax-exempt line, and the reverse charge of a VAT id VIES confirmed,
+    // which exempts the order whatever the box setting is.
+    $vat_billing = pg_vat_customer_billing(
+        array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id),
+        (ECOMMERCE_TAX_EXEMPT == true));
+
+    if ($vat_billing['tax_exempt']) {
+        $output_billing_information .= lang('Tax-Exempt') . "\n";
+    }
+
+    if ($vat_billing['note'] !== '') {
+        $output_billing_information .= $vat_billing['note'] . "\n";
     }
     
     $output_unconverted_total = '';

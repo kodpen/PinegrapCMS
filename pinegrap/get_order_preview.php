@@ -1407,11 +1407,18 @@ function get_order_preview_content($properties) {
             $output_billing_information .= h(lang('PO Number')) . ': ' . h($po_number) . '<br />';
         }
         
-        if (ECOMMERCE_TAX_EXEMPT == true) {
-            // if tax-exempt was checked
-            if ($tax_exempt) {
-                $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
-            }
+        // The tax-exempt line, and the reverse charge of a VAT id VIES
+        // confirmed, which exempts the order whatever the box setting is.
+        $vat_billing = pg_vat_customer_billing(
+            array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id),
+            (ECOMMERCE_TAX_EXEMPT == true));
+
+        if ($vat_billing['tax_exempt']) {
+            $output_billing_information .= h(lang('Tax-Exempt')) . '<br />';
+        }
+
+        if ($vat_billing['note'] !== '') {
+            $output_billing_information .= h($vat_billing['note']) . '<br />';
         }
 
         $output_applied_gift_cards = '';
@@ -2885,6 +2892,7 @@ function get_order_preview_content($properties) {
                     orders.billing_state,
                     orders.billing_zip_code,
                     countries.name AS billing_country,
+                    orders.billing_country AS billing_country_code,
                     orders.billing_phone_number,
                     orders.billing_fax_number,
                     orders.billing_email_address,
@@ -2905,7 +2913,8 @@ function get_order_preview_content($properties) {
             $billing_city = $order['billing_city'];
             $billing_state = $order['billing_state'];
             $billing_zip_code = $order['billing_zip_code'];
-            $billing_country = $order['billing_country'];
+            // The country in the visitor's language, as the receipt prints it.
+            $billing_country = pg_geo_country_label($order['billing_country'] ?? '', $order['billing_country_code'] ?? '');
             $billing_phone_number = $order['billing_phone_number'];
             $billing_fax_number = $order['billing_fax_number'];
             $billing_email_address = $order['billing_email_address'];
@@ -2913,13 +2922,13 @@ function get_order_preview_content($properties) {
             $custom_field_2 = $order['custom_field_2'];
             $po_number = $order['po_number'];
 
-            $tax_exempt = false;
-
-            // If tax is enabled and tax-exempt is allowed, and customer selected
-            // that they are tax-exempt, then remember that.
-            if (ECOMMERCE_TAX and ECOMMERCE_TAX_EXEMPT and $order['tax_exempt']) {
-                $tax_exempt = true;
-            }
+            // Tax-exempt when the customer ticked the box the store offers,
+            // or by the reverse charge of a VAT id VIES confirmed.
+            $vat_billing = pg_vat_customer_billing(
+                array('tax_exempt' => $order['tax_exempt']) + pg_vat_order_columns($order_id),
+                (ECOMMERCE_TAX and ECOMMERCE_TAX_EXEMPT));
+            $tax_exempt = $vat_billing['tax_exempt'];
+            $vat_note = $vat_billing['note'];
 
             // get custom field information
             $query =
@@ -3449,6 +3458,7 @@ function get_order_preview_content($properties) {
             'billing_email_address' => $billing_email_address,
             'po_number' => $po_number,
             'tax_exempt' => $tax_exempt,
+            'vat_note' => $vat_note,
             'billing_form' => $billing_form,
             'billing_form_title' => $billing_form_title,
             'fields' => $fields,

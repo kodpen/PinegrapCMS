@@ -320,6 +320,51 @@ function pg_vat_order_note(array $order)
 }
 
 /**
+ * The tax-exempt line and the reverse-charge note the customer's order
+ * preview, receipt and receipt e-mail print in the billing block. The
+ * "Tax-Exempt" line follows the tax-exempt box only where the store offers
+ * it ($exempt_offered), but a VIES-confirmed VAT id makes the order
+ * tax-exempt whatever that setting is, so its note and the line always show:
+ * without them the customer sees a total without VAT and no reason. Pure.
+ *
+ * @param array $order          tax_exempt, and vat_id, vat_checked_at,
+ *                              vat_request_id when the columns exist
+ * @param bool  $exempt_offered the store offers the tax-exempt box
+ * @return array ('tax_exempt' => bool, 'note' => string)
+ */
+function pg_vat_customer_billing(array $order, $exempt_offered)
+{
+    $note = pg_vat_order_note($order);
+    $flag = !empty($order['tax_exempt']);
+
+    return array(
+        'tax_exempt' => ($note !== '') || ($exempt_offered && $flag),
+        'note' => $note,
+    );
+}
+
+/**
+ * An order's VAT check columns (vat_id, vat_checked_at, vat_request_id), or
+ * an empty array on a site whose orders table does not have them yet.
+ *
+ * @param int $order_id
+ * @return array
+ */
+function pg_vat_order_columns($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id < 1) || !pg_vat_order_ready()) {
+        return array();
+    }
+
+    return (array) db_item(
+        "SELECT vat_id, vat_checked_at, vat_request_id
+        FROM orders
+        WHERE id = '" . $order_id . "'");
+}
+
+/**
  * The tax number box's attributes on a designed checkout form, fitted to the
  * store's country: a Turkish store keeps them (10 or 11 digits); elsewhere
  * the digits-only pattern goes and the box takes an EU VAT id with its

@@ -73,6 +73,8 @@ function pg_op_flags($d, $currencies = array())
         'has_custom_field_2'        => $filled('custom_field_2_label'),
         'has_po_number'             => $filled('po_number'),
         'is_tax_exempt'             => $on('tax_exempt'),
+        // The reverse charge of a VAT id VIES confirmed (pg_vat_customer_billing()).
+        'has_vat_note'              => $filled('vat_note'),
         'has_currency_choice'       => count((array)$currencies) > 1,
         // A classic layout's parts: the shipping line, the totals' own
         // button, the one method's heading, the billing address's lines.
@@ -997,6 +999,7 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         '__billing_company'         => h((string)$d['billing_company']),
         '__billing_address_html'    => implode('<br>', array_map('h', $billing_lines)),
         '__billing_email'           => h((string)$d['billing_email_address']),
+        '__vat_note'                => h((string)($d['vat_note'] ?? '')),
         '__billing_phone'           => h((string)$d['billing_phone_number']),
         '__billing_fax'             => h((string)$d['billing_fax_number']),
         // The address's own parts, for a classic layout's lines.
