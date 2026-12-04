@@ -131,6 +131,31 @@ function mp_merchant_center_push($account, $rows) {
 
 	$currency = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
 
+	// The market the feeds are priced in: Google holds the feed's price in
+	// the feed's currency, so the push moves it the same way.
+	$settings = pg_product_feed_settings();
+
+	$market = pg_product_feed_market($settings['market_id']);
+
+	if ($market === false) {
+
+		return mp_error(lang('The market the feeds are priced in is switched off or its currency has no exchange rate.'));
+
+	}
+
+	$fixed = array();
+
+	if ($market !== null && $ids && function_exists('pg_market_prices_ready') && pg_market_prices_ready()) {
+
+		foreach ((array) db_items("SELECT product_id, price FROM market_prices
+			WHERE (market_id = " . (int)$market['id'] . ") AND (product_id IN (" . implode(',', $ids) . "))") as $row) {
+
+			$fixed[(int)$row['product_id']] = (int)$row['price'];
+
+		}
+
+	}
+
 	$language = defined('TRANSLATION_SOURCE_LANGUAGE') ? TRANSLATION_SOURCE_LANGUAGE : 'en';
 
 	$path = '/products/v1/accounts/' . $target['account'] . '/productInputs:insert?dataSource=' . rawurlencode($state['supplement']);
@@ -164,7 +189,8 @@ function mp_merchant_center_push($account, $rows) {
 		}
 
 		$item = pg_merchant_push_item($products[$product_id],
-			isset($sale_prices[$product_id]) ? $sale_prices[$product_id] : null, $currency);
+			isset($sale_prices[$product_id]) ? $sale_prices[$product_id] : null, $currency,
+			isset($fixed[$product_id]) ? $fixed[$product_id] : null, $market);
 
 		$call = pg_merchant_call($target['connection_id'], 'POST', $path,
 			pg_merchant_push_input($item, $language, $target['country'], $with_price, $with_stock));

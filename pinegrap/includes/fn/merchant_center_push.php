@@ -37,10 +37,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // for it (pg_product_feed_item()): the stored price, the offer price only when
 // it undercuts it, the feed's availability. A product switched off or flagged
 // out of stock is offered as out of stock until the next fetch drops it.
-function pg_merchant_push_item($product, $sale_price, $currency)
+// $market is the market the feeds are priced in (pg_product_feed_market(),
+// null for the base currency) and $fixed the product's fixed price there:
+// the price is moved into the market as the feed moves it, in its currency.
+function pg_merchant_push_item($product, $sale_price, $currency, $fixed = null, $market = null)
 {
     $price = (int) $product['price'];
     $offer = ($sale_price === null) ? 0 : (int) round((float) $sale_price);
+    $offer = (($offer > 0) && ($offer < $price)) ? $offer : null;
+
+    $priced = pg_product_feed_market_prices($price, $offer, $fixed, $market);
+
+    if (is_array($market)) {
+        $currency = $market['currency'];
+    }
 
     $availability = pg_product_feed_availability($product);
 
@@ -50,8 +60,8 @@ function pg_merchant_push_item($product, $sale_price, $currency)
 
     return array(
         'id'           => (string) (int) $product['id'],
-        'price'        => $price,
-        'sale_price'   => (($offer > 0) && ($offer < $price)) ? $offer : null,
+        'price'        => $priced['price'],
+        'sale_price'   => $priced['sale_price'],
         'currency'     => strtoupper(trim((string) $currency)),
         'availability' => $availability,
     );
