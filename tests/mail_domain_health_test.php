@@ -271,3 +271,12 @@ function test_mail_spf_bare_a_and_mx_name_the_sending_domain()
 	pg_assert_same('covered', pg_mail_spf_check(array('v=spf1 a ~all'), pg_mail_spf_expected('smtp', 'example.com'), 'example.com')['reason']);
 	pg_assert_same('not_named', pg_mail_spf_check(array('v=spf1 mx ~all'), pg_mail_spf_expected('smtp', 'smtp.example.net'), 'example.com')['reason'], 'a host of another domain');
 }
+
+// A record pasted as quoted strings on separate lines (a zone file's
+// parentheses) is one key: the quotes and the white space between them go.
+function test_mail_dkim_key_from_quoted_chunks_on_lines()
+{
+	pg_assert_same(MAIL_HEALTH_KEY, pg_mail_dkim_key("( \"v=DKIM1; k=rsa; \"\n\t\"p=MIIBIjANBgkqhkiG9w0BAQEFAAOC\"\r\n  \"AQ8AMIIBCgKCAQEAx1y2\" )"));
+	pg_assert_same(MAIL_HEALTH_KEY, pg_mail_dkim_key('"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOC" "AQ8AMIIBCgKCAQEAx1y2"'));
+	pg_assert_same('match', pg_mail_dkim_check(array("\"v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOC\"\t\"AQ8AMIIBCgKCAQEAx1y2\""), 'p=' . MAIL_HEALTH_KEY, 'smtp')['reason']);
+}

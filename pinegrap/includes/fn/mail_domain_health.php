@@ -337,9 +337,10 @@ function pg_mail_dkim_key($record)
 {
     $record = (string) $record;
 
-    // pg_dkim_txt_record() writes a zone line: name IN TXT "v=DKIM1; …".
+    // pg_dkim_txt_record() writes a zone line: name IN TXT "v=DKIM1; …"; a
+    // long record may be quoted strings apart, on one line or several.
     if (preg_match('/"(.*)"/s', $record, $match)) {
-        $record = str_replace(array('" "', '""'), '', $match[1]);
+        $record = preg_replace('/"\s*"/', '', $match[1]);
     }
 
     $tags = pg_mail_dns_tags($record);
