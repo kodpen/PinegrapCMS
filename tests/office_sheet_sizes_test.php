@@ -226,3 +226,34 @@ JS
 	pg_assert_same(null, $result['empty'], 'an empty field is refused');
 	pg_assert_same(null, $result['word'], 'a word is refused');
 }
+
+// A workbook whose windows are locked (the reader's sizes.locked) is not
+// offered Freeze top row, also after other sizes changed the sheet in the
+// list: the save would refuse it, and every change with it.
+function test_office_sheet_sizes_windows_locked()
+{
+	$result = office_sheet_sizes_test_node(<<<'JS'
+var S = window.pgOfficeView.sheetSizes;
+var sheets = [
+	{ name: 'One', rows: [{ n: 1, cells: ['a'] }], sizes: { widths: [], width: null, height: null, frozen: 0, locked: true }, edit: { ok: true } },
+	{ name: 'Two', rows: [{ n: 1, cells: ['b'] }], sizes: { widths: [], width: null, height: null, frozen: 0 }, edit: { ok: true } },
+	{ name: 'Three', rows: [] }
+];
+var list = [];
+L.size(list, 0, 'width', 1, 12);
+L.size(list, 1, 'width', 1, 12);
+var book = L.book(sheets, list);
+console.log(JSON.stringify({
+	sent: sheets.map(S.freezable),
+	listed: book.sheets.map(S.freezable)
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, true, true), $result['sent'], 'Freeze top row left out only on the locked workbook\'s sheet');
+	pg_assert_same(array(false, true, true), $result['listed'], 'the lock kept when a width changes the sheet in the list');
+}
