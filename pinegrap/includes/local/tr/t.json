@@ -8191,6 +8191,7 @@
     "The stock is not put back: correct it by hand.": "Stok geri eklenmez: elle düzeltin.",
     "The stock locations could not all be saved.": "Stok konumlarının tümü kaydedilemedi.",
     "The stock of orders with no tracking number is put back.": "Takip numarası olmayan siparişlerin stoğu geri konur.",
+    "The stock of these products stayed above the count (counted / stock now), because other stock locations still hold pieces of them: {var:1}. Correct the stock at those locations.": "Bu ürünlerin stoğu sayımın üstünde kaldı (sayılan / şimdiki stok), çünkü başka stok konumlarında hâlâ adetleri var: {var:1}. Stoğu o konumlarda düzeltin.",
     "The stock of this product changed while the screen was open: it is now {var:1}; the count you typed was not saved.": "Ekran açıkken bu ürünün stoğu değişti: şu an {var:1}; yazdığınız miktar kaydedilmedi.",
     "The stock of {var:1} was sent; its price is sent once TikTok Shop approves its product.": "{var:1} stoğu gönderildi; fiyatı, TikTok Shop ürünü onayladığında gönderilir.",
     "The stock quantity was left alone on {var:1} of them, because the new quantity would be too large.": "Bunlardan {var:1} tanesinin stok miktarı, yeni miktar çok büyük olacağı için değiştirilmedi.",

@@ -262,6 +262,7 @@
     "A bundle cannot hold itself.": "Bir paket kendisini içeremez.",
     "A bundle item quantity is a whole number from 1 to {var:1}.": "Paket kalemi miktarı 1 ile {var:1} arasında bir tam sayıdır.",
     "A bundle priced as the sum of its products takes no price of its own.": "Ürünlerinin toplamıyla fiyatlanan bir paketin kendi fiyatı olmaz.",
+    "A bundle: its products are counted": "Paket: içindeki ürünler sayılır",
     "A buoy in the sheltered outer bay, with the harbour launch to bring you ashore.": "Korunaklı dış koyda bir şamandıra; liman botu sizi karaya getirir.",
     "A burst pipe, a flood or no power?": "Patlak boru, su baskını ya da elektrik kesintisi mi?",
     "A bus stop at the door, and a lift back home while your car is serviced": "Kapıda otobüs durağı; aracınız servisteyken eve bırakma",

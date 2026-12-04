@@ -363,17 +363,84 @@ function erp_stock_count_line_label($product_id)
 }
 
 /**
+ * Why a counted line is not applied: its product stopped tracking stock or
+ * became a bundle after it was counted. A scan refuses both, so only a
+ * change made while the count was open leads here; writing such a product
+ * would set the stock of an untracked product (and mark it out of stock at
+ * 0, which takes it off the marketplaces) or a bundle's own stock, which is
+ * its components'.
+ *
+ * @param bool $tracked  products.inventory = 1
+ * @param bool $bundle   products.bundle = 1
+ * @return string  '' when the line is applied, 'untracked' or 'bundle'
+ */
+function erp_stock_count_line_skip($tracked, $bundle)
+{
+    if (!$tracked) {
+        return 'untracked';
+    }
+
+    return $bundle ? 'bundle' : '';
+}
+
+/**
+ * The note a skipped line carries on the count.
+ *
+ * @param string $skip  erp_stock_count_line_skip()
+ * @return string
+ */
+function erp_stock_count_line_skip_text($skip)
+{
+    if ($skip === 'untracked') {
+        return lang('Stock not tracked');
+    }
+
+    return ($skip === 'bundle') ? lang('A bundle: its products are counted') : '';
+}
+
+/**
+ * The warning after an apply for the products whose stock stayed above the
+ * count: with stock locations a decrease takes only what the default
+ * location holds (pg_stock_total_delta()), so pieces kept at another
+ * location are still in the store's stock.
+ *
+ * @param array $above  list of ['name' => string, 'counted' => int, 'left' => int]
+ * @return string  '' when every product took the counted figure
+ */
+function erp_stock_count_above_notice($above)
+{
+    $names = array();
+
+    foreach ((array) $above as $row) {
+        $names[] = (string) $row['name'] . ' (' . erp_quantity_text((int) $row['counted']) . ' / ' . erp_quantity_text((int) $row['left']) . ')';
+    }
+
+    if (!$names) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'The stock of these products stayed above the count (counted / stock now), because other stock locations still hold pieces of them: {var:1}. Correct the stock at those locations.',
+        'vars' => implode(', ', $names),
+    ));
+}
+
+/**
  * Apply the count: every product on it gets the stock that was counted, and
  * what it had before is kept on the line. Products not on the count are left.
  *
  * @param int $count_id
  * @param int $user_id
- * @return array ['success' => bool, 'error' => string, 'changed' => int, 'lines' => int]
+ * A line whose product stopped tracking stock or became a bundle while the
+ * count was open is left as it is (erp_stock_count_line_skip()).
+ *
+ * @return array ['success' => bool, 'error' => string, 'changed' => int, 'lines' => int,
+ *               'skipped' => int, 'above' => list of ['name', 'counted', 'left']]
  */
 function erp_stock_count_apply($count_id, $user_id)
 {
     $fail = function ($message) {
-        return array('success' => false, 'error' => $message, 'changed' => 0, 'lines' => 0);
+        return array('success' => false, 'error' => $message, 'changed' => 0, 'lines' => 0, 'skipped' => 0, 'above' => array());
     };
 
     if (!erp_tx_begin()) {
@@ -387,7 +454,8 @@ function erp_stock_count_apply($count_id, $user_id)
         return $fail(lang('Only an open count can be applied.'));
     }
 
-    $items = (array) db_items("SELECT i.product_id, i.counted, p.inventory_quantity
+    $items = (array) db_items("SELECT i.product_id, i.counted, p.inventory, p.inventory_quantity,
+            p.name, p.short_description
         FROM erp_stock_count_items i
         INNER JOIN products p ON p.id = i.product_id
         WHERE i.count_id = '" . (int) $count_id . "'
@@ -399,16 +467,22 @@ function erp_stock_count_apply($count_id, $user_id)
     }
 
     $changed = 0;
+    $skipped = 0;
     $touched = array();
+    $above = array();
+    $bundles = pg_bundle_ids_among(array_column($items, 'product_id'));
 
     foreach ($items as $item) {
         $before = (int) $item['inventory_quantity'];
         $counted = (int) $item['counted'];
+        $skip = erp_stock_count_line_skip((string) $item['inventory'] === '1', isset($bundles[(int) $item['product_id']]));
 
         $ok = erp_query("UPDATE erp_stock_count_items SET system_before = '" . $before . "'
             WHERE count_id = '" . (int) $count_id . "' AND product_id = '" . (int) $item['product_id'] . "'");
 
-        if (($ok !== false) && ($before !== $counted)) {
+        if ($skip !== '') {
+            $skipped++;
+        } elseif (($ok !== false) && ($before !== $counted)) {
             // With stock locations the count sets the total through the
             // writer at the default location, inside this transaction: an
             // increase lands there, a decrease takes what it holds there.
@@ -425,6 +499,14 @@ function erp_stock_count_apply($count_id, $user_id)
                     WHERE id = '" . (int) $item['product_id'] . "'");
             } else {
                 $left = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $item['product_id'] . "'");
+
+                if ($left > $counted) {
+                    $above[] = array(
+                        'name' => (trim((string) $item['short_description']) !== '') ? (string) $item['short_description'] : (string) $item['name'],
+                        'counted' => $counted,
+                        'left' => $left,
+                    );
+                }
 
                 $ok = erp_query("UPDATE products SET out_of_stock = '" . (($left <= 0) ? 1 : 0) . "',
                         timestamp = UNIX_TIMESTAMP()"
@@ -465,7 +547,7 @@ function erp_stock_count_apply($count_id, $user_id)
 
     erp_event_stock_count((int) $count_id, $changed);
 
-    return array('success' => true, 'error' => '', 'changed' => $changed, 'lines' => count($items));
+    return array('success' => true, 'error' => '', 'changed' => $changed, 'lines' => count($items), 'skipped' => $skipped, 'above' => $above);
 }
 
 /**
