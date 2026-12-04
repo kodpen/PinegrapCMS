@@ -234,7 +234,7 @@ function test_svg_sanitize_sheet_reaches_use_copies()
 	$p = isset($m[1]) ? $m[1] : '?';
 
 	pg_assert_contains('<style>.' . $p . 'cls-1{fill: #e30613}' . "\n" . '.' . $p . 'cls-2{fill: url(#' . $p . 'g)}' . "\n" . '#' . $p . 'star{stroke: #000; stroke-width: 2}' . "\n"
-		. '#art g .' . $p . 'cls-1{opacity: .5}' . "\n" . '#art rect{stroke: blue}' . "\n" . '.' . $p . 'cls-2{opacity: 1}' . "\n" . '#art #art{fill: red}</style>', $out, 'id and class rules unscoped, the rest under the root');
+		. '#art g .' . $p . 'cls-1{opacity: .5}' . "\n" . '#art rect{stroke: blue}' . "\n" . '.' . $p . 'cls-2{opacity: 1}' . "\n" . '#art{fill: red}</style>', $out, 'id and class rules unscoped, the rest under the root');
 	pg_assert_contains('<linearGradient id="' . $p . 'g">', $out, 'ids renamed');
 	pg_assert_contains('<symbol id="' . $p . 's" viewBox="0 0 10 10">', $out, 'a symbol renamed');
 	pg_assert_contains('<rect id="' . $p . 'star" class="' . $p . 'cls-2" width="5" height="5"/>', $out, 'id and class renamed');
@@ -279,4 +279,17 @@ function test_svg_sanitize_use_with_both_hrefs()
 	pg_assert_contains('href="#r" xlink:href="#r" x="5"/>', $out, 'both references stay');
 	pg_assert_contains('"http://www.w3.org/1999/xlink" xlink:href="#r" x="6"/>', $out, 'the outside href goes, the use stays');
 	svg_sanitize_assert_clean($out, 'use with both');
+}
+
+// A rule on the root's own id starts at the root: it is not put under the
+// root a second time (#logo #logo matches nothing).
+function test_svg_sanitize_rule_on_root_id()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<style>#logo{fill:red} #logo.dark{fill:#000}</style><rect width="1" height="1"/>', ' id="logo"'));
+
+	pg_assert_true((bool) preg_match('#<style>\#logo\{fill: red\}\n\#logo\.pgsvg-[0-9a-f]{10}-dark\{fill: \#000\}</style>#', $out), 'the root rule stays on the root');
+	pg_assert_same($out, pg_svg_sanitize($out), 'a sanitized file comes through unchanged');
+
+	$old = pg_svg_sanitize(svg_sanitize_doc('<style>#logo #logo{fill:red}</style><rect width="1" height="1"/>', ' id="logo"'));
+	pg_assert_contains('<style>#logo{fill: red}</style>', $old, 'a rule saved doubled is mended');
 }

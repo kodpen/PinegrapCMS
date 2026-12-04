@@ -290,6 +290,12 @@ function pg_svg_sanitize_selectors($prelude, $context, &$classes = null)
             }, $part);
         }
 
+        // A selector starting at the root's own id already starts at the
+        // root; under the root again (#root #root) it would match nothing.
+        if (preg_match('/^#' . preg_quote($root_id, '/') . '(?![a-zA-Z0-9_-])/', $part)) {
+            $scoped = false;
+        }
+
         if (preg_match_all('/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/', $part, $found)) {
             $classes += array_flip($found[1]);
         }
