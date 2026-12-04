@@ -5007,6 +5007,7 @@
     "The home page cannot be found.": "Ana sayfa bulunamadı.",
     "The home page is in this design": "Ana sayfa bu tasarımda",
     "The home page is not deleted from here.": "Ana sayfa buradan silinmez.",
+    "The home page is not drawn from a design, so it has no other language and nobody is redirected from it. Choose Every page of a design, or draw the home page in the Page Design Studio.": "Ana sayfa bir tasarım sayfası değil; başka dili olmadığı için oradan kimse yönlendirilmez. «Bir tasarımın tüm sayfaları» seçeneğini seçin ya da ana sayfayı Sayfa Tasarım Stüdyosu'nda yapın.",
     "The home page is not moved through the API.": "Ana sayfa API üzerinden taşınmaz.",
     "The home page is one of them: until another page is marked as home, the site has none.": "Ana sayfa da bunların arasında: başka bir sayfa ana sayfa olarak işaretlenene kadar sitenin ana sayfası olmaz.",
     "The home page only": "Yalnızca ana sayfa",
