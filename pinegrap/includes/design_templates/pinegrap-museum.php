@@ -243,6 +243,8 @@ return array(
     // so it holds under any look and palette.
     'look'        => 'editorial',
     'palette'     => 'burgundy',
+    'palettes'    => array('plum', 'ink-sand', 'burgundy'),
+    'looks'       => array('editorial', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

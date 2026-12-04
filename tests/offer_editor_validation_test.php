@@ -205,3 +205,29 @@ function test_offer_editor_confirms_use_the_panel_look()
 	pg_assert_contains("window.pgConfirm({ look: 'a', afterClose: true, title: L.keyCodesDeleteTitle,", $js);
 	pg_assert_contains("window.pgConfirm({ look: 'a', afterClose: true, title: L.deleteTitle,", $js);
 }
+
+function test_offer_editor_date_edit_clears_the_server_date_message()
+{
+	$js = offer_editor_validation_js();
+	// The server's "Please enter a start date and an end date." stays under
+	// the dates only until they are edited or the period changes; before, it
+	// stayed until the next save, under an Open-ended offer too.
+	pg_assert_contains("function datesEdited() { delete serverErrors['offer.dates']; touch(); }", $js);
+	pg_assert_contains("S.offer.period = el.getAttribute('data-period'); datesEdited(); render(); break;", $js, 'the period buttons');
+	pg_assert_same(2, substr_count($js, "S.offer.start_date = displayToIso(el.value); datesEdited();"), 'start: change and input');
+	pg_assert_same(2, substr_count($js, "S.offer.end_date = displayToIso(el.value); datesEdited();"), 'end: change and input');
+}
+
+function test_offer_editor_refuses_a_date_the_calendar_has_not()
+{
+	$js = offer_editor_validation_js();
+	// "31/2/2026" read as 2026-02-31 left the button at "Create" and the
+	// server refused it; a day the month does not have now reads as no date,
+	// so the dates' own line asks for it before the save.
+	$start = strpos($js, 'function displayToIso(text) {');
+	$end = strpos($js, 'function icon(name)');
+	pg_assert_true($start !== false && $end > $start, 'displayToIso() is found');
+	$body = substr($js, $start, $end - $start);
+	pg_assert_contains("var probe = new Date(Date.UTC(+y, +mo - 1, +d));", $body);
+	pg_assert_contains("if (probe.getUTCFullYear() !== +y || probe.getUTCMonth() !== +mo - 1 || probe.getUTCDate() !== +d) { return ''; }", $body);
+}

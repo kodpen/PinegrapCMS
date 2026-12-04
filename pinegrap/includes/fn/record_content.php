@@ -322,7 +322,9 @@ function pg_rec_content_rows($group, $q, $offset, $limit)
             SELECT MIN(fd.id) FROM form_data AS fd WHERE fd.form_id = forms.id AND fd.form_field_id = '" . $title_field . "')"
         : '';
     $title = ($title_field > 0) ? 'title_data.data' : "''";
-    $where = "forms.page_id = '" . $form . "' AND forms.complete = '1'";
+    // A record saved for later (the "New post" window makes one) is listed
+    // as not live.
+    $where = "forms.page_id = '" . $form . "'";
     $like = pg_rec_content_like($q);
 
     if ($like !== '') {
@@ -331,7 +333,7 @@ function pg_rec_content_rows($group, $q, $offset, $limit)
 
     $count = (int) db_value("SELECT COUNT(*) FROM forms $title_join WHERE $where");
     $rows = (array) db_items(
-        "SELECT forms.id, forms.reference_code, forms.address_name, $title AS title,
+        "SELECT forms.id, forms.reference_code, forms.address_name, forms.complete, $title AS title,
             GREATEST(forms.submitted_timestamp, forms.last_modified_timestamp) AS stamp
         FROM forms
         $title_join
@@ -362,7 +364,7 @@ function pg_rec_content_live($form, $group, $rows)
     $ids = array();
 
     foreach ((array) $rows as $row) {
-        if ((string) $row['reference_code'] !== '') {
+        if (((string) $row['reference_code'] !== '') && !empty($row['complete'])) {
             $ids[] = (int) $row['id'];
         }
     }

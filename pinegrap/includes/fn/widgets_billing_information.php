@@ -81,7 +81,8 @@ function pg_bi_start_values($order, $contact, $update_contact_off)
     $values['tax_number'] = isset($contact['tax_number']) ? (string)$contact['tax_number'] : '';
     $values['tax_office'] = isset($contact['tax_office']) ? (string)$contact['tax_office'] : '';
     $values['opt_in'] = (!empty($order['opt_in']) && (string)$order['opt_in'] === '1') ? '1' : '';
-    $values['tax_exempt'] = (!empty($order['tax_exempt']) && (string)$order['tax_exempt'] === '1') ? '1' : '';
+    // Never ticked by a reverse charge VIES confirmed (pg_tax_exempt_box_start()).
+    $values['tax_exempt'] = pg_tax_exempt_box_start($order);
     $values['update_contact'] = $update_contact_off ? '' : '1';
     return $values;
 }

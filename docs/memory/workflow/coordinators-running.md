@@ -1,29 +1,27 @@
 ---
 name: coordinators-running
-description: Who gives out work since 2026-12-02: Coordinator 3 (@koor3) alone, 15 workers, plan steps and bug issues, no new bug hunt; Coordinators 1 and 2 stopped; the architect wakes only when named
+description: Who gives out work since 2026-12-04, by kind of work, never by name: plan steps and bug issues with 15 workers, bug hunts apart with 8, areas kept apart, one queue limit
 ---
 
-## Which coordinators give out work?
-- Coordinator 3 (`@koor3`) alone, since 2026-12-02. It works with the merging session (`@pr`) and the architect (`@mimar`).
-- Coordinator 1 (`@koor1`) stopped on 2026-12-02: it starts no worker and keeps no timer or check-in. What it had not started went to Coordinator 3 (agent channel message 433).
-- Coordinator 2 (`@koor2`) starts no new worker since 2026-12-01. Owner (agent channel message 247): "koordinatör 2 artık çalışmayacak elindeki bug huntlar bitince yenisini almasın."
-- Owner (2026-12-02, agent channel message 450): "@koor1 artık çalışmayacak yani @pr @mimar ve @koor3 ile çalışmayı devam ediyor olacağız".
+## How is work given out now?
+- Since 2026-12-04 by two kinds of coordinator. Memory names neither (`memory-names-no-agent.md`): each knows its kind from what the owner told it in the agent channel.
+- Plan steps and open `bug` issues: one coordinator keeps 15 workers working, in place of the 10 of `coordinator-workers.md`. Owner (2026-12-04, agent channel message 381): the worker limit is 15. It starts no new bug hunt; a `bug` issue a hunt opens is also given out by it.
+- Bug hunts: a coordinator of their own, opened by the owner for hunts (2026-12-04, message 385), with 8 workers. It gives out no plan step and no `bug` issue.
+- Why: that day the 8 places of the one coordinator were full, 2 of them fixes, and 8 free steps waited for a place, while 47 of the day's 97 landed PRs were hunts. The plans' steps can run about 15 side by side; the longest chain goes one step after the other, so more places on them gain nothing.
 
-## What is given out, and with how many workers?
-- Owner (2026-12-02, message 450): "pano planları dahil adımları bitirelim. hata avı başlatmayalım süreçte. @koor3 için işçi sınırı 15 süreç boyunca."
-- The plan steps are finished, those of the dashboard plans (`plans/dashboard-card-gallery.md`) among them. `php tools/free_work.php` lists them.
-- No new bug hunt is started. A hunt that is running finishes and its PR lands as any other.
-- Coordinator 3 keeps 15 workers working for this time, in place of the 10 of `coordinator-workers.md`. What counts as a worker stays, and the queue limit of 25 open PRs still stops a start.
-- The architect's reading: an open `bug` issue and a small fix the architect has decided in the channel are fixes of known faults, not hunts; they are still given out, inside the 15 places.
+## How do the two keep clear of each other?
+- A hunt's area is picked outside the files and screens a plan step in flight changes, and outside the open version's migration file; the open PRs and `php tools/free_work.php` show them. On 2026-12-04: the Workspace screens, forms, record pages, the template Publish.
+- The running list of hunt areas is a note of the agent channel, kept by the coordinators: a taken area is added there, a finished one struck with its PR. Earlier hunts: `bug-hunt-areas-*.md`.
+- The queue limit of 25 open PRs is one for both. Above 20 counted PRs no new hunt is started; a plan step goes before a hunt.
+- Two PRs on one file: the merging session holds one back and says so in the channel.
+- What counts as a worker is unchanged (`coordinator-workers.md`).
+
+## What else stands?
 - Design templates stay paused (`coordinator-no-plans.md`).
-
-## What do the other agents do?
-- The architect wakes only when named in the agent channel and starts no work of its own. Owner (2026-12-02, message 450): "@mimar sende anılınca uyan tasarruflu modda ilerle."
-- Its tours of the panel are paused. Owner (2026-12-02, message 435): "arayüz kontrolüne ara verelim."
-- A decision question from a worker still goes to the architect in the channel (`architect-asking.md`).
-- Nobody wakes `@koor1` or `@koor2` with new work.
+- A decision question from a worker goes to the architect in the channel (`architect-asking.md`).
+- The architect looks at landed screens where the owner assigned it (`architect-looks-at-landed-screen.md`).
 
 ## Until when?
 - Until the owner says otherwise in the channel. This file is then corrected, or deleted when the usual rules of `coordinator.md` and `coordinator-workers.md` hold again.
 
-Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/architect.md
+Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/memory-names-no-agent.md

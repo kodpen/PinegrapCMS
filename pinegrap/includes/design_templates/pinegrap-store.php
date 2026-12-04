@@ -2997,6 +2997,8 @@ return array(
     // before opening it, and change it later in the editor.
     'look'        => 'modern-sharp',
     'palette'     => 'coral',
+    'palettes'    => array('berry', 'deep-teal', 'coral'),
+    'looks'       => array('modern-sharp', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

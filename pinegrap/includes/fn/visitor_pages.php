@@ -217,11 +217,13 @@ function pg_visitor_pages_home_names()
 }
 
 /**
- * Page views of a window by recorded page name, from the content rollup.
+ * Page views of a window by recorded page name, from the content rollup,
+ * with the item each name was counted for, so a record's address finds its
+ * record (pg_visitor_record_key_map()).
  *
  * @param string $first Y-m-d
  * @param string $last  Y-m-d
- * @return array list of array('page_name', 'views')
+ * @return array list of array('page_name', 'item_type', 'item_id', 'views')
  */
 function pg_visitor_pages_views($first, $last)
 {
@@ -229,10 +231,10 @@ function pg_visitor_pages_views($first, $last)
         return array();
     }
 
-    $rows = db_items("SELECT page_name, SUM(views) AS views
+    $rows = db_items("SELECT page_name, item_type, item_id, SUM(views) AS views
         FROM visitor_content_hourly
         WHERE stat_date >= '" . e($first) . "' AND stat_date <= '" . e($last) . "'
-        GROUP BY page_name
+        GROUP BY page_name, item_type, item_id
         ORDER BY views DESC
         LIMIT " . PG_VISITOR_PAGES_DEPTH);
 
@@ -295,7 +297,31 @@ function pg_visitor_pages_window($to, $days)
 }
 
 /**
- * The pages of a window, joined, with their scores.
+ * Rows of the join with the record a record's address names: record_id,
+ * title (null when none or untitled), form_name and reference_code ('' when
+ * none). Pure.
+ *
+ * @param array $rows    pg_visitor_pages_join() rows
+ * @param array $records pg_visitor_record_keys()
+ * @return array
+ */
+function pg_visitor_pages_with_records(array $rows, array $records)
+{
+    foreach ($rows as $key => $row) {
+        $record = isset($records[(string) $key]) ? $records[(string) $key] : null;
+
+        $rows[$key]['record_id'] = $record ? (int) $record['record_id'] : null;
+        $rows[$key]['title'] = ($record && ($record['title'] !== '')) ? $record['title'] : null;
+        $rows[$key]['form_name'] = $record ? (string) $record['form_name'] : '';
+        $rows[$key]['reference_code'] = $record ? (string) $record['reference_code'] : '';
+    }
+
+    return $rows;
+}
+
+/**
+ * The pages of a window, joined, with their scores and the records their
+ * addresses name.
  *
  * @param string|int $from   Y-m-d or first moment
  * @param string|int $to     Y-m-d or last moment counted
@@ -321,6 +347,13 @@ function pg_visitor_pages($from, $to, $google)
     if ($rows) {
         $rows = pg_visitor_pages_join($google_rows, $landing_rows, $views, pg_visitor_pages_records(array_keys($rows)), $site_url, $home_names);
     }
+
+    // The record of an address is the one the rollup counted its views for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+
+    $addresses = array_values(array_filter(array_map('strval', array_keys($rows)), 'pg_visitor_record_is_address'));
+    $records = $addresses ? pg_visitor_record_keys($addresses, pg_visitor_record_key_map($views, $home_names)) : array();
+    $rows = pg_visitor_pages_with_records($rows, $records);
 
     return array(
         'rows'         => $rows,

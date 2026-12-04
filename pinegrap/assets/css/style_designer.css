@@ -624,6 +624,16 @@
 .sd-nc-btn { height: 30px; padding: 0 .8rem; border: 1px solid var(--sd-panel-border); border-radius: 8px; background: transparent; color: var(--sd-text); font-size: 12px; }
 .sd-nc-btn.sd-nc-primary { border-color: var(--sd-accent); background: var(--sd-accent); color: var(--sd-on-accent); }
 .sd-nc-btn:disabled { opacity: .45; }
+/* "New post" (the part 'newrecord'): the head's two lines, a field's
+   star, the address line under the Title, a text of several lines. */
+.sd-nr-titles { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.sd-nr-titles .sd-pw-title, .sd-nr-titles .sd-nc-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-nr-req { margin-left: .15rem; color: var(--sd-danger); }
+.sd-nr-addr { display: flex; align-items: center; gap: .35rem; margin-top: .3rem; min-width: 0; }
+.sd-nr-url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-nc-input.sd-nr-area { height: auto; min-height: 72px; padding: .35rem .5rem; resize: vertical; }
+.sd-nr-line { margin-top: .9rem; }
+.sd-pw-sheet .sd-nc-input.sd-nr-area { height: auto; }
 /* A phone: a sheet of the full height from the bottom, under the top bar;
    rows of 44 px, the three-dot button always shown, no key hints. */
 .sd-pw.sd-pw-sheet { left: 0; right: 0; top: 58px; bottom: 0; width: auto; max-height: none; border-radius: 20px 20px 0 0; border-bottom: 0; }
@@ -7818,6 +7828,32 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
     padding: .35rem .5rem; border-radius: 3px; line-height: 1.45;
 }
 .sd-choice-hint { font-size: .64rem; color: var(--sd-text-muted, #8b9ab0); margin-top: .2rem; line-height: 1.5; }
+/* ── Condition rows of a form field's rule (Form Field panel) ──────────
+   "Show this field if" / "Require this field if": the join pick list, one
+   row per condition (other field, test, ×) with its answer part under it,
+   the gone field in the warning tint of the choices editor, and the link
+   that adds a row. */
+.sd-cf-rule { display: flex; flex-direction: column; gap: .3rem; }
+.sd-cf-cond { display: flex; flex-direction: column; gap: .25rem; padding: .3rem; border-radius: 3px;
+    border: 1px solid var(--sd-panel-border, #2e333a); }
+.sd-cf-cond-line { display: flex; align-items: center; gap: .25rem; }
+.sd-cf-cond-line .sd-cf-cond-field,
+.sd-cf-cond-line .sd-cf-cond-op { flex: 1 1 50%; min-width: 0; }
+.sd-cf-cond-del { min-width: 32px; min-height: 32px; }
+/* A narrow column (a phone): the other field on its own line, the test and
+   "×" under it, so neither pick list is cut to a few letters. */
+.sd-rcol-narrow .sd-cf-cond-line { flex-wrap: wrap; }
+.sd-rcol-narrow .sd-cf-cond-line .sd-cf-cond-field { flex-basis: 100%; }
+.sd-cf-cond-del:hover { color: #f85149; }
+.sd-cf-cond-chips { padding: 0; min-height: 0; }
+.sd-cf-chip { cursor: default; max-width: 100%; }
+.sd-cf-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sd-cf-chip-del { border: 0; background: transparent; color: inherit; padding: 0 0 0 .15rem; line-height: 1; cursor: pointer; }
+.sd-cf-chip-del:hover { color: #f85149; }
+.sd-cf-cond.is-gone { border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.10); }
+.sd-cf-cond-gone { font-size: .7rem; color: #b45309; line-height: 1.45; }
+.sd-cf-rule-add { align-self: flex-start; padding: 0; font-size: .72rem; text-decoration: none; }
+
 /* Overview tree: folded children (a <select>'s options are edited in the
    Choices panel, so the tree shows a count instead of five rows). */
 .sd-tree-fold-badge {
@@ -8465,6 +8501,10 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-th-check { margin-left: auto; color: #58a6ff; }
 .sd-th-new { align-items: center; justify-content: center; text-align: center; border-style: dashed; min-height: 120px; }
 .sd-th-new-icon { font-size: 22px; color: #58a6ff; }
+/* A section's groups: the template's suggestions first, then all. */
+.sd-th-group { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #8b949e; margin: 0 0 6px; }
+.sd-th-group .bi { color: #d2a8ff; }
+:is(.sd-th-looks, .sd-th-pals) + .sd-th-group { margin-top: 12px; }
 
 /* The little page each look card draws, in the palette of the moment. */
 .sd-th-demo { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-bottom: 4px; background: #fff; border-radius: 6px; color: #212529; min-height: 88px; }

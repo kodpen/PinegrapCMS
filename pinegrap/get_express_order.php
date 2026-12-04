@@ -2825,11 +2825,9 @@ function get_express_order_content($properties) {
                     $form->assign_field_value('update_contact', '1');
                 }
                 
-                if ($order['tax_exempt'] == 1) {
-                    $form->assign_field_value('tax_exempt', '1');
-                } else {
-                    $form->assign_field_value('tax_exempt', '');
-                }
+                // Ticked only by the customer's own choice, never by a reverse
+                // charge VIES confirmed (pg_tax_exempt_box_start()).
+                $form->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
             }
 
             $output_billing_same_as_shipping = '';
@@ -5606,11 +5604,12 @@ function get_express_order_content($properties) {
                     $form->set('update_contact', '1');
                 }
 
-                if ($order['tax_exempt'] == 1) {
-                    $form->set('tax_exempt', '1');
-                } else {
-                    $form->set('tax_exempt', '');
+                // Ticked only by the customer's own choice, never by a reverse
+                // charge VIES confirmed (pg_tax_exempt_box_start()).
+                if (is_array($order)) {
+                    $order['vat_id'] = pg_vat_order_id($order_id);
                 }
+                $form->set('tax_exempt', pg_tax_exempt_box_start($order));
             }
 
             settype($custom_field_1_required, 'bool');

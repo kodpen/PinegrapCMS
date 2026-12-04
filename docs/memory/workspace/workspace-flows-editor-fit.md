@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-editor-fit
-description: Flows editor fit (FF2, PR #12911): untitled boxes in the List view, run card beside rows, badge's own line, bar's two rows, Try's "Sends nothing", list gap
+description: Flows editor fit (FF2, PR #12911): untitled boxes in the List view, run card beside rows, badge's own line, bar's two rows (768-1199 px), Try's "Sends nothing", list gap
 ---
 
 ## How is an untitled box headed in the List view?
@@ -15,6 +15,7 @@ description: Flows editor fit (FF2, PR #12911): untitled boxes in the List view,
 
 ## How does the bar wrap?
 - 768-1279 px: the Canvas / List switch shows its icons only (`.pg-seg-icons`, labels in `.pg-seg-label`, kept as tooltip and for screen readers).
+- `barRows()` puts the view switch and every tool after it, up to the `.wsf-bar-break`, in `.wsf-bar-tools` (in a trial: up to the end). From 768 px it is `display: contents`: the bar lays its children out as before. Under 768 px: `workspace-flows-editor-phone-bar.md`.
 - 768-1199 px: two rows on purpose. A `.wsf-bar-break` before Publish and `order` put the flow, its state, Publish and ⋯ (`.wsf-bar-end`) on the first row, the view switch and the tools on the second. Before, about 800 px wide Publish and ⋯ fell alone to a second row.
 
 ## What does the Try mark for a message with nobody to go to?
@@ -24,4 +25,4 @@ description: Flows editor fit (FF2, PR #12911): untitled boxes in the List view,
 ## And the flows list?
 - `.wsf-flow-table` has `margin-top: 0` (the 3 rem of a page's `.table` left a 48 px band). On phones the start cell keeps its icon beside the sentence (`.wsf-flow-start-in` stays flex).
 
-Related: docs/memory/workspace/workspace-flows-canvas.md, docs/memory/workspace/workspace-flows-list.md, docs/memory/workspace/workspace-flows-trial-canvas.md, docs/memory/workspace/workspace-flows-window-bar.md
+Related: docs/memory/workspace/workspace-flows-editor-phone-bar.md, docs/memory/workspace/workspace-flows-canvas.md, docs/memory/workspace/workspace-flows-list.md, docs/memory/workspace/workspace-flows-trial-canvas.md, docs/memory/workspace/workspace-flows-window-bar.md

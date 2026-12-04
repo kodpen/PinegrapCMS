@@ -177,7 +177,11 @@ function pg_dashboard_v2_card_visitors($user, $period, $compare)
     );
 
     $rows = array();
-    $top = pg_visitor_top_content(reset($range['dates']), end($range['dates']), 5);
+    // Records rank among the pages by their titles; the page drawing them
+    // is left out.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+
+    $top = pg_visitor_record_top_content(reset($range['dates']), end($range['dates']), 5);
     $most = empty($top) ? 0 : (int) $top[0]['views'];
 
     foreach ($top as $row) {

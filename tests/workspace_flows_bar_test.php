@@ -88,6 +88,34 @@ function test_workspace_flows_bar_window_layout()
 	pg_assert_contains("act('ws_flow_resume', resume, t('fl_resumed'))", $more, 'Resume in the ⋯ menu');
 }
 
+// Under 768 px the bar is two rows that never wrap: the head row (the flow,
+// its state as a dot, Publish, ⋯ with the flow's card as its first row) and
+// the tools row, one line scrolling sideways with "Add a box" in it.
+function test_workspace_flows_bar_phone_rows()
+{
+	$source = workspace_flows_bar_source('assets/js/workspace_flow.js');
+	$css = workspace_flows_bar_source('assets/css/backend.src.css');
+	$bar = workspace_flows_bar_function($source, 'drawBar');
+	$rows = workspace_flows_bar_function($source, 'barRows');
+	$more = workspace_flows_bar_function($source, 'moreMenu');
+
+	pg_assert_true($rows !== '', 'barRows() is found');
+	pg_assert_same(2, substr_count($bar, 'barRows();'), 'the bar of a flow and of a trial both group their tools');
+	pg_assert_contains("var tools = el('div', 'wsf-bar-tools');", $rows);
+	pg_assert_contains("!tools.nextSibling.classList.contains('wsf-bar-break')", $rows, 'the tools end at the break before Publish');
+	pg_assert_contains('tools.appendChild(ui.addBox);', $rows, '"Add a box" joins the tools row');
+
+	pg_assert_contains("t('fl_flow_about'), 'bi-info-circle');", $more, '⋯ opens the flow\'s card');
+	pg_assert_true(strpos($more, "aboutRow") < strpos($more, "ws_flow_pause"), 'the flow\'s card is ⋯\'s first row');
+	pg_assert_contains("ui.status.setAttribute('data-words', ui.status.textContent);", $bar, 'the state dot keeps its words');
+	pg_assert_contains("el('span', 'wsf-problems-words',", $source, 'Problems keeps its words as its name');
+
+	pg_assert_true((bool) preg_match('/\\.wsf-bar-tools \\{\s*display: contents;/', $css), 'from 768 px the tools group draws no box');
+	pg_assert_true((bool) preg_match('/@media \\(max-width: 767\.98px\\) \\{\s*\.wsf-bar \\{[^}]*flex-wrap: wrap;/', $css), 'the phone rule of the bar is missing');
+	pg_assert_true((bool) preg_match('/\n  \.wsf-bar-tools \\{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*scrollbar-width: none;/', $css), 'the tools row wraps or draws a scrollbar');
+	pg_assert_true((bool) preg_match('/\.wsf-bar \.wsf-pop-wrap \\{\s*position: static;/', $css), 'a bar window would be clipped by the scrolling row');
+}
+
 function test_workspace_flows_bar_untouched_blank_dropped()
 {
 	$source = workspace_flows_bar_source('assets/js/workspace_flow.js');

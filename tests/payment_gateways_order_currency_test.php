@@ -123,6 +123,23 @@ function test_payment_paypal_refunds_in_the_orders_currency()
 	pg_assert_same(array('amount' => array('currency_code' => 'JPY', 'value' => '2000')), payment_gateways_order_currency_test_sent('POST /v2/payments/captures/3C679366HH908993F/refund'));
 }
 
+// A fraction of a yen is refused with its own sentence; what is left of the
+// capture goes back with no amount, as PayPal counts it.
+function test_payment_paypal_refund_of_a_fraction_in_a_zero_decimal_currency()
+{
+	$order = payment_gateways_order_currency_test_order('JPY') + array('total' => '123450');
+	$order['refunded_amount'] = '50000';
+
+	$part = pg_payment_answer('refund', pg_payment_paypal_refund_with($order, 12345, payment_gateways_order_currency_test_paypal_settings(), payment_gateways_order_currency_test_paypal_http()));
+	pg_assert_false($part['success']);
+	pg_assert_contains('JPY', $part['error'], 'not "The refund amount must be greater than 0."');
+
+	$answers = array('POST /v2/payments/captures/3C679366HH908993F/refund' => array(201, array('id' => '1JU08902781691412', 'status' => 'COMPLETED')));
+	$rest = pg_payment_answer('refund', pg_payment_paypal_refund_with($order, 73450, payment_gateways_order_currency_test_paypal_settings(), payment_gateways_order_currency_test_paypal_http($answers)));
+	pg_assert_true($rest['success'], $rest['error']);
+	pg_assert_same(array(), payment_gateways_order_currency_test_sent('POST /v2/payments/captures/3C679366HH908993F/refund'), 'the rest of the capture');
+}
+
 function test_payment_paypal_capture_checked_in_the_orders_currency()
 {
 	pg_assert_true(pg_payment_paypal_money_is(array('currency_code' => 'EUR', 'value' => '123.45'), 12345, pg_payment_paypal_order_settings(payment_gateways_order_currency_test_paypal_settings(), array('charged_currency' => 'EUR'))['currency']));

@@ -22,6 +22,10 @@ module: payments, connections_screen
 ## How does one driver give two links?
 - Optional `pg_payment_<key>_guide($settings)`, read through `pg_payment_driver_guide()` (`includes/payments/driver.php`, checked by `pg_payment_driver_guide_normalize()`: https links only, dotted event names): note, portals, webhook steps, events, link. A driver without it (PayPal, PayTR) keeps the definition's one `'portal'` line and the general webhook line.
 
+## Which typed keys are refused?
+- A key field may declare `pattern` (`pg_payment_fields_normalize()`); `pg_payment_settings_decide()` marks a newly typed value that does not match it: "{label} is not in the expected form.". A text value saved before is not checked while it is left as it was.
+- Stripe: Publishable Key `pk_test_`/`pk_live_`, Secret Key `sk_`/`rk_` + mode, Webhook Signing Secret `whsec_`. Before (fixed in the payment-drivers bug hunt), a secret key pasted into Publishable Key was saved and printed on every checkout page.
+
 ## Turkish heading?
 - "Stripe" was translated "Şerit" (tr) and "Streifen" (de); both now map to "Stripe" with `tools/tr_add.php --replace` (no tool removes a key).
 

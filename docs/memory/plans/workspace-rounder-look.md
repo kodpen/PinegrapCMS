@@ -24,21 +24,21 @@ priority: 6
 ## Which steps are there?
 - RL1 (M, `free`) Board R0: the tokens and the shared parts on the Design examples screen.
 
-- RL2 (M) The channel's head, tabs and side list: R1 lines 1-2, R2 lines 1-2 and 5-6.
+- RL2 (M, `free`) The channel's head, tabs and side list: R1 lines 1-2, R2 lines 1-2 and 5-6.
 
-- RL3 (M) Messages and the e-mail card: R1 lines 3-9, R2 lines 3-4.
+- RL3 (M, `free`) Messages and the e-mail card: R1 lines 3-9, R2 lines 3-4.
 
 - RL4 (M) The writing box: R1 lines 10-12, R2 line 7.
 
-- RL5 (L) The upright timeline: board R3.
+- RL5 (L, `free` after RL3) The upright timeline: board R3.
 
 - RL6 (M) The Board tab: board R4.
 
-- RL8 (M) The Data list: boards L1 and L2.
+- RL8 (M, `free`) The Data list: boards L1 and L2.
 
-- RL9 (M) A Data table's head, grid frame, "#" column and totals lines: board L3.
+- RL9 (M, `free` after RL8) A Data table's head, grid frame, "#" column and totals lines: board L3.
 
-- RL10 (M) My notes: board L4, with L1's bar.
+- RL10 (M, `free` after RL8) My notes: board L4, with L1's bar.
 
 - RL11 (M) The channel's Files tab and the remaining Workspace screens; not given out before their boards stand.
 
@@ -47,7 +47,9 @@ priority: 6
 ## Who builds it, in which order?
 - This plan's holder, the architect, marks lines `free`.
 - RL1 lands before any other step. RL2 to RL6 and RL8 to RL11 stand alone after it; RL4 and RL5 change `workspace/workspace-channel-composer.md` and `-timeline.md` when they land.
-- RL4 waits for OT4 of plan `workspace-one-table`, which changes the writing box's menus; RL8 waits for the fix of #13222, RL10 for #13225.
+- RL4 waits for OT4 of plan `workspace-one-table`, which changes the writing box's menus. The fixes RL8 and RL10 waited for (#13222, #13225) have landed.
+- RL5 waits for RL3: the timeline draws the same messages. RL9 and RL10 wait for RL8: it builds the bar of L1 and the round icon button they take.
+- A step keeps `ui/phone-bars-one-row.md`. The back arrow a view draws (`viewBack()`) is #13284's: no step here moves it.
 - RL6 waits while a step of plan workspace-board-depth changes the same files.
 - Each step opens its screen on a sandbox, wide and at 375 px, dark and light, and fills the PR's "Screen check".
 

@@ -214,6 +214,8 @@ return array(
     // Styles ('assets'), so it holds under any look and palette.
     'look'        => 'playful',
     'palette'     => 'sunset',
+    'palettes'    => array('clay-sky', 'pine', 'sunset'),
+    'looks'       => array('playful', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

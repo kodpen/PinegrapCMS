@@ -233,6 +233,7 @@ function pg_design_palettes()
         'plum'       => array('name' => lang('Plum'),            'primary' => '#6d2e5b', 'secondary' => '#2d3047', 'paper' => '#faf5f8', 'accent' => '#e0a458'),
         'nordic'     => array('name' => lang('Nordic'),          'primary' => '#2e4a62', 'secondary' => '#4f6f66', 'paper' => '#f3f7f9', 'accent' => '#e07a5f'),
         'rosewood'   => array('name' => lang('Rosewood'),        'primary' => '#a23b4a', 'secondary' => '#3d405b', 'paper' => '#fdf6f4', 'accent' => '#81b29a'),
+        'pine'       => array('name' => lang('Pine'),            'primary' => '#1f5c4a', 'secondary' => '#23302b', 'paper' => '#f2f8f4', 'accent' => '#e9b44c'),
         'royal'      => array('name' => lang('Royal'),           'primary' => '#3a3fa8', 'secondary' => '#111827', 'paper' => '#f5f6fd', 'accent' => '#f2a65a'),
         'clay-sky'   => array('name' => lang('Clay and Sky'),    'primary' => '#96553a', 'secondary' => '#2f6690', 'paper' => '#faf6f2', 'accent' => '#86bbd8'),
         'warm-mono'  => array('name' => lang('Warm Mono'),       'primary' => '#262220', 'secondary' => '#7a6f66', 'paper' => '#f8f5f1', 'accent' => '#c8553d'),

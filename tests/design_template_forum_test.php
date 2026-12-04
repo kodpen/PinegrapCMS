@@ -872,7 +872,7 @@ function test_forum_template_loads()
 	pg_assert_same(90, $tpl['order'], 'order');
 	pg_assert_same('bi-chat-square-text', $tpl['icon'], 'icon');
 	pg_assert_same('forum', $tpl['thumb'], 'thumb');
-	pg_assert_same(array('look' => 'minimal', 'palette' => 'aurora'), pg_design_template_theme($tpl), 'a built-in look and palette');
+	pg_assert_same(array('look' => 'minimal', 'palette' => 'pine'), pg_design_template_theme($tpl), 'a built-in look and the first suggested palette');
 	pg_assert_true(function_exists('_pg_design_thumb_forum'), 'the thumbnail is drawn by its own function');
 	pg_assert_contains('<svg class="pg-design-thumb"', pg_design_thumb_svg('minimal', 'aurora', '', '', 'forum'), 'the thumbnail draws');
 	pg_assert_same(4, count($tpl['highlights']), 'four highlights');

@@ -3451,6 +3451,8 @@ return array(
     // before opening it, and change it later in the editor.
     'look'        => 'corporate',
     'palette'     => 'forest',
+    'palettes'    => array('pine', 'ink-sand', 'forest'),
+    'looks'       => array('corporate', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

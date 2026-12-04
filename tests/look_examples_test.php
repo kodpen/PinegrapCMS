@@ -178,7 +178,7 @@ function test_look_examples_phone_pane()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_examples.php');
 
 	preg_match_all('/<h3 class="pg-title-status" id="pg_look_phone_([^"]+)"/', $pane, $drawn);
-	pg_assert_same(array('pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked patterns, in their order');
+	pg_assert_same(array('round', 'pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked parts and patterns, in their order');
 	preg_match_all('/\sid="([^"]+)"/', $pane, $ids);
 	pg_assert_same(count($ids[1]), count(array_unique($ids[1])), 'no id twice in the phone pane');
 	pg_assert_contains('<iframe class="pg-look-phone-frame" src="design_examples.php?phone=1" width="390"', pg_look_examples_phone_frame(), 'the frame is a phone\'s width');
@@ -413,4 +413,50 @@ function test_look_examples_assist_record()
 	foreach (array('wsf-assist-record-head', 'wsf-assist-record-kicker', 'wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-line-time', 'wsf-assist-line-tile', 'wsf-assist-line-tokens', 'wsf-assist-record-empty', 'wsf-assist-record-foot') as $class) {
 		pg_assert_contains($class, $script, $class);
 	}
+}
+
+function test_look_examples_rounder_parts()
+{
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$section = pg_look_examples_round_section('light');
+
+	pg_assert_same('round', $section['id'], 'the rounder parts are a part of the screen');
+	pg_assert_true(!empty($section['phone']), 'drawn in the phone pane too');
+	pg_assert_contains('<div class="pg-round ', $section['html'], 'inside the scope that rounds them');
+
+	// The measures of board R0, each a token on :root.
+	$measures = array(
+		'--pg-radius-round' => '999px', '--pg-radius-bubble' => '16px', '--pg-radius-chip' => '14px',
+		'--pg-radius-task-card' => '16px', '--pg-radius-column' => '20px', '--pg-radius-menu' => '16px',
+		'--pg-radius-dialog' => '20px', '--pg-radius-bottom-sheet' => '26px',
+		'--pg-icon-button-round' => '30px', '--pg-icon-button-touch' => '40px',
+	);
+
+	foreach ($measures as $token => $value) {
+		pg_assert_contains($token . ': ' . $value . ';', $src, $token . ' is ' . $value);
+	}
+
+	// The scope turns the control corners into pills and the icon button
+	// into a 30 px circle, 40 px under 576 px; the recipes read the tokens.
+	preg_match('/\n\.pg-round \{([^}]*)\}/', $src, $scope);
+	pg_assert_true(!empty($scope), 'the .pg-round scope');
+
+	foreach (array('button', 'button-sm', 'icon-button', 'icon-button-sm', 'seg', 'seg-item', 'field-sm') as $name) {
+		pg_assert_contains('--pg-radius-' . $name . ': var(--pg-radius-round);', $scope[1], $name . ' is a pill in the scope');
+	}
+
+	pg_assert_contains('--pg-icon-button-size: var(--pg-icon-button-round);', $scope[1], '30 px icon buttons');
+	pg_assert_true(preg_match('/@media \(max-width: 575\.98px\) \{\s*\.pg-round \{\s*--pg-icon-button-size: var\(--pg-icon-button-touch\);/', $src) === 1, '40 px on a phone');
+
+	foreach (array('.pg-button {' => 'button', '.pg-button-sm {' => 'button-sm', '.pg-icon-button {' => 'icon-button', '.pg-icon-button-sm {' => 'icon-button-sm', '.pg-seg {' => 'seg', '.pg-seg-item {' => 'seg-item', '.pg-input-sm {' => 'field-sm', '.pg-input {' => 'field') as $rule => $token) {
+		$at = strpos($src, "\n" . $rule . "\n");
+		pg_assert_true($at !== false, $rule . ' is a recipe');
+		$body = substr($src, $at, strpos($src, '}', $at) - $at);
+		pg_assert_contains('border-radius: var(--pg-radius-' . $token . ');', $body, $rule . ' reads its corner token');
+	}
+
+	pg_assert_contains('.pg-round', $css, 'the scope is in the built stylesheet');
+	pg_assert_contains('class="pg-seg-badge"', $section['html'], 'a tab\'s count as a round badge');
+	pg_assert_contains('aria-pressed="true" title="', $section['html'], 'a pressed icon button with its name as title');
 }

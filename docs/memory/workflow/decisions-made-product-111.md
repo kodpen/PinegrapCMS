@@ -16,7 +16,7 @@ description: Decisions made, product part 111 (2026-11-25 on): the Sketch tool's
 ## What follows for the step? (architect, 2026-11-25, agent channel message 13373)
 - The row "Read the picture" stands under the caption "Reference picture" of the "More" menu, not under "Pinegrap AI", and shows only where `PinegrapAiWrite.imageReady()` is true; elsewhere there is no row.
 - Its first-use line reads "“Read the picture” reads this picture with your browser's built-in AI. It is sent nowhere." Busy, the proposal, "Keep", "Discard" and the two messages stay as drawn.
-- It is a step of its own after SK7's reference picture (#11557), given out by coordinator 1.
+- It is a step of its own after SK7's reference picture (#11557), given out by a coordinator.
 
 ## How are shared components and system widgets marked on the designer's canvas? (owner, 2026-11-25, in the architect's window)
 - Owner: "tasarımcı içinde ortak bileşenler hızlıca belirgin olsun istemiştim anca bu yeşil mor bantla sarılma olayı canımı sıkıyor geçen gün müşterim neden bunlar böyle sarılı dedi, açıklamakla uğraştım. bu konuda özellikle senin bir el atmanı istiyorum."

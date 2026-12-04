@@ -64,6 +64,10 @@ foreach (array('page', 'a', 'o', 't', 'utm_source', 'utm_medium', 'utm_campaign'
 // look) is no visit: no visitor record, no page view.
 $pg_panel_preview = pg_request_is_panel_preview($_GET, isset($_SESSION['sessionusername']));
 
+// A page a pop-up frames is no visit either: the pop-up's own counts say how
+// often it was seen (pg_request_is_popup_frame()).
+$pg_popup_frame = pg_request_is_popup_frame($_GET, $_SERVER);
+
 // An ad's click id on the landing address (fbclid, gclid, ttclid) waits in
 // the session only, used at the payment step if the visitor consents. An
 // address with a query is never served from the page cache, so this runs.
@@ -73,7 +77,7 @@ if (!$pg_panel_preview)
 }
 
 // if visitor tracking is on, initialize tracking
-if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !$pg_panel_preview)
+if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !$pg_panel_preview && !$pg_popup_frame)
 {
 	init_tracking();
 }
@@ -3451,7 +3455,7 @@ if (($rendered_html_page == true) && ($toolbar == false)) {
 	pg_rendered_page($page_id);
 }
 // if visitor tracking is on, and this is not the panel's own preview
-if ((VISITOR_TRACKING == true) && !$pg_panel_preview)
+if ((VISITOR_TRACKING == true) && !$pg_panel_preview && !$pg_popup_frame)
 {
 	update_visitor_page_data($pg_visitor_page_name, $page_id);
 }

@@ -23,6 +23,14 @@ cells fixed it then, and the writer keeps it so. Nothing is prefixed: this is
 not a CSV apostrophe guard. A number-like identity number (`00012345678`)
 stays text and keeps its zeros.
 
+## How is ADRES (contacts sheet, column F) written?
+
+`pg_order_parasut_address()` (`includes/fn/order_list.php`): billing address
+line 1, line 2 and the postal code, a space between each, empty parts left
+out. Before PR #13277 the two lines were joined with nothing between them
+("Atatürk Cad. No 5Daire 3") and the contact reached Paraşüt so.
+Test: `tests/parasut_order_export_address_test.php`.
+
 ## Where is it pinned?
 
 `tests/parasut_export_cells_test.php` scans the export block for the string

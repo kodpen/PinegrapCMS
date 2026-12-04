@@ -14,7 +14,8 @@
  * Its second tab, "Content", lists the records of each collection whose
  * record page is a page of the design (designer/content_records, read
  * through the host); a row opens that page in the Preview with the record
- * chosen and "Edit content here" on. The tab is remembered per browser.
+ * chosen and "Edit content here" on. A group's "New post" turns the window
+ * to the part 'newrecord'. The tab is remembered per browser.
  * Not needed to open a page: the core runs this file the first time the
  * window is asked for (_sdPartLoad(), pg_designer_parts()) and hands it the
  * pages through a host (_pgPagesHost()).
@@ -261,7 +262,7 @@ StyleDesigner.definePart('pages', function (K) {
     }
 
     // The "Content" tab: a group per collection, its head with the count
-    // and "New post" (drawn; it opens the window of the next step), its
+    // and "New post" (the part 'newrecord', _pwNewOpen()), its
     // rows, "N more"; the collections without a record page named under
     // the groups.
     function _pwContentDraw() {
@@ -583,8 +584,8 @@ StyleDesigner.definePart('pages', function (K) {
             if (t.closest('.sd-pw-add')) { close(); h.add(); return; }
             var b = t.closest('[data-tab]');
             if (b) { _pwTab(b.getAttribute('data-tab')); input.focus(); return; }
-            // "New post": drawn; its window comes with the next step.
-            if (t.closest('[data-new]')) return;
+            b = t.closest('[data-new]');
+            if (b) { _pwNewOpen(parseInt(b.getAttribute('data-new'), 10)); return; }
             b = t.closest('[data-cmore]');
             if (b) { _pwContentLoad(parseInt(b.getAttribute('data-cmore'), 10)); input.focus(); return; }
             b = t.closest('[data-filter]');
@@ -669,6 +670,26 @@ StyleDesigner.definePart('pages', function (K) {
             win.classList.remove('sd-pw-second');
             _pwDraw();
             win.querySelector('.sd-pw-search').focus({ preventScroll: true });
+        });
+    }
+
+    // "New post" / "New record" of a group of the "Content" tab: the view
+    // drawn by the part 'newrecord' in the window. Its way back shows the
+    // tab again; a record made opens on its page and the window closes.
+    function _pwNewOpen(form) {
+        var win = state.win, h = state.host;
+        var g = (content.data ? content.data.groups : []).filter(function (x) { return x.form_page_id === form; })[0];
+        if (!win || !g) return;
+        win.classList.add('sd-pw-second');
+        h.newRecord(win, { form_page_id: g.form_page_id, name: g.name, blog: !!g.blog, page_id: g.page_id, sid: g.sid }, function () {
+            if (state.win !== win) return;
+            win.classList.remove('sd-pw-second');
+            _pwDraw();
+            var btn = win.querySelector('[data-new="' + form + '"]');
+            (btn || win.querySelector('.sd-pw-search')).focus({ preventScroll: true });
+        }, function (record) {
+            if (state.win === win) close();
+            h.openRecord(g.page_id, g.sid, record.id, record.title);
         });
     }
 

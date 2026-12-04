@@ -242,6 +242,12 @@ function pg_panel_designer($request, $action)
         // The Pages window's "Content" tab: the read lists only the
         // collections whose records the person may edit on their own screen.
         $content_ok[] = 'content_records';
+        // The "New post" window of that tab: its read and the address
+        // asked as the Title is typed, and "Create and write"; each checks
+        // the record's own rights (includes/fn/record_new.php).
+        $content_ok[] = 'record_new_read';
+        $content_ok[] = 'record_new_address';
+        $content_ok[] = 'record_new_create';
         if (pg_designer_access($user) === PG_DESIGNER_ACCESS_NONE
             || !in_array($sub, $content_ok, true)) {
             respond(array('status' => 'error', 'message' => lang('Permission denied.')));
@@ -1101,6 +1107,33 @@ function pg_panel_designer($request, $action)
             ), pg_rec_content_io($user, isset($request['style_id']) && is_scalar($request['style_id']) ? (int)$request['style_id'] : 0))));
             break;
 
+        // The "New post" window: the collection's fields with their
+        // controls; the address a Title or a typed address gives; the
+        // record made not complete (includes/fn/record_new.php).
+        case 'record_new_read':
+            respond(array('status' => 'success', 'record_new' => pg_rec_new_read($user, array(
+                'form' => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'page' => isset($request['page']) && is_scalar($request['page']) ? (int)$request['page'] : 0,
+            ), pg_rec_new_io($user))));
+            break;
+
+        case 'record_new_address':
+            respond(array('status' => 'success', 'record_new' => pg_rec_new_address($user, array(
+                'form'    => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'title'   => isset($request['title']) ? $request['title'] : '',
+                'address' => isset($request['address']) ? $request['address'] : '',
+            ), pg_rec_new_io($user))));
+            break;
+
+        case 'record_new_create':
+            respond(array('status' => 'success', 'record_new' => pg_rec_new_create($user, array(
+                'form'    => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'values'  => isset($request['values']) && is_array($request['values']) ? $request['values'] : array(),
+                'address' => isset($request['address']) ? $request['address'] : '',
+                'spots'   => isset($request['spots']) && is_array($request['spots']) ? $request['spots'] : array(),
+            ), pg_rec_new_io($user))));
+            break;
+
         case 'template_prepare':
             $tp = pg_design_template_prepare(isset($request['template']) ? (string)$request['template'] : '', $user);
             if (empty($tp['ok'])) {
@@ -1109,6 +1142,15 @@ function pg_panel_designer($request, $action)
             unset($tp['ok']);
             $tp['status'] = 'success';
             respond($tp);
+            break;
+
+        // The palettes and looks the design's template suggests, which the
+        // Theme pane lists first (pg_design_template_suggestions()). An id
+        // no template has answers two empty lists.
+        case 'template_theme':
+            $tt_tpl = (isset($request['template']) && is_scalar($request['template']) && (string)$request['template'] !== '')
+                ? pg_design_template((string)$request['template']) : null;
+            respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl));
             break;
 
         // The Publish sheet of a design opened from a template and never

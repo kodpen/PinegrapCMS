@@ -259,6 +259,27 @@ function pg_preorder_tokens($product, $today)
 }
 
 /**
+ * pg_preorder_tokens() under the names a product page's bound elements read
+ * (data-pg-bind drops the leading underscores): the variant chooser's
+ * payload and the get_product answer carry them, so picking another variant
+ * draws that variant's note, or clears the one drawn.
+ *
+ * @param  array  $product
+ * @param  string $today
+ * @return array preorder, preorder_date, preorder_label
+ */
+function pg_preorder_variant_fields($product, $today)
+{
+    $fields = array();
+
+    foreach (pg_preorder_tokens($product, $today) as $token => $value) {
+        $fields[substr($token, 2)] = $value;
+    }
+
+    return $fields;
+}
+
+/**
  * The earliest day a requested arrival date may take for an order: the
  * latest running pre-order date among its products, or '' when none of them
  * is on pre-order.
@@ -283,13 +304,36 @@ function pg_preorder_earliest_arrival($products, $today)
 }
 
 /**
+ * The query of the pre-order products on an order's lines; with a recipient,
+ * only that recipient's lines: the shipping methods are asked for per
+ * recipient, and another recipient's pre-order does not bind their date.
+ *
+ * @param  int    $order_id
+ * @param  int    $ship_to_id 0 for every line.
+ * @param  string $active     pg_order_item_active_sql('order_items') or ''.
+ * @return string
+ */
+function pg_preorder_order_lines_sql($order_id, $ship_to_id, $active)
+{
+    $ship_to_id = (int) $ship_to_id;
+
+    return "SELECT products.preorder, products.preorder_date, products.inventory, products.inventory_quantity
+        FROM order_items
+        JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . (int) $order_id . "' AND products.preorder = 1"
+        . (($ship_to_id > 0) ? " AND order_items.ship_to_id = '" . $ship_to_id . "'" : '')
+        . $active;
+}
+
+/**
  * pg_preorder_earliest_arrival() for the products of an order's active
- * lines, read in one query.
+ * lines, read in one query; with a recipient, of that recipient's lines.
  *
  * @param  int $order_id
+ * @param  int $ship_to_id 0 for every line.
  * @return string YYYY-MM-DD or ''
  */
-function pg_preorder_order_earliest_arrival($order_id)
+function pg_preorder_order_earliest_arrival($order_id, $ship_to_id = 0)
 {
     $order_id = (int) $order_id;
 
@@ -299,11 +343,7 @@ function pg_preorder_order_earliest_arrival($order_id)
 
     $active = function_exists('pg_order_item_active_sql') ? pg_order_item_active_sql('order_items') : '';
 
-    $products = db_items(
-        "SELECT products.preorder, products.preorder_date, products.inventory, products.inventory_quantity
-        FROM order_items
-        JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id = '" . $order_id . "' AND products.preorder = 1" . $active);
+    $products = db_items(pg_preorder_order_lines_sql($order_id, $ship_to_id, $active));
 
     return pg_preorder_earliest_arrival(is_array($products) ? $products : array(), pg_preorder_today());
 }

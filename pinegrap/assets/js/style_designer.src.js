@@ -1691,8 +1691,10 @@ const StyleDesigner = (function () {
      *                       JSON); absent, the field row keeps its own flag
      *                       (form_fields.translate_values, new fields on)
      *   rules               visitor rules (form_fields.rules): min_date
-     *                       'today' on a day picker, required_when {field,
-     *                       answers}; on the field's first control
+     *                       'today' on a day picker, required_when and
+     *                       shown_when {join, conds: [{field, op, answers}]}
+     *                       (or the first shape {field, answers}); on the
+     *                       field's first control
      *   url_param           the page-address parameter the field starts with
      *                       (?topic=…), on the field's first control
      *                       (_cfFieldLeadOf); read when the page is drawn
@@ -2781,39 +2783,18 @@ const StyleDesigner = (function () {
                     _cfHint(esc(_sdT('A visitor cannot pick a day before today (in the site\'s time zone). Staff can still record a past date in the panel.'))) +
                     '</div></div>';
         }
-        var ruleWhen   = (rules.required_when && typeof rules.required_when === 'object') ? rules.required_when : {};
-        var ruleOthers = _cfFieldsOf(w.tree).filter(function (f) { return f.lead !== ruleLead && f.members.indexOf(node) === -1; })
-            .map(function (f) { return [f.name, f.label && f.label !== f.name ? f.label + ' (' + f.name + ')' : f.name]; });
-        if (ruleWhen.field && !ruleOthers.some(function (o) { return String(o[0]).toLowerCase() === String(ruleWhen.field).toLowerCase(); })) {
-            ruleOthers.push([ruleWhen.field, _sdT('{var} (not on this form)', ruleWhen.field)]);
-        }
-        if (ruleOthers.length) {
-            html += row(_sdT('Required when'),
-                _cfSel('sd-cf-when-field', ruleWhen.field || '', ruleOthers, _sdT('— No condition —')) +
-                (ruleWhen.field
-                    ? '<textarea class="form-control form-control-sm mt-1 sd-cf-when-answers" rows="2" spellcheck="false"' +
-                          ' aria-label="' + esc(_sdT('Answers')) + '" placeholder="' + esc(_sdT('one answer per line')) + '">' +
-                          esc((Array.isArray(ruleWhen.answers) ? ruleWhen.answers : []).join('\n')) + '</textarea>' +
-                      _cfHint(esc(_sdT('The field is required when that field\'s answer is one of these (as the option\'s value, upper and lower case alike).')))
-                    : _cfHint(esc(_sdT('Make the field required only for some answers of another field.')))));
-        }
-        // "Shown when": the same pick list and answers; on the site the
-        // field's row is hidden (and its controls disabled) until the other
-        // field has one of them, and the server drops a hidden field's value.
-        var shownWhen   = (rules.shown_when && typeof rules.shown_when === 'object') ? rules.shown_when : {};
-        var shownOthers = ruleOthers.slice();
-        if (shownWhen.field && !shownOthers.some(function (o) { return String(o[0]).toLowerCase() === String(shownWhen.field).toLowerCase(); })) {
-            shownOthers.push([shownWhen.field, _sdT('{var} (not on this form)', shownWhen.field)]);
-        }
-        if (shownOthers.length) {
-            html += row(_sdT('Shown when'),
-                _cfSel('sd-cf-shown-field', shownWhen.field || '', shownOthers, _sdT('— Always shown —')) +
-                (shownWhen.field
-                    ? '<textarea class="form-control form-control-sm mt-1 sd-cf-shown-answers" rows="2" spellcheck="false"' +
-                          ' aria-label="' + esc(_sdT('Answers')) + '" placeholder="' + esc(_sdT('one answer per line')) + '">' +
-                          esc((Array.isArray(shownWhen.answers) ? shownWhen.answers : []).join('\n')) + '</textarea>' +
-                      _cfHint(esc(_sdT('The field is shown when that field\'s answer is one of these; while hidden it is not required and nothing it holds is sent.')))
-                    : _cfHint(esc(_sdT('Show the field only for some answers of another field.')))));
+        // "Require this field if" and "Show this field if" (board C1): up to
+        // three condition rows on the other fields of the form. On the site a
+        // shown rule hides the field's row and the server drops its value.
+        var ruleOthers = _cfRuleOthers(w.tree, ruleLead, node);
+        if (ruleOthers.length || rules.required_when || rules.shown_when) {
+            // Stacked under their labels (.sd-row-stack): a row's three parts
+            // need the panel's full width.
+            var stackRow = function (label, ctrl) {
+                return '<div class="sd-prop-row sd-row-stack"><label class="sd-prop-label">' + esc(label) + '</label><div class="sd-prop-control">' + ctrl + '</div></div>';
+            };
+            html += stackRow(_sdT('Require this field if'), _cfRuleRowsHtml('required_when', rules.required_when, ruleOthers));
+            html += stackRow(_sdT('Show this field if'), _cfRuleRowsHtml('shown_when', rules.shown_when, ruleOthers));
         }
 
         if (c.itype === 'file' && folders.length) {
@@ -2852,6 +2833,304 @@ const StyleDesigner = (function () {
         if (!Object.keys(rec).length) delete n.props._cf;
     }
 
+    /* ── The condition rows of a rule (board C1) ─────────────────────────
+       A rule is {join, conds: [{field, op, answers}]} (pg_cf_rule_clean());
+       the first shape {field, answers} is read as one "is" condition and
+       stays as stored until one of its rows is changed. */
+
+    var CF_RULE_MAX_CONDS = 3;
+    var CF_RULE_OPS = ['is', 'is_not', 'filled', 'gt', 'lt'];
+
+    // A rule of either shape as a fresh {join, conds}; nothing is shared with
+    // the stored rule, so a draw never rewrites it.
+    function _cfRuleShape(rule) {
+        var out = { join: 'all', conds: [] };
+        if (!rule || typeof rule !== 'object' || Array.isArray(rule)) return out;
+        var list = Array.isArray(rule.conds) ? rule.conds
+            : (rule.field !== undefined ? [{ field: rule.field, op: 'is', answers: rule.answers }] : []);
+        if (rule.join === 'any') out.join = 'any';
+        list.slice(0, CF_RULE_MAX_CONDS).forEach(function (c) {
+            if (!c || typeof c !== 'object') return;
+            var op = CF_RULE_OPS.indexOf(c.op) !== -1 ? c.op : 'is';
+            var answers = (Array.isArray(c.answers) ? c.answers : (c.answers === undefined || c.answers === null ? [] : [c.answers]))
+                .map(function (x) { return String(x).trim(); })
+                .filter(function (x) { return x !== ''; });
+            out.conds.push({ field: String(c.field || '').trim(), op: op, answers: answers });
+        });
+        return out;
+    }
+
+    // The stored rule of a shape, or null when no row is left. Each test
+    // keeps the answers it reads: none for "is filled", one for greater and
+    // less (pg_cf_rule_cond_clean()).
+    function _cfRuleStore(shape) {
+        if (!shape || !shape.conds || !shape.conds.length) return null;
+        return {
+            join: shape.join === 'any' ? 'any' : 'all',
+            conds: shape.conds.slice(0, CF_RULE_MAX_CONDS).map(function (c) {
+                var answers = c.op === 'filled' ? [] : (c.op === 'gt' || c.op === 'lt') ? c.answers.slice(0, 1) : c.answers.slice();
+                return { field: c.field, op: c.op, answers: answers };
+            })
+        };
+    }
+
+    // A rule naming the field `was` (any case) names `name` instead, in
+    // whichever shape it is stored. Answers whether it changed.
+    function _cfRuleRenameField(rule, was, name) {
+        if (!rule || typeof rule !== 'object') return false;
+        was = String(was || '').toLowerCase();
+        var hit = false;
+        var list = Array.isArray(rule.conds) ? rule.conds : [rule];
+        list.forEach(function (c) {
+            if (c && typeof c === 'object' && String(c.field || '').trim().toLowerCase() === was) { c.field = name; hit = true; }
+        });
+        return hit;
+    }
+
+    // A condition on the field `field` that waits for the answer `was` (any
+    // case) waits for `now` instead; once only, when `now` is there already.
+    function _cfRuleRenameAnswer(rule, field, was, now) {
+        if (!rule || typeof rule !== 'object') return false;
+        field = String(field || '').toLowerCase();
+        was = String(was || '').trim().toLowerCase();
+        now = String(now || '').trim();
+        if (!was || !now || was === now.toLowerCase()) return false;
+        var hit = false;
+        var list = Array.isArray(rule.conds) ? rule.conds : [rule];
+        list.forEach(function (c) {
+            if (!c || typeof c !== 'object' || !Array.isArray(c.answers)) return;
+            if (String(c.field || '').trim().toLowerCase() !== field) return;
+            var has = c.answers.some(function (a) { return String(a).trim().toLowerCase() === now.toLowerCase(); });
+            var next = [];
+            c.answers.forEach(function (a) {
+                if (String(a).trim().toLowerCase() !== was) { next.push(a); return; }
+                hit = true;
+                if (!has) { next.push(now); has = true; }
+            });
+            c.answers = next;
+        });
+        return hit;
+    }
+
+    // Every rule of the form's controls that names the field `fieldKey`
+    // moves its answer `was` to `now` (an option's value changed in the
+    // Options panel), so the rule keeps holding for the same choice.
+    function _cfMoveRuleAnswers(node, before, after) {
+        if (typeof _cfWidgetOf !== 'function' || !Array.isArray(before) || !Array.isArray(after)) return;
+        if (before.length !== after.length) return;
+        var w = _cfWidgetOf(node);
+        if (!w || !w.tree) return;
+        var field = String(_cfControlName(node) || '').toLowerCase();
+        if (!field) return;
+        before.forEach(function (b, i) {
+            var was = String(b.value || ''), now = String(after[i].value || '');
+            if (was === '' || now === '' || was === now) return;
+            _cfControls(w.tree).forEach(function (c) {
+                var rules = _cfRulesOf(c.node);
+                ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameAnswer(rules[kind], field, was, now); });
+            });
+        });
+    }
+
+    // The other fields a rule of `lead` may name: name, label, options (a
+    // pick list or a group of boxes) and whether greater and less apply.
+    function _cfRuleOthers(root, lead, node) {
+        return _cfFieldsOf(root).filter(function (f) { return f.lead !== lead && f.members.indexOf(node) === -1; })
+            .map(function (f) {
+                var itype = _cfInputType(f.lead);
+                return {
+                    name: f.name,
+                    label: f.label && f.label !== f.name ? f.label : f.name,
+                    options: _cfRuleOptionsOf(f),
+                    numeric: ['number', 'range', 'date', 'time', 'datetime-local'].indexOf(itype) !== -1,
+                    box: ['date', 'time', 'datetime-local'].indexOf(itype) !== -1 ? itype : 'number'
+                };
+            });
+    }
+
+    // A field's options as [value, label], null for a field typed into.
+    function _cfRuleOptionsOf(f) {
+        var out = [], seen = {};
+        var add = function (v, l) {
+            v = String(v == null ? '' : v).trim();
+            if (v === '' || seen[v.toLowerCase()]) return;
+            seen[v.toLowerCase()] = true;
+            out.push([v, String(l || '').trim() || v]);
+        };
+        if (_cfTagOf(f.lead) === 'select') {
+            _sdReadChoices(f.lead).forEach(function (c) { add(c.value, c.label); });
+        } else if (f.check) {
+            var labels = {};
+            _sdReadChoices(f.lead).forEach(function (c) { if (c.input) labels[c.input._id] = c.label; });
+            f.members.forEach(function (m) { add(_cfNodeAttr(m, 'value'), labels[m._id]); });
+        } else {
+            return null;
+        }
+        return out.length ? out : null;
+    }
+
+    // The tests a condition on `other` offers; the one in use stays listed.
+    function _cfRuleOpsFor(other, current) {
+        var names = { is: _sdT('is'), is_not: _sdT('is not'), filled: _sdT('is filled'), gt: _sdT('is greater than'), lt: _sdT('is less than') };
+        return CF_RULE_OPS.filter(function (op) {
+            return op === current || (op !== 'gt' && op !== 'lt') || (other && other.numeric);
+        }).map(function (op) { return [op, names[op]]; });
+    }
+
+    // The rows of one rule in the Form Field panel.
+    function _cfRuleRowsHtml(kind, rule, others) {
+        var shape = _cfRuleShape(rule);
+        var picks = others.map(function (o) { return [o.name, o.label]; });
+        var html = '<div class="sd-cf-rule" data-kind="' + esc(kind) + '">';
+        if (!shape.conds.length) {
+            html += _cfSel('sd-cf-rule-start', '', picks,
+                kind === 'shown_when' ? _sdT('— Always shown —') : _sdT('— Never required by a rule —'));
+            html += _cfHint(esc(kind === 'shown_when'
+                ? _sdT('Show the field only for some answers of another field.')
+                : _sdT('Make the field required only for some answers of another field.')));
+            return html + '</div>';
+        }
+        if (shape.conds.length > 1) {
+            html += '<select class="form-control form-control-sm sd-cf-rule-join" aria-label="' + esc(_sdT('Which conditions must hold')) + '">' +
+                    '<option value="all"' + (shape.join === 'all' ? ' selected' : '') + '>' + esc(_sdT('all of these')) + '</option>' +
+                    '<option value="any"' + (shape.join === 'any' ? ' selected' : '') + '>' + esc(_sdT('any of these')) + '</option>' +
+                    '</select>';
+        }
+        shape.conds.forEach(function (c, i) {
+            var other = null;
+            others.forEach(function (o) { if (!other && o.name.toLowerCase() === c.field.toLowerCase()) other = o; });
+            var fieldPicks = picks.slice();
+            if (!other) fieldPicks.push([c.field, _sdT('{var} (not on this form)', c.field)]);
+            html += '<div class="sd-cf-cond' + (other ? '' : ' is-gone') + '" data-i="' + i + '">' +
+                    '<div class="sd-cf-cond-line">' +
+                        _cfSel('sd-cf-cond-field', c.field, fieldPicks, null).replace('<select ', '<select aria-label="' + esc(_sdT('Other field')) + '" ') +
+                        _cfSel('sd-cf-cond-op', c.op, _cfRuleOpsFor(other, c.op), null).replace('<select ', '<select aria-label="' + esc(_sdT('Test')) + '" ') +
+                        '<button type="button" class="sd-choice-btn sd-cf-cond-del" title="' + esc(_sdT('Remove this condition')) + '"' +
+                            ' aria-label="' + esc(_sdT('Remove this condition')) + '"><span class="bi bi-x-lg"></span></button>' +
+                    '</div>' +
+                    _cfRuleAnswerHtml(c, other) +
+                    (other ? '' : '<div class="sd-cf-cond-gone"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                                  esc(_sdT('This field is no longer in the form.')) + '</div>') +
+                    '</div>';
+        });
+        if (shape.conds.length < CF_RULE_MAX_CONDS) {
+            html += '<button type="button" class="btn btn-link btn-sm sd-cf-rule-add">' + esc(_sdT('+ Add condition')) + '</button>';
+        }
+        return html + '</div>';
+    }
+
+    // The answer part of one row: chips and a pick list for a field with
+    // options, a box for any other field, nothing for "is filled".
+    function _cfRuleAnswerHtml(c, other) {
+        if (c.op === 'filled') return '';
+        var compare = (c.op === 'gt' || c.op === 'lt');
+        var chips = function (list) {
+            if (!list.length) return '';
+            return '<div class="sd-mc-chips sd-cf-cond-chips">' + list.map(function (a) {
+                var label = a;
+                if (other && other.options) other.options.forEach(function (o) { if (o[0].toLowerCase() === a.toLowerCase()) label = o[1]; });
+                return '<span class="sd-mc-chip sd-mc-common sd-cf-chip" title="' + esc(a) + '"><span class="sd-cf-chip-text">' + esc(label) + '</span>' +
+                       '<button type="button" class="sd-cf-chip-del" data-v="' + esc(a) + '" aria-label="' + esc(_sdT('Remove {var}', label)) + '">×</button></span>';
+            }).join('') + '</div>';
+        };
+        if (other && other.options && !compare) {
+            var left = other.options.filter(function (o) {
+                return !c.answers.some(function (a) { return a.toLowerCase() === o[0].toLowerCase(); });
+            });
+            return chips(c.answers) +
+                   (left.length ? _cfSel('sd-cf-cond-pick', '', left, _sdT('— Add an answer —')).replace('<select ', '<select aria-label="' + esc(_sdT('Answer')) + '" ') : '');
+        }
+        var type = compare ? (other ? other.box : 'number') : 'text';
+        return '<input type="' + type + '" class="form-control form-control-sm sd-cf-cond-text"' +
+               (type === 'number' ? ' step="any"' : '') + ' spellcheck="false" aria-label="' + esc(_sdT('Answer')) + '"' +
+               ' value="' + esc(c.answers[0] || '') + '">' +
+               (compare ? '' : chips(c.answers.slice(1)));
+    }
+
+    // Wire the rows of both rules in the Form Field panel. Every change
+    // writes the rule in the shape of conditions; an untouched rule stays.
+    function _cfBindRuleRows(host, node, w, commit) {
+        host.querySelectorAll('.sd-cf-rule').forEach(function (box) {
+            var kind = box.getAttribute('data-kind');
+            var change = function (fn) {
+                saveState();
+                var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+                var shape = _cfRuleShape(r[kind]);
+                if (fn(shape) === false) return;
+                var stored = _cfRuleStore(shape);
+                if (stored) r[kind] = stored; else delete r[kind];
+                _cfWriteRules(fl, r);
+                commit(true);
+            };
+            var condOf = function (el) {
+                var rowEl = el.closest('.sd-cf-cond');
+                return rowEl ? parseInt(rowEl.getAttribute('data-i'), 10) : -1;
+            };
+            var numericOf = function (name) {
+                var hit = _cfRuleOthers(w.tree, _cfFieldLeadOf(node, w.tree), node).filter(function (o) { return o.name.toLowerCase() === String(name).toLowerCase(); })[0];
+                return !!(hit && hit.numeric);
+            };
+            box.addEventListener('change', function (e) {
+                var el = e.target, i = condOf(el);
+                if (el.classList.contains('sd-cf-rule-start')) {
+                    if (!el.value) return;
+                    change(function (s) { s.conds = [{ field: el.value, op: 'is', answers: [] }]; });
+                } else if (el.classList.contains('sd-cf-rule-join')) {
+                    change(function (s) { s.join = el.value === 'any' ? 'any' : 'all'; });
+                } else if (el.classList.contains('sd-cf-cond-field')) {
+                    change(function (s) {
+                        if (!s.conds[i]) return false;
+                        s.conds[i].field = el.value;
+                        s.conds[i].answers = [];
+                        if ((s.conds[i].op === 'gt' || s.conds[i].op === 'lt') && !numericOf(el.value)) s.conds[i].op = 'is';
+                    });
+                } else if (el.classList.contains('sd-cf-cond-op')) {
+                    change(function (s) {
+                        if (!s.conds[i]) return false;
+                        var was = s.conds[i].op;
+                        s.conds[i].op = el.value;
+                        if ((was === 'gt' || was === 'lt') !== (el.value === 'gt' || el.value === 'lt')) s.conds[i].answers = [];
+                    });
+                } else if (el.classList.contains('sd-cf-cond-pick')) {
+                    if (!el.value) return;
+                    change(function (s) {
+                        if (!s.conds[i]) return false;
+                        s.conds[i].answers.push(el.value);
+                    });
+                } else if (el.classList.contains('sd-cf-cond-text')) {
+                    change(function (s) {
+                        if (!s.conds[i]) return false;
+                        var v = String(el.value || '').trim(), rest = s.conds[i].answers.slice(1);
+                        s.conds[i].answers = (v !== '' ? [v] : []).concat(rest.filter(function (a) { return a.toLowerCase() !== v.toLowerCase(); }));
+                    });
+                }
+            });
+            box.addEventListener('click', function (e) {
+                var btn = e.target.closest('button');
+                if (!btn || !box.contains(btn)) return;
+                var i = condOf(btn);
+                if (btn.classList.contains('sd-cf-cond-del')) {
+                    change(function (s) { if (!s.conds[i]) return false; s.conds.splice(i, 1); });
+                } else if (btn.classList.contains('sd-cf-chip-del')) {
+                    var v = String(btn.getAttribute('data-v') || '').toLowerCase();
+                    change(function (s) {
+                        if (!s.conds[i]) return false;
+                        s.conds[i].answers = s.conds[i].answers.filter(function (a) { return a.toLowerCase() !== v; });
+                    });
+                } else if (btn.classList.contains('sd-cf-rule-add')) {
+                    change(function (s) {
+                        if (s.conds.length >= CF_RULE_MAX_CONDS) return false;
+                        var others = _cfRuleOthers(w.tree, _cfFieldLeadOf(node, w.tree), node);
+                        var used = s.conds.map(function (c) { return c.field.toLowerCase(); });
+                        var next = others.filter(function (o) { return used.indexOf(o.name.toLowerCase()) === -1; })[0] || others[0];
+                        if (!next) return false;
+                        s.conds.push({ field: next.name, op: 'is', answers: [] });
+                    });
+                }
+            });
+        });
+    }
+
     // Write the label where it lives (see _cfLabelSource).
     function _cfWriteLabel(c, lead, text) {
         var src = _cfLabelSource(c, lead);
@@ -2876,10 +3155,7 @@ const StyleDesigner = (function () {
         if (was && was !== name.toLowerCase()) {
             _cfControls(root).forEach(function (c) {
                 var rules = _cfRulesOf(c.node);
-                ['required_when', 'shown_when'].forEach(function (kind) {
-                    var rule = rules[kind];
-                    if (rule && typeof rule === 'object' && String(rule.field || '').toLowerCase() === was) rule.field = name;
-                });
+                ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
             });
         }
         return true;
@@ -3106,40 +3382,7 @@ const StyleDesigner = (function () {
             _cfWriteRules(fl, r);
             commit(false);
         });
-        on('sd-cf-when-field', 'change', function (el) {
-            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
-            var was = (r.required_when && Array.isArray(r.required_when.answers)) ? r.required_when.answers : [];
-            if (el.value) r.required_when = { field: el.value, answers: was }; else delete r.required_when;
-            _cfWriteRules(fl, r);
-            commit(true);
-        });
-        on('sd-cf-when-answers', 'change', function (el) {
-            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
-            if (!r.required_when) return;
-            var seen = {};
-            r.required_when.answers = String(el.value || '').split(/\r\n|\r|\n/)
-                .map(function (a) { return a.trim(); })
-                .filter(function (a) { if (!a || seen[a]) return false; seen[a] = true; return true; });
-            _cfWriteRules(fl, r);
-            commit(false);
-        });
-        on('sd-cf-shown-field', 'change', function (el) {
-            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
-            var was = (r.shown_when && Array.isArray(r.shown_when.answers)) ? r.shown_when.answers : [];
-            if (el.value) r.shown_when = { field: el.value, answers: was }; else delete r.shown_when;
-            _cfWriteRules(fl, r);
-            commit(true);
-        });
-        on('sd-cf-shown-answers', 'change', function (el) {
-            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
-            if (!r.shown_when) return;
-            var seen = {};
-            r.shown_when.answers = String(el.value || '').split(/\r\n|\r|\n/)
-                .map(function (a) { return a.trim(); })
-                .filter(function (a) { if (!a || seen[a]) return false; seen[a] = true; return true; });
-            _cfWriteRules(fl, r);
-            commit(true);
-        });
+        _cfBindRuleRows(host, node, w, commit);
         on('sd-cf-folder', 'change', function (el) {
             _cfRec(lead).upload_folder_id = parseInt(el.value, 10) || 0;
             commit(false);
@@ -3524,6 +3767,49 @@ const StyleDesigner = (function () {
         if (!p) return {};
         if (!p.formSettings || typeof p.formSettings !== 'object') p.formSettings = {};
         return p.formSettings;
+    }
+
+    // The pages a form widget's controls carry a row on (`_cf.ids` keys)
+    // and the page it is drawn on now, in id order. Twin of
+    // pg_cf_widget_tree_page_ids().
+    function _cfWidgetPageIds(tree, pageId) {
+        var seen = {};
+        (function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            var ids = n.props && n.props._cf && n.props._cf.ids;
+            if (ids && typeof ids === 'object') {
+                Object.keys(ids).forEach(function (k) { if (parseInt(k, 10) > 0) seen[parseInt(k, 10)] = true; });
+            }
+            (n.children || []).forEach(walk);
+        })(tree);
+        if (parseInt(pageId, 10) > 0) seen[parseInt(pageId, 10)] = true;
+        return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
+    }
+
+    // A page's name by id: the design's tabs first, then the site's pages.
+    function _cfPageNameOf(pageId) {
+        var name = '';
+        ((typeof _pages !== 'undefined' && _pages) ? _pages : []).forEach(function (p) {
+            if (!name && parseInt(p.page_id, 10) === pageId) name = p.page_name || '';
+        });
+        (_allPagesCache || []).forEach(function (p) {
+            if (!name && parseInt(p.page_id, 10) === pageId) name = p.page_name || '';
+        });
+        return name || ('#' + pageId);
+    }
+
+    // "Form name" typed on a widget standing on several pages: the page's
+    // save keeps it on the widget (form_name_shared) and writes it to every
+    // page; the open tabs of those pages show it already.
+    function _cfShareFormName(pageIdList, value) {
+        var ids = String(pageIdList || '').split(',').map(Number);
+        var name = ('' + value).slice(0, 100);
+        _cfPageSettings().form_name_shared = 1;
+        ((typeof _pages !== 'undefined' && _pages) ? _pages : []).forEach(function (p) {
+            if (p.page_id > 0 && ids.indexOf(parseInt(p.page_id, 10)) !== -1 && String(name).trim() !== '') {
+                _cfPageSettings(p).form_name = name;
+            }
+        });
     }
 
     // A form that sends no e-mail at all: no notification address and no
@@ -15307,9 +15593,10 @@ const StyleDesigner = (function () {
         // A form field shown only for some answers of another ("Shown
         // when", `_cf.rules.shown_when`): named on its control, always drawn.
         var _cfShown = (node.props && node.props._cf && node.props._cf.rules && node.props._cf.rules.shown_when) || null;
-        if (_cfShown && typeof _cfShown === 'object' && _cfShown.field) {
+        var _cfShownOn = _cfRuleShape(_cfShown).conds.filter(function (c) { return c.field !== ''; })[0];
+        if (_cfShownOn) {
             wrapper.classList.add('sd-cf-shown-chip');
-            wrapper.setAttribute('data-sd-cf-shown', _sdT('Shown when {var}', String(_cfShown.field)));
+            wrapper.setAttribute('data-sd-cf-shown', _sdT('Shown when {var}', String(_cfShownOn.field)));
         }
         // "Hide when empty": left out in the state that empties it.
         if (_sysWidgetRenderCfg && _sdHideEmptyCanvasOff(node, _sdCondStateOf(_sysWidgetRenderTreeRoot))) {
@@ -42837,10 +43124,19 @@ const StyleDesigner = (function () {
                     var _cfPageOpts = _swPageOptions(_cfFS.confirmation_page_id, _allPagesCache, { none: _sdT('— Show a message —') });
                     if (!_allPagesCache) _fetchAllPages(function () { renderProperties(); });
 
+                    // A widget standing on several pages gives them one
+                    // form name: typed here, it is kept on the widget and
+                    // written to each of its pages at the save.
+                    var _cfOnPages = _cfWidgetPageIds(_cfTree, _cfActive && _cfActive.page_id);
+                    var _cfShared  = _cfOnPages.length > 1;
                     _cfDeliveryRow =
                         row(_sdT('Form name'),
-                            '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="form_name" value="' + esc(_cfFS.form_name || '') + '" maxlength="100" placeholder="' + esc((_pgActivePage() || {}).page_title || _sdT('Contact us')) + '">' +
-                            '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('This form\'s name in the submission lists and the form pickers.')) + '</div>'
+                            '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="form_name"' + (_cfShared ? ' data-cf-shared="' + esc(_cfOnPages.join(',')) + '"' : '') + ' value="' + esc(_cfFS.form_name || '') + '" maxlength="100" placeholder="' + esc((_pgActivePage() || {}).page_title || _sdT('Contact us')) + '">' +
+                            '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('This form\'s name in the submission lists and the form pickers.')) + '</div>' +
+                            (_cfShared
+                                ? '<div style="font-size:.66rem;color:#888;margin-top:3px" id="sd-cf-on-pages">' + esc(_sdT('This form stands on {var} pages', _cfOnPages.length)) + ': ' +
+                                      esc(_cfOnPages.map(_cfPageNameOf).join(', ')) + '</div>'
+                                : '')
                         ) +
                         // Pretty URLs: the record's name in its address,
                         // made from the Title field (the server names the
@@ -45290,6 +45586,7 @@ const StyleDesigner = (function () {
         document.querySelectorAll('.sd-cf-s').forEach(function (el) {
             el.addEventListener('change', function () {
                 _cfPageSettings()[el.dataset.s] = ('' + el.value).slice(0, 255);
+                if (el.dataset.s === 'form_name' && el.dataset.cfShared) _cfShareFormName(el.dataset.cfShared, el.value);
                 var warn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-silent-warn') : null;
                 if (warn) warn.style.display = _cfSettingsSilent(_cfPageSettings()) ? '' : 'none';
                 var shareWarn = (el.dataset.s === 'share_image_field') ? document.getElementById('sd-cf-share-warn') : null;
@@ -57123,6 +57420,8 @@ const StyleDesigner = (function () {
 
         var commit = function (list) {
             saveState();
+            // A rule waiting for an option's old value follows it.
+            _cfMoveRuleAnswers(n, read(), list);
             _sdWriteChoices(n, list);
             var owner = _sdAnyParent(n);
             if (owner && owner.sid) _sharedDirty[owner.sid] = true;
@@ -79296,6 +79595,34 @@ const StyleDesigner = (function () {
     // The builders' working state, kept while the settings are redrawn.
     var _sdThemeBuilderState = { look: null, palette: null };
 
+    // The palettes and looks the design's template suggests
+    // (designer/template_theme), asked once per template id; the pane is
+    // drawn again when they come. null while asking or without a template.
+    var _sdThemeSuggest = null;
+    function _sdThemeSuggestions() {
+        var id = _sdLgTemplateId();
+        if (!id) return null;
+        if (_sdThemeSuggest && _sdThemeSuggest.id === id) return _sdThemeSuggest.loading ? null : _sdThemeSuggest;
+        var entry = _sdThemeSuggest = { id: id, loading: true, palettes: [], looks: [] };
+        var keys = function (v) { return Array.isArray(v) ? v.filter(function (k) { return typeof k === 'string' && k; }) : []; };
+        _pgApiPost('template_theme', { template: id }).then(function (res) {
+            entry.loading = false;
+            if (_sdThemeSuggest !== entry || !res || res.status !== 'success') return;
+            entry.palettes = keys(res.palettes);
+            entry.looks = keys(res.looks);
+            if (entry.palettes.length || entry.looks.length) _sdThemeRender();
+        }, function () { entry.loading = false; });
+        return null;
+    }
+
+    // One group of a Theme pane section: its small heading, then its cards
+    // as one radio group. Empty when it has no cards.
+    function _sdThemeGroup(cls, label, icon, cards) {
+        if (!cards) return '';
+        return '<div class="sd-th-group">' + (icon ? '<span class="bi ' + icon + '" aria-hidden="true"></span>' : '') + esc(label) + '</div>' +
+               '<div class="' + cls + '" role="radiogroup" aria-label="' + _thAttr(label) + '">' + cards + '</div>';
+    }
+
     function _sdThemeRender() {
         var host = document.getElementById('sd-theme-picker');
         if (!host) return;
@@ -79340,6 +79667,11 @@ const StyleDesigner = (function () {
         }
         var look = _sdThemeValue('look'), pal = _sdThemeValue('palette');
         var colors = _sdThemeColors();
+        // The template's suggestions stand first in each section, under
+        // their own heading, and are left out of the full list below.
+        var sug = _sdThemeSuggestions();
+        var sugLooks = sug ? sug.looks.filter(function (k) { return !!_sdThemeFind('look', k); }) : [];
+        var sugPals = sug ? sug.palettes.filter(function (k) { return !!_sdThemeFind('palette', k); }) : [];
         var h = tabs;
         if (!th.ready) {
             h += '<div class="sd-th-warn"><span class="bi bi-exclamation-triangle me-1"></span>' +
@@ -79349,8 +79681,7 @@ const StyleDesigner = (function () {
         // ── Look ──
         h += '<div class="sd-th-sec">' +
                 '<div class="sd-th-head"><span class="sd-th-title">' + esc(_sdT('Look')) + '</span>' +
-                '<span class="sd-th-sub">' + esc(_sdT('Corners, shadows, lines, type and how buttons and cards behave.')) + '</span></div>' +
-                '<div class="sd-th-looks" role="radiogroup" aria-label="' + _thAttr(_sdT('Look')) + '">';
+                '<span class="sd-th-sub">' + esc(_sdT('Corners, shadows, lines, type and how buttons and cards behave.')) + '</span></div>';
         var lookCard = function (key, name, desc, pv, extra) {
             var on = (look === key) && !_sdThemeTry.look;
             return '<button type="button" class="sd-th-look' + (on ? ' is-on' : '') + (extra || '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-th-look="' + _thAttr(key) + '">' +
@@ -79359,27 +79690,33 @@ const StyleDesigner = (function () {
                        (desc ? '<span class="sd-th-look-desc">' + esc(desc) + '</span>' : '') +
                    '</button>';
         };
-        h += lookCard('', _sdT('Plain Bootstrap'), _sdT('Plain Bootstrap 5.3, as it comes.'), _SD_PLAIN_LOOK_PREVIEW);
-        (th.looks || []).forEach(function (l) { h += lookCard(l.key, l.name, l.description, l.preview); });
+        var sugCards = '';
+        sugLooks.forEach(function (k) { var l = _sdThemeFind('look', k); sugCards += lookCard(l.key, l.name, l.description, l.preview); });
+        var lookCards = lookCard('', _sdT('Plain Bootstrap'), _sdT('Plain Bootstrap 5.3, as it comes.'), _SD_PLAIN_LOOK_PREVIEW);
+        (th.looks || []).forEach(function (l) { if (sugLooks.indexOf(l.key) < 0) lookCards += lookCard(l.key, l.name, l.description, l.preview); });
         (th.customLooks || []).forEach(function (l) {
             var base = _sdThemeFind('look', l.base);
-            h += lookCard(l.key, l.name, _sdT('Custom look, based on {var}', base ? base.name : '—'), base ? base.preview : null, ' is-custom');
+            lookCards += lookCard(l.key, l.name, _sdT('Custom look, based on {var}', base ? base.name : '—'), base ? base.preview : null, ' is-custom');
         });
         var buildingLook = !!_sdThemeBuilderState.look;
-        h += '<button type="button" class="sd-th-look sd-th-new' + (buildingLook ? ' is-on' : '') + '" data-th-act="look-new">' +
+        lookCards += '<button type="button" class="sd-th-look sd-th-new' + (buildingLook ? ' is-on' : '') + '" data-th-act="look-new">' +
                  '<span class="sd-th-new-icon bi bi-sliders" aria-hidden="true"></span>' +
                  '<span class="sd-th-look-name">' + esc(_sdT('Make your own look')) + '</span>' +
                  '<span class="sd-th-look-desc">' + esc(_sdT('Start from a look and change what you like.')) + '</span>' +
              '</button>';
-        h += '</div>';
+        if (sugCards) {
+            h += _sdThemeGroup('sd-th-looks', _sdT('Suggested for this template'), 'bi-stars', sugCards) +
+                 _sdThemeGroup('sd-th-looks', _sdT('All looks'), '', lookCards);
+        } else {
+            h += '<div class="sd-th-looks" role="radiogroup" aria-label="' + _thAttr(_sdT('Look')) + '">' + lookCards + '</div>';
+        }
         if (buildingLook) h += _sdThemeLookBuilderHtml();
         h += '</div>';
 
         // ── Palette ──
         h += '<div class="sd-th-sec">' +
                 '<div class="sd-th-head"><span class="sd-th-title">' + esc(_sdT('Colour palette')) + '</span>' +
-                '<span class="sd-th-sub">' + esc(_sdT('A main colour and a second colour, worked out into every shade, in light and dark mode.')) + '</span></div>' +
-                '<div class="sd-th-pals" role="radiogroup" aria-label="' + _thAttr(_sdT('Colour palette')) + '">';
+                '<span class="sd-th-sub">' + esc(_sdT('A main colour and a second colour, worked out into every shade, in light and dark mode.')) + '</span></div>';
         // A palette of four colours shows its paper and accent after the
         // two main colours; the new palettes come first in th.palettes.
         var palChip = function (key, name, p, s, extra, paper, accent) {
@@ -79390,15 +79727,22 @@ const StyleDesigner = (function () {
                        '<span class="sd-th-pal-name">' + esc(name) + '</span>' +
                    '</button>';
         };
-        h += palChip('', _sdT('Bootstrap'), th.bootstrap.primary, th.bootstrap.secondary);
-        (th.palettes || []).forEach(function (p) { h += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
-        (th.customPalettes || []).forEach(function (p) { h += palChip(p.key, p.name, p.primary, p.secondary, ' is-custom'); });
+        var sugChips = '';
+        sugPals.forEach(function (k) { var p = _sdThemeFind('palette', k); sugChips += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
+        var palChips = palChip('', _sdT('Bootstrap'), th.bootstrap.primary, th.bootstrap.secondary);
+        (th.palettes || []).forEach(function (p) { if (sugPals.indexOf(p.key) < 0) palChips += palChip(p.key, p.name, p.primary, p.secondary, '', p.paper, p.accent); });
+        (th.customPalettes || []).forEach(function (p) { palChips += palChip(p.key, p.name, p.primary, p.secondary, ' is-custom'); });
         var buildingPal = !!_sdThemeBuilderState.palette;
-        h += '<button type="button" class="sd-th-pal sd-th-new' + (buildingPal ? ' is-on' : '') + '" data-th-act="pal-new">' +
+        palChips += '<button type="button" class="sd-th-pal sd-th-new' + (buildingPal ? ' is-on' : '') + '" data-th-act="pal-new">' +
                  '<span class="sd-th-sw sd-th-sw-new bi bi-plus-lg" aria-hidden="true"></span>' +
                  '<span class="sd-th-pal-name">' + esc(_sdT('Your colours')) + '</span>' +
              '</button>';
-        h += '</div>';
+        if (sugChips) {
+            h += _sdThemeGroup('sd-th-pals', _sdT('Suggested for this template'), 'bi-stars', sugChips) +
+                 _sdThemeGroup('sd-th-pals', _sdT('All palettes'), '', palChips);
+        } else {
+            h += '<div class="sd-th-pals" role="radiogroup" aria-label="' + _thAttr(_sdT('Colour palette')) + '">' + palChips + '</div>';
+        }
         if (buildingPal) h += _sdThemePaletteBuilderHtml();
         h += '</div>';
 
@@ -90065,6 +90409,50 @@ const StyleDesigner = (function () {
         else _pgTabGroupRemove(key);
     }
 
+    // What the "New post" window (the part 'newrecord') works through:
+    // its group of the "Content" tab, the reads and the create
+    // (designer/record_new_*), and the fields the record page prints.
+    function _pgNewRecordHost(group, back, done) {
+        return {
+            group: group,
+            back: back,
+            done: done,
+            api: function (op, body) { return _pgApiPost('record_new_' + op, body || {}); },
+            // The spots of the record page for a record of the group's form
+            // (PGRecordEditSpots), its widgets loaded first; null when the
+            // page's tree is not at hand, so every required field is asked.
+            spots: function (fields) {
+                // PGRecordEditSpots comes with the part 'recordedit', which
+                // the record's Preview loads next anyway.
+                return _sdPartLoad('recordedit').then(function () { return new Promise(function (resolve) {
+                    var p = _pgPageByKey('p' + group.page_id);
+                    var t = p ? (p.key === _activeKey ? tree : p.tree) : null;
+                    var P = window.PGRecordEditSpots;
+                    if (!t || !P) { resolve(null); return; }
+                    var lookup = function (node) {
+                        var sid = parseInt((node.props || {}).sharedId, 10) || 0;
+                        var c = sid ? _sharedCache[sid] : null;
+                        if (!c) return null;
+                        var cfg = null;
+                        try { cfg = c.system_region_config ? JSON.parse(c.system_region_config) : null; } catch (e) { cfg = null; }
+                        if (!cfg) return { kind: '', formId: 0, tree: c.tree };
+                        return { kind: String(cfg.regionType || 'widget'), formId: parseInt(cfg.custom_form_page_id || cfg.form_page_id, 10) || 0, tree: c.tree };
+                    };
+                    var run = function () {
+                        try { resolve(P.find(t, fields, { formId: group.form_page_id, lookup: lookup })); } catch (e) { resolve(null); }
+                    };
+                    var acc = {};
+                    collectSharedIds(t, acc);
+                    var miss = Object.keys(acc).map(Number).filter(function (n) { return n > 0 && !(_sharedCache[n] && _sharedCache[n].tree); });
+                    if (miss.length) prefetchShared(miss, run); else run();
+                }); }, function () { return null; });
+            },
+            itemUrl: function () {
+                return (window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/add_submitted_form.php?page_id=' + group.form_page_id;
+            }
+        };
+    }
+
     // What the Pages window reads the pages through.
     function _pgPagesHost() {
         return {
@@ -90143,6 +90531,12 @@ const StyleDesigner = (function () {
                 openPreview();
                 _sdRecEdit.want = { node: '' };
                 return true;
+            },
+            // "New post" / "New record" of the "Content" tab: the part
+            // 'newrecord' draws its view in the window; `back` shows the tab
+            // again, `done(record)` follows a record made.
+            newRecord: function (win, group, back, done) {
+                _sdPartCall('newrecord', 'open', [win, _pgNewRecordHost(group, back, done)]).catch(_sdPartFailed);
             },
             add: function () { _pgTabsAddNew(); },
             rename: function (key, val) {
