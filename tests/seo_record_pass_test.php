@@ -143,3 +143,14 @@ function test_seo_record_entity()
 	pg_assert_same('A "short" note', $entity['description']);
 	pg_assert_false($entity['searchable'], 'no keyword check');
 }
+
+// The link graph counts a record's links as incoming links of the pages they
+// reach, in SQL, and never walks the click path through a record.
+function test_seo_record_links_count_in_the_graph()
+{
+	$graph = seo_record_pass_test_source('seo_links.php', 'pg_seo_build_link_graph');
+
+	pg_assert_contains("from_type <> 'record'", $graph, 'records are not loaded edge by edge');
+	pg_assert_contains("WHERE (from_type = 'record') AND (to_type = 'page') AND (to_id > 0)", $graph, 'counted per page');
+	pg_assert_contains('GROUP BY to_id', $graph);
+}

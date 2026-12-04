@@ -219,9 +219,22 @@ function pg_seo_build_link_graph()
 
     // Adjacency, page to page only; self links count neither way
     // (pg_seo_link_graph_edges()).
-    $edges = pg_seo_link_graph_edges(db_items("SELECT from_type, from_id, to_id FROM seo_link WHERE to_type = 'page' AND to_id > 0"));
+    $edges = pg_seo_link_graph_edges(db_items("SELECT from_type, from_id, to_id FROM seo_link WHERE to_type = 'page' AND to_id > 0 AND from_type <> 'record'"));
     $outgoing = $edges['outgoing'];
     $incoming = $edges['incoming'];
+
+    // A record's links are incoming links of the pages they reach and never a
+    // step of the click path (a record is reached through its list), as a
+    // product's. Counted in SQL: every record repeats its page's menu, so
+    // its rows run to a hundred times the records and would not fit in memory.
+    foreach (db_items(
+        "SELECT to_id, COUNT(*) AS links
+        FROM seo_link
+        WHERE (from_type = 'record') AND (to_type = 'page') AND (to_id > 0)
+        GROUP BY to_id") as $row
+    ) {
+        $incoming[(int) $row['to_id']] = (isset($incoming[(int) $row['to_id']]) ? $incoming[(int) $row['to_id']] : 0) + (int) $row['links'];
+    }
 
     // Breadth-first from the home page. Anything the walk never reaches has
     // no click path at all, which is a stronger statement than being deep.
