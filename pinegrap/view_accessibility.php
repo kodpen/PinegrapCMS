@@ -42,7 +42,7 @@ $last_run = isset($runs['seo_a11y_job']) ? (int) $runs['seo_a11y_job'] : 0;
 
 if ($ready && isset($_GET['pdf'])) {
     // The pages the last full pass rendered, not the whole scope.
-    $pass = pg_a11y_pass_record(pg_config_text('a11y_last_pass'), count(pg_a11y_pages()));
+    $pass = pg_a11y_pass_record(pg_config_text('a11y_last_pass'), count(pg_a11y_covered_page_ids()));
     $pdf = pg_privacy_export_pdf(pg_a11y_report_html(pg_a11y_report_summary(), pg_a11y_report_rows('', 2000), $pass['pages'], $last_run, HOSTNAME_SETTING, $pass['checked'], pg_a11y_report_count('')));
 
     if ($pdf === false) {
