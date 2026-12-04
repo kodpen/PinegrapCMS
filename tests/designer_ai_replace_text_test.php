@@ -270,3 +270,14 @@ function test_designer_ai_replace_text_space_finds_any_white_space()
 
 	pg_assert_same(true, $double['ok'], 'two typed spaces, any case');
 }
+
+// Words found that already read as asked change nothing: that is said, not
+// "not on the page", which would send the agent to read the page again.
+function test_designer_ai_replace_text_words_already_so()
+{
+	$result = pg_design_ai_apply_ops(_designer_ai_replace_text_tree(), array(array('op' => 'replace_text', 'find' => 'monday', 'replace' => 'Monday', 'match_case' => false)));
+
+	pg_assert_same(false, $result['ok'], 'nothing to change');
+	pg_assert_same('design_op_invalid', $result['code'], 'not design_text_not_found');
+	pg_assert_contains('already', $result['error'], 'says the words already read so');
+}

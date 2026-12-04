@@ -2971,9 +2971,14 @@ function _pg_dai_replace_text($tree, $index, $op)
 
     $changes = array();
     $total = 0;
+    $same = 0;
     $slot = &_pg_dai_at($tree, $path);
-    _pg_dai_replace_text_walk($slot, $pattern, $replace, $changes, $total);
+    _pg_dai_replace_text_walk($slot, $pattern, $replace, $changes, $total, $same);
     unset($slot);
+
+    if (($total === 0) && ($same > 0)) {
+        return $fail('replace: "' . pg_design_ai_cut($find) . '" already reads "' . pg_design_ai_cut($replace) . '" wherever it is found; nothing would change.');
+    }
 
     if ($total === 0) {
         return $fail('find: "' . pg_design_ai_cut($find) . '" is not in the words of ' . (($id !== '') ? $id . ' and what it holds' : 'the page') . ' (classes, addresses, bound words and <pg-keep> parts are not searched).', 'design_text_not_found');
@@ -3003,8 +3008,9 @@ function _pg_dai_replace_text($tree, $index, $op)
  * @param string $replace
  * @param array  $changes id, field, before, after of each text changed
  * @param int    $total   matches replaced
+ * @param int    $same    texts found that already read as asked
  */
-function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$total)
+function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$total, &$same)
 {
     if (!is_array($node) || (pg_design_ai_island_kind($node) !== '')) {
         return;
@@ -3037,7 +3043,9 @@ function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$tota
                 $new = pg_design_ai_replace_in_words($value, $pattern, $replace, false, $count);
             }
 
-            if (($count > 0) && ($new !== $value)) {
+            if (($count > 0) && ($new === $value)) {
+                $same++;
+            } elseif ($count > 0) {
                 pg_tr_field_set($node['props'], $spec[0], $new);
                 $total += $count;
                 $changes[] = array(
@@ -3052,7 +3060,7 @@ function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$tota
 
     if (!empty($node['children']) && is_array($node['children'])) {
         foreach (array_keys($node['children']) as $key) {
-            _pg_dai_replace_text_walk($node['children'][$key], $pattern, $replace, $changes, $total);
+            _pg_dai_replace_text_walk($node['children'][$key], $pattern, $replace, $changes, $total, $same);
         }
     }
 }
