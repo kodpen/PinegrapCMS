@@ -16,7 +16,7 @@ module: campaign_profile_switch
 
 ## How is a chain switched?
 - `pg_profile_flow_switch_chain()`: `ws_flow_save()` and `ws_flow_publish()` as the owner, then `UPDATE … SET enabled = 0 WHERE id = ? AND enabled = 1`; no row changed: the flow is paused. A refused publish deletes the new draft, so the chain stays a profile with the reason.
-- `pg_profile_flow_switched()` reads every flow's draft, deleted ones too: a chain is never switched twice.
+- `pg_profile_flow_switched()` reads every flow's draft, deleted ones too: a chain is never switched twice. Per profile the lowest flow id: a start box pasted into another flow copies `profile_id` (#13359).
 - A Send an e-mail box to the record's person is checked at publish with a stand-in address (`ws_step_check_stand_in()`); before, every such flow was refused "Write the address to send it to."
 
 ## How does an event meet the switch?
