@@ -1071,6 +1071,7 @@
     "Enter a domain, such as example.com.": "example.com gibi bir alan adı girin.",
     "Enter a full address starting with https://, or leave the field empty.": "https:// ile başlayan tam bir adres girin ya da alanı boş bırakın.",
     "Enter a margin or a fixed amount for the rule for {var:1}.": "{var:1} kuralı için bir kâr marjı ya da sabit tutar girin.",
+    "Enter a minimum order value from {var:1} to {var:2}, or leave it empty for no minimum.": "{var:1} ile {var:2} arasında bir en düşük sipariş tutarı girin ya da en düşük tutar olmaması için boş bırakın.",
     "Enter a mobile phone number in your billing information: the confirmation code is sent to it as a text message.": "Fatura bilgilerinize bir cep telefonu numarası girin: onay kodu bu numaraya SMS ile gönderilir.",
     "Enter a name for the feed.": "Besleme için bir ad girin.",
     "Enter a name of at most 100 characters.": "En fazla 100 karakterlik bir ad girin.",
