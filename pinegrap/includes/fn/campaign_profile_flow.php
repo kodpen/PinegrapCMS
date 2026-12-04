@@ -113,9 +113,16 @@ function pg_profile_flow_wait($profile, $max)
         }
 
         // The Wait box moves a moment on to its time of day, never back: a
-        // send time before the start would land later than the profile's.
-        if ($before && ($length > 0) && ($time !== '')) {
+        // send time before the start would land later than the profile's,
+        // with no length too (the profile then sends on the start's day or
+        // the day before, the Wait box after the start).
+        if ($before && ($time !== '')) {
             return $refuse(array('string' => 'It sends at a time of day before the calendar event\'s start, which a Wait box would move to later.'));
+        }
+
+        // The Wait box keeps the time before its date within the same limit.
+        if ($minutes > (int) $max) {
+            return $refuse(array('string' => 'It waits longer than a flow\'s Wait box may.'));
         }
 
         return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until', 'at' => '{{trigger.start_at}}',
@@ -165,7 +172,9 @@ function pg_profile_flow_email($profile)
 }
 
 /**
- * The ^^fields^^ a profile's texts use, each once, in their order. Pure.
+ * The ^^fields^^ a profile's texts use, each once, in their order, read as
+ * the campaign reads them (replace_variables()): any name, a form field's
+ * hyphen, space or non-ASCII letter included. Pure.
  *
  * @param string[] $texts subject, plain text, the page's regions
  * @return string[]
@@ -175,7 +184,7 @@ function pg_profile_flow_fields_used($texts)
     $names = array();
 
     foreach ((array) $texts as $text) {
-        if (preg_match_all('/\^\^([a-z0-9_]+)\^\^/i', (string) $text, $matches)) {
+        if (preg_match_all('/\^\^(.*?)\^\^/i', (string) $text, $matches)) {
             foreach ($matches[1] as $name) {
                 $names[$name] = $name;
             }

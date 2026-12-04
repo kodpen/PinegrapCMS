@@ -711,9 +711,9 @@ function pg_not_found_log_where($filters)
  * (pg_short_link_keys()): name => array('state' => 'redirect' (a short link
  * has it, so the router answers before any 404), 'binned' (a short link in
  * the Recycle Bin holds the name, so no new one can take it, and the address
- * still answers 404), 'page' or 'file' (one has the name now), 'pattern' (a
- * live short link with a * matches it, pg_short_link_match_in()), 'id' =>
- * the short link's id or 0; 'reserved': the first part is a language
+ * still answers 404 when no page, file or pattern does), 'page' or 'file'
+ * (one has the name now), 'pattern' (a live short link with a * matches it,
+ * pg_short_link_match_in()), 'id' => the short link's id or 0; 'reserved': the first part is a language
  * directory, so no short link can take the name). A name nothing answers is
  * left out. A pattern is
  * asked last, as the router asks it: an exact link made for a name a pattern
@@ -768,22 +768,13 @@ function pg_not_found_log_answers($names)
                 }
 
                 foreach ($by_key[$key] as $logged) {
-                    if ($type === 'short_link') {
-                        // A live link wins over one in the bin of the same name.
-                        if (isset($out[$logged]) && ($out[$logged]['state'] === 'redirect')) {
-                            continue;
-                        }
-
-                        $out[$logged] = array('state' => !empty($row['recycled']) ? 'binned' : 'redirect', 'id' => (int) $row['id']);
-                    } elseif (!isset($out[$logged])) {
-                        $out[$logged] = array('state' => $type, 'id' => 0);
-                    }
+                    $out[$logged] = pg_not_found_log_answer_take(isset($out[$logged]) ? $out[$logged] : null, $type, $row);
                 }
             }
         }
     }
 
-    $open = array_values(array_diff($names, array_keys($out)));
+    $open = pg_not_found_log_pattern_open($names, $out);
 
     if (!$open) {
         return $out;
@@ -815,6 +806,57 @@ function pg_not_found_log_answers($names)
     }
 
     return $out;
+}
+
+/**
+ * The state a logged name takes when a short link, page or file row of the
+ * same key is found (pg_not_found_log_answers()), the short links read
+ * first. A live link wins over one in the Recycle Bin of the same name and
+ * answers before a page. A binned link does not answer: router.php goes on
+ * to the page lookup, so a page or file with the name replaces it. Pure.
+ *
+ * @param array|null $held what the name has so far
+ * @param string     $type short_link, page or file
+ * @param array      $row  the row found (id and recycled for a short link)
+ * @return array
+ */
+function pg_not_found_log_answer_take($held, $type, $row)
+{
+    if ($type === 'short_link') {
+        if (is_array($held) && ($held['state'] === 'redirect')) {
+            return $held;
+        }
+
+        return array('state' => !empty($row['recycled']) ? 'binned' : 'redirect', 'id' => (int) $row['id']);
+    }
+
+    if (!is_array($held) || ($held['state'] === 'binned')) {
+        return array('state' => (string) $type, 'id' => 0);
+    }
+
+    return $held;
+}
+
+/**
+ * The names a live * pattern may still answer: those nothing answers yet and
+ * those only a short link in the Recycle Bin holds, which the router passes
+ * over to the patterns. Pure.
+ *
+ * @param string[] $names
+ * @param array    $out   name => state so far
+ * @return string[]
+ */
+function pg_not_found_log_pattern_open($names, $out)
+{
+    $open = array();
+
+    foreach ((array) $names as $name) {
+        if (!isset($out[$name]) || ($out[$name]['state'] === 'binned')) {
+            $open[] = (string) $name;
+        }
+    }
+
+    return $open;
 }
 
 /**

@@ -166,6 +166,7 @@
 - license-check.md: The panel's licence check (license_check(), includes/fn/output.php): when it asks, the Kodpen API call (PR #4381, the only one since P9), the card, the key field
 - link-resolve-js-twin.md: The link resolver's browser twin (assets/js/pg_link_resolve.js, window.PGLinkResolve): what it mirrors, how parity is tested, what it cannot mirror
 - link-resolve-letter-case.md: The link resolver (SEO broken links, prototype viewer) matches page, file, short link, product, group and record names without letter case, as the router's database lookup does (#4976)
+- link-resolve-router-forms.md: Address forms the link resolver answers as the router does (#13373): other URI schemes, old /pages/ addresses, a short link stored form, the bare panel directory; what it does not model
 - list-excel-export-limits.md: When Export to Excel sends the CSV instead (memory, 1,048,575 rows) and the text it cleans (UTF-8, 32,767 characters); the bug hunt of #10619
 - list-excel-export.md: Export to Excel beside a panel list's CSV export (OS1, #10483): the capture helper, column types, the toolbar action, which lists have it, what passes through
 - mail-domain-health.md: The "Sending domain" card of E-mail sending (SPF, DKIM, DMARC judged from DNS, the record to copy, 30-day bounce and complaint rates) and the mail_reputation operations alert
@@ -306,6 +307,7 @@
 - server-config-paths-and-detection.md: server_config.php path semantics: patterns carry no PATH but actions do, folder name measured (retarget), server type detection, X-Powered-By removal.
 - server-config-web-root-rules.md: includes/server_config.php: why web-root web.config/.htaccess rules live in one list, how to add a block, default-must-pass-detect invariant, repair rules.
 - share-card-address.md: The share card (og:image drawn from the title, logo and site name): its address and signature, the order file, the draw under a lock, the 404 cases, the sweep
+- share-card-order.md: The share card's order file (cache/share/<kind>-<id>.json): one entry per language and printing page, which entry answers a request, and why a served card keeps it from the sweep
 - share-card-page.md: The share card's switch and colours in Site Settings, SEO, Social Sharing, which pages print a card as og:image, the sample and the record warning
 - share-card.md: The share card (og:image drawn from the title, logo and site name for a page with no share picture): what it is, each feature with the PR that built it, the decisions, what was left out [decision: here]
 - share-image-size.md: Share pictures (og:image, Twitter card, record JSON-LD image) wider than 1,440 px go out at their ?w=1440 copy with its size; feeds keep the original

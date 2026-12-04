@@ -11160,6 +11160,7 @@
     "This subscription was made before the software started recording which browser a subscription belongs to, so it cannot be matched to a sign-in. Turning notifications off and on again on that device records it.": "Bu abonelik, yazılım aboneliğin hangi tarayıcıya ait olduğunu kaydetmeye başlamadan önce oluşturulmuş; bu yüzden bir oturumla eşleştirilemiyor. O cihazda bildirimleri kapatıp yeniden açmak bilgiyi kaydeder.",
     "This summary lists what the site keeps about the person. The complete record is the JSON file prepared with it.": "Bu özet sitenin kişi hakkında tuttuklarını listeler. Kaydın tamamı onunla birlikte hazırlanan JSON dosyasındadır.",
     "This support request could not be found, or it is not yours to see.": "Bu destek talebi bulunamadı ya da görme yetkiniz yok.",
+    "This table has its card in the channel already.": "Bu tablonun kanalda zaten bir kartı var.",
     "This table has merged or uneven cells, so its rows and columns are not changed here.": "Bu tabloda birleştirilmiş ya da eşit olmayan hücreler var; bu yüzden satırları ve sütunları burada değiştirilmez.",
     "This table has no column a box may write.": "Bu tabloda bir kutunun yazabileceği sütun yok.",
     "This table has no columns to show.": "Bu tabloda gösterilecek sütun yok.",

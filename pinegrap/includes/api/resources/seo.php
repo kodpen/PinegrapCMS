@@ -277,10 +277,12 @@ function api_seo_not_found_present($row, $base, $answers) {
 }
 
 // What answers a logged address now, as the API names it, from
-// pg_not_found_log_answers(): null while nothing does.
+// pg_not_found_log_answers(): null while nothing does. language_directory:
+// the first part is a language directory, so no short link can take the name
+// (POST /short-links refuses it); the row is not one to make a redirect of.
 function api_seo_not_found_answered_by($answer) {
 
-	$names = array('redirect' => 'short_link', 'pattern' => 'short_link_pattern', 'binned' => 'recycled_short_link', 'page' => 'page', 'file' => 'file');
+	$names = array('redirect' => 'short_link', 'pattern' => 'short_link_pattern', 'binned' => 'recycled_short_link', 'page' => 'page', 'file' => 'file', 'reserved' => 'language_directory');
 
 	return (is_array($answer) && isset($names[$answer['state']])) ? $names[$answer['state']] : null;
 

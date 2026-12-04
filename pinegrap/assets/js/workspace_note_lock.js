@@ -284,7 +284,9 @@
 
         popup();
         node.addEventListener('click', function (event) {
-            var box = node.getBoundingClientRect();
+            // Hidden on a phone, the bar's "⋯" opens it: its menu then
+            // opens under that button (node.wsAnchor).
+            var box = ((node.getClientRects().length || !node.wsAnchor) ? node : node.wsAnchor).getBoundingClientRect();
 
             event.stopPropagation();
 

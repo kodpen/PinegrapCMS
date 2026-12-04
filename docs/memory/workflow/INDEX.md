@@ -187,6 +187,7 @@
 - bug-hunt-areas-lead-journey-store.md: Bug hunt of the visitor journey's store, ties and first touch (LJ1a, LJ1b, LJ5): what was read, the eight faults fixed (#11806), what was found clean, what was left for the owner [decision: here]
 - bug-hunt-areas-lead-scoring.md: Bug hunt of lead scoring (LJ1 to LJ4c), named by the architect in the agent channel: what was read, the three faults fixed, what was found clean
 - bug-hunt-areas-legacy-to-designer.md: The bug hunt in the move to the visual designer and Back to classic (2026-11-27): what was fixed, what was read clean, what is left
+- bug-hunt-areas-link-resolver.md: The bug hunt of the link resolver (2026-12-04, area 88): the four faults fixed in #13373, the two bug issues opened, what was read clean
 - bug-hunt-areas-list-table-quick-edit.md: Bug hunt of the list table driver and the Pages list quick edit (area 60, 2026-12-04, PR #13305): the three faults fixed and what was read clean
 - bug-hunt-areas-listen-block.md: The bug hunt of the Listen block (LS1-LS3: pg_listen.js, includes/fn/listen.php, the block family), 2026-12-04, #13144: six faults fixed; what read clean and what was left
 - bug-hunt-areas-local-order-screen.md: Bug hunt of the counter sale screen (Create Order, add_order.php, includes/local_sale.php, local_order.php): five faults fixed in #12615, what was read clean
@@ -766,6 +767,7 @@
 - readme-screenshots.md: The README's screenshots in .github/readme/: which files, light and dark, why not docs/, how they are taken again before a release
 - sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written [decision: here]
 - sandbox-on-windows.md: A throwaway Pinegrap install on the owner's Windows machine without touching dev: a private mysqld on its own port, a git archive export, php -S, the installer by curl, CLI scripts, the API over HTTP [decision: decisions-made-workspace-31.md]
+- schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it [decision: here]
 - screen-described-in-plan.md: No step sends a picture of its screen for approval (owner 2026-11-19) or waits for a drawing; a plan describes each screen in words, its parts from Design examples (owner 2026-11-20) [decision: decisions-made-product-106.md, decisions-made-product-77.md]
 - screen-description-checks.md: What a screen description of a redrawn screen must hold so the result matches it: every part the screen has today placed, countable lines a unit test pins; the look after landing holds it line by line [decision: here]
 - screen-follows-drawing.md: A screen with a drawing is built as drawn: button order, sentences, pills, links; a words-only description beside it gives way (owner, 2026-11-21) [decision: here]

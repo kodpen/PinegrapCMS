@@ -82,6 +82,7 @@ function test_api_seo_not_found_says_what_answers_the_address_now()
 	pg_assert_same('recycled_short_link', api_seo_not_found_answered_by(array('state' => 'binned', 'id' => 4)), 'one in the Recycle Bin');
 	pg_assert_same('page', api_seo_not_found_answered_by(array('state' => 'page', 'id' => 0)), 'a page');
 	pg_assert_same('file', api_seo_not_found_answered_by(array('state' => 'file', 'id' => 0)), 'a file');
+	pg_assert_same('language_directory', api_seo_not_found_answered_by(array('state' => 'reserved', 'id' => 0)), 'a language directory: no short link can take the name, so the row is not one to work through');
 	pg_assert_same(null, api_seo_not_found_answered_by(null), 'nothing');
 	pg_assert_same(null, api_seo_not_found_answered_by(array('state' => 'other')), 'a state the API does not name');
 
