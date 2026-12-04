@@ -62,9 +62,9 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         $entries = $period['countries'];
     }
 
-    // On the world map only a country with a code can be shaded, so sales
-    // without a known country do not move the steps.
-    $steps = pg_sales_map_steps($on_map ? $entries : array_filter($entries, function ($entry) {
+    // Only a place with a code can be shaded (a country on the world map, a
+    // province on the home map), so sales without one do not move the steps.
+    $steps = pg_sales_map_steps(array_filter($entries, function ($entry) {
         return (string) $entry['code'] !== '';
     }));
     $shades = array();
@@ -76,8 +76,10 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         $url = '';
 
         // A region by its country and the spelling that sold most, a
-        // country by its name: the orders screen filters on the text.
-        if ($can_open && ($on_map || ($code !== ''))) {
+        // country by its name: the orders screen filters on the text. A
+        // region with no state (the "Unknown" one) has no text to filter on,
+        // and a link by its country alone would list all of that country.
+        if ($can_open && ($on_map ? ((string) ($entry['state'] ?? '') !== '') : ($code !== ''))) {
             $url = pg_sales_map_orders_url(
                 $on_map ? (string) ($entry['country_name'] ?? '') : (string) $entry['name'],
                 $on_map ? (string) ($entry['state'] ?? '') : '',
@@ -88,8 +90,12 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         // A region by its tip with cities, a country by its name in the
         // panel language. A country the world file has no outline for keeps
         // its row; the renderer skips an id it cannot find.
-        if (($code !== '') && isset($steps[$key])) {
-            $shades[$code] = (int) $steps[$key];
+        // A place whose orders came to nothing takes no step but still sold.
+        if ($code !== '') {
+            if (isset($steps[$key])) {
+                $shades[$code] = (int) $steps[$key];
+            }
+
             $places[$code] = array(
                 'id'   => $code,
                 'text' => pg_dashboard_v2_salesmap_tip($on_map ? $entry : array('name' => pg_geo_country_label((string) $entry['name'], $code)) + $entry),

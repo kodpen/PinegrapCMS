@@ -324,6 +324,63 @@ function test_dashboard_v2_shop_salesmap_data_links_the_orders()
 	pg_assert_false(isset($query['billing_state']));
 }
 
+// A home region of no known province ("Unknown", orders without a state)
+// opens nothing: with no state to filter on, its link listed every order
+// of the country, not the ones the row counted.
+function test_dashboard_v2_shop_salesmap_unknown_region_opens_nothing()
+{
+	$collect = pg_test_dashboard_v2_salesmap_collect();
+	$collect['periods']['d30']['regions']['TR|'] = array('code' => '', 'name' => lang('Unknown'), 'state' => '', 'country' => 'TR', 'country_name' => 'Turkey',
+		'total' => 5000, 'count' => 1, 'cities' => array());
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
+	$rows = array_column($data['rows'], null, 'text');
+
+	pg_assert_true(isset($rows[lang('Unknown')]), 'the unknown keeps its row');
+	pg_assert_false(isset($rows[lang('Unknown')]['url']), 'and opens nothing');
+	pg_assert_true(isset($rows['Ankara']['url']), 'a province still opens its orders');
+}
+
+// EH is Western Sahara, as the shipped countries table names it: under
+// "Western Samoa" an order to Western Sahara went to "Unknown" and one
+// typed "Western Samoa" shaded Western Sahara instead of Samoa.
+function test_dashboard_v2_shop_sales_map_western_sahara_and_samoa()
+{
+	pg_assert_same('Western Sahara', pg_sales_map_iso_countries()['EH']);
+	pg_assert_same('EH', pg_sales_map_iso_code('Western Sahara'));
+	pg_assert_same('WS', pg_sales_map_iso_code('Western Samoa'), 'Samoa\'s former name');
+}
+
+// The home map's steps rank only the provinces it draws, as the world map
+// ranks only countries with a code: a big "Unknown" region (orders without
+// a state) pushed the only province that sold down to a pale step.
+function test_dashboard_v2_shop_salesmap_steps_rank_drawn_regions_only()
+{
+	$collect = pg_test_dashboard_v2_salesmap_collect();
+	$collect['periods']['d30']['regions'] = array(
+		'TR|' => array('code' => '', 'name' => lang('Unknown'), 'state' => '', 'country' => 'TR', 'country_name' => 'Turkey', 'total' => 60000, 'count' => 6, 'cities' => array()),
+		'TR|TR-34' => array('code' => 'TR-34', 'name' => 'İstanbul', 'state' => 'Istanbul', 'country' => 'TR', 'country_name' => 'Turkey', 'total' => 10000, 'count' => 1, 'cities' => array()),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same(array('TR-34' => 4), (array) $data['shades'], 'the one province drawn is the darkest step');
+	pg_assert_same(2, count($data['rows']), 'the unknown keeps its row');
+}
+
+// A province whose orders came to nothing (a full discount) still sold:
+// its tip counts its orders and it opens them, as its row does, instead of
+// reading "No sales". It takes no step, as the steps rank revenue.
+function test_dashboard_v2_shop_salesmap_free_orders_are_not_no_sales()
+{
+	$collect = pg_test_dashboard_v2_salesmap_collect();
+	$collect['periods']['d30']['regions']['TR|TR-06']['total'] = 0;
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
+	$places = array_column($data['places'], null, 'id');
+
+	pg_assert_same("Ankara\n" . pg_dashboard_v2_money(0) . ' · ' . lang(array('string' => '{var:1} order{suffix:1}', 'vars' => '1', 'suffix' => '')), $places['TR-06']['text']);
+	pg_assert_same($data['rows'][1]['url'], $places['TR-06']['url'], 'it opens the same orders as its row');
+	pg_assert_false(isset(((array) $data['shades'])['TR-06']), 'no step without revenue');
+}
+
 // The cards read the widgets' own queries: one definition of an order, an
 // offer list and a currency list.
 function test_dashboard_v2_shop_cards_share_the_widget_queries()
