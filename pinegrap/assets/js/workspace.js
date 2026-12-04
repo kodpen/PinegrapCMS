@@ -31541,7 +31541,7 @@
         // where a note opens (workspace_highlights.js).
         if (CFG.highlights && window.PGWsHighlights) {
             var myHighlights = barLabel(lookButton('pg-button pg-button-ghost', t('hl_mine'), 'bi-highlighter'));
-            myHighlights.addEventListener('click', function () { save().then(openHighlights); });
+            myHighlights.addEventListener('click', function () { savedToLeave().then(function (ok) { if (ok) { openHighlights(); } }); });
             bar.appendChild(myHighlights);
         }
 
@@ -31588,7 +31588,7 @@
             }
 
             if (CFG.urls.notes_import && CFG.notes_import) {
-                items.push({ icon: 'bi-box-arrow-in-down', label: t('notes_import'), action: function () { save().then(openImport); } });
+                items.push({ icon: 'bi-box-arrow-in-down', label: t('notes_import'), action: function () { savedToLeave().then(function (ok) { if (ok) { openImport(); } }); } });
             }
 
             if (CFG.urls.notes_export) {
@@ -31704,6 +31704,9 @@
             var open = current && current.id === note.id;
             var unread = !open && !!note.unread;
             var item = el('div', 'pg-list-row ws-nb-item' + (open ? ' is-chosen' : '') + (unread ? ' ws-nb-item-unread' : ''));
+
+            // Found again after a redraw (keyboard focus), in every section.
+            item.dataset.noteId = String(note.id);
             var tile = el('span', 'pg-icon-tile ' + (note.access === 'owner' ? 'pg-tone-amber' : 'pg-tone-blue'));
             var main = el('div', 'pg-list-row-main');
 
@@ -31914,7 +31917,11 @@
             var open = button('pg-button pg-button-ghost pg-button-sm ws-nb-lock-list', t('nlock_unlock_list'), 'bi-unlock');
 
             open.addEventListener('click', function () {
-                save().then(function () {
+                savedToLeave().then(function (ok) {
+                    if (!ok) {
+                        return;
+                    }
+
                     current = null;
                     field = null;
                     remember(0);
@@ -32018,9 +32025,14 @@
             listShownId = openId;
         }
 
+        // The list is drawn anew on every reload (each 30 s, a return to the
+        // tab, a save): the keyboard focus held in it goes back to the same
+        // row, folder or fold button (workspace_note_list.js), not to the
+        // page's start.
         function drawList() {
             var groups = groupsCtx();
             var listTop = list.scrollTop;
+            var focusAt = window.PGWsNoteList.focusSpot(list, document.activeElement);
 
             clear(list);
             drawTabs();
@@ -32062,6 +32074,10 @@
             }
 
             keepListPlace(listTop);
+
+            if (focusAt && (!document.activeElement || document.activeElement === document.body)) {
+                window.PGWsNoteList.focusBack(list, focusAt);
+            }
         }
 
         // The screen's first load (opened) reads what the Notes cell of the
@@ -32228,6 +32244,17 @@
             });
 
             return saving;
+        }
+
+        // The open note saved before another one (or New note, My
+        // highlights, Import, the lock pane) takes its place: answers false
+        // while words are left unsaved (no connection, an error, a
+        // conflict), and the note stays open with them, its state and the
+        // conflict's box; save() has said why.
+        function savedToLeave() {
+            return save().then(function () {
+                return !(current && dirty && editable());
+            });
         }
 
         // Somebody else saved the note since it was opened here.
@@ -34819,10 +34846,16 @@
             claudeCheck(current.claude || []);
         }
 
+        // Answers whether the note opened (false: the open note could not be
+        // saved, or the note was refused).
         function openNote(noteId, fresh) {
-            (fresh ? Promise.resolve() : save()).then(function () {
-                return api('ws_note_get', { note_id: noteId, seen: 1 });
+            return (fresh ? Promise.resolve(true) : savedToLeave()).then(function (ok) {
+                return ok ? api('ws_note_get', { note_id: noteId, seen: 1 }) : null;
             }).then(function (data) {
+                if (!data) {
+                    return false;
+                }
+
                 // Opened, the note's lines were read: the Notes cell follows.
                 if (window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
                     window.PGWsSide.notices('notes', data.cell_notices, data.menu_notices);
@@ -34836,14 +34869,18 @@
                 drawList();
                 drawNote();
                 poll();
+
+                return true;
             }).catch(function (error) {
                 // Behind the closed notes lock: the pane asks for the PIN.
                 if (error.code === 'note_locked' && lockCtx()) {
                     drawLockPane(noteId, (error.note && error.note.name) || '');
-                    return;
+                    return false;
                 }
 
                 fail(error);
+
+                return false;
             });
         }
 
@@ -34852,7 +34889,11 @@
             // new note not saved yet: the group it was started in).
             var inGroup = current ? Number((current.id ? current.group_id : current.newGroup) || 0) : 0;
 
-            save().then(function () {
+            savedToLeave().then(function (ok) {
+                if (!ok) {
+                    return;
+                }
+
                 current = { id: 0, title: '', body: '', access: 'owner', pinned: false, source: null, 'with': [], 'in': [], owner: null, updated_by: null, newGroup: inGroup };
                 dirty = false;
                 remember(0);
@@ -35162,7 +35203,11 @@
                     return;
                 }
 
-                clearTimeout(saveTimer);
+                // Only the deleted note's own save waits no more; another
+                // open note's still goes.
+                if (current && current.id === note.id) {
+                    clearTimeout(saveTimer);
+                }
 
                 api('ws_note_delete', { note_id: note.id }).then(function () {
                     forget(note);
@@ -35198,7 +35243,14 @@
             var wantedGroup = parseInt(query.group || 0, 10) || 0;
 
             if (wanted) {
-                openNote(wanted);
+                // A note gone or no longer shared: its toast, then the
+                // screen as it opens with no address, the address cleared.
+                openNote(wanted).then(function (opened) {
+                    if (!opened && !current) {
+                        remember(0);
+                        openFirst();
+                    }
+                });
             } else if (wantedGroup && groupsCtx() && window.PGWsNoteGroupShares) {
                 window.PGWsNoteGroupShares.openGroup(groupsCtx(), wantedGroup, openNote);
             } else if (query['new']) {

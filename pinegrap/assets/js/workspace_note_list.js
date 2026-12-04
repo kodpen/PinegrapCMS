@@ -9,13 +9,14 @@
  * with its count that folds the section; which ones are folded is kept in
  * this browser too. The note last open is kept in this browser, one key per
  * person, and the screen opens on it (firstOpen()); deleting the open note
- * opens the next one (nextOpen()).
+ * opens the next one (nextOpen()). A redraw of the list keeps the keyboard
+ * focus where it stood (focusSpot(), focusBack()).
  *
  * assets/js/workspace.js (startNotes()) asks for the order and the menu's
  * items through window.PGWsNoteList and hands section() to
  * workspace_note_groups.js and workspace_note_group_shares.js, whose folders
  * keep their own folded lists. The pure parts (order(), firstOpen(),
- * nextOpen()) are tested in
+ * nextOpen(), focusSpot(), focusBack()) are tested in
  * tests/workspace_note_list_test.php.
  *
  * Served minified inside assets/js/workspace.min.js (pg_js_bundles(),
@@ -236,6 +237,72 @@
         return { box: box, head: head, body: body };
     }
 
+    // What takes the keyboard focus inside a row or a folder.
+    var FOCUSABLE = 'button, a[href], input, select, textarea, [tabindex]';
+
+    // Where the keyboard focus stands in the list, told so that the same
+    // place is found again in the list drawn anew: a fold button by the
+    // body it folds (aria-controls), else the note's row (data-note-id) or
+    // the folder (data-group-id) holding the focus, with the place of the
+    // focused control among those of the row or folder (-1: the row or
+    // folder itself). null when the focus is not in the list.
+    function focusSpot(list, node) {
+        var at = node;
+
+        if (!list || !node || node === list) {
+            return null;
+        }
+
+        while (at && at !== list) {
+            at = at.parentNode;
+        }
+
+        if (!at) {
+            return null;
+        }
+
+        var controls = node.getAttribute ? node.getAttribute('aria-controls') : '';
+
+        if (controls) {
+            return { selector: '[aria-controls="' + controls + '"]', index: -1 };
+        }
+
+        for (at = node; at && at !== list; at = at.parentNode) {
+            var noteId = Number((at.getAttribute && at.getAttribute('data-note-id')) || 0);
+            var groupId = Number((at.getAttribute && at.getAttribute('data-group-id')) || 0);
+
+            if (noteId || groupId) {
+                return {
+                    selector: noteId ? '[data-note-id="' + noteId + '"]' : '[data-group-id="' + groupId + '"]',
+                    index: (at === node) ? -1 : Array.prototype.indexOf.call(at.querySelectorAll(FOCUSABLE), node)
+                };
+            }
+        }
+
+        return null;
+    }
+
+    // The focus put back on the place focusSpot() told, in the list drawn
+    // anew (the row or folder itself when its control is gone); answers the
+    // node focused, null when the place is gone.
+    function focusBack(list, spot) {
+        if (!list || !spot) {
+            return null;
+        }
+
+        var anchor = list.querySelector(spot.selector);
+
+        if (!anchor) {
+            return null;
+        }
+
+        var node = (spot.index >= 0 && anchor.querySelectorAll(FOCUSABLE)[spot.index]) || anchor;
+
+        node.focus({ preventScroll: true });
+
+        return node;
+    }
+
     window.PGWsNoteList = {
         order: order,
         orderNow: orderRead,
@@ -244,6 +311,8 @@
         openRead: openRead,
         openWrite: openWrite,
         menuItems: menuItems,
-        section: section
+        section: section,
+        focusSpot: focusSpot,
+        focusBack: focusBack
     };
 }());
