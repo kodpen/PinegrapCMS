@@ -48,6 +48,7 @@
 - bug-hunt-areas-accounting-sync.md: Bug hunt of the accounting sync (2026-11-29): the queue, the Events card, Xero's and QuickBooks' drivers and providers; the two faults fixed, what read clean
 - bug-hunt-areas-ad-conversions.md: The bug hunt in the ad conversions (agent channel request 3045, 2026-11-26): what was fixed, what was read clean against the consent rule, what is left
 - bug-hunt-areas-address-autocomplete.md: Bug hunt of address autocomplete (coordinator 3, 2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
+- bug-hunt-areas-ads-ad-regions.md: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, what was read clean, the issue it opened, what is left
 - bug-hunt-areas-affiliates-points.md: Bug hunt of affiliates and reward points (2026-12-01): faults fixed, the recurring-commission issue, what read clean
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
 - bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left [decision: here]

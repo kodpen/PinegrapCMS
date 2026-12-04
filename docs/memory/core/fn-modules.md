@@ -161,6 +161,7 @@ description: Generated from the module field of the memory files: each includes/
 - `design_later`: [[install-design-later]]
 - `design_previews`: [[design-live-pictures]], [[design-preview-address]], [[designer-home-pictures]]
 - `design_style_guide`: [[bug-hunt-designer-accessibility-style-guide]], [[bug-hunt-style-guide-theme]], [[design-style-guide-model]], [[designer-style-guide-rules]], [[designer-style-guide-sheet]]
+- `design_template_publish`: [[design-template-features]]
 - `design_themes`: [[design-theme-dark-lines]], [[design-theme-look-drawing]], [[design-theme-pale-colours]], [[design-theme-product-looks]], [[design-variables-tab]], [[designer-options-page-transition]]
 - `design_variables`: [[design-variables-files]], [[design-variables-keys-reset-paste]], [[design-variables-model]], [[design-variables-overview]], [[design-variables-questions]]
 - `designer`: [[bound-media-src]], [[common-region-component-usage]], [[design-asset-path-placeholders]], [[designer-google-font-links]], [[designer-home-classic-styles]], [[preview-as-bar]], [[preview-as-check]], [[prototype-flows]], [[record-edit-in-place-preview]], [[sketch-build]], [[sketch-build-again]], [[sketch-build-starters]], [[sketch-feel]], [[sketch-page-details]]
