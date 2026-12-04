@@ -6,7 +6,7 @@ module: order_list
 
 ## How does a link open one exact country on the orders list?
 - `view_orders.php?billing_country=<stored name>&billing_country_code=<ISO code>` (with `advanced_filters=true`). The Country field shows the name; the list keeps only orders whose `billing_country` is the code or a stored spelling that resolves to it (`pg_order_billing_country_exact_sql()`, `pg_order_country_spellings()`, resolved by `pg_sales_map_country_code()`).
-- Sent by the Sales map card (dashboard v2) and widget 1 for every country and province link (`pg_sales_map_orders_url()`'s `$country_code`). Before #13327 the link sent the name only and Niger listed Nigeria's orders too.
+- Sent by the Sales map card (dashboard v2) and widget 1 for every country and province link (`pg_sales_map_orders_url()`'s `$country_code`). Before #13388 the link sent the name only and Niger listed Nigeria's orders too.
 
 ## When is the exact country dropped?
 - `pg_order_country_exact_code()` keeps the code only while the Country field still names that country (any case). Editing the field to other text, or Clear (which sends it empty), gives the free-text filter back.

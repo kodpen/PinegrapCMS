@@ -19,6 +19,6 @@ description: The Sales map card's world map when the home country has no region 
 - `pg_sales_map_iso_countries()` names EH "Western Sahara" (was "Western Samoa"); "Western Samoa" is an alias of WS.
 
 ## Why did Niger's link list Nigeria's orders?
-- The link sent only the name and the Country filter matches part of a name, so Niger took Nigeria, Guinea took Equatorial Guinea, Oman took Romania, Mali took Somalia, Sudan took South Sudan. Since #13327 every country and province link also sends `billing_country_code`, and the list matches that country exactly (`commerce/orders-list-exact-country.md`).
+- The link sent only the name and the Country filter matches part of a name, so Niger took Nigeria, Guinea took Equatorial Guinea, Oman took Romania, Mali took Somalia, Sudan took South Sudan. Since #13388 (issue #13327) every country and province link also sends `billing_country_code`, and the list matches that country exactly (`commerce/orders-list-exact-country.md`).
 
 Pinned in `tests/dashboard_v2_shop_test.php`. Related: docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-sales-map-data.md

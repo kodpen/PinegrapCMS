@@ -23,7 +23,7 @@ description: Dashboard sales map widget 1 data side: files, map assets, adding a
 
 ## Where do the numbers come from?
 - Same definition as the Sales Report "Billing State" summary: `orders.billing_country` / `billing_state`, `status IN ('complete','exported')`, no type filter. Links go to `view_orders.php` with `type=any`.
-- **The Country field gets the name, never the code alone**: its free text matches part of a name, so `US` would also bring Belarus orders. The link sends the code in `billing_country_code` beside it, which makes the list match that one country (#13327).
+- **The Country field gets the name, never the code alone**: its free text matches part of a name, so `US` would also bring Belarus orders. The link sends the code in `billing_country_code` beside it, which makes the list match that one country (#13388).
 - Colour steps are quantile (`pg_sales_map_steps()`, same function for country and region). Sales are skewed; equal-width ranges would drop everything but the dominant place into the palest step.
 - All six combinations (2 views x 3 periods) are produced from a single query and embedded; the switches make no new request. The right list's rows are also built in PHP, since the only definition of a dashboard row is `pg_widget_row()`. Map files are downloaded on demand and kept as a layer.
 
