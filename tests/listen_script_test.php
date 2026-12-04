@@ -270,6 +270,41 @@ console.log(JSON.stringify({ named: root.getAttribute("aria-label"), shown: root
 	pg_assert_same('Own name', $r['noLabels'], 'without the label the saved name stays');
 }
 
+// The root shows only where its own article has something to read, in a
+// language the browser has a voice for: an article holding only the block,
+// or one in another language than the page, never shows a dead button.
+function test_listen_shows_only_what_it_can_read()
+{
+	$r = _listen_node('
+var out = {};
+var empty = listenBlock();
+var full = listenBlock();
+var doc = fakeDoc(el("html", { lang: "tr" }, [el("body", {}, [
+  el("article", {}, [empty, el("p", { hidden: "" }, ["Gizli."])]),
+  el("article", {}, [full, el("p", {}, ["Bir."])])
+])]));
+L.start(fakeWin(fakeSynth([{ lang: "tr-TR" }])), doc);
+out.empty = empty.hidden; out.full = full.hidden;
+
+var en = listenBlock();
+var docEn = fakeDoc(el("html", { lang: "tr" }, [el("body", {}, [el("article", { lang: "en" }, [en, el("p", {}, ["One."])])])]));
+L.start(fakeWin(fakeSynth([{ lang: "en-US" }])), docEn);
+out.enWithEnVoice = en.hidden;
+
+var en2 = listenBlock();
+var docEn2 = fakeDoc(el("html", { lang: "tr" }, [el("body", {}, [el("article", { lang: "en" }, [en2, el("p", {}, ["One."])])])]));
+L.start(fakeWin(fakeSynth([{ lang: "tr-TR" }])), docEn2);
+out.enWithTrVoice = en2.hidden;
+console.log(JSON.stringify(out));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_true($r['empty'], 'nothing to read: hidden');
+	pg_assert_false($r['full'], 'the other article shows');
+	pg_assert_false($r['enWithEnVoice'], 'an English article on a Turkish page shows with an English voice');
+	pg_assert_true($r['enWithTrVoice'], 'an English article with only a Turkish voice: hidden');
+}
+
 // Stop pressed while paused, then Listen (or another block's Listen): the
 // synthesis stays paused after cancel(), so the next piece must not wait
 // silent behind it.

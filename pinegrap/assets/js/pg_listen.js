@@ -331,25 +331,34 @@
         var main = doc.querySelector('main');
 
         var players = [];
+        var blocks = [];
         Array.prototype.forEach.call(roots, function (root) {
             var scope = scopeFor(root, main);
             if (!scope) return;
             var host = scope.closest ? scope.closest('[lang]') : null;
             var lang = host ? (langOf(host.getAttribute('lang')) || pageLang) : pageLang;
-            players.push(createPlayer(root, {
+            var read = function () { return pieces(scope, lang, styleHidden); };
+            var player = createPlayer(root, {
                 synth: synth,
                 Utterance: Utterance,
                 voices: voices,
                 doc: doc,
                 labels: win.pgListenLabels,
-                read: function () { return pieces(scope, lang, styleHidden); }
-            }));
+                read: read
+            });
+            players.push(player);
+            blocks.push({ root: root, player: player, lang: lang, read: read });
         });
         if (!players.length) return;
 
+        // Each block by the language its article is read in (an article
+        // may have its own), and only with something to read in it.
         var reveal = function () {
-            if (!hasVoice(voices(), pageLang)) return;
-            players.forEach(function (p) { p.show(); });
+            var list = voices();
+            blocks.forEach(function (b) {
+                if (!b.root.hidden || !hasVoice(list, b.lang)) return;
+                if (b.read().length) b.player.show();
+            });
         };
         reveal();
         if (typeof synth.addEventListener === 'function') synth.addEventListener('voiceschanged', reveal);
