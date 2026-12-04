@@ -178,3 +178,14 @@ function test_mail_webhook_url_and_support()
 	pg_assert_same(array('webhook' => false, 'signed' => false), pg_mail_webhook_support('smtp'));
 	pg_assert_same(array('svix-id' => 'x', 'content-type' => 'a'), pg_mail_webhook_headers(array('HTTP_SVIX_ID' => 'x', 'HTTP_CONTENT_TYPE' => 'a', 'REMOTE_ADDR' => '1.2.3.4')));
 }
+
+function test_mail_webhook_ses_not_spam_is_no_complaint()
+{
+	$message = array('notificationType' => 'Complaint', 'complaint' => array('complainedRecipients' => array(array('emailAddress' => 'r@example.com')), 'complaintFeedbackType' => 'not-spam'), 'mail' => array('messageId' => 'm'));
+	$read = pg_mail_ses_webhook(json_encode(array('Type' => 'Notification', 'MessageId' => 'n1', 'Message' => json_encode($message))), array());
+	pg_assert_same('', $read[0]['kind'], 'a not-spam report withdraws no consent');
+
+	$message['complaint']['complaintFeedbackType'] = 'abuse';
+	$read = pg_mail_ses_webhook(json_encode(array('Type' => 'Notification', 'MessageId' => 'n2', 'Message' => json_encode($message))), array());
+	pg_assert_same('complaint', $read[0]['kind']);
+}
