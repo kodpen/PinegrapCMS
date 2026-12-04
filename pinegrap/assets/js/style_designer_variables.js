@@ -115,6 +115,20 @@ StyleDesigner.definePart('variables', function (K) {
         return (used || {})[_sdVarsToken(c.key, true)] || 0;
     }
 
+    // The key of a new own colour or size ('colour-' / 'size-' and a
+    // number, counted on from the rows there): neither a row's key nor the
+    // token of one removed while elements still read it (`used`, token =>
+    // places), or they would take the new value without a word.
+    function _sdVarsNewKey(prefix, custom, used) {
+        var n = (custom || []).length + 1, key;
+        for (;; n++) {
+            key = prefix + n;
+            if ((custom || []).some(function (c) { return c.key === key; })) continue;
+            if ((used || {})[_sdVarsToken(key, true)]) continue;
+            return { key: key, n: n };
+        }
+    }
+
     // "Back to the look and palette": the defaults' values in a copy, with
     // the designer's own variables and the page transition of the model
     // kept (Settings, Theme, "Page transition" rides in the same model, and
@@ -418,11 +432,10 @@ StyleDesigner.definePart('variables', function (K) {
                 sdToast(esc(_sdT('A design keeps at most 24 of its own variables.')), 'warning', 4000);
                 return;
             }
-            var n = m.custom.length + 1, key;
-            do { key = (what === 'add-color' ? 'colour-' : 'size-') + n++; } while (m.custom.some(function (c) { return c.key === key; }));
+            var nk = _sdVarsNewKey(what === 'add-color' ? 'colour-' : 'size-', m.custom, H.usage ? H.usage() : {});
             m.custom.push(what === 'add-color'
-                ? { key: key, name: _sdT('Colour {var}', n - 1), kind: 'color', light: m.values.brand.light, dark: m.values.brand.dark }
-                : { key: key, name: _sdT('Size {var}', n - 1), kind: 'size', value: '1rem' });
+                ? { key: nk.key, name: _sdT('Colour {var}', nk.n), kind: 'color', light: m.values.brand.light, dark: m.values.brand.dark }
+                : { key: nk.key, name: _sdT('Size {var}', nk.n), kind: 'size', value: '1rem' });
             open.custom = true;
         } else if (what === 'remove') {
             var gone = m.custom[+b.getAttribute('data-custom')];

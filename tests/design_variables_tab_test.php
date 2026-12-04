@@ -137,6 +137,23 @@ function test_design_variables_tab_reset_keeps_own_and_page()
 	pg_assert_same(array(array(array('key' => 'sand', 'kind' => 'color')), array('kind' => 'fade'), '#0d6efd', false), $out);
 }
 
+// A new own variable never takes the key of one removed while elements
+// still read it: they would show the new value without a word.
+function test_design_variables_tab_new_key_skips_read_tokens()
+{
+	$out = design_variables_tab_test_run(
+		"out = [ _sdVarsNewKey('colour-', [], {}), _sdVarsNewKey('colour-', [], { 'c-colour-1': 2 }),"
+		. " _sdVarsNewKey('size-', [{ key: 'size-1' }], { 'c-size-2': 1 }), _sdVarsNewKey('colour-', [{ key: 'colour-1' }], null) ];"
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(
+		array('key' => 'colour-1', 'n' => 1), array('key' => 'colour-2', 'n' => 2),
+		array('key' => 'size-3', 'n' => 3), array('key' => 'colour-2', 'n' => 2),
+	), $out);
+}
+
 // The answer to an older change arrives after a newer change was made: the
 // hidden input the save posts keeps the newer model.
 function test_design_variables_tab_late_answer()
