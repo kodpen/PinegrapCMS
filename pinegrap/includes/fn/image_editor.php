@@ -7342,6 +7342,33 @@ function pg_image_editor_upload_put($path, $bytes, $id)
 }
 
 /**
+ * The folder of the file the editor names, for a video or sound from this
+ * computer: a video project opened as its own canvas names its MP4 or WebM,
+ * which is no picture, so it is taken as action animation takes it (an ERP
+ * document refused); any other file passes the open's checks
+ * (pg_image_editor_file()). The caller checks the folder's bin and edit
+ * right.
+ *
+ * @return array array(refusal|null, folder id)
+ */
+function pg_image_editor_upload_folder($file_id, $user)
+{
+    $self = pg_image_editor_animation_file($file_id);
+
+    if ($self && pg_image_editor_canvas_is_doc($self['doc'])) {
+        if (pg_files_include_erp_document(array($file_id))) {
+            return array(pg_image_editor_refusal(lang('ERP documents are read-only in the file manager.'), 403), 0);
+        }
+
+        return array(null, (int) $self['row']['folder']);
+    }
+
+    $file = pg_image_editor_file($file_id, $user);
+
+    return $file['refusal'] ? array($file['refusal'], 0) : array(null, (int) $file['row']['folder']);
+}
+
+/**
  * Where a video or sound from this computer lands: beside the open file, or
  * in the folder of a canvas not saved yet, under the folder's edit right,
  * never in the Recycle Bin; a unique name with its format's extension.
@@ -7353,13 +7380,11 @@ function pg_image_editor_upload_place($request, $user, $format, $stem_default, $
     $file_id = isset($request['file_id']) ? (int) $request['file_id'] : 0;
 
     if ($file_id > 0) {
-        $file = pg_image_editor_file($file_id, $user);
+        list($refusal, $folder) = pg_image_editor_upload_folder($file_id, $user);
 
-        if ($file['refusal']) {
-            return $file['refusal'];
+        if ($refusal) {
+            return $refusal;
         }
-
-        $folder = (int) $file['row']['folder'];
     } else {
         $folder = isset($request['folder_id']) ? (int) $request['folder_id'] : 0;
     }
