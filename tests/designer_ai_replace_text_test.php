@@ -247,3 +247,26 @@ function test_designer_ai_replace_text_keeps_sentence_markers()
 	pg_assert_same(false, $var['ok'], 'a marker is no match');
 	pg_assert_same('design_text_not_found', $var['code'], 'not found');
 }
+
+// Words broken over lines or with two spaces read as one space on the page:
+// a typed space finds them, as it finds a no-break space.
+function test_designer_ai_replace_text_space_finds_any_white_space()
+{
+	$tree = pg_design_ai_tree(array(
+		'type'     => 'root',
+		'_id'      => 'sd_1',
+		'props'    => array(),
+		'children' => array(
+			array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'paragraph', 'text' => "Our team\n  meets&nbsp; on Monday."), 'children' => array()),
+		),
+	));
+
+	$result = pg_design_ai_apply_ops($tree, array(array('op' => 'replace_text', 'find' => 'team meets on', 'replace' => 'crew meets on')));
+
+	pg_assert_same(true, $result['ok'], 'found');
+	pg_assert_same('Our crew meets on Monday.', _designer_ai_replace_text_node($result['tree'], 'sd_2'), 'replaced');
+
+	$double = pg_design_ai_apply_ops($tree, array(array('op' => 'replace_text', 'find' => 'team  meets', 'replace' => 'crew meets', 'match_case' => false)));
+
+	pg_assert_same(true, $double['ok'], 'two typed spaces, any case');
+}

@@ -3061,8 +3061,9 @@ function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$tota
  * The PCRE pattern replace_text searches with: the words as written, any
  * letter case when match_case is off (Turkish i, I, İ, ı alike, as the Find
  * and Replace screen reads them), and with whole_word no letter, digit or _
- * on either side. A typed space also finds a no-break space. No regular
- * expression: every character is literal.
+ * on either side. A typed space (or several) finds any run of white space,
+ * a line break and a no-break space included, as the page shows one space.
+ * No regular expression: every character is literal.
  *
  * @param string $find
  * @param bool   $match_case
@@ -3081,7 +3082,8 @@ function pg_design_ai_find_pattern($find, $match_case, $whole_word)
         $flags = 'iu';
     }
 
-    $body = str_replace(' ', '[ \x{00A0}]', $body);
+    // A run of white space reads as one space on the page.
+    $body = preg_replace('/ +/', '[\\s\\x{00A0}]+', $body);
 
     if ($whole_word) {
         $body = '(?<![\p{L}\p{N}_])(?:' . $body . ')(?![\p{L}\p{N}_])';
