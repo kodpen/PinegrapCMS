@@ -1723,3 +1723,24 @@ function pg_restore_continuation_step($continued, $locked, $matches_now)
 
     return ($continued && !$matches_now) ? 'ended' : 'go';
 }
+
+
+/**
+ * Whether the installer's lock turned away a post that continues an
+ * installation (the form with the id of an installation or restore, no other
+ * action of the screen): the session that held the id is gone, or the window
+ * is over. That post runs in the screen's hidden frame, where the lock
+ * screen would be read as a cut request and posted again. Pure.
+ *
+ * @param array $post
+ * @param bool  $locked the installer's lock holds for this request
+ * @return bool
+ */
+function pg_restore_continuation_refused(array $post, $locked)
+{
+    if (!$locked || !isset($post['submit'], $post['restore_id']) || isset($post['install_action'])) {
+        return false;
+    }
+
+    return is_string($post['restore_id']) && (preg_match('/^[a-f0-9]{16}$/', $post['restore_id']) === 1);
+}

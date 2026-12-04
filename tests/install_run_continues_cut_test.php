@@ -90,3 +90,22 @@ function test_install_continuation_wiring()
 	$log_at = strpos($source, '// the steps of the earlier requests stay on the screen and keep their numbers', (int) $lock_at);
 	pg_assert_true(($lock_at !== false) && ($read_at > $lock_at) && ($log_at > $read_at), 'the state is read again once the lock is held, before it is used');
 }
+
+function test_install_continuation_refused_at_the_lock_is_told_so()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_restore.php');
+
+	$post = array('submit' => 'Install', 'restore_id' => '0123456789abcdef');
+
+	pg_assert_true(pg_restore_continuation_refused($post, true), 'a continuation the lock turned away (session gone, window over) is answered in the frame');
+	pg_assert_false(pg_restore_continuation_refused($post, false), 'not one that passed');
+	pg_assert_false(pg_restore_continuation_refused(array('submit' => 'Install', 'restore_id' => ''), true), 'a first post meets the lock screen as before');
+	pg_assert_false(pg_restore_continuation_refused(array('restore_id' => '0123456789abcdef'), true), 'nor a post without the form');
+	pg_assert_false(pg_restore_continuation_refused($post + array('install_action' => 'upgrade_step'), true), 'nor an action of the screen');
+	pg_assert_false(pg_restore_continuation_refused(array('submit' => 'Install', 'restore_id' => array('x')), true), 'nor a broken id');
+
+	$source = install_run_cut_test_source('install/index.php');
+	$refused_at = strpos($source, 'if (pg_restore_continuation_refused($_POST, $install_locked) == true) {');
+	$lock_at = strpos($source, "\toutput_install_lock_screen();");
+	pg_assert_true(($refused_at !== false) && ($lock_at > $refused_at), 'before the lock screen');
+}

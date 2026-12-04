@@ -2011,6 +2011,27 @@ if (($install_locked == true) && (isset($_POST['install_action'])) && (in_array(
 
 }
 
+// A continuation the lock turned away runs in the screen's hidden frame, where the lock
+// screen would be read as a cut request and posted again for ever: it is answered there with
+// the way on, signing in on the installation screen, which goes on from where it stopped.
+if (pg_restore_continuation_refused($_POST, $install_locked) == true) {
+
+	start_install_stream();
+
+	print '
+	<div id="pg_stream_result">
+		' . pg_install_ui_fault(
+			lang('This installation can no longer be continued from this window.'),
+			'<div class="small mt-1">' . h(lang('Your session expired or the installation waited too long. What was done is kept: sign in on the installation screen as an administrator, and it goes on from where it stopped.')) . '</div>',
+			'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Sign in')) . '</a>'
+		) . '
+	</div>
+	<script>pg_install_stream_complete();</script>' . get_footer();
+
+	exit();
+
+}
+
 // if the install screen is locked, then handle the unlock form and output the authentication
 // screen.  This function never returns.
 if ($install_locked == true) {
