@@ -4509,6 +4509,13 @@
         (extra || []).forEach(function (item) { items.push(item); });
 
         items.push('-');
+        // Opens "New task" filled from this one; nothing is written until
+        // "Create the task" (ws_task_duplicate_defaults()).
+        items.push({ icon: 'bi-copy', label: t('duplicate_task'), action: function () {
+            api('ws_task_duplicate', { task_id: task.id }).then(function (data) {
+                taskDrawer.open(0, data.defaults, onChange || null);
+            }).catch(fail);
+        } });
         items.push({ icon: 'bi-hash', label: t('copy_number'), action: function () { copyText(task.number || String(task.id)); } });
         items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.tasks + '?task=' + task.id)); } });
 
@@ -8011,6 +8018,14 @@
 
             self.defaults = defaults || {};
 
+            // A duplicate says what it was made from and what it left out.
+            if (!task && self.defaults.copy_of) {
+                var copied = el('div', 'ws-task-link-note');
+                copied.appendChild(icon('bi-copy', 'me-3'));
+                copied.appendChild(document.createTextNode(t('task_copy_note', self.defaults.copy_number || '')));
+                body.appendChild(copied);
+            }
+
             if (!task && self.defaults.checklist_message_id) {
                 var linked = el('div', 'ws-task-link-note');
                 linked.appendChild(icon('bi-list-check', 'me-3'));
@@ -8192,6 +8207,13 @@
             }
 
             self.allowed = allowed;
+
+            // A person the form does not offer is not sent hidden either
+            // (a duplicate carries the people of the task it copies).
+            if (!task && allowed && defaults.assignees) {
+                defaults.assignees = defaults.assignees.filter(function (id) { return allowed.indexOf(id) !== -1; });
+            }
+
             f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 

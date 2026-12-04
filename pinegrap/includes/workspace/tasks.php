@@ -1838,3 +1838,57 @@ function ws_task_card_html($viewer, $task, $assignees)
             <div class="ws-task-card-actions">' . $buttons . '</div>
         </div>';
 }
+
+/**
+ * What "New task" starts with when a task is duplicated from its menu.
+ * Nothing is written: the form opens filled and the copy is made only by
+ * "Create the task". The title, the description (its checklist unticked,
+ * given by the caller), the people, the priority, the department, the
+ * channel, the column and the labels come along; dates, notes, time spent,
+ * the repeat and sub-tasks do not.
+ *
+ * @param array $task        the ws_tasks row
+ * @param string $description the description with its checklist unticked
+ * @param int[] $assignees   the people on the task
+ * @param int[] $labels      the task's label ids
+ * @return array the defaults the task drawer reads
+ */
+function ws_task_duplicate_defaults($task, $description, $assignees, $labels = array())
+{
+    $ids = function ($list) {
+        $out = array();
+
+        foreach ((array) $list as $id) {
+            if ((int) $id > 0 && !in_array((int) $id, $out, true)) {
+                $out[] = (int) $id;
+            }
+        }
+
+        return $out;
+    };
+
+    $priority = (string) ($task['priority'] ?? 'normal');
+
+    if (!array_key_exists($priority, ws_task_priorities())) {
+        $priority = 'normal';
+    }
+
+    $defaults = array(
+        'copy_of'       => (int) ($task['id'] ?? 0),
+        'copy_number'   => ws_task_number((int) ($task['id'] ?? 0)),
+        'title'         => (string) ($task['title'] ?? ''),
+        'description'   => (string) $description,
+        'assignees'     => $ids($assignees),
+        'priority'      => $priority,
+        'department_id' => max(0, (int) ($task['department_id'] ?? 0)),
+        'channel_id'    => max(0, (int) ($task['channel_id'] ?? 0)),
+        'labels'        => $ids($labels),
+    );
+
+    // The column only counts in the channel the copy goes to.
+    if ((int) ($task['stage_id'] ?? 0) > 0 && $defaults['channel_id'] > 0) {
+        $defaults['stage_id'] = (int) $task['stage_id'];
+    }
+
+    return $defaults;
+}

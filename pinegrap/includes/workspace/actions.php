@@ -5331,6 +5331,30 @@ function ws_handle_action($action, $request)
                 'decision_id' => $created['decision_id'],
             ));
 
+        case 'ws_task_duplicate':
+            // "Duplicate" in a task's menu: the values "New task" opens with.
+            // Nothing is written here; ws_task_save makes the copy.
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $labels = array();
+
+            if (function_exists('ws_task_labels_map')) {
+                foreach ((array) (ws_task_labels_map(array((int) $task['id']))[(int) $task['id']] ?? array()) as $label) {
+                    $labels[] = is_array($label) ? (int) ($label['id'] ?? 0) : (int) $label;
+                }
+            }
+
+            return ws_action_ok(array('defaults' => ws_task_duplicate_defaults(
+                $task,
+                ws_recurrence_description($task),
+                ws_task_assignees_map(array((int) $task['id']))[(int) $task['id']] ?? array(),
+                $labels
+            )));
+
         case 'ws_task_get':
             $task = ws_task((int) ($request['task_id'] ?? 0));
 

@@ -656,6 +656,7 @@
     "A copy is made in Drafts and stands for this page: publishing the bundle puts the copy's design, title and description on the page. A page with an open experiment cannot be added.": "Taslaklar klasöründe bu sayfanın yerine geçecek bir kopya oluşturulur: paket yayımlanınca kopyanın tasarımı, başlığı ve açıklaması sayfaya yazılır. Açık deneyi olan sayfa eklenemez.",
     "A copy of <strong>{var}</strong> was opened as a new tab. Save or publish to keep it; the page it came from stays as it is.": "<strong>{var}</strong> sayfasının bir kopyası yeni bir sekmede açıldı. Saklamak için kaydedin ya da yayınlayın; kopyalandığı sayfa olduğu gibi kalır.",
     "A copy of the page was made in Drafts and added to the bundle. Edit the copy; the page on the site stays as it is.": "Sayfanın bir kopyası Taslaklar klasöründe oluşturuldu ve pakete eklendi. Kopyayı düzenleyin; sitedeki sayfa olduğu gibi kalır.",
+    "A copy of {var:1}. Its dates, notes and time spent are not copied.": "{var:1} görevinin kopyası. Tarihleri, notları ve harcanan süresi kopyalanmaz.",
     "A copy opens as a new e-mail design in your site's colours; the page it comes from stays as it is.": "Kopya, sitenizin renklerinde yeni bir e-posta tasarımı olarak açılır; geldiği sayfa olduğu gibi kalır.",
     "A copy was made for this page: <strong>{var}</strong>": "Bu sayfa için kopya oluşturuldu: <strong>{var}</strong>",
     "A copy was made for {var:1}: <strong>{var:2}</strong>": "{var:1} için kopya oluşturuldu: <strong>{var:2}</strong>",
