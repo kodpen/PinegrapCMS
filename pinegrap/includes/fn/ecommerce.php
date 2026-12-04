@@ -9433,6 +9433,31 @@ function pg_parse_amount($value)
 }
 
 /**
+ * The Merchant Center shipping rate of SEO › Structured data as stored: -1
+ * for a blank box (nothing is told), else the rate in minor units, read
+ * through pg_parse_amount(). A box with no figure in it or a negative one
+ * answers null and is refused: read as 0, it told Google that every product
+ * ships free.
+ *
+ * @param mixed $text
+ * @return int|null
+ */
+function pg_merchant_shipping_rate_minor($text)
+{
+    $text = trim(str_replace("\u{00A0}", ' ', (string) $text));
+
+    if ($text === '') {
+        return -1;
+    }
+
+    if (!preg_match('/\d/', $text) || (strpos($text, '-') !== false)) {
+        return null;
+    }
+
+    return (int) round(pg_parse_amount($text) * 100);
+}
+
+/**
  * A whole number a person typed into a settings box, read through
  * pg_parse_amount(): a figure grouped with the panel's thousands separator
  * ("2.400" on a Turkish panel) is 2400, never 2. A fraction is rounded; a
