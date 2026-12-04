@@ -813,15 +813,16 @@
         return { node: node, set: set, count: count };
     }
 
-    // The search field of a bar: the input is given back on .input.
-    function barSearch(placeholder, onSearch) {
+    // The search field of a bar: the input is given back on .input. A
+    // short placeholder that fits on a phone may take a longer name.
+    function barSearch(placeholder, onSearch, name) {
         var node = el('label', 'pg-input pg-input-sm ws-bar-search');
         var input = el('input', '');
 
         node.appendChild(icon('bi-search', ''));
         input.type = 'search';
         input.placeholder = placeholder;
-        input.setAttribute('aria-label', placeholder);
+        input.setAttribute('aria-label', name || placeholder);
         input.addEventListener('input', debounce(function () { onSearch(input.value); }, 300));
         node.appendChild(input);
         node.input = input;
@@ -1092,12 +1093,23 @@
 
     // A second action of a bar keeps its icon on a phone: its word goes
     // into .ws-bar-label, which the stylesheet hides there from the eye only.
+    // The word is also its title and aria-label, as an icon button's name,
+    // so the bare icon still says what it does.
     function barLabel(node) {
         Array.prototype.slice.call(node.childNodes).forEach(function (child) {
             if (child.nodeType === 3 && child.textContent.trim()) {
+                var word = child.textContent.trim();
                 var label = el('span', 'ws-bar-label', child.textContent);
 
                 node.replaceChild(label, child);
+
+                if (!node.title) {
+                    node.title = word;
+                }
+
+                if (!node.hasAttribute('aria-label')) {
+                    node.setAttribute('aria-label', word);
+                }
             }
         });
 
@@ -31625,10 +31637,10 @@
 
         bar.appendChild(el('div', 'pg-toolbar-grow'));
 
-        var searchGroup = barSearch(t('notes_search'), function (value) {
+        var searchGroup = barSearch(t('notes_search_hint'), function (value) {
             search = value.trim();
             loadList();
-        });
+        }, t('notes_search'));
         var searchInput = searchGroup.input;
 
         bar.appendChild(searchGroup);
