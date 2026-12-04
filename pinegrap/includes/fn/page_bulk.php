@@ -43,7 +43,8 @@ function pg_page_bulk_sitemap_types()
  *                     page_search, sitemap, noindex, nofollow (0 while the
  *                     columns are missing), is_visual (1 when the visual
  *                     editor opens the page), is_draft (1 for a page in the
- *                     Drafts folder)
+ *                     Drafts folder), stored_styles ('desktop'/'mobile' =>
+ *                     style id where the styles are written, when read)
  * @param array $set   The values asked for; a missing key or null leaves
  *                     the field alone: folder, search, sitemap, comments,
  *                     noindex, nofollow ('0'/'1', the last two only where
@@ -138,7 +139,14 @@ function pg_page_bulk_decide($page, $set, $role)
             $style_skipped = true;
             continue;
         }
-        $styles[$device] = max(0, (int) $set[$key]);
+        $style_id = max(0, (int) $set[$key]);
+
+        // The style the page already has is no change.
+        if (isset($page['stored_styles'][$device]) && ((int) $page['stored_styles'][$device] === $style_id)) {
+            continue;
+        }
+
+        $styles[$device] = $style_id;
     }
 
     $tag_cloud = '';
@@ -353,10 +361,14 @@ function pg_page_bulk_edit_dialog($user, $form_id)
  * The page row pg_page_bulk_decide() reads, with the search keywords the
  * tag cloud update needs. False when there is no such page.
  *
- * @param int $page_id
+ * @param int      $page_id
+ * @param int|null $style_target where the styles are written, so the page's
+ *                               stored ones are read for the comparison: the
+ *                               preview theme's id, 0 for the page itself,
+ *                               null to read none
  * @return array|false
  */
-function pg_page_bulk_fetch($page_id)
+function pg_page_bulk_fetch($page_id, $style_target = null)
 {
     $noindex = pg_page_noindex_ready() ? 'noindex, nofollow' : "'0' AS noindex, '0' AS nofollow";
 
@@ -368,6 +380,8 @@ function pg_page_bulk_fetch($page_id)
             page_type,
             page_search,
             page_search_keywords,
+            page_style,
+            mobile_style_id,
             sitemap,
             " . $noindex . ",
             (" . pg_page_visual_design_sql('page.') . ") AS is_visual
@@ -381,7 +395,46 @@ function pg_page_bulk_fetch($page_id)
 
     $row['is_draft'] = pg_page_is_draft($row['page_folder']) ? 1 : 0;
 
+    if ((int) $style_target > 0) {
+        $row['stored_styles'] = pg_page_bulk_preview_styles((int) $row['page_id'], (int) $style_target);
+
+        if ($row['stored_styles'] === false) {
+            return false;
+        }
+    } elseif ($style_target !== null) {
+        $row['stored_styles'] = array('desktop' => (int) $row['page_style'], 'mobile' => (int) $row['mobile_style_id']);
+    }
+
     return $row;
+}
+
+/**
+ * A page's styles for a previewed theme, from its preview_styles rows; no
+ * row is the activated style, 0.
+ *
+ * @param int $page_id
+ * @param int $preview_theme_id
+ * @return array|false 'desktop'/'mobile' => style id; false when the read failed
+ */
+function pg_page_bulk_preview_styles($page_id, $preview_theme_id)
+{
+    $styles = array('desktop' => 0, 'mobile' => 0);
+    $result = db_q(
+        "SELECT device_type, style_id FROM preview_styles
+        WHERE (page_id = ?) AND (theme_id = ?)",
+        array((int) $page_id, (int) $preview_theme_id));
+
+    if ($result === false) {
+        return false;
+    }
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        if (isset($styles[$row['device_type']])) {
+            $styles[$row['device_type']] = (int) $row['style_id'];
+        }
+    }
+
+    return $styles;
 }
 
 /**

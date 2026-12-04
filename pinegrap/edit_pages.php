@@ -111,7 +111,9 @@ if (!$_POST) {
 
                 // loop through each page and process actions
                 foreach ($page_ids as $page_id) {
-                    $page = pg_page_bulk_fetch($page_id);
+                    // With the styles stored where they are written, so a
+                    // style the page already has is no change.
+                    $page = pg_page_bulk_fetch($page_id, $previewing ? (int) $_SESSION['software']['preview_theme_id'] : 0);
 
                     if (!$page) {
                         continue;

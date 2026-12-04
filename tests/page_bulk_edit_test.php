@@ -212,3 +212,25 @@ function test_page_bulk_draft_keeps_its_folder()
 	pg_assert_false(pg_page_bulk_folder_ok(9, $rows, 0, 0, 9), 'the Drafts folder is no move target');
 	pg_assert_true(pg_page_bulk_folder_ok(6, $rows, 0, 0, 9), 'another folder is');
 }
+
+// A style the page already has is no change: not written, not counted, no
+// SEO stale mark and no new Last Modified. Only where the caller read the
+// stored styles of the place it writes to (the page, or the preview).
+function test_page_bulk_same_style_is_no_change()
+{
+	$page = page_bulk_test_page(array('stored_styles' => array('desktop' => 7, 'mobile' => 0)));
+	$set = array('style' => '7', 'mobile_style' => '0');
+	$decision = pg_page_bulk_decide($page, $set, 1);
+
+	pg_assert_same(array(), $decision['styles'], 'both styles are already set');
+
+	$tally = pg_page_bulk_tally(array(), $page, $set, $decision);
+	pg_assert_same(0, $tally['pages']);
+	pg_assert_same(0, $tally['style_desktop']);
+
+	$other = pg_page_bulk_decide($page, array('style' => '8', 'mobile_style' => '0'), 1);
+	pg_assert_same(array('desktop' => 8), $other['styles'], 'only the style that changes is written');
+
+	$unread = pg_page_bulk_decide(page_bulk_test_page(), $set, 1);
+	pg_assert_same(array('desktop' => 7, 'mobile' => 0), $unread['styles'], 'without the stored styles every asked style is written');
+}
