@@ -2119,7 +2119,7 @@
     "Optimize all ({var:1})": "Tümünü optimize et ({var:1})",
     "Optimize images": "Görselleri optimize et",
     "Optimize table": "Optimize et",
-    "Optimize this image": "Bu Görseli optimize et",
+    "Optimize this image": "Bu görseli optimize et",
     "Optimize {var:1} now? The table is rewritten; on a large table that takes minutes.": "{var:1} şimdi optimize edilsin mi? Tablo baştan yazılır; büyük bir tabloda bu dakikalar sürer.",
     "Optimize {var:1} now? The whole table is rewritten: it needs free disk space about the size of the table and takes minutes on a large one. Do it at a quiet hour, after a backup.": "{var:1} şimdi optimize edilsin mi? Tablonun tamamı yeniden yazılır: tablo boyutu kadar boş disk alanı gerekir ve büyük bir tabloda dakikalar sürer. Sakin bir saatte, yedek aldıktan sonra yapın.",
     "Optimized": "Optimize Edilmiş",

@@ -443,6 +443,9 @@ function test_dashboard_v2_shop_stock_tiles()
 
 	pg_assert_same(lang('Stock'), $stock['title']);
 	pg_assert_same(3, count($stock['tiles']));
+	// The count is every product whose stock is tracked, those at zero
+	// too: "Products with stock" read 4 beside "Out of Stock 2".
+	pg_assert_same(lang('Products tracked'), $stock['tiles'][0]['label'], 'tracked products, not products in stock');
 	pg_assert_same(pg_format_number(248, 0), $stock['tiles'][0]['text']);
 	pg_assert_same(lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number(9986, 0), 'suffix' => 's')), $stock['tiles'][0]['note']);
 	pg_assert_same(pg_dashboard_v2_money(128450000), $stock['tiles'][1]['text'], 'the value in money, as text');
