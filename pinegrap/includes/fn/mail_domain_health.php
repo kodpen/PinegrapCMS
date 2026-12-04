@@ -273,7 +273,13 @@ function pg_mail_spf_covers(array $terms, array $expected)
             }
         }
 
-        if (($expected['host'] !== '') && (($domain === $expected['host']) || (substr($expected['host'], -strlen('.' . $domain)) === '.' . $domain))) {
+        if ($expected['host'] === '') {
+            continue;
+        }
+
+        // a: passes the addresses of that very name only; the others may
+        // name a domain above the host whose SPF or MX takes it in.
+        if (($domain === $expected['host']) || (($match[1] !== 'a:') && (substr($expected['host'], -strlen('.' . $domain)) === '.' . $domain))) {
             return true;
         }
     }

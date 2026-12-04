@@ -244,3 +244,16 @@ function test_mail_dmarc_found_at_the_domain_above()
 		return ($name === '_dmarc.mail.example.com') ? array() : null;
 	})['state']);
 }
+
+// a:<name> passes only the addresses of that very name: a domain above the
+// SMTP host does not cover it, as include: and mx: of it may.
+function test_mail_spf_a_of_a_domain_above_does_not_cover_the_host()
+{
+	$line = pg_mail_spf_check(array('v=spf1 a:example.com -all'), pg_mail_spf_expected('smtp', 'smtp.example.com'));
+
+	pg_assert_same('warning', $line['state']);
+	pg_assert_same('not_named', $line['reason']);
+	pg_assert_same('v=spf1 a:example.com a:smtp.example.com -all', $line['copy']);
+	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 a:smtp.example.com/32 -all'), pg_mail_spf_expected('smtp', 'smtp.example.com'))['state']);
+	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 mx:example.com -all'), pg_mail_spf_expected('smtp', 'smtp.example.com'))['state']);
+}
