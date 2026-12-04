@@ -313,3 +313,19 @@ function test_erp_quote_guest_link_card_reads_the_link_state()
 	pg_assert_contains("'A guest link starting with {var:1} is still out, but it does not accept the quote as it stands now.'", $page);
 	pg_assert_true(strpos($page, "\$live_link['expires_at']") === false, 'not the date at issue');
 }
+
+// Pressing Sign and accept on an empty pad says to draw: the pad posts an
+// empty value, which is no drawing that "could not be read".
+function test_erp_quote_signing_an_empty_pad()
+{
+	pg_assert_false(pg_signature_png_from_data_url(''), 'an empty pad posts nothing usable');
+
+	$guest = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php');
+	pg_assert_true(strpos($guest, "if (\$drawn === '') {") !== false
+		&& strpos($guest, "if (\$drawn === '') {") < strpos($guest, 'erp_quote_link_accept($token'), 'the guest page');
+	pg_assert_contains("lang('Draw the signature in the box before signing.')", $guest);
+
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+	pg_assert_true(strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") !== false
+		&& strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") < strpos($panel, "\$stored = erp_signature_store('quote'"), 'Edit Sales Quote');
+}

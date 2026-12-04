@@ -53,11 +53,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $token = (isset($_POST['t']) && is_string($_POST['t'])) ? $_POST['t'] : '';
     $signer_name = (isset($_POST['signer_name']) && is_string($_POST['signer_name'])) ? mb_substr(trim($_POST['signer_name']), 0, 255) : '';
     $shown_hash = (isset($_POST['d']) && is_string($_POST['d'])) ? $_POST['d'] : '';
-    $png = pg_signature_png_from_data_url((isset($_POST['signature']) && is_string($_POST['signature'])) ? $_POST['signature'] : '');
+    $drawn = (isset($_POST['signature']) && is_string($_POST['signature'])) ? $_POST['signature'] : '';
+    $png = pg_signature_png_from_data_url($drawn);
 
-    $result = ($png === false)
-        ? array('success' => false, 'error' => lang('The signature could not be read. Sign again.'))
-        : erp_quote_link_accept($token, $png, $signer_name, $shown_hash);
+    // An empty pad posts nothing: the customer is told to draw, not that a
+    // drawing could not be read.
+    if ($drawn === '') {
+        $result = array('success' => false, 'error' => lang('Draw the signature in the box before signing.'));
+    } elseif ($png === false) {
+        $result = array('success' => false, 'error' => lang('The signature could not be read. Sign again.'));
+    } else {
+        $result = erp_quote_link_accept($token, $png, $signer_name, $shown_hash);
+    }
 
     if ($result['success']) {
         header('Location: ' . $self . '?t=' . rawurlencode($token), true, 303);

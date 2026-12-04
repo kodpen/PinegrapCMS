@@ -138,6 +138,13 @@ if ($_POST) {
 
         $png = pg_signature_png_from_data_url((string) ($_POST['signature'] ?? ''));
 
+        // An empty pad posts nothing: say to draw, not that a drawing could
+        // not be read.
+        if ((string) ($_POST['signature'] ?? '') === '') {
+            $liveform->mark_error('_error', h(lang('Draw the signature in the box before signing.')));
+            $go_card('signature');
+        }
+
         if ($png === false) {
             $liveform->mark_error('_error', h(lang('The signature could not be read. Sign again.')));
             $go_card('signature');
