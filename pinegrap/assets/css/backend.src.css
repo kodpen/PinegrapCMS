@@ -10090,7 +10090,7 @@ button.no-popover:focus-visible {
 /* From 768 px up the rows dissolve into the one wrapping bar and each part
    takes its slot's place: primary, secondary, grow, search, the rest of the
    search slot, view, overflow. Where reading-flow is known, Tab follows that
-   drawn order; elsewhere it follows the rows of a phone. */
+   drawn order; elsewhere backend.src.js moves the parts into it. */
 @media (min-width: 768px) {
   .pg-toolbar-rows { reading-flow: flex-visual; }
   .pg-toolbar-rows :is(.pg-toolbar-head, .pg-toolbar-tools) {
