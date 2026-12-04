@@ -438,6 +438,7 @@
 - workspace-composer-expanded.md: The composer's "Aa" expanded box (Editor.expand()): Enter a new line, Ctrl/Cmd+Enter sends, every tool shown, the per-viewer choice in localStorage, how the switch gets on the row without workspace.js
 - workspace-composer-later.md: Workspace writing-box tools (toolbar, lists, headings, highlight, slash inserts, smart paste, saved replies, AI rewrite, find): the owner's answers that still bind and what is left for later
 - workspace-composer-menu-follow.md: A menu of the writing box (attach, emoji, insert, send later) follows its button and stays open when the phone's keyboard goes down; every other menu closes on a resize
+- workspace-composer-send-once.md: One Send of the Workspace composer with waiting files posts one message: a second Send, Enter or tap while the files upload does not post the words again alone (#13293) [decision: here]
 - workspace-composer-touch.md: Workspace fields on a touch screen: 16px so iOS does not zoom (tipFieldClass(), ws-tip-touch, --pg-text-field-touch, selectors heavier than .pg-input-sm), the table size picker's 2.5rem cells
 - workspace-context-menu.md: Workspace messages take focus (one roving Tab stop); the own context menu and floating boxes give focus back, Tab closes a menu, radio entries, aria-haspopup openers
 - workspace-create-account-event.md: /create account (/oluştur cari) and /create event (/oluştur etkinlik) in a channel: how each line is read, the card, the drawer opened filled, the writers, rights, the strip
