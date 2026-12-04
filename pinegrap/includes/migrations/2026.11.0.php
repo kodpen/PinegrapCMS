@@ -292,6 +292,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
 	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
+	upgrade_2026_11_0_ws_task_cover();           // 11.0.306
 
 }
 
@@ -10361,5 +10362,18 @@ function upgrade_2026_11_0_ws_assist_jobs() {
 	}
 
 	install_note('Workspace: the tables that will keep the jobs of the "Complete with an assistant" flow box and the records each job looks at are added. Nothing changes in the Workspace with this update.');
+
+}
+
+/**
+ * A task's cover on the Board: the tagged picture chosen in the task
+ * drawer's "Files" (its file id), 0 for the first tagged picture by itself,
+ * -1 for no cover at all.
+ */
+function upgrade_2026_11_0_ws_task_cover() {
+
+	install_add_column('ws_tasks', 'cover_file_id', "INT NOT NULL DEFAULT 0");
+
+	install_note('Workspace: tasks get a place for their cover picture; a task shows the first picture it tags until another one is chosen.');
 
 }
