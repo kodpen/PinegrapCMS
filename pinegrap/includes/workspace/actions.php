@@ -410,7 +410,7 @@ function ws_flow_actions_without_workspace()
         'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check', 'ws_flow_ai_sketch',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
-        'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
+        'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
         'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove',
     );
 }
@@ -1322,6 +1322,24 @@ function ws_handle_action($action, $request)
             unset($result['ok'], $result['error'], $result['status'], $result['field']);
 
             return ws_action_ok(array('try' => $result));
+
+        // The records the list of an assistant's job box would go through
+        // (assist_list.php), with the settings the editor holds: how many and
+        // the first titles; no assistant is asked.
+        case 'ws_flow_assist_preview':
+            $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'edit');
+
+            if (!$flow) {
+                return ws_action_error(lang('Only the owner of a flow can change it.'));
+            }
+
+            $preview = ws_assist_list_preview($viewer, (int) $flow['id'], ws_flow_line($request['node_id'] ?? '', 32), is_array($request['config'] ?? null) ? $request['config'] : array());
+
+            if (!$preview['ok']) {
+                return ws_action_error($preview['error']);
+            }
+
+            return ws_action_ok(array('count' => $preview['count'], 'titles' => $preview['titles']));
 
         // The whole draft tried from its start (flow_trial.php): the record
         // and the outcomes chosen so far in, every step out; nothing sent or

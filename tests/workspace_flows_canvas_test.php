@@ -2698,7 +2698,8 @@ console.log(JSON.stringify({
     open: dataRowSlots(1, 4, 4),
     some: dataRowSlots(1, 4, 2),
     fits: dataRowSlots(0, 2, 2),
-    many: dataRowSlots(2, 6, 1)
+    many: dataRowSlots(2, 6, 1),
+    sixteen: dataRowSlots(0, 16, 16)
 }));
 JS
 	);
@@ -2716,7 +2717,9 @@ JS
 	pg_assert_true(($some[0] >= 44) && ($some[1] >= 44), 'values in use keep room for their label: ' . implode(', ', $some));
 	pg_assert_same(array($result['out'], $result['out']), array_column($result['fits']['out'], 'width'), 'a row that fits keeps every label');
 
-	foreach (array('open', 'some', 'many') as $name) {
+	pg_assert_same(16, count($result['sixteen']['out']), 'sixteen open values, a slot each');
+
+	foreach (array('open', 'some', 'many', 'sixteen') as $name) {
 		$all = array_merge($result[$name]['field'], $result[$name]['out']);
 
 		foreach ($all as $index => $slot) {

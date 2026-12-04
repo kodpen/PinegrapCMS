@@ -4142,7 +4142,9 @@
             shared = count - open;
             width = shared ? Math.min(DATA_ROW.out, Math.floor((room - gaps - open * DATA_ROW.ring) / shared)) : 0;
 
-            if (!shared || (width >= DATA_ROW.ring)) {
+            // Rings that would still run past the box (many values, as an
+            // assistant's job box gives) share the row as the rest do.
+            if ((!shared || (width >= DATA_ROW.ring)) && (open * DATA_ROW.ring + gaps <= room)) {
                 for (i = 0; i < count; i++) {
                     widths.push((i >= count - open) ? DATA_ROW.ring : ((i < fields) ? Math.min(DATA_ROW.field, width) : width));
                 }
@@ -12297,7 +12299,13 @@
     function assistLists() {
         var assist = stepLists().assist || {};
 
-        return { assistants: assist.assistants || [], memory: assist.memory || [] };
+        return {
+            assistants: assist.assistants || [],
+            memory: assist.memory || [],
+            sources: assist.sources || [],
+            filters: assist.filters || [],
+            days: assist.look_days || 30
+        };
     }
 
     function assistOf(config) {
@@ -12344,7 +12352,7 @@
         pick.addEventListener('change', function () {
             config.assistant = pick.value;
             refreshNode(node);
-            drawSettings();
+            redrawFields();
         });
 
         var whoField = field(t('fl_assist_who'), pick);
@@ -12366,7 +12374,13 @@
         }
 
         box.appendChild(whoField);
-        box.appendChild(valueField(node, t('fl_assist_instruction'), config.instruction || '', 4000, function (value) {
+        assistKindField(box, node);
+
+        if (config.mode === 'list') {
+            assistRecordsField(box, node);
+        }
+
+        box.appendChild(valueField(node, t((config.mode === 'list') ? 'fl_assist_instruction_each' : 'fl_assist_instruction'), config.instruction || '', 4000, function (value) {
             config.instruction = value;
             refreshNode(node);
         }, true, t('fl_assist_instruction_help')));
@@ -12380,6 +12394,275 @@
             refreshNode(node);
         });
         box.appendChild(field(t('fl_assist_report'), report, t('fl_assist_report_help')));
+    }
+
+    // "Kind of job": one job, or over a list of records.
+    function assistKindField(box, node) {
+        var config = node.config;
+        var part = el('div', 'mb-5');
+        var seg = el('div', 'pg-seg');
+
+        part.appendChild(el('div', 'pg-field-label', t('fl_assist_kind')));
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', t('fl_assist_kind'));
+        [['single', 'fl_assist_kind_single'], ['list', 'fl_assist_kind_list']].forEach(function (pair) {
+            var choice = K.lookButton('pg-seg-item', t(pair[1]), '');
+
+            choice.setAttribute('aria-pressed', ((config.mode || 'single') === pair[0]) ? 'true' : 'false');
+            choice.setAttribute('data-refocus', 'assist-kind-' + pair[0] + '-' + node.id);
+            choice.disabled = !state.edit;
+            choice.addEventListener('click', function () {
+                config.mode = pair[0];
+                state.refocus = 'assist-kind-' + pair[0] + '-' + node.id;
+                refreshNode(node);
+                redrawFields();
+            });
+            seg.appendChild(choice);
+        });
+        part.appendChild(seg);
+        box.appendChild(part);
+    }
+
+    // The editor's Preview of a list, by box: the settings it was asked
+    // with, the answer (count, titles) and whether its titles are shown.
+    var assistPreviews = {};
+
+    function assistPreviewKey(config) {
+        return JSON.stringify([config.source || '', config.filters || [], !!config.resume, config.per_run || 20]);
+    }
+
+    // Asks the server how many records the list holds and the first titles
+    // a run would take (ws_assist_list_preview()); no assistant is asked.
+    function assistPreviewAsk(node) {
+        var config = node.config;
+        var key = assistPreviewKey(config);
+        var held = assistPreviews[node.id];
+
+        if (!state.flow || !state.flow.id || !config.source || (held && (held.key === key))) {
+            return;
+        }
+
+        assistPreviews[node.id] = { key: key, count: null, titles: [], error: '', open: !!(held && held.open) };
+        K.api('ws_flow_assist_preview', {
+            flow_id: state.flow.id,
+            node_id: node.id,
+            config: { source: config.source, filters: config.filters || [], resume: config.resume !== false, per_run: config.per_run || 20 }
+        }).then(function (data) {
+            var now = assistPreviews[node.id];
+
+            if (now && (now.key === key)) {
+                now.count = data.count || 0;
+                now.titles = data.titles || [];
+                redrawFields();
+            }
+        }).catch(function (error) {
+            var now = assistPreviews[node.id];
+
+            if (now && (now.key === key)) {
+                now.count = 0;
+                now.error = (error && error.message) || t('error_generic');
+                redrawFields();
+            }
+        });
+    }
+
+    // "Which records": Preview at the right, the source, the filters as
+    // removable chips with the add row of the memory entries, then the two
+    // switches and the number a run.
+    function assistRecordsField(box, node) {
+        var config = node.config;
+        var lists = assistLists();
+        var part = el('div', 'mb-5');
+        var head = el('div', 'wsf-field-head mb-1');
+        var label = el('label', 'pg-field-label mb-0', t('fl_assist_records'));
+        var source = lists.sources.filter(function (item) { return item.key === config.source; })[0] || null;
+        var options = [['', t('fl_assist_source_pick')]].concat(lists.sources.map(function (item) { return [item.key, item.label + ' · ' + item.kind]; }));
+        var pick = K.select(options, config.source || '');
+        var filterOf = function (kind) {
+            return lists.filters.filter(function (item) { return item.kind === kind; })[0] || null;
+        };
+        var chipText = function (filter) {
+            var known = filterOf(filter.kind);
+
+            return (filter.kind === 'not_looked') ? t('fl_assist_filter_days', filter.days || lists.days) : (known ? known.label : filter.kind);
+        };
+
+        config.filters = Array.isArray(config.filters) ? config.filters : [];
+
+        if (config.source && !source) {
+            options.push([config.source, config.source]);
+            K.clear(pick);
+            options.forEach(function (option) {
+                var item = el('option', '', option[1]);
+
+                item.value = option[0];
+                pick.appendChild(item);
+            });
+            pick.value = config.source;
+        }
+
+        pick.id = 'wsf-assist-source-' + node.id;
+        label.htmlFor = pick.id;
+        pick.setAttribute('data-refocus', 'assist-source-' + node.id);
+        pick.disabled = !state.edit;
+        pick.addEventListener('change', function () {
+            var now = lists.sources.filter(function (item) { return item.key === pick.value; })[0] || null;
+
+            config.source = pick.value;
+            // A filter the new source does not take goes with the old one.
+            config.filters = config.filters.filter(function (filter) {
+                return !now || (now.filters.indexOf(filter.kind) !== -1);
+            });
+            refreshNode(node);
+            redrawFields();
+        });
+        head.appendChild(label);
+
+        // Preview (N) at the right of the label, its titles under the source.
+        var preview = assistPreviews[node.id];
+
+        if (config.source) {
+            assistPreviewAsk(node);
+            preview = assistPreviews[node.id];
+
+            var count = (preview && (preview.count !== null)) ? preview.count : '…';
+            var show = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-auto', t('fl_assist_preview', count), 'bi-eye');
+
+            show.setAttribute('aria-expanded', (preview && preview.open) ? 'true' : 'false');
+            show.setAttribute('data-refocus', 'assist-preview-' + node.id);
+            show.addEventListener('click', function () {
+                if (assistPreviews[node.id]) {
+                    assistPreviews[node.id].open = !assistPreviews[node.id].open;
+                }
+
+                state.refocus = 'assist-preview-' + node.id;
+                redrawFields();
+            });
+            head.appendChild(show);
+        }
+
+        part.appendChild(head);
+        part.appendChild(pick);
+
+        if (preview && preview.open && (preview.count !== null)) {
+            var shown = el('div', 'wsf-assist-preview mt-2');
+
+            if (preview.error) {
+                shown.appendChild(el('div', 'pg-field-help fg-danger', preview.error));
+            } else if (!preview.titles.length) {
+                shown.appendChild(el('div', 'pg-field-help', t('fl_assist_preview_none')));
+            } else {
+                preview.titles.forEach(function (title) {
+                    shown.appendChild(el('div', 'pg-text-meta text-truncate', title));
+                });
+
+                if (preview.count > preview.titles.length) {
+                    shown.appendChild(el('div', 'pg-field-help', t('fl_assist_preview_more', preview.count - preview.titles.length)));
+                }
+            }
+
+            part.appendChild(shown);
+        }
+
+        // The filters, each a chip taken out by its ×.
+        var chips = el('div', 'wsf-assist-chips mt-2');
+
+        config.filters.forEach(function (filter, index) {
+            var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-funnel');
+
+            chip.appendChild(el('span', 'text-truncate', chipText(filter)));
+            chip.appendChild(K.icon('bi-x'));
+            chip.title = chipText(filter);
+            chip.setAttribute('aria-label', t('fl_assist_mem_remove', chipText(filter)));
+            chip.disabled = !state.edit;
+            chip.addEventListener('click', function () {
+                config.filters.splice(index, 1);
+                state.refocus = 'assist-filter-add-' + node.id;
+                refreshNode(node);
+                redrawFields();
+            });
+            chips.appendChild(chip);
+        });
+        part.appendChild(chips);
+
+        var free = lists.filters.filter(function (filter) {
+            return (!source || (source.filters.indexOf(filter.kind) !== -1))
+                && !config.filters.some(function (one) { return one.kind === filter.kind; });
+        });
+
+        if (state.edit && free.length) {
+            var group = el('div', 'wsf-link-add');
+            var add = K.select([['', t('fl_assist_filter_pick')]].concat(free.map(function (filter) {
+                return [filter.kind, filter.days ? t('fl_assist_filter_days', lists.days) : filter.label];
+            })), '');
+            var button = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_assist_filter_add'), 'bi-plus-lg');
+
+            add.className = 'pg-input pg-input-sm wsf-connect';
+            add.setAttribute('aria-label', t('fl_assist_filter_pick'));
+            add.setAttribute('data-refocus', 'assist-filter-add-' + node.id);
+            button.addEventListener('click', function () {
+                if (!add.value) {
+                    add.focus();
+                    return;
+                }
+
+                config.filters.push({ kind: add.value, days: (add.value === 'not_looked') ? lists.days : 0 });
+                state.refocus = 'assist-filter-add-' + node.id;
+                refreshNode(node);
+                redrawFields();
+            });
+            group.appendChild(add);
+            group.appendChild(button);
+            part.appendChild(group);
+        }
+
+        // "Continue where it left off" with "At most [20] a run" on its row.
+        var resume = K.form.switchRow(t('fl_assist_resume'), config.resume !== false);
+        var most = el('label', 'wsf-assist-most small');
+        var number = K.form.input('number', config.per_run || 20, true);
+
+        resume.row.classList.add('wsf-assist-switch', 'small');
+        resume.input.disabled = !state.edit;
+        resume.input.setAttribute('data-refocus', 'assist-resume-' + node.id);
+        resume.input.addEventListener('change', function () {
+            config.resume = resume.input.checked;
+            refreshNode(node);
+        });
+        number.min = 1;
+        number.max = (stepLists().assist || {}).records_max || 50;
+        number.disabled = !state.edit;
+        number.setAttribute('data-refocus', 'assist-most-' + node.id);
+        number.addEventListener('change', function () {
+            var value = Math.max(1, Math.min(Number(number.max), parseInt(number.value, 10) || 20));
+
+            number.value = value;
+            config.per_run = value;
+            refreshNode(node);
+        });
+        // The number stands where the sentence's language puts it.
+        var words = t('fl_assist_most', '\u0001').split('\u0001');
+
+        number.setAttribute('aria-label', t('fl_assist_most', '').replace(/\s+/g, ' ').trim());
+        most.appendChild(document.createTextNode(words[0]));
+        most.appendChild(number);
+        most.appendChild(document.createTextNode(words.slice(1).join('')));
+        var row = el('div', 'wsf-assist-row');
+
+        row.appendChild(resume.row);
+        row.appendChild(most);
+        part.appendChild(row);
+
+        var skip = K.form.switchRow(t('fl_assist_skip'), config.skip_same !== false);
+
+        skip.row.classList.add('wsf-assist-switch', 'small');
+        skip.input.disabled = !state.edit;
+        skip.input.setAttribute('data-refocus', 'assist-skip-' + node.id);
+        skip.input.addEventListener('change', function () {
+            config.skip_same = skip.input.checked;
+            refreshNode(node);
+        });
+        part.appendChild(skip.row);
+        box.appendChild(part);
     }
 
     // Memory: the segmented choice, then the entries chosen as chips with
@@ -12413,7 +12696,7 @@
                 memory.tag = (pair[0] === 'tag') ? (memory.tag || '') : '';
                 state.refocus = 'assist-memory-' + pair[0] + '-' + node.id;
                 refreshNode(node);
-                drawSettings();
+                redrawFields();
             });
             seg.appendChild(choice);
         });
@@ -12467,7 +12750,7 @@
                     memory.ids.splice(index, 1);
                     state.refocus = 'assist-memory-add-' + node.id;
                     refreshNode(node);
-                    drawSettings();
+                    redrawFields();
                 });
                 chips.appendChild(chip);
             });
@@ -12493,7 +12776,7 @@
                     memory.ids.push(parseInt(add.value, 10));
                     state.refocus = 'assist-memory-add-' + node.id;
                     refreshNode(node);
-                    drawSettings();
+                    redrawFields();
                 });
                 group.appendChild(add);
                 group.appendChild(button);

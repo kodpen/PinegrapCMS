@@ -224,9 +224,10 @@ function ws_assist_memory_entries($actor, $memory)
  * @param array $asker      the run's actor
  * @param array $readable   ws_ai_readable_types()
  * @param int   $changes_max
+ * @param bool  $list        a turn of a list: one record, given in the brief
  * @return string
  */
-function ws_assist_system_prompt($asker, $readable, $changes_max)
+function ws_assist_system_prompt($asker, $readable, $changes_max, $list = false)
 {
     $lines = array_merge(ws_ai_briefing_head($asker, 'ai'), array(
         '',
@@ -238,9 +239,15 @@ function ws_assist_system_prompt($asker, $readable, $changes_max)
         '- When a record needs a person\'s choice before it can be changed, call ask_question about it with up to ' . WS_ASSIST_CHOICES_MAX . ' short choices, and propose nothing for that record.',
         '- A tool may answer that something is outside the job\'s permission: leave that record and go on with the others.',
         '- Finish with one call of answer: two sentences on what you looked at and what you propose or asked. Call fail only when the job cannot be done at all.',
-        '',
-        'Rules:',
     ));
+
+    // A list hands each record over in a conversation of its own.
+    if ($list) {
+        $lines[] = '- This conversation is about one record of a list, given in the first message with its fields: propose changes and ask questions about that record only. The other records of the list are handed over in their own turns.';
+    }
+
+    $lines[] = '';
+    $lines[] = 'Rules:';
 
     foreach (pg_ai_prompt_rules('assistant') as $line) {
         $lines[] = $line;
@@ -485,11 +492,12 @@ function ws_assist_tokens_spent($agent_refusal, $quota)
  *
  * @param array[] $items   ws_assist_items (status)
  * @param array[] $changes ws_ai_changes (status)
- * @return array looked, proposed, applied, rejected, pending, questions
+ * @return array looked (skipped and left out), proposed, applied, rejected,
+ *               pending, questions, skipped, left
  */
 function ws_assist_counts($items, $changes)
 {
-    $out = array('looked' => count((array) $items), 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0);
+    $out = array('looked' => 0, 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0, 'skipped' => 0, 'left' => 0);
 
     foreach ((array) $changes as $change) {
         $status = (string) $change['status'];
@@ -498,7 +506,11 @@ function ws_assist_counts($items, $changes)
     }
 
     foreach ((array) $items as $item) {
-        $out['questions'] += ((string) $item['status'] === 'question') ? 1 : 0;
+        $status = (string) $item['status'];
+        $out['questions'] += ($status === 'question') ? 1 : 0;
+        $out['skipped'] += ($status === 'skipped') ? 1 : 0;
+        $out['left'] += in_array($status, array('left', 'queued'), true) ? 1 : 0;
+        $out['looked'] += in_array($status, array('skipped', 'left', 'queued'), true) ? 0 : 1;
     }
 
     return $out;
@@ -559,7 +571,7 @@ function ws_assist_item_state($status, $statuses, $failed)
         return 'rejected';
     }
 
-    if (in_array((string) $status, array('question', 'skipped', 'left'), true)) {
+    if (in_array((string) $status, array('question', 'skipped', 'left', 'failed'), true)) {
         return (string) $status;
     }
 
@@ -673,9 +685,20 @@ function ws_assist_result_data($job, $items)
         return mb_strcut(implode("\n", $lines), 0, WS_FLOW_LOOP_LIST_BYTES, 'UTF-8');
     };
     $answer = (string) ($job['summary'] ?? '');
+    $left = 0;
+
+    foreach ((array) $items as $item) {
+        $left += ((string) $item['state'] === 'left') ? 1 : 0;
+    }
+
+    // A list's summary is its counts: each record had an answer of its own.
+    $summary = ((string) ($job['mode'] ?? '') === 'list')
+        ? lang(array('string' => '{var:1} records looked at, {var:2} skipped as unchanged, {var:3} changes proposed, {var:4} applied.',
+            'vars' => array((int) ($job['looked'] ?? 0), (int) ($job['skipped'] ?? 0), (int) ($job['proposed'] ?? 0), (int) ($job['applied'] ?? 0))))
+        : ws_assist_two_sentences($answer);
 
     return array(
-        'summary' => ws_assist_two_sentences($answer),
+        'summary' => $summary,
         'report' => $cut($report),
         'items' => (string) ws_step_rows_get_list(array_slice($list, 0, WS_FLOW_LOOP_ITEMS_MAX), WS_FLOW_LOOP_LIST_BYTES)['json'],
         'titles' => $cut($titles),
@@ -684,7 +707,7 @@ function ws_assist_result_data($job, $items)
         'rejected' => (int) ($job['rejected'] ?? 0),
         'looked' => (int) ($job['looked'] ?? 0),
         'skipped' => (int) ($job['skipped'] ?? 0),
-        'left' => (int) ($job['left_over'] ?? 0),
+        'left' => (int) ($job['left_over'] ?? 0) + $left,
         'tokens' => (int) ($job['tokens_in'] ?? 0) + (int) ($job['tokens_out'] ?? 0),
         'duration' => max(0, (int) ($job['finished_at'] ?? 0) - (int) ($job['started_at'] ?? 0)),
         'questions' => $cut($questions),
@@ -830,19 +853,22 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
         return;
     }
 
-    // The settings as this run filled them, with the limits the job keeps.
-    $config = ws_step_assist_normalize($action) + array(
+    // The settings as this run filled them, with the limits the job keeps;
+    // a list's turns are counted for each record.
+    $config = ws_step_assist_normalize($action);
+    $list = ($config['mode'] === 'list');
+    $config += array(
         'changes_max' => WS_ASSIST_CHANGES_DEFAULT,
-        'steps'       => WS_ASSIST_STEPS_SINGLE,
+        'steps'       => $list ? WS_ASSIST_STEPS_RECORD : WS_ASSIST_STEPS_SINGLE,
         'time'        => WS_ASSIST_TIME,
         'memory_max'  => WS_ASSIST_MEMORY_MAX,
     );
     $now = time();
 
     $written = db_q("INSERT INTO ws_assist_jobs (flow_id, run_id, step_id, node_id, channel_id, actor_id, assistant, mode, status, config, log, created_at, started_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'single', 'running', ?, '', ?, ?, ?)",
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, '', ?, ?, ?)",
         array((int) $run['flow_id'], (int) $run['id'], (int) $step['id'], (string) $node['id'], (int) $channel['id'], (int) $actor['id'],
-            (string) $config['assistant'], (string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $now, $now, $now));
+            (string) $config['assistant'], $config['mode'], (string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $now, $now, $now));
     $job_id = $written ? (int) mysqli_insert_id(db::$con) : 0;
 
     if ($job_id <= 0) {
@@ -850,15 +876,26 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
         return;
     }
 
-    ws_assist_log($job_id, 'started', array('assistant' => $config['assistant'], 'mode' => 'single'));
+    // A list writes its items first and its own started line
+    // (assist_list.php): an empty one ends on nothing to do with no call to
+    // the assistant.
+    if ($list) {
+        $begun = ws_assist_list_start(ws_assist_job($job_id), $actor, $config);
 
-    list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
+        if ($begun === 'failed') {
+            $fail((string) db_value("SELECT error FROM ws_assist_jobs WHERE id = '" . $job_id . "'"));
+            return;
+        }
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
-        VALUES ('" . (int) $channel['id'] . "', '0', '" . e(mb_substr($config['instruction'], 0, WS_ASSIST_INSTRUCTION_MAX)) . "', '" . (int) $actor['id'] . "',
-            'queued', '" . e($config['assistant']) . "', '" . $now . "', '" . $job_id . "'" . $pv_value . ")");
+        if ($begun === 'empty') {
+            ws_flow_step_settle($step, 'running', 'done', 'nothing', lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => lang('Nothing to do'))), ws_assist_result_data(ws_assist_job($job_id), array()));
+            return;
+        }
+    } else {
+        ws_assist_log($job_id, 'started', array('assistant' => $config['assistant'], 'mode' => 'single'));
+    }
 
-    if ((int) mysqli_insert_id(db::$con) <= 0) {
+    if (!$list && (ws_assist_request_add(ws_assist_job($job_id), $config) <= 0)) {
         db("UPDATE ws_assist_jobs SET status = 'failed', outcome = 'failed', error = '" . e(lang('The job could not be started.')) . "', finished_at = '" . $now . "' WHERE id = '" . $job_id . "'");
         $fail(lang('The job could not be started.'));
         return;
@@ -877,7 +914,53 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
 
     ws_flow_run_refresh((int) $step['run_id']);
     ws_flow_run_announce_waiting((int) $step['id'], $key);
+
+    // A list hands its first record over now the box waits for it.
+    if ($list) {
+        ws_assist_job_advance($job_id);
+        return;
+    }
+
     ws_assist_kick_later();
+}
+
+/**
+ * One request to the assistant for a job: asked by the run's actor in the
+ * report channel, its text the instruction.
+ *
+ * @param array $job
+ * @param array $config
+ * @return int the request's id, 0 when it could not be written
+ */
+function ws_assist_request_add($job, $config)
+{
+    list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
+
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
+        VALUES ('" . (int) $job['channel_id'] . "', '0', '" . e(mb_substr((string) $config['instruction'], 0, WS_ASSIST_INSTRUCTION_MAX)) . "', '" . (int) $job['actor_id'] . "',
+            'queued', '" . e((string) $config['assistant']) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . ")");
+
+    return (int) mysqli_insert_id(db::$con);
+}
+
+/**
+ * The turns a job's request may take: its job's, for each record of a list.
+ *
+ * @param array $row ws_ai_requests, with assist_job_id
+ * @return int
+ */
+function ws_assist_turns($row)
+{
+    static $turns = array();
+    $id = (int) $row['assist_job_id'];
+
+    if (!isset($turns[$id])) {
+        $job = ws_assist_job($id);
+        $config = $job ? json_decode((string) $job['config'], true) : null;
+        $turns[$id] = max(2, min(WS_ASSIST_STEPS_SINGLE, (int) ($config['steps'] ?? WS_ASSIST_STEPS_SINGLE)));
+    }
+
+    return $turns[$id];
 }
 
 /**
@@ -929,24 +1012,50 @@ function ws_assist_start($row, $asker)
     $memory = ws_assist_memory_text(ws_assist_memory_entries($asker, (array) ($config['memory'] ?? array())), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
     $instruction = (string) ($config['instruction'] ?? '');
 
-    if (!empty($memory['ids'])) {
+    $changes_max = (int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT);
+    $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
+    $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_language_name());
+
+    // Memory is read once a job, by its first request.
+    if (!empty($memory['ids']) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
         ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut']));
+    }
+
+    // A turn of a list: its record and its fields as they are now, as data,
+    // and what is left of the job's changes.
+    if ((string) $job['mode'] === 'list') {
+        $fields = $item ? ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
+
+        if (!empty($fields['error'])) {
+            return array('ok' => false, 'error' => lang('The record is gone, or the person who runs the flow may not read it.'), 'state' => null);
+        }
+
+        $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text((array) ($fields['fields'] ?? array())));
+        $changes_max = max(1, $changes_max - (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"));
+        ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
     }
 
     $state = array(
         'messages'    => array(
-            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT))),
-            array('role' => 'user', 'content' => ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_language_name())),
+            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), $changes_max, (bool) $item)),
+            array('role' => 'user', 'content' => $brief),
         ),
         'proposals'   => array('changes' => array()),
         'seen'        => array(),
         'request'     => $instruction,
-        'changes_max' => (int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT),
+        'changes_max' => $changes_max,
     );
 
     // Records the instruction names (a value of the run, such as the form
-    // submitted) may be proposed for without being looked up first.
+    // submitted) may be proposed for without being looked up first; so may
+    // a list's record in hand.
     ws_ai_seen_add($state, $instruction);
+
+    if ($item) {
+        $state['record'] = (string) $item['record_type'] . ':' . (int) $item['record_id'];
+        $state['item'] = (int) $item['id'];
+        ws_ai_seen_add($state, '<#' . $state['record'] . '>');
+    }
 
     return array('ok' => true, 'error' => '', 'state' => $state);
 }
@@ -973,6 +1082,15 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return array('error' => 'The job is no longer open.');
     }
 
+    // A turn of a list works on its record in hand; another is only read.
+    $other = isset($state['record']) && ($state['record'] !== $type . ':' . $id);
+
+    if ($other && in_array($name, array('propose_change', 'ask_question'), true)) {
+        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => 'other', 'record_id' => $id));
+
+        return array('error' => 'This turn is about the record <#' . $state['record'] . '> only. Leave other records; each one of the list comes in its own turn.');
+    }
+
     $refused = function ($action) use ($job, $type, $id, $name) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id));
 
@@ -992,7 +1110,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . $id . '>');
-                $item = ws_assist_item($job, $type, $id, (string) $present['name']);
+                // In a list another record read is no item of the job.
+                $item = $other ? 0 : (isset($state['item']) ? (int) $state['item'] : ws_assist_item($job, $type, $id, (string) $present['name']));
                 ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $type, 'record_id' => $id, 'title' => (string) $present['name']), $item);
             }
 
@@ -1088,10 +1207,19 @@ function ws_assist_answered($row, $message_id, $text)
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
-    foreach ((array) db_items("SELECT id, record_type, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id") as $change) {
+    foreach ((array) db_items("SELECT id, record_type, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
         $ref = $actor ? ws_assist_record_ref($actor, (string) $change['record_type'], (int) $change['record_id']) : null;
         $item = ws_assist_item($job, (string) $change['record_type'], (int) $change['record_id'], $ref ? (string) $ref['label'] : '', 'proposed');
         ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
+    }
+
+    // A list's record is done; the job goes on with the next.
+    $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
+
+    if ($item) {
+        ws_assist_item_done($item, 'nothing', ws_assist_two_sentences((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text)));
+        ws_assist_job_advance((int) $job['id']);
+        return;
     }
 
     ws_assist_job_settle((int) $job['id']);
@@ -1112,18 +1240,43 @@ function ws_assist_request_failed($row, $reason)
         return;
     }
 
-    db("UPDATE ws_assist_jobs SET error = '" . e(mb_substr((string) $reason, 0, 255)) . "' WHERE id = '" . (int) $job['id'] . "'");
-    ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)));
+    $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
+
+    // A list keeps a record's reason on its item; the job's error is the
+    // last request's once every record failed.
+    if (!$item) {
+        db("UPDATE ws_assist_jobs SET error = '" . e(mb_substr((string) $reason, 0, 255)) . "' WHERE id = '" . (int) $job['id'] . "'");
+    }
+
+    ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)), $item ? (int) $item['id'] : 0);
 
     // Refused for its tokens (a model assistant's month, Pinegrap AI's day):
-    // the job is left unfinished rather than failed.
+    // the job is left unfinished rather than failed, a list's records left
+    // for the next run.
     $model = (strpos((string) $row['agent'], 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($row['agent'])) : null;
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
+    $spent = ws_assist_tokens_spent($refusal, $model ? null : (function_exists('pg_ai_quota') ? pg_ai_quota() : null));
 
-    if (ws_assist_tokens_spent($refusal, $model ? null : (function_exists('pg_ai_quota') ? pg_ai_quota() : null))) {
-        ws_assist_log((int) $job['id'], 'stopped', array('why' => 'tokens'));
+    if (!$item) {
+        if ($spent) {
+            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'tokens'));
+        }
+
+        ws_assist_job_settle((int) $job['id']);
+        return;
     }
-    ws_assist_job_settle((int) $job['id']);
+
+    // A list's record fails and the job goes on, unless the tokens or the
+    // time stopped it: then this record waits for the next run too.
+    $stopped = $spent || in_array('stopped', array_column(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")), 'kind'), true);
+
+    ws_assist_item_done($item, $stopped ? 'left' : 'failed', (string) $reason);
+
+    if ($spent) {
+        ws_assist_job_stop(ws_assist_job((int) $job['id']), 'tokens');
+    }
+
+    ws_assist_job_advance((int) $job['id']);
 }
 
 /**
@@ -1173,6 +1326,13 @@ function ws_assist_job_settle($job_id)
     }
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
+    $list = ((string) $job['mode'] === 'list');
+
+    // A list with records still to hand over goes on with them.
+    if ($list && in_array('queued', array_column($items, 'status'), true)) {
+        return ((string) $job['status'] === 'running') ? ws_assist_job_advance((int) $job['id']) : false;
+    }
+
     $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
     $counts = ws_assist_counts($items, $changes);
     $now = time();
@@ -1193,7 +1353,7 @@ function ws_assist_job_settle($job_id)
     }
 
     $counts['stopped'] = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
-    $counts['failed'] = in_array($status, array('failed', 'cancelled'), true) && !$counts['stopped'];
+    $counts['failed'] = ($list ? ws_assist_list_failed($items) : in_array($status, array('failed', 'cancelled'), true)) && !$counts['stopped'];
     $outcome = ws_assist_outcome($counts);
 
     // Each item's state from its changes.
@@ -1203,20 +1363,26 @@ function ws_assist_job_settle($job_id)
         $by_record[$change['record_type'] . ':' . (int) $change['record_id']][] = (string) $change['status'];
     }
 
-    foreach ($items as $item) {
+    foreach ($items as $index => $item) {
         $state = ws_assist_item_state((string) $item['status'], $by_record[$item['record_type'] . ':' . (int) $item['record_id']] ?? array(), $counts['failed']);
-        db("UPDATE ws_assist_items SET status = '" . e($state) . "', finished_at = '" . $now . "' WHERE id = '" . (int) $item['id'] . "'");
+        $items[$index]['status'] = $state;
+        db("UPDATE ws_assist_items SET status = '" . e($state) . "', finished_at = IF(finished_at > 0, finished_at, '" . $now . "') WHERE id = '" . (int) $item['id'] . "'");
     }
 
-    $tokens = (is_array($request) && function_exists('ws_ai_tokens_ready') && ws_ai_tokens_ready())
-        ? array((int) $request['tokens_in'], (int) $request['tokens_out']) : array(0, 0);
+    // The tokens of every request of the job, a list's one for each record.
+    $tokens = (function_exists('ws_ai_tokens_ready') && ws_ai_tokens_ready())
+        ? db_item("SELECT COALESCE(SUM(tokens_in), 0) AS tin, COALESCE(SUM(tokens_out), 0) AS tout FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "'") : null;
+    $tokens = is_array($tokens) ? array((int) $tokens['tin'], (int) $tokens['tout']) : array(0, 0);
     $error = ($outcome === 'failed') ? (((string) $job['error'] !== '') ? (string) $job['error'] : (string) ($request['error'] ?? '')) : (string) $job['error'];
 
-    db_q("UPDATE ws_assist_jobs SET status = ?, outcome = ?, error = ?, looked = ?, proposed = ?, applied = ?, rejected = ?, questions = ?,
-            tokens_in = ?, tokens_out = ?, finished_at = ?, updated_at = ?
+    // A list's cursor: after the last record reached in order.
+    $cursor = $list ? ws_assist_list_cursor_end((int) $job['cursor_to'], $items) : (int) $job['cursor_to'];
+
+    db_q("UPDATE ws_assist_jobs SET status = ?, outcome = ?, error = ?, looked = ?, skipped = ?, proposed = ?, applied = ?, rejected = ?, questions = ?,
+            tokens_in = ?, tokens_out = ?, cursor_to = ?, finished_at = ?, updated_at = ?
         WHERE id = ? AND status IN ('running', 'waiting')",
-        array(($outcome === 'failed') ? 'failed' : 'done', $outcome, mb_substr($error, 0, 255), $counts['looked'], $counts['proposed'], $counts['applied'],
-            $counts['rejected'], $counts['questions'], $tokens[0], $tokens[1], $now, $now, (int) $job['id']));
+        array(($outcome === 'failed') ? 'failed' : 'done', $outcome, mb_substr($error, 0, 255), $counts['looked'], $counts['skipped'], $counts['proposed'], $counts['applied'],
+            $counts['rejected'], $counts['questions'], $tokens[0], $tokens[1], $cursor, $now, $now, (int) $job['id']));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return false;
@@ -1310,6 +1476,12 @@ function ws_assist_recheck($step)
     $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id DESC LIMIT 1");
     $now = time();
     $verdict = in_array((string) $job['status'], array('done', 'failed', 'stopped'), true) ? 'settle' : ws_assist_recheck_verdict($job, is_array($request) ? $request : null, $now);
+
+    // A list's request waits behind the ones before it: what its time ran
+    // out on is the job's time, not a request never taken up.
+    if (($verdict === 'stale') && ((string) $job['mode'] === 'list')) {
+        $verdict = 'time';
+    }
 
     if (in_array($verdict, array('stale', 'time'), true)) {
         $config = json_decode((string) $job['config'], true);

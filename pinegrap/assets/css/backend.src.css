@@ -31139,6 +31139,14 @@ html.ws-flow-layer-on body {
 .wsf-assist-chips:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; }
 .wsf-assist-chips > .pg-button { max-width: 100%; }
 .wsf-assist-chips > .pg-button > .text-truncate { min-width: 0; }
+/* A list's switches: "At most [20] a run" at the right of the first one,
+   under it on a narrow panel. */
+.wsf-assist-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 12px; margin-bottom: 8px; }
+.wsf-assist-row > .ws-plan-switch, .wsf-assist-switch { margin-bottom: 0; }
+.wsf-assist-most { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.wsf-assist-most > .pg-input { width: 4.5rem; }
+/* The first titles Preview names. */
+.wsf-assist-preview { padding: 8px 10px; border-radius: var(--pg-radius); background: var(--pg-quiet); }
 /* Its Outputs tab: a value's or an arrow's line wraps beside its name. */
 .wsf-assist-outputs .wsf-link-row { flex-wrap: nowrap; }
 .wsf-assist-outputs .wsf-link-row > .pg-text-meta { flex: 1 1 0; min-width: 0; }

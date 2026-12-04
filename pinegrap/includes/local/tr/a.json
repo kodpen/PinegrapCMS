@@ -8459,6 +8459,7 @@
     "At most one filled button in a view.": "Bir görünümde en fazla bir dolu düğme olur.",
     "At most one reorder reminder per customer in these days.": "Bu günler içinde müşteri başına en fazla bir yeniden sipariş hatırlatması.",
     "At most {var:1} MB. On a phone the camera can take it.": "En fazla {var:1} MB. Telefonda kamerayla çekilebilir.",
+    "At most {var:1} a run": "Her seferde en çok {var:1}",
     "At most {var:1} actions follow one another in a chain.": "Bir zincirde en fazla {var:1} işlem art arda çalışır.",
     "At most {var:1} addresses at a time.": "Bir seferde en çok {var:1} adres.",
     "At most {var:1} agents can be asked to approve.": "En çok {var:1} ajandan onay istenebilir.",

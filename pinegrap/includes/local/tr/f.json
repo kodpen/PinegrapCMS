@@ -2663,6 +2663,7 @@
     "foreign currency, exchange rate, exchange difference, usd, eur, currency": "foreign currency, exchange rate, exchange difference, usd, eur, currency, döviz, kur, kur farkı, usd, eur, para birimi",
     "forgot password": "Parolamı unuttum",
     "forgot-password": "parolami-unuttum",
+    "form": "form",
     "form #{var:1}": "#{var:1} numaralı form",
     "form field": "form alanı",
     "form field name…": "form alanı adı…",
