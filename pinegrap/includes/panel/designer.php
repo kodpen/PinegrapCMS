@@ -239,6 +239,9 @@ function pg_panel_designer($request, $action)
         // A bound element's row "Edit this record's content" / "Open the
         // record": the answer checks the record's own rights.
         $content_ok[] = 'preview_record_open';
+        // The Pages window's "Content" tab: the read lists only the
+        // collections whose records the person may edit on their own screen.
+        $content_ok[] = 'content_records';
         if (pg_designer_access($user) === PG_DESIGNER_ACCESS_NONE
             || !in_array($sub, $content_ok, true)) {
             respond(array('status' => 'error', 'message' => lang('Permission denied.')));
@@ -1084,6 +1087,18 @@ function pg_panel_designer($request, $action)
             }
             $po_record = (isset($request['record']) && is_scalar($request['record'])) ? (int)$request['record'] : 0;
             respond(array('status' => 'success', 'open' => pg_rec_edit_open($user, $po_cfg, $po_page, $po_record)));
+            break;
+
+        // The Pages window's "Content" tab: each collection with a record
+        // page in this design, its count and latest records; with `form`,
+        // more of one group; with `q`, the records whose title or address
+        // holds the text (includes/fn/record_content.php).
+        case 'content_records':
+            respond(array('status' => 'success', 'content' => pg_rec_content_read($user, array(
+                'form'   => isset($request['form']) && is_scalar($request['form']) ? (int)$request['form'] : 0,
+                'q'      => isset($request['q']) ? $request['q'] : '',
+                'offset' => isset($request['offset']) && is_scalar($request['offset']) ? (int)$request['offset'] : 0,
+            ), pg_rec_content_io($user, isset($request['style_id']) && is_scalar($request['style_id']) ? (int)$request['style_id'] : 0))));
             break;
 
         case 'template_prepare':
