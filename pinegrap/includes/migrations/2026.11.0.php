@@ -3040,7 +3040,7 @@ function upgrade_2026_11_0_marketplace_map_code_bin() {
 // them (the newest answer of each person, channel and purpose stays).
 function upgrade_2026_11_0_audit_retention() {
 
-	install_add_column('config', 'audit_log_retention_years', "TINYINT NOT NULL DEFAULT 2");
+	install_add_column('config', 'audit_log_retention_years', "TINYINT UNSIGNED NOT NULL DEFAULT 2");
 
 	install_note('Privacy: the audit trail now keeps its lines for 2 years and the consent log its history for 3 years; the general job removes older lines once a day. The consent answer in force for each person is always kept. The audit trail period can be changed under Site Settings › Accounts and sign-in › Audit Trail.');
 
@@ -9887,7 +9887,7 @@ function upgrade_2026_11_0_ws_mail_priority_source() {
 	}
 
 	$columns = array(
-		'priority'  => "TINYINT NOT NULL DEFAULT 2",
+		'priority'  => "TINYINT UNSIGNED NOT NULL DEFAULT 2",
 		'source'    => "VARCHAR(10) NOT NULL DEFAULT 'mail'",
 		'source_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
 	);
