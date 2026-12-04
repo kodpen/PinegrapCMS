@@ -1715,19 +1715,36 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
 /**
  * The API path of this request as the server gave it, for
  * pg_page_cache_request_dirties(): PATH_INFO, or IIS's ORIG_PATH_INFO, or the
- * ?path= fallback (api_request_path() reads the same three).
+ * ?path= fallback, chosen as api_request_path() chooses: an ORIG_PATH_INFO
+ * that holds only the entry script carries no route, so ?path= is read then.
  *
+ * @param array|null $server $_SERVER when null
+ * @param array|null $get    $_GET when null
  * @return string
  */
-function pg_page_cache_request_api_path()
+function pg_page_cache_request_api_path($server = null, $get = null)
 {
+    $server = is_array($server) ? $server : $_SERVER;
+    $get = is_array($get) ? $get : $_GET;
+
     foreach (array('PATH_INFO', 'ORIG_PATH_INFO') as $key) {
-        if (isset($_SERVER[$key]) && is_string($_SERVER[$key]) && ($_SERVER[$key] !== '')) {
-            return $_SERVER[$key];
+        if (!isset($server[$key]) || !is_string($server[$key]) || ($server[$key] === '')) {
+            continue;
+        }
+
+        $after = str_replace('\\', '/', $server[$key]);
+        $script = stripos($after, 'integration.php');
+
+        if ($script !== false) {
+            $after = substr($after, $script + strlen('integration.php'));
+        }
+
+        if (trim((string) $after, '/') !== '') {
+            return $server[$key];
         }
     }
 
-    return (isset($_GET['path']) && is_string($_GET['path'])) ? $_GET['path'] : '';
+    return (isset($get['path']) && is_string($get['path'])) ? $get['path'] : '';
 }
 
 /**
