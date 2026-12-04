@@ -22,6 +22,7 @@ description: What publishing a design template leaves undone (architect's review
 ## What happens to the site's pages?
 - The home page stays: published with the dialog's own choices, the template's home page is `/anasayfa` and `/` keeps showing the starter site's home page.
 - A page name already taken gets "-2" (`_pg_tpl_unique_page_name()`): Car Dealership over Salon brought 32 of its 58 pages as `anasayfa-2`, `hesabim-2`, `giris-2`, `iletisim-2` and so on. The first template's pages and the starter's stay: the site went from 221 pages to 279.
+- Since TF4 the Publish sheet asks on such a site: "Make this the site's design" moves the pages of the same name to the Recycle Bin, gives the names back without "-2" and makes the template's home page the site's; "Install beside it" is the above (`design-template-replace.md`).
 
 ## What does deleting the design leave?
 - "Delete" in the design's menu moves the design and its pages to the Recycle Bin (`pg_designer_delete_design()`): their addresses answer 404, and a restore brings them back.

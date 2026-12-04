@@ -92920,6 +92920,9 @@ const StyleDesigner = (function () {
             var isHome = !!res.home_key && sp.key === res.home_key;
             var p = {
                 key: tabKey,
+                // The template page it opened from: the Publish sheet's
+                // "Make this the site's design" names the tab by it.
+                tplKey: sp.key ? String(sp.key) : '',
                 page_id: 0, page_name: sp.page_name || '', page_folder: parseInt(sp.page_folder, 10) || 0,
                 page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '', page_meta_tags: '', page_custom_jsonld: '',
                 page_canonical_url: '', page_noarchive: 0, page_max_snippet: '',
@@ -94446,6 +94449,46 @@ const StyleDesigner = (function () {
         _pgExperimentSync(a);
     }
 
+    // "Make this the site's design" (pg_design_template_replace_run()): the
+    // tabs take the template's own names, the links in the pages and in the
+    // template's rows follow them, and the home tab becomes the site's home
+    // page (never a draft); every other tab of the design stops being one.
+    function _pgTemplateReplaceApply(ans) {
+        if (!ans || typeof ans !== 'object') return;
+        _pgTabsPersistActive();
+        var names = (ans.names && typeof ans.names === 'object') ? ans.names : {};
+        var map = (ans.map && typeof ans.map === 'object' && !Array.isArray(ans.map)) ? ans.map : {};
+        var relink = window.PgDesignerPublish.relink;
+        var home = String(ans.home || '');
+        _pages.forEach(function (p) {
+            if (p.page_id > 0) return;
+            if (Object.prototype.hasOwnProperty.call(names, p.key)) p.page_name = String(names[p.key]);
+            if (home) {
+                p.page_home = (p.key === home) ? 1 : 0;
+                if (p.key === home) p.page_draft = 0;
+            }
+            if (Object.keys(map).length) {
+                relink(_pgTreeOf(p), map);
+                if (p.formSettings) relink(p.formSettings, map);
+            }
+        });
+        if (Object.keys(map).length) {
+            (_pgTemplateRowIds || []).forEach(function (sid) {
+                var c = _sharedCache[sid];
+                if (!c || !c.tree) return;
+                var before = JSON.stringify(c.tree);
+                relink(c.tree, map);
+                if (typeof c.system_region_config === 'string') {
+                    c.system_region_config = relink([c.system_region_config], map)[0];
+                }
+                if (JSON.stringify(c.tree) !== before) _sharedDirty[sid] = true;
+            });
+        }
+        var a = _pgActivePage();
+        if (a) _pgLoadPageIntoFields(a);
+        _pgTabsRender();
+    }
+
     // ── Publish sheet ─────────────────────────────────────────────────────
     // The pages as the sheet lists them (assets/js/pg_designer_publish.js):
     // state, whether the next save would write them, and whether this user
@@ -94531,6 +94574,18 @@ const StyleDesigner = (function () {
             // Opened over the sheet; closing it gives the sheet back.
             compare: function (key) {
                 _sdCompareLive(_pgPageByKey(key));
+            },
+            // A design opened from a template, published as the site's
+            // design: the never-saved tabs and the template's rows the
+            // server is told of, and its answer applied before the save.
+            template: {
+                tabs: function () {
+                    _pgTabsPersistActive();
+                    return _pages.filter(function (p) { return !(p.page_id > 0) && p.tplKey; })
+                                 .map(function (p) { return { tab: p.key, key: p.tplKey, name: p.page_name || '' }; });
+                },
+                rows: function () { return (_pgTemplateRowIds || []).slice(); },
+                apply: _pgTemplateReplaceApply
             }
         };
         // The Publish check (the part 'publishcheck'): the ticked pages'
