@@ -7,7 +7,7 @@ description: Bug hunt of the Prototype view's modern look (2026-12-04, plan prot
 - The Prototype view after PM1 to PM5 (#12402, #12425, #12449, #12466, #12511): the canvas bar in every state, the Problems list, the frames, Fit far away, reading, failed, view mode.
 - Sandbox (`setup_sandbox.sh`), Playwright in Chromium, panel in Turkish: the Bakery template opened as 64 tabs, then saved; the read answered 500 or never; a second tab of the same user put the first in view mode, and took the design over while its view was open.
 
-## What did the hunt's PR fix (#13125)?
+## What did the hunt's PR fix (#13130)?
 - View mode hid the whole canvas bar in the Prototype view: no Design switch, Problems, zoom, Play or Share; only Escape led out (designer/designer-collab-view-mode.md).
 - While the links were read, or after a failed read, the bar said "No problems" with a green tick, and a failed re-read left the old list openable (designer/prototype-far-and-states.md).
 - A takeover or a freed lock while the view was open changed nothing until another frame was selected: no "Viewing only" strip, Sketch and New page still on; the one-page card was offered on a locked tab.
