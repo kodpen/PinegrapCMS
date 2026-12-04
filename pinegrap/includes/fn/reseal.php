@@ -294,6 +294,13 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
             // A value up to 16 characters is a plain number from before
             // encryption, sealed for the first time.
             if (mb_strlen($stored) > 16) {
+                // The card cipher stops the request on a key over 32
+                // characters, so no card was sealed with one; stopping here
+                // would leave every later area under a key that is gone.
+                if (mb_strlen($old_key) > 32) {
+                    return $skipped;
+                }
+
                 $plain = decrypt_credit_card_number($stored, $old_key);
 
                 if (!is_numeric($plain)) {
