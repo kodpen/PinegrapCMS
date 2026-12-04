@@ -2128,7 +2128,11 @@ function pg_payment_iyzico_installment_table($amount, $settings, &$cache)
     }
 
     $steps = pg_payment_iyzico_installment_steps($limit);
-    $symbol = defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : null;
+    // The amount is the cart's: a market's cart is drawn in its own currency
+    // (pg_order_display()), any other in the base one.
+    $display = function_exists('pg_order_display') ? pg_order_display() : null;
+    $symbol = is_array($display) ? (string) $display['symbol'] : (defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : null);
+    $suffix = is_array($display) ? h((string) $display['suffix']) : '';
 
     $options = null;
     $table = array();
@@ -2152,7 +2156,7 @@ function pg_payment_iyzico_installment_table($amount, $settings, &$cache)
         $cells = array();
         foreach ($steps as $n) {
             $price = $detail['prices'][$n] ?? array(null, null);
-            $cells[$n] = $price[0] ? array(pg_format_money($price[0], $symbol), pg_format_money($price[1], $symbol)) : null;
+            $cells[$n] = $price[0] ? array(pg_format_money($price[0], $symbol, $suffix), pg_format_money($price[1], $symbol, $suffix)) : null;
         }
         $table[] = array('family' => (string)$detail['family'], 'cells' => $cells);
     }

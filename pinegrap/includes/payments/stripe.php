@@ -77,6 +77,7 @@ function pg_payment_stripe_fields()
             'label'      => lang('Webhook Signing Secret'),
             'help'       => lang('In Stripe: Signing secret, on the webhook destination\'s page.') . ' ' . lang('Starts with whsec_. Without it Stripe\'s messages are refused.'),
             'max_length' => 255,
+            'pattern'    => '/^whsec_[A-Za-z0-9]+$/',
         ),
         array(
             'name'       => 'publishable_key',
@@ -84,6 +85,9 @@ function pg_payment_stripe_fields()
             'help'       => lang('In Stripe: API keys › Publishable key.') . ' ' . lang('Starts with pk_test_ or pk_live_. Test keys take test cards only.'),
             'required'   => true,
             'max_length' => 255,
+            // The checkout prints this key on the page: a secret key typed
+            // here would be shown to every visitor.
+            'pattern'    => '/^pk_(test|live)_[A-Za-z0-9]+$/',
         ),
         array(
             'name'       => 'secret_key',
@@ -92,6 +96,7 @@ function pg_payment_stripe_fields()
             'help'       => lang('In Stripe: API keys › Secret key.') . ' ' . lang('Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.'),
             'required'   => true,
             'max_length' => 255,
+            'pattern'    => '/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/',
         ),
         array(
             'name'  => 'link',
@@ -1542,19 +1547,37 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
         return pg_payment_failure(lang('This payment cannot be refunded here. Refund it on Stripe\'s own screen.'));
     }
 
-    if ($units <= 0) {
+    // A fraction of a zero-decimal currency's unit: only the whole rest goes
+    // back, without an amount, as Stripe counts what is left of the charge.
+    $rest = false;
+
+    if ((pg_payment_stripe_decimals($settings['currency']) === 0) && (((int) round((float) $amount) % 100) !== 0)) {
+        if (!pg_payment_refund_is_rest($order, $amount)) {
+            return pg_payment_refund_whole_units_failure($settings['currency']);
+        }
+
+        $rest = true;
+    }
+
+    if (($units <= 0) && !$rest) {
         return pg_payment_failure(lang('The refund amount must be greater than 0.'));
+    }
+
+    $params = array(
+        (($kind[1] === 'ch') ? 'charge' : 'payment_intent') => $transaction_id,
+        'amount'   => $units,
+        'metadata' => array('order_id' => pg_payment_stripe_order_value($order, 'id')),
+    );
+
+    if ($rest) {
+        unset($params['amount']);
     }
 
     // The same refund asked twice before the first was recorded (a retry
     // after a timeout, a double click) carries the same key, and Stripe
     // makes it once; once recorded, refunded_amount moves and a further
     // refund of the same amount is a new one.
-    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', array(
-        (($kind[1] === 'ch') ? 'charge' : 'payment_intent') => $transaction_id,
-        'amount'   => $units,
-        'metadata' => array('order_id' => pg_payment_stripe_order_value($order, 'id')),
-    ), 'pg-refund-' . sha1(pg_payment_stripe_order_value($order, 'id') . '|' . $transaction_id . '|' . (int) $amount . '|' . pg_payment_stripe_order_value($order, 'refunded_amount')));
+    $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/refunds', $params, 'pg-refund-' . sha1(pg_payment_stripe_order_value($order, 'id') . '|' . $transaction_id . '|' . (int) $amount . '|' . pg_payment_stripe_order_value($order, 'refunded_amount')));
 
     // No answer at all: the request may have reached Stripe and the money
     // may have gone back.
