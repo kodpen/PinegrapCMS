@@ -127,9 +127,12 @@ function pg_link_parse($href, $env)
         return array('result' => array('type' => 'external', 'id' => 0, 'class' => 'robots'), 'item' => '');
     }
 
-    // Anything inside the control panel directory is a backend address, not
-    // site content.
-    if (isset($env['software_directory']) && (strpos($item_name, $env['software_directory'] . '/') === 0)) {
+    // Anything inside the control panel directory, or the directory itself
+    // (the web server adds its slash), is a backend address, not site
+    // content.
+    if (isset($env['software_directory'])
+        && (($item_name === (string) $env['software_directory']) || (strpos($item_name, $env['software_directory'] . '/') === 0))
+    ) {
         return array('result' => array('type' => 'external', 'id' => 0, 'class' => 'backend'), 'item' => '');
     }
 

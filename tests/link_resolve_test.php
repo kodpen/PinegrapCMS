@@ -291,3 +291,15 @@ function test_link_resolve_old_address_format_reaches_the_new_name()
 	pg_assert_true(in_array('shop', $names['items'], true), 'the page under the old address is looked up');
 	pg_assert_same(array('red-shirt'), $names['slugs']);
 }
+
+function test_link_resolve_bare_backend_directory_is_the_backend()
+{
+	// The web server opens /pinegrap as its directory /pinegrap/: the
+	// control panel, not a missing page.
+	foreach (array('/pinegrap', '/pinegrap?x=1', 'https://example.com/pinegrap') as $href) {
+		pg_assert_same('backend', pg_link_resolve($href, link_resolve_test_maps(), link_resolve_test_env(), array())['class'], $href);
+	}
+
+	pg_assert_same('backend', pg_link_resolve('/site/pinegrap', link_resolve_test_maps(), link_resolve_test_env('/site/'), array())['class']);
+	pg_assert_same(array('unknown', 0), link_resolve_test_type_id('/pinegrapx'));
+}

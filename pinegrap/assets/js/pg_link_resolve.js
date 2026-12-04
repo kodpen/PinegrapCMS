@@ -155,7 +155,8 @@
             return { result: answer('external', 'robots'), item: '' };
         }
 
-        if ((env.software_directory !== null) && (env.software_directory !== undefined) && (item.indexOf(env.software_directory + '/') === 0)) {
+        if ((env.software_directory !== null) && (env.software_directory !== undefined)
+            && ((item === String(env.software_directory)) || (item.indexOf(env.software_directory + '/') === 0))) {
             return { result: answer('external', 'backend'), item: '' };
         }
 
