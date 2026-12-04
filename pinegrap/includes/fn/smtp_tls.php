@@ -294,16 +294,20 @@ function pg_smtp_tls_repaired_sentence($host, $failed_port, $reason, $new_port)
  * @param string   $host
  * @param int      $port
  * @param array    $reason       pg_smtp_tls_reason()
- * @param int|null $sibling_port the other port tried, null when none was
+ * @param int|null $sibling_port    the other port tried, null when none was
+ * @param bool     $sibling_reached the other port answered up to its handshake; a host that
+ *                                  blocks it outbound never showed its certificate
  * @return string
  */
-function pg_smtp_tls_failed_sentence($host, $port, $reason, $sibling_port)
+function pg_smtp_tls_failed_sentence($host, $port, $reason, $sibling_port, $sibling_reached = true)
 {
     $sentence = lang(array('string' => 'The mail server {var:1} cannot be reached securely on port {var:2}: {var:3}.',
         'vars' => array($host, (int) $port, pg_smtp_tls_reason_text($reason, $host))));
 
-    if ($sibling_port !== null) {
+    if (($sibling_port !== null) && $sibling_reached) {
         $sentence .= ' ' . lang(array('string' => 'Port {var:1} did not verify either.', 'vars' => array((int) $sibling_port)));
+    } elseif ($sibling_port !== null) {
+        $sentence .= ' ' . lang(array('string' => 'Port {var:1} could not be reached from this server.', 'vars' => array((int) $sibling_port)));
     }
 
     if ($reason['state'] === 'issuer') {
@@ -541,6 +545,32 @@ function pg_smtp_tls_stored_port($key, $port = null)
 }
 
 /**
+ * The port a message to a host and port is sent through in this request:
+ * the sibling a repair moved that host and port to, else the port itself.
+ * A batch (the campaign job, the mail queue) reads the settings once, so
+ * without it every message failed on the old port and was repaired again:
+ * a failed connection, three handshakes, a config.php write and a Site Log
+ * line each.
+ *
+ * @param string   $host
+ * @param int      $port
+ * @param int|null $moved_to the port a repair moved $host:$port to
+ * @return int
+ */
+function pg_smtp_tls_moved_port($host, $port, $moved_to = null)
+{
+    static $moved = array();
+
+    $key = strtolower(trim((string) $host)) . ':' . (int) $port;
+
+    if ($moved_to !== null) {
+        $moved[$key] = (int) $moved_to;
+    }
+
+    return isset($moved[$key]) ? $moved[$key] : (int) $port;
+}
+
+/**
  * Stores the port a route now sends through, only while the route still
  * names the same host and the port that failed.
  *
@@ -632,6 +662,7 @@ function pg_smtp_tls_repair($mail, $route, $box_id, $error, $cafile)
 
     $reason = pg_smtp_tls_reason($probe['cert'], $host, false, time());
     $sibling = pg_smtp_tls_sibling($port);
+    $tried = null;
 
     if ($sibling !== null) {
         $tried = pg_smtp_tls_probe($host, $sibling['port'], $sibling['secure'], $cafile, $timeout);
@@ -647,6 +678,7 @@ function pg_smtp_tls_repair($mail, $route, $box_id, $error, $cafile)
             // A port that cannot be stored (config.php not writable) is
             // still used for this message; the next send probes again.
             pg_smtp_tls_store_port($route, $box_id, $host, $port, $sibling['port']);
+            pg_smtp_tls_moved_port($host, $port, $sibling['port']);
             log_activity($sentence);
 
             pg_smtp_tls_last_repair($sentence);
@@ -655,5 +687,6 @@ function pg_smtp_tls_repair($mail, $route, $box_id, $error, $cafile)
         }
     }
 
-    return array('repaired' => false, 'sentence' => pg_smtp_tls_failed_sentence($host, $port, $reason, ($sibling !== null) ? $sibling['port'] : null));
+    return array('repaired' => false, 'sentence' => pg_smtp_tls_failed_sentence($host, $port, $reason,
+        ($sibling !== null) ? $sibling['port'] : null, ($tried !== null) && $tried['reached']));
 }
