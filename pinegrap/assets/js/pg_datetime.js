@@ -144,6 +144,10 @@
         return (date && time) ? (date + ' ' + time) : '';
     }
 
+    // The first day a calendar for a typed field offers: parseDate() reads
+    // four-digit years only.
+    var FIRST_DAY = '1000-01-01';
+
     // ------------------------------------------------------------ library
 
     var waiting = [], loading = false;
@@ -737,9 +741,10 @@
         if (settings().labels) {
             calendarOptions.labels = settings().labels;
         }
-        if (o.dateMin) {
-            calendarOptions.dateMin = o.dateMin;
-        }
+        // The library's own first day is 1970-01-01 and draws every earlier
+        // day disabled (a birth date); with no min of the field's own the
+        // calendar reaches as far back as a typed four-digit year does.
+        calendarOptions.dateMin = o.dateMin || FIRST_DAY;
         if (o.dateMax) {
             calendarOptions.dateMax = o.dateMax;
         }
