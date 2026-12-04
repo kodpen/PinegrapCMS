@@ -647,7 +647,9 @@ function erp_api_stock_counts_apply($params)
 {
     $count = erp_api_stock_count_for_write((int) $params['id']);
 
-    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(i.counted <> p.inventory_quantity) AS changes
+    // A line whose product stopped tracking stock is not applied, so it is
+    // no change (erp_stock_count_line_skip()).
+    $lines = db_item("SELECT COUNT(*) AS line_count, SUM(p.inventory = '1' AND i.counted <> p.inventory_quantity) AS changes
         FROM erp_stock_count_items i
         INNER JOIN products p ON p.id = i.product_id
         WHERE i.count_id = '" . (int) $count['id'] . "'");
