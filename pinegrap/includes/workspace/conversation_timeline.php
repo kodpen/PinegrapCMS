@@ -872,5 +872,10 @@ function ws_conversation_timeline_js_strings()
         'ctl_tool_status'   => lang('Status update'),
         'ctl_tool_checkin'  => lang('Check-in'),
         'ctl_tool_agent'    => lang('Agent request'),
+        'ctl_unread'        => ws_js_template('{var:1} new messages', 1),
+        'ctl_new_replies'   => ws_js_template('{var:1} new replies', 1),
+        'ctl_discussion'    => lang('Discussion'),
+        'ctl_replies'       => ws_js_template('{var:1} replies', 1),
+        'ctl_reply'         => lang('1 reply'),
     );
 }

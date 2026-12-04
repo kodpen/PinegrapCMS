@@ -471,7 +471,7 @@ function test_workspace_conversation_timeline_screen_hooks()
 	$screen = workspace_conversation_timeline_test_source('assets/js/workspace.js');
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
-	pg_assert_contains("window.PGWsConversationTimeline.mount(timelineHolder, channel, 'head'", $screen, 'the tabs row holds the strip');
+	pg_assert_contains("window.PGWsConversationTimeline.mount(timelineHolder, channel, 'rail'", $screen, 'the rail beside the conversation holds the strip');
 	pg_assert_contains("window.PGWsConversationTimeline.mount(timelineHolder, channel, 'info'", $screen, 'Channel info holds it at its foot');
 	pg_assert_contains('window.PGWsConversationTimeline.changed(self.channel.id, data.messages.length > 0)', $screen, 'a new message reads it again at once');
 	pg_assert_contains('window.PGWsConversationTimeline.forget(channel.id)', $screen, 'a clear drops what it held');
@@ -480,10 +480,36 @@ function test_workspace_conversation_timeline_screen_hooks()
 	pg_assert_same(2, substr_count($screen, 'open: function (go, row, messageId) { self.timelineOpen(go, row, messageId); }'), 'from the strip in both places');
 	pg_assert_contains("el('h3', 'ws-panel-kicker', t('ctl_heading'))", $screen, 'Channel info heads it "The conversation"');
 	pg_assert_contains('(window.PGWsConversationTimeline && !self.era)', $screen, 'never over an earlier version');
-	pg_assert_contains('.ws-app.ws-ctl-narrow .ws-channel-card > .ws-ctl > *,', $css, 'a narrow tabs row hides it');
+	pg_assert_contains("(self.tab === 'messages')) ? el('div', 'ws-ctl') : null;", $screen, 'the rail stands beside the conversation only');
+	pg_assert_contains("self.root.classList.toggle('ws-ctl-narrow', !!window.PGWsConversationTimeline && !self.era && !timelineHolder);", $screen, 'on the other tabs Channel info holds it');
+	pg_assert_contains('reach: function (messageId) { timelineReach(pane, messageId); },', $screen, 'its window moves the conversation');
+	pg_assert_contains('marks: function () { return self.timelineMarks(); },', $screen, 'it counts unread messages and new replies');
+	pg_assert_same(2, substr_count($screen, 'chips: function (messageId) { return self.timelineChips(messageId); }'), 'the card names a discussion in both places');
 	pg_assert_contains('.ws-app:not(.ws-ctl-narrow) .ws-info-panel .ws-ctl-section {', $css, 'and only then Channel info shows it');
 	pg_assert_contains('body.ws-keyboard .ws-channel-card > .ws-ctl {', $css, 'it waits while the phone keyboard is up');
 	pg_assert_contains('.ws-ctl-turn.is-new {', $css, 'a new message comes onto it live');
+}
+
+function test_workspace_conversation_timeline_rail()
+{
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$source = workspace_conversation_timeline_test_source('assets/js/workspace_conversation_timeline.js');
+
+	// Board R3: one upright rail from 992 px, in the pane's scrollbar's place.
+	pg_assert_contains(".ws-ctl.ws-ctl-rail {\n  display: none;\n}", $css, 'under 992 px the rail is not drawn');
+	pg_assert_contains("@media (min-width: 992px) {\n  .ws-pane-row > .ws-pane {\n    scrollbar-width: none;", $css, 'from 992 px the pane draws no scrollbar');
+	pg_assert_contains("  width: 28px;\n  min-width: 0;\n  height: auto;\n  border-radius: var(--pg-radius-round);", $css, 'the rail is 28 px wide and round');
+	pg_assert_contains('.ws-center.ws-has-rail .ws-jump-end {', $css, 'the jump to the newest message steps aside');
+	pg_assert_contains("writing-mode: vertical-rl;", $css, 'a day\'s name stands upright at its start');
+	pg_assert_contains(".ws-ctl-card.is-upright .ws-ctl-card-text {\n  -webkit-line-clamp: 2;", $css, 'the card shows two lines of the text');
+	pg_assert_contains("border-radius: var(--pg-radius-menu);\n  background: var(--pg-surface-float);", $css, 'the card has the popover\'s 16 px corners');
+	pg_assert_false(strpos(substr($css, strpos($css, '.ws-ctl-card {'), 400), 'border-radius: 14px;'), 'no corner as a number on the card');
+
+	pg_assert_contains("track.setAttribute('aria-orientation', up ? 'vertical' : 'horizontal');", $source, 'the slider is upright on the rail');
+	pg_assert_contains("(event.key === (up ? 'ArrowDown' : 'ArrowUp'))", $source, 'Down goes on to newer messages on the rail');
+	pg_assert_contains("view.hooks.root.classList.toggle('ws-ctl-narrow', !width);", $source, 'a rail not drawn hands the timeline to Channel info');
+	pg_assert_contains('node.style.left = Math.round(Math.max(8, well.left - 10 - wide))', $source, 'the card stands to the rail\'s left');
+	pg_assert_false(strpos($source, "'head'"), 'no strip in the tabs row any more');
 }
 
 function test_workspace_conversation_timeline_js_keep()
