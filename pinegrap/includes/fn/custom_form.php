@@ -2395,11 +2395,12 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             if (isset($cf_rules['min_date']) && $input_type === 'date') {
                 $set_attr($tree['props']['_attrs'], 'min', pg_cf_rules_today());
             }
-            $cf_other = pg_cf_rule_other_field($cf_rules, $map);
-            if ($cf_other !== null && empty($row['required']) && $input_type !== 'checkbox' && !$cf_rich) {
-                $set_attr($tree['props']['_attrs'], 'data-pg-required-when', (string)(int)$cf_other['id']);
-                $set_attr($tree['props']['_attrs'], 'data-pg-required-answers',
-                    json_encode($cf_rules['required_when']['answers'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            // A rule in the first shape keeps the first attributes; a rule
+            // of conditions is one JSON attribute (pg_cf_rule_attrs()).
+            if (isset($cf_rules['required_when']) && empty($row['required']) && $input_type !== 'checkbox' && !$cf_rich) {
+                foreach (pg_cf_rule_attrs($cf_rules['required_when'], $map, 'data-pg-required') as $cf_attr => $cf_val) {
+                    $set_attr($tree['props']['_attrs'], $cf_attr, $cf_val);
+                }
             }
             // A field shown only for some answers of another: every control
             // of it (each box of a group too) names that field's control and
@@ -2407,11 +2408,11 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             // row and disable its controls at load and on every change. A
             // required field carries it too: while hidden it is not required
             // (custom_form.php drops its value and skips its checks).
-            $cf_shown = pg_cf_rule_other_field($cf_rules, $map, 'shown_when');
-            if ($cf_shown !== null && (int)$cf_shown['id'] !== $field_id) {
-                $set_attr($tree['props']['_attrs'], 'data-pg-shown-when', (string)(int)$cf_shown['id']);
-                $set_attr($tree['props']['_attrs'], 'data-pg-shown-answers',
-                    json_encode($cf_rules['shown_when']['answers'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            // A condition naming the field itself asks nothing.
+            if (isset($cf_rules['shown_when'])) {
+                foreach (pg_cf_rule_attrs($cf_rules['shown_when'], $map, 'data-pg-shown', (string)$field_id) as $cf_attr => $cf_val) {
+                    $set_attr($tree['props']['_attrs'], $cf_attr, $cf_val);
+                }
             }
 
             // A field's kind draws its control: a number field takes decimal
@@ -2793,8 +2794,8 @@ function pg_cf_validation_script()
     // not in the document yet at that point, so the binding waits for
     // DOMContentLoaded and then takes every .pg-cf-form on the page (custom
     // forms and the member widgets' forms alike).
-    return '<script>(function(){'
-         . 'var M=' . $messages . ';'
+    return '<script>' . pg_cf_rules_script_source() . '(function(){'
+         . 'var M=' . $messages . ',R=window.PgFormRules;'
          . 'var bind=function(){var f=document.querySelectorAll(".pg-cf-form");'
          . 'Array.prototype.forEach.call(f,function(form){'
          . 'if(form.getAttribute("data-pg-validated"))return;form.setAttribute("data-pg-validated","1");'
@@ -2869,57 +2870,76 @@ function pg_cf_validation_script()
          . 'if(!img){img=document.createElement("img");img.className="img-thumbnail d-block mt-2";img.alt="";'
          . 'img.style.maxHeight="12rem";input.insertAdjacentElement("afterend",img);}'
          . 'url=URL.createObjectURL(file);img.src=url;img.hidden=false;});});'
-         // A field shown only for some answers of another
-         // (data-pg-shown-when names that field's control, posted as its id
-         // or id[]): while none of them is chosen its row is hidden and its
-         // controls disabled, so they are neither checked nor posted. The
-         // row is the largest box around the control holding no control of
-         // another field, up to the form or a step. Worked out from "all
-         // shown" on every change and at load (a cached page never keeps a
-         // stale branch): a hidden field answers nothing, so a field it
-         // shows is hidden too. Bound before the rule below, which then
-         // reads a hidden field as no answer. Only a control this switch
-         // disabled is enabled again.
-         . 'var norm=function(v){return String(v).trim().toLowerCase();};'
+         // A rule's answers: the values of the controls posted as a
+         // field's id (or id[]) that skip() leaves, ticked or chosen ones
+         // only, by field for PgFormRules.ruleHolds(). A rule is the
+         // control's -rule attribute, or the first shape: -when (the other
+         // field's id) and -answers.
+         . 'var valsOf=function(id,skip){var vals=[];Array.prototype.forEach.call(form.elements,function(o){'
+         . 'if((o.name!==id&&o.name!==id+"[]")||skip(o))return;if((o.type==="radio"||o.type==="checkbox")&&!o.checked)return;'
+         . 'if(o.tagName==="SELECT"){Array.prototype.forEach.call(o.options,function(p){if(p.selected)vals.push(p.value);});}else{vals.push(o.value);}});return vals;};'
+         . 'var answersOf=function(r,skip){var m={};R.conds(r).conds.forEach(function(k){var id=String(k.field);m[id.trim().toLowerCase()]=valsOf(id,skip);});return m;};'
+         . 'var ruleOf=function(c,p){var r=null;try{r=c.hasAttribute(p+"-rule")?JSON.parse(c.getAttribute(p+"-rule"))'
+         . ':{field:c.getAttribute(p+"-when"),answers:JSON.parse(c.getAttribute(p+"-answers")||"[]")};}catch(x){}return r;};'
+         // A field shown only when its rule holds: while it does not, its
+         // row is hidden and its controls disabled, so they are neither
+         // checked nor posted. The row is the largest box around the
+         // control holding no control of another field, up to the form or
+         // a step. Worked out from "all shown" on every change and at load
+         // (a cached page never keeps a stale branch): a hidden field
+         // answers nothing, so a field it shows is hidden too. Bound before
+         // the rule below, which then reads a hidden field as no answer.
+         // Only a control this switch disabled is enabled again.
          . 'var shown={},names=[];'
-         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-shown-when]"),function(c){'
+         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-shown-when],[data-pg-shown-rule]"),function(c){'
          . 'if(!c.name)return;var r=shown[c.name];'
-         . 'if(!r){r=shown[c.name]={on:c.getAttribute("data-pg-shown-when"),answers:[],rows:[]};names.push(c.name);'
-         . 'try{r.answers=JSON.parse(c.getAttribute("data-pg-shown-answers")||"[]").map(norm);}catch(x){}}'
+         . 'if(!r){r=shown[c.name]={rule:ruleOf(c,"data-pg-shown"),rows:[]};names.push(c.name);}'
          . 'var row=c,p=c.parentElement;'
          . 'while(p&&p!==form&&!(p.tagName==="FIELDSET"&&p.hasAttribute("data-pg-step"))){'
          . 'if(Array.prototype.some.call(p.querySelectorAll("input,select,textarea"),function(o){return o.name&&o.name!==c.name;}))break;'
          . 'row=p;p=p.parentElement;}'
          . 'if(r.rows.indexOf(row)===-1)r.rows.push(row);});'
-         . 'if(names.length){var syncShown=function(){var off={},more=true;'
-         . 'var holds=function(r){var on=false;Array.prototype.forEach.call(form.elements,function(o){'
-         . 'if((o.name!==r.on&&o.name!==r.on+"[]")||off[o.name])return;if((o.type==="radio"||o.type==="checkbox")&&!o.checked)return;'
-         . 'var vals=(o.tagName==="SELECT")?Array.prototype.filter.call(o.options,function(p){return p.selected;}).map(function(p){return p.value;}):[o.value];'
-         . 'vals.forEach(function(v){if(r.answers.indexOf(norm(v))!==-1)on=true;});});return on;};'
-         . 'while(more){more=false;names.forEach(function(n){if(!off[n]&&!holds(shown[n])){off[n]=true;more=true;}});}'
+         . 'if(names.length){var syncShown=function(){var off={},more=true,skip=function(o){return !!off[o.name];};'
+         . 'while(more){more=false;names.forEach(function(n){var r=shown[n].rule;'
+         . 'if(!off[n]&&R.ruleHolds(r,answersOf(r,skip))===false){off[n]=true;more=true;}});}'
          . 'names.forEach(function(n){var h=!!off[n];shown[n].rows.forEach(function(row){row.hidden=h;});'
          . 'Array.prototype.forEach.call(form.elements,function(o){if(o.name!==n)return;'
          . 'if(h){if(!o.disabled){o.disabled=true;o.setAttribute("data-pg-shown-off","");}}'
          . 'else if(o.hasAttribute("data-pg-shown-off")){o.disabled=false;o.removeAttribute("data-pg-shown-off");}});});};'
          . 'form.addEventListener("change",syncShown);form.addEventListener("input",syncShown);syncShown();}'
-         // A field required only for some answers of another
-         // (data-pg-required-when names that field's control, posted as its
-         // id or id[]) is required while one of them is chosen, compared
-         // without case or surrounding spaces as the server compares them.
-         // A disabled control (hidden by the switch above) is no answer.
-         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-required-when]"),function(c){'
-         . 'var id=c.getAttribute("data-pg-required-when"),answers=[];'
-         . 'try{answers=JSON.parse(c.getAttribute("data-pg-required-answers")||"[]").map(norm);}catch(x){}'
-         . 'var sync=function(){var on=false;Array.prototype.forEach.call(form.elements,function(o){'
-         . 'if((o.name!==id&&o.name!==id+"[]")||o.disabled)return;if((o.type==="radio"||o.type==="checkbox")&&!o.checked)return;'
-         . 'var vals=(o.tagName==="SELECT")?Array.prototype.filter.call(o.options,function(p){return p.selected;}).map(function(p){return p.value;}):[o.value];'
-         . 'vals.forEach(function(v){if(answers.indexOf(norm(v))!==-1)on=true;});});c.required=on;};'
+         // A field required only while its rule holds. A disabled control
+         // (hidden by the switch above) is no answer.
+         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-required-when],[data-pg-required-rule]"),function(c){'
+         . 'var r=ruleOf(c,"data-pg-required"),skip=function(o){return o.disabled;};'
+         . 'var sync=function(){c.required=R.ruleHolds(r,answersOf(r,skip))===true;};'
          . 'form.addEventListener("change",sync);form.addEventListener("input",sync);sync();});'
          // After the rules above, so a field shown or required by this
          // change is read as it now is.
          . 'var again=function(){check(null,true);};form.addEventListener("input",again);form.addEventListener("change",again);});};'
          . 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",bind);}else{bind();}'
          . '})();</script>';
+}
+
+/**
+ * The rule verdict's JavaScript twin (assets/js/pg_form_rules.js) as
+ * pg_cf_validation_script() carries it inline: without its comments and
+ * indentation. It defines window.PgFormRules.
+ *
+ * @return string
+ */
+function pg_cf_rules_script_source()
+{
+    static $js = null;
+    if ($js !== null) return $js;
+    $src = (string)@file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_form_rules.js');
+    $src = preg_replace('#/\*.*?\*/#s', '', $src);
+    $lines = array();
+    foreach (preg_split('/\r\n|\r|\n/', $src) as $line) {
+        $line = trim($line);
+        if ($line !== '' && strpos($line, '//') !== 0) $lines[] = $line;
+    }
+    $js = implode("\n", $lines) . "\n";
+    return $js;
 }
 
 /**
@@ -2945,9 +2965,14 @@ function pg_cf_validation_messages()
 /**
  * A field's visitor rules (form_fields.rules) in their one shape: an array
  * with `min_date` => 'today' (a date control only), and `required_when`
- * and/or `shown_when`, each array('field' => <other field's name>,
- * 'answers' => array(...)). Anything else is dropped; no rule is an empty
- * array.
+ * and/or `shown_when`. Anything else is dropped; no rule is an empty array.
+ *
+ * A rule is array('join' => 'all'|'any', 'conds' => array(...)) with one to
+ * three conditions array('field' => <other field's name>, 'op' => one of
+ * pg_cf_rule_ops(), 'answers' => array(...)): `filled` keeps no answer,
+ * `gt` and `lt` keep one. A rule in the first shape, array('field' =>
+ * ..., 'answers' => array(...)), is read as one `is` condition and kept in
+ * that shape, so a stored rule is never rewritten.
  *
  * The other field is named the way the design names it, never by its row id
  * (a re-sync may renumber it), and is looked up when the form is checked.
@@ -2968,25 +2993,265 @@ function pg_cf_rules_clean($rules, $type = '')
     if (isset($rules['min_date']) && $rules['min_date'] === 'today' && ($type === '' || $type === 'date')) {
         $out['min_date'] = 'today';
     }
-    // `required_when` and `shown_when` share one shape: another field's
-    // name and the answers of it the rule holds for.
+    // `required_when` and `shown_when` share one shape.
     foreach (array('required_when', 'shown_when') as $kind) {
         if (!isset($rules[$kind]) || !is_array($rules[$kind])) continue;
-        $rw    = $rules[$kind];
-        $field = pg_cf_clean_field_name((isset($rw['field']) && is_scalar($rw['field'])) ? (string)$rw['field'] : '');
-        $given = isset($rw['answers']) ? $rw['answers'] : array();
-        if (is_string($given)) $given = preg_split('/\r\n|\r|\n/', $given);
-        $answers = array();
-        foreach ((array)$given as $a) {
-            if (!is_scalar($a)) continue;
-            $a = mb_substr(trim((string)$a), 0, 255);
-            if ($a !== '' && !in_array($a, $answers, true)) $answers[] = $a;
-        }
-        if ($field !== '' && !empty($answers)) {
-            $out[$kind] = array('field' => $field, 'answers' => $answers);
-        }
+        $rule = pg_cf_rule_clean($rules[$kind]);
+        if ($rule !== null) $out[$kind] = $rule;
     }
     return $out;
+}
+
+// The tests a rule's condition may make: the other field's answer is one of
+// the answers, is none of them, is given at all, is greater or less than the
+// one answer (numbers as numbers, dates as dates).
+function pg_cf_rule_ops()
+{
+    return array('is', 'is_not', 'filled', 'gt', 'lt');
+}
+
+// The most conditions one rule holds.
+function pg_cf_rule_max_conds()
+{
+    return 3;
+}
+
+/**
+ * One `required_when` or `shown_when` rule cleaned (pg_cf_rules_clean()),
+ * null when nothing of it is left. A rule without `conds` is the first
+ * shape and stays in it.
+ *
+ * @param array $rule
+ * @return array|null
+ */
+function pg_cf_rule_clean($rule)
+{
+    if (!array_key_exists('conds', $rule)) {
+        $cond = pg_cf_rule_cond_clean(array(
+            'field'   => isset($rule['field']) ? $rule['field'] : '',
+            'op'      => 'is',
+            'answers' => isset($rule['answers']) ? $rule['answers'] : array(),
+        ));
+        return ($cond === null) ? null : array('field' => $cond['field'], 'answers' => $cond['answers']);
+    }
+    $conds = array();
+    foreach ((is_array($rule['conds']) ? $rule['conds'] : array()) as $c) {
+        if (count($conds) >= pg_cf_rule_max_conds()) break;
+        $c = is_array($c) ? pg_cf_rule_cond_clean($c) : null;
+        if ($c !== null) $conds[] = $c;
+    }
+    if (empty($conds)) return null;
+    return array('join' => (isset($rule['join']) && $rule['join'] === 'any') ? 'any' : 'all', 'conds' => $conds);
+}
+
+// One condition cleaned: the field's name, a known test (`is` when none is
+// given), the answers trimmed, one per line, no repeats. Null without a
+// field, or without the answer its test needs.
+function pg_cf_rule_cond_clean($c)
+{
+    $field = pg_cf_clean_field_name((isset($c['field']) && is_scalar($c['field'])) ? (string)$c['field'] : '');
+    $op    = (isset($c['op']) && is_string($c['op']) && $c['op'] !== '') ? $c['op'] : 'is';
+    if ($field === '' || !in_array($op, pg_cf_rule_ops(), true)) return null;
+    $given = isset($c['answers']) ? $c['answers'] : array();
+    if (is_string($given)) $given = preg_split('/\r\n|\r|\n/', $given);
+    $answers = array();
+    foreach ((array)$given as $a) {
+        if (!is_scalar($a)) continue;
+        $a = mb_substr(trim((string)$a), 0, 255);
+        if ($a !== '' && !in_array($a, $answers, true)) $answers[] = $a;
+    }
+    if ($op === 'filled') {
+        $answers = array();
+    } elseif (empty($answers)) {
+        return null;
+    } elseif ($op === 'gt' || $op === 'lt') {
+        $answers = array($answers[0]);
+    }
+    return array('field' => $field, 'op' => $op, 'answers' => $answers);
+}
+
+/**
+ * A cleaned rule of either shape as array('join' => ..., 'conds' => ...);
+ * the first shape is one `is` condition.
+ *
+ * @param array $rule
+ * @return array
+ */
+function pg_cf_rule_conds($rule)
+{
+    if (!is_array($rule)) return array('join' => 'all', 'conds' => array());
+    if (isset($rule['conds']) && is_array($rule['conds'])) {
+        return array('join' => (isset($rule['join']) && $rule['join'] === 'any') ? 'any' : 'all', 'conds' => $rule['conds']);
+    }
+    if (!isset($rule['field'])) return array('join' => 'all', 'conds' => array());
+    return array('join' => 'all', 'conds' => array(array(
+        'field' => $rule['field'], 'op' => 'is', 'answers' => isset($rule['answers']) ? $rule['answers'] : array(),
+    )));
+}
+
+// A rule's key for a field: its name trimmed and without case.
+function pg_cf_rule_key($name)
+{
+    return mb_strtolower(trim((string)$name), 'UTF-8');
+}
+
+// A value's texts, trimmed: a list for a box group or a multiple pick list.
+function pg_cf_rule_texts($value)
+{
+    $out = array();
+    foreach ((is_array($value) ? $value : array($value)) as $v) {
+        if (is_string($v) || is_int($v) || is_float($v)) $out[] = trim((string)$v);
+    }
+    return $out;
+}
+
+// -1, 0 or 1 for two numbers (a decimal comma too) or two ISO dates (with a
+// time or without), null for anything else.
+function pg_cf_rule_compare($a, $b)
+{
+    $num = '/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/';
+    $day = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/';
+    if (preg_match($num, $a) && preg_match($num, $b)) {
+        $x = (float)str_replace(',', '.', $a);
+        $y = (float)str_replace(',', '.', $b);
+        return ($x < $y) ? -1 : (($x > $y) ? 1 : 0);
+    }
+    if (preg_match($day, $a) && preg_match($day, $b)) {
+        $c = strcmp(str_replace('T', ' ', $a), str_replace('T', ' ', $b));
+        return ($c < 0) ? -1 : (($c > 0) ? 1 : 0);
+    }
+    return null;
+}
+
+// Whether one condition holds for the value of its field.
+function pg_cf_rule_cond_holds($cond, $value)
+{
+    $vals    = pg_cf_rule_texts($value);
+    $answers = pg_cf_rule_texts(isset($cond['answers']) ? $cond['answers'] : array());
+    $op      = isset($cond['op']) ? (string)$cond['op'] : 'is';
+    if ($op === 'filled') {
+        foreach ($vals as $v) if ($v !== '') return true;
+        return false;
+    }
+    if ($op === 'gt' || $op === 'lt') {
+        if (empty($answers)) return false;
+        foreach ($vals as $v) {
+            if (pg_cf_rule_compare($v, $answers[0]) === (($op === 'gt') ? 1 : -1)) return true;
+        }
+        return false;
+    }
+    $is = pg_cf_rule_answers_match($answers, $vals);
+    return ($op === 'is_not') ? !$is : $is;
+}
+
+/**
+ * Whether a rule (either shape) holds: true or false, null when no
+ * condition names a field given in $values (the rule asks nothing). $values
+ * are the answers of the fields by pg_cf_rule_key() of their name; a field
+ * with no entry, or a null one, is gone and its condition asks nothing.
+ * The JavaScript twin is PgFormRules.ruleHolds() (assets/js/pg_form_rules.js),
+ * both read tests/fixtures/form_rules/vectors.json. Pure.
+ *
+ * @param array $rule
+ * @param array $values
+ * @return bool|null
+ */
+function pg_cf_rule_holds($rule, $values)
+{
+    $r = pg_cf_rule_conds($rule);
+    $seen = 0;
+    $any = false;
+    $all = true;
+    foreach ($r['conds'] as $c) {
+        if (!is_array($c)) continue;
+        $k = pg_cf_rule_key(isset($c['field']) ? $c['field'] : '');
+        if (!isset($values[$k])) continue;
+        $h = pg_cf_rule_cond_holds($c, $values[$k]);
+        $seen++;
+        $any = $any || $h;
+        $all = $all && $h;
+    }
+    if ($seen === 0) return null;
+    return ($r['join'] === 'any') ? $any : $all;
+}
+
+/**
+ * The field rows a rule's conditions name, in order, each null when that
+ * field is gone; a condition naming $self_id (the rule's own field) is
+ * gone too when $self_id is given.
+ *
+ * @param array       $rule
+ * @param array       $fields  field rows, each with `id` and `name`
+ * @param string|null $self_id
+ * @return array
+ */
+function pg_cf_rule_field_rows($rule, $fields, $self_id = null)
+{
+    $rows = array();
+    foreach (pg_cf_rule_conds($rule)['conds'] as $c) {
+        $row = pg_cf_rule_other_field(array('r' => array('field' => isset($c['field']) ? $c['field'] : '')), $fields, 'r');
+        if ($row !== null && $self_id !== null && (string)$row['id'] === (string)$self_id) $row = null;
+        $rows[] = $row;
+    }
+    return $rows;
+}
+
+/**
+ * The answers a rule asks for, as pg_cf_rule_verdict() takes them:
+ * array('by_field' => <pg_cf_rule_key() of a field's name => its value>),
+ * read with $value_of($row) for each field the rule names that is there;
+ * null when none is.
+ *
+ * @param array       $rule
+ * @param array       $fields
+ * @param callable    $value_of
+ * @param string|null $self_id see pg_cf_rule_field_rows()
+ * @return array|null
+ */
+function pg_cf_rule_answers($rule, $fields, $value_of, $self_id = null)
+{
+    $by = array();
+    $conds = pg_cf_rule_conds($rule)['conds'];
+    foreach (pg_cf_rule_field_rows($rule, $fields, $self_id) as $i => $row) {
+        if ($row === null) continue;
+        $v = call_user_func($value_of, $row);
+        $by[pg_cf_rule_key($conds[$i]['field'])] = ($v === null) ? '' : $v;
+    }
+    return empty($by) ? null : array('by_field' => $by);
+}
+
+/**
+ * The attributes that carry a rule to the browser (pg_cf_validation_script()),
+ * $prefix being `data-pg-shown` or `data-pg-required`. A rule in the first
+ * shape keeps the first attributes: `-when` = the other field's id (its
+ * posted name, `id` or `id[]`) and `-answers` (JSON). A rule of conditions
+ * gets `-rule`, the rule as JSON with each field's id for its name and the
+ * conditions on gone fields left out. Empty when no field it names is there.
+ *
+ * @param array       $rule
+ * @param array       $fields
+ * @param string      $prefix
+ * @param string|null $self_id see pg_cf_rule_field_rows()
+ * @return array<string, string>
+ */
+function pg_cf_rule_attrs($rule, $fields, $prefix, $self_id = null)
+{
+    $json  = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    $rows  = pg_cf_rule_field_rows($rule, $fields, $self_id);
+    if (!isset($rule['conds'])) {
+        if (empty($rows) || $rows[0] === null) return array();
+        return array(
+            $prefix . '-when'    => (string)(int)$rows[0]['id'],
+            $prefix . '-answers' => json_encode(array_values((array)$rule['answers']), $json),
+        );
+    }
+    $conds = array();
+    foreach (pg_cf_rule_conds($rule)['conds'] as $i => $c) {
+        if ($rows[$i] === null) continue;
+        $conds[] = array('field' => (string)(int)$rows[$i]['id'], 'op' => $c['op'], 'answers' => array_values((array)$c['answers']));
+    }
+    if (empty($conds)) return array();
+    return array($prefix . '-rule' => json_encode(array('join' => $rule['join'], 'conds' => $conds), $json));
 }
 
 // The form_fields.rules value for a field: its cleaned rules as JSON, or null
@@ -3074,23 +3339,24 @@ function pg_cf_rule_answers_match($answers, $value)
  * Which visitor rule a field's value breaks: '' (none), 'hidden',
  * 'min_date' or 'required'.
  *
- * $shown is the value of the field `shown_when` names, null when that field
- * does not exist (or is not given): a field whose `shown_when` answers it
- * does not hold is 'hidden', on submit and on save for later alike; it is
- * neither required nor kept (custom_form.php, pg_cf_shown_when_hidden()).
+ * $shown answers the fields `shown_when` names: array('by_field' => ...)
+ * from pg_cf_rule_answers(), or the one named field's value (a rule of one
+ * condition); null when none of them exists (or nothing is given). A field
+ * whose `shown_when` does not hold is 'hidden', on submit and on save for
+ * later alike; it is neither required nor kept (custom_form.php,
+ * pg_cf_shown_when_hidden()).
  *
  * $value is the field's value, an ISO date (Y-m-d) for a date field, or an
- * array for a box group. $other is the value of the field `required_when`
- * names, null when that field does not exist. A date before $today is
- * refused whenever it is given; an empty value is the required check's
- * business, and a value that is no ISO date the type check's. `required_when`
- * holds only for a submission ($submit), as a field's own `required` does.
+ * array for a box group. $other answers the fields `required_when` names,
+ * as $shown does. A date before $today is refused whenever it is given; an
+ * empty value is the required check's business, and a value that is no ISO
+ * date the type check's. `required_when` holds only for a submission
+ * ($submit), as a field's own `required` does.
  */
 function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = null)
 {
     $rules = is_array($rules) ? $rules : array();
-    if ($shown !== null && isset($rules['shown_when']['answers'])
-        && !pg_cf_rule_answers_match($rules['shown_when']['answers'], $shown)) {
+    if (isset($rules['shown_when']) && pg_cf_rule_verdict_holds($rules['shown_when'], $shown) === false) {
         return 'hidden';
     }
     $empty = is_array($value)
@@ -3103,11 +3369,27 @@ function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = nu
         return 'min_date';
     }
 
-    if ($submit && $empty && $other !== null && isset($rules['required_when']['answers'])
-        && pg_cf_rule_answers_match($rules['required_when']['answers'], $other)) {
+    if ($submit && $empty && isset($rules['required_when'])
+        && pg_cf_rule_verdict_holds($rules['required_when'], $other) === true) {
         return 'required';
     }
     return '';
+}
+
+// pg_cf_rule_holds() for the answers pg_cf_rule_verdict() is given: the
+// `by_field` list, or one value for every field the rule names; null
+// answers nothing.
+function pg_cf_rule_verdict_holds($rule, $given)
+{
+    if ($given === null) return null;
+    if (is_array($given) && array_key_exists('by_field', $given)) {
+        return pg_cf_rule_holds($rule, (array)$given['by_field']);
+    }
+    $by = array();
+    foreach (pg_cf_rule_conds($rule)['conds'] as $c) {
+        $by[pg_cf_rule_key(isset($c['field']) ? $c['field'] : '')] = $given;
+    }
+    return pg_cf_rule_holds($rule, $by);
 }
 
 /**
@@ -3115,10 +3397,11 @@ function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = nu
  *
  * $fields are the form's field rows (`id`, `name`, `type`, `rules`), $values
  * the posted values by field id (a list for a box group). A field is hidden
- * when the field its rule names exists and its answer is not one of the
- * rule's; a hidden field answers nothing, so a field shown by it is hidden
- * as well. Worked out from "all shown" and only ever hiding more, so two
- * fields that show each other cannot flip back and forth. Pure.
+ * when its rule does not hold for the answers of the fields it names that
+ * are there (a gone field, or the field itself, asks nothing); a hidden
+ * field answers nothing, so a field shown by it is hidden as well. Worked
+ * out from "all shown" and only ever hiding more, so two fields that show
+ * each other cannot flip back and forth. Pure.
  */
 function pg_cf_shown_when_hidden($fields, $values)
 {
@@ -3130,17 +3413,18 @@ function pg_cf_shown_when_hidden($fields, $values)
     }
 
     $hidden = array();
+    $value_of = function ($row) use (&$hidden, $values) {
+        $oid = (string)$row['id'];
+        return (isset($hidden[$oid]) || !isset($values[$oid])) ? '' : $values[$oid];
+    };
     do {
         $changed = false;
         foreach ($rules as $i => $r) {
             $id = (string)$fields[$i]['id'];
             if (isset($hidden[$id])) continue;
-            $other = pg_cf_rule_other_field($r, $fields, 'shown_when');
-            // A rule that names its own field is not drawn in the browser
-            // (pg_cf_apply_field_bindings()), so the field is always shown.
-            if ($other === null || (string)$other['id'] === $id) continue;
-            $oid   = (string)$other['id'];
-            $shown = (isset($hidden[$oid]) || !isset($values[$oid])) ? '' : $values[$oid];
+            // A condition that names its own field is not drawn in the
+            // browser (pg_cf_rule_attrs()), so it asks nothing here either.
+            $shown = pg_cf_rule_answers($r['shown_when'], $fields, $value_of, $id);
             if (pg_cf_rule_verdict($r, '', null, '', false, $shown) === 'hidden') {
                 $hidden[$id] = true;
                 $changed = true;
@@ -3182,8 +3466,11 @@ function pg_cf_check_rules($liveform, $field, $fields, $submit)
     if ((string)$field['type'] === 'date' && is_string($value) && trim($value) !== '') {
         $value = prepare_form_data_for_input($value, 'date');
     }
-    $other_row = pg_cf_rule_other_field($rules, $fields);
-    $other     = ($other_row !== null) ? pg_cf_rule_value($liveform, $other_row) : null;
+    $other = isset($rules['required_when'])
+        ? pg_cf_rule_answers($rules['required_when'], $fields, function ($row) use ($liveform) {
+            return pg_cf_rule_value($liveform, $row);
+        })
+        : null;
 
     $verdict = pg_cf_rule_verdict($rules, $value, $other, pg_cf_rules_today(), $submit);
     if ($verdict === '') return;
