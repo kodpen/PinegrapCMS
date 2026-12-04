@@ -4349,7 +4349,7 @@ const StyleDesigner = (function () {
         if (last) { selectedNode = last; expandAncestors(last, tree); }
         if (owner && owner.sid) _sharedDirty[owner.sid] = true;
         render();
-        _sdVarsEnsure(copies);
+        if (typeof _sdVarsEnsure === 'function') _sdVarsEnsure(copies);
     }
 
     // Markup as literal text on the selected element.
@@ -20203,7 +20203,7 @@ const StyleDesigner = (function () {
         // "the form has that field" should not be two separate actions.
         _cfAdoptOnDrop(_origDroppedNode);
         render();
-        _sdVarsEnsure([_origDroppedNode]);
+        if (typeof _sdVarsEnsure === 'function') _sdVarsEnsure([_origDroppedNode]);
         // If a shared_ref was just dropped and its tree isn't cached yet, fetch it and re-render.
         if (_origDroppedNode && _origDroppedNode.type === 'shared_ref') {
             var _droppedSid = parseInt((_origDroppedNode.props && _origDroppedNode.props.sharedId) || 0, 10);
