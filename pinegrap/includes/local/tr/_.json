@@ -1362,6 +1362,7 @@
     "{var:1} has no barcode. {var:2} lists products by barcode; give it one first.": "{var:1} ürününün barkodu yok. {var:2} ürünleri barkoduyla listeler; önce bir barkod verin.",
     "{var:1} has no brand. Trendyol needs one for every product: fill in Brand on the product.": "{var:1} ürününün markası yok. Trendyol her ürün için marka istiyor: ürünün Marka alanını doldurun.",
     "{var:1} has no country of origin, neither on the product nor as the shop default of the label service.": "{var:1} için menşe ülkesi yok; ne üründe ne de etiket servisinin mağaza varsayılanında var.",
+    "{var:1} has no decimals: refund a whole amount, or everything that is left of the payment.": "{var:1} kuruşsuz bir para birimidir: tam bir tutar ya da ödemenin kalanının tamamını iade edin.",
     "{var:1} has no default value": "{var:1} için varsayılan değer yok",
     "{var:1} has no description, and Trendyol will not list a product without one.": "{var:1} ürününün açıklaması yok; Trendyol açıklamasız ürünü listelemez.",
     "{var:1} has no model to answer with.": "{var:1} için yanıt verecek bir model yazılmamış.",
