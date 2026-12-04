@@ -40505,7 +40505,10 @@ textarea.pg-campaign-text {
     order: 2;
     flex: 0 1 auto;
   }
+  /* The select is as wide as the chosen view (where the browser sizes a
+     field by its content), so the search keeps the free width. */
   .ws-bar-list .ws-bar-views-select {
+    field-sizing: content;
     min-width: 0;
     max-width: 10rem;
   }
