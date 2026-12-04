@@ -106,3 +106,99 @@ function pg_cf_kind_answer_text($field, $value)
     }
     return $value;
 }
+
+/**
+ * The stylesheet of a rating's row (`.pg-rating`, board N1): 44 px targets;
+ * a star or a heart drawn in the warning colour, filled for the chosen one
+ * and those before it, outlined for the rest; numbered round buttons filled
+ * the same way. The radios stay in the page (Bootstrap's `.btn-check`), so
+ * keyboard, required and sending need no script. The designer's canvas
+ * carries the same text in IFRAME_CSS (assets/js/style_designer.src.js).
+ *
+ * @return string
+ */
+function pg_cf_rating_css()
+{
+    return '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem}'
+         . '.pg-rating>.btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}'
+         . '.pg-rating[data-pg-rating=number]>.btn:has(~.btn-check:checked){color:var(--bs-btn-active-color);background-color:var(--bs-btn-active-bg);border-color:var(--bs-btn-active-border-color)}'
+         . '.pg-rating[data-pg-rating=star]>.btn,.pg-rating[data-pg-rating=heart]>.btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}'
+         . '.pg-rating[data-pg-rating=star]>.btn::before{content:"\2606";font-size:28px;line-height:1}'
+         . '.pg-rating[data-pg-rating=star]>.btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star]>.btn:has(~.btn-check:checked)::before{content:"\2605"}'
+         . '.pg-rating[data-pg-rating=heart]>.btn::before{content:"\2661";font-size:28px;line-height:1}'
+         . '.pg-rating[data-pg-rating=heart]>.btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart]>.btn:has(~.btn-check:checked)::before{content:"\2665"}';
+}
+
+/**
+ * The rating's stylesheet and its one script, once per page: a second click
+ * on the chosen star of a field that is not required clears it. Without the
+ * script a rating is still answered and sent.
+ *
+ * @return string
+ */
+function pg_cf_rating_assets()
+{
+    static $emitted = false;
+    if ($emitted) return '';
+    $emitted = true;
+    return '<style>' . pg_cf_rating_css() . '</style>'
+         . '<script>document.addEventListener("click",function(e){'
+         . 'var l=e.target&&e.target.closest?e.target.closest(".pg-rating>label"):null;if(!l)return;'
+         . 'var i=document.getElementById(l.htmlFor);if(!i||!i.checked||i.required)return;'
+         . 'e.preventDefault();i.checked=false;i.dispatchEvent(new Event("change",{bubbles:true}));});</script>';
+}
+
+/**
+ * Draw a rating's row on the site: a node with the class `pg-rating` whose
+ * radios belong to a rating field gets `data-pg-rating` = the kind's shape,
+ * so the stored kind, not the markup, says how it is drawn. Called by
+ * pg_cf_apply_field_bindings() before its children are renamed. Pure.
+ *
+ * @param array $tree a tree node, changed in place
+ * @param array $map  pg_cf_field_map(): lower-cased name => form_fields row
+ */
+function pg_cf_rating_draw(&$tree, $map)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
+    $cls = (isset($tree['props']['cssClass']) && is_string($tree['props']['cssClass'])) ? $tree['props']['cssClass'] : '';
+    if (!in_array('pg-rating', preg_split('/\s+/', trim($cls)), true)) return;
+    foreach ($tree['children'] as $child) {
+        if (!is_array($child) || !isset($child['props']['tag']) || strtolower((string)$child['props']['tag']) !== 'input') continue;
+        $a = _pg_cf_node_attrs($child);
+        $key = mb_strtolower(pg_cf_clean_field_name(isset($a['name']) ? $a['name'] : ''), 'UTF-8');
+        if ($key === '' || !isset($map[$key])) continue;
+        $kind = pg_cf_field_kind($map[$key]);
+        if ($kind['is'] !== 'rating') return;
+        $attrs = (isset($tree['props']['_attrs']) && is_array($tree['props']['_attrs'])) ? $tree['props']['_attrs'] : array();
+        $attrs = array_values(array_filter($attrs, function ($x) {
+            return !(is_array($x) && isset($x['name']) && $x['name'] === 'data-pg-rating');
+        }));
+        $attrs[] = array('name' => 'data-pg-rating', 'value' => $kind['shape']);
+        $tree['props']['_attrs'] = $attrs;
+        return;
+    }
+}
+
+/**
+ * A rating field's options: the numbers 1 to its count, the one the design
+ * marks chosen kept as the default. Any other field is returned unchanged.
+ * Pure; used by _pg_cf_controls().
+ *
+ * @param array $control one control of _pg_cf_controls()
+ * @return array
+ */
+function pg_cf_kind_options($control)
+{
+    $kind = pg_cf_field_kind($control);
+    if ($kind['is'] !== 'rating') return $control;
+    $chosen = '';
+    foreach ((isset($control['options']) && is_array($control['options'])) ? $control['options'] : array() as $o) {
+        if (!empty($o['default'])) { $chosen = (string)$o['value']; break; }
+    }
+    $control['options'] = array();
+    foreach (pg_cf_rating_options($kind['count']) as $n) {
+        $control['options'][] = array('label' => $n, 'value' => $n, 'default' => ($n === $chosen),
+            'email_address' => '', 'upload_folder' => 0, 'trigger' => '');
+    }
+    return $control;
+}
