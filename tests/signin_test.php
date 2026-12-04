@@ -597,6 +597,18 @@ function test_signin_new_account_tells_registration_address()
 	pg_assert_true(strpos($body, 'pg_member_registration_notice();') !== false, 'the form sign-up sends the same notice');
 }
 
+// The disabled-account refusal names no empty address: a provider that
+// reported none got "You signed in to Microsoft as , but ...".
+function test_signin_disabled_refusal_without_address()
+{
+	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$start = strpos($cb, 'if (!$user_id && pg_signin_reaches_disabled($identity)) {');
+	$end = ($start === false) ? false : strpos($cb, "\n}\n", $start);
+	$body = ($end === false) ? '' : substr($cb, $start, $end - $start);
+	pg_assert_true(strpos($body, "pg_signin_fail((\$email !== '')") !== false, 'the address is named only when there is one');
+	pg_assert_true(strpos($body, 'the account on this site it is connected to cannot sign in') !== false, 'else the account is');
+}
+
 // The forgot password form takes one address: email[]=x reached e() as an
 // array, a TypeError on PHP 8 (an error page on an anonymous endpoint).
 function test_signin_password_reset_email_is_one_address()

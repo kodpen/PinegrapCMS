@@ -159,9 +159,15 @@ if (!$user_id && pg_signin_reaches_disabled($identity)) {
     log_activity(pg_log_lang(array(
         'string' => '{var:1} sign-in refused because the account is disabled ({var:2})',
         'vars'   => array($label, ($email !== '') ? $email : $identity['subject']))), '');
-    pg_signin_fail(lang(array(
-        'string' => 'You signed in to {var:1} as {var:2}, but this e-mail address cannot be used on this site.',
-        'vars'   => array($label, $email))), $identity);
+    // A provider that reported no address (Microsoft sends none unless the
+    // application asks for the optional claim) is not named "as ".
+    pg_signin_fail(($email !== '')
+        ? lang(array(
+            'string' => 'You signed in to {var:1} as {var:2}, but this e-mail address cannot be used on this site.',
+            'vars'   => array($label, $email)))
+        : lang(array(
+            'string' => 'You signed in to {var:1}, but the account on this site it is connected to cannot sign in.',
+            'vars'   => $label)), $identity);
 }
 
 if (!$user_id && !$identity['email_verified']) {
