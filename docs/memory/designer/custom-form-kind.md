@@ -14,7 +14,7 @@ module: custom_form_kind
 - Its options are the numbers 1 to N: `_pg_cf_controls()` replaces the drawn ones through `pg_cf_kind_options()`, so the site's option check of `custom_form.php` refuses any other answer.
 
 ## What is its markup?
-- Palette item "Star rating" (`CF_PALETTE.rating`, after "Radio group"): `fieldset > legend + div.pg-rating[data-pg-rating=star]` holding flat pairs `input.btn-check[type=radio][value=N]` + `label.btn.btn-outline-warning.rounded-circle` with the number as text. The kind sits in `_cf.rules.kind` of the first radio.
+- Palette item "Star rating" (`CF_PALETTE.rating`, after "Radio group"): `fieldset > legend + div.pg-rating[data-pg-rating=star]` holding flat pairs `input.btn-check[type=radio][value=N]` + `label.btn.btn-outline-secondary.rounded-circle` with the number as text. The kind sits in `_cf.rules.kind` of the first radio.
 - Form Field panel: "How many" rewrites the row's pairs (`_cfRatingFill()`, the radios already there kept in order); "Shape" writes the kind and the row's `data-pg-rating`. The Options panel is not shown for a rating.
 
 ## How is it drawn?
