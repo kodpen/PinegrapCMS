@@ -224,6 +224,32 @@ function test_share_card_sweep()
 	@rmdir($dir);
 }
 
+function test_share_card_served_card_keeps_its_order()
+{
+	$dir = sys_get_temp_dir() . '/pg_share_card_test_' . bin2hex(random_bytes(4));
+	@mkdir($dir, 0755, true);
+	$now = time();
+	$card = $dir . '/page-1-' . str_repeat('a', 32) . '.png';
+	$order = $dir . '/page-1.json';
+	$fresh = $dir . '/page-2.json';
+
+	foreach (array($card => $now - 29 * 86400, $order => $now - 29 * 86400, $fresh => $now - 3600) as $path => $time) {
+		file_put_contents($path, 'x');
+		touch($path, $time);
+	}
+
+	// A card served while no page printed its item: the order that names
+	// its title is kept as long as the card, or the address answers 404.
+	pg_assert_same(2, pg_share_card_keep(array($card, $order, $fresh, $dir . '/missing.json'), $now), 'only files older than a day are touched');
+	clearstatcache();
+	pg_assert_same(0, pg_share_card_sweep($dir, $now + 2 * 86400), 'neither the card nor its order is swept');
+	pg_assert_true(is_file($order));
+	pg_assert_same($now - 3600, filemtime($fresh), 'a file touched within the day is left as it is');
+
+	array_map('unlink', (array) glob($dir . '/*'));
+	@rmdir($dir);
+}
+
 function test_share_card_wrap_with_the_bundled_font()
 {
 	$limits = pg_share_card_limits();

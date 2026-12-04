@@ -953,12 +953,37 @@ function pg_share_card_answer($request)
         if ($drawn !== 'drawn') {
             return array('status' => ($drawn === 'busy') ? 503 : 404, 'path' => '');
         }
-    } elseif ((int) @filemtime($path) < time() - 86400) {
-        // Asked for: the sweep keeps it another 30 days.
-        @touch($path);
     }
 
+    // Asked for: the sweep keeps the card and the order that names its
+    // title another 30 days, also while no page prints the item (a page
+    // served from its cache, an item no longer linked).
+    pg_share_card_keep(array($path, pg_share_card_order_path($directory, $request['kind'], $request['id'])), time());
+
     return array('status' => 200, 'path' => $path);
+}
+
+/**
+ * Touches the files of a card asked for, at most once a day each, so the
+ * sweep counts its days from the last request.
+ *
+ * @param string[] $paths
+ * @param int      $now
+ * @return int files touched
+ */
+function pg_share_card_keep($paths, $now)
+{
+    $touched = 0;
+
+    foreach ((array) $paths as $path) {
+        $time = is_file($path) ? (int) @filemtime($path) : 0;
+
+        if (($time > 0) && ($time < (int) $now - 86400) && @touch($path, (int) $now)) {
+            $touched++;
+        }
+    }
+
+    return $touched;
 }
 
 /**
