@@ -1693,6 +1693,7 @@
     "{var:1} may not read {var:2}: its application has no permission for these records.": "{var:1}, {var:2} kayıtlarını okuyamaz: uygulamasının bu kayıtlar için izni yok.",
     "{var:1} mean": "{var:1} ortalaması",
     "{var:1} member(s)": "{var:1} üye",
+    "{var:1} members": "{var:1} üye",
     "{var:1} memory entr{suffix:1}": "{var:1} bellek kaydı",
     "{var:1} mentioned you": "{var:1} sizi andı",
     "{var:1} mentioned you in a discussion in {var:2}": "{var:1} sizi {var:2} kanalındaki bir tartışmada andı",

@@ -15894,6 +15894,29 @@ html[data-bs-theme="dark"] .ws-group-icon {
   align-items: center;
   gap: .25rem;
 }
+/* The people past the faces drawn, as "+9". */
+.ws-head-faces-rest {
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+/* The channel's name over one muted line: its people and how many are
+   online. */
+.ws-head-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.ws-head-sub {
+  overflow: hidden;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-regular);
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* The channel's info (showMembers()): what it is for, its customer and
    department, then its people. */
 .ws-info-about {
@@ -16073,7 +16096,7 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-head-icon {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.ws-tabs button {
+.ws-tabs:not(.pg-seg) button {
   border: 0;
   background: transparent;
   padding: .4rem .7rem;
@@ -16082,12 +16105,12 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-head-icon {
   border-bottom: 2px solid transparent;
   white-space: nowrap;
 }
-.ws-tabs button.active {
+.ws-tabs:not(.pg-seg) button.active {
   color: var(--ws-accent);
   border-bottom-color: var(--ws-accent);
   font-weight: 600;
 }
-.ws-tabs button:hover {
+.ws-tabs:not(.pg-seg) button:hover {
   color: var(--pg-fg-emphasis);
 }
 /* What a tab holds, before it is opened: a count of the decisions and the
@@ -16106,9 +16129,13 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-head-icon {
   text-align: center;
   vertical-align: .05em;
 }
-.ws-tabs button.active .ws-tab-mark {
+.ws-tabs:not(.pg-seg) button.active .ws-tab-mark {
   background: var(--ws-accent);
   color: #fff;
+}
+/* In the look's track the item's gap stands before a mark. */
+.pg-seg-item > .ws-tab-mark {
+  margin-left: 0;
 }
 .ws-tab-mark.ws-tab-dot {
   min-width: 0;
@@ -16137,7 +16164,7 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-head-icon {
   flex-shrink: 0;
   margin: var(--ws-space-3, .75rem) var(--ws-space-3, .75rem) 0;
   border: 1px solid var(--pg-border-color);
-  border-radius: .875rem;
+  border-radius: var(--pg-radius-card);
   background: var(--pg-card-bg);
 }
 .ws-channel-card[data-ws-colored] {
@@ -16166,47 +16193,21 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
   border: 0;
 }
 .ws-channel-card > .ws-tabs {
-  gap: .3rem;
-  padding: .45rem 1rem .6rem;
+  justify-self: start;
+  gap: 2px;
+  max-width: calc(100% - 2rem);
+  margin: .45rem 1rem .6rem;
+  padding: 3px;
   border-bottom: 0;
 }
 .ws-channel-card > .ws-head + .ws-tabs {
-  padding-top: 0;
+  margin-top: 0;
 }
-/* Tabs are pills; the open one is filled, in the channel's colour when it
-   has one. */
-.ws-channel-card .ws-tabs button {
-  padding: .3rem .75rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: .8125rem;
-  line-height: 1.4;
-}
-.ws-channel-card .ws-tabs button:hover {
-  background: var(--pg-bg-2);
-}
-.ws-channel-card .ws-tabs button.active {
-  --ws-tab-fill: 14%;
-  border-color: rgba(var(--ws-accent-rgb), .35);
-  background: rgba(var(--ws-accent-rgb), .14);
-  color: var(--pg-fg-emphasis);
-}
-.ws-channel-card[data-ws-colored] .ws-tabs button.active {
-  border-color: color-mix(in srgb, var(--ws-ch) 45%, transparent);
-  background: color-mix(in srgb, var(--ws-ch) var(--ws-tab-fill), transparent);
-}
-html[data-bs-theme="dark"] .ws-channel-card .ws-tabs button.active {
-  --ws-tab-fill: 26%;
-  border-color: rgba(var(--ws-accent-rgb), .5);
-  background: rgba(var(--ws-accent-rgb), .26);
-}
-html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.active {
-  border-color: color-mix(in srgb, var(--ws-ch) 60%, transparent);
-  background: color-mix(in srgb, var(--ws-ch) var(--ws-tab-fill), transparent);
-}
-/* The strip scrolls sideways and would clip a ring drawn outside a pill. */
-.ws-channel-card .ws-tabs button:focus-visible {
-  outline: 2px solid var(--ws-accent);
+/* The tabs are the rounder look's track (.pg-seg in .pg-round): the chosen
+   tab the raised pill, no underline, a count the round badge after its
+   word. A track wider than the column scrolls inside its frame, so the
+   ring is drawn inside the pill. */
+.ws-channel-card .ws-tabs > .pg-seg-item:focus-visible {
   outline-offset: -2px;
 }
 /* The conversation timeline (workspace_conversation_timeline.js) at the end
@@ -16240,6 +16241,20 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
 .ws-app.ws-ctl-narrow .ws-channel-card > .ws-ctl > *,
 .ws-app:not(.ws-ctl-narrow) .ws-info-panel .ws-ctl-section {
   display: none;
+}
+/* Under 576 px the tabs track spans the card and its tabs share the width
+   (.pg-round), so the timeline's holder steps aside: measured at no width,
+   the timeline stands in Channel info. */
+@media (max-width: 575.98px) {
+  /* Past .pg-round's 100% width, which would add the track's margins. */
+  .ws-channel-card.pg-round > .ws-tabs.pg-seg[role="tablist"] {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: auto;
+  }
+  .ws-channel-card > .ws-ctl {
+    display: none;
+  }
 }
 .ws-ctl {
   --ws-ctl-line: color-mix(in srgb, var(--pg-quiet) 50%, var(--pg-field-line));
@@ -25933,7 +25948,7 @@ button.ws-cal-more {
     gap: 0;
     padding: .1rem .35rem 0;
   }
-  .ws-tabs button {
+  .ws-tabs:not(.pg-seg) button {
     padding: .55rem .6rem;
     font-size: .84rem;
   }
@@ -25942,11 +25957,8 @@ button.ws-cal-more {
     border-radius: var(--ws-radius-sm);
   }
   .ws-channel-card > .ws-tabs {
-    gap: .2rem;
-    padding: .3rem .4rem .4rem;
-  }
-  .ws-channel-card .ws-tabs button {
-    padding: .35rem .7rem;
+    max-width: calc(100% - .8rem);
+    margin: .3rem .4rem .4rem;
   }
   .ws-pane {
     padding: .5rem .65rem;
@@ -27262,7 +27274,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   gap: 8px;
   min-height: calc(30px - .3rem + var(--ws-row-y, .3rem));
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--pg-radius-surface);
 }
 #ws-menu-side .ws-group-icon {
   width: 1rem;
@@ -27284,7 +27296,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   border-left: 1.5px solid color-mix(in srgb, var(--ws-group, var(--pg-border-color)) 45%, transparent);
 }
 #ws-menu-side .ws-group-inner > .ws-channel-link {
-  border-radius: 0 var(--ws-radius-sm) var(--ws-radius-sm) 0;
+  border-radius: 0 var(--pg-radius-surface) var(--pg-radius-surface) 0;
 }
 #ws-menu-side .ws-side-subgroup {
   margin-left: 0;
@@ -27325,7 +27337,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   gap: 8px;
   min-height: calc(30px - .3rem + var(--ws-row-y, .3rem));
   padding: 0 8px;
-  border-radius: 8px;
+  border-radius: var(--pg-radius-surface);
   color: var(--pg-fg-2);
   font-size: var(--pg-text-base);
 }
@@ -27333,10 +27345,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   background: var(--pg-hover);
   color: var(--pg-fg-body);
 }
-/* The open entry: the quiet fill and an accent line at its left. */
+/* The open entry: the raised fill of the look's chosen segment. */
 .ws-menu-side .ws-channel-link.active {
-  background: var(--pg-quiet);
-  box-shadow: inset 2px 0 0 var(--pg-accent);
+  background: var(--pg-thumb);
+  box-shadow: var(--pg-thumb-shadow);
   color: var(--pg-fg-emphasis);
   font-weight: inherit;
 }
@@ -27400,7 +27412,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   min-width: 20px;
   height: 18px;
   padding: 0 6px;
-  border-radius: 9px;
+  border-radius: var(--pg-radius-round);
   background: var(--pg-quiet);
   color: var(--pg-fg-2);
   font-size: var(--pg-text-count);
@@ -27448,6 +27460,15 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   font-size: var(--pg-text-count);
   font-weight: var(--pg-weight-strong);
   cursor: pointer;
+}
+/* "New channel" at the list's foot: a pill across the list's width. */
+.ws-menu-side .ws-side-new-row {
+  display: flex;
+  padding-top: 8px;
+}
+.ws-menu-side .ws-side-new {
+  flex: 1 1 auto;
+  justify-content: center;
 }
 /* A hairline closes the pinned channels when more follows. */
 .ws-menu-side .ws-side-pinned:not(:last-child) {
