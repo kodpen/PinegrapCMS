@@ -258,7 +258,7 @@
 - personal-calendar-census-readers.md: PC1 census (2026-11-14): every reader of the Work Calendar's rows (ws_events) and of Today, which one asks whose row it is, and what each must do with a person's private plan
 - personal-calendar-census-tables.md: PC1 proposal (2026-11-14), shaped by the architect and approved by the owner (decisions-made-schema-18): the tables and columns a person's private plans need, each with its reason and step [decision: here]
 - personal-calendar-census-words.md: PC1 census (2026-11-14): words taken beside "plan" (Plan item, Planning Board, /workspace/plan, "#plan") and the names proposed for a private plan [decision: here]
-- plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns and why .ws-board's min-width equals the grid minimum (#3815) [decision: here]
+- plan-board-grid.md: Planning Board (workspace_board.php) Turkish name, grid columns, why .ws-board's min-width equals the grid minimum (#3815), its toolbar wrapping on a phone [decision: here]
 - poll-agent-question-box.md: The agent question's box (agentQuestionNode() in workspace.js, AQ4b #9722): who it asks, the click or one Send, "Other" as a words field, the answered state, taken back; the Decisions tab line
 - poll-agent-question-dry-run.md: A dry run of POST /workspace/channels/{id}/polls reports the settings an agent question keeps (anonymous false, closes_at null) and agent_question (#9812)
 - poll-agent-question-reach.md: Where an agent question reaches the person it asks: the ring, Today, the Assistant card, the channel export, and tools/ws_poll.php ask (option pictures by message number), again, withdraw

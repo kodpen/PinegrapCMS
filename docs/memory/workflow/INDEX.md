@@ -205,6 +205,7 @@
 - bug-hunt-areas-payment-local-methods.md: Bug hunt of the Stripe local payment methods (LP1 to LP3, 2026-11-29, PR #12364): two refusal sentences fixed, one issue opened, what was read clean
 - bug-hunt-areas-phone-dark-new-screens.md: Bug hunt 15 (2026-11-24): the 2026.11.0 screens at 390 px and in the dark theme on a sandbox; the five faults fixed in #11382, what read clean, what was not reached
 - bug-hunt-areas-phone-preview.md: Bug hunt in "Preview on a phone" (2026-11-26): failing asks that never stopped and a found link opening on the lock note, fixed; what was read clean and left [decision: here]
+- bug-hunt-areas-phone-width-fixes.md: Screen hunt of the phone-width fixes (PW1-PW5) at 390 and 1440 px, light and dark (2026-12-03, #13122): four faults fixed; what was opened and read clean
 - bug-hunt-areas-photo-gallery.md: Bug hunt of the Photo Gallery widget and the classic photo gallery page (2026-12-02, #12921): eight faults fixed, issue #12935, the screens opened on a sandbox, what read clean
 - bug-hunt-areas-pick-pack.md: The bug hunt of pick and pack (PP1-PP7, 2026-11-24, #11341): six faults fixed, two issues opened for a decision, what was read clean
 - bug-hunt-areas-picture-translation.md: The bug hunt of picture text translation, the server's side (#10569, 2026-11-20): the seven faults fixed, what was read clean [decision: here]
@@ -242,6 +243,7 @@
 - bug-hunt-areas-scheduled-tasks.md: The bug hunt in the scheduled tasks (area 19, #11394): the cron entry and its jobs, what was fixed, what was read clean, what is left
 - bug-hunt-areas-screen-dashboard-first-day.md: Screen hunt of the dashboard's first day (2026-11-29, PR #12426): "Write a post", "Set up your site", "What is this site for?"; opened, fixed, read clean
 - bug-hunt-areas-screen-document-head-files.md: Hunt of screen-document-head-files (bug-hunt-areas-11, 2026-11-29): Artifact Canvas, file window, Quick Look, a channel's Preview under the document head; what it fixed, what read clean
+- bug-hunt-areas-screen-flows-first-use.md: Screen hunt of the Flows screens after plan flows-first-use FF1-FF4 (2026-12-03, PR #13120): List view, run card, Quick setup's Summary, untitled box names; four faults fixed
 - bug-hunt-areas-screen-help-centre.md: Bug hunt of the help centre's panel screens (screen-help-centre, 2026-11-29): faults fixed, what was read clean, what was left
 - bug-hunt-areas-screen-installer.md: Bug hunt screen-installer (2026-11-29, #12421): the installer's Administrator step and a new installation's last screen on a second database; the fault fixed, what read clean
 - bug-hunt-areas-screen-main-menu.md: Hunt of screen-main-menu (2026-11-29, PR #12484): five screens that marked no row, the ERP count against its Overdue list, what read clean
