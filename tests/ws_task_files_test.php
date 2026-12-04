@@ -82,3 +82,18 @@ function test_ws_task_files_thumbs_puts_the_copy_in_the_url()
 	pg_assert_same('/a.png?w=320', $files[0]['url'], 'a picture');
 	pg_assert_same('/b.pdf', $files[1]['url'], 'not a picture');
 }
+
+function test_ws_task_files_count_leaves_out_a_deleted_file()
+{
+	$refs = array(
+		5 => array('file' => array(1, 2, 3, 4, 6), 'product' => array()),
+		8 => array('file' => array(9), 'product' => array(2)),
+		11 => array('file' => array(), 'product' => array(3)),
+	);
+	$counts = ws_task_files_count_existing($refs, array(1, 2, 3, 6, 7));
+
+	pg_assert_same(4, $counts[5], 'the file deleted for good is not counted');
+	pg_assert_false(isset($counts[8]), 'a task whose only file is gone has no clip');
+	pg_assert_false(isset($counts[11]), 'a product is no file');
+}
+
