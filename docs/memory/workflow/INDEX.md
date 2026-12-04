@@ -128,6 +128,7 @@
 - bug-hunt-areas-ebay-etsy.md: Bug hunt of the eBay and Etsy marketplace connectors (2026-12-01): what was read, the two faults fixed, issue #12742, the screens opened on a sandbox, what read clean and what was left open
 - bug-hunt-areas-email-preferences-privacy-centre.md: Bug hunt of the e-mail preferences address proof (EP1) and the Privacy centre's first-use steps PC1-PC5 (2026-12-03): two faults fixed, one issue, what read clean
 - bug-hunt-areas-erp-account-prices-quote-templates.md: The bug hunt in an ERP account's own prices and the quote templates (2026-12-04): three faults fixed, one issue opened (#13176), what was read clean [decision: decisions-made-product-9.md]
+- bug-hunt-areas-erp-accounts-import-forms.md: The bug hunt of the ERP account forms, quick add, the accounts list, the accounts CSV import and the tax number lookup (2026-12-04): what it fixed, what it read clean
 - bug-hunt-areas-erp-bank-statement-lines.md: The bug hunt in ERP bank statement lines, matching and suggestions (agent channel request 3141, 2026-11-26): what was fixed, what was read clean, what is left
 - bug-hunt-areas-erp-cash-vat-reports.md: Bug hunt of the ERP money reports (2026-12-04): cash forecast, cash flow, VAT report, account reconciliation; what was fixed, what read clean, what was left
 - bug-hunt-areas-erp-cheques.md: The bug hunt of ERP cheques and promissory notes (2026-11-26, PR #11844): the five faults fixed, the product question asked, what was read clean and what was left [decision: here]
@@ -139,6 +140,7 @@
 - bug-hunt-areas-erp-invoice-recurring-late-fee.md: The bug hunt of ERP repeating invoices and the late payment fee (2026-12-04, PR #13162): two faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-period-lock.md: The bug hunt of the ERP period lock and the accountant pack (architect, 2026-11-26, request 3141): what it fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-erp-quotes-purchase-orders.md: The bug hunt in ERP sales quotes and purchase orders (k2, 2026-11-26): the guest link, a quote invoiced twice, an order received twice, rights; two faults fixed, what was read clean, what is left [decision: here]
+- bug-hunt-areas-erp-receipts-tills-transfers.md: The bug hunt of ERP receipts, payments, tills and transfers (2026-12-04): the four faults fixed, what was read clean and what was left
 - bug-hunt-areas-erp-share-links-signatures.md: The bug hunt in ERP links sent to counterparties and the signed quote (2026-12-04): invoice public link, quote guest link, quote signature; three faults fixed, what was read clean, what is left
 - bug-hunt-areas-erp-stock-counts.md: Bug hunt of ERP stock counts (2026-12-04): untracked and bundle lines on apply, products a location kept above the count, the API refusal codes; issue #13161
 - bug-hunt-areas-erp-waybills.md: The bug hunt of the ERP delivery notes (waybills.php, waybill_form.php, the four screens, the drawer, the API): the four faults fixed, what was read clean, what was left
