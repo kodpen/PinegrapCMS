@@ -448,7 +448,8 @@ function pg_svg_sanitize_copy($source, $target, $out, $elements, $common, &$cont
         }
 
         // A reference element with nothing left to point at draws nothing.
-        if (($child->localName === 'use') && (pg_svg_sanitize_href($child->getAttribute('href') . $child->getAttributeNS('http://www.w3.org/1999/xlink', 'href')) === '')) {
+        if (($child->localName === 'use') && (pg_svg_sanitize_href($child->getAttribute('href')) === '')
+            && (pg_svg_sanitize_href($child->getAttributeNS('http://www.w3.org/1999/xlink', 'href')) === '')) {
             continue;
         }
 

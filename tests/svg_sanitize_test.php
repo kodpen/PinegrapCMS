@@ -269,3 +269,14 @@ function test_svg_sanitize_url_inside_id()
 	pg_assert_contains('fill="url(#my-url)" style="stroke: url(#url_2)"', $out, 'a fill naming it stays');
 	pg_assert_contains('<rect width="2" height="2"/>', $out, 'an outside url still goes');
 }
+
+// A <use> carrying both href and xlink:href (as editors write for old
+// viewers) stays.
+function test_svg_sanitize_use_with_both_hrefs()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<rect id="r" width="1" height="1"/><use href="#r" xlink:href="#r" x="5"/><use href="https://evil.example/s.svg#a" xlink:href="#r" x="6"/>'));
+
+	pg_assert_contains('href="#r" xlink:href="#r" x="5"/>', $out, 'both references stay');
+	pg_assert_contains('"http://www.w3.org/1999/xlink" xlink:href="#r" x="6"/>', $out, 'the outside href goes, the use stays');
+	svg_sanitize_assert_clean($out, 'use with both');
+}
