@@ -255,6 +255,7 @@ description: Generated from the module field of the memory files: each includes/
 - `install_owed`: [[install-owed-design-day]], [[install-owed-panel]], [[install-owed-steps]], [[install-run-cut-request]]
 - `install_starter_leftovers`: [[install-starter-leftovers]]
 - `integrations_settings_fold`: [[settings-integrations]]
+- `js_errors`: [[panel-js-errors]]
 - `kb_votes`: [[kb-votes-helpful]]
 - `key_code_list_edit`: [[list-table-quick-edit-key-codes]]
 - `lang`: [[lang-loader]], [[lang-placeholders]]
