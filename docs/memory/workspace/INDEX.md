@@ -323,6 +323,7 @@
 - workflow-tables-row-links.md: Row links of workflow tables (type row, "Row link", wtable_links.php, PR #8557): a row id of another table, shown by key or first text, checked on write, cleared on delete [decision: here]
 - workflow-tables-screen-bar.md: A Data table's head (workspace_wtables.php?id=N, #12057, document head #12300): no Back, tile, name, row count, state, Table/Board and Filter in the slot, Share, New row, ⋯; the side cards as drawers
 - workflow-tables-screen.md: The workflow tables screen workspace_wtables.php (T1e #2966, redrawn 2026-11): server-drawn over the store, one table, rows paged, the row drawer, column options, shares
+- workflow-tables-table-phone.md: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the Table/Board and Filter line, the grid with no frame, the narrow "#" column, the totals lines [decision: here]
 - workflow-tables.md: Workflow tables (11.0.110, #2746): the four ws_wtable* tables column by column, ws_wtable_access(), column changes; JSON person/link cells and the privacy reader
 - workspace-agent-preamble.md: The site preamble an MCP agent (switch ws_mcp_servers.agent_preamble, 11.0.111, off by default) and an outside app (GET /workspace/messages/{id}/preamble) get, and what stays out
 - workspace-agent-replies.md: Replies over the API (parent_id on workspace.messages.create, parent_id on the message object) and "no answer needed" on Claude's answer route (no_answer): what each takes and refuses

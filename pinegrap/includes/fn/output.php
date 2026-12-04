@@ -2829,9 +2829,8 @@ function output_header($properties = false)
             . '<i class="bi bi-arrow-left" aria-hidden="true"></i>' . h((string) $properties['back']['label']) . '</a>';
     }
 
-    if ($output_breadcrumb_trail !== '' || $output_cancel_button !== '') {
-        $output_breadcrumb = '<div class="pg-breadcrumb pg-print-none">' . $output_cancel_button . $output_breadcrumb_trail . $output_back_link . '</div>';
-    }
+    // The strip itself is put together with the phone name line, once it is
+    // known whether the screen has a top bar (pg_header_phone_name()).
 
 
 
@@ -3186,8 +3185,23 @@ function output_header($properties = false)
     $output_help_button = '';
     // In the drawer the row has room at every width.
     // Below 768px the bar draws no heading: the screen's name stands in one
-    // line under the breadcrumb strip instead.
-    $output_phone_name = pg_header_phone_name($properties['heading'] ?? '', $properties['breadcrumb'] ?? array(), $bar_in_drawer);
+    // line under the breadcrumb strip instead (pg_header_phone_name()). A back
+    // arrow then moves onto that line, so the
+    // strip's copy is drawn from 768px only and a strip left with nothing else
+    // in it is not drawn below 768px either. Only one copy shows at any width,
+    // the other is display: none, so one arrow is ever in the Tab order.
+    $output_phone_name = pg_header_phone_name($properties['heading'] ?? '', $properties['breadcrumb'] ?? array(), $bar_in_drawer, $output_cancel_button);
+    $output_strip_class = 'pg-breadcrumb pg-print-none';
+    if (($output_cancel_button !== '') && ($output_phone_name !== '')) {
+        $output_cancel_button = str_replace('class="pg-backbtn no-popover"', 'class="pg-backbtn pg-backbtn-wide no-popover"', $output_cancel_button);
+        if (($output_breadcrumb_trail === '') && ($output_back_link === '')) {
+            $output_strip_class .= ' pg-breadcrumb-wide';
+        }
+    }
+
+    if ($output_breadcrumb_trail !== '' || $output_cancel_button !== '') {
+        $output_breadcrumb = '<div class="' . $output_strip_class . '">' . $output_cancel_button . $output_breadcrumb_trail . $output_back_link . '</div>';
+    }
 
     $help_nav_class = $bar_in_drawer ? 'navbar-nav' : 'navbar-nav d-none sm:d-flex';
 
@@ -3406,14 +3420,19 @@ function output_header($properties = false)
  * h1 shows at every width. No line for a screen with no heading, for one
  * whose breadcrumb trail already ends in the same words (compared as plain
  * text) or for one with no top bar (the main menu's drawer holds its
- * controls).
+ * controls). Given the screen's back arrow, the line is a row holding the
+ * arrow and then the name (div.pg-phone-head), so the arrow takes no row of
+ * its own on a phone.
  *
  * @param string $heading    the heading output_header() was given; may hold markup
  * @param array  $breadcrumb output_header()'s breadcrumb, [['label' => …], …]
  * @param bool   $no_bar     true when the screen prints no top bar
+ * @param string $back       the screen's back arrow (button.pg-backbtn), or
+ *                           '': given, the arrow and the name share one row,
+ *                           the arrow first (before the name in Tab order)
  * @return string the markup, or ''
  */
-function pg_header_phone_name($heading, $breadcrumb, $no_bar = false)
+function pg_header_phone_name($heading, $breadcrumb, $no_bar = false, $back = '')
 {
     $plain = function ($text) {
         $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8');
@@ -3436,6 +3455,10 @@ function pg_header_phone_name($heading, $breadcrumb, $no_bar = false)
 
     if ($last === $name) {
         return '';
+    }
+
+    if ((string) $back !== '') {
+        return '<div class="pg-phone-head pg-print-none">' . $back . '<h1 class="pg-phone-name">' . h($name) . '</h1></div>';
     }
 
     return '<h1 class="pg-phone-name pg-print-none">' . h($name) . '</h1>';

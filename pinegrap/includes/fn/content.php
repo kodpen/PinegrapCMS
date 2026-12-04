@@ -4064,6 +4064,7 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 form_fields.type,
 
                 form_fields.office_use_only as office_use_only,
+                " . (pg_schema_has('form_fields', 'rules') ? "form_fields.rules," : "NULL AS rules,") . "
 
                 files.name as file_name
 
@@ -4116,7 +4117,8 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                     $data = $field['file_name'];
                     // else there is not a file name, so just use data
                 } else {
-                    $data = $field['data'];
+                    // A star rating's number reads "4 / 5" (pg_cf_kind_answer_text()).
+                    $data = pg_cf_kind_answer_text($field, $field['data']);
                 }
             }
             $submitted_form['field_' . $field['form_field_id']] = $data;

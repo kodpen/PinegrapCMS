@@ -41,3 +41,28 @@ function test_tpl_product_kind_donation()
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
 	pg_assert_contains("'donation' => lang('Donation')", $src, 'the product screen offers the donation type');
 }
+
+// 'gift_card' => array('subject', 'body') sells a gift card: the product
+// screen's Gift Card switch on, its plain-text e-mail, never shipped or
+// taxed; any other product gets no such column.
+function test_tpl_product_gift_card_columns()
+{
+	pg_assert_same(array(), _pg_tpl_gift_card_columns(array('sku' => 'A-1')), 'a plain product');
+	pg_assert_same(array(), _pg_tpl_gift_card_columns(array('gift_card' => true)), 'a flag without its e-mail is no card');
+	pg_assert_same(array(), _pg_tpl_gift_card_columns('not an array'), 'a broken entry');
+	$card = _pg_tpl_gift_card_columns(array('sku' => 'G-50', 'shippable' => true,
+		'gift_card' => array('subject' => 'Your card ^^code^^', 'body' => 'Code: ^^code^^')));
+	pg_assert_same(array(
+		'gift_card'               => '1',
+		'shippable'               => '0',
+		'taxable'                 => '0',
+		'gift_card_email_subject' => 'Your card ^^code^^',
+		'gift_card_email_format'  => 'plain_text',
+		'gift_card_email_body'    => 'Code: ^^code^^',
+	), $card, 'a gift card: its e-mail, not shipped, not taxed');
+	// The catalog maker lays the columns over the product it builds, so the
+	// zones follow the card's own shipping column.
+	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	pg_assert_contains('_pg_tpl_gift_card_columns($p));', $src, 'the catalog maker applies the card columns');
+	pg_assert_contains("\$ships = \$product['shippable'] === '1';", $src, 'zones follow the merged shipping column');
+}

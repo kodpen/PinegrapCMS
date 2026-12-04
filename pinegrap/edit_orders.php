@@ -602,11 +602,9 @@ if (!empty($_POST['orders'])) {
                     continue;
                 }
 
-                $request = array();
-
-                foreach ($recipients as $recipient) {
-                    $request[] = pg_shipping_bulk_mark_recipient($recipient, $items[$recipient['id']], $today);
-                }
+                // Only the addresses with a line left: one shipped in full
+                // before keeps its ship date and is not mailed about again.
+                $request = pg_shipping_bulk_mark_request($recipients, $items, $today);
 
                 $outcome = update_order(array('order' => array('id' => $order_id, 'recipients' => $request)));
 

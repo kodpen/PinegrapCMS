@@ -307,6 +307,9 @@ $public_pages[] = array(
                     $row($package_cards, '4', '', 'align-items-stretch'),
                 )),
             ), $searchable('packages', lang('package, pamper day, bridal package, gift'))),
+            // The gift cards on sale, with the shop (shop.php); without it
+            // nothing stands here.
+            $widget('gift_cards'),
             $el('section', 'py-5 bg-body-tertiary', lang('FAQ'), array(
                 $container(array(
                     $row(array(

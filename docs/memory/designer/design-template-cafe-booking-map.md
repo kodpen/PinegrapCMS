@@ -16,7 +16,7 @@ description: Cafe template 1.3.0 (TR2): the "Book a Table Online" page with the 
 - Section "Getting Here" (search anchor `getting-here`) under the contact form: the Map of places block in PHP with the palette block's structure and `data-pg-map*` attributes, then the `cafe_places` form list (name and the way there). places.php reads the page's first form list ([[platform/place-list]]).
 - The list reads the Café Places collection of the private `place_entry` page (staff bar "Add a Café to the Map"): name, phone, address, hours, `latitude` / `longitude` as number fields, `getting_here`. The three cafés of `$cafes` (each now with `lat`, `lng`, `way`) are its sample records.
 - The contact box's "How to get here" link points at the section. The block's CSS comes from `pg_design_template_user_styles(array('locations-map'))`, the template's first `assets` entry; its own look is a later step.
-- The same parts as the Salon's 1.3.0 map (TR1, #13367).
+- The same parts as the Salon's 1.3.0 map ([[design-template-salon-shop-map]]).
 
 ## Which PR?
 - #13403.
