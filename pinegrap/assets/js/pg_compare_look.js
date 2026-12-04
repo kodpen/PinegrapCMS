@@ -23,6 +23,8 @@
  *   a row of "What changed": its icon, the picture its place is on, the
  *   handle's place, the two pictures lined up on it, the element a change's
  *   key names, its names and its words.
+ * - tagInside(), nextChosen(): where an outline's tag stands, and which
+ *   row is open after a row or a name is chosen.
  *
  * tests/designer_compare_look_test.php runs it in Node.
  *
@@ -249,6 +251,22 @@
         return { before: String(list[0].before || ''), after: String(list[0].after || '') };
     }
 
+    // An outline's tag (16 px and its border) stands over the element; at
+    // the picture's top it goes inside the outline, as the picture's box
+    // cuts what stands above it.
+    function tagInside(top) {
+        var n = Number(top);
+        return !isFinite(n) || n < 18;
+    }
+
+    // The row chosen after a row or one of its names is chosen: the open
+    // row chosen again closes (null), its name opens that element.
+    function nextChosen(chosen, i, node) {
+        node = node ? String(node) : '';
+        if (!node && chosen && chosen.i === i && !chosen.node) return null;
+        return { i: i, node: node };
+    }
+
     window.PgCompareLook = {
         liveTree: liveTree,
         prefs: prefs,
@@ -271,6 +289,8 @@
         align: align,
         nodeOf: nodeOf,
         nameOf: nameOf,
-        wordsOf: wordsOf
+        wordsOf: wordsOf,
+        tagInside: tagInside,
+        nextChosen: nextChosen
     };
 })();
