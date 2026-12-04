@@ -84,6 +84,23 @@ function test_support_requests_customer_sees_only_their_mails()
 	pg_assert_false(pg_support_request_item_visible($in, ''), 'no customer address');
 }
 
+function test_support_requests_items_read_only_the_customers_mails()
+{
+	// The newest PAGE_ITEMS are read after the team's drafts, failed mails
+	// and mails of others are left out, so these cannot push the customer's
+	// own mails off the page.
+	$sql = pg_support_request_items_where(array('id' => 12, 'customer_email' => "O'Neil@Example.com"), true);
+
+	pg_assert_contains("conversation_id = '12'", $sql);
+	pg_assert_contains("direction = 'in' AND LOWER(from_email) = 'o\\'neil@example.com'", $sql, 'the customer\'s own mails, the address escaped');
+	pg_assert_contains("direction = 'out' AND send_state IN ('', 'queued', 'sent', 'external')", $sql, 'answers sent or being sent');
+	pg_assert_contains("LOCATE('o\\'neil@example.com', LOWER(CONCAT(IFNULL(to_list, ''), ',', IFNULL(cc_list, '')))) > 0", $sql, 'to the customer');
+
+	$old = pg_support_request_items_where(array('id' => 12, 'customer_email' => 'a@example.com'), false);
+	support_requests_test_lacks('send_state', $old, 'before the send state column');
+	pg_assert_contains("direction = 'out' AND LOCATE(", $old);
+}
+
 function test_support_requests_state_words()
 {
 	pg_assert_same('teal', pg_support_request_state('open')['tone']);

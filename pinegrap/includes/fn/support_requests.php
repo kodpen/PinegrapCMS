@@ -262,6 +262,26 @@ function pg_support_request_item_visible($item, $customer_email)
 }
 
 /**
+ * The WHERE of the page's read (pure): the request's mails the customer may
+ * see, so the newest PAGE_ITEMS are counted among those and drafts, failed
+ * mails or mails of others cannot push the customer's own off the page.
+ * pg_support_request_item_visible() still decides each row.
+ *
+ * @param array $conversation   id, customer_email
+ * @param bool  $has_send_state whether ws_mail_items has send_state
+ * @return string
+ */
+function pg_support_request_items_where($conversation, $has_send_state)
+{
+    $email = e(mb_strtolower(trim((string) ($conversation['customer_email'] ?? ''))));
+
+    return "conversation_id = '" . (int) ($conversation['id'] ?? 0) . "'
+        AND ((direction = 'in' AND LOWER(from_email) = '" . $email . "')
+            OR (direction = 'out'" . ($has_send_state ? " AND send_state IN ('', 'queued', 'sent', 'external')" : '')
+        . " AND LOCATE('" . $email . "', LOWER(CONCAT(IFNULL(to_list, ''), ',', IFNULL(cc_list, '')))) > 0))";
+}
+
+/**
  * The mails a request's page shows, oldest first.
  *
  * @param array $conversation
@@ -269,10 +289,11 @@ function pg_support_request_item_visible($item, $customer_email)
  */
 function pg_support_request_items($conversation)
 {
+    $has_send_state = pg_schema_has('ws_mail_items', 'send_state');
     $columns = 'id, direction, from_email, from_name, to_list, cc_list, body_text, sent_at, created_at'
-        . (pg_schema_has('ws_mail_items', 'send_state') ? ', send_state' : '');
+        . ($has_send_state ? ', send_state' : '');
     $rows = (array) db_items("SELECT " . $columns . " FROM ws_mail_items
-        WHERE conversation_id = '" . (int) $conversation['id'] . "'
+        WHERE " . pg_support_request_items_where($conversation, $has_send_state) . "
         ORDER BY id DESC
         LIMIT " . PG_SUPPORT_REQUEST_PAGE_ITEMS);
     $email = (string) $conversation['customer_email'];
