@@ -1964,6 +1964,37 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('note_id' => $result['note_id'], 'message_id' => $result['message_id'], 'revision' => $result['revision']));
 
+        // A Data table made in a channel from the composer's "Table" window:
+        // the table and its card in one move (wtable_card.php).
+        case 'ws_wtable_channel_new':
+            $channel = ws_action_channel($viewer, $request, 'post');
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $result = ws_wtable_channel_new($viewer, $channel, array(
+                'name'    => is_string($request['name'] ?? null) ? $request['name'] : '',
+                'starter' => is_string($request['starter'] ?? null) ? $request['starter'] : '',
+                'samples' => !empty($request['samples']),
+            ));
+
+            if (!$result['ok']) {
+                return ws_action_error(ws_wtable_card_refusal_text($result), (string) $result['field']);
+            }
+
+            return ws_action_ok(array('table_id' => $result['table_id'], 'message_id' => $result['message_id']));
+
+        // A channel's table that has no card: its "Show in the channel".
+        case 'ws_wtable_card_post':
+            $result = ws_wtable_card_post($viewer, ws_wtable((int) ($request['table_id'] ?? 0)));
+
+            if (!$result['ok']) {
+                return ws_action_error(ws_wtable_card_refusal_text($result), (string) $result['field']);
+            }
+
+            return ws_action_ok(array('message_id' => $result['message_id']));
+
         // The owner's switch on a channel card: may the channel's posters edit?
         case 'ws_note_channel_edit':
             $note = ws_note_for($viewer, (int) ($request['note_id'] ?? 0), 'owner');

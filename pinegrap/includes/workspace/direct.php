@@ -417,6 +417,8 @@ function ws_direct_action_classes()
         'ws_note_share'        => 'item',
         'ws_note_group_share'  => 'item',
         'ws_note_channel_write' => 'item',
+        'ws_wtable_channel_new' => 'item',
+        'ws_wtable_card_post'  => 'item',
         'ws_file_office_new'   => 'item',
         'ws_file_office_copy'  => 'item',
         'ws_page_source'       => 'item',

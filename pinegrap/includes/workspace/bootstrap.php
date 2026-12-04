@@ -179,6 +179,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_starters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_flow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_bin.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_convert.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/timeline.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');

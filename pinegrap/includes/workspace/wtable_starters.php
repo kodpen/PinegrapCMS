@@ -103,9 +103,10 @@ function ws_wtable_starter_value($value, $me, $today)
  * @param string $name    the table's name ('' for the starter's)
  * @param string $description ('' for the starter's)
  * @param bool   $samples add the sample rows
- * @return array ok, error, table_id
+ * @param int    $channel_id the channel the table belongs to, 0 for the person's own
+ * @return array ok, error, field, status, table_id
  */
-function ws_wtable_starter_create($viewer, $key, $name, $description, $samples)
+function ws_wtable_starter_create($viewer, $key, $name, $description, $samples, $channel_id = 0)
 {
     $starter = ws_wtable_starters()[(string) $key] ?? null;
 
@@ -115,10 +116,10 @@ function ws_wtable_starter_create($viewer, $key, $name, $description, $samples)
 
     $name = (trim((string) $name) !== '') ? (string) $name : $starter['name'];
     $description = (trim((string) $description) !== '') ? (string) $description : $starter['description'];
-    $made = ws_wtable_create($viewer, array('name' => $name, 'description' => $description));
+    $made = ws_wtable_create($viewer, array('name' => $name, 'description' => $description, 'channel_id' => max(0, (int) $channel_id)));
 
     if (!$made['ok']) {
-        return array('ok' => false, 'error' => $made['error'], 'table_id' => 0);
+        return array('ok' => false, 'error' => $made['error'], 'field' => (string) ($made['field'] ?? ''), 'status' => (int) ($made['status'] ?? 422), 'table_id' => 0);
     }
 
     $table = ws_wtable((int) $made['table_id']);
