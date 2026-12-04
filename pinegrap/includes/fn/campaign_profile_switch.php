@@ -181,13 +181,31 @@ function pg_profile_flow_graph_profile($graph)
  */
 function pg_profile_flow_switched()
 {
-    $switched = array();
     $rows = db_items("SELECT id, draft FROM ws_flows WHERE draft LIKE '%\"profile_id\"%'");
 
-    foreach ((is_array($rows) ? $rows : array()) as $row) {
+    return pg_profile_flow_switched_rows(is_array($rows) ? $rows : array());
+}
+
+/**
+ * The flows profiles became, from ws_flows rows (id, draft): per profile
+ * the first flow made, the one the switch wrote; a start box copied into
+ * another flow later carries the same profile_id. Pure.
+ *
+ * @param array $rows
+ * @return int[] head profile id => flow id
+ */
+function pg_profile_flow_switched_rows($rows)
+{
+    $switched = array();
+
+    usort($rows, function ($a, $b) {
+        return (int) $a['id'] - (int) $b['id'];
+    });
+
+    foreach ($rows as $row) {
         $profile_id = pg_profile_flow_graph_profile((array) json_decode((string) $row['draft'], true));
 
-        if ($profile_id > 0) {
+        if (($profile_id > 0) && !isset($switched[$profile_id])) {
             $switched[$profile_id] = (int) $row['id'];
         }
     }

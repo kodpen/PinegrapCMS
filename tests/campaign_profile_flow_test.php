@@ -108,6 +108,14 @@ function test_campaign_profile_flow_waits()
 	pg_assert_false($wait($calendar + array('schedule_length' => 2, 'schedule_time' => '09:00:00'))['ok'], 'a time of day before the start moves later');
 	pg_assert_false($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_length' => 1))['ok'], 'after the start');
 	pg_assert_true($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_time' => '18:00:00'))['ok'], 'at the start, then a time of day');
+	// Before the start with no length: the profile sends at that time on
+	// the day of the start or the day before, never after the start.
+	pg_assert_false($wait($calendar + array('schedule_time' => '09:00:00'))['ok'], 'a time of day before the start, length 0, moves later');
+	pg_assert_true($wait($calendar)['ok'], 'at the start itself');
+	// A Wait box refuses to wait more than 90 days before its date too.
+	$far = $wait($calendar + array('schedule_length' => 91));
+	pg_assert_false($far['ok'], 'longer before the start than the Wait box may');
+	pg_assert_same('It waits longer than a flow\'s Wait box may.', $far['reason']['string'] ?? '');
 }
 
 function test_campaign_profile_flow_email()
@@ -127,6 +135,9 @@ function test_campaign_profile_flow_fields()
 {
 	pg_assert_same(array('name', 'order_number', 'x'), pg_profile_flow_fields_used(array('Hi [[^^name^^, ||]]', '^^order_number^^ ^^name^^', '<p>^^x^^%%d%%</p>')));
 	pg_assert_same(array('order_reference_code'), pg_profile_flow_fields_missing(array('name', 'order_number', 'order_reference_code'), array('order_number')), 'name comes from the contact');
+	// A form field may be named with a hyphen, a space or a letter outside
+	// a-z; the campaign fills it, the flow's e-mail box never does.
+	pg_assert_same(array('e-mail', 'ad soyad', 'şehir'), pg_profile_flow_fields_used(array('^^e-mail^^ ^^ad soyad^^', '<p>^^şehir^^%%d%%</p>')));
 }
 
 function test_campaign_profile_flow_chains()
