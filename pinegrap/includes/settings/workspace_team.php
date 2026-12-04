@@ -4,7 +4,9 @@
  *
  * Site Settings - Team and working hours: the departments (each created or
  * changed in a drawer), the team members (each a list row, edited in a
- * drawer: job title, working day, taken out of the team), the Workspace defaults (the hours of a working day, the
+ * drawer: job title, working day, taken out of the team), the team's task
+ * labels (each made or changed in a drawer, moved to the archive by its
+ * button), the Workspace defaults (the hours of a working day, the
  * working week, the hours a task with no estimate counts as), and the
  * working calendar (days off kept by hand, public holiday calendar
  * addresses and the days read from them).
@@ -132,6 +134,48 @@ $ws_parts['ws-people'] = array('html' => '
         </div>
     </div>') + ws_team_fold_people(ws_team_fold_facts_people($ws_candidates));
 
+// ── Labels ──
+// The team's task labels: a row each, Edit opens its drawer, the archive
+// button moves it to the archive or brings it back. A channel's own labels
+// are made and changed where its tasks are, not here.
+if (ws_labels_ready()) {
+    $ws_labels = ws_labels_rows(0, true);
+    $ws_label_counts = ws_label_task_counts(array_column($ws_labels, 'id'));
+    $ws_label_rows = array();
+    $ws_label_facts = array('active' => 0, 'archived' => 0);
+    $ws_label_tones = array();
+
+    foreach ($ws_labels as $ws_label) {
+        $ws_id = (int) $ws_label['id'];
+        $ws_archived = ((int) $ws_label['archived_at'] > 0);
+        $ws_archive_label = $ws_archived ? lang('Bring it back') : lang('Move to the archive');
+        $ws_label_facts[$ws_archived ? 'archived' : 'active']++;
+        $ws_label_tones[] = (string) $ws_label['tone'];
+
+        $ws_label_rows[$ws_id] = ws_settings_label_row_html($ws_label, $ws_label_counts[$ws_id] ?? 0, '
+                    <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-label-' . $ws_id . '" aria-controls="pgset-ws-label-' . $ws_id . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $ws_label['name'])))) . '"><i class="bi bi-pencil" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
+                    <button type="submit" name="ws_label_archive" value="' . $ws_id . '" class="pg-icon-button pg-icon-button-sm" title="' . h($ws_archive_label) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array($ws_archive_label, $ws_label['name'])))) . '"><i class="bi ' . ($ws_archived ? 'bi-arrow-counterclockwise' : 'bi-archive') . '" aria-hidden="true"></i></button>');
+
+        $pg_settings_modals[] = ws_settings_label_drawer($ws_label, '', $ws_form, $ws_in_dialog);
+    }
+
+    $pg_settings_modals[] = ws_settings_label_drawer(null, ws_label_next_tone($ws_label_tones), $ws_form, $ws_in_dialog);
+
+    $ws_parts['ws-labels'] = array('html' => '
+    <div id="pgset-ws-labels" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
+                <span class="pg-title-section ws-grow">' . h(lang('Labels')) . '</span>
+                <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-label-0" aria-controls="pgset-ws-label-0"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New label')) . '</button>
+            </div>
+            <div class="card-body">
+                ' . ($ws_label_rows ? $ws_list('ws-labels', $ws_label_rows, lang('Labels')) : '<p class="pg-text-meta mb-0">' . h(lang('No label yet. A label names a kind of work in a colour, and every channel\'s tasks can carry the team\'s labels.')) . '</p>') . '
+                <div class="pg-field-help">' . h(lang(array('string' => 'The team keeps {var:1} labels at most, a task carries {var:2}. An archived label stays on its tasks and is no longer offered.', 'vars' => array(WS_LABELS_TEAM_MAX, WS_TASK_LABELS_MAX)))) . '</div>
+            </div>
+        </div>
+    </div>') + ws_team_fold_labels($ws_label_facts);
+}
+
 // ── Working week ──
 // The card keeps its id and its old heading "Defaults", a search word; the
 // row is named Working week (ws_team_fold_face()).
@@ -244,7 +288,7 @@ if (ws_workdays_ready()) {
 // ── The rows ──
 $ws_rows = array();
 
-foreach (ws_team_fold_order(ws_workdays_ready()) as $ws_key) {
+foreach (ws_team_fold_order(ws_workdays_ready(), ws_labels_ready()) as $ws_key) {
     if (isset($ws_parts[$ws_key])) {
         $ws_rows[] = array('key' => $ws_key) + ws_team_fold_face($ws_key) + $ws_parts[$ws_key];
     }

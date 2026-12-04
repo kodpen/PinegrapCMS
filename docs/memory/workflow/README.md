@@ -22,8 +22,8 @@ Project overview, owner rules, decisions already made, git and branches, sandbox
 ## Clusters
 
 - `agent-channel-*`: 9 files.
-- `bug-hunt-*`: 317 files; start at `bug-hunt.md`.
-- `decisions-made-*`: 301 files; start at `decisions-made.md`.
+- `bug-hunt-*`: 333 files; start at `bug-hunt.md`.
+- `decisions-made-*`: 306 files; start at `decisions-made.md`.
 - `designer-use-*`: 8 files.
 - `merge-train-*`: 7 files; start at `merge-train.md`.
 - `user-docs-*`: 6 files.

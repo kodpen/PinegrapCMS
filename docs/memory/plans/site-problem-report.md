@@ -1,12 +1,11 @@
 ---
 name: site-problem-report
-description: Plan (owner 2026-12-02, after the launch): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
+description: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
 ---
 
 ## What is asked?
 - Owner (2026-12-02), on catching the faults of the beta: "beta sürecindeki sitelerden direkt bir rapor ile tüm sorunları ve neyi düzeltmemiz gerektiğini tespit edecek bir mekanizma olmalı mı değerlendirelim".
-- Owner (2026-12-02): it waits until after the launch, as the add-on system does: "7 adımda çok makul ama addons özelliği gibi lansman sonrası planlara ekleyelim" (`workflow/after-launch-roadmap.md`).
-- Owner (2026-12-02), of SR1, which sends nothing: "aşama 1 i yapabiliriz ama yinede depoya girsin mimar karar versin". SR1 may go before the launch when the architect says so; SR2 to SR6 wait until he opens them.
+- Owner (2026-12-04) opened it before the launch: "Eklenti kanca ve Claude kanca ve github disindakilere hemen yapalım" (`workflow/decisions-made-product-154.md`). On 2026-12-02 he had put it after the launch, SR1 apart.
 - Owner (2026-12-02): not only beta sites: "beta olmayan sitelerden de alınan veriler ürün geliştirme için çok kaliteli olabilir". The report is a setting of every site.
 - Owner (2026-12-02), of who a report names: "seçenek olarak anonim ve alan adı bilgisi de dahil et seçeneği eklenebilir kurallara göre oynamak gerek". Two choices, anonymous or with the Hostname.
 
@@ -23,13 +22,12 @@ description: Plan (owner 2026-12-02, after the launch): an opt-in problem report
 ## What binds every step?
 - Off by default. The site's owner switches it on, sees the last report as it will be sent, downloads it, and switches it off at any time. Off in hosted and demo mode.
 - An anonymous report carries a random installation id, no Hostname and no licence key.
+- Owner (2026-12-04, `workflow/decisions-made-product-155.md`): the question is asked on every site where the Update channel is set, and the identity choice opens on anonymous.
 - It never runs in a visitor's request: only the general job's daily pass or the Send now button. A failed send is tried the next day and never reaches a page.
 - The repository is public: an issue made from a report never names a site.
 - PHP 7.1, no library; only the end of the log is read, as `error_spike` does.
 
 ## What is open?
-- Which identity choice is the default (proposed: anonymous).
-- Whether the question is asked on every site or only where the Update channel goes to beta.
 - Who opens the `bug` issue (proposed: a reader session that checks each signature against its `git_ref` first, not the server).
 - How long the vendor keeps a report.
 - The Kodpen API's side is in Kodpen's private repository: proposed here, not read.

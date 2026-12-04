@@ -4509,6 +4509,13 @@
         (extra || []).forEach(function (item) { items.push(item); });
 
         items.push('-');
+        // Opens "New task" filled from this one; nothing is written until
+        // "Create the task" (ws_task_duplicate_defaults()).
+        items.push({ icon: 'bi-copy', label: t('duplicate_task'), action: function () {
+            api('ws_task_duplicate', { task_id: task.id }).then(function (data) {
+                taskDrawer.open(0, data.defaults, onChange || null);
+            }).catch(fail);
+        } });
         items.push({ icon: 'bi-hash', label: t('copy_number'), action: function () { copyText(task.number || String(task.id)); } });
         items.push({ icon: 'bi-link-45deg', label: t('copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.tasks + '?task=' + task.id)); } });
 
@@ -7895,6 +7902,10 @@
         helpers.taskMenu = taskMenu;
         helpers.warningList = warningList;
         helpers.dateShown = dateShown;
+        // "Files": the writing box's upload, its card and its sizes.
+        helpers.apiUpload = apiUpload;
+        helpers.uploadCard = uploadCard;
+        helpers.sizeLabel = sizeLabel;
 
         return helpers;
     }
@@ -8010,6 +8021,14 @@
             }
 
             self.defaults = defaults || {};
+
+            // A duplicate says what it was made from and what it left out.
+            if (!task && self.defaults.copy_of) {
+                var copied = el('div', 'ws-task-link-note');
+                copied.appendChild(icon('bi-copy', 'me-3'));
+                copied.appendChild(document.createTextNode(t('task_copy_note', self.defaults.copy_number || '')));
+                body.appendChild(copied);
+            }
 
             if (!task && self.defaults.checklist_message_id) {
                 var linked = el('div', 'ws-task-link-note');
@@ -8192,6 +8211,16 @@
             }
 
             self.allowed = allowed;
+
+            // A person the form does not draw (not on the team's list, or
+            // out of the reader's reach) is not sent hidden either: a
+            // duplicate carries the people of the task it copies.
+            if (!task && defaults.assignees) {
+                defaults.assignees = defaults.assignees.filter(function (id) {
+                    return !!person(id) && (!allowed || allowed.indexOf(id) !== -1);
+                });
+            }
+
             f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 
@@ -25873,7 +25902,8 @@
                 priority: filters.priority || '',
                 person: filters.person || 0,
                 mine: filters.mine ? 1 : 0,
-                figure: filters.figure || ''
+                figure: filters.figure || '',
+                label: filters.label || 0
             }).then(function (data) {
                 if (self.channel === channel) {
                     taskRows(list, data.tasks, redraw);
@@ -27888,6 +27918,14 @@
             title.appendChild(document.createTextNode(task.title));
             main.appendChild(title);
 
+            // The labels as tone chips under the title (workspace_task_labels.js).
+            var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null;
+
+            if (labels) {
+                labels.classList.add('ws-row-labels');
+                main.appendChild(labels);
+            }
+
             var sub = el('div', 'ws-row-sub');
             sub.appendChild(el('span', task.overdue ? 'fg-danger' : '', task.due_label));
             sub.appendChild(document.createTextNode(' · ' + task.status_label + (task.estimate_label ? ' · ' + task.estimate_label : '')));
@@ -27940,6 +27978,15 @@
                 notes.appendChild(document.createTextNode(String(task.notes_count)));
                 notes.title = t('notes_count', task.notes_count);
                 row.appendChild(notes);
+            }
+
+            // The files the task tags: a paper clip and the count, no picture.
+            if (task.files_count) {
+                var clip = el('span', 'ws-row-notes ws-row-files');
+                clip.appendChild(icon('bi-paperclip', 'me-1'));
+                clip.appendChild(document.createTextNode(String(task.files_count)));
+                clip.title = t('files_count', task.files_count);
+                row.appendChild(clip);
             }
 
             if (task.priority === 'urgent' || task.priority === 'high') {
@@ -28184,6 +28231,16 @@
 
         var madeByField = { label: t('task_made_by'), control: madeBy, off: true, tag: function () { return state.made_by ? chosen(madeBy) : ''; }, clear: function () { state.made_by = ''; madeBy.value = ''; } };
 
+        // "Label": the team's labels, which every channel shares
+        // (workspace_task_labels.js), or the tasks without one.
+        state.label = 0;
+
+        var labelControl = window.PGWsTaskLabels ? window.PGWsTaskLabels.filter({ select: select, t: t, api: api }, 0, 0, function (value) {
+            state.label = value;
+            load();
+        }) : null;
+        var labelField = labelControl ? { label: t('lb_label'), control: labelControl, tag: function () { return state.label ? t('lb_label') + ': ' + chosen(labelControl) : ''; }, clear: function () { state.label = 0; labelControl.value = '0'; } } : null;
+
         bar.appendChild(el('div', 'pg-toolbar-grow'));
 
         var agents = taskAgentsToggle(state.agent_channels === 'only', function (on) {
@@ -28198,8 +28255,9 @@
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + chosen(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
+                labelField,
                 { label: t('urgent_soon'), row: soon.row, tag: function () { return state.soon ? t('urgent_soon') : ''; }, clear: function () { setSoon(false); } }
-            ],
+            ].filter(Boolean),
             phone: [{ label: t('tasks_views'), node: views.node }, { node: agents }],
             onChange: load
         });

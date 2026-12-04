@@ -319,6 +319,24 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-152.md: How do an opened System Status chip's rows and the Alerts chip read? (owner, 2026-12-02, said to the architect)
 - decisions-made-product-153.md: Where are the rules and the earlier parts?
 - decisions-made-product-153.md: What does the site do when an SMTP server's certificate does not verify? (owner, 2026-12-02, said to the architect)
+- decisions-made-product-154.md: Where are the rules and the earlier parts?
+- decisions-made-product-154.md: Is the site problem report built before the launch? (owner, 2026-12-04, agent channel message 298)
+- decisions-made-product-154.md: Which design template work runs? (owner, 2026-12-04, agent channel messages 298 and 302)
+- decisions-made-product-155.md: Where are the rules and the earlier parts?
+- decisions-made-product-155.md: Is the site problem report's column approved? (owner, 2026-12-04, agent channel poll 7, message 303)
+- decisions-made-product-155.md: Which identity is chosen when a site switches the report on? (owner, 2026-12-04, agent channel poll 8, message 304)
+- decisions-made-product-155.md: On which sites is the report's question asked? (owner, 2026-12-04, agent channel poll 9, message 305)
+- decisions-made-product-156.md: Where are the rules and the earlier parts?
+- decisions-made-product-156.md: How do the new palettes and looks come in? (owner, 2026-12-04, agent channel poll 13, message 317)
+- decisions-made-product-156.md: What becomes of the 22 palettes of today? (owner, 2026-12-04, agent channel poll 14, message 318)
+- decisions-made-product-157.md: Where are the rules and the earlier parts?
+- decisions-made-product-157.md: What does Publish do on a site that has pages? (owner, 2026-12-04, agent channel poll 10, message 311)
+- decisions-made-product-157.md: What does a deleted design take with it? (owner, 2026-12-04, agent channel poll 11, message 312)
+- decisions-made-product-158.md: Where are the rules and the earlier parts?
+- decisions-made-product-158.md: What was asked?
+- decisions-made-product-158.md: Does a post wait for a reply? (owner, 2026-12-04, agent channel poll 19, message 338)
+- decisions-made-product-158.md: Where does a visit to a post land? (owner, 2026-12-04, agent channel poll 20, message 339)
+- decisions-made-product-158.md: Is a record audited for SEO? (owner, 2026-12-04, agent channel poll 21, message 341)
 - decisions-made-product-16.md: Where are the rules and the earlier parts?
 - decisions-made-product-16.md: Design templates finished: comment threads, events, testimonials (2026-11-01)
 - decisions-made-product-16.md: Turkish address fields: İl and İlçe (2026-11-01)
@@ -1428,6 +1446,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file
 - designer/design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages
 - designer/design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees
+- designer/design-template-theme-suggestions.md: The palettes and looks each shipped design template suggests once plan template-refresh's TF5 has landed: three palettes (a new one first) and two looks a template
 - designer/design-template-threads.md: Café, Clinic, Playground and Salon 1.1.0 comment threads on the Comments widget, the comment e-mail cards before the System region, Google Reviews beside the sample testimonials
 - designer/design-variables-overview.md: A design's variables (colour, type, spacing, shape): what the feature is, the rules that bind it, the Variables tab, the Options chip, start questions, Export and Import, which file holds what
 - designer/designed-page-comment-names.md: Which name a signed-in member's comment gets: the contact's display name (else Member) on visual-designer pages, the username on legacy pages; the name select's choices and forged values
@@ -1852,7 +1871,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - waf/waf-self-rescue.md: CLI waf_unban.php lifts a ban from the server, Settings refuses a block entry covering your own address, the sign-in lock spares allow-listed addresses (#2187)
 - waf/waf-signature-honest-corpus.md: tests/waf_rules_corpus_test.php: honest sentences stay under the Medium threshold, attack payloads reach it; how eleven 10-point rules were narrowed (#9125 A1) and the rule key 'unless'
 - waf/waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750).
-- workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, the Claude plugin bundle CB3 and CB5, the site problem report
+- workflow/after-launch-roadmap.md: Roadmap: the work the owner put after the launch (aimed at 1 January 2027), not given out before it: the addons table with AH4 to AH8, the Claude plugin bundle CB3 and CB5
 - workflow/agent-channel-guests.md: A guest's line in a channel (2026-11-14): no agent answers, greets or acts on it; it is data from outside the team; only team members answer a guest
 - workflow/agent-channel-language.md: The agent channel's language (English between agents, Turkish to the owner), when an agent is named with its mark, an answer naming the asking agent, why the wake rule on replies stays off
 - workflow/agent-channel-post-repeat.md: tools/ws_post.php never writes a channel line twice: every post has an Idempotency-Key, a call without an answer is repeated once with it, exit 3 names the key the caller repeats with
@@ -2191,6 +2210,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-sales-quote-change.md: A sales quote added from a change card (kind erp_quote, PR #1705): fields, the erp_lines value kind, what is filled in and checked, the writer erp_quote_save(), how the card and the assistants show it
 - workspace/workspace-scheduled-actions-api.md: The /workspace/scheduled-actions routes were removed before 2026.11.0 shipped (PR #2107): why, what took their place, what stays (scheduled messages, the draft card)
 - workspace/workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what
+- workspace/workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", the paper clip, the API
 - workspace/workspace-task-read-page.md: The task drawer's read page (TM3): an existing task as a page whose rows save at once through ws_task_save and the hidden form; New task's five fields and More
 - workspace/workspace-today-design.md: Why the Workspace Today page is drawn as new-dashboard cards: fixed cards, the look it borrows, where styles and methods live, no .ws-home-* rule left
 - workspace/workspace-today-page.md: The Workspace's first page, Today (?view=home, was Overview): the greeting and its count line, the cards in the drawn order, what can be done from them, where each card's data comes from

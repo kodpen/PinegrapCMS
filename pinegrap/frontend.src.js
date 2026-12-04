@@ -6000,6 +6000,17 @@ var software = {
             });
         }
 
+        // A dialog opened with show() (a bar or a corner card) is not closed
+        // by the browser on Escape, as a modal one is: the key closes it here.
+        if (!modal) {
+            dialog.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    shut();
+                }
+            });
+        }
+
         document.body.appendChild(dialog);
 
         if (typeof dialog.showModal !== 'function') {

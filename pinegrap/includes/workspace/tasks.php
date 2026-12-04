@@ -334,6 +334,8 @@ function ws_task_brief($task, $assignees)
     $time = array_key_exists('_ws_time', $task) ? (int) $task['_ws_time'] : (int) (ws_task_time_totals(array($task['id']))[(int) $task['id']] ?? 0);
     $blockers = array_key_exists('_ws_blockers', $task) ? (array) $task['_ws_blockers'] : (ws_task_links_open_map(array($task['id']))[(int) $task['id']] ?? array());
     $waiting = array_key_exists('_ws_waiting', $task) ? (int) $task['_ws_waiting'] : (int) (ws_task_delegation_waiting_map(array($task['id']))[(int) $task['id']] ?? 0);
+    // Its labels (labels.php); a list hands them in, read for all its rows.
+    $labels = array_key_exists('_ws_labels', $task) ? (array) $task['_ws_labels'] : (ws_task_labels_map(array($task['id']))[(int) $task['id']] ?? array());
 
     // The application that created it (ws_tasks.app_id, 0 before the upgrade).
     $app_id = (int) ($task['app_id'] ?? 0);
@@ -365,6 +367,11 @@ function ws_task_brief($task, $assignees)
         'updated_at'       => (int) $task['updated_at'],
         'progress'         => ws_task_progress($task),
         'notes_count'      => (int) ($task['notes_count'] ?? 0),
+        // The files it tags and the cover chosen in its drawer's "Files"
+        // (ws_task_files.php); a list read counts the files for all its
+        // tasks at once.
+        'files_count'      => (int) ($task['_ws_files'] ?? 0),
+        'cover_file_id'    => (int) ($task['cover_file_id'] ?? 0),
         'time_minutes'     => $time,
         'time_label'       => ($time > 0) ? ws_task_time_label($time) : '',
         'blocked_by'       => $blockers,
@@ -375,9 +382,10 @@ function ws_task_brief($task, $assignees)
         'delegate_avatar'  => ((string) ($task['delegate'] ?? '') !== '') ? ws_task_holder_avatar($task['delegate']) : '',
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
+        'labels'           => array_values($labels),
         // The task an item of whose checklist it was made of (subtasks.php).
         'parent'           => ((int) ($task['parent_task_id'] ?? 0) > 0) ? array('id' => (int) $task['parent_task_id'], 'number' => ws_task_number($task['parent_task_id'])) : null,
-    );
+    ) + ws_task_stage_fields($task);
 }
 
 /**
@@ -439,10 +447,16 @@ function ws_task_detail($viewer, $task)
     $detail['created_label'] = ws_time_label($task['created_at']);
     $detail['completed_label'] = ((int) $task['completed_at'] > 0) ? ws_time_label($task['completed_at']) : '';
     $detail['can_edit'] = ws_can_edit_task($viewer, $task, $assignees);
+    // The columns of the channel's board the task may be put in
+    // (channel_stages.php): its own, or the five statuses.
+    $detail['stages'] = (($detail['channel'] !== null) && ws_channel_stages_ready()) ? ws_channel_stages_view($channel) : array();
     $detail['work'] = ws_task_work_ready();
     $detail['checklist'] = ws_task_checklist_detail($viewer, $task, $detail['can_edit']);
     $detail['parent'] = ws_subtask_parent_detail($viewer, $task);
     $detail['notes'] = ws_task_notes($viewer, $task);
+    // "Files": the tagged files, the cover shown and the one stored.
+    $detail = array_merge($detail, ws_task_files_detail($viewer, $task));
+    $detail['files_count'] = count($detail['files']);
     $detail['recurrence'] = function_exists('ws_recurrence_detail') ? ws_recurrence_detail($task) : null;
     $detail['time'] = ws_task_time_detail($viewer, $task, $assignees);
     $detail['links'] = ws_task_links_detail($viewer, $task, $detail['can_edit']);
@@ -911,6 +925,17 @@ function ws_task_update_check($viewer, $task, $data)
         return $fail($check['error'], $check['field']);
     }
 
+    // The task's labels, the whole set (labels.php).
+    if (array_key_exists('labels', (array) $data)) {
+        $labels = ws_task_labels_check($viewer, $task, $data['labels']);
+
+        if (!$labels['ok']) {
+            return $fail($labels['error'], 'labels');
+        }
+
+        $check['clean']['labels'] = $labels['ids'];
+    }
+
     $added = array();
 
     if (array_key_exists('assignees', $check['clean'])) {
@@ -955,6 +980,12 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         if (array_key_exists($field, $clean)) {
             $set[] = $field . ' = ' . (($clean[$field] === null) ? 'NULL' : "'" . e($clean[$field]) . "'");
         }
+    }
+
+    // A task moved to another channel stands in the first column of its
+    // status there (channel_stages.php).
+    if (array_key_exists('channel_id', $clean) && ((int) $clean['channel_id'] !== (int) $task['channel_id']) && ws_channel_stages_ready()) {
+        $set[] = 'stage_id = 0';
     }
 
     if (function_exists('ws_task_reminder_set')) {
@@ -1003,6 +1034,10 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
 
     if (array_key_exists('status', $clean) && ($clean['status'] !== $task['status'])) {
         ws_task_set_status($viewer, ws_task($task['id']), $clean['status']);
+    }
+
+    if (array_key_exists('labels', $clean)) {
+        ws_task_labels_write(ws_task($task['id']), $clean['labels']);
     }
 
     // A tag the title or the description adds wakes as on the task's card.
@@ -1095,14 +1130,17 @@ function ws_task_set_status_check($viewer, $task, $status)
 /**
  * Moves a task to another status and says so where it matters: the person
  * who created it hears that it is done, and the channel it came from gets a
- * line when it is finished.
+ * line when it is finished. The task goes to the given column of its
+ * channel's board, or with 0 to the first column of the status
+ * (channel_stages.php).
  *
  * @param array  $viewer
  * @param array  $task
  * @param string $status
+ * @param int    $stage_id a column of that status, 0 for its first
  * @return array ok, error
  */
-function ws_task_set_status($viewer, $task, $status)
+function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
 {
     $check = ws_task_set_status_check($viewer, $task, $status);
 
@@ -1121,6 +1159,7 @@ function ws_task_set_status($viewer, $task, $status)
             status = '" . e($status) . "',
             completed_at = '" . ($done ? $now : 0) . "',
             completed_by = '" . ($done ? (int) $viewer['id'] : 0) . "',
+            " . (ws_channel_stages_ready() ? "stage_id = '" . (int) $stage_id . "'," : '') . "
             updated_at = '" . $now . "'
         WHERE id = '" . (int) $task['id'] . "'");
 
@@ -1163,6 +1202,9 @@ function ws_task_set_status($viewer, $task, $status)
         ws_task_links_done($viewer, $updated);
     }
 
+    // The column it stood in is another now.
+    ws_task_stage_announce($viewer, $task, $updated);
+
     // A sub-task: its parent's item follows it (subtasks.php).
     ws_subtask_status_changed($viewer, $updated, (string) $task['status']);
 
@@ -1188,7 +1230,7 @@ function ws_task_event_payload($task, $assignees)
         'channel_id'    => (int) $task['channel_id'],
         'assignees'     => array_map('intval', (array) $assignees),
         'creator_id'    => (int) $task['creator_id'],
-    );
+    ) + ws_task_stage_fields($task);
 }
 
 /**
@@ -1722,7 +1764,9 @@ function ws_tasks_list($viewer, $filters)
     $times = ws_task_time_totals($ids);
     $blockers = ws_task_links_open_map($ids);
     $waiting = ws_task_delegation_waiting_map($ids);
+    $labels = ws_task_labels_map($ids);
     ws_task_app_names(array_column($rows, 'app_id'));
+    $files = ws_task_files_count_map($ids);
     $out = array();
 
     foreach ($rows as $row) {
@@ -1735,6 +1779,8 @@ function ws_tasks_list($viewer, $filters)
         $row['_ws_time'] = $times[$task_id] ?? 0;
         $row['_ws_blockers'] = $blockers[$task_id] ?? array();
         $row['_ws_waiting'] = $waiting[$task_id] ?? 0;
+        $row['_ws_labels'] = $labels[$task_id] ?? array();
+        $row['_ws_files'] = $files[$task_id] ?? 0;
         $row['_ws_today'] = (string) ($filters['today'] ?? '');
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());
@@ -1826,13 +1872,20 @@ function ws_task_card_html($viewer, $task, $assignees)
 
     $buttons .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-task-open="' . (int) $task['id'] . '"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>' . h(lang('Open task')) . '</button>';
 
+    // The cover the Board shows (ws_task_files.php); hidden where the
+    // browser turned the Board's "Show covers" off.
+    $cover = ws_task_covers_map($viewer, array($task))[(int) $task['id']] ?? null;
+    $cover = $cover ? '<img class="ws-task-card-cover" src="' . h($cover['url']) . '" alt="" loading="lazy">' : '';
+
     return '<div class="ws-task-card ws-task-' . h($task['status']) . ' ws-priority-' . h($task['priority']) . '" data-ws-task-card="' . (int) $task['id'] . '" data-ws-status="' . h($task['status']) . '" data-ws-due="' . h((string) $brief['due_date']) . '" data-ws-updated="' . (int) $task['updated_at'] . '">
+            ' . $cover . '
             <div class="ws-task-card-head">
                 <span class="ws-task-number">' . h($brief['number']) . '</span>
                 <span class="ws-task-status badge">' . h($brief['status_label']) . '</span>
                 ' . (($task['priority'] === 'urgent' || $task['priority'] === 'high') ? '<span class="ws-task-priority badge">' . h(ws_task_priorities()[$task['priority']]) . '</span>' : '') . '
             </div>
             <div class="ws-task-card-title text-break">' . h($brief['title']) . '</div>
+            ' . ws_task_label_chips_html($brief['labels']) . '
             <div class="ws-task-card-meta">
                 <span class="' . ($brief['overdue'] ? 'fg-danger' : '') . '"><i class="bi bi-calendar-event me-1"></i>' . h($brief['due_label']) . '</span>
                 ' . (($brief['estimate_label'] !== '') ? '<span><i class="bi bi-hourglass-split me-1"></i>' . h($brief['estimate_label']) . '</span>' : '') . '
@@ -1843,4 +1896,58 @@ function ws_task_card_html($viewer, $task, $assignees)
             <div class="ws-task-card-people">' . $people . '</div>
             <div class="ws-task-card-actions">' . $buttons . '</div>
         </div>';
+}
+
+/**
+ * What "New task" starts with when a task is duplicated from its menu.
+ * Nothing is written: the form opens filled and the copy is made only by
+ * "Create the task". The title, the description (its checklist unticked,
+ * given by the caller), the people, the priority, the department, the
+ * channel, the column and the labels come along; dates, notes, time spent,
+ * the repeat and sub-tasks do not.
+ *
+ * @param array $task        the ws_tasks row
+ * @param string $description the description with its checklist unticked
+ * @param int[] $assignees   the people on the task
+ * @param int[] $labels      the task's label ids
+ * @return array the defaults the task drawer reads
+ */
+function ws_task_duplicate_defaults($task, $description, $assignees, $labels = array())
+{
+    $ids = function ($list) {
+        $out = array();
+
+        foreach ((array) $list as $id) {
+            if ((int) $id > 0 && !in_array((int) $id, $out, true)) {
+                $out[] = (int) $id;
+            }
+        }
+
+        return $out;
+    };
+
+    $priority = (string) ($task['priority'] ?? 'normal');
+
+    if (!array_key_exists($priority, ws_task_priorities())) {
+        $priority = 'normal';
+    }
+
+    $defaults = array(
+        'copy_of'       => (int) ($task['id'] ?? 0),
+        'copy_number'   => ws_task_number((int) ($task['id'] ?? 0)),
+        'title'         => (string) ($task['title'] ?? ''),
+        'description'   => (string) $description,
+        'assignees'     => $ids($assignees),
+        'priority'      => $priority,
+        'department_id' => max(0, (int) ($task['department_id'] ?? 0)),
+        'channel_id'    => max(0, (int) ($task['channel_id'] ?? 0)),
+        'labels'        => $ids($labels),
+    );
+
+    // The column only counts in the channel the copy goes to.
+    if ((int) ($task['stage_id'] ?? 0) > 0 && $defaults['channel_id'] > 0) {
+        $defaults['stage_id'] = (int) $task['stage_id'];
+    }
+
+    return $defaults;
 }

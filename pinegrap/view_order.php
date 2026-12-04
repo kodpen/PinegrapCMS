@@ -2069,7 +2069,7 @@ if (!$_POST) {
                                     <p class="form-text fg-secondary mt-3">' . lang(array('string' => 'This will refund the specified amount via {var:1}.', 'vars' => h($refund_service))) . '</p>';
 
         if (is_array($erp_refund)) {
-            $erp_refund_dialog = erp_order_refund_dialog($erp_refund, (int) $_GET['id'], $refunded_amount_cents, $refund_remaining_cents);
+            $erp_refund_dialog = erp_order_refund_dialog($erp_refund, (int) $_GET['id'], $refunded_amount_cents, $refund_remaining_cents, $charged_code);
             if ($erp_refund_dialog !== '') {
                 $output_payment_refund_body = $erp_refund_dialog;
             }

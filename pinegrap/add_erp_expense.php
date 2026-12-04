@@ -691,17 +691,17 @@ if (!$_POST) {
         $currency = ($currency !== '') ? $currency : $base;
 
         if ($currency !== $base) {
-            $recorded = erp_fx_rate_for($currency, $expense_date);
-            $typed = erp_fx_rate_in($liveform->get_field_value('exchange_rate'));
+            // An expense opened again shows the rate it took; that figure
+            // follows a changed date unless it was entered by hand.
+            $kept = (is_array($existing) && (strtoupper((string) $existing['currency']) === $currency))
+                ? array('rate' => (float) $existing['exchange_rate'], 'source' => (string) $existing['exchange_rate_source'])
+                : array();
+            $pick = erp_fx_rate_pick(erp_fx_rate_in($liveform->get_field_value('exchange_rate')), erp_fx_rate_for($currency, $expense_date), $expense_date, $kept);
 
-            if ($typed > 0) {
-                $exchange_rate = $typed;
-                $rate_source = (is_array($recorded) && (abs($recorded['rate'] - $typed) < 0.0000005)) ? $recorded['source'] : 'manual';
-                $rate_date = ($rate_source === 'manual') ? $expense_date : $recorded['rate_date'];
-            } elseif (is_array($recorded)) {
-                $exchange_rate = $recorded['rate'];
-                $rate_date = $recorded['rate_date'];
-                $rate_source = $recorded['source'];
+            if (!$pick['missing']) {
+                $exchange_rate = $pick['rate'];
+                $rate_date = $pick['rate_date'];
+                $rate_source = $pick['source'];
             } else {
                 $liveform->mark_error('exchange_rate', lang(array(
                     'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.',

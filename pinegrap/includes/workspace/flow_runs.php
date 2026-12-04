@@ -3908,6 +3908,12 @@ function ws_flow_run_cancel($viewer, $run)
 
     ws_flow_anchor_run_ended($run, 'cancelled');
 
+    // The assistants' jobs of the run end with it: their cards stop working
+    // and the box takes the next run's job (assist_jobs.php).
+    if (function_exists('ws_assist_jobs_end_with_run')) {
+        ws_assist_jobs_end_with_run((int) $run['id']);
+    }
+
     // A box that opened a task says that the task stays, a box that asked
     // for an approval that its request stays open; any other box only that
     // it was cancelled. A box another request made ready meanwhile is
@@ -4129,6 +4135,10 @@ function ws_flow_runs_cancel_ids($ids, $text)
 
         if ((int) mysqli_affected_rows(db::$con) === 1) {
             ws_flow_anchor_run_ended($run, 'cancelled');
+
+            if (function_exists('ws_assist_jobs_end_with_run')) {
+                ws_assist_jobs_end_with_run((int) $run['id']);
+            }
         }
     }
 

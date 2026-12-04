@@ -492,9 +492,10 @@ function pg_store_currency_rates_refresh($user_id)
         }
 
         // The history keeps the reciprocal: base units per unit of the currency,
-        // which is what an amount on a document is multiplied by.
+        // which is what an amount on a document is multiplied by, under the
+        // day the feed published it.
         if ($history) {
-            pg_currency_rate_store($today, $base_code, $code, 1 / (float) $fetched[$code]['rate'], (string) $fetched[$code]['source']);
+            pg_currency_rate_store(pg_currency_rate_feed_day($fetched[$code]['date'] ?? '', $today), $base_code, $code, 1 / (float) $fetched[$code]['rate'], (string) $fetched[$code]['source']);
         }
 
         $updated++;

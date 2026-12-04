@@ -1,0 +1,1011 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - a channel's own board columns (code name "stage").
+ *
+ * A column is a named place on one channel's board, tied to one of the five
+ * task statuses (ws_task_statuses()). Several columns may share "To do",
+ * "In progress", "Waiting" or "Done"; "Cancelled" keeps one, renamed and
+ * recoloured at most. A channel that made no column has no rows: its board
+ * draws the five statuses, and the first change writes the five rows before
+ * the change itself.
+ *
+ * The status stays the task's truth: a task put in a column takes the
+ * column's status through ws_task_set_status(), the one door of a status
+ * change. A status set anywhere else puts the task in the first column of
+ * that status (ws_tasks.stage_id 0 reads so). A move inside one status
+ * changes no status and sends only workspace.task.column_changed.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The most columns a channel's board holds (the board's width on a laptop).
+ */
+define('WS_CHANNEL_STAGES_MAX', 12);
+
+/**
+ * The longest name of a column, in characters.
+ */
+define('WS_CHANNEL_STAGE_NAME_MAX', 60);
+
+/**
+ * The highest work limit a column takes; 0 is none.
+ */
+define('WS_CHANNEL_STAGE_LIMIT_MAX', 999);
+
+/**
+ * Are the table and the task's column there (upgrade 11.0.303)?
+ *
+ * @return bool
+ */
+function ws_channel_stages_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('ws_channel_stages') && pg_schema_has('ws_tasks', 'stage_id');
+    }
+
+    return $ready;
+}
+
+/**
+ * The eight tones a column takes. Pure.
+ *
+ * @return string[]
+ */
+function ws_channel_stage_tones()
+{
+    return array('gray', 'blue', 'teal', 'green', 'amber', 'orange', 'rose', 'violet');
+}
+
+/**
+ * The tone a status's column starts with, as the task drawer's status pill
+ * draws it. Pure.
+ *
+ * @param string $status
+ * @return string
+ */
+function ws_channel_stage_status_tone($status)
+{
+    $tones = array('todo' => 'gray', 'doing' => 'blue', 'waiting' => 'amber', 'done' => 'teal', 'cancelled' => 'rose');
+
+    return $tones[(string) $status] ?? 'gray';
+}
+
+/**
+ * The statuses that keep a single column: renamed and recoloured at most,
+ * never a second one. Pure.
+ *
+ * @return string[]
+ */
+function ws_channel_stage_single_statuses()
+{
+    return array('cancelled');
+}
+
+/**
+ * Does a column of this status take a work limit? A finished or cancelled
+ * column takes none. Pure.
+ *
+ * @param string $status
+ * @return bool
+ */
+function ws_channel_stage_takes_limit($status)
+{
+    return in_array((string) $status, array('todo', 'doing', 'waiting'), true);
+}
+
+/**
+ * The five columns a channel's board draws before it made any: one a
+ * status, named and toned as the status. Their id is 0. Pure.
+ *
+ * @param array $statuses status => label (ws_task_statuses())
+ * @return array[]
+ */
+function ws_channel_stages_defaults($statuses)
+{
+    $rows = array();
+    $position = 0;
+
+    foreach ((array) $statuses as $status => $label) {
+        $rows[] = array(
+            'id'         => 0,
+            'name'       => (string) $label,
+            'status'     => (string) $status,
+            'position'   => $position++,
+            'tone'       => ws_channel_stage_status_tone($status),
+            'work_limit' => 0,
+        );
+    }
+
+    return $rows;
+}
+
+/**
+ * Columns in the board's order: by position, then by id. Pure.
+ *
+ * @param array[] $stages
+ * @return array[]
+ */
+function ws_channel_stages_sorted($stages)
+{
+    $stages = array_values((array) $stages);
+
+    usort($stages, function ($a, $b) {
+        $by = (int) $a['position'] - (int) $b['position'];
+
+        return ($by !== 0) ? $by : ((int) $a['id'] - (int) $b['id']);
+    });
+
+    return $stages;
+}
+
+/**
+ * The first column of a status, or null when none stands for it. Pure.
+ *
+ * @param array[] $stages in the board's order
+ * @param string  $status
+ * @return array|null
+ */
+function ws_channel_stage_first($stages, $status)
+{
+    foreach ((array) $stages as $stage) {
+        if ((string) $stage['status'] === (string) $status) {
+            return $stage;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The column a task stands in: its own when that column is still there and
+ * stands for the task's status, else the first column of its status. Null
+ * for a channel with no columns. Pure.
+ *
+ * @param array[] $stages   in the board's order
+ * @param string  $status   the task's status
+ * @param int     $stage_id ws_tasks.stage_id
+ * @return array|null
+ */
+function ws_channel_stage_of_task($stages, $status, $stage_id)
+{
+    $stage_id = (int) $stage_id;
+
+    if ($stage_id > 0) {
+        foreach ((array) $stages as $stage) {
+            if (((int) $stage['id'] === $stage_id) && ((string) $stage['status'] === (string) $status)) {
+                return $stage;
+            }
+        }
+    }
+
+    return ws_channel_stage_first($stages, $status);
+}
+
+/**
+ * Finds a column by its id, or by a status key for the first column of that
+ * status (what a board that made no column yet names). Pure.
+ *
+ * @param array[]    $stages in the board's order
+ * @param int|string $ref
+ * @return array|null
+ */
+function ws_channel_stage_find($stages, $ref)
+{
+    if (is_int($ref) || ctype_digit((string) $ref)) {
+        foreach ((array) $stages as $stage) {
+            if (((int) $stage['id'] === (int) $ref) && ((int) $ref > 0)) {
+                return $stage;
+            }
+        }
+
+        return null;
+    }
+
+    return ws_channel_stage_first($stages, (string) $ref);
+}
+
+/**
+ * Where a new column of a status goes: after the last column of that
+ * status, or at the end when none stands for it. Pure.
+ *
+ * @param array[] $stages in the board's order
+ * @param string  $status
+ * @return int the index in $stages it is put at
+ */
+function ws_channel_stage_insert_at($stages, $status)
+{
+    $at = count((array) $stages);
+
+    foreach (array_values((array) $stages) as $index => $stage) {
+        if ((string) $stage['status'] === (string) $status) {
+            $at = $index + 1;
+        }
+    }
+
+    return $at;
+}
+
+/**
+ * The column that takes the tasks of a deleted one: the nearest column of
+ * the same status on its left, else the nearest on its right. Null when it
+ * is the last column of its status, which cannot be deleted. Pure.
+ *
+ * @param array[] $stages   in the board's order
+ * @param int     $stage_id
+ * @return array|null
+ */
+function ws_channel_stage_heir($stages, $stage_id)
+{
+    $stages = array_values((array) $stages);
+    $at = null;
+
+    foreach ($stages as $index => $stage) {
+        if ((int) $stage['id'] === (int) $stage_id) {
+            $at = $index;
+        }
+    }
+
+    if ($at === null) {
+        return null;
+    }
+
+    $status = (string) $stages[$at]['status'];
+
+    for ($index = $at - 1; $index >= 0; $index--) {
+        if ((string) $stages[$index]['status'] === $status) {
+            return $stages[$index];
+        }
+    }
+
+    for ($index = $at + 1; $index < count($stages); $index++) {
+        if ((string) $stages[$index]['status'] === $status) {
+            return $stages[$index];
+        }
+    }
+
+    return null;
+}
+
+/**
+ * A column's name as kept: spaces folded, cut at the longest name. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function ws_channel_stage_clean_name($name)
+{
+    $name = trim((string) preg_replace('/\s+/u', ' ', (string) $name));
+
+    return function_exists('mb_substr') ? mb_substr($name, 0, WS_CHANNEL_STAGE_NAME_MAX, 'UTF-8') : substr($name, 0, WS_CHANNEL_STAGE_NAME_MAX);
+}
+
+/**
+ * Whether a new column may be added, and its clean values. Pure: the
+ * channel's columns (or its five defaults) are handed in.
+ *
+ * @param array[] $stages   in the board's order
+ * @param array   $data     name, status, tone (optional), work_limit (optional)
+ * @param array   $statuses status => label (ws_task_statuses())
+ * @return array ok, error, field, clean (name, status, tone, work_limit), at
+ */
+function ws_channel_stage_add_rules($stages, $data, $statuses)
+{
+    $fail = function ($error, $field) {
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'clean' => array(), 'at' => 0);
+    };
+
+    if (count((array) $stages) >= WS_CHANNEL_STAGES_MAX) {
+        return $fail(lang(array('string' => 'A board holds at most {var:1} columns.', 'vars' => WS_CHANNEL_STAGES_MAX)), '');
+    }
+
+    $name = ws_channel_stage_clean_name($data['name'] ?? '');
+
+    if ($name === '') {
+        return $fail(lang('Give the column a name.'), 'name');
+    }
+
+    $status = (string) ($data['status'] ?? '');
+
+    if (!isset($statuses[$status])) {
+        return $fail(lang('That is not a task status.'), 'status');
+    }
+
+    if (in_array($status, ws_channel_stage_single_statuses(), true)) {
+        return $fail(lang(array('string' => '"{var:1}" keeps a single column.', 'vars' => $statuses[$status])), 'status');
+    }
+
+    $tone = (string) ($data['tone'] ?? '');
+
+    if ($tone === '') {
+        $tone = ws_channel_stage_status_tone($status);
+    } elseif (!in_array($tone, ws_channel_stage_tones(), true)) {
+        return $fail(lang('That is not a colour of the board.'), 'tone');
+    }
+
+    $limit = ws_channel_stage_limit_rule($data['work_limit'] ?? 0, $status);
+
+    if (!$limit['ok']) {
+        return $fail($limit['error'], 'work_limit');
+    }
+
+    return array(
+        'ok'    => true,
+        'error' => '',
+        'field' => '',
+        'clean' => array('name' => $name, 'status' => $status, 'tone' => $tone, 'work_limit' => $limit['value']),
+        'at'    => ws_channel_stage_insert_at($stages, $status),
+    );
+}
+
+/**
+ * A work limit as kept: a whole number from 0 (none) to the highest; a
+ * finished or cancelled column takes none. Pure.
+ *
+ * @param mixed  $value
+ * @param string $status the column's status
+ * @return array ok, error, value
+ */
+function ws_channel_stage_limit_rule($value, $status)
+{
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        $value = '0';
+    }
+
+    if (!ctype_digit($value) || ((int) $value > WS_CHANNEL_STAGE_LIMIT_MAX)) {
+        return array('ok' => false, 'error' => lang(array('string' => 'A work limit is a whole number up to {var:1}.', 'vars' => WS_CHANNEL_STAGE_LIMIT_MAX)), 'value' => 0);
+    }
+
+    if (((int) $value > 0) && !ws_channel_stage_takes_limit($status)) {
+        return array('ok' => false, 'error' => lang('A finished or cancelled column takes no work limit.'), 'value' => 0);
+    }
+
+    return array('ok' => true, 'error' => '', 'value' => (int) $value);
+}
+
+/**
+ * Whether a column may be renamed, recoloured or given a work limit, and
+ * the clean values of what changes. Its status never changes. Pure.
+ *
+ * @param array $stage the column
+ * @param array $data  name, tone, work_limit: each optional
+ * @return array ok, error, field, clean
+ */
+function ws_channel_stage_change_rules($stage, $data)
+{
+    $fail = function ($error, $field) {
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'clean' => array());
+    };
+
+    $clean = array();
+
+    if (array_key_exists('name', (array) $data)) {
+        $clean['name'] = ws_channel_stage_clean_name($data['name']);
+
+        if ($clean['name'] === '') {
+            return $fail(lang('Give the column a name.'), 'name');
+        }
+    }
+
+    if (array_key_exists('tone', (array) $data)) {
+        $clean['tone'] = (string) $data['tone'];
+
+        if (!in_array($clean['tone'], ws_channel_stage_tones(), true)) {
+            return $fail(lang('That is not a colour of the board.'), 'tone');
+        }
+    }
+
+    if (array_key_exists('work_limit', (array) $data)) {
+        $limit = ws_channel_stage_limit_rule($data['work_limit'], $stage['status']);
+
+        if (!$limit['ok']) {
+            return $fail($limit['error'], 'work_limit');
+        }
+
+        $clean['work_limit'] = $limit['value'];
+    }
+
+    if (empty($clean)) {
+        return $fail(lang('Nothing to change.'), '');
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'clean' => $clean);
+}
+
+/**
+ * The board's columns after one moves a place left (-1) or right (1) among
+ * the columns of its status, as the list of their ids. Pure.
+ *
+ * @param array[] $stages    in the board's order
+ * @param int     $stage_id
+ * @param int     $direction -1 or 1
+ * @return array ok, error, order (int[])
+ */
+function ws_channel_stage_move_rules($stages, $stage_id, $direction)
+{
+    $ids = array_map(function ($stage) {
+        return (int) $stage['id'];
+    }, array_values((array) $stages));
+
+    $at = array_search((int) $stage_id, $ids, true);
+    $direction = ((int) $direction < 0) ? -1 : 1;
+
+    if ($at === false) {
+        return array('ok' => false, 'error' => lang('That column is not on this board.'), 'order' => $ids);
+    }
+
+    $to = $at + $direction;
+    $stages = array_values((array) $stages);
+
+    // A column moves among the columns of its own status only: the board
+    // draws the statuses in their fixed order.
+    if (($to < 0) || ($to >= count($ids)) || ((string) $stages[$to]['status'] !== (string) $stages[$at]['status'])) {
+        return array('ok' => false, 'error' => lang('The column cannot move further.'), 'order' => $ids);
+    }
+
+    $ids[$at] = $ids[$to];
+    $ids[$to] = (int) $stage_id;
+
+    return array('ok' => true, 'error' => '', 'order' => $ids);
+}
+
+/**
+ * Whether a column may be deleted, and the column that takes its tasks. The
+ * last column of a status stays. Pure.
+ *
+ * @param array[] $stages   in the board's order
+ * @param int     $stage_id
+ * @return array ok, error, heir (the column, or null)
+ */
+function ws_channel_stage_delete_rules($stages, $stage_id)
+{
+    if (ws_channel_stage_find($stages, (int) $stage_id) === null) {
+        return array('ok' => false, 'error' => lang('That column is not on this board.'), 'heir' => null);
+    }
+
+    $heir = ws_channel_stage_heir($stages, $stage_id);
+
+    if ($heir === null) {
+        return array('ok' => false, 'error' => lang('The last column of a status cannot be deleted.'), 'heir' => null);
+    }
+
+    return array('ok' => true, 'error' => '', 'heir' => $heir);
+}
+
+/**
+ * A channel's own columns in the board's order; empty when it made none or
+ * before the upgrade. Kept for the request.
+ *
+ * @param int $channel_id
+ * @return array[] id, name, status, position, tone, work_limit
+ */
+function ws_channel_stages($channel_id)
+{
+    $cache = &ws_channel_stages_cache();
+    $channel_id = (int) $channel_id;
+
+    if ($channel_id <= 0 || !ws_channel_stages_ready()) {
+        return array();
+    }
+
+    if (!isset($cache[$channel_id])) {
+        $rows = array();
+
+        foreach ((array) db_items("SELECT id, name, status, position, tone, work_limit FROM ws_channel_stages
+            WHERE channel_id = '" . $channel_id . "' ORDER BY position, id") as $row) {
+            $rows[] = array(
+                'id'         => (int) $row['id'],
+                'name'       => (string) $row['name'],
+                'status'     => (string) $row['status'],
+                'position'   => (int) $row['position'],
+                'tone'       => (string) $row['tone'],
+                'work_limit' => (int) $row['work_limit'],
+            );
+        }
+
+        $cache[$channel_id] = $rows;
+    }
+
+    return $cache[$channel_id];
+}
+
+/**
+ * The request's kept columns, channel id => rows.
+ *
+ * @return array
+ */
+function &ws_channel_stages_cache()
+{
+    static $cache = array();
+
+    return $cache;
+}
+
+/**
+ * Forgets a channel's kept columns after a write.
+ *
+ * @param int $channel_id
+ */
+function ws_channel_stages_forget($channel_id)
+{
+    $cache = &ws_channel_stages_cache();
+
+    unset($cache[(int) $channel_id]);
+}
+
+/**
+ * The columns a channel's board draws: its own, or the five statuses when
+ * it made none (id 0). Empty for a channel without a board.
+ *
+ * @param array $channel
+ * @return array[]
+ */
+function ws_channel_stages_view($channel)
+{
+    if (!ws_channel_board_available($channel)) {
+        return array();
+    }
+
+    $own = ws_channel_stages($channel['id']);
+
+    return !empty($own) ? $own : ws_channel_stages_defaults(ws_task_statuses());
+}
+
+/**
+ * The column a task stands in, or null when its channel made no column or
+ * has no board.
+ *
+ * @param array $task
+ * @return array|null
+ */
+function ws_task_stage($task)
+{
+    $stages = ws_channel_stages((int) ($task['channel_id'] ?? 0));
+
+    if (empty($stages)) {
+        return null;
+    }
+
+    return ws_channel_stage_of_task($stages, (string) $task['status'], (int) ($task['stage_id'] ?? 0));
+}
+
+/**
+ * Who may manage a channel's columns, and the channel's own rows, written
+ * with its five defaults first when it made none.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @return array ok, error
+ */
+function ws_channel_stages_manage_check($viewer, $channel)
+{
+    if (!ws_channel_stages_ready()) {
+        return array('ok' => false, 'error' => lang('The board columns arrive with the next update.'));
+    }
+
+    if (!ws_channel_board_available($channel)) {
+        return array('ok' => false, 'error' => lang('This channel has no board.'));
+    }
+
+    if (!ws_can_manage_channel($viewer, $channel)) {
+        return array('ok' => false, 'error' => lang('You cannot change this channel\'s settings.'));
+    }
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Writes the five columns of a channel that made none, so the first change
+ * has rows to change. Does nothing when the channel has its own.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @return array[] the channel's columns
+ */
+function ws_channel_stages_ensure($viewer, $channel)
+{
+    $stages = ws_channel_stages($channel['id']);
+
+    if (!empty($stages)) {
+        return $stages;
+    }
+
+    $now = time();
+
+    foreach (ws_channel_stages_defaults(ws_task_statuses()) as $row) {
+        db_q("INSERT INTO ws_channel_stages (channel_id, name, status, position, tone, work_limit, created_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)", array((int) $channel['id'], $row['name'], $row['status'], $row['position'], $row['tone'], (int) $viewer['id'], $now, $now));
+    }
+
+    ws_channel_stages_forget($channel['id']);
+
+    return ws_channel_stages($channel['id']);
+}
+
+/**
+ * Whether a column may be added to a channel's board.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param array $data name, status, tone, work_limit
+ * @return array ok, error, field, clean, at
+ */
+function ws_channel_stage_add_check($viewer, $channel, $data)
+{
+    $check = ws_channel_stages_manage_check($viewer, $channel);
+
+    if (!$check['ok']) {
+        return $check + array('field' => '', 'clean' => array(), 'at' => 0);
+    }
+
+    return ws_channel_stage_add_rules(ws_channel_stages_view($channel), $data, ws_task_statuses());
+}
+
+/**
+ * Adds a column after the last column of its status.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param array $data name, status, tone, work_limit
+ * @return array ok, error, field, stage
+ */
+function ws_channel_stage_add($viewer, $channel, $data)
+{
+    $check = ws_channel_stage_add_check($viewer, $channel, $data);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error'], 'field' => $check['field'], 'stage' => null);
+    }
+
+    $stages = ws_channel_stages_ensure($viewer, $channel);
+    $clean = $check['clean'];
+    $at = ws_channel_stage_insert_at($stages, $clean['status']);
+    $now = time();
+
+    db_q("INSERT INTO ws_channel_stages (channel_id, name, status, position, tone, work_limit, created_by, created_at, updated_at)
+        VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?)", array((int) $channel['id'], $clean['name'], $clean['status'], $clean['tone'], $clean['work_limit'], (int) $viewer['id'], $now, $now));
+
+    $new_id = (int) db_value("SELECT LAST_INSERT_ID()");
+    $order = array_map(function ($stage) {
+        return (int) $stage['id'];
+    }, $stages);
+
+    array_splice($order, $at, 0, array($new_id));
+    ws_channel_stages_write_order($channel, $order);
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'stage' => ws_channel_stage_find(ws_channel_stages($channel['id']), $new_id));
+}
+
+/**
+ * Writes the columns' positions in the given order.
+ *
+ * @param array $channel
+ * @param int[] $order the column ids, left to right
+ */
+function ws_channel_stages_write_order($channel, $order)
+{
+    $now = time();
+
+    foreach (array_values((array) $order) as $position => $id) {
+        db_q("UPDATE ws_channel_stages SET position = ?, updated_at = ? WHERE id = ? AND channel_id = ? AND position <> ?",
+            array($position, $now, (int) $id, (int) $channel['id'], $position));
+    }
+
+    ws_channel_stages_forget($channel['id']);
+}
+
+/**
+ * Whether a column may be renamed, recoloured or given a work limit.
+ *
+ * @param array      $viewer
+ * @param array      $channel
+ * @param int|string $ref  the column's id, or a status key for its first column
+ * @param array      $data name, tone, work_limit
+ * @return array ok, error, field, clean, stage
+ */
+function ws_channel_stage_change_check($viewer, $channel, $ref, $data)
+{
+    $check = ws_channel_stages_manage_check($viewer, $channel);
+
+    if (!$check['ok']) {
+        return $check + array('field' => '', 'clean' => array(), 'stage' => null);
+    }
+
+    $stage = ws_channel_stage_find(ws_channel_stages_view($channel), $ref);
+
+    if ($stage === null) {
+        return array('ok' => false, 'error' => lang('That column is not on this board.'), 'field' => '', 'clean' => array(), 'stage' => null);
+    }
+
+    return ws_channel_stage_change_rules($stage, $data) + array('stage' => $stage);
+}
+
+/**
+ * Renames, recolours or sets the work limit of a column.
+ *
+ * @param array      $viewer
+ * @param array      $channel
+ * @param int|string $ref
+ * @param array      $data
+ * @return array ok, error, field, stage
+ */
+function ws_channel_stage_change($viewer, $channel, $ref, $data)
+{
+    $check = ws_channel_stage_change_check($viewer, $channel, $ref, $data);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error'], 'field' => $check['field'], 'stage' => null);
+    }
+
+    $stage = ws_channel_stage_find(ws_channel_stages_ensure($viewer, $channel), ((int) $check['stage']['id'] > 0) ? (int) $check['stage']['id'] : $check['stage']['status']);
+    $sets = array();
+    $values = array();
+
+    foreach ($check['clean'] as $field => $value) {
+        $sets[] = $field . ' = ?';
+        $values[] = $value;
+    }
+
+    $values[] = time();
+    $values[] = (int) $stage['id'];
+    $values[] = (int) $channel['id'];
+
+    db_q("UPDATE ws_channel_stages SET " . implode(', ', $sets) . ", updated_at = ? WHERE id = ? AND channel_id = ?", $values);
+    ws_channel_stages_forget($channel['id']);
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'stage' => ws_channel_stage_find(ws_channel_stages($channel['id']), (int) $stage['id']));
+}
+
+/**
+ * Whether a column may move a place left (-1) or right (1).
+ *
+ * @param array      $viewer
+ * @param array      $channel
+ * @param int|string $ref
+ * @param int        $direction
+ * @return array ok, error, order
+ */
+function ws_channel_stage_move_check($viewer, $channel, $ref, $direction)
+{
+    $check = ws_channel_stages_manage_check($viewer, $channel);
+
+    if (!$check['ok']) {
+        return $check + array('order' => array());
+    }
+
+    $stages = ws_channel_stages_view($channel);
+    $stage = ws_channel_stage_find($stages, $ref);
+
+    if ($stage === null) {
+        return array('ok' => false, 'error' => lang('That column is not on this board.'), 'order' => array());
+    }
+
+    // The five defaults all have id 0: their places stand for them.
+    $keyed = array();
+
+    foreach ($stages as $index => $row) {
+        $keyed[] = array('id' => ((int) $row['id'] > 0) ? (int) $row['id'] : -($index + 1)) + $row;
+    }
+
+    $own = ((int) $stage['id'] > 0) ? (int) $stage['id'] : -(array_search($stage, $stages, true) + 1);
+
+    return ws_channel_stage_move_rules($keyed, $own, $direction);
+}
+
+/**
+ * Moves a column a place left (-1) or right (1).
+ *
+ * @param array      $viewer
+ * @param array      $channel
+ * @param int|string $ref
+ * @param int        $direction
+ * @return array ok, error
+ */
+function ws_channel_stage_move($viewer, $channel, $ref, $direction)
+{
+    $check = ws_channel_stage_move_check($viewer, $channel, $ref, $direction);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error']);
+    }
+
+    $stages = ws_channel_stages_ensure($viewer, $channel);
+    $order = array();
+
+    // A default column (a negative place) is the row written at that place.
+    foreach ($check['order'] as $id) {
+        $order[] = ($id > 0) ? $id : (int) $stages[-$id - 1]['id'];
+    }
+
+    ws_channel_stages_write_order($channel, $order);
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Whether a column may be deleted, and the column its tasks go to.
+ *
+ * @param array      $viewer
+ * @param array      $channel
+ * @param int|string $ref
+ * @return array ok, error, stage, heir
+ */
+function ws_channel_stage_delete_check($viewer, $channel, $ref)
+{
+    $check = ws_channel_stages_manage_check($viewer, $channel);
+
+    if (!$check['ok']) {
+        return $check + array('stage' => null, 'heir' => null);
+    }
+
+    // A board that made no column has one column a status: none may go.
+    $stages = ws_channel_stages($channel['id']);
+    $stage = ws_channel_stage_find($stages, $ref);
+
+    if ($stage === null) {
+        $default = ws_channel_stage_find(ws_channel_stages_view($channel), $ref);
+
+        return array('ok' => false, 'error' => ($default !== null) ? lang('The last column of a status cannot be deleted.') : lang('That column is not on this board.'), 'stage' => null, 'heir' => null);
+    }
+
+    return ws_channel_stage_delete_rules($stages, (int) $stage['id']) + array('stage' => $stage);
+}
+
+/**
+ * Deletes a column; its tasks go to the column ws_channel_stage_heir()
+ * names, with no status change and no event, since their status stays.
+ *
+ * @param array      $viewer
+ * @param array      $channel
+ * @param int|string $ref
+ * @return array ok, error, heir
+ */
+function ws_channel_stage_delete($viewer, $channel, $ref)
+{
+    $check = ws_channel_stage_delete_check($viewer, $channel, $ref);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error'], 'heir' => null);
+    }
+
+    db_q("UPDATE ws_tasks SET stage_id = ? WHERE channel_id = ? AND stage_id = ?", array((int) $check['heir']['id'], (int) $channel['id'], (int) $check['stage']['id']));
+    db_q("DELETE FROM ws_channel_stages WHERE id = ? AND channel_id = ?", array((int) $check['stage']['id'], (int) $channel['id']));
+    ws_channel_stages_forget($channel['id']);
+
+    $order = array();
+
+    foreach (ws_channel_stages($channel['id']) as $stage) {
+        $order[] = (int) $stage['id'];
+    }
+
+    ws_channel_stages_write_order($channel, $order);
+
+    return array('ok' => true, 'error' => '', 'heir' => $check['heir']);
+}
+
+/**
+ * Whether a person may put a task in a column: the column is on the task's
+ * channel's board, and the status it stands for passes
+ * ws_task_set_status_check().
+ *
+ * @param array      $viewer
+ * @param array      $task
+ * @param int|string $ref the column's id, or a status key for its first column
+ * @return array ok, error, stage
+ */
+function ws_task_set_stage_check($viewer, $task, $ref)
+{
+    $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
+
+    if (!ws_channel_stages_ready() || !ws_channel_board_available($channel)) {
+        return array('ok' => false, 'error' => lang('This task\'s channel has no board.'), 'stage' => null);
+    }
+
+    $stage = ws_channel_stage_find(ws_channel_stages_view($channel), $ref);
+
+    if ($stage === null) {
+        return array('ok' => false, 'error' => lang('That column is not on this board.'), 'stage' => null);
+    }
+
+    return ws_task_set_status_check($viewer, $task, $stage['status']) + array('stage' => $stage);
+}
+
+/**
+ * Puts a task in a column. A column of another status moves the task to
+ * that status through ws_task_set_status(), refusals, bell lines and status
+ * events included; a move inside one status sends only
+ * workspace.task.column_changed.
+ *
+ * @param array      $viewer
+ * @param array      $task
+ * @param int|string $ref
+ * @return array ok, error
+ */
+function ws_task_set_stage($viewer, $task, $ref)
+{
+    $check = ws_task_set_stage_check($viewer, $task, $ref);
+
+    if (!$check['ok']) {
+        return array('ok' => false, 'error' => $check['error']);
+    }
+
+    $stage = $check['stage'];
+
+    if ((string) $stage['status'] !== (string) $task['status']) {
+        return ws_task_set_status($viewer, $task, $stage['status'], (int) $stage['id']);
+    }
+
+    if ((int) $stage['id'] === (int) ($task['stage_id'] ?? 0)) {
+        return array('ok' => true, 'error' => '');
+    }
+
+    db_q("UPDATE ws_tasks SET stage_id = ?, updated_at = ? WHERE id = ?", array((int) $stage['id'], time(), (int) $task['id']));
+
+    ws_task_stage_announce($viewer, $task, ws_task($task['id']));
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Announces workspace.task.column_changed when the column a task stands in
+ * is another than before: to the webhooks and to the flows waiting on it.
+ *
+ * @param array      $viewer
+ * @param array      $before the task before the change
+ * @param array|null $after  the task after it
+ */
+function ws_task_stage_announce($viewer, $before, $after)
+{
+    if (!is_array($after)) {
+        return;
+    }
+
+    $old = ws_task_stage($before);
+    $new = ws_task_stage($after);
+
+    if (($new === null) || (($old !== null) && ((int) $old['id'] === (int) $new['id']))) {
+        return;
+    }
+
+    $assignees = ws_task_assignee_ids($after['id']);
+    $previous = array(
+        'previous_stage_id'   => ($old !== null) ? (int) $old['id'] : 0,
+        'previous_stage_name' => ($old !== null) ? (string) $old['name'] : null,
+    );
+
+    pg_announce('workspace.task.column_changed', ws_task_event_payload($after, $assignees) + $previous);
+
+    if (function_exists('ws_event')) {
+        ws_event('workspace.task.column_changed', ws_task_event_payload($after, $assignees) + $previous + array('actor_id' => (int) $viewer['id']));
+    }
+}
+
+/**
+ * The column fields every task event and the task's brief carry: the id of
+ * the column it stands in (0 when its channel made none) and its name.
+ *
+ * @param array $task
+ * @return array stage_id, stage_name
+ */
+function ws_task_stage_fields($task)
+{
+    $stage = ws_task_stage($task);
+
+    return array(
+        'stage_id'   => ($stage !== null) ? (int) $stage['id'] : 0,
+        'stage_name' => ($stage !== null) ? (string) $stage['name'] : null,
+    );
+}

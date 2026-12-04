@@ -75,7 +75,11 @@ if (isset($_GET['download']) && is_string($_GET['download'])) {
     exit();
 }
 
-$profiles = erp_export_profiles();
+// The receipts files are offered only with the cash right.
+$can_cash = erp_can_open_receipt();
+$profiles = array_filter(erp_export_profiles(), function ($definition) use ($can_cash) {
+    return erp_export_profile_allowed($definition, $can_cash);
+});
 
 // The form has been submitted: build the file, stage it, report.
 if ($_POST) {
@@ -89,6 +93,10 @@ if ($_POST) {
     $liveform->add_fields_to_session();
 
     $profile = erp_export_profile((string) $liveform->get_field_value('profile'));
+
+    if (($profile !== null) && !erp_export_profile_allowed($profile, $can_cash)) {
+        $profile = null;
+    }
 
     if ($profile === null) {
         $liveform->mark_error('profile', lang('Choose a format.'));
@@ -179,7 +187,7 @@ if ($_POST) {
 // one country's program.
 if ($liveform->field_in_session('profile') == false) {
     $entity = (isset($_GET['entity']) && is_string($_GET['entity'])) ? $_GET['entity'] : 'invoices';
-    $liveform->assign_field_value('profile', ($entity === 'accounts') ? 'csv_accounts' : (($entity === 'receipts') ? 'csv_receipts' : 'csv_invoices'));
+    $liveform->assign_field_value('profile', ($entity === 'accounts') ? 'csv_accounts' : ((($entity === 'receipts') && $can_cash) ? 'csv_receipts' : 'csv_invoices'));
     $liveform->assign_field_value('direction', 'sales');
     $liveform->assign_field_value('not_exported', '1');
     $liveform->assign_field_value('mark_exported', '1');

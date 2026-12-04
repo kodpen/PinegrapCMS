@@ -113,14 +113,16 @@ function erp_import_field_synonyms()
     $synonyms = array(
         'title' => array(
             'unvan', 'ünvan', 'ad', 'adı', 'adi', 'firma', 'firma adı', 'cari adı', 'cari', 'cari hesap', 'hesap adı',
-            'müşteri', 'müşteri adı', 'name', 'company', 'company name', 'account', 'account name', 'title', 'customer'),
+            'müşteri', 'müşteri adı', 'ünvanı', 'cari ünvanı', 'cari ünvan', 'firma ünvanı', 'müşteri ünvanı', 'ticari ünvan',
+            'ticari ünvanı', 'name', 'company', 'company name', 'account', 'account name', 'title', 'customer'),
         'kind' => array(
             'tür', 'tur', 'türü', 'tip', 'tipi', 'cari türü', 'hesap türü', 'type', 'kind', 'account type'),
         'is_person' => array(
             'mükellef', 'mükellef türü', 'şahıs', 'şahıs/şirket', 'kişi', 'taxpayer', 'person', 'is person', 'entity'),
         'tax_number' => array(
             'vkn', 'tckn', 'vkn/tckn', 'vkn / tckn', 'vergi no', 'vergi numarası', 'vergi numarasi', 'tc', 'tc kimlik',
-            'tc kimlik no', 'kimlik no', 'tax number', 'tax no', 'tax id', 'vat number', 'tin'),
+            'tc kimlik no', 'kimlik no', 'tc kimlik numarası', 'vergi kimlik no', 'vergi kimlik numarası', 'tckn/vkn',
+            'vergi no / tckn', 'tax number', 'tax no', 'tax id', 'vat number', 'tin'),
         'tax_office' => array(
             'vergi dairesi', 'vd', 'tax office'),
         'email' => array(
@@ -244,9 +246,14 @@ function erp_import_to_utf8($bytes, &$encoding = '')
 
     if (substr($bytes, 0, 3) === "\xEF\xBB\xBF") {
         $bytes = substr($bytes, 3);
+    } elseif ((substr($bytes, 0, 2) === "\xFF\xFE") || (substr($bytes, 0, 2) === "\xFE\xFF")) {
+        // Excel's "Unicode Text" is UTF-16 with its mark. Its NUL bytes pass
+        // as UTF-8, so without this every heading came through unmapped.
+        $encoding = (substr($bytes, 0, 2) === "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE';
+        $bytes = mb_convert_encoding(substr($bytes, 2), 'UTF-8', $encoding);
     }
 
-    if (!mb_check_encoding($bytes, 'UTF-8')) {
+    if (($encoding === 'UTF-8') && !mb_check_encoding($bytes, 'UTF-8')) {
         $encoding = erp_import_fallback_encoding();
         $bytes = mb_convert_encoding($bytes, 'UTF-8', $encoding);
     }
@@ -330,13 +337,21 @@ function erp_import_read($path, $delimiter, $limit = 0)
     while (($cells = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
         $line++;
 
-        if (!is_array($cells) || ((count($cells) === 1) && (trim((string) $cells[0]) === ''))) {
+        // A row of empty cells is a blank line too: Excel saves the rows it
+        // once formatted as a line of separators.
+        if (!is_array($cells) || (trim(implode('', array_map('strval', $cells))) === '')) {
             continue;
         }
 
         // The accounts export guards text cells against formula evaluation;
         // reading it back drops that apostrophe again.
         $cells = array_map('pg_csv_formula_unguard', array_map('trim', array_map('strval', $cells)));
+
+        // Excel's "sep=;" line names the separator and is no header.
+        if (($header === null) && empty($rows) && (count($cells) <= 2) && (strtolower($cells[0]) === 'sep=')
+            && (!isset($cells[1]) || ($cells[1] === ''))) {
+            continue;
+        }
 
         if ($header === null) {
             $header = $cells;
@@ -404,6 +419,20 @@ function erp_import_parse_kind($value)
     );
 
     return isset($map[$key]) ? $map[$key] : '';
+}
+
+/**
+ * A currency cell as a code: upper case, and the Turkish lira's other names
+ * (TL, the TRL a Paraşüt sheet carries, the sign) as TRY.
+ *
+ * @param string $value
+ * @return string
+ */
+function erp_import_parse_currency($value)
+{
+    $code = mb_strtoupper(trim((string) $value), 'UTF-8');
+
+    return in_array($code, array('TL', 'TRL', 'YTL', '₺'), true) ? 'TRY' : $code;
 }
 
 /**
@@ -620,7 +649,7 @@ function erp_import_normalize_row($cells, $mapping, $defaults, $fields = null)
                 break;
 
             case 'currency':
-                $account['currency'] = strtoupper($value);
+                $account['currency'] = erp_import_parse_currency($value);
                 break;
 
             case 'email':
@@ -746,9 +775,11 @@ function erp_import_find_existing($account)
     }
 
     if ($account['email'] !== '') {
-        $id = (int) db_value("SELECT id FROM erp_accounts WHERE LOWER(email) = '" . escape($account['email']) . "' ORDER BY id ASC LIMIT 1");
-        if ($id > 0) {
-            return array('id' => $id, 'by' => 'email');
+        $rows = db_items("SELECT id, tax_number FROM erp_accounts WHERE LOWER(email) = '" . escape($account['email']) . "' ORDER BY id ASC");
+        foreach ((array) $rows as $row) {
+            if (erp_import_email_match_usable($account['tax_number'], (string) $row['tax_number'])) {
+                return array('id' => (int) $row['id'], 'by' => 'email');
+            }
         }
     }
 
@@ -763,26 +794,73 @@ function erp_import_find_existing($account)
 }
 
 /**
- * The key two rows of one file are the same account by.
+ * Whether an account found by the row's e-mail is the row's taxpayer: not
+ * when both carry a tax number and the numbers differ. Two firms kept by
+ * one bookkeeper share an address; the second row updated the first firm
+ * and wrote its own number over the first firm's.
  *
- * Same order as erp_import_find_existing(): a row with a tax number is that
- * number, a row with only an e-mail is that address, and a row with neither
- * is its name.
- *
- * @param array $account
- * @return string
+ * @param string $row_number    The row's tax number
+ * @param string $found_number  The tax number of the account found
+ * @return bool
  */
-function erp_import_file_key($account)
+function erp_import_email_match_usable($row_number, $found_number)
 {
-    if ($account['tax_number'] !== '') {
-        return 't:' . strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $account['tax_number']));
+    $row = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $row_number));
+    $found = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $found_number));
+
+    return ($row === '') || ($found === '') || ($row === $found);
+}
+
+/**
+ * The earlier row of the file that already stands for this one, by the
+ * rules of erp_import_find_existing(): the same tax number, the same e-mail
+ * unless the two rows carry different tax numbers, or, for rows with
+ * neither, the same name. Keyed by one key only, a row with a number and an
+ * e-mail and a later row with only that e-mail each opened an account.
+ *
+ * @param array $account  ['tax_number', 'email', 'title']
+ * @param int   $line     The row's line in the file
+ * @param array $seen     Keys of the rows before it, filled in
+ * @return int  The earlier row's line, 0 when this row is the first
+ */
+function erp_import_file_duplicate($account, $line, &$seen)
+{
+    $tax = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) $account['tax_number']));
+    $email = (string) $account['email'];
+    $tax_key = 't:' . $tax;
+    $email_key = 'e:' . $email;
+
+    if (($tax !== '') && isset($seen[$tax_key])) {
+        return $seen[$tax_key];
     }
 
-    if ($account['email'] !== '') {
-        return 'e:' . $account['email'];
+    if ($email !== '') {
+        foreach ((isset($seen[$email_key]) ? $seen[$email_key] : array()) as $earlier) {
+            if (erp_import_email_match_usable($tax, $earlier['tax'])) {
+                return $earlier['line'];
+            }
+        }
     }
 
-    return 'n:' . mb_strtolower(trim((string) $account['title']), 'UTF-8');
+    $name_key = 'n:' . mb_strtolower(trim((string) $account['title']), 'UTF-8');
+
+    if (($tax === '') && ($email === '') && isset($seen[$name_key])) {
+        return $seen[$name_key];
+    }
+
+    if ($tax !== '') {
+        $seen[$tax_key] = (int) $line;
+    }
+
+    if ($email !== '') {
+        $seen[$email_key][] = array('tax' => $tax, 'line' => (int) $line);
+    }
+
+    if (($tax === '') && ($email === '')) {
+        $seen[$name_key] = (int) $line;
+    }
+
+    return 0;
 }
 
 /**
@@ -815,12 +893,9 @@ function erp_import_plan($rows, $mapping, $defaults)
         );
 
         if (empty($errors)) {
-            $key = erp_import_file_key($account);
+            $entry['duplicate_of'] = erp_import_file_duplicate($account, $entry['line'], $seen);
 
-            if (isset($seen[$key])) {
-                $entry['duplicate_of'] = $seen[$key];
-            } else {
-                $seen[$key] = $entry['line'];
+            if ($entry['duplicate_of'] === 0) {
                 $existing = erp_import_find_existing($account);
                 $entry['existing_id'] = $existing['id'];
                 $entry['match_by'] = $existing['by'];

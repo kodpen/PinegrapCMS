@@ -6700,8 +6700,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         });';
                 }
 
-            } else {
-                // Get enabled auto dialogs.
+            } elseif (pg_auto_dialogs_open_in_mode($mode)) {
+                // Get enabled auto dialogs; none over the page editor.
                 // Every column, as above: a site not yet upgraded has no
                 // open settings, and its rows read as the defaults.
                 $auto_dialogs = db_items(

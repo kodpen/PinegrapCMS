@@ -21086,6 +21086,14 @@ button.ws-mt-done:focus-visible,
 .ws-mt-due.is-late {
   color: var(--pg-tone-rose-text);
 }
+.ws-mt-files {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+  white-space: nowrap;
+}
 .ws-mt-people.ws-avatars .avatar {
   --bs-avatar-size: 22px;
 }
@@ -21720,6 +21728,98 @@ button.ws-tr-row:focus-visible > .ws-tr-pen {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
 }
+/* "Files": the tagged files as cards two a row, the cover named on its
+   card, a dashed "Add a file" as high as a card last. */
+.ws-tr-files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ws-tr-files-part .ws-tr-why {
+  padding: 8px 0 0;
+}
+.ws-tr-file,
+.ws-tr-file-add {
+  min-height: 62px;
+  border-radius: 14px;
+}
+.ws-tr-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 6px 8px 8px;
+  border: 1px solid var(--pg-border-color);
+  background: var(--pg-card-bg);
+}
+.ws-tr-file.is-cover {
+  border-color: var(--pg-primary-border-subtle);
+}
+.ws-tr-file-tile {
+  display: inline-grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--pg-bg-2);
+  color: var(--pg-fg-2);
+  font-size: 11px;
+  font-weight: var(--pg-weight-strong);
+  object-fit: cover;
+}
+.ws-tr-file-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-tr-file-name {
+  display: block;
+  overflow: hidden;
+  color: var(--pg-fg-1);
+  font-weight: var(--pg-weight-medium);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.ws-tr-file-name:hover {
+  text-decoration: underline;
+}
+.ws-tr-file-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-tr-file-cover {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--pg-primary-bg-subtle);
+  color: var(--pg-primary-fg-emphasis);
+  font-weight: var(--pg-weight-medium);
+}
+.ws-tr-file-more {
+  flex: 0 0 auto;
+}
+.ws-tr-file-add-wrap {
+  display: flex;
+}
+.ws-tr-file-add {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed var(--pg-border-color);
+  background: transparent;
+  color: var(--pg-fg-2);
+  font-weight: var(--pg-weight-medium);
+}
+.ws-tr-file-add:hover,
+.ws-tr-file-add:focus-visible {
+  border-color: var(--pg-primary);
+  color: var(--pg-fg-1);
+}
 /* New task: five fields, the rest under "More". */
 .ws-tr-more {
   margin-bottom: 16px;
@@ -21804,6 +21904,213 @@ button.ws-tr-row:focus-visible > .ws-tr-pen {
   }
   .ws-tr-opt {
     min-height: 44px;
+  }
+  .ws-tr-files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Task labels (workspace_task_labels.js, includes/workspace/labels.php):
+   a label's tone, its chips on the board card, a task row and the
+   channel's task card, the dot of a "By label" column, and the task
+   drawer's "Labels" picker with its small form. */
+.ws-lb-tone-gray { --ws-lb-tone: var(--pg-tone-gray); }
+.ws-lb-tone-blue { --ws-lb-tone: var(--pg-tone-blue); }
+.ws-lb-tone-teal { --ws-lb-tone: var(--pg-tone-teal); }
+.ws-lb-tone-green { --ws-lb-tone: var(--pg-tone-lime); }
+.ws-lb-tone-amber { --ws-lb-tone: var(--pg-tone-amber); }
+.ws-lb-tone-orange { --ws-lb-tone: color-mix(in srgb, var(--pg-tone-amber) 55%, var(--pg-tone-rose)); }
+.ws-lb-tone-rose { --ws-lb-tone: var(--pg-tone-rose); }
+.ws-lb-tone-violet { --ws-lb-tone: var(--pg-tone-violet); }
+/* One row, two lines at most. */
+.ws-lb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 44px;
+  overflow: hidden;
+}
+.ws-lb-chip {
+  display: inline-block;
+  max-width: 100%;
+  height: 20px;
+  overflow: hidden;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ws-lb-tone, var(--pg-tone-gray)) 16%, transparent);
+  color: color-mix(in srgb, var(--ws-lb-tone, var(--pg-tone-gray)) 70%, var(--pg-fg-emphasis));
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-lb-more {
+  --ws-lb-tone: var(--pg-tone-gray);
+}
+.ws-cb-labels {
+  margin-top: 6px;
+}
+.ws-row-labels {
+  margin: 4px 0 2px;
+}
+.ws-task-card .ws-lb-chips {
+  margin: 6px 0 2px;
+}
+.ws-tr-v .ws-lb-chips {
+  max-height: none;
+}
+.ws-lb-dot,
+.ws-cb-dot.ws-lb-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ws-lb-tone, var(--pg-tone-gray));
+}
+/* "By label" columns share the board's width and keep 220 px each; past
+   that the board scrolls sideways. */
+.ws-pane-board .ws-cb-by-label > .ws-cb-col {
+  min-width: 220px;
+}
+.ws-tr-pick.ws-lb-pick {
+  width: 280px;
+  border-radius: 16px;
+}
+.ws-lb-group {
+  padding: 8px 10px 4px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+}
+.ws-lb-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ws-lb-opt {
+  min-height: 36px;
+  padding-right: 40px;
+}
+.ws-lb-box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px var(--pg-border-color);
+  color: transparent;
+  font-size: var(--pg-text-meta);
+}
+.ws-lb-opt.is-on .ws-lb-box {
+  background: var(--pg-accent);
+  box-shadow: none;
+  color: var(--pg-on-accent);
+}
+.ws-lb-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-lb-pen {
+  position: absolute;
+  right: 4px;
+  opacity: 0;
+}
+.ws-lb-line:hover > .ws-lb-pen,
+.ws-lb-pen:focus-visible {
+  opacity: 1;
+}
+.ws-lb-quiet {
+  padding: 6px 10px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-lb-opt > .ws-lb-quiet {
+  padding: 0;
+}
+.ws-lb-make {
+  color: var(--pg-accent);
+}
+.ws-lb-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px;
+}
+.ws-lb-tones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws-lb-tone {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ws-lb-tone);
+}
+.ws-lb-tone.is-on {
+  box-shadow: 0 0 0 2px var(--pg-surface-1), 0 0 0 4px var(--ws-lb-tone);
+}
+.ws-lb-tone:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 4px;
+}
+.ws-lb-why {
+  color: var(--pg-tone-rose-text);
+  font-size: var(--pg-text-meta);
+}
+.ws-lb-why:empty {
+  display: none;
+}
+.ws-lb-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-lb-grow {
+  flex: 1;
+}
+.ws-lb-archive {
+  color: var(--pg-tone-rose-text);
+}
+@media (hover: none) {
+  .ws-lb-pen {
+    opacity: 1;
+  }
+}
+/* A phone: the four grouping chips stay one line that scrolls sideways,
+   "By label" coming into view. */
+@media (max-width: 575.98px) {
+  .ws-cb-bar > .ws-cb-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ws-cb-bar > .ws-cb-chips > .ws-cb-chip {
+    flex: none;
+  }
+}
+/* A phone: the picker is a sheet from the bottom edge, rows 48 px, the
+   tones 30 px apart 10 px. */
+@media (max-width: 767.98px) {
+  .ws-tr-pick.ws-lb-pick {
+    width: auto;
+    border-radius: 16px 16px 0 0;
+  }
+  .ws-lb-opt {
+    min-height: 48px;
+  }
+  .ws-lb-tones {
+    gap: 10px;
+  }
+  .ws-lb-tone {
+    width: 30px;
+    height: 30px;
   }
 }
 
@@ -29194,12 +29501,29 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     --bs-progress-bar-transition: none;
     width: 2.6rem;
 }
-.ws-cb-thumb {
+/* A task's card message shows the cover too, unless the browser turned the
+   Board's "Show covers" off. */
+.ws-task-card-cover {
     display: block;
     width: 100%;
-    max-height: 7rem;
-    margin-bottom: .35rem;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 10px;
     border-radius: var(--ws-radius-xs);
+    background: var(--pg-bg-2);
+    object-fit: cover;
+}
+.ws-covers-off .ws-task-card-cover {
+    display: none;
+}
+/* A task's cover: 16:9 across the card's top, edge to edge, in the card's
+   top corners, 10 px above the first line; nothing over it. */
+.ws-cb-cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 10px;
+    border-radius: var(--ws-radius-xs);
+    background: var(--pg-bg-2);
     object-fit: cover;
 }
 /* The channel's Board: its columns grow with the pane up to twice their
@@ -29215,6 +29539,12 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 }
 .ws-pane-board .ws-cb-card::before {
     content: none;
+}
+.ws-pane-board .ws-cb-cover {
+    width: calc(100% + 1.75rem);
+    max-width: none;
+    margin: -.65rem -.8rem 10px -.95rem;
+    border-radius: calc(.75rem - 1px) calc(.75rem - 1px) 0 0;
 }
 .ws-pane-board .ws-cb-card:hover {
     border-color: rgba(var(--ws-accent-rgb), .45);
@@ -29394,6 +29724,272 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
         display: flex;
         flex: 0 0 min(292px, 82vw);
     }
+}
+/* A channel's own columns on the Board tab (channel_stages.php): the dot in
+   the column's tone, the count over its work limit in amber, the ghost "⋯"
+   shown on hover and focus (always on touch), its floating menu (a bottom
+   sheet at phone width), the name renamed in place and the dashed
+   "Add a column" with its form. "By status" columns share the board's
+   width while each keeps 220 px. */
+@media (min-width: 768px) {
+    .ws-pane-board:not(.ws-mt-board) .ws-cb-by-status > .ws-cb-col {
+        flex: 1 1 220px;
+        min-width: 220px;
+    }
+}
+.ws-cb-tone-gray { --ws-cb-tone: var(--pg-tone-gray); }
+.ws-cb-tone-blue { --ws-cb-tone: var(--pg-tone-blue); }
+.ws-cb-tone-teal { --ws-cb-tone: var(--pg-tone-teal); }
+.ws-cb-tone-green { --ws-cb-tone: var(--pg-tone-lime); }
+.ws-cb-tone-amber { --ws-cb-tone: var(--pg-tone-amber); }
+.ws-cb-tone-orange { --ws-cb-tone: color-mix(in srgb, var(--pg-tone-amber) 55%, var(--pg-tone-rose)); }
+.ws-cb-tone-rose { --ws-cb-tone: var(--pg-tone-rose); }
+.ws-cb-tone-violet { --ws-cb-tone: var(--pg-tone-violet); }
+.ws-cb-dot[class*="ws-cb-tone-"] {
+    background: var(--ws-cb-tone);
+}
+.ws-pane-board .ws-cb-col-count.ws-cb-over {
+    background: color-mix(in srgb, var(--pg-tone-amber) 18%, transparent);
+    color: color-mix(in srgb, var(--pg-tone-amber) 80%, var(--pg-fg-emphasis));
+}
+.ws-cb-col-head {
+    min-height: 40px;
+}
+.ws-cb-stage-more {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    opacity: 0;
+}
+.ws-cb-col:hover .ws-cb-stage-more,
+.ws-cb-stage-more:focus-visible,
+.ws-cb-stage-more[aria-expanded="true"] {
+    opacity: 1;
+}
+.ws-cb-stage-more[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--pg-tone-gray) 16%, transparent);
+}
+@media (hover: none) {
+    .ws-cb-stage-more {
+        width: 40px;
+        height: 40px;
+        opacity: 1;
+    }
+}
+.ws-cb-menu-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    pointer-events: none;
+}
+.ws-cb-menu {
+    position: fixed;
+    width: 248px;
+    padding: 6px;
+    border: 1px solid var(--pg-border-color);
+    border-radius: 16px;
+    background: var(--pg-card-bg);
+    box-shadow: var(--pg-shadow-float);
+    pointer-events: auto;
+}
+.ws-cb-mi {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font-weight: 550;
+    text-align: start;
+}
+.ws-cb-mi > .bi {
+    width: 16px;
+    color: var(--pg-fg-2);
+    text-align: center;
+}
+button.ws-cb-mi:hover:not([disabled]),
+button.ws-cb-mi:focus-visible,
+label.ws-cb-mi:hover {
+    background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
+}
+.ws-cb-mi-off {
+    opacity: .45;
+}
+.ws-cb-mi-bad,
+.ws-cb-mi-bad > .bi {
+    color: var(--pg-tone-rose-text);
+}
+.ws-cb-mi-rule {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--pg-border-color);
+}
+.ws-cb-mi-wrap {
+    flex-wrap: wrap;
+    padding-top: 8px;
+    padding-bottom: 9px;
+}
+.ws-cb-tones {
+    display: flex;
+    flex-basis: 100%;
+    gap: 8px;
+    padding-inline-start: 12px;
+}
+.ws-cb-tone {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ws-cb-tone);
+}
+.ws-cb-tone-on {
+    box-shadow: 0 0 0 2px var(--pg-card-bg), 0 0 0 4px var(--pg-fg-2);
+}
+.ws-cb-tone:focus-visible {
+    outline: 2px solid var(--ws-accent);
+    outline-offset: 3px;
+}
+.ws-cb-mi > span {
+    white-space: nowrap;
+}
+.ws-cb-mi .ws-cb-limit {
+    flex: none;
+    width: 56px;
+    height: 28px;
+    margin-inline-start: auto;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.ws-cb-col-head .ws-cb-rename {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 80px;
+    height: 30px;
+    border-color: var(--pg-primary);
+    border-radius: 14px;
+    box-shadow: 0 0 0 3px var(--pg-primary-bg-subtle);
+}
+.ws-cb-rename-hint {
+    margin: -6px 6px 8px;
+    color: var(--pg-fg-3);
+    font-size: var(--pg-text-meta);
+}
+.ws-cb-add-col {
+    flex: none;
+    align-self: flex-start;
+}
+.ws-cb-add-col-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 150px;
+    min-height: 120px;
+    padding: 10px;
+    border: 1.5px dashed color-mix(in srgb, var(--pg-tone-gray) 45%, transparent);
+    border-radius: 20px;
+    background: none;
+    color: var(--pg-fg-2);
+    font-weight: var(--pg-weight-strong);
+}
+.ws-cb-add-col-button .bi {
+    color: var(--pg-fg-3);
+    font-size: 17px;
+}
+.ws-cb-add-col-button:hover,
+.ws-cb-add-col-button:focus-visible {
+    border-color: var(--pg-primary);
+    color: var(--pg-primary-fg-emphasis);
+}
+.ws-cb-add-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 220px;
+    padding: 14px;
+    border: 1px solid var(--pg-primary-border-subtle);
+    border-radius: 20px;
+    background: var(--pg-card-bg);
+    box-shadow: var(--pg-shadow-float);
+}
+.ws-cb-add-form .pg-field-label {
+    margin-bottom: -4px;
+}
+.ws-cb-add-status {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.ws-cb-add-status .ws-cb-dot {
+    position: absolute;
+    inset-inline-start: 12px;
+    pointer-events: none;
+}
+.ws-cb-add-status select {
+    width: 100%;
+    padding-inline-start: 28px;
+    border-radius: 999px;
+}
+.ws-cb-add-foot-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+}
+.ws-cb-sheet-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    display: flex;
+    align-items: flex-end;
+    background: var(--pg-scrim);
+}
+.ws-cb-menu.ws-cb-sheet {
+    position: static;
+    width: 100%;
+    max-height: 85vh;
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    border-radius: 26px 26px 0 0;
+}
+.ws-cb-sheet-grab {
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pg-tone-gray) 40%, transparent);
+}
+.ws-cb-sheet-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px 8px;
+    font-size: var(--pg-text-base);
+    font-weight: var(--pg-weight-title);
+}
+.ws-cb-sheet .ws-cb-mi {
+    min-height: 48px;
+    border-radius: 14px;
+}
+.ws-cb-sheet .ws-cb-tones {
+    gap: 10px;
+    padding-top: 4px;
+}
+.ws-cb-sheet .ws-cb-tone {
+    width: 30px;
+    height: 30px;
+}
+.ws-cb-sheet .ws-cb-mi .ws-cb-limit {
+    width: 72px;
+    height: 40px;
 }
 /* My Tasks' Board layout (workspace_my_tasks_board.js): the channel
    board's columns; on a phone one column a screen, snapped as it scrolls

@@ -101,6 +101,11 @@ if (!$_POST) {
         $liveform->mark_error('iban', $refusal);
     }
 
+    // A passive till is in no total, so it opens empty or active.
+    if (($refusal = erp_till_passive_refusal(1, (string) $liveform->get_field_value('is_active'), erp_kurus($liveform->get_field_value('opening_balance')))) !== '') {
+        $liveform->mark_error('is_active', $refusal);
+    }
+
     if ($liveform->check_form_errors() == true) {
         go(PATH . SOFTWARE_DIRECTORY . '/add_erp_till.php');
     }

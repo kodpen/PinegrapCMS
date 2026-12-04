@@ -747,6 +747,18 @@ function ws_assist_job_advance($job_id)
     }
 
     $item = db_item("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued' ORDER BY position LIMIT 1");
+
+    // The item is claimed before its request is written: a decision and
+    // the assistant's answer moving the job at the same moment would else
+    // both hand the same record over.
+    if (is_array($item)) {
+        db("UPDATE ws_assist_items SET status = 'running', started_at = '" . time() . "' WHERE id = '" . (int) $item['id'] . "' AND status = 'queued'");
+
+        if ((int) mysqli_affected_rows(db::$con) !== 1) {
+            return false;
+        }
+    }
+
     $request_id = is_array($item) ? ws_assist_request_add($job, $config) : 0;
 
     if ($request_id <= 0) {
@@ -757,7 +769,7 @@ function ws_assist_job_advance($job_id)
         return ws_assist_job_settle((int) $job['id']);
     }
 
-    db("UPDATE ws_assist_items SET status = 'running', request_id = '" . $request_id . "', started_at = '" . time() . "' WHERE id = '" . (int) $item['id'] . "'");
+    db("UPDATE ws_assist_items SET request_id = '" . $request_id . "' WHERE id = '" . (int) $item['id'] . "'");
     ws_assist_card_touch((int) $job['id']);
     ws_assist_kick_later();
 
@@ -783,6 +795,10 @@ function ws_assist_job_stop($job, $why, $by = 0)
 
     db("UPDATE ws_assist_items SET status = 'left' WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
     $left = (int) mysqli_affected_rows(db::$con);
+
+    // A request still waiting for the assistant is nothing in hand: it is
+    // cancelled, so a Stop ends the job now rather than after the queue.
+    $left += ws_assist_requests_cancel((int) $job['id']);
     ws_assist_log((int) $job['id'], 'stopped', array('why' => (string) $why, 'left' => $left) + (((int) $by > 0) ? array('by' => (int) $by) : array()));
 
     return $left;

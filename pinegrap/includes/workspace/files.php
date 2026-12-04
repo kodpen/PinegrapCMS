@@ -867,6 +867,8 @@ function ws_message_send_file_bytes($viewer, $channel, $body, $original_name, $b
         'file_group' => $group_head,
     )));
     $result['file_group'] = 0;
+    // The file kept, for a caller that tags it elsewhere (a task's "Files").
+    $result['file_id'] = $result['ok'] ? (int) $stored['file_id'] : 0;
 
     if ($result['ok'] && ($group_head > 0) && ws_file_group_mark($result['message_id'], $group_head)) {
         $result['file_group'] = $group_head;

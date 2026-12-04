@@ -45,6 +45,11 @@
  * (publish()'s fifth argument: key => reason), as a held row does.
  * The markup (#sdPublishSheet) and its texts (data-sdp-text, from lang())
  * are printed by includes/designer_screen.php.
+ * A design opened from a template and never saved: the sheet asks the
+ * server what Publish sets up on the site (designer/template_setup, the
+ * features the template needs that are off) and lists it above the pages;
+ * Publish selected runs it just before the save, and the result lists what
+ * was set up. The words come with the server's answer.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -214,6 +219,10 @@ var PgDesignerPublish = (function () {
     // The new versions published after the save: { todo, replace, done,
     // ask: key => why, reply, hold, rows }; null when none runs.
     var vrun = null;
+    // The template's set-up: { tpl, preview: answer or null, done: answer
+    // or null, ran }; null for a design not opened from a template or
+    // saved already.
+    var setup = null;
 
     function blockedKeys() {
         var out = {};
@@ -532,6 +541,92 @@ var PgDesignerPublish = (function () {
         }
     }
 
+    // The template a never-saved design was opened from, '' otherwise.
+    function setupTemplate() {
+        var d = (typeof sdDesign !== 'undefined' && sdDesign) ? sdDesign : null;
+        if (d && parseInt(d.styleId, 10) > 0) return '';
+        var inp = document.querySelector('#style_designer_form [name="style_template"]');
+        var id = inp ? String(inp.value || '') : '';
+        if (!id && d && d.template && typeof d.template.id === 'string') id = d.template.id;
+        return id;
+    }
+
+    function setupPost(run) {
+        var d = (typeof sdDesign !== 'undefined' && sdDesign) ? sdDesign : null;
+        var tok = (typeof software_token !== 'undefined' && software_token) ? software_token : '';
+        if (!tok) {
+            var t = document.querySelector('#style_designer_form input[name="token"]');
+            tok = t ? t.value : '';
+        }
+        var url = (d && d.apiUrl) ? d.apiUrl
+            : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
+        var body = { action: 'designer', sub_action: 'template_setup', template: setup.tpl, run: run ? 1 : 0, token: tok };
+        return fetch(url, { method: 'POST', body: JSON.stringify(body), credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (a) { return (a && a.status === 'success' && Array.isArray(a.items)) ? a : null; }, function () { return null; });
+    }
+
+    // The set-up's block: its heading, one line a switch, a note. In the
+    // pick view above the pages, in the result view above where they went.
+    function setupEl(ans, where) {
+        if (!ans || !ans.items.length) return null;
+        var box = document.createElement('div');
+        box.className = 'pb-2 sd-publish-setup';
+        box.setAttribute('data-sdp-setup', where);
+        var head = document.createElement('div');
+        head.className = 'small fw-semibold px-5 pt-4 pb-2';
+        head.textContent = String(ans.heading || '');
+        box.appendChild(head);
+        var list = document.createElement('ul');
+        list.className = 'list-group list-group-flush';
+        ans.items.forEach(function (it) {
+            var li = document.createElement('li');
+            li.className = 'list-group-item bg-transparent d-flex align-items-center gap-3';
+            li.setAttribute('data-setup', String(it.setup || '') + ':' + String(it.key || ''));
+            var ic = document.createElement('span');
+            ic.className = 'bi bi-toggle-on fg-success flex-shrink-0';
+            ic.setAttribute('aria-hidden', 'true');
+            var name = document.createElement('span');
+            name.className = 'flex-grow-1 text-truncate';
+            name.textContent = String(it.label || '');
+            var line = document.createElement('span');
+            line.className = 'small fg-secondary text-nowrap';
+            line.textContent = String(it.line || '');
+            li.appendChild(ic);
+            li.appendChild(name);
+            if (line.textContent) li.appendChild(line);
+            list.appendChild(li);
+        });
+        box.appendChild(list);
+        if (ans.note) {
+            var note = document.createElement('p');
+            note.className = 'small fg-secondary px-5 pt-2 mb-0';
+            note.textContent = String(ans.note);
+            box.appendChild(note);
+        }
+        return box;
+    }
+
+    function drawSetup() {
+        var root = el();
+        var list = root ? root.querySelector('[data-sdp-list]') : null;
+        if (!list) return;
+        var old = root.querySelector('[data-sdp-setup="pick"]');
+        if (old) old.parentNode.removeChild(old);
+        var b = (setup && !setup.ran) ? setupEl(setup.preview, 'pick') : null;
+        if (b) list.parentNode.insertBefore(b, list);
+    }
+
+    // Publish selected: the set-up first, then the save, whatever it
+    // answered (a failed set-up must not keep the pages off the site).
+    function setupThen(fn) {
+        if (!setup || setup.ran) { fn(); return; }
+        setup.ran = true;
+        drawSetup();
+        setupPost(true).then(function (ans) { setup.done = ans; fn(); });
+    }
+
     function draw() {
         var root = el();
         var list = root ? root.querySelector('[data-sdp-list]') : null;
@@ -609,6 +704,8 @@ var PgDesignerPublish = (function () {
         var res = el() ? el().querySelector('[data-sdp-result]') : null;
         if (!res) return;
         res.textContent = '';
+        var sb = setup ? setupEl(setup.done, 'done') : null;
+        if (sb) res.appendChild(sb);
         ['live', 'draft', 'kept'].forEach(function (k) {
             if (!out[k].length) return;
             var head = document.createElement('div');
@@ -674,7 +771,7 @@ var PgDesignerPublish = (function () {
                     return !!(root && root.open);
                 };
                 busy(true);
-                bridge.publish(p.publish, p.hold, report, p.reasons, p.checks);
+                setupThen(function () { bridge.publish(p.publish, p.hold, report, p.reasons, p.checks); });
             } else if (act === 'done') {
                 closeThen(function () {});
             } else if (act === 'page-draft') {
@@ -706,6 +803,20 @@ var PgDesignerPublish = (function () {
         openKey = b.reopen ? String(b.reopen) : '';
         defaults(current).forEach(function (k) { checked[k] = true; });
         if (openKey) checked[openKey] = true;
+        // What Publish sets up for the template: asked once a design, kept
+        // until it runs.
+        var tpl = setupTemplate();
+        if (!tpl) setup = null;
+        else if (!setup || setup.tpl !== tpl) {
+            setup = { tpl: tpl, preview: null, done: null, ran: false };
+            var mine = setup;
+            setupPost(false).then(function (ans) {
+                if (setup !== mine) return;
+                mine.preview = ans;
+                if (!saving) drawSetup();
+            });
+        }
+        drawSetup();
         bind(root);
         ask(Object.keys(checked));
         draw();

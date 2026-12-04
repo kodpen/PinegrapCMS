@@ -5587,6 +5587,22 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         }
     }
 
+    // The files it tags and the cover its Board card shows (ws_task_files.php),
+    // read only for a task that tags a file or a product.
+    $files = array();
+    $cover = null;
+
+    foreach ($refs as $ref) {
+        if ($ref['type'] === 'file') {
+            $files[] = $ref['id'];
+        }
+    }
+
+    if (!empty($files) || in_array('product', array_column($refs, 'type'), true)) {
+        $shown = ws_task_files_detail($viewer, $task)['cover'];
+        $cover = $shown ? array('file_id' => ($shown['file_id'] > 0) ? $shown['file_id'] : null, 'url' => $shown['url'], 'chosen' => $shown['chosen']) : null;
+    }
+
     return array(
         'id'                => (int) $task['id'],
         'number'            => ws_task_number($task['id']),
@@ -5614,6 +5630,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'checklist_done'    => (int) ($task['items_done'] ?? 0),
         'checklist_total'   => (int) ($task['items_total'] ?? 0),
         'notes_count'       => (int) ($task['notes_count'] ?? 0),
+        'files'             => array_values(array_unique($files)),
+        'cover'             => $cover,
         // The tasks it cannot start before, and the ones that wait for it
         // (task_links.php); the minutes spent on it (task_time.php).
         'blocked_by'        => isset($known['links'][$id]) ? $known['links'][$id]['blocked_by'] : ws_task_link_ids($task['id']),
@@ -5626,6 +5644,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'delegated_at'      => ($delegate !== '') ? api_time((int) ($task['delegated_at'] ?? 0)) : null,
         'assistant_working' => isset($working[$id]) ? (string) $working[$id] : null,
         'waiting_changes'   => (int) ($waiting[$id] ?? 0),
+        // The labels it carries, the team's first (labels.php).
+        'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
         // The task whose checklist item it was made of (subtasks.php).
         'parent'            => ((int) ($task['parent_task_id'] ?? 0) > 0) ? (int) $task['parent_task_id'] : null,
         'created_at'        => api_time($task['created_at']),
@@ -5660,6 +5680,8 @@ function ws_api_task_schema()
         'checklist_done'    => 'integer',
         'checklist_total'   => 'integer',
         'notes_count'       => 'integer',
+        'files'             => array('integer'),
+        'cover'             => 'object?',
         'blocked_by'        => array('integer'),
         'blocks'            => array('integer'),
         'time_minutes'      => 'integer',
@@ -5668,6 +5690,7 @@ function ws_api_task_schema()
         'delegated_at'      => 'datetime?',
         'assistant_working' => 'string?',
         'waiting_changes'   => 'integer',
+        'labels'            => array(array('id' => 'integer', 'name' => 'string', 'tone' => 'string', 'scope' => 'string', 'channel_id' => 'integer?', 'archived' => 'boolean')),
         'parent'            => 'integer?',
         'created_at'        => 'datetime',
         'updated_at'        => 'datetime',
@@ -5699,6 +5722,7 @@ function ws_api_tasks_known($ids)
         'time'    => ws_task_time_totals($ids),
         'waiting' => ws_task_delegation_waiting_map($ids),
         'working' => ws_task_delegation_open_map($ids),
+        'labels'  => ws_task_labels_map($ids),
     );
 }
 

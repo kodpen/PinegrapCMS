@@ -1,0 +1,221 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a channel's own board columns (includes/workspace/
+ * channel_stages.php): the five defaults, the column a task stands in, where
+ * a new column goes, who takes a deleted column's tasks, the add, change,
+ * move and delete rules, and the column fields of a task event.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+if (!defined('PG_INIT_LOADED')) {
+	define('PG_INIT_LOADED', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+
+function ws_stages_test_statuses()
+{
+	return array('todo' => 'To do', 'doing' => 'In progress', 'waiting' => 'Waiting', 'done' => 'Done', 'cancelled' => 'Cancelled');
+}
+
+// A board: To do | Building, Review (doing) | Waiting | Shipped, Archived (done) | Cancelled.
+function ws_stages_test_board()
+{
+	$rows = array(
+		array(11, 'To do', 'todo'),
+		array(12, 'Building', 'doing'),
+		array(13, 'Review', 'doing'),
+		array(14, 'Waiting', 'waiting'),
+		array(15, 'Shipped', 'done'),
+		array(16, 'Archived', 'done'),
+		array(17, 'Cancelled', 'cancelled'),
+	);
+	$out = array();
+
+	foreach ($rows as $position => $row) {
+		$out[] = array('id' => $row[0], 'name' => $row[1], 'status' => $row[2], 'position' => $position, 'tone' => 'gray', 'work_limit' => 0);
+	}
+
+	return $out;
+}
+
+function test_workspace_channel_stages_defaults()
+{
+	$rows = ws_channel_stages_defaults(ws_stages_test_statuses());
+
+	pg_assert_same(5, count($rows), 'one column a status');
+	pg_assert_same(array('todo', 'doing', 'waiting', 'done', 'cancelled'), array_column($rows, 'status'), 'in the order of the statuses');
+	pg_assert_same(array(0, 0, 0, 0, 0), array_column($rows, 'id'), 'not written yet');
+	pg_assert_same('In progress', $rows[1]['name'], 'named as the status');
+	pg_assert_same(array('gray', 'blue', 'amber', 'teal', 'rose'), array_column($rows, 'tone'), 'toned as the drawer\'s status pill');
+	pg_assert_same(8, count(ws_channel_stage_tones()), 'the eight tones');
+}
+
+function test_workspace_channel_stages_sorted()
+{
+	$rows = array(
+		array('id' => 3, 'position' => 1),
+		array('id' => 2, 'position' => 0),
+		array('id' => 1, 'position' => 1),
+	);
+
+	pg_assert_same(array(2, 1, 3), array_column(ws_channel_stages_sorted($rows), 'id'), 'by position, then by id');
+}
+
+function test_workspace_channel_stages_of_task()
+{
+	$board = ws_stages_test_board();
+
+	pg_assert_same(12, ws_channel_stage_of_task($board, 'doing', 0)['id'], 'stage 0 reads as the first column of the status');
+	pg_assert_same(13, ws_channel_stage_of_task($board, 'doing', 13)['id'], 'its own column');
+	pg_assert_same(15, ws_channel_stage_of_task($board, 'done', 13)['id'], 'a column of another status gives way to the status\'s first');
+	pg_assert_same(11, ws_channel_stage_of_task($board, 'todo', 99)['id'], 'a deleted column too');
+	pg_assert_same(16, ws_channel_stage_of_task($board, 'done', 16)['id'], 'a second Done column holds its tasks');
+	pg_assert_same(null, ws_channel_stage_of_task(array(), 'todo', 0), 'no column on a channel that made none');
+}
+
+function test_workspace_channel_stages_find()
+{
+	$board = ws_stages_test_board();
+
+	pg_assert_same('Review', ws_channel_stage_find($board, 13)['name'], 'by id');
+	pg_assert_same('Review', ws_channel_stage_find($board, '13')['name'], 'by id as text');
+	pg_assert_same('Shipped', ws_channel_stage_find($board, 'done')['name'], 'a status names its first column');
+	pg_assert_same(null, ws_channel_stage_find($board, 0), 'no column 0');
+	pg_assert_same(null, ws_channel_stage_find($board, 'nope'), 'no such status');
+	pg_assert_same('Waiting', ws_channel_stage_find(ws_channel_stages_defaults(ws_stages_test_statuses()), 'waiting')['name'], 'the defaults by status');
+}
+
+function test_workspace_channel_stages_insert_at()
+{
+	$board = ws_stages_test_board();
+
+	pg_assert_same(3, ws_channel_stage_insert_at($board, 'doing'), 'after the last In progress column');
+	pg_assert_same(4, ws_channel_stage_insert_at($board, 'waiting'), 'after Waiting, before Done');
+	pg_assert_same(6, ws_channel_stage_insert_at($board, 'done'), 'after the last Done column');
+	pg_assert_same(0, ws_channel_stage_insert_at(array(), 'todo'), 'at the end of an empty board');
+}
+
+function test_workspace_channel_stages_heir()
+{
+	$board = ws_stages_test_board();
+
+	pg_assert_same(12, ws_channel_stage_heir($board, 13)['id'], 'the nearest column of its status on the left');
+	pg_assert_same(13, ws_channel_stage_heir($board, 12)['id'], 'else the nearest on the right');
+	pg_assert_same(15, ws_channel_stage_heir($board, 16)['id'], 'a Done column hands to the other');
+	pg_assert_same(null, ws_channel_stage_heir($board, 11), 'the last column of a status has none');
+	pg_assert_same(null, ws_channel_stage_heir($board, 17), 'nor has Cancelled');
+	pg_assert_same(null, ws_channel_stage_heir($board, 99), 'nor a column not on the board');
+
+	// A column moved away from its status's others still finds them.
+	$moved = array($board[1], $board[0], $board[3], $board[2]);
+
+	pg_assert_same(12, ws_channel_stage_heir($moved, 13)['id'], 'the left one, however far');
+}
+
+function test_workspace_channel_stages_add_rules()
+{
+	$board = ws_stages_test_board();
+	$statuses = ws_stages_test_statuses();
+
+	$ok = ws_channel_stage_add_rules($board, array('name' => '  Waiting   for parts ', 'status' => 'waiting'), $statuses);
+	pg_assert_true($ok['ok'], 'a Waiting column may be added');
+	pg_assert_same(array('name' => 'Waiting for parts', 'status' => 'waiting', 'tone' => 'amber', 'work_limit' => 0), $ok['clean'], 'the name folded, the status\'s tone');
+	pg_assert_same(4, $ok['at'], 'after the last Waiting column');
+
+	pg_assert_true(ws_channel_stage_add_rules($board, array('name' => 'Delivered', 'status' => 'done', 'tone' => 'green'), $statuses)['ok'], 'Done may hold several columns');
+	pg_assert_same('status', ws_channel_stage_add_rules($board, array('name' => 'Dropped', 'status' => 'cancelled'), $statuses)['field'], 'Cancelled keeps one');
+	pg_assert_same('status', ws_channel_stage_add_rules($board, array('name' => 'X', 'status' => 'later'), $statuses)['field'], 'not a status');
+	pg_assert_same('name', ws_channel_stage_add_rules($board, array('name' => '   ', 'status' => 'todo'), $statuses)['field'], 'a name is asked');
+	pg_assert_same('tone', ws_channel_stage_add_rules($board, array('name' => 'X', 'status' => 'todo', 'tone' => 'pink'), $statuses)['field'], 'one of the eight tones');
+	pg_assert_same(5, ws_channel_stage_add_rules($board, array('name' => 'X', 'status' => 'doing', 'work_limit' => '5'), $statuses)['clean']['work_limit'], 'a work limit');
+	pg_assert_same('work_limit', ws_channel_stage_add_rules($board, array('name' => 'X', 'status' => 'done', 'work_limit' => 3), $statuses)['field'], 'a Done column takes no work limit');
+
+	$long = ws_channel_stage_add_rules($board, array('name' => str_repeat('ş', 80), 'status' => 'todo'), $statuses);
+	pg_assert_same(WS_CHANNEL_STAGE_NAME_MAX, mb_strlen($long['clean']['name'], 'UTF-8'), 'cut at the longest name, by characters');
+
+	$full = array();
+
+	for ($i = 1; $i <= WS_CHANNEL_STAGES_MAX; $i++) {
+		$full[] = array('id' => $i, 'name' => 'C' . $i, 'status' => 'todo', 'position' => $i, 'tone' => 'gray', 'work_limit' => 0);
+	}
+
+	pg_assert_false(ws_channel_stage_add_rules($full, array('name' => 'One more', 'status' => 'todo'), $statuses)['ok'], 'at most twelve columns');
+}
+
+function test_workspace_channel_stages_limit_rule()
+{
+	pg_assert_same(0, ws_channel_stage_limit_rule('', 'doing')['value'], 'empty is none');
+	pg_assert_same(7, ws_channel_stage_limit_rule(' 7 ', 'todo')['value'], 'a whole number');
+	pg_assert_false(ws_channel_stage_limit_rule('-1', 'todo')['ok'], 'not below none');
+	pg_assert_false(ws_channel_stage_limit_rule('2.5', 'todo')['ok'], 'not a fraction');
+	pg_assert_false(ws_channel_stage_limit_rule(WS_CHANNEL_STAGE_LIMIT_MAX + 1, 'todo')['ok'], 'not past the highest');
+	pg_assert_true(ws_channel_stage_limit_rule(0, 'done')['ok'], 'none on a Done column');
+	pg_assert_false(ws_channel_stage_limit_rule(2, 'cancelled')['ok'], 'no limit on Cancelled');
+}
+
+function test_workspace_channel_stages_change_rules()
+{
+	$board = ws_stages_test_board();
+
+	$ok = ws_channel_stage_change_rules($board[2], array('name' => 'Code review', 'tone' => 'violet', 'work_limit' => '4'));
+	pg_assert_same(array('name' => 'Code review', 'tone' => 'violet', 'work_limit' => 4), $ok['clean'], 'rename, recolour, limit');
+
+	pg_assert_true(ws_channel_stage_change_rules($board[6], array('name' => 'Dropped', 'tone' => 'gray'))['ok'], 'Cancelled renamed and recoloured');
+	pg_assert_same('work_limit', ws_channel_stage_change_rules($board[6], array('work_limit' => 1))['field'], 'but given no work limit');
+	pg_assert_same('work_limit', ws_channel_stage_change_rules($board[4], array('work_limit' => 1))['field'], 'nor a Done column');
+	pg_assert_same(array(), ws_channel_stage_change_rules($board[2], array('status' => 'done'))['clean'], 'the status never changes');
+	pg_assert_false(ws_channel_stage_change_rules($board[2], array())['ok'], 'nothing to change');
+	pg_assert_same('name', ws_channel_stage_change_rules($board[2], array('name' => ''))['field'], 'no empty name');
+}
+
+function test_workspace_channel_stages_move_rules()
+{
+	$board = ws_stages_test_board();
+
+	pg_assert_same(array(11, 13, 12, 14, 15, 16, 17), ws_channel_stage_move_rules($board, 13, -1)['order'], 'one place left');
+	pg_assert_same(array(11, 12, 13, 14, 16, 15, 17), ws_channel_stage_move_rules($board, 15, 1)['order'], 'one place right');
+	pg_assert_false(ws_channel_stage_move_rules($board, 11, -1)['ok'], 'the first goes no further left');
+	pg_assert_false(ws_channel_stage_move_rules($board, 17, 1)['ok'], 'the last no further right');
+	pg_assert_false(ws_channel_stage_move_rules($board, 12, -1)['ok'], 'not past the first column of its status');
+	pg_assert_false(ws_channel_stage_move_rules($board, 14, 1)['ok'], 'nor past its last');
+	pg_assert_false(ws_channel_stage_move_rules($board, 99, 1)['ok'], 'a column not on the board');
+}
+
+function test_workspace_channel_stages_delete_rules()
+{
+	$board = ws_stages_test_board();
+
+	$ok = ws_channel_stage_delete_rules($board, 16);
+	pg_assert_true($ok['ok'], 'a second Done column may go');
+	pg_assert_same(15, $ok['heir']['id'], 'its tasks go to the other');
+	pg_assert_false(ws_channel_stage_delete_rules($board, 14)['ok'], 'the last Waiting column stays');
+	pg_assert_false(ws_channel_stage_delete_rules($board, 17)['ok'], 'Cancelled stays');
+	pg_assert_false(ws_channel_stage_delete_rules($board, 99)['ok'], 'a column not on the board');
+}
+
+function test_workspace_channel_stages_event_fields()
+{
+	// Without a database the channel has no columns: 0 and null.
+	$task = array('id' => 5, 'title' => 'T', 'status' => 'todo', 'priority' => 'normal', 'due_date' => null, 'department_id' => 0, 'channel_id' => 3, 'creator_id' => 1, 'stage_id' => 0);
+
+	pg_assert_same(array('stage_id' => 0, 'stage_name' => null), ws_task_stage_fields($task), 'a channel that made no column');
+
+	$payload = ws_task_event_payload($task, array(2));
+	pg_assert_true(array_key_exists('stage_id', $payload) && array_key_exists('stage_name', $payload), 'every task event carries the column');
+	pg_assert_same('tasks:read', ws_webhook_event_scopes()['workspace.task.column_changed'] ?? '', 'the column event is read with tasks:read');
+}

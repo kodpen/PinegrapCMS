@@ -42,7 +42,21 @@ function test_erp_quote_link_state_of_the_link()
 	pg_assert_same('used', erp_quote_link_state(erp_quote_links_test_link(array('used_at' => $now - 5)), erp_quote_links_test_quote(array('status' => 'accepted')), $now), 'used');
 	pg_assert_same('revoked', erp_quote_link_state(erp_quote_links_test_link(array('revoked_at' => $now - 5)), $quote, $now), 'revoked');
 	pg_assert_same('revoked', erp_quote_link_state(erp_quote_links_test_link(array('revoked_at' => 1, 'used_at' => 1)), $quote, $now), 'revoked wins');
-	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now - 1)), $quote, $now), 'expired by date');
+	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now - 1)), erp_quote_links_test_quote(array('valid_until' => date('Y-m-d', strtotime('-1 day')))), $now), 'expired by date');
+}
+
+// The link runs to the end of the quote's valid until day as it stands now:
+// a date moved on after the link was made (an edit, or Open again on an
+// expired quote) moves the link with it, as the Guest link card promises.
+function test_erp_quote_link_follows_the_quote_date()
+{
+	$now = time();
+	$issued_for = erp_quote_links_test_link(array('expires_at' => $now - 60));
+
+	pg_assert_same('open', erp_quote_link_state($issued_for, erp_quote_links_test_quote(), $now), 'valid until moved on after the link was made');
+	pg_assert_same('expired', erp_quote_link_state(erp_quote_links_test_link(array('expires_at' => $now + 86400)), erp_quote_links_test_quote(array('valid_until' => date('Y-m-d', strtotime('-1 day')))), $now), 'valid until moved back');
+	pg_assert_same('open', erp_quote_link_state($issued_for, erp_quote_links_test_quote(array('valid_until' => '0000-00-00')), $now), 'a quote without a date');
+	pg_assert_same((int) mktime(23, 59, 59, 12, 31, 2026), erp_quote_link_runs_until(erp_quote_links_test_quote(array('valid_until' => '2026-12-31'))), 'what the card prints');
 }
 
 function test_erp_quote_link_state_asks_the_quote()
@@ -51,7 +65,7 @@ function test_erp_quote_link_state_asks_the_quote()
 	$link = erp_quote_links_test_link();
 	$past = date('Y-m-d', strtotime('-2 days'));
 
-	pg_assert_same('closed', erp_quote_link_state($link, erp_quote_links_test_quote(array('valid_until' => $past)), $now), 'expired quote');
+	pg_assert_same('expired', erp_quote_link_state($link, erp_quote_links_test_quote(array('valid_until' => $past)), $now), 'expired quote');
 	pg_assert_same('closed', erp_quote_link_state($link, erp_quote_links_test_quote(array('status' => 'invoiced', 'invoice_status' => 'issued')), $now), 'invoiced');
 	pg_assert_same('closed', erp_quote_link_state($link, erp_quote_links_test_quote(array('status' => 'cancelled')), $now), 'cancelled');
 	pg_assert_same('closed', erp_quote_link_state($link, erp_quote_links_test_quote(array('status' => 'rejected')), $now), 'rejected');
@@ -285,4 +299,33 @@ function test_erp_quote_link_signs_only_the_quote_shown()
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php');
 	pg_assert_contains('name="d" value="\' . h(erp_signature_document_hash_quote($quote)) . \'"', $page, 'the form carries what it showed');
 	pg_assert_contains("erp_quote_link_accept(\$token, \$png, \$signer_name, \$shown_hash)", $page);
+}
+
+// The Guest link card says the link works only while the customer could
+// accept through it: a quote signed, expired, cancelled or invoiced since the
+// link was made keeps the link row live, yet the page refuses it.
+function test_erp_quote_guest_link_card_reads_the_link_state()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+
+	pg_assert_contains("erp_quote_link_state(\$live_link, array_merge(\$quote, array('signed' => (\$signature !== null) ? 1 : 0)), time()) === 'open'", $page);
+	pg_assert_contains("\$runs_until = erp_quote_link_runs_until(\$quote);", $page, 'the date the link runs to now');
+	pg_assert_contains("'A guest link starting with {var:1} is still out, but it does not accept the quote as it stands now.'", $page);
+	pg_assert_true(strpos($page, "\$live_link['expires_at']") === false, 'not the date at issue');
+}
+
+// Pressing Sign and accept on an empty pad says to draw: the pad posts an
+// empty value, which is no drawing that "could not be read".
+function test_erp_quote_signing_an_empty_pad()
+{
+	pg_assert_false(pg_signature_png_from_data_url(''), 'an empty pad posts nothing usable');
+
+	$guest = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_quote.php');
+	pg_assert_true(strpos($guest, "if (\$drawn === '') {") !== false
+		&& strpos($guest, "if (\$drawn === '') {") < strpos($guest, 'erp_quote_link_accept($token'), 'the guest page');
+	pg_assert_contains("lang('Draw the signature in the box before signing.')", $guest);
+
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+	pg_assert_true(strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") !== false
+		&& strpos($panel, "if ((string) (\$_POST['signature'] ?? '') === '') {") < strpos($panel, "\$stored = erp_signature_store('quote'"), 'Edit Sales Quote');
 }

@@ -88,6 +88,9 @@
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
 - product-picture-tiles.md: Plan (owner 2026-12-01): the Pictures card of the product and product group screens and the variant strip on one part, picture tiles, with a picture's menu and upload options; steps PT1-PT7
 - record-page-staff-preview.md: Plan (owner 2026-12-01): signed-in staff who may edit a form's records see a record that is not live on its designed page, marked "not live"; one step, RP1
+- record-pages-measured-steps-2.md: Steps RP4 to RP6 of plan record-pages-measured: the SEO tables take records, the pass audits each public record, the SEO panel and score column on the record screens
+- record-pages-measured-steps.md: Steps RP1 to RP3 of plan record-pages-measured: content forms out of the reply counts, a visit landing on its record, records ranked among the pages by title
+- record-pages-measured.md: Plan (owner 2026-12-04): a record page (blog post, collection record) is measured as a page of its own: no reply count, its own visits in the page lists, its own SEO audit
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - sales-map-world.md: Plan (owner 2026-12-03): the Sales map card draws the world map when the home country has no region map; one step, SW1, from a tested branch
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
@@ -97,7 +100,7 @@
 - shop-desk-first-use-steps.md: Steps OL1 and OS1 of shop-desk-first-use: the Orders list's empty state, the order screen of a counter sale, what the cancel box says and the cancelled order's rows
 - shop-desk-first-use.md: Plan (owner 2026-12-02): what a first counter sale, its cancel and a first shipping method meet in the panel; five steps that share no file, OL1, OS1, SM1, SZ1, CS1
 - site-problem-report-steps.md: Steps SR1 to SR6 of the site problem report plan: the summary and its preview, the Kodpen API's intake, consent and the daily send, panel JavaScript errors, the reader's rule
-- site-problem-report.md: Plan (owner 2026-12-02, after the launch): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
+- site-problem-report.md: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
 - site-units-setting.md: Plan (owner 2026-12-01): a site-wide choice of units, kilograms and centimetres or pounds and inches, for the boxes that take a weight or a size; one config column; steps UN1, UN2
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
@@ -108,6 +111,10 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
+- template-refresh-steps-2.md: Steps TR19 to TR46 of plan template-refresh: the templates whose own look is made, and the features each one gets
+- template-refresh-steps-3.md: Steps TF3 to TF7 of plan template-refresh: new palettes and looks, Publish onto a site that has pages, a template's several suggestions, what a deleted design leaves
+- template-refresh-steps.md: Steps TR1 to TR18 of plan template-refresh: the templates whose own look is not made or half made, and the features each one gets
+- template-refresh.md: Plan (owner 2026-12-04): shipped design templates get the features built after them, switched on and set up at publish; an updated template gets its own look; new palettes and looks
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from

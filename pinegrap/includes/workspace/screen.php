@@ -293,6 +293,12 @@ function ws_js_strings()
         'tr_no_date'             => lang('No date'),
         'tr_no_repeat'           => lang('Does not repeat'),
         'tr_none'                => lang('None'),
+        'tr_files'               => lang('Files'),
+        'tr_cover'               => lang('Cover'),
+        'tr_use_cover'           => lang('Use as cover'),
+        'tr_add_file'            => lang('Add a file'),
+        'tr_file_open'           => lang('Open the file'),
+        'tr_file_menu'           => ws_js_template('What to do with {var:1}', 1),
         'tr_no_assistant'        => lang('Not handed to an assistant'),
         'tr_no_description'      => lang('No description'),
         'tr_part_of'             => ws_js_template('Part of {var:1}', 1),
@@ -347,6 +353,7 @@ function ws_js_strings()
         'note_placeholder'       => lang('Write a note… @ mentions someone, # tags a record'),
         'notes'                  => lang('Notes'),
         'notes_count'            => ws_js_template('{var:1} notes', 1),
+        'files_count'            => ws_js_template('{var:1} files', 1),
         'nothing_found'          => lang('Nothing found.'),
         'notify_all'             => lang('Tell me about every message'),
         'notify_mentions'        => lang('Only when I am mentioned'),
@@ -543,6 +550,8 @@ function ws_js_strings()
         'copied'                 => lang('Copied.'),
         'copy_link'              => lang('Copy the link'),
         'copy_number'            => lang('Copy the task number'),
+        'duplicate_task'         => lang('Duplicate'),
+        'task_copy_note'         => ws_js_template('A copy of {var:1}. Its dates, notes and time spent are not copied.', 1),
         'copy_text'              => lang('Copy the text'),
         // A reader's highlights (assets/js/workspace_highlights.js).
         'hl_toolbar'             => lang('Highlight'),
@@ -1049,7 +1058,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
 
     // The search box of every screen (palette.php) and a channel's board
     // (channel_board.php).
-    $strings = array_merge($strings, ws_palette_js_strings(), ws_channel_board_js_strings(), ws_memory_js_strings(), ws_channel_agents_js_strings(), ws_channel_activity_js_strings(), ws_conversation_timeline_js_strings(), ws_agent_card_js_strings(), ws_agent_feedback_js_strings(), ws_person_card_js_strings(), ws_person_status_js_strings(), ws_message_ref_js_strings());
+    $strings = array_merge($strings, ws_palette_js_strings(), ws_channel_board_js_strings(), ws_memory_js_strings(), ws_channel_agents_js_strings(), ws_channel_activity_js_strings(), ws_conversation_timeline_js_strings(), ws_agent_card_js_strings(), ws_agent_feedback_js_strings(), ws_person_card_js_strings(), ws_person_status_js_strings(), ws_message_ref_js_strings(), ws_labels_js_strings());
     // The time spent on tasks and the tasks they wait for
     // (assets/js/workspace_task_time.js, workspace_task_links.js).
     $strings = array_merge($strings, ws_task_time_js_strings(), ws_task_links_js_strings());

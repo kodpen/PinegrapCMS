@@ -174,6 +174,16 @@
             meta.appendChild(h.el('span', 'ws-mt-due' + (late ? ' is-late' : ''), task.due_label));
         }
 
+        // The files it tags: a paper clip and the count, no picture.
+        if (task.files_count) {
+            var clip = h.el('span', 'ws-mt-files');
+
+            clip.appendChild(h.icon('bi-paperclip'));
+            clip.appendChild(document.createTextNode(String(task.files_count)));
+            clip.title = h.t('files_count', task.files_count);
+            meta.appendChild(clip);
+        }
+
         if ((task.priority === 'urgent') || (task.priority === 'high')) {
             meta.appendChild(h.el('span', 'pg-pill ' + ((task.priority === 'urgent') ? 'pg-tone-rose' : 'pg-tone-amber'), (h.boot().priorities || {})[task.priority] || task.priority));
         }

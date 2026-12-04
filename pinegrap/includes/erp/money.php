@@ -946,26 +946,18 @@ function erp_money_out($kurus, $show_sign = true)
 }
 
 /**
- * Format kurus for the screen, in a named currency.
+ * What a figure in a currency is written with: the base symbol for the base
+ * currency, the symbol the currencies table lists for another, else its ISO
+ * code after the figure. A symbol stored as an entity (&euro;) comes back as
+ * the character it stands for; plain text, for callers to escape.
  *
- * The symbol comes from the currencies table (the base symbol for the base
- * currency; the ISO code when the store does not list the currency). No
- * conversion happens here: the amount is already in that currency. The
- * store-side price helpers multiply by the visitor's exchange rate, which is
- * right for a shop window and wrong for a ledger - an operator whose browser
- * had picked another currency for the shop would otherwise read every ERP
- * figure converted, under the wrong symbol.
- *
- * @param int    $kurus
  * @param string $currency_code
- * @param bool   $show_sign  true keeps a leading minus on negative amounts
- * @return string  Plain text, for callers to put through h()
+ * @return array  array('symbol' => string, 'suffix' => string)
  */
-function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
+function erp_currency_marks($currency_code)
 {
     static $symbols = null;
 
-    $kurus = (int) $kurus;
     $currency_code = strtoupper(trim((string) $currency_code));
 
     $symbol = '';
@@ -990,11 +982,35 @@ function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
         }
     }
 
-    // An entity such as &euro; is written as the character it stands for:
-    // the output is plain text that callers escape themselves.
     if (($symbol !== '') && (mb_substr($symbol, 0, 1) === '&')) {
         $symbol = html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
+
+    return array('symbol' => $symbol, 'suffix' => $suffix);
+}
+
+/**
+ * Format kurus for the screen, in a named currency.
+ *
+ * The symbol comes from the currencies table (the base symbol for the base
+ * currency; the ISO code when the store does not list the currency). No
+ * conversion happens here: the amount is already in that currency. The
+ * store-side price helpers multiply by the visitor's exchange rate, which is
+ * right for a shop window and wrong for a ledger - an operator whose browser
+ * had picked another currency for the shop would otherwise read every ERP
+ * figure converted, under the wrong symbol.
+ *
+ * @param int    $kurus
+ * @param string $currency_code
+ * @param bool   $show_sign  true keeps a leading minus on negative amounts
+ * @return string  Plain text, for callers to put through h()
+ */
+function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
+{
+    $kurus = (int) $kurus;
+    $marks = erp_currency_marks($currency_code);
+    $symbol = $marks['symbol'];
+    $suffix = $marks['suffix'];
 
     $separators = erp_number_separators();
     $output = $symbol . number_format(abs($kurus) / 100, 2, $separators['decimal'], $separators['thousands']) . $suffix;

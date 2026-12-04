@@ -41,7 +41,11 @@ function test_ad_region_widget_rotation()
 	pg_assert_same(array('__ad_ride' => 'carousel', '__ad_interval' => '4000', '__ad_wrap' => 'true'),
 		pg_aw_rotation(array('slideshow' => 1, 'slideshow_interval' => 4, 'slideshow_continuous' => 1)), 'a continuous slideshow');
 	pg_assert_same('false', pg_aw_rotation(array('slideshow' => 1, 'slideshow_interval' => 0, 'slideshow_continuous' => 0))['__ad_wrap'], 'stops after the last ad');
-	pg_assert_same('1000', pg_aw_rotation(array('slideshow' => 1, 'slideshow_interval' => 0, 'slideshow_continuous' => 1))['__ad_interval'], 'at least a second');
+	// A blank Interval is stored as 0: the region turns at the carousel's
+	// usual five seconds, not every second.
+	pg_assert_same('5000', pg_aw_rotation(array('slideshow' => 1, 'slideshow_interval' => 0, 'slideshow_continuous' => 1))['__ad_interval'], 'a blank interval is five seconds');
+	pg_assert_same('5000', pg_aw_rotation(array('slideshow' => 1, 'slideshow_interval' => '', 'slideshow_continuous' => 1))['__ad_interval'], 'an empty interval is five seconds');
+	pg_assert_same('1000', pg_aw_rotation(array('slideshow' => 1, 'slideshow_interval' => 1, 'slideshow_continuous' => 1))['__ad_interval'], 'one second when asked');
 	pg_assert_same(array('__ad_ride' => 'false', '__ad_interval' => 'false', '__ad_wrap' => 'true'), pg_aw_rotation(null), 'no slideshow: the visitor turns it');
 }
 

@@ -92,6 +92,7 @@ function test_find_replace_rules_screen_pins()
 	pg_assert_contains('data-confirm-content=', $source, 'Find & Replace asks before writing');
 	pg_assert_contains("'name'  => 'scope[]'", $source, 'scope boxes are liveform fields and come back as ticked');
 	pg_assert_contains("'touch'", $source, 'changed rows get their last-modified columns');
+	pg_assert_contains("'columns'      => ['content', 'caption'],", $source, 'an ad\'s caption is searched with its content');
 }
 
 function test_find_replace_rules_snippet_ellipsis_only_when_cut()
