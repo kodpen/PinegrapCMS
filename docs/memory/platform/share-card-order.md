@@ -10,7 +10,7 @@ module: share_card
 - Rewritten at most daily for the same title and signature; read again and written under `<order>.lock`, so two languages or pages printed at once both stay.
 
 ## Why per page and not per language?
-- Fixed in the share card bug hunt: with one entry per language, two pages showing one record or product under different titles overwrote each other on every view, so the first page's shared link answered 404 and the file was rewritten each time.
+- Fixed in #13358: with one entry per language, two pages showing one record or product under different titles overwrote each other on every view, so the first page's shared link answered 404 and the file was rewritten each time.
 - An entry keyed by the language alone (written before) is still read, and is dropped when its page writes again.
 
 ## Which entry answers a request?
@@ -18,4 +18,4 @@ module: share_card
 
 ## How long is it kept?
 - A served card touches its PNG and its order file, each at most daily (`pg_share_card_keep()`); the daily sweep removes both after 30 days untouched (`share-card-address.md`).
-- Fixed in the same hunt: only the PNG was touched before, so a page served from its cache, or an item no page printed any more, lost its order file after 30 days and its still-shared address answered 404.
+- Fixed in #13358: only the PNG was touched before, so a page served from its cache, or an item no page printed any more, lost its order file after 30 days and its still-shared address answered 404.
