@@ -74,9 +74,19 @@ function mp_remote_products_read($account, $page, $run, $seconds = 12) {
 
 	$total = 0;
 
-	// A ceiling well past any real store, so a marketplace that never says
-	// "last" cannot keep the screen asking for ever.
-	while ($page < 2000) {
+	while (true) {
+
+		// A marketplace that never says "last" stops here with an error. An
+		// answer of "not done" from the ceiling would have the screen ask for
+		// the same page again at once, for ever.
+		if (!mp_remote_products_page_allowed($page)) {
+
+			return mp_error(lang(array(
+				'string' => 'The read stopped after {var:1} pages: {var:2} did not say the list had ended.',
+				'vars'   => array(pg_format_number($page, 0), mp_provider_name($account['provider']))
+			)), false, array('next' => $page));
+
+		}
 
 		$result = mp_call($account['provider'], 'remote_products', array($account, $page));
 
@@ -118,6 +128,13 @@ function mp_remote_products_read($account, $page, $run, $seconds = 12) {
 	}
 
 	return mp_ok(array('done' => false, 'next' => $page, 'pages' => $pages, 'total' => $total, 'read' => $read));
+
+}
+
+// Whether a read may ask for this page: a ceiling well past any real store.
+function mp_remote_products_page_allowed($page) {
+
+	return (int) $page < 2000;
 
 }
 

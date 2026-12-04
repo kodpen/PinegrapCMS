@@ -93,3 +93,21 @@ function test_marketplace_remote_products_same_code_is_exact()
 	pg_assert_false(mp_remote_products_same_code('ABC-1', 'abc-1'));
 	pg_assert_false(mp_remote_products_same_code('ŞAPKA-01', 'SAPKA-01'));
 }
+
+// A read that reaches the page ceiling used to answer "not done, next 2000";
+// the screen asked for page 2000 again at once, the loop ran no page and gave
+// the same answer, so the screen kept asking for ever.
+function test_marketplace_remote_products_read_stops_at_the_page_ceiling()
+{
+	pg_assert_true(mp_remote_products_page_allowed(0));
+	pg_assert_true(mp_remote_products_page_allowed(1999));
+	pg_assert_false(mp_remote_products_page_allowed(2000), 'page 2000 is past the ceiling');
+	pg_assert_false(mp_remote_products_page_allowed(2500));
+
+	$source = remote_products_test_source('includes/api/outbound/remote_products.php');
+
+	pg_assert_contains("if (!mp_remote_products_page_allowed(\$page)) {", $source,
+		'the read checks the ceiling before every page');
+	pg_assert_false(strpos($source, 'while ($page < 2000)') !== false,
+		'the ceiling no longer ends the stretch as "not done", which the screen asks again for ever');
+}
