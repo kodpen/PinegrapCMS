@@ -198,3 +198,15 @@ function test_mail_webhook_mailgun_retry_is_no_bounce()
 	$read = pg_mail_mailgun_webhook(json_encode($raw), array());
 	pg_assert_same('soft', $read[0]['kind'], 'retries given up after hours: one soft bounce');
 }
+
+function test_mail_webhook_confirm_visit_failure_is_answered()
+{
+	pg_assert_same(200, pg_mail_webhook_confirm_answer(array('ok' => true, 'status' => 200)));
+	pg_assert_same(502, pg_mail_webhook_confirm_answer(array('ok' => false, 'status' => 0, 'errno' => 28)), 'a timed-out visit lets SNS send the confirmation again');
+	pg_assert_same(502, pg_mail_webhook_confirm_answer(array('ok' => false, 'status' => 403)));
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_webhook.php');
+	$confirm = strpos($source, "} elseif (\$decided['action'] === 'confirm') {");
+	$seen = strpos($source, "} elseif (pg_mail_webhook_seen(");
+	pg_assert_true(($confirm !== false) && ($seen !== false) && ($confirm < $seen), 'a confirmation is not marked seen before its visit');
+}
