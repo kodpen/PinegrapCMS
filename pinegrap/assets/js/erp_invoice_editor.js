@@ -43,6 +43,12 @@
     var directionSelect = document.getElementById('direction');
     var currencySelect = document.getElementById('currency');
     var rateInput = document.getElementById('exchange_rate');
+    // A stored draft's box showing the rate it took from the history
+    // (erp_invoice_form_rate_auto()) follows the date like a box this
+    // script filled; a rate entered by hand carries no mark and stays.
+    if (rateInput && rateInput.closest('[data-erp-rate-stored="1"]')) {
+        rateInput.setAttribute('data-erp-rate-auto', '1');
+    }
     var issueDateInput = document.getElementById('issue_date');
 
     var productsUrl = root.getAttribute('data-products-url');

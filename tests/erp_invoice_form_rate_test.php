@@ -79,7 +79,8 @@ function test_erp_invoice_form_rate_wired_into_the_edit_screens()
 	$dir = PG_FUNCTIONS_DIR . '/';
 	$form = (string) file_get_contents($dir . 'includes/erp/invoice_form.php');
 	pg_assert_contains('erp_invoice_form_rate($typed, erp_fx_rate_for($currency, $issue_date), $issue_date, $stored, $currency)', $form);
-	pg_assert_contains("\$rate_field['data-erp-rate-auto'] = '1';", $form);
+	pg_assert_contains("(\$rate_auto ? ' data-erp-rate-stored=\"1\"' : '')", $form);
+	pg_assert_contains("closest('[data-erp-rate-stored=\"1\"]')", (string) file_get_contents($dir . 'assets/js/erp_invoice_editor.js'));
 
 	pg_assert_contains('erp_invoice_form_read($liveform, $user, $invoice)', (string) file_get_contents($dir . 'edit_erp_invoice_draft.php'));
 	pg_assert_contains('erp_invoice_form_read($liveform, $user, $quote)', (string) file_get_contents($dir . 'edit_erp_quote.php'));

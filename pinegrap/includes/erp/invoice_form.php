@@ -382,12 +382,12 @@ function erp_invoice_form_cards($liveform, $options = array())
             'type' => 'text', 'id' => 'exchange_rate', 'name' => 'exchange_rate',
             'class' => 'form-control text-end', 'maxlength' => '20', 'inputmode' => 'decimal',
             'autocomplete' => 'off', 'placeholder' => lang('rate of the issue date'));
-        // A stored draft shows the rate it took from the history: marked as
-        // filled by the editor, it follows a changed issue date. A rate
-        // entered by hand is left unmarked and stays.
-        if (erp_invoice_form_rate_auto((string) $liveform->get_field_value('exchange_rate'), $options['stored'] ?? null, (string) $liveform->get_field_value('currency'))) {
-            $rate_field['data-erp-rate-auto'] = '1';
-        }
+        // A stored draft shows the rate it took from the history: the editor
+        // (erp_invoice_editor.js) marks that box as filled by itself, so it
+        // follows a changed issue date. A rate entered by hand is left
+        // unmarked and stays. liveform prints only data-pg-* attributes on a
+        // field, so the mark sits on the field's column.
+        $rate_auto = erp_invoice_form_rate_auto((string) $liveform->get_field_value('exchange_rate'), $options['stored'] ?? null, (string) $liveform->get_field_value('currency'));
 
         $output_fx = '
                 <div class="col-12 md:col-6 my-3">
@@ -396,7 +396,7 @@ function erp_invoice_form_cards($liveform, $options = array())
                         'type' => 'select', 'id' => 'currency', 'name' => 'currency',
                         'class' => 'form-control', 'options' => erp_fx_currency_options())) . '
                 </div>
-                <div class="col-12 md:col-3 my-3">
+                <div class="col-12 md:col-3 my-3"' . ($rate_auto ? ' data-erp-rate-stored="1"' : '') . '>
                     <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '</label>
                     ' . $liveform->output_field($rate_field) . '
                     <div class="form-text">' . h(lang(array('string' => '{var:1} per unit of the document currency. Leave empty to use the recorded rate of the issue date.', 'vars' => $base))) . (!empty($rate_hints) ? (' ' . h(implode(', ', $rate_hints))) : '') . '</div>
