@@ -30613,6 +30613,111 @@ button.ws-ack-count:hover {
 .wsf-bar-break {
   display: none;
 }
+/* The view switch and the tools after it (barRows() in workspace_flow.js):
+   from 768 px no box of its own, its children laid out by the bar. */
+.wsf-bar-tools {
+  display: contents;
+}
+.wsf-problems-count {
+  display: none;
+}
+/* Under 768 px the bar is two rows that never wrap. The head row, 48 px:
+   the flow's name taking the room left, its state as a dot (the words as
+   its tooltip and, visually hidden, its text), Publish and ⋯; the chevron
+   of the flow's card gives way to ⋯'s first row. The tools row: the view
+   switch, Problems as its icon and count, Try and "Add a box" on one line
+   that scrolls sideways. A bar window hangs from the bar, not from its
+   button, so the scrolling row does not clip it. */
+@media (max-width: 767.98px) {
+  .wsf-bar {
+    position: relative;
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 8px 4px;
+  }
+  .wsf-bar > * {
+    flex: 0 0 auto;
+  }
+  .wsf-bar > .wsf-name,
+  .wsf-bar > .wsf-name-text {
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 0;
+    max-width: none;
+  }
+  .wsf-bar > .wsf-name-text,
+  .wsf-bar > .wsf-read-only,
+  .wsf-bar > .wsf-publish-owner {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wsf-bar > .wsf-name-text {
+    line-height: 44px;
+  }
+  .wsf-bar .wsf-pop-wrap {
+    position: static;
+  }
+  .wsf-bar .wsf-name-more {
+    display: none;
+  }
+  .wsf-bar > .wsf-status {
+    gap: 0;
+    padding: 0 4px;
+    background: none;
+    box-shadow: none;
+    font-size: 0;
+  }
+  .wsf-bar > .wsf-save:not(.fg-danger),
+  .wsf-problems-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .wsf-problems-count {
+    display: inline;
+  }
+  .wsf-bar > .pg-button.wsf-bar-end,
+  .wsf-bar > .wsf-bar-end > .pg-icon-button {
+    position: relative;
+  }
+  .wsf-bar > .pg-button.wsf-bar-end::after,
+  .wsf-bar > .wsf-bar-end > .pg-icon-button::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+  .wsf-bar > .wsf-bar-end > .pg-icon-button::after {
+    inset: -6px;
+  }
+  .wsf-bar-tools {
+    display: flex;
+    flex: 1 0 100%;
+    order: 1;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .35rem;
+    min-width: 0;
+    padding-block: 8px 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .wsf-bar-tools::-webkit-scrollbar {
+    display: none;
+  }
+  .wsf-bar-tools > * {
+    flex: 0 0 auto;
+  }
+  .wsf-bar-tools .wsf-add-box {
+    margin-bottom: 0;
+  }
+}
 /* Short of room from 768 px, the view switch gives way first: its icons
    only, the labels kept for screen readers and as tooltips. */
 @media (min-width: 768px) and (max-width: 1279.98px) {
@@ -30630,18 +30735,17 @@ button.ws-ack-count:hover {
    so Publish never stands alone on a row of its own. */
 @media (min-width: 768px) and (max-width: 1199.98px) {
   .wsf-bar .wsf-name { flex: 1 1 8rem; min-width: 0; }
-  .wsf-bar > .wsf-view,
-  .wsf-bar > .wsf-view ~ * { order: 3; }
-  .wsf-bar > .wsf-view { margin-inline: 0; }
-  .wsf-bar > .wsf-view + * { margin-left: auto; }
-  .wsf-bar > .wsf-view ~ .wsf-bar-break {
+  .wsf-bar-tools > * { order: 3; }
+  .wsf-bar-tools > .wsf-view { margin-inline: 0; }
+  .wsf-bar-tools > .wsf-view + * { margin-left: auto; }
+  .wsf-bar-tools ~ .wsf-bar-break {
     display: block;
     flex-basis: 100%;
     order: 2;
     height: 0;
   }
-  .wsf-bar > .wsf-view ~ .wsf-bar-end { order: 1; }
-  .wsf-bar > .wsf-view ~ .wsf-bar-break + .wsf-bar-end { margin-left: auto; }
+  .wsf-bar-tools ~ .wsf-bar-end { order: 1; }
+  .wsf-bar-tools ~ .wsf-bar-break + .wsf-bar-end { margin-left: auto; }
 }
 /* The whole Flows editor in a full-screen layer over a channel (flowLayer()
    in workspace.js): its bar, then the editor filling the rest; the page
