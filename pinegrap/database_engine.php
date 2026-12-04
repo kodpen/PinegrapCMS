@@ -411,7 +411,10 @@ $engine_name = function ($engine) {
 $engine_button = function ($action, $table, $label, $icon, $class, $confirm, $enabled, $title = '') {
     // A row button is one of many with the same label: the table name,
     // hidden from view, tells a screen reader which table it acts on.
-    return '<button type="button" class="btn btn-sm ' . $class . ' pg-engine-action text-nowrap" data-action="' . h($action) . '" data-table="' . h($table) . '" data-confirm="' . h($confirm) . '"'
+    // A toolbar button passes look A's pg-button recipe; a row button the
+    // small Bootstrap one.
+    $class = (strpos($class, 'pg-button') === 0) ? $class : ('btn btn-sm ' . $class);
+    return '<button type="button" class="' . $class . ' pg-engine-action text-nowrap" data-action="' . h($action) . '" data-table="' . h($table) . '" data-confirm="' . h($confirm) . '"'
         . (($title !== '') ? ' title="' . h($title) . '"' : '')
         . ($enabled ? '' : ' disabled') . '><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . h($label)
         . (($table !== '') ? '<span class="visually-hidden"> ' . h($table) . '</span>' : '') . '</button>';
@@ -1223,12 +1226,14 @@ echo '
             ' . $liveform->output_errors() . '
             ' . $liveform->output_notices() . '
 
-            <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-                ' . $engine_button('check_all', '', lang('Check all tables'), 'bi-clipboard-check', 'btn-text theme-secondary', lang('Check all tables now? Every table is read in full and a broken MyISAM table is repaired; on a large database that takes minutes. Take a backup first.'), $engine_tools) . '
-                <a class="btn btn-sm btn-text theme-secondary" href="backups.php"><i class="bi bi-archive me-1" aria-hidden="true"></i>' . h(lang('Backup Manager')) . '</a>
-                <a class="btn btn-sm btn-text theme-secondary" href="welcome.php"><i class="bi bi-heart-pulse me-1" aria-hidden="true"></i>' . h(lang('System Status')) . '</a>' . ((((int) $user['role'] === 0) && !pg_hosted()) ? '
-                <a class="btn btn-sm btn-text theme-secondary" href="software_repair.php#rerun"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>' . h(lang('Run upgrade steps again')) . '</a>' : '') . '
-            </nav>
+            ' . pg_screen_toolbar(array(
+                'secondary' => array(
+                    $engine_button('check_all', '', lang('Check all tables'), 'bi-clipboard-check', 'pg-button pg-button-ghost', lang('Check all tables now? Every table is read in full and a broken MyISAM table is repaired; on a large database that takes minutes. Take a backup first.'), $engine_tools),
+                    '<a class="pg-button pg-button-ghost" href="backups.php"><i class="bi bi-archive" aria-hidden="true"></i>' . h(lang('Backup Manager')) . '</a>',
+                    '<a class="pg-button pg-button-ghost" href="welcome.php"><i class="bi bi-heart-pulse" aria-hidden="true"></i>' . h(lang('System Status')) . '</a>',
+                    ((((int) $user['role'] === 0) && !pg_hosted()) ? '<a class="pg-button pg-button-ghost" href="software_repair.php#rerun"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Run upgrade steps again')) . '</a>' : ''),
+                ),
+            ), array('class' => 'navigation')) . '
 
             ' . $engine_alerts . '
 

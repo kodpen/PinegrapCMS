@@ -168,18 +168,19 @@ echo pg_page_shell($shell) . '
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->output_notices() . '
-            <nav id="button_bar" class="pg-toolbar my-3" aria-label="' . h(lang('Button Bar')) . '">
-                <form method="post" action="audit_run.php" class="d-inline">
-                    ' . get_token_field() . '
-                    <input type="hidden" name="pass" value="a11y">
-                    <button type="submit" name="submit_check" value="1" class="btn btn-sm btn-text theme-secondary"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . h(lang('Check Pages Now')) . '</button>
-                </form>
-                <a class="btn btn-sm btn-text theme-secondary" href="view_accessibility.php?pdf=1"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . h(lang('Download PDF')) . '</a>
-                <a class="btn btn-sm btn-text theme-secondary" href="' . h(pg_settings_link('privacy', 'pgset-a11y-statement')) . '"><i class="bi bi-universal-access me-1" aria-hidden="true"></i>' . h(lang('Create the statement page')) . '</a>
-                <a class="btn btn-sm btn-text theme-secondary" href="view_accessibility.php?statement=1" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>' . h(lang('Print the statement')) . '</a>
-                <div class="pg-toolbar-grow"></div>
-                ' . pg_filter_select('code', $code_options, $code, array('label' => lang('Automatic check'), 'icon' => 'funnel', 'action' => 'view_accessibility.php')) . '
-            </nav>
+            ' . pg_screen_toolbar(array(
+                'secondary' => array(
+                    '<form method="post" action="audit_run.php" class="d-inline">
+                        ' . get_token_field() . '
+                        <input type="hidden" name="pass" value="a11y">
+                        <button type="submit" name="submit_check" value="1" class="pg-button pg-button-ghost"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Check Pages Now')) . '</button>
+                    </form>',
+                    '<a class="pg-button pg-button-ghost" href="view_accessibility.php?pdf=1"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . h(lang('Download PDF')) . '</a>',
+                    '<a class="pg-button pg-button-ghost" href="' . h(pg_settings_link('privacy', 'pgset-a11y-statement')) . '"><i class="bi bi-universal-access" aria-hidden="true"></i>' . h(lang('Create the statement page')) . '</a>',
+                    '<a class="pg-button pg-button-ghost" href="view_accessibility.php?statement=1" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i>' . h(lang('Print the statement')) . '</a>',
+                ),
+                'search'    => pg_filter_select('code', $code_options, $code, array('label' => lang('Automatic check'), 'icon' => 'funnel', 'action' => 'view_accessibility.php')),
+            ), array('class' => 'my-3')) . '
             <p class="small fg-secondary mb-0">' . $output_status . '</p>
             <div class="card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Checklist')) . '</h2>
