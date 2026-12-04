@@ -46,7 +46,7 @@
     // A stored draft's box showing the rate it took from the history
     // (erp_invoice_form_rate_auto()) follows the date like a box this
     // script filled; a rate entered by hand carries no mark and stays.
-    if (rateInput && rateInput.closest('[data-erp-rate-stored="1"]')) {
+    if (rateInput && rateInput.parentNode.querySelector('[data-erp-rate-stored="1"]')) {
         rateInput.setAttribute('data-erp-rate-auto', '1');
     }
     var issueDateInput = document.getElementById('issue_date');

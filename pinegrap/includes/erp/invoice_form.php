@@ -386,7 +386,7 @@ function erp_invoice_form_cards($liveform, $options = array())
         // (erp_invoice_editor.js) marks that box as filled by itself, so it
         // follows a changed issue date. A rate entered by hand is left
         // unmarked and stays. liveform prints only data-pg-* attributes on a
-        // field, so the mark sits on the field's column.
+        // field, so the mark is an empty span beside it.
         $rate_auto = erp_invoice_form_rate_auto((string) $liveform->get_field_value('exchange_rate'), $options['stored'] ?? null, (string) $liveform->get_field_value('currency'));
 
         $output_fx = '
@@ -396,9 +396,9 @@ function erp_invoice_form_cards($liveform, $options = array())
                         'type' => 'select', 'id' => 'currency', 'name' => 'currency',
                         'class' => 'form-control', 'options' => erp_fx_currency_options())) . '
                 </div>
-                <div class="col-12 md:col-3 my-3"' . ($rate_auto ? ' data-erp-rate-stored="1"' : '') . '>
+                <div class="col-12 md:col-3 my-3">
                     <label for="exchange_rate" class="form-label">' . lang('Exchange Rate') . '</label>
-                    ' . $liveform->output_field($rate_field) . '
+                    ' . $liveform->output_field($rate_field) . ($rate_auto ? '<span class="d-none" data-erp-rate-stored="1"></span>' : '') . '
                     <div class="form-text">' . h(lang(array('string' => '{var:1} per unit of the document currency. Leave empty to use the recorded rate of the issue date.', 'vars' => $base))) . (!empty($rate_hints) ? (' ' . h(implode(', ', $rate_hints))) : '') . '</div>
                 </div>';
     }
