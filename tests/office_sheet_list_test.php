@@ -356,3 +356,50 @@ JS
 	pg_assert_same(array('b' => 1, 'bd' => 'rb'), $result['cellD4'], 'the range\'s last cell gets its right and bottom');
 	pg_assert_same(array('border' => 'outline', 'bold' => true), $result['sent'], 'the save sends the border as chosen, not the sides');
 }
+
+// One save takes at most 5000 entries and 100 steps (a change of a format,
+// a row, a column, a sheet or a size, or a run of typed cells next to each
+// other), or it refuses every change: a change that would take the list past
+// either is not made.
+function test_office_sheet_list_save_room()
+{
+	$result = office_sheet_list_test_node(<<<'JS'
+var out = {};
+var list = [];
+for (var n = 1; n <= 50; n++) {
+	L.cell(list, 0, 'A' + n, 'x');
+	L.format(list, 0, [n, 1, n, 1], 'bold', true);
+}
+out.load = L.load(list);
+var more = list.concat([{ sheet: 0, cell: 'A60', value: 'y' }]);
+out.oneMore = L.over(list, more);
+var cells = list.concat([{ sheet: 0, cell: 'A60', value: 'y' }]);
+cells = cells.concat([{ sheet: 0, cell: 'A61', value: 'z' }]);
+out.runGrows = L.over(more, cells);
+out.shorter = L.over(more, list);
+var many = [];
+for (var c = 0; c < 5001; c++) {
+	many.push({ sheet: 0, cell: 'B' + (c + 1), value: 'v' });
+}
+out.many = L.over(many.slice(0, 4990), many);
+out.manyLoad = L.load(many);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('entries' => 100, 'steps' => 100), $result['load'], 'every typed cell between two formats is a step of its own, as the save counts it');
+	pg_assert_same(true, $result['oneMore'], 'a step past the save\'s 100 is refused');
+	pg_assert_same(false, $result['runGrows'], 'a cell typed next to the last typed cell adds no step');
+	pg_assert_same(false, $result['shorter'], 'a change that shortens the list always passes');
+	pg_assert_same(true, $result['many'], 'an entry past the save\'s 5000 is refused');
+	pg_assert_same(array('entries' => 5001, 'steps' => 1), $result['manyLoad'], 'typed cells next to each other are one step');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js');
+
+	pg_assert_true(false !== strpos($source, 'listOver(kept, trial)'), 'every change of the grid is checked against the save\'s room before it is kept');
+	pg_assert_true(false !== strpos($source, 'strings.list_full'), 'a change refused for room says so on the status line');
+}
