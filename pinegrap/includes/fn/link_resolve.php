@@ -199,6 +199,25 @@ function pg_link_maps_fold($maps)
 }
 
 /**
+ * The name an address in the old format (pages/about, files/logo.png) is
+ * sent to for good by the router: the rest after that first part, which
+ * the router compares without letter case.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_link_old_address_name($name)
+{
+    $name = (string) $name;
+
+    while (in_array(strtolower(substr($name, 0, 6)), array('pages/', 'files/'), true)) {
+        $name = (string) substr($name, 6);
+    }
+
+    return $name;
+}
+
+/**
  * The form a short link stores a pasted old address in, which the router
  * also looks a name up by: _ for a space, one slash between parts, none at
  * either end. The rule of pg_short_link_path_name(), kept here as the
@@ -233,7 +252,7 @@ function pg_link_short_link_stored_name($name)
  */
 function pg_link_resolve_item($item_name, $maps, $form_names = array())
 {
-    $item_name = (string) $item_name;
+    $item_name = pg_link_old_address_name($item_name);
     $pages = isset($maps['pages']) ? $maps['pages'] : array();
 
     if (($item_name === '') || ($item_name === 'index.php')) {
@@ -362,7 +381,7 @@ function pg_link_lookup_names($items)
     $slugs = array();
 
     foreach ((array) $items as $item) {
-        $item = (string) $item;
+        $item = pg_link_old_address_name($item);
 
         if ($item === '') {
             continue;

@@ -162,6 +162,17 @@
         return { result: null, item: item };
     }
 
+    // pg_link_old_address_name()
+    function oldAddressName(name) {
+        name = String(name);
+
+        while (['pages/', 'files/'].indexOf(lower(name.substr(0, 6))) >= 0) {
+            name = name.substr(6);
+        }
+
+        return name;
+    }
+
     // pg_link_short_link_stored_name()
     function shortLinkStoredName(name) {
         return trimSlashes(String(name).replace(/ /g, '_').replace(/\/{2,}/g, '/'), true, true);
@@ -224,7 +235,7 @@
     // pg_link_resolve_item(); formNames is an object (name => true) or a
     // function returning one, called only for a form list address.
     function resolveItem(item, maps, formNames) {
-        item = String(item);
+        item = oldAddressName(item);
         maps = maps || {};
 
         var pages = maps.pages || {};
@@ -318,7 +329,7 @@
         }
 
         (items || []).forEach(function (item) {
-            item = String(item);
+            item = oldAddressName(item);
 
             if (item === '') {
                 return;

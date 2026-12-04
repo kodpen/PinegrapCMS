@@ -275,3 +275,19 @@ function test_link_resolve_short_link_by_its_stored_form()
 	pg_assert_true(in_array('blog/old_post', $names['items'], true), 'the stored form is looked up');
 	pg_assert_true(in_array('Old_Page', $names['items'], true), 'the stored form of a spaced name is looked up');
 }
+
+function test_link_resolve_old_address_format_reaches_the_new_name()
+{
+	// The router sends /pages/about and /files/logo.png to /about and
+	// /logo.png for good: an old link in content is not broken.
+	pg_assert_same(array('page', 2), link_resolve_test_type_id('/pages/about'));
+	pg_assert_same(array('page', 2), link_resolve_test_type_id('/PAGES/about'));
+	pg_assert_same(array('file', 10), link_resolve_test_type_id('/files/logo.png'));
+	pg_assert_same(array('product', 20), link_resolve_test_type_id('/pages/shop/red-shirt'));
+	pg_assert_same(array('page', 1), link_resolve_test_type_id('/pages/'));
+	pg_assert_same(array('unknown', 0), link_resolve_test_type_id('/pages/missing'));
+
+	$names = pg_link_lookup_names(array('pages/shop/red-shirt'));
+	pg_assert_true(in_array('shop', $names['items'], true), 'the page under the old address is looked up');
+	pg_assert_same(array('red-shirt'), $names['slugs']);
+}
