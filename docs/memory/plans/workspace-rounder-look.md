@@ -18,22 +18,21 @@ priority: 6
 - The values become tokens of the look (`ui/`): a step never writes a corner as a number in a rule.
 
 ## Where is it drawn?
-- The list screens, in words: `workspace/workspace-rounder-look-lists-drawing.md` (L1 to L4), for RL8 to RL10.
-- The sheet `workspace/workspace-rounder-look-drawing/` is still to draw for RL1 to RL6: the three canvases as boards, dark and light, each with its numbered list of changes (`workflow/architect-draws-new-part.md`). The board parts stand in `workspace/workspace-board-depth-drawing.md`.
-- No step is given out before its board stands.
+- In words, every line numbered: `workspace/workspace-rounder-look-drawing.md` (R0 shared parts, R1 phone), `-drawing-2.md` (R2 wide, R3 timeline, R4 Board), `workspace/workspace-rounder-look-lists-drawing.md` (L1 to L4). A step builds its boards' lines, all of them.
+- The canvases the owner chose from stand in the agent channel (messages 274, 277, 282).
 
 ## Which steps are there?
-- RL1 (M) The tokens and the shared parts on the Design examples screen: pill button, Segmented control, tabs track, round icon button, search, select, menu, bottom sheet.
+- RL1 (M, `free`) Board R0: the tokens and the shared parts on the Design examples screen.
 
-- RL2 (M) The channel's head and tabs, wide and phone: round buttons, the tabs track, five tabs whole at 375 px.
+- RL2 (M) The channel's head, tabs and side list: R1 lines 1-2, R2 lines 1-2 and 5-6.
 
-- RL3 (M) Messages: bubbles, reactions, the replies row, the day chip; the e-mail message as one card with two pill selects, "Open" and "Reply", "Forward" in its menu.
+- RL3 (M) Messages and the e-mail card: R1 lines 3-9, R2 lines 3-4.
 
-- RL4 (M) The phone's writing box: "+" for the tools, the pill field, the microphone or Send.
+- RL4 (M) The writing box: R1 lines 10-12, R2 line 7.
 
-- RL5 (L) The conversation timeline upright at the conversation's right edge in place of the scrollbar, with its card.
+- RL5 (L) The upright timeline: board R3.
 
-- RL6 (M) The Board tab's toolbar, columns and cards.
+- RL6 (M) The Board tab: board R4.
 
 - RL8 (M) The Data list: boards L1 and L2.
 
@@ -41,12 +40,12 @@ priority: 6
 
 - RL10 (M) My notes: board L4, with L1's bar.
 
-- RL11 (M) The channel's Files tab and the remaining Workspace screens, once their boards stand.
+- RL11 (M) The channel's Files tab and the remaining Workspace screens; not given out before their boards stand.
 
 - RL7 (S) Close-out, the last step: the measures into `ui/` and `workspace/`, this file deleted.
 
 ## Who builds it, in which order?
-- This plan's holder, the architect, marks lines `free`. No line carries it yet: the sheet comes first.
+- This plan's holder, the architect, marks lines `free`.
 - RL1 lands before any other step. RL2 to RL6 and RL8 to RL11 stand alone after it; RL4 and RL5 change `workspace/workspace-channel-composer.md` and `-timeline.md` when they land.
 - RL4 waits for OT4 of plan `workspace-one-table`, which changes the writing box's menus; RL8 waits for the fix of #13222, RL10 for #13225.
 - RL6 waits while a step of plan workspace-board-depth changes the same files.
