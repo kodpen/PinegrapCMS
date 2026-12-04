@@ -77,6 +77,7 @@ function pg_payment_stripe_fields()
             'label'      => lang('Webhook Signing Secret'),
             'help'       => lang('In Stripe: Signing secret, on the webhook destination\'s page.') . ' ' . lang('Starts with whsec_. Without it Stripe\'s messages are refused.'),
             'max_length' => 255,
+            'pattern'    => '/^whsec_[A-Za-z0-9]+$/',
         ),
         array(
             'name'       => 'publishable_key',
@@ -84,6 +85,9 @@ function pg_payment_stripe_fields()
             'help'       => lang('In Stripe: API keys › Publishable key.') . ' ' . lang('Starts with pk_test_ or pk_live_. Test keys take test cards only.'),
             'required'   => true,
             'max_length' => 255,
+            // The checkout prints this key on the page: a secret key typed
+            // here would be shown to every visitor.
+            'pattern'    => '/^pk_(test|live)_[A-Za-z0-9]+$/',
         ),
         array(
             'name'       => 'secret_key',
@@ -92,6 +96,7 @@ function pg_payment_stripe_fields()
             'help'       => lang('In Stripe: API keys › Secret key.') . ' ' . lang('Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.'),
             'required'   => true,
             'max_length' => 255,
+            'pattern'    => '/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/',
         ),
         array(
             'name'  => 'link',
