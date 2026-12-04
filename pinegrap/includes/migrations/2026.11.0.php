@@ -296,6 +296,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_task_labels();          // 11.0.309
 	upgrade_2026_11_0_ws_task_cover();           // 11.0.310
 	upgrade_2026_11_0_ws_task_parent();          // 11.0.306
+	upgrade_2026_11_0_form_awaits_reply();       // 11.0.312
 
 }
 
@@ -3039,7 +3040,7 @@ function upgrade_2026_11_0_marketplace_map_code_bin() {
 // them (the newest answer of each person, channel and purpose stays).
 function upgrade_2026_11_0_audit_retention() {
 
-	install_add_column('config', 'audit_log_retention_years', "TINYINT UNSIGNED NOT NULL DEFAULT 2");
+	install_add_column('config', 'audit_log_retention_years', "TINYINT NOT NULL DEFAULT 2");
 
 	install_note('Privacy: the audit trail now keeps its lines for 2 years and the consent log its history for 3 years; the general job removes older lines once a day. The consent answer in force for each person is always kept. The audit trail period can be changed under Site Settings › Accounts and sign-in › Audit Trail.');
 
@@ -9886,7 +9887,7 @@ function upgrade_2026_11_0_ws_mail_priority_source() {
 	}
 
 	$columns = array(
-		'priority'  => "TINYINT UNSIGNED NOT NULL DEFAULT 2",
+		'priority'  => "TINYINT NOT NULL DEFAULT 2",
 		'source'    => "VARCHAR(10) NOT NULL DEFAULT 'mail'",
 		'source_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
 	);
@@ -10463,5 +10464,27 @@ function upgrade_2026_11_0_ws_task_parent() {
 	install_add_index('ws_tasks', 'idx_parent', "INDEX idx_parent (parent_task_id)");
 
 	install_note('Workspace: an item of a task\'s own checklist can be made a task of its own, a sub-task; the item then follows that task. Nothing changes in existing tasks.');
+
+}
+
+// 11.0.312 - Whether a form waits for a reply (includes/fn/custom_form.php,
+// pg_cf_awaits_reply_value()). custom_form_pages.awaits_reply: 1 the form's
+// submissions wait for a reply, 0 they do not, 2 not chosen, when the form's
+// fields decide (a form with a text area waits). The default is 2, so no row
+// is rewritten and every form, old or new, starts by that rule. Column
+// approved by the owner.
+function upgrade_2026_11_0_form_awaits_reply() {
+
+	if (!install_table_exists('custom_form_pages')) {
+
+		install_skipped('custom_form_pages does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('custom_form_pages', 'awaits_reply', "TINYINT NOT NULL DEFAULT 2");
+
+	install_note('Forms: each form gets a place for whether its submissions wait for a reply. Nothing changes yet; every form keeps counting as it does today.');
 
 }
