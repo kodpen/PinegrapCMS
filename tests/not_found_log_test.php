@@ -270,3 +270,29 @@ function test_not_found_log_screen_and_the_short_link_screen_it_opens()
 		pg_assert_true(strpos($source, "'?id=' . \$liveform->get_field_value('id'));") === false, $file . ': a refused save keeps send_to');
 	}
 }
+
+// A short link in the Recycle Bin does not answer: router.php goes on to the
+// page lookup and then to the * patterns. A page, a file or a live pattern
+// that has the name answers it, and the row says so instead of the bin.
+function test_not_found_log_binned_link_gives_way_to_what_answers()
+{
+	$binned = pg_not_found_log_answer_take(null, 'short_link', array('id' => 4, 'recycled' => '1'));
+
+	pg_assert_same(array('state' => 'binned', 'id' => 4), $binned, 'a binned link alone holds the name');
+	pg_assert_same(array('state' => 'page', 'id' => 0), pg_not_found_log_answer_take($binned, 'page', array('name' => 'x')), 'a page with the name answers');
+	pg_assert_same(array('state' => 'file', 'id' => 0), pg_not_found_log_answer_take($binned, 'file', array('name' => 'x')), 'so does a file');
+
+	$live = pg_not_found_log_answer_take(null, 'short_link', array('id' => 5, 'recycled' => '0'));
+
+	pg_assert_same(array('state' => 'redirect', 'id' => 5), $live, 'a live link');
+	pg_assert_same($live, pg_not_found_log_answer_take($live, 'short_link', array('id' => 4, 'recycled' => '1')), 'a live link wins over a binned one of the same name');
+	pg_assert_same($live, pg_not_found_log_answer_take($live, 'page', array('name' => 'x')), 'a live link answers before the page');
+
+	$reserved = array('state' => 'reserved', 'id' => 0);
+
+	pg_assert_same($reserved, pg_not_found_log_answer_take($reserved, 'page', array('name' => 'x')), 'a language directory stays one');
+
+	$out = array('a' => $binned, 'b' => $live, 'c' => $reserved, 'd' => array('state' => 'page', 'id' => 0));
+
+	pg_assert_same(array('a', 'e'), pg_not_found_log_pattern_open(array('a', 'b', 'c', 'd', 'e'), $out), 'a pattern is asked for a binned name and for a name nothing answers');
+}
