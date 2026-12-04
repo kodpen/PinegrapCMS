@@ -1172,6 +1172,15 @@
         return sizeIn(px * 3 / 4, 1, MAX_HEIGHT);
     }
 
+    // A width or height typed into the size field, as the save takes it
+    // (pg_office_size_request()): rounded to two decimals, above 0 and up
+    // to `high`; null for anything else.
+    function sizeTyped(text, high) {
+        var value = Math.round(Number(String(text).replace(',', '.')) * 100) / 100;
+
+        return (String(text).trim() === '' || !isFinite(value) || value <= 0 || value > high) ? null : value;
+    }
+
     // The borders the Borders menu offers, in its order.
     var BORDERS = [['none', 'bi-border'], ['all', 'bi-border-all'], ['outline', 'bi-border-outer'], ['bottom', 'bi-border-bottom']];
 
@@ -4757,9 +4766,9 @@
             node.appendChild(problem);
 
             function keep() {
-                var value = Number(String(input.value).replace(',', '.'));
+                var value = sizeTyped(input.value, high);
 
-                if (String(input.value).trim() === '' || !isFinite(value) || value <= 0 || value > high) {
+                if (value === null) {
                     problem.textContent = fill(strings.size_bad, high);
                     problem.hidden = false;
                     field.classList.add('is-invalid');
@@ -4769,7 +4778,7 @@
                 }
 
                 closeMenu(false);
-                setSize(op, at, Math.round(value * 100) / 100);
+                setSize(op, at, value);
 
                 if (!shown.cell && axis === 'column' && headButton(at)) {
                     headButton(at).focus({ preventScroll: true });
@@ -11783,7 +11792,8 @@
             widthPx: widthPx,
             heightPx: heightPx,
             widthOf: widthOf,
-            heightOf: heightOf
+            heightOf: heightOf,
+            typed: sizeTyped
         },
         // A document's bold, italic and underline, which read no page: the
         // look the server sent, carried over a changed text, and the
