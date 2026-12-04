@@ -620,3 +620,12 @@ function test_picker_value_folder()
 	pg_assert_same(40, pg_picker_value_folder(40, true, null), 'without a record (inside a binned folder) the bin folder stays');
 	pg_assert_same(40, pg_picker_value_folder(40, true, '0'), 'a record without a folder changes nothing');
 }
+
+// A stored name finds its file whatever the letter case, as the database
+// compares names; an id stays an id.
+function test_picker_value_key()
+{
+	pg_assert_same(pg_picker_value_key('Logo.PNG', 'name'), pg_picker_value_key('logo.png', 'name'), 'a hand-typed name in another case is the same file');
+	pg_assert_same(12, pg_picker_value_key('12', 'id'));
+	pg_assert_same(12, pg_picker_value_key(12, 'id'));
+}
