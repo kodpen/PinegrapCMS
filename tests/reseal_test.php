@@ -477,3 +477,23 @@ function test_reseal_registry_covers_feeds_links_and_tiles()
 		pg_assert_true(isset($labels[$tiles['area']]), $tiles['area']);
 	}
 }
+
+// An old key longer than 32 characters (set by hand) never sealed a card
+// number: the card is skipped instead of stopping the whole re-seal with the
+// card cipher's "key is too large" error, which left every later area under a
+// key that was already gone. The other kinds still carry over.
+function test_reseal_long_old_key_does_not_stop_the_run()
+{
+	$long = str_repeat('k', 40);
+	$card = encrypt_credit_card_number('4111111111111111', 'other-key');
+
+	pg_assert_same('skipped', pg_reseal_value(array('area' => 'cards', 'kind' => 'card'), $card, '', $long, 'new-key')['status']);
+	$plain = pg_reseal_value(array('area' => 'cards', 'kind' => 'card'), '4111111111111111', '', $long, 'new-key');
+	pg_assert_same('4111111111111111', decrypt_credit_card_number($plain['value'], 'new-key'));
+
+	list($cipher, $iv) = encrypt_string_with_iv('token-1', $long);
+	$result = pg_reseal_value(array('area' => 't', 'kind' => 'iv'), $cipher . ':' . $iv, '', $long, 'new-key');
+	$parts = explode(':', $result['value'], 2);
+
+	pg_assert_same('token-1', decode_ssl_keys($parts[0], $parts[1], 'new-key'));
+}
