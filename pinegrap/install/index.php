@@ -8789,6 +8789,8 @@ function get_tables() {
 		'ws_templates',
 		'ws_task_time',
 		'ws_task_links',
+		'ws_labels',
+		'ws_task_labels',
 		'ws_approvals',
 		'ws_approval_people',
 		'ws_approval_guests',
