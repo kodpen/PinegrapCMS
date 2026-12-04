@@ -666,7 +666,7 @@ description: Generated from the module field of the memory files: each includes/
 - `ws_task_files`: [[workspace-task-files-cover]]
 - `xero`: [[xero-connection]], [[xero-tax-rates]]
 - `xero_page`: [[xero-connection]], [[xero-tax-rates]]
-- `xlsx_write`: [[workflow-tables-export]]
+- `xlsx_write`: [[workflow-tables-export]], [[xlsx-sheet-names]]
 - `zone_list_edit`: [[list-table-quick-edit-zones]]
 
 ## How does a module get on this list?

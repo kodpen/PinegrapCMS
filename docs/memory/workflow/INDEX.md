@@ -151,6 +151,7 @@
 - bug-hunt-areas-erp-stock-counts.md: Bug hunt of ERP stock counts (2026-12-04): untracked and bundle lines on apply, products a location kept above the count, the API refusal codes; issue #13161
 - bug-hunt-areas-erp-waybills.md: The bug hunt of the ERP delivery notes (waybills.php, waybill_form.php, the four screens, the drawer, the API): the four faults fixed, what was read clean, what was left
 - bug-hunt-areas-event-tickets.md: Second bug hunt of event tickets (2026-12-02, #12927): the switch, tickets on payment, mail, key, the door, an event's tickets, the API; five faults fixed, what read clean
+- bug-hunt-areas-excel-export.md: Bug hunt of the Excel export (2026-12-04, PR #13277): xlsx writer, lists' Export to Excel, Paraşüt sheets, ERP export, report workbooks; three faults fixed, what read clean
 - bug-hunt-areas-express-order-widget.md: Bug hunt of the express order widget (2026-12-02, #12844): quantities on Complete Order, surcharge by method, market cart's Amount charged row; what read clean
 - bug-hunt-areas-fediverse.md: Bug hunt of the Fediverse (ActivityPub) feature (2026-12-02): inbox, signatures, blocks, Undo, outbox, replies; what was fixed, what read clean, what was left
 - bug-hunt-areas-figma-canva-starts.md: The bug hunt of the Figma and Canva starts of the New design window (hunt 57, 2026-11-25): what was given, what was found and fixed, what read clean, issues opened
@@ -232,6 +233,7 @@
 - bug-hunt-areas-passkeys.md: Bug hunt area passkeys (2026-11-29, PR #12571): includes/fn/passkeys.php read for the challenge, the origin, the counter and whose key it is; one fault fixed, the rest read clean
 - bug-hunt-areas-payment-gateways-callbacks.md: Bug hunt of the payment gateways' return and notify endpoints (area 49, 2026-11-24): repeated messages, a message before the return, amounts; what it fixed and read clean
 - bug-hunt-areas-payment-local-methods.md: Bug hunt of the Stripe local payment methods (LP1 to LP3, 2026-11-29, PR #12364): two refusal sentences fixed, one issue opened, what was read clean
+- bug-hunt-areas-payment-order-currency.md: Bug hunt of the payment drivers charging and refunding in the order's currency (area 49, 2026-12-04, PR #13262): three faults fixed, one issue, what read clean
 - bug-hunt-areas-phone-dark-new-screens.md: Bug hunt 15 (2026-11-24): the 2026.11.0 screens at 390 px and in the dark theme on a sandbox; the five faults fixed in #11382, what read clean, what was not reached
 - bug-hunt-areas-phone-preview.md: Bug hunt in "Preview on a phone" (2026-11-26): failing asks that never stopped and a found link opening on the lock note, fixed; what was read clean and left [decision: here]
 - bug-hunt-areas-phone-width-fixes.md: Screen hunt of the phone-width fixes (PW1-PW5) at 390 and 1440 px, light and dark (2026-12-03, #13122): four faults fixed; what was opened and read clean
@@ -365,6 +367,7 @@
 - bug-hunt-product-insights.md: Bug hunt of Edit Product's Performance card (#11138; architect, 2026-11-26, K3; #11815): five faults fixed, no issue opened, what was read clean [decision: here]
 - bug-hunt-referral-money.md: Bug hunt of the referral programme's rules and money (referral.php, its settings card and mail, the Referrals Report): three faults fixed, three issues closed later, what read clean [decision: decisions-made-schema-26.md]
 - bug-hunt-site-from-brief.md: Bug hunt of code area site-from-brief (2026-11-29): what was read, the three faults fixed (Home and Contact chips in Turkish, focus on the first marked field, a page named __proto__)
+- bug-hunt-smtp-certificate-repair.md: Bug hunt of the SMTP certificate repair and E-mail sending's save (area 50, 2026-12-04): the two faults fixed, what was read clean
 - bug-hunt-wishlist.md: Bug hunt of the wishlist (Favourites), visitor and member side (architect, agent channel message 10334, 2026-11-20): the two faults fixed, no issue opened, what was read clean
 - bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); it fixes its finds in its own PR [decision: here]
 - ci-runners.md: GitHub Actions runner labels: ubuntu-latest (26.04 since 2026-11-19) for the checks, ubuntu-24.04 and its arm twin for the Docker publish builds, nothing pinned
