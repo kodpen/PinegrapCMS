@@ -241,3 +241,20 @@ function test_settings_features_fold_registry_anchors_and_open_row()
 	pg_assert_contains('aria-expanded="true" aria-controls="pg-fold-search-body"', $html, 'the first row arrives open');
 	pg_assert_contains('id="pg-fold-speed"', $html, 'a row\'s id is pg-fold- and its key');
 }
+
+// A data/config.php that cannot be written keeps the old page lifetime, but
+// every other setting of the pane is stored: a refusal (add_error) would
+// tell the dialog nothing was stored, keep it dirty, leave the pane unread
+// and the change out of the Site Log, so it is a warning.
+function test_settings_features_fold_page_cache_write_failure_is_a_warning()
+{
+	$save = settings_features_fold_test_source('includes/settings/features.save.php');
+	$at = strpos($save, "lang('The page cache setting was not saved");
+
+	pg_assert_true($at !== false, 'the sentence is there');
+
+	$call = substr($save, strrpos(substr($save, 0, $at), '$liveform->'), 40);
+
+	pg_assert_contains('$liveform->add_warning(', $call, 'a warning: the other settings were saved');
+	pg_assert_true(strpos($call, 'add_error') === false, 'no refusal of the whole save');
+}

@@ -216,7 +216,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     // Page cache: its lifetime is a line in data/config.php, written only
     // when it changes. A file that cannot be read or written keeps the old
-    // value and says so; the other settings are saved all the same.
+    // value and says so; the other settings are saved all the same, so it
+    // is a warning: an error would answer the save as refused, keep the
+    // dialog's changes unsaved and leave the stored ones out of the Site Log.
     if (function_exists('pg_page_cache_ttl_from_form')) {
 
         $page_cache_ttl_old = pg_page_cache_ttl();
@@ -239,7 +241,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                     : lang('the page cache was turned off'), $_SESSION['sessionusername']);
 
             } else {
-                $liveform->add_error(lang('The page cache setting was not saved, because the config.php file could not be written. The other settings were saved.'));
+                $liveform->add_warning(h(lang('The page cache setting was not saved, because the config.php file could not be written. The other settings were saved.')));
             }
         }
     }
