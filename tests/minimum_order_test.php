@@ -153,3 +153,15 @@ function test_minimum_order_posted_out_of_range()
 	pg_assert_same(PG_MINIMUM_ORDER_MAX, pg_minimum_order_posted((string) (PG_MINIMUM_ORDER_MAX / 100)));
 	pg_assert_same(0, pg_minimum_order_posted('0'), 'zero is none');
 }
+
+// The missing amount shown in the visitor's currency is rounded up to a whole
+// minor unit, never down to 0.00 or below what still has to be added.
+function test_minimum_order_shown_missing_rounded_up()
+{
+	pg_assert_same(1, pg_minimum_order_shown_missing(1, 0.03), 'a refused order never shows 0.00 missing');
+	pg_assert_same(301, pg_minimum_order_shown_missing(10015, 0.03), 'adding the amount shown reaches the minimum');
+	pg_assert_same(500, pg_minimum_order_shown_missing(500, 1.0), 'the base currency as it is');
+	pg_assert_same(3000, pg_minimum_order_shown_missing(1000, 3.0));
+	pg_assert_same(0, pg_minimum_order_shown_missing(0, 0.03), 'nothing missing');
+	pg_assert_same(500, pg_minimum_order_shown_missing(500, 0), 'a rate of zero counts as the base');
+}

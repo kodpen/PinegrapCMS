@@ -166,6 +166,27 @@ function pg_minimum_order_judge($minimum, $amount)
 }
 
 /**
+ * A missing amount in the visitor's currency: at the rate, rounded up to a
+ * whole minor unit, so a refused order never shows 0.00 and adding what is
+ * shown reaches the minimum. A rate of zero or less counts as the base. Pure.
+ *
+ * @param int   $missing minor units of the base currency
+ * @param float $rate    visitor units per base unit
+ * @return int minor units of the visitor's currency
+ */
+function pg_minimum_order_shown_missing($missing, $rate)
+{
+    $rate = ((float) $rate > 0) ? (float) $rate : 1.0;
+
+    if ((int) $missing <= 0) {
+        return 0;
+    }
+
+    // Rounded to 6 places first, so float noise (3.0000000001) adds no unit.
+    return max(1, (int) ceil(round((int) $missing * $rate, 6)));
+}
+
+/**
  * An amount typed in the money box (major units) in whole minor units; 0 for
  * an empty box or zero, null for an amount the setting cannot hold: negative,
  * above zero but below one minor unit (it would round to no minimum), or
@@ -264,7 +285,11 @@ function pg_minimum_order_check($contact_id, $amount, $rate = 1.0, $context = 's
     $judged['message'] = '';
 
     if (!$judged['ok']) {
-        $vars = array(pg_visitor_money($judged['minimum'] / 100), pg_visitor_money($judged['missing'] / 100));
+        // The missing amount at the visitor's rate, rounded up: a price's
+        // rounding would show 0.00, or less than must still be added.
+        $parts = pg_visitor_currency_parts();
+        $missing = pg_minimum_order_shown_missing($judged['missing'], pg_visitor_amount(1));
+        $vars = array(pg_visitor_money($judged['minimum'] / 100), pg_format_money($missing / 100, $parts['symbol'], h($parts['suffix'])));
         $judged['message'] = ($context === 'cart')
             ? lang(array('string' => 'Orders from your account start at {var:1}. Add {var:2} more to place your order.', 'vars' => $vars))
             : lang(array('string' => 'Sorry, the order was not accepted: orders from your account start at {var:1}, and {var:2} is still missing.', 'vars' => $vars));
