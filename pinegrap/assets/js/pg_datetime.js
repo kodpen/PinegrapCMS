@@ -281,6 +281,15 @@
         cal.style.left = Math.max(0, Math.min(left, right)) + 'px';
     }
 
+    // The Bootstrap 5 modal or offcanvas holding the box (a designed page,
+    // a site screen): both take focus back from anything outside them, so a
+    // popup left under <body> lost its day click and its hour box. The
+    // popup goes into it as into an overlay host; both are fixed, so the
+    // popup is placed in their box.
+    function trapOf(box) {
+        return box.closest ? (box.closest('.modal') || box.closest('.offcanvas')) : null;
+    }
+
     // A popup on the page itself: the library put it under the box, in page
     // coordinates (the box's top plus the page's scroll, as its own offset
     // helper reads them); above the box when it opens there.
@@ -659,10 +668,13 @@
             offs.push(demand.off);
         }
         var theme = themeOf(box), shown = false, calendar = null, timeMode = settings().timeMode;
+        var hostOf = function (b) {
+            return (o.host && o.host(b)) || trapOf(b);
+        };
         var place = function () {
             window.setTimeout(function () {
                 if (shown && calendar) {
-                    placeInHost(box, calendar.context.mainElement, o.host);
+                    placeInHost(box, calendar.context.mainElement, hostOf);
                 }
             }, 0);
         };
@@ -716,7 +728,7 @@
                     retheme(self, now);
                 }
                 dressed(self.context.mainElement);
-                placeInHost(box, self.context.mainElement, o.host);
+                placeInHost(box, self.context.mainElement, hostOf);
                 window.addEventListener('resize', place);
                 if (popup) {
                     popup.opened();
