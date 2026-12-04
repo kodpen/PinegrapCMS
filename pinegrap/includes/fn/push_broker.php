@@ -175,7 +175,7 @@ function pg_push_broker_detail($body)
  * register: ok with the endpoint (an https URL of at most 500 characters) on
  * 200 or 201. forget: ok on 2xx, and on 404 and 410, which say the endpoint
  * is already gone. A refusal gives reason (unreachable, unreadable, busy,
- * token, refused), the status and code the device is answered with, the
+ * token, refused; a 408 is unreachable), the status and code the device is answered with, the
  * field, retry_after in seconds for busy (Retry-After as seconds or an HTTP
  * date, 1 to 3600, 60 when unreadable), and the broker's detail.
  *
@@ -230,7 +230,8 @@ function pg_push_broker_answer($action, $result, $now = null)
         $out['status'] = 422;
         $out['code'] = 'validation_failed';
         $out['field'] = 'token';
-    } elseif (($status >= 401) && ($status < 500)) {
+    } elseif (($status >= 401) && ($status < 500) && ($status !== 408)) {
+        // 408 is the broker's own timeout, not a refusal: it falls to unreachable.
         $out['reason'] = 'refused';
         $out['status'] = 403;
         $out['code'] = 'forbidden';

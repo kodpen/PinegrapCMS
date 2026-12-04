@@ -247,3 +247,11 @@ function test_push_broker_busy_reads_a_retry_after_date()
 	pg_assert_same(1, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => gmdate('D, d M Y H:i:s', $now - 60) . ' GMT')), $now)['retry_after'], 'a past date: at once');
 	pg_assert_same(60, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => 'soon')), $now)['retry_after'], 'unreadable: a minute');
 }
+
+// A broker that timed out reading the request has not refused the site: the
+// device hears "could not be reached", 503, and tries again later.
+function test_push_broker_request_timeout_is_not_a_refusal()
+{
+	$answer = pg_push_broker_answer('register', array('status' => 408, 'body' => '{"title":"Request Timeout"}'));
+	pg_assert_same(array('unreachable', 503, 'service_unavailable', ''), array($answer['reason'], $answer['status'], $answer['code'], $answer['detail']));
+}
