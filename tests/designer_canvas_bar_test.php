@@ -506,3 +506,15 @@ function test_designer_canvas_bar_view_mode_strip_ground()
 	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('background: color-mix(in srgb, #f0883e 14%, var(--sd-panel-bg));', $css, 'an opaque ground under the tint');
 }
+
+// On a phone the strip's words take their own line and the buttons wrap
+// under them: in one row the words stood in a column a few letters wide,
+// a quarter of the screen high, and Check again was cut off.
+function test_designer_canvas_bar_view_mode_strip_phone()
+{
+	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
+	pg_assert_contains("'<span class=\"sd-vm-text\">' +", designer_canvas_bar_fn($js, '_collabSetMode'), 'the words have their own class');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	pg_assert_contains('.sd-viewmode-bar .sd-vm-text { flex: 1 1 16rem; min-width: 0; }', $css, 'the words take a line of their own when narrow');
+	pg_assert_contains('.sd-viewmode-bar .sd-vm-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .35rem; }', $css, 'the buttons wrap');
+}

@@ -92151,7 +92151,7 @@ const StyleDesigner = (function () {
             var mine = _collabHolderIsMe(holder);
             bar.innerHTML =
                 '<span class="bi bi-eye"></span>' +
-                '<span>' +
+                '<span class="sd-vm-text">' +
                 (mine
                     ? esc(_sdT('View mode — this page is open for editing in another tab of yours.')) + ' ' +
                       esc(_sdT('Take it over here, or continue there.'))

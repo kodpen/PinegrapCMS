@@ -7720,7 +7720,7 @@ textarea.sd-as-co-input { resize: vertical; min-height: 38px; }
    not type here", and a warning the operator can close is a warning they
    will close and then ask about. */
 .sd-viewmode-bar {
-    display: flex; align-items: center; gap: .5rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
     padding: .35rem .7rem; font-size: .74rem;
     /* The tint over the studio's own ground: it sits outside the dark
        wrapper, so a light panel theme showed through it. */
@@ -7728,7 +7728,8 @@ textarea.sd-as-co-input { resize: vertical; min-height: 38px; }
     color: #f0b37e;
 }
 .sd-viewmode-bar .sd-vm-who { font-weight: 600; color: #ffd7ae; }
-.sd-viewmode-bar .sd-vm-actions { margin-left: auto; display: flex; gap: .35rem; }
+.sd-viewmode-bar .sd-vm-text { flex: 1 1 16rem; min-width: 0; }
+.sd-viewmode-bar .sd-vm-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .35rem; }
 /* Read-only is enforced on the server; this only stops the operator from
    doing work that would be refused. Pointer-events, not display:none —
    an invisible palette would read as a broken editor. The NOTES sub-tab of
