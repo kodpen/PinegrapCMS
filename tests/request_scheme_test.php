@@ -121,13 +121,15 @@ function test_request_scheme_peer_trust_reads_constant()
 
 // What the Firewall screen offers to add for the peer that sent the https
 // claim: the peer's own address, never its network. A loopback peer (a local
-// tunnel may use either family) gets both loopback addresses; a private or
+// tunnel may use either family) gets both loopback addresses, and its own
+// when it is another one (127.0.0.53, 127.0.1.1); a private or
 // ULA peer its one address; a public peer nothing, since a CDN or load
 // balancer is listed with its published ranges by hand.
 function test_request_scheme_peer_offer()
 {
 	pg_assert_same(array('kind' => 'loopback', 'entries' => array('127.0.0.1', '::1')), pg_https_peer_offer('127.0.0.1'));
-	pg_assert_same(array('kind' => 'loopback', 'entries' => array('127.0.0.1', '::1')), pg_https_peer_offer('127.0.0.53'));
+	pg_assert_same(array('kind' => 'loopback', 'entries' => array('127.0.0.1', '::1', '127.0.0.53')), pg_https_peer_offer('127.0.0.53'), 'another loopback address is offered as well');
+	pg_assert_same(array('kind' => 'loopback', 'entries' => array('127.0.0.1', '::1', '127.0.0.2')), pg_https_peer_offer('::ffff:127.0.0.2'), 'mapped loopback, another address');
 	pg_assert_same(array('kind' => 'loopback', 'entries' => array('127.0.0.1', '::1')), pg_https_peer_offer('::1'));
 	pg_assert_same(array('kind' => 'loopback', 'entries' => array('127.0.0.1', '::1')), pg_https_peer_offer('::ffff:127.0.0.1'), 'mapped loopback');
 
@@ -154,7 +156,7 @@ function test_request_scheme_peer_offer()
 // offered together.
 function test_request_scheme_peer_offer_trusts_the_peer()
 {
-	foreach (array('127.0.0.1', '::1', '10.0.0.5', 'fd12:3456::1', '::ffff:192.168.1.10') as $peer) {
+	foreach (array('127.0.0.1', '127.0.0.53', '127.0.1.1', '::ffff:127.0.0.2', '::1', '10.0.0.5', 'fd12:3456::1', '::ffff:192.168.1.10') as $peer) {
 		$offer = pg_https_peer_offer($peer);
 		pg_assert_true(pg_https_peer_trusted($peer, implode(',', $offer['entries']), false), $peer);
 	}
