@@ -84,6 +84,7 @@
 - bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-canvas-guides.md: Bug hunt of the designer's spacing handles, bands and canvas guides (2026-11-26, PR #12003): six faults fixed, one bug issue, what was read clean
 - bug-hunt-areas-canvas-presentations.md: Bug hunt of Artifact Canvas presentations (2026-12-03, #13108): scene strip, Present's bar and options, Slides outside the editor; five faults fixed, what read clean, the screens
+- bug-hunt-areas-canvas-video.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
 - bug-hunt-areas-captcha-providers.md: The bug hunt of the CAPTCHA providers (2026-12-01): three faults fixed on the Connections pages and the log, what was read clean
 - bug-hunt-areas-carrier-pickup.md: Bug hunt of carrier pickup requests from the panel (2026-12-02, #12952): six faults fixed, what was read clean, the screens opened on a sandbox, what was left
 - bug-hunt-areas-cart-quotes.md: The bug hunt of cart quotes (2026-12-02, #12837): four faults fixed on the link and the list, what was read clean, what was not run
@@ -99,6 +100,7 @@
 - bug-hunt-areas-comments-reviews.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
 - bug-hunt-areas-connections-merges.md: The bug hunt in Connections after the CX11 merges (area connections-merges): Claude's, the chat services' and the MCP connectors' pages; the faults fixed and what was read clean
 - bug-hunt-areas-contacts-screens.md: Bug hunt of the Contacts list and Edit Contact (2026-12-02, PR #12961): what it fixed, what read clean, what was left
+- bug-hunt-areas-content-importers.md: Bug hunt of the WordPress, WooCommerce and Shopify content importers and their undo (2026-12-04, #13340): five faults fixed, what read clean, what was left
 - bug-hunt-areas-cookie-consent.md: The bug hunt of the cookie notice (area 46, 2026-11-24): the four faults fixed, what was read clean, what is no fault, the embedded-video question left for the architect
 - bug-hunt-areas-counter-sale-2.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
 - bug-hunt-areas-coupons-discounts.md: The bug hunt of coupons and discounts (area 31, 2026-11-24): offer dates, usage limits under two checkouts, a gift of a deleted product; what it fixed, what was read clean
@@ -295,6 +297,7 @@
 - bug-hunt-areas-settings-panes-after-tidy.md: Bug hunt of five Site Settings panes after their tidy rounds (2026-12-04, #13136): Team, Languages, SEO, Channels, Integrations; five faults fixed, what read clean, what was left
 - bug-hunt-areas-settings-save.md: The owner's backend sweep of 2026-11-22: every Site Settings pane saved unchanged on the sandbox; what an unchanged save rewrites and why that is no fault; the one fault it found
 - bug-hunt-areas-settings-search.md: Bug hunt of Site Settings' search box and folded rows (2026-12-01, PR #12729): every hit clicked on a sandbox, the three faults fixed, what read clean, issue #12719
+- bug-hunt-areas-sheet-editor-formats.md: Bug hunt of the sheet editor's formats, widths and heights, paste, fill and Undo (2026-12-04, PR #13338): what was fixed, what read clean, issue #13339
 - bug-hunt-areas-sheet-formulas-2.md: Second bug hunt of the sheet's simple formulas after the calculator-level plan SC1-SC5 (2026-12-01, PR #12760): five faults fixed, what read clean, issue #12770
 - bug-hunt-areas-shipping-carriers.md: The shipping carriers bug hunt (2026-12-01, #12700): UPS, FedEx and USPS in carrier_api.php, their callers in shipping.php and their settings screens; read clean, no fault fixed, screens not opened
 - bug-hunt-areas-shipping-rates.md: The bug hunt of shipping rates (area 34, 2026-11-24): zones, base rate bands, free shipping offers, a method for an address it does not serve; three faults fixed, what was read clean
@@ -631,6 +634,7 @@
 - decisions-made-schema-60.md: Decisions made, schema part 60 (2026-12-01): a site-wide choice of units (kilograms and centimetres, or pounds and inches) kept in one new config column
 - decisions-made-schema-61.md: Decisions made, schema part 61 (2026-12-01): a form field may take the RSS role "content" and go into the feed as the item's full text; form_fields.rss_field gains the value
 - decisions-made-schema-62.md: Decisions made, schema part 62 (2026-12-02): the units a cancel puts back are stored on the order line and on a bundle's component row, in two new stock_returned columns
+- decisions-made-schema-63.md: Decisions made, schema part 63 (2026-12-04): an order line keeps the pre-order date it was sold with, in a new order_items.preorder_date column; no backfill
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
