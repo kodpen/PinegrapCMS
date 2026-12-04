@@ -23152,6 +23152,10 @@
                 row(t('about_records'), preview.refs_html, true);
             }
 
+            if (preview.labels_html) {
+                row(t('lb_labels'), preview.labels_html, true);
+            }
+
             card.appendChild(list);
 
             if (command.check && command.check.items.length) {
