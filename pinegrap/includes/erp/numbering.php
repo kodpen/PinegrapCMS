@@ -29,6 +29,31 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 /**
+ * The longest invoice series the settings take. The other series are built
+ * on it with up to two letters more (a purchase return: PGF + A + I), and
+ * every series column holds ten characters: a ten-letter invoice series
+ * made each purchase invoice, return, delivery note and quote fail with a
+ * series that does not fit.
+ */
+if (!defined('ERP_SERIES_MAX_LENGTH')) {
+    define('ERP_SERIES_MAX_LENGTH', 8);
+}
+
+/**
+ * Whether a typed invoice series can be stored: Latin capitals and digits
+ * (the tax authority refuses anything else on an e-document), at most
+ * ERP_SERIES_MAX_LENGTH. Empty passes; the caller decides whether empty is
+ * allowed.
+ *
+ * @param string $series  upper-cased and trimmed
+ * @return bool
+ */
+function erp_series_input_valid($series)
+{
+    return (bool) preg_match('/^[A-Z0-9]{0,' . (int) ERP_SERIES_MAX_LENGTH . '}$/', (string) $series);
+}
+
+/**
  * The shapes a document number can take, keyed by the setting's value, each
  * with an example built on the given series.
  *
