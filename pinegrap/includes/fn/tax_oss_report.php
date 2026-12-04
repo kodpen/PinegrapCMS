@@ -133,6 +133,49 @@ function pg_oss_line_country($stored, $ship_to_id, $ship_country, $billing_count
 }
 
 /**
+ * The rate a line without a kept rate is reported at: the member state's
+ * standard or reduced rate of the list on the order's day when its tax on the
+ * amount comes within the quantity's slack of the line's tax (the closer one,
+ * the standard on a tie), else the rate the tax stands for
+ * (pg_tax_line_rate()). Taken from the tax alone, a small line's rate is
+ * ambiguous: 4 x 1.50 at 5.5% is taxed 0.33, within 4 minor units of 6%, and
+ * 4 x 2.00 at 25.5% within 4 of 26%, so one rate would split into two rows.
+ * Pure.
+ *
+ * @param int    $amount   the line's amount, minor units
+ * @param int    $tax      the line's tax, minor units
+ * @param int    $quantity
+ * @param string $country  ISO code of the member state
+ * @param string $date     Y-m-d, the order's day; '' for none
+ * @return float
+ */
+function pg_oss_line_rate($amount, $tax, $quantity, $country, $date)
+{
+    $slack = max(1, (int) $quantity);
+    $best = false;
+    $best_gap = 0;
+
+    if (((int) $amount > 0) && ((int) $tax > 0)) {
+        foreach (array('standard', 'reduced') as $kind) {
+            $listed = pg_eu_vat_rate($country, $kind, $date);
+
+            if ($listed === false) {
+                continue;
+            }
+
+            $gap = abs(pg_tax_apply_rate((int) $amount, $listed) - (int) $tax);
+
+            if (($gap <= $slack) && (($best === false) || ($gap < $best_gap))) {
+                $best = (float) $listed;
+                $best_gap = $gap;
+            }
+        }
+    }
+
+    return ($best !== false) ? $best : pg_tax_line_rate((int) $amount, (int) $tax, $slack);
+}
+
+/**
  * Adds one order's lines to the report's groups.
  *
  * The order discount is shared over the lines charged with the order by
@@ -141,10 +184,10 @@ function pg_oss_line_country($stored, $ship_to_id, $ship_country, $billing_count
  * group holds what was charged. A line not charged with the order (a
  * recurring line starting later) and a line in no member state are left
  * out. A line without a kept rate is put at the rate its tax stands for
- * (pg_tax_line_rate()).
+ * (pg_oss_line_rate()).
  *
  * @param array $report  as pg_oss_report_empty() gives it
- * @param array $order   id, discount, tax (minor units)
+ * @param array $order   id, discount, tax (minor units), day (Y-m-d, the order's day)
  * @param array $lines   id => amount, rate (string|null), tax, quantity, alone (bool),
  *                       country, stored (pg_oss_line_country()), goods (bool)
  * @return array the report
@@ -170,7 +213,7 @@ function pg_oss_report_add($report, $order, $lines)
 
         $rate = (isset($line['rate']) && ($line['rate'] !== ''))
             ? (float) $line['rate']
-            : pg_tax_line_rate((int) $line['amount'], (int) $line['tax'], max(1, (int) ($line['quantity'] ?? 1)));
+            : pg_oss_line_rate((int) $line['amount'], (int) $line['tax'], (int) ($line['quantity'] ?? 1), (string) $line['country'], (string) ($order['day'] ?? ''));
         $part = !empty($line['stored']) ? 'stored' : 'apart';
         $supply = !empty($line['goods']) ? 'goods' : 'services';
         $key = $line['country'] . '|' . $supply . '|' . number_format($rate, 3, '.', '');
@@ -433,6 +476,7 @@ function pg_oss_report_read($from, $to)
         }
 
         if ($lines) {
+            $order['day'] = $day;
             list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
             $report = pg_oss_report_add($report, $order, $lines);
         }
