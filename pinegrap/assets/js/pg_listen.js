@@ -255,13 +255,20 @@
             env.synth.speak(u);
         };
 
+        // cancel() leaves a paused synthesis paused (Web Speech API), so a
+        // piece queued after a Stop pressed while paused would wait silent.
+        var clear = function () {
+            env.synth.cancel();
+            env.synth.resume();
+        };
+
         player.start = function () {
             if (active && active !== player) active.stop();
             queue = env.read();
             index = 0;
             if (!queue.length) return;
             token++;
-            env.synth.cancel();
+            clear();
             active = player;
             setState('speaking');
             next(token);
@@ -278,7 +285,7 @@
         player.stop = function () {
             if (state === 'idle') return;
             token++;
-            env.synth.cancel();
+            clear();
             finish();
         };
         player.show = function () {

@@ -247,6 +247,33 @@ console.log(JSON.stringify(out));');
 	pg_assert_same(false, $r['hiddenPage']['play'], 'hiding the page stops it');
 }
 
+// Stop pressed while paused, then Listen (or another block's Listen): the
+// synthesis stays paused after cancel(), so the next piece must not wait
+// silent behind it.
+function test_listen_after_a_paused_stop()
+{
+	$r = _listen_node('
+var root = listenBlock();
+var root2 = listenBlock();
+var doc = fakeDoc(el("html", { lang: "tr" }, [el("body", {}, [el("article", {}, [root, el("p", {}, ["Bir."])]), el("article", {}, [root2, el("p", {}, ["İki."])])])]));
+var synth = fakeSynth([{ lang: "tr-TR" }]);
+L.start(fakeWin(synth), doc);
+var q = function (r, n) { return r.querySelector("[data-pg-listen-" + n + "]"); };
+var out = {};
+q(root, "play").click(); q(root, "pause").click(); q(root, "stop").click();
+q(root, "play").click();
+out.again = { paused: synth.paused, silent: synth.spoken[synth.spoken.length - 1].queuedPaused };
+q(root, "pause").click();
+q(root2, "play").click();
+out.other = { paused: synth.paused, silent: synth.spoken[synth.spoken.length - 1].queuedPaused, text: synth.spoken[synth.spoken.length - 1].text };
+console.log(JSON.stringify(out));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_same(array('paused' => false, 'silent' => false), $r['again'], 'Listen after a paused Stop is heard');
+	pg_assert_same(array('paused' => false, 'silent' => false, 'text' => 'İki.'), $r['other'], 'another block after a paused one is heard');
+}
+
 // -- the server door (L2, L3, L11) ---------------------------------------------
 
 function test_listen_inject()
