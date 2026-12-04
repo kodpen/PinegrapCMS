@@ -146,6 +146,7 @@
 - install-owed-design-day.md: A design template an installation still owes is given up after a day, with a warning line, instead of being installed over a site worked on since (bug hunt, installer continued run)
 - install-owed-panel.md: A design template stays owed while its note waits (the state and continue_id are kept, a cut last request gets a new key); the panel sends an administrator once a session to the installer's owed run
 - install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632) [decision: here]
+- install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
 - install-screen-frame.md: The installer's frame (ND4): top bar and language menu, step line, 720 px column, Language tiles and server checks, Database Continue tests the connection, Summary rows with Change [decision: decisions-made-product-151.md]
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked

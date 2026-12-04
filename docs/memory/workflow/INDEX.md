@@ -154,6 +154,7 @@
 - bug-hunt-areas-help-centre.md: Bug hunt of the help centre (HC1–HC9, architect 2026-11-28): faults fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-image-pipeline.md: The bug hunt of the image pipeline (2026-11-24, #11449): the two faults fixed, the finding left for a decision, what was read clean
 - bug-hunt-areas-incoming-mail-parse.md: Bug hunt of incoming mail parsing (2026-12-01): pg_mail_parse() and the socket IMAP client pg_imap_*(); what was fixed, what read clean
+- bug-hunt-areas-install-run-continues.md: Bug hunt of a new installation continued across requests (IR1-IR3, #12603, #12632, #12672), 2026-12-04: the cut request, the owed last steps, a restore; what was fixed and what read clean
 - bug-hunt-areas-installer-continued-run.md: Bug hunt of the installer's continued run (2026-12-01): an installation stopped half-way and opened again, its owed last steps and result screen; four faults fixed, what read clean
 - bug-hunt-areas-invoices-pdf-documents.md: The bug hunt of order documents made as PDF or print pages (area 38, #11434, 2026-11-24): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-keyboard.md: Bug hunt of the panel by keyboard (2026-12-02): shortcuts, menus, dialogs, list rows, focus rings on a sandbox at 1440 and 390 px; four faults fixed, what read clean, what was left [decision: decisions-made-product-149.md]
@@ -264,6 +265,7 @@
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
 - bug-hunt-areas-settings-layout.md: Bug hunt of the Site Settings layout (2026-12-01): every pane against the registry, a setting in two places, what a pane shows after a save; the three faults fixed, what read clean
+- bug-hunt-areas-settings-panes-after-tidy.md: Bug hunt of five Site Settings panes after their tidy rounds (2026-12-04, #13136): Team, Languages, SEO, Channels, Integrations; five faults fixed, what read clean, what was left
 - bug-hunt-areas-settings-save.md: The owner's backend sweep of 2026-11-22: every Site Settings pane saved unchanged on the sandbox; what an unchanged save rewrites and why that is no fault; the one fault it found
 - bug-hunt-areas-settings-search.md: Bug hunt of Site Settings' search box and folded rows (2026-12-01, PR #12729): every hit clicked on a sandbox, the three faults fixed, what read clean, issue #12719
 - bug-hunt-areas-sheet-formulas-2.md: Second bug hunt of the sheet's simple formulas after the calculator-level plan SC1-SC5 (2026-12-01, PR #12760): five faults fixed, what read clean, issue #12770
