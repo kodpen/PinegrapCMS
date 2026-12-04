@@ -25,7 +25,7 @@ description: The conversation timeline's card: head, the decision or note line, 
 - It stays while the pointer is on the turn or the card, and 200 ms after it leaves both. A pointer down outside it hides it.
 - Keyboard: from the focused well Tab goes into the rows, Enter opens one, Escape goes back to the well; Tab past the last row leaves the card.
 - Phone: a tap on a turn shows the card; a tap on a row opens the thing; "Open the message" closes Channel info and opens the message.
-- The card is a floating surface hung on `body`, 304 px, under the well (over it with no room below), centred on the message.
+- The card is a floating surface hung on `body`, 304 px, `--pg-radius-menu`: under the well (over it with no room below), centred on the message; on the rail to its left, level with the message (`.is-upright`, two lines of text).
 
 ## How was it checked?
 - PR #11047: screen check in the PR body; `tests/workspace_conversation_timeline_test.php` for the rows of each kind and their order.
