@@ -1013,6 +1013,8 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . ' data-pg-list-sort="' . h(pg_list_sort_value($source['levels'])) . '"'
         . ' data-pg-list-next="' . h((string) $page['next']) . '"'
         . ' data-pg-list-total="' . (int) $page['total'] . '"'
+        // The server's clock, so a whole-list selection's moment is read on it.
+        . ' data-pg-list-now="' . time() . '"'
         . (in_array((string) $source['list'], pg_list_table_no_head_count(), true) ? ' data-pg-list-head-count="0"' : '')
         . ' data-pg-list-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"'
         . ' data-pg-list-texts="' . h((string) json_encode(pg_list_table_texts(), $json)) . '"'
