@@ -8811,6 +8811,7 @@ function get_tables() {
 		'ws_flow_shares',
 		'ws_assist_jobs',
 		'ws_assist_items',
+		'ws_channel_stages',
 		'ws_wtables',
 		'ws_wtable_columns',
 		'ws_wtable_rows',

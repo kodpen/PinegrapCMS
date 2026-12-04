@@ -292,6 +292,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
 	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
+	upgrade_2026_11_0_ws_channel_stages();       // 11.0.303
 
 }
 
@@ -10362,4 +10363,35 @@ function upgrade_2026_11_0_ws_assist_jobs() {
 
 	install_note('Workspace: the tables that will keep the jobs of the "Complete with an assistant" flow box and the records each job looks at are added. Nothing changes in the Workspace with this update.');
 
+}
+
+// 11.0.303 - A channel's own board columns (includes/workspace/
+// channel_stages.php). ws_channel_stages keeps one row per column of a
+// channel's board: its name, the task status it stands for, its place, its
+// tone and its work limit (0 none). A channel that made no column has no rows
+// and its board draws the five statuses. ws_tasks.stage_id is the column a
+// task stands in; existing rows get 0, which reads as the first column of the
+// task's status. The status is VARCHAR rather than ENUM, as in the flow
+// tables. Each table and column is added only when missing, so a second run
+// changes nothing.
+function upgrade_2026_11_0_ws_channel_stages() {
+
+	install_create_table('ws_channel_stages', "CREATE TABLE ws_channel_stages (
+		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		channel_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name        VARCHAR(60) NOT NULL DEFAULT '',
+		status      VARCHAR(12) NOT NULL DEFAULT 'todo',
+		position    SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		tone        VARCHAR(12) NOT NULL DEFAULT 'gray',
+		work_limit  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		created_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_channel (channel_id, position)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_add_column('ws_tasks', 'stage_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Workspace channels can keep board columns of their own, each tied to a task status.');
 }
