@@ -1083,6 +1083,73 @@ function pg_order_list_change_html($now, $before)
 }
 
 /**
+ * The product of the Orders list's product filter (product_id=), or 0 for
+ * none. Edit Product's Performance card links to it: one product by its id,
+ * where the Product Name search also matches other SKUs and names holding
+ * the typed text. Pure.
+ *
+ * @param mixed $value the session's or request's value
+ * @return int
+ */
+function pg_order_list_product_id($value)
+{
+    if (!is_string($value) && !is_int($value)) {
+        return 0;
+    }
+
+    $value = trim((string) $value);
+
+    return (preg_match('/^[0-9]+$/', $value) === 1) ? (int) $value : 0;
+}
+
+/**
+ * The product filter's condition ("AND (…)", '' for none): the orders that
+ * hold a line of the product, the same lines the Performance card counts.
+ * A subquery, so neither the list nor its exports repeat an order. Pure.
+ *
+ * @param int    $product_id pg_order_list_product_id()
+ * @param string $active     pg_order_item_active_sql('order_items'): only the
+ *                           lines in the cart, not the saved ones
+ * @return string
+ */
+function pg_order_list_product_sql($product_id, $active)
+{
+    $product_id = (int) $product_id;
+
+    if ($product_id <= 0) {
+        return '';
+    }
+
+    return " AND (orders.id IN (SELECT order_items.order_id FROM order_items WHERE order_items.product_id = '" . $product_id . "'" . (string) $active . "))";
+}
+
+/**
+ * The line above the Orders table while the product filter is set: which
+ * product it is and a link that takes the filter off. '' for none. Pure.
+ *
+ * @param int    $product_id
+ * @param string $name products.short_description ('' when none or deleted)
+ * @param string $sku  products.name ('' when deleted)
+ * @return string HTML
+ */
+function pg_order_list_product_note_html($product_id, $name, $sku)
+{
+    $product_id = (int) $product_id;
+
+    if ($product_id <= 0) {
+        return '';
+    }
+
+    $name = trim((string) $name);
+    $sku = trim((string) $sku);
+    $label = ($name !== '') ? $name . (($sku !== '') ? ' (' . $sku . ')' : '') : (($sku !== '') ? $sku : '#' . $product_id);
+
+    return '<p class="pg-text-meta pg-orders-hidden-note"><i class="bi bi-funnel" aria-hidden="true"></i> '
+        . h(lang(array('string' => 'Orders of the product {var:1}', 'vars' => array($label))))
+        . ' <a class="pg-link-secondary" href="view_orders.php?product_id=">' . h(lang('Show every product')) . '</a></p>';
+}
+
+/**
  * The Type the Orders list opens on while its session holds none: every
  * type, so a counter sale or a marketplace order is never hidden behind a
  * filter nobody set. The Type filter still narrows it.

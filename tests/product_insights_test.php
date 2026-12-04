@@ -438,15 +438,16 @@ function product_insights_test_card_data($overrides = array())
 function test_product_insights_card_html()
 {
 	$now = mktime(12, 0, 0, 11, 22, 2026);
-	$html = pg_product_insights_card_html(product_insights_test_card_data(), 'A&B 1', '&#8378;', $now);
+	$html = pg_product_insights_card_html(product_insights_test_card_data(), 42, '&#8378;', $now);
 
 	pg_assert_same(7, substr_count($html, 'class="pg-figure-grid-cell"'), 'no margin key: seven cells');
 	pg_assert_contains('&#8378;' . pg_format_number(34540.24, 2), $html, 'revenue in major units with the symbol as stored');
 	pg_assert_same(2, substr_count($html, ' style="height:'), 'one bar a month');
 	pg_assert_contains('class="is-zero"', $html, 'an empty month is a faint bar');
 	pg_assert_contains('style="height:100%"', $html, 'the highest bar fills the chart');
-	pg_assert_contains('href="view_orders.php?reset=true&amp;product_name=A%26B%201&amp;status=incomplete"', $html, 'View carts');
-	pg_assert_contains('href="view_orders.php?reset=true&amp;product_name=A%26B%201"', $html, 'Orders of this product');
+	pg_assert_contains('href="view_orders.php?reset=true&amp;product_id=42&amp;status=incomplete"', $html, 'View carts: the product by id, not a search');
+	pg_assert_contains('href="view_orders.php?reset=true&amp;product_id=42"', $html, 'Orders of this product: the product by id, not a search');
+	pg_assert_true(strpos($html, 'product_name=') === false, 'no text search, which matches other SKUs and names (#13145)');
 	pg_assert_contains(lang('Favourites'), $html);
 	pg_assert_true(strpos($html, lang('Waiting for stock')) === false, 'a feature that is off has no row');
 	pg_assert_true(strpos($html, lang('Saved for later')) === false, 'saved lines off: no row');
@@ -461,7 +462,7 @@ function test_product_insights_card_html_left_out_figures()
 	$data['figures']['returns'] = null;
 	$data['figures']['margin'] = null;
 	$data['figures']['last_sale'] = 0;
-	$html = pg_product_insights_card_html($data, 'X', '$', $now);
+	$html = pg_product_insights_card_html($data, 7, '$', $now);
 
 	pg_assert_same(4, substr_count($html, 'class="pg-figure-grid-cell"'), 'units, revenue, orders, last sale');
 	pg_assert_contains(lang('Never sold'), $html);
@@ -470,7 +471,7 @@ function test_product_insights_card_html_left_out_figures()
 	$data['figures']['conversion'] = null;
 	$data['figures']['margin'] = 38.0;
 	$data['figures']['margin_state'] = 'estimate';
-	$html = pg_product_insights_card_html($data, 'X', '$', $now);
+	$html = pg_product_insights_card_html($data, 7, '$', $now);
 	pg_assert_same(8, substr_count($html, 'class="pg-figure-grid-cell"'), 'views known: conversion keeps its cell; margin shown');
 	pg_assert_contains(lang(array('string' => 'Shown from {var:1} views', 'vars' => array(20))), $html);
 	pg_assert_contains(lang('Estimate: some costs are estimated'), $html);
@@ -480,7 +481,7 @@ function test_product_insights_card_html_no_sales()
 {
 	$data = product_insights_test_card_data(array('no_sales' => true));
 	$data['figures']['views'] = 312;
-	$html = pg_product_insights_card_html($data, 'X', '$', mktime(12, 0, 0, 11, 22, 2026));
+	$html = pg_product_insights_card_html($data, 7, '$', mktime(12, 0, 0, 11, 22, 2026));
 
 	pg_assert_contains(lang('No sales in this period'), $html);
 	pg_assert_same(0, substr_count($html, 'pg-figure-grid-cell'), 'no figure grid');

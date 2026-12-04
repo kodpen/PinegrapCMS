@@ -25,7 +25,7 @@ module: product_insights
 - Last sale: how long ago, the date as note; none past a month (the value is the date).
 - No sales: "No sales in this period" and the views in place of the grid and chart; Carts and interest stay.
 - Carts and interest: Left in carts (with View carts when above 0), In open carts, then Favourites, Waiting for stock, Saved for later, Rating, each only when its feature is on.
-- Links: `view_orders.php?reset=true&product_name=<SKU>` (Orders of this product), plus `&status=incomplete` (View carts). The All Orders date range stays its default. The filter is a search and matches other SKUs too (#13145).
+- Links: `view_orders.php?reset=true&product_id=<id>` (Orders of this product), plus `&status=incomplete` (View carts). The All Orders date range stays its default; the filter: `order-list-product-filter.md`.
 
 ## What is the Figure grid?
 - The recipe "Look A: figure grid" in `backend.src.css`: `.pg-figure-grid` cells four across divided by rules (two on a phone), `-chart`, `-bars`, `-axis`, `-sub`, `-rows`, `-row` (`.is-wide` the whole row), `-row-link`, `-foot`, `-empty`. One cell from PHP: `pg_figure_grid_cell()` (`includes/fn/output.php`). Design examples "Figure grid" draws it with fixed figures (`pg_look_examples_figure_grid_pattern()`).

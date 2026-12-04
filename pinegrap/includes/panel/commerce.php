@@ -1140,8 +1140,8 @@ function pg_panel_product_insights($request, $action)
 
     // The card's body is drawn here from the figures, kept or read, so the
     // screen's script only places it.
-    $card = function ($data) use ($sku, $now) {
-        return $data + array('html' => pg_product_insights_card_html($data, (string) $sku, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '', $now));
+    $card = function ($data) use ($product_id, $now) {
+        return $data + array('html' => pg_product_insights_card_html($data, $product_id, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '', $now));
     };
 
     if ($kept !== null) {
