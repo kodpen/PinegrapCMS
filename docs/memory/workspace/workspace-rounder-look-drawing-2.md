@@ -8,7 +8,7 @@ description: Drawing in words of the Workspace's rounder look, part 2: board R2 
 
 ## Board R2: the channel conversation from 576 px
 Head and tabs (step RL2):
-1. The head is one line: the channel's tile, its name with the muted line under it; at the end the members' avatars as a stack with "+9" for the rest, then the head's buttons as pills ("Task") and round icon buttons of 30 px.
+1. The head is one line: the channel's tile, its name with the muted line under it; at the end the members' avatars as a stack with "+9" for the rest, then the pill "New task", then the round icon buttons of 30 px, "⋯" last. Head and tabs have no card of their own (`workspace-rounder-look-fills.md`).
 2. The tabs track of R0 stands at the head's start, as wide as its tabs, never the full width.
 
 Messages (step RL3):
@@ -16,7 +16,7 @@ Messages (step RL3):
 4. An e-mail card's foot is one line: the two pill selects at its start, "Open", "Reply" and "Forward" as pills at its end.
 
 The side list (step RL2):
-5. A row of the side list (a channel, a person, "Today", "My tasks") has 12 px corners; the chosen one takes the raised fill; an unread count is a round badge at the row's end; an agent carries the small chip "agent" after its name.
+5. A row of the side list (a channel, a person, "Today", "My tasks") has 12 px corners; the chosen one takes the accent tint; an unread count is a round badge at the row's end; an agent carries the small chip "agent" after its name.
 6. "New channel" at the list's foot is a pill button across the list's width.
 
 The writing box (step RL4):

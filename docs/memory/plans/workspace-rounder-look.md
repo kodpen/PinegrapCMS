@@ -11,15 +11,15 @@ priority: 6
 - Only the look and the layout of rows change. No feature, no label, no schema, no API change; nothing a part does today is taken away.
 
 ## What are the measures?
-- Buttons, the Segmented control, search fields and selects in a row: corner 999 px. Tabs: pills in one track, the chosen one a raised pill, no underline.
-- Icon buttons: round, 30 px on a wide screen, 40 px on a phone; a pressed or open one takes the gray fill.
+- Buttons, the Segmented control, search fields and selects in a row: corner 999 px. Tabs: pills in one track, the chosen one a pill in the accent tint, no underline.
+- Icon buttons: round, 30 px on a wide screen, 40 px on a phone; the quiet fill at rest.
 - Cards and columns: message bubble 16 px, chip 14 px, task card 16 px, board column 20 px, menu and popover 16 px, dialog 20 px, bottom sheet 26 px at its top.
 - A phone row of controls never holds more than fits at 375 px: what is left goes to a "⋯" menu or a second line, never cut.
 - The values become tokens of the look (`ui/`): a step never writes a corner as a number in a rule.
 
 ## Where is it drawn?
 - In words, every line numbered: `workspace/workspace-rounder-look-drawing.md` (R0 shared parts, R1 phone), `-drawing-2.md` (R2 wide, R3 timeline, R4 Board), `workspace/workspace-rounder-look-lists-drawing.md` (L1 to L4). A step builds its boards' lines, all of them.
-- The canvases the owner chose from stand in the agent channel (messages 274, 277, 282).
+- The canvases' fills and the head's order, read by every step: `workspace/workspace-rounder-look-fills.md`.
 
 ## Which steps are there?
 - RL1 (M, `free`) Board R0: the tokens and the shared parts on the Design examples screen.
