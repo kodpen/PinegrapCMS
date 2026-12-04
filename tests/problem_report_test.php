@@ -234,3 +234,47 @@ function test_problem_report_sources_exist()
 		pg_assert_true(function_exists($function), $key . ' => ' . $function);
 	}
 }
+
+// The card's rows say each section's state; an unreadable section says so.
+function test_problem_report_card_rows()
+{
+	$rows = pg_problem_report_rows(array(
+		'environment' => array('version' => '2026.11.0', 'php' => '8.3.6', 'database' => '10.11.6-MariaDB', 'build' => ''),
+		'php_errors' => array('lines' => 7, 'signatures' => array(array(), array()), 'more' => 1),
+		'slow_screens' => array('unreadable' => true),
+		'stopped_jobs' => array('jobs' => array('auto_backup')),
+		'upgrade' => array('failed' => array()),
+		'alerts' => array('codes' => array('error_spike' => 2, 'disk_low' => 1)),
+		'integrity' => array('result' => 'success'),
+	));
+
+	$lines = array();
+
+	foreach ($rows as $row) {
+		$lines[$row['name']] = $row['line'];
+	}
+
+	pg_assert_same('7 errors of 3 kinds', $lines['PHP errors']);
+	pg_assert_same('Could not be read', $lines['Slow panel screens']);
+	pg_assert_same('Stopped: auto_backup', $lines['Scheduled jobs']);
+	pg_assert_same('No step failed', $lines['Upgrade']);
+	pg_assert_same('3 told: error_spike, disk_low', $lines['Operations alerts']);
+	pg_assert_same('The files match the release', $lines['File integrity']);
+	pg_assert_same('Pinegrap 2026.11.0 · PHP 8.3.6 · 10.11.6-MariaDB', $lines['Environment']);
+}
+
+// The card shows the JSON escaped and downloads exactly that JSON.
+function test_problem_report_card_html()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
+	$report = array('format' => 1, 'php_errors' => array('lines' => 1, 'signatures' => array(array('message' => 'a <b> & "?"')), 'more' => 0));
+	$html = pg_problem_report_card_html($report, mktime(9, 5, 0, 12, 4, 2026));
+
+	pg_assert_contains('class="pg-value-row"', $html);
+	pg_assert_contains('a &lt;b&gt; &amp;', $html);
+	pg_assert_false(strpos($html, 'a <b>') !== false, 'the message is escaped');
+	pg_assert_contains('download="problem-report-', $html);
+	pg_assert_true(preg_match('/href="data:application\/json;charset=utf-8,([^"]*)"/', $html, $match) === 1, 'a data: link');
+	pg_assert_same(pg_problem_report_json($report), rawurldecode(html_entity_decode($match[1], ENT_QUOTES)));
+}

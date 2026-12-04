@@ -680,3 +680,160 @@ function pg_problem_report_scrub(array $report, array $roots)
 
     return $report;
 }
+
+// ── The card ─────────────────────────────────────────────────────────────────
+
+/**
+ * The value rows of the card: one a section, its state in one sentence.
+ * Pure but for lang().
+ *
+ * @param array $report pg_problem_report_build()
+ * @return array[] tone, icon, name, line
+ */
+function pg_problem_report_rows(array $report)
+{
+    $section = function ($key) use ($report) {
+        return (isset($report[$key]) && is_array($report[$key])) ? $report[$key] : array();
+    };
+    $unreadable = lang('Could not be read');
+    $rows = array();
+
+    $php = $section('php_errors');
+
+    if (!empty($php['unreadable'])) {
+        $line = $unreadable;
+    } elseif (empty($php['lines'])) {
+        $line = lang('No PHP error recorded');
+    } else {
+        $line = lang(array('string' => '{var:1} errors of {var:2} kinds', 'vars' => array((int) $php['lines'], count($php['signatures']) + (int) $php['more'])));
+    }
+
+    $rows[] = array('tone' => 'rose', 'icon' => 'bi-bug', 'name' => lang('PHP errors'), 'line' => $line);
+
+    $slow = $section('slow_screens');
+
+    if (!empty($slow['unreadable'])) {
+        $line = $unreadable;
+    } elseif (empty($slow['screens'])) {
+        $line = lang('No panel screen answered slowly');
+    } else {
+        $line = lang(array('string' => '{var:1} screens; the most often slow: {var:2}', 'vars' => array(count($slow['screens']), $slow['screens'][0]['script'])));
+    }
+
+    $rows[] = array('tone' => 'amber', 'icon' => 'bi-hourglass-split', 'name' => lang('Slow panel screens'), 'line' => $line);
+
+    $jobs = $section('stopped_jobs');
+
+    if (!empty($jobs['unreadable'])) {
+        $line = $unreadable;
+    } else {
+        $line = empty($jobs['jobs']) ? lang('None stopped') : lang(array('string' => 'Stopped: {var:1}', 'vars' => array(implode(', ', $jobs['jobs']))));
+    }
+
+    $rows[] = array('tone' => 'violet', 'icon' => 'bi-clock-history', 'name' => lang('Scheduled jobs'), 'line' => $line);
+
+    $upgrade = $section('upgrade');
+
+    if (!empty($upgrade['unreadable'])) {
+        $line = $unreadable;
+    } elseif (empty($upgrade['failed'])) {
+        $line = lang('No step failed');
+    } else {
+        $line = lang(array('string' => '{var:1} stopped with MySQL error {var:2}', 'vars' => array($upgrade['failed']['version'], $upgrade['failed']['mysql_error'])));
+    }
+
+    $rows[] = array('tone' => 'blue', 'icon' => 'bi-database-up', 'name' => lang('Upgrade'), 'line' => $line);
+
+    $alerts = $section('alerts');
+
+    if (!empty($alerts['unreadable'])) {
+        $line = $unreadable;
+    } elseif (empty($alerts['codes'])) {
+        $line = lang('None told');
+    } else {
+        $line = lang(array('string' => '{var:1} told: {var:2}', 'vars' => array(array_sum($alerts['codes']), implode(', ', array_keys($alerts['codes'])))));
+    }
+
+    $rows[] = array('tone' => 'rose', 'icon' => 'bi-bell', 'name' => lang('Operations alerts'), 'line' => $line);
+
+    $integrity = $section('integrity');
+
+    if (!empty($integrity['unreadable'])) {
+        $line = $unreadable;
+    } elseif (empty($integrity['result'])) {
+        $line = lang('Not checked yet');
+    } elseif ($integrity['result'] === 'success') {
+        $line = lang('The files match the release');
+    } elseif ($integrity['result'] === 'missing_or_tampered_files') {
+        $line = lang('Files differ from the release');
+    } else {
+        $line = lang('The check could not run');
+    }
+
+    $rows[] = array('tone' => 'teal', 'icon' => 'bi-shield-check', 'name' => lang('File integrity'), 'line' => $line);
+
+    $environment = $section('environment');
+
+    if (!empty($environment['unreadable'])) {
+        $line = $unreadable;
+    } else {
+        $parts = array();
+
+        foreach (array('version' => 'Pinegrap ', 'php' => 'PHP ', 'database' => '') as $key => $prefix) {
+            if (!empty($environment[$key])) {
+                $parts[] = $prefix . $environment[$key];
+            }
+        }
+
+        if (!empty($environment['build'])) {
+            $parts[] = lang(array('string' => 'build {var:1}', 'vars' => array($environment['build'])));
+        }
+
+        $line = implode(' · ', $parts);
+    }
+
+    $rows[] = array('tone' => 'gray', 'icon' => 'bi-hdd', 'name' => lang('Environment'), 'line' => $line);
+
+    return $rows;
+}
+
+/**
+ * The Problem report card's body: a purpose line, the value rows, the JSON
+ * folded under its size, and Download JSON. Pure but for lang().
+ *
+ * The download is a data: link with the download attribute, so the file is
+ * exactly the JSON shown and no endpoint serves it.
+ *
+ * @param array $report pg_problem_report_build()
+ * @param int   $now
+ * @return string HTML
+ */
+function pg_problem_report_card_html(array $report, $now)
+{
+    $json = pg_problem_report_json($report);
+    $rows = '';
+
+    foreach (pg_problem_report_rows($report) as $row) {
+        $rows .= '
+                        <div class="pg-value-row">
+                            <span class="pg-icon-tile pg-tone-' . h($row['tone']) . '" aria-hidden="true"><i class="bi ' . h($row['icon']) . '"></i></span>
+                            <span class="pg-value-row-text"><span class="pg-value-row-name">' . h($row['name']) . '</span><span class="pg-value-row-line">' . h($row['line']) . '</span></span>
+                        </div>';
+    }
+
+    $size = lang(array('string' => '{var:1} KB', 'vars' => array(max(1, (int) ceil(strlen($json) / 1024)))));
+
+    return '
+                    <div class="col-12">
+                        <p class="pg-text-meta fg-secondary mb-0">' . h(lang(array('string' => 'What a problem report holds: the errors of the last {var:1} hours, counted, with no address, name, path or value in it. Nothing is sent from this site.', 'vars' => array(pg_problem_report_hours())))) . '</p>
+                    </div>
+                    <div class="col-12">
+                        <div class="pg-card-inner">' . $rows . '
+                        </div>
+                    </div>
+                    <div class="col-12">' . pg_sub_fold(lang('The report as it would be sent'), $size, '<pre class="pg-text-meta bg-1 rounded-4 p-3 mb-0" style="white-space: pre-wrap;">' . h($json) . '</pre>') . '
+                    </div>
+                    <div class="col-12">
+                        <a class="pg-button pg-button-quiet pg-button-sm" href="data:application/json;charset=utf-8,' . h(rawurlencode($json)) . '" download="problem-report-' . gmdate('Ymd-Hi', (int) $now) . '.json"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Download JSON')) . '</a>
+                    </div>';
+}
