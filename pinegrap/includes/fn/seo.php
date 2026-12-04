@@ -4367,6 +4367,40 @@ function pg_request_is_panel_preview(array $get, $signed_in)
 }
 
 /**
+ * Whether this request is a page framed by a pop-up (Auto Dialogs):
+ * software.show_auto_dialog() in frontend.src.js adds pg_popup=1 to a
+ * same-site address before it frames it. Such a draw opens no visitor record
+ * and counts no page view: the pop-up's own shown / closed / taken counts say
+ * how often it was seen, and every visitor shown it would otherwise add a
+ * view to a page they never went to (#13226).
+ *
+ * The marker counts only inside a frame: a browser that sends
+ * Sec-Fetch-Dest must send "iframe", so the address copied out of a pop-up
+ * and opened in a tab is counted as usual. A browser without the header is
+ * taken at its marker. The query string also keeps the page cache out of it,
+ * so no beacon counts it either.
+ *
+ * Pure: no query.
+ *
+ * @param  array $get     request parameters ($_GET)
+ * @param  array $server  request headers ($_SERVER)
+ * @return bool
+ */
+function pg_request_is_popup_frame(array $get, array $server)
+{
+    if (!isset($get['pg_popup']) || !is_string($get['pg_popup']) || ($get['pg_popup'] !== '1')) {
+        return false;
+    }
+
+    if (!isset($server['HTTP_SEC_FETCH_DEST'])) {
+        return true;
+    }
+
+    return is_string($server['HTTP_SEC_FETCH_DEST'])
+        && (strtolower(trim($server['HTTP_SEC_FETCH_DEST'])) === 'iframe');
+}
+
+/**
  * The search engines a referring host is recognised by, in the order they
  * are tried: host pattern (matched on the lower-cased host without a
  * trailing dot), the name stored in visitors.referring_search_engine and the
