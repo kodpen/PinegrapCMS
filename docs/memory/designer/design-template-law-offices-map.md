@@ -9,7 +9,7 @@ description: Law Firm template 1.2.0 (TR4): the Map of places block over the Off
 - Links to the section: "How to get here" in the contact page's Our Office box (`#getting-here`) and in the footer's Our Office column (`{{page:contact}}#getting-here`).
 - The block's rules come from `pg_design_template_user_styles(array('locations-map'), …)`.
 - `features`: `forms`, `maps`; Publish switches on those that are off ([[design-template-features]]). No shop: the firm still sells nothing online.
-- Same pattern as the Salon's map (TR1, #13367); field ids `lw-place-*`, search box `lw-map-q`.
+- Same pattern as the Salon's map ([[design-template-salon-shop-map]]); field ids `lw-place-*`, search box `lw-map-q`.
 
 ## Which tests cover it?
 - `tests/design_template_law_assembly_test.php` (`test_law_template_offices_map`, the features and the `getting-here` anchor); the page-key lists of the law, law standard and law account tests and the collection-forms test name `place_entry`.
