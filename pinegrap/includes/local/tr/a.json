@@ -1348,6 +1348,7 @@
     "A guest comments on a prototype": "Bir misafir prototipe yorum yapar",
     "A guest is in this room: {var:1}. Everything written here is read by them.": "Bu odada bir misafir var: {var:1}. Buraya yazılan her şeyi okur.",
     "A guest laughing in front of a microphone": "Mikrofonun önünde gülen bir konuk",
+    "A guest link starting with {var:1} is still out, but it does not accept the quote as it stands now.": "{var:1} ile başlayan misafir bağlantısı duruyor, ancak teklif şu hâliyle bu bağlantıyla kabul edilemez.",
     "A guest link starting with {var:1} works until {var:2}.": "{var:1} ile başlayan misafir bağlantısı {var:2} tarihine kadar çalışır.",
     "A guest more, a question or cannot come? Write to us below; we answer here and by e-mail.": "Bir misafir daha mı, bir sorunuz mu var ya da gelemiyor musunuz? Aşağıdan bize yazın; burada ve e-postayla yanıtlarız.",
     "A guest who comes back to work needs a day pass of their own.": "Çalışmak için yeniden gelen bir misafirin kendi günlük biletine ihtiyacı vardır.",

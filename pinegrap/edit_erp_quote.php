@@ -138,6 +138,13 @@ if ($_POST) {
 
         $png = pg_signature_png_from_data_url((string) ($_POST['signature'] ?? ''));
 
+        // An empty pad posts nothing: say to draw, not that a drawing could
+        // not be read.
+        if ((string) ($_POST['signature'] ?? '') === '') {
+            $liveform->mark_error('_error', h(lang('Draw the signature in the box before signing.')));
+            $go_card('signature');
+        }
+
         if ($png === false) {
             $liveform->mark_error('_error', h(lang('The signature could not be read. Sign again.')));
             $go_card('signature');
@@ -563,10 +570,17 @@ if (!$readonly && erp_quote_links_ready()) {
     }
 
     if ($live_link !== null) {
-        $guest_body .= '<p class="mb-5">' . h(lang(array('string' => 'A guest link starting with {var:1} works until {var:2}.', 'vars' => array(
-            (string) $live_link['token_hint'] . '…',
-            ((int) $live_link['expires_at'] > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $live_link['expires_at']), 'date and time', false) : '—',
-        )))) . (((string) ($live_link['created_by_name'] ?? '') !== '') ? ' <span class="fg-secondary small">' . h(lang(array('string' => 'Made by {var:1}', 'vars' => (string) $live_link['created_by_name']))) . '</span>' : '') . '</p>';
+        // What the customer meets with the link now: a quote signed, expired,
+        // cancelled, rejected or invoiced since the link was made is not
+        // accepted through it, however long its date runs.
+        $runs_until = erp_quote_link_runs_until($quote);
+        $link_open = erp_quote_link_state($live_link, array_merge($quote, array('signed' => ($signature !== null) ? 1 : 0)), time()) === 'open';
+        $guest_body .= '<p class="mb-5">' . h($link_open
+            ? lang(array('string' => 'A guest link starting with {var:1} works until {var:2}.', 'vars' => array(
+                (string) $live_link['token_hint'] . '…',
+                ($runs_until > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', $runs_until), 'date and time', false) : '—',
+            )))
+            : lang(array('string' => 'A guest link starting with {var:1} is still out, but it does not accept the quote as it stands now.', 'vars' => (string) $live_link['token_hint'] . '…'))) . (((string) ($live_link['created_by_name'] ?? '') !== '') ? ' <span class="fg-secondary small">' . h(lang(array('string' => 'Made by {var:1}', 'vars' => (string) $live_link['created_by_name']))) . '</span>' : '') . '</p>';
     }
 
     $guest_buttons = '';
