@@ -4091,6 +4091,37 @@ function _civ_image_alt($short_description, $name)
 }
 
 /**
+ * The picker's "No Thanks" options. A product of the set without an option
+ * of an attribute stands for that attribute's no-value option, and the
+ * option is offered only where such a product exists, as the classic
+ * product page does. Without it the product matched no selection and could
+ * not be picked.
+ *
+ * @param array $vproducts [pid => ['attrs' => [attr_id => option_id], …]]
+ * @param array $vattrs    [attr_id => ['label' => …, 'options' => [oid => label]]]
+ * @param array $no_value  [attr_id => ['id' => option id, 'label' => …]]
+ * @return array array($vproducts, $vattrs)
+ */
+function _civ_variant_no_value_fill($vproducts, $vattrs, $no_value)
+{
+    foreach ($vattrs as $aid => $adef) {
+        if (!isset($no_value[$aid])) continue;
+        $nv_id = (int)$no_value[$aid]['id'];
+        $lacking = false;
+        foreach ($vproducts as $pid => $vp) {
+            if (!isset($vp['attrs'][$aid])) {
+                $vproducts[$pid]['attrs'][$aid] = $nv_id;
+                $lacking = true;
+            }
+        }
+        if ($lacking && !isset($vattrs[$aid]['options'][$nv_id])) {
+            $vattrs[$aid]['options'][$nv_id] = (string)$no_value[$aid]['label'];
+        }
+    }
+    return array($vproducts, $vattrs);
+}
+
+/**
  * Expand `<!--pg-variant-attr:base64(cfg)-->` markers in $html by cloning
  * the configured template once per shared attribute in $vattrs.
  *
@@ -6055,6 +6086,25 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     }
                 }
             }
+        }
+
+        // "No Thanks" options for the attributes some product of the set has
+        // no option of.
+        if ($vattrs && $vproducts) {
+            $_civ_no_value = array();
+            $_civ_nv_rows = db_items(
+                "SELECT id, product_attribute_id, label FROM product_attribute_options
+                 WHERE no_value = 1
+                   AND product_attribute_id IN (" . implode(',', array_map('intval', array_keys($vattrs))) . ")
+                 ORDER BY sort_order ASC, id ASC"
+            );
+            foreach (is_array($_civ_nv_rows) ? $_civ_nv_rows : array() as $_nv) {
+                $_nv_aid = (int)$_nv['product_attribute_id'];
+                if (!isset($_civ_no_value[$_nv_aid])) {
+                    $_civ_no_value[$_nv_aid] = array('id' => (int)$_nv['id'], 'label' => (string)$_nv['label']);
+                }
+            }
+            list($vproducts, $vattrs) = _civ_variant_no_value_fill($vproducts, $vattrs, $_civ_no_value);
         }
 
         // Gallery URLs per product — one batched lookup so we don't issue
