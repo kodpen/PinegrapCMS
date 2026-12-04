@@ -119,6 +119,24 @@ function test_design_variables_tab_remove_used()
 	pg_assert_same(array(3, 1, 0, 0, 0), $out);
 }
 
+// "Back to the look and palette" sets the values back to the defaults: the
+// designer's own variables and the page transition (Settings, Theme, "Page
+// transition", kept in the same model) stay.
+function test_design_variables_tab_reset_keeps_own_and_page()
+{
+	$out = design_variables_tab_test_run(
+		"var m = { name: 'Shop', values: { brand: { light: '#ff0000', dark: '#ff0000' } }, custom: [{ key: 'sand', kind: 'color' }], page: { kind: 'fade' } };"
+		. " var d = { name: '', values: { brand: { light: '#0d6efd', dark: '#0d6efd' } }, custom: [] };"
+		. " var r = _sdVarsResetModel(m, d); r.values.brand.light = '#000000';"
+		. " var n = _sdVarsResetModel({ values: {}, custom: [] }, d);"
+		. " out = [ r.custom, r.page, d.values.brand.light, 'page' in n ];"
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(array(array('key' => 'sand', 'kind' => 'color')), array('kind' => 'fade'), '#0d6efd', false), $out);
+}
+
 // The answer to an older change arrives after a newer change was made: the
 // hidden input the save posts keeps the newer model.
 function test_design_variables_tab_late_answer()

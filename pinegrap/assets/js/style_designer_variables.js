@@ -115,6 +115,17 @@ StyleDesigner.definePart('variables', function (K) {
         return (used || {})[_sdVarsToken(c.key, true)] || 0;
     }
 
+    // "Back to the look and palette": the defaults' values in a copy, with
+    // the designer's own variables and the page transition of the model
+    // kept (Settings, Theme, "Page transition" rides in the same model, and
+    // the save would write the file without it).
+    function _sdVarsResetModel(m, defaults) {
+        var out = JSON.parse(JSON.stringify(defaults));
+        out.custom = (m && m.custom) || [];
+        if (m && m.page) out.page = m.page; else delete out.page;
+        return out;
+    }
+
     // ── end of the pure helpers ──────────────────────────────────────────
 
     // Asks the server for the state of a model (null: the stored one, or
@@ -400,9 +411,7 @@ StyleDesigner.definePart('variables', function (K) {
     function act(what, b) {
         var m = copyModel();
         if (what === 'reset') {
-            var keep = m.custom;
-            m = JSON.parse(JSON.stringify(S.defaults));
-            m.custom = keep;
+            m = _sdVarsResetModel(m, S.defaults);
         } else if (what === 'add-color' || what === 'add-size') {
             m.custom = m.custom || [];
             if (m.custom.length >= 24) {
