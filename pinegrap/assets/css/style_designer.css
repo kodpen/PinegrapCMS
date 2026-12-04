@@ -7722,7 +7722,9 @@ textarea.sd-as-co-input { resize: vertical; min-height: 38px; }
 .sd-viewmode-bar {
     display: flex; align-items: center; gap: .5rem;
     padding: .35rem .7rem; font-size: .74rem;
-    background: rgba(240,136,62,.14); border-bottom: 1px solid rgba(240,136,62,.4);
+    /* The tint over the studio's own ground: it sits outside the dark
+       wrapper, so a light panel theme showed through it. */
+    background: color-mix(in srgb, #f0883e 14%, var(--sd-panel-bg)); border-bottom: 1px solid rgba(240,136,62,.4);
     color: #f0b37e;
 }
 .sd-viewmode-bar .sd-vm-who { font-weight: 600; color: #ffd7ae; }

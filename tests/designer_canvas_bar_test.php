@@ -497,3 +497,12 @@ function test_designer_canvas_bar_prototype_view_only_follows_lock()
 	pg_assert_contains('_sdProtoViewOnlyMark();', designer_canvas_bar_fn($js, '_sdProtoPlayState'), 'Play and Share mark it too');
 	pg_assert_contains('_sdProto.onePage = pages === 1;', designer_canvas_bar_fn($js, '_sdProtoDraw'), 'the drawing keeps whether it holds one page');
 }
+
+// The view-mode strip stands on the studio's own dark ground: on a light
+// panel theme its see-through tint left the light Note and Check again
+// buttons white on pale orange.
+function test_designer_canvas_bar_view_mode_strip_ground()
+{
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
+	pg_assert_contains('background: color-mix(in srgb, #f0883e 14%, var(--sd-panel-bg));', $css, 'an opaque ground under the tint');
+}
