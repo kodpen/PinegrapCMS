@@ -107,6 +107,15 @@ function ws_webhook_event_payloads()
 			'sample' => array_merge($task_sample('doing'), array('stage_id' => 52, 'stage_name' => 'Review', 'previous_stage_id' => 51, 'previous_stage_name' => 'Building'))
 		),
 
+		'workspace.task.labels_changed' => array(
+			'fields' => $task + array(
+				'labels'  => array('integer[]', 'The label ids the task carries now.'),
+				'added'   => array('integer[]', 'The labels put on.'),
+				'removed' => array('integer[]', 'The labels taken off.')
+			),
+			'sample' => $task_sample('doing') + array('labels' => array(3, 9), 'added' => array(9), 'removed' => array(4))
+		),
+
 		'workspace.task.delegated' => array(
 			'fields' => $task + array('agent' => $assistant['agent'], 'delegated_by' => array('integer', 'Who handed it over.'), 'request_id' => $assistant['request_id']),
 			'sample' => $task_sample('doing') + array('agent' => 'claude', 'delegated_by' => 12, 'request_id' => 640)

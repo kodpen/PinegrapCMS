@@ -293,6 +293,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
 	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
 	upgrade_2026_11_0_ws_channel_stages();       // 11.0.303
+	upgrade_2026_11_0_ws_task_labels();          // 11.0.309
 
 }
 
@@ -10394,4 +10395,36 @@ function upgrade_2026_11_0_ws_channel_stages() {
 	install_add_column('ws_tasks', 'stage_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Workspace channels can keep board columns of their own, each tied to a task status.');
+}
+
+// Task labels (11.0.309; includes/workspace/labels.php). ws_labels holds the
+// labels a task may carry: channel_id 0 is a label of the whole team, any
+// other a channel's own; tone is one of the look's eight tones; an archived
+// label (archived_at > 0) stays on its tasks and leaves the pickers.
+// ws_task_labels ties a task to its labels; idx_label finds a label's tasks.
+// Both stay empty until somebody makes a label.
+function upgrade_2026_11_0_ws_task_labels() {
+
+	install_create_table('ws_labels', "CREATE TABLE ws_labels (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		channel_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(40) NOT NULL DEFAULT '',
+		tone         VARCHAR(12) NOT NULL DEFAULT '',
+		position     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		archived_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_by   INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_channel (channel_id, position)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('ws_task_labels', "CREATE TABLE ws_task_labels (
+		task_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		label_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (task_id, label_id),
+		KEY idx_label (label_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note('Workspace: the tables for task labels are added: names in a colour that the team, or one channel, puts on its tasks. They stay empty until somebody makes a label.');
+
 }
