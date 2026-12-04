@@ -3136,6 +3136,7 @@
     "Products that track stock, at most {var:1} at a time; search to narrow the list. Empty is no minimum. The stock is the store's own count, the one orders take from.": "Stok izleyen ürünler, bir seferde en çok {var:1}; listeyi daraltmak için arayın. Boş bırakılan ürünün minimumu yoktur. Stok, mağazanın siparişlerin düştüğü kendi sayısıdır.",
     "Products to Include": "Dahil Edilecek Ürünler",
     "Products to list": "Listelenecek ürün sayısı",
+    "Products tracked": "Stok takipli ürün",
     "Products we use": "Kullandığımız ürünler",
     "Products whose description markup has a serious fault, such as invalid nesting or images with no alt text.": "Açıklama işaretlemesinde ciddi kusur bulunan ürünler: geçersiz iç içe geçme veya alt metni olmayan görsel gibi.",
     "Products with a fixed price in this market: {var:1}, typed in {var:2}. To charge in {var:3}, clear those prices first (Edit Product, \"Prices by market\", or the import's price:{var:4} column with 0), or add a market in {var:3} and move the countries to it.": "Bu pazarda sabit fiyatı olan ürünler: {var:1}, {var:2} ile girildi. {var:3} ile satmak için önce bu fiyatları silin (Ürünü Düzenle, \"Pazara göre fiyatlar\" ya da içe aktarmanın price:{var:4} sütununda 0) ya da {var:3} ile yeni bir pazar ekleyip ülkeleri ona taşıyın.",
