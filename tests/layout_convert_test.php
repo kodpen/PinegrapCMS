@@ -1014,7 +1014,9 @@ function test_lc_order_preview_template()
 {
 	$r = pg_layout_convert('order preview', _test_lc_template('order preview'), array());
 	pg_assert_same(true, $r['ok']);
-	pg_assert_same(array('condition', 'value', 'value'), _test_lc_codes($r['dropped']));
+	// The reverse-charge note has no designer binding yet: reported, not drawn.
+	pg_assert_same(array('condition', 'condition', 'value', 'value'), _test_lc_codes($r['dropped']));
+	pg_assert_same('!empty($vat_note)', $r['dropped'][0]['piece']);
 	pg_assert_contains('pays_by_iyzico', _test_lc_flags($r['tree']));
 	pg_assert_contains('Applied Gift Cards', json_encode($r['tree'], JSON_UNESCAPED_UNICODE), 'the plural heading');
 }

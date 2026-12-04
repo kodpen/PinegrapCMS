@@ -842,6 +842,9 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php if ($tax_exempt): ?>
 	<?=h(lang('Tax-Exempt'))?><br>
 	<?php endif ?>
+	<?php if (!empty($vat_note)): ?>
+	<?=h($vat_note)?><br>
+	<?php endif ?>
 	<?php
 		// If there is a custom billing form,
 		

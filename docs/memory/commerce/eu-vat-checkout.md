@@ -17,8 +17,7 @@ module: vat_checkout
 - The posted box counts only with tax and exemption on (`pg_tax_exempt_box()`), so a hand-made `tax_exempt=1` post drops no tax. VIES still sets the flag.
 
 ## Where does the customer see it?
-- Billing information page: the notice goes to the `order_preview` liveform, which keeps notices until the order is placed; an earlier VAT notice is removed first (`pg_vat_checkout_notices()`).
-- Express order: on the same form; a submit whose answer changes the tax is sent back by submit_order.php's "the total has changed" check.
+- The notices on the billing and express forms, the order preview, the receipt and its e-mails: `eu-vat-customer-views.md`.
 
 ## Where do the order screen, the printout, the API and the invoice show it?
 - `pg_vat_order_note($order)` (pure) gives the line: reverse charge, the id, the check time and the VIES consultation number; '' unless `vat_id` is set and `tax_exempt` is 1.
