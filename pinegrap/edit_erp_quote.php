@@ -64,7 +64,7 @@ if ($_POST) {
     if ($action === 'save') {
         $liveform->add_fields_to_session();
         $valid_typed = trim((string) $liveform->get_field_value('due_date'));
-        $read = erp_invoice_form_read($liveform, $user);
+        $read = erp_invoice_form_read($liveform, $user, $quote);
 
         if (!$read['success']) {
             $liveform->mark_error($read['field'], $read['error']);
@@ -339,7 +339,7 @@ if ($editable) {
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
-                ' . erp_invoice_form_cards($liveform, array('quote' => true, 'keep_account_id' => (int) $quote['account_id'], 'valid_days' => ERP_QUOTE_VALID_DAYS, 'lines' => erp_invoice_form_lines($liveform, erp_quote_editor_rows($quote)))) . '
+                ' . erp_invoice_form_cards($liveform, array('quote' => true, 'keep_account_id' => (int) $quote['account_id'], 'stored' => $quote, 'valid_days' => ERP_QUOTE_VALID_DAYS, 'lines' => erp_invoice_form_lines($liveform, erp_quote_editor_rows($quote)))) . '
                 ' . pg_save_bar('
                     <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>', array('group' => '')) . '
             </form>
