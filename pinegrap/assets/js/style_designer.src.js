@@ -2788,8 +2788,13 @@ const StyleDesigner = (function () {
         // shown rule hides the field's row and the server drops its value.
         var ruleOthers = _cfRuleOthers(w.tree, ruleLead, node);
         if (ruleOthers.length || rules.required_when || rules.shown_when) {
-            html += row(esc(_sdT('Require this field if')), _cfRuleRowsHtml('required_when', rules.required_when, ruleOthers));
-            html += row(esc(_sdT('Show this field if')), _cfRuleRowsHtml('shown_when', rules.shown_when, ruleOthers));
+            // Stacked under their labels (.sd-row-stack): a row's three parts
+            // need the panel's full width.
+            var stackRow = function (label, ctrl) {
+                return '<div class="sd-prop-row sd-row-stack"><label class="sd-prop-label">' + esc(label) + '</label><div class="sd-prop-control">' + ctrl + '</div></div>';
+            };
+            html += stackRow(_sdT('Require this field if'), _cfRuleRowsHtml('required_when', rules.required_when, ruleOthers));
+            html += stackRow(_sdT('Show this field if'), _cfRuleRowsHtml('shown_when', rules.shown_when, ruleOthers));
         }
 
         if (c.itype === 'file' && folders.length) {

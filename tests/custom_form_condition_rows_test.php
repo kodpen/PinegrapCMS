@@ -164,6 +164,7 @@ function test_custom_form_condition_rows_wiring()
 	pg_assert_contains("_cfRuleRowsHtml('required_when'", $panel);
 	pg_assert_contains("_cfRuleRowsHtml('shown_when'", $panel);
 	pg_assert_contains("_sdT('Require this field if')", $panel);
+	pg_assert_contains('sd-row-stack', $panel, 'the rows take the panel\'s full width');
 
 	$rows = cf_cond_rows_test_function($source, '_cfRuleRowsHtml');
 	pg_assert_contains("_sdT('— Always shown —')", $rows, 'C1 line 1');
