@@ -14894,18 +14894,18 @@ b.ws-agent-card-anchor:focus-visible {
 .ws-thread-wrap {
   margin-top: .35rem;
 }
-/* The discussion line: faces, "3 replies · last reply 15:20" in the
-   accent, a frame only on hover. */
+/* The discussion line: one pill of the faces, "3 replies" in the accent
+   and the last reply's time muted after it. */
 .ws-thread-bar {
   display: inline-flex;
   align-items: center;
   gap: .5rem;
   max-width: 100%;
   min-height: 1.9rem;
-  padding: 0 .6rem 0 .25rem;
-  border: 1px solid transparent;
-  border-radius: .625rem;
-  background: transparent;
+  padding: 0 .75rem 0 .25rem;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-bg-body);
   color: var(--ws-accent);
   font-size: .8rem;
   font-weight: 600;
@@ -14924,6 +14924,10 @@ button.ws-thread-bar:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.ws-thread-bar-last {
+  font-weight: 400;
+  color: var(--pg-fg-2);
 }
 .ws-thread-bar-go {
   color: var(--pg-fg-body);
@@ -16810,14 +16814,14 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
 .ws-pane-messages {
   padding-bottom: .25rem;
 }
-/* The day a conversation turns to: a chip in the middle, not a rule across
-   the pane. */
+/* The day a conversation turns to: a small pill chip in the middle, not a
+   rule across the pane. */
 .ws-day {
   display: block;
   width: fit-content;
   margin: .9rem auto .4rem;
   padding: .15rem .7rem;
-  border-radius: 999px;
+  border-radius: var(--pg-radius-round);
   background: var(--pg-bg-2);
   font-size: .75rem;
   font-weight: 600;
@@ -16999,6 +17003,132 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
 .ws-msg-deleted .ws-msg-body {
   font-style: italic;
   color: var(--pg-fg-2);
+}
+/* A message's words in the rounder look: a bubble as wide as its text up
+   to the column, at most 720 px (bubbleKind() in workspace.js). A mail is
+   a card instead. */
+.ws-pane-messages .ws-msg-body.ws-msg-bubble {
+  width: fit-content;
+  max-width: min(100%, 45rem);
+  padding: .35rem .75rem;
+  border-radius: var(--pg-radius-bubble);
+  background: var(--pg-bg-2);
+}
+.ws-pane-messages .ws-msg-bubble code {
+  background: var(--pg-bg-body);
+}
+.ws-pane-messages .ws-msg-bubble + .ws-reactions {
+  margin-top: .35rem;
+}
+/* A mail in a channel: one card with the card's corners, wide enough for
+   its foot's five controls on one line. Its kind chip stands after the
+   message's time (workspace.js moves it there). */
+.ws-pane-messages .ws-mail-card {
+  max-width: 50rem;
+  padding: .75rem .9rem;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-card);
+  background: var(--pg-bg-body);
+}
+.ws-mail-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .5rem;
+}
+.ws-mail-card-head .badge,
+.ws-msg-meta .ws-mail-card-kind .badge {
+  border-radius: var(--pg-radius-chip);
+}
+.ws-mail-card-from {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The conversation's card shows two lines of the mail. */
+.ws-mail-card-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+/* The card's foot: the status and holder as pill selects, then the actions
+   as pill buttons. A card narrower than 32 rem (a phone, a narrow column)
+   puts them on two lines, the selects sharing the first and the buttons of
+   equal width on the second, Forward in the "⋯" menu; a wider one holds
+   them on one line, the selects at its start, the buttons at its end. */
+.ws-mail-card-conversation {
+  container: ws-mail-card / inline-size;
+}
+.ws-mail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .65rem;
+}
+.ws-mail-foot-state,
+.ws-mail-foot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+.ws-mail-foot-actions {
+  margin-left: auto;
+}
+.ws-mail-foot .ws-mail-foot-select {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 12rem;
+}
+.ws-mail-foot .ws-mail-foot-more {
+  display: none;
+}
+.ws-mail-foot-short {
+  display: none;
+}
+/* Why Reply cannot send stands on its own line under the buttons. */
+.ws-mail-foot-actions > .small {
+  flex: 1 0 100%;
+  order: 1;
+}
+@container ws-mail-card (max-width: 32rem) {
+  .ws-mail-foot,
+  .ws-mail-foot-state {
+    flex-wrap: nowrap;
+  }
+  .ws-mail-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ws-mail-foot-actions {
+    margin-left: 0;
+  }
+  .ws-mail-foot .ws-mail-foot-select,
+  .ws-mail-foot-actions > .pg-button {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+  .ws-mail-foot-actions > .pg-button {
+    justify-content: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ws-mail-foot .ws-mail-foot-wide,
+  .ws-mail-foot .ws-mail-foot-long {
+    display: none;
+  }
+  .ws-mail-foot .ws-mail-foot-short {
+    display: inline;
+  }
+  .ws-mail-foot .ws-mail-foot-more {
+    display: inline-flex;
+    flex: none;
+  }
 }
 .ws-msg-system {
   display: block;
@@ -17351,7 +17481,7 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
   height: 1.6rem;
   padding: 0 .45rem;
   border: 1px solid var(--pg-border-color);
-  border-radius: 999px;
+  border-radius: var(--pg-radius-round);
   background: var(--pg-bg-body);
   color: var(--pg-fg-body);
   font-size: .78rem;
@@ -19286,7 +19416,8 @@ a.ws-chip-message:hover,
   position: relative;
   padding: .5rem 1rem .75rem;
 }
-/* Back down to the newest line, over the end of the conversation. */
+/* Back down to the newest line: a round 40 px button at the column's lower
+   right over the writing box, the count of new lines as its badge. */
 .ws-jump-end {
   position: absolute;
   right: 1.5rem;
@@ -19295,12 +19426,11 @@ a.ws-chip-message:hover,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: .3rem;
-  min-width: 2.4rem;
-  height: 2.4rem;
-  padding: 0 .7rem;
+  width: var(--pg-icon-button-touch);
+  height: var(--pg-icon-button-touch);
+  padding: 0;
   border: 1px solid var(--pg-border-color);
-  border-radius: 999px;
+  border-radius: var(--pg-radius-round);
   background: var(--pg-bg-body);
   color: var(--pg-fg-body);
   box-shadow: 0 4px 14px -4px rgba(0, 0, 0, .25);
@@ -19317,9 +19447,12 @@ a.ws-chip-message:hover,
   color: var(--ws-accent);
 }
 .ws-jump-count {
+  position: absolute;
+  top: -.4rem;
+  right: -.4rem;
   min-width: 1.2rem;
   padding: 0 .35rem;
-  border-radius: 999px;
+  border-radius: var(--pg-radius-round);
   background: var(--ws-accent);
   color: #fff;
   font-size: .72rem;
