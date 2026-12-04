@@ -47,8 +47,8 @@ function test_visitors_content_window_cuts_the_last_hour()
 
 function test_visitors_content_kinds_follow_commerce()
 {
-	pg_assert_same(array('page', 'product', 'product_group', 'form'), array_keys(pg_visitors_content_kinds(true)));
-	pg_assert_same(array('page', 'form'), array_keys(pg_visitors_content_kinds(false)), 'no catalog lists with commerce off');
+	pg_assert_same(array('page', 'product', 'product_group'), array_keys(pg_visitors_content_kinds(true)), 'records rank among the pages, no list of their own');
+	pg_assert_same(array('page'), array_keys(pg_visitors_content_kinds(false)), 'no catalog lists with commerce off');
 }
 
 function test_visitors_content_key_prefers_the_item_then_the_page()
@@ -136,5 +136,5 @@ function test_visitors_content_page_grouping_names_the_table()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/content.php');
 
-	pg_assert_contains("\$group = \"visitor_content_hourly.page_id, CASE WHEN visitor_content_hourly.page_id > 0 THEN '' ELSE visitor_content_hourly.page_name END\";", $source, 'page grouping');
+	pg_assert_contains("\$group = \"visitor_content_hourly.item_type, CASE WHEN visitor_content_hourly.item_type = 'form' THEN visitor_content_hourly.item_id ELSE visitor_content_hourly.page_id END, CASE WHEN visitor_content_hourly.item_type = '' AND visitor_content_hourly.page_id = 0 THEN visitor_content_hourly.page_name ELSE '' END\";", $source, 'page and record grouping');
 }

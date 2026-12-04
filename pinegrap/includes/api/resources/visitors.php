@@ -131,7 +131,8 @@ function api_traffic_report_schema() {
 
 }
 
-// One page, product, product group or form record, with its views.
+// One page, product, product group or form record, with its views. A
+// record is named by its title, with its form's name.
 function api_top_content_present($row) {
 
 	return array(
@@ -143,7 +144,10 @@ function api_top_content_present($row) {
 		// product, product_group or form when one item on the page was viewed;
 		// null for the page itself.
 		'item_type' => ((string)$row['item_type'] !== '') ? (string)$row['item_type'] : null,
-		'item_id'   => ((int)$row['item_id'] > 0) ? (int)$row['item_id'] : null
+		'item_id'   => ((int)$row['item_id'] > 0) ? (int)$row['item_id'] : null,
+		'title'     => (isset($row['title']) && ((string)$row['title'] !== '')) ? (string)$row['title'] : null,
+		'record_id' => (isset($row['record_id']) && ((int)$row['record_id'] > 0)) ? (int)$row['record_id'] : null,
+		'form_name' => (isset($row['form_name']) && ((string)$row['form_name'] !== '')) ? (string)$row['form_name'] : null
 	);
 
 }
@@ -157,7 +161,10 @@ function api_top_content_schema() {
 		'page_id'   => 'integer?',
 		'page_name' => 'string',
 		'item_type' => 'string?',
-		'item_id'   => 'integer?'
+		'item_id'   => 'integer?',
+		'title'     => 'string?',
+		'record_id' => 'integer?',
+		'form_name' => 'string?'
 	);
 
 }
@@ -170,7 +177,10 @@ function api_reports_top_content($params) {
 
 	$out = array();
 
-	foreach (pg_visitor_top_content($window['first'], $window['last'], $limit) as $row) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+
+	// Records rank among the pages; the page drawing them is left out.
+	foreach (pg_visitor_record_top_content($window['first'], $window['last'], $limit) as $row) {
 
 		$out[] = api_top_content_present($row);
 
@@ -594,7 +604,10 @@ function api_page_figures($row) {
 		'page_views'  => (int)$row['page_views'],
 		'forms_submitted'  => (int)$row['forms'],
 		'orders_completed' => (int)$row['orders'],
-		'seo_score'   => ($row['score'] !== null) ? (int)$row['score'] : null
+		'seo_score'   => ($row['score'] !== null) ? (int)$row['score'] : null,
+		'title'       => isset($row['title']) ? $row['title'] : null,
+		'record_id'   => !empty($row['record_id']) ? (int)$row['record_id'] : null,
+		'form_name'   => (isset($row['form_name']) && ($row['form_name'] !== '')) ? (string)$row['form_name'] : null
 	);
 
 }
@@ -613,7 +626,10 @@ function api_page_figures_schema() {
 		'page_views'  => 'integer',
 		'forms_submitted'  => 'integer',
 		'orders_completed' => 'integer',
-		'seo_score'   => 'integer?'
+		'seo_score'   => 'integer?',
+		'title'       => 'string?',
+		'record_id'   => 'integer?',
+		'form_name'   => 'string?'
 	);
 
 }

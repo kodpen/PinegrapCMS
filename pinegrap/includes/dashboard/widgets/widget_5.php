@@ -138,9 +138,12 @@ function pg_dashboard_widget_5($request, $user)
         // Slice today pages to match current hour
         $h_today_pages = array_slice($h_today_pages, 0, $current_hour + 1);
 
-        // Top content rows under each chart.
+        // Top content rows under each chart. Records rank among the pages
+        // by their titles; the page drawing them is left out.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+
         $vs5_top = function ($from, $to) {
-            $rows = pg_visitor_top_content($from, $to, 1);
+            $rows = pg_visitor_record_top_content($from, $to, 1);
             if (empty($rows)) return null;
             return array('name' => h($rows[0]['label']), 'cnt' => (int) $rows[0]['views']);
         };
@@ -376,8 +379,8 @@ function pg_dashboard_widget_5($request, $user)
         // It opens in place of the chart from the strip's last cell, so the
         // card keeps its size and the chart keeps its width.
         $vs5_week_from = date('Y-m-d', strtotime('-6 days', $now));
-        $vs5_top_pages = pg_visitor_top_content($vs5_week_from, $today_date, 8);
-        $vs5_trend = pg_visitor_top_content($today_date, $today_date, 1);
+        $vs5_top_pages = pg_visitor_record_top_content($vs5_week_from, $today_date, 8);
+        $vs5_trend = pg_visitor_record_top_content($today_date, $today_date, 1);
         $vs5_trend_label = !empty($vs5_trend) ? (string) $vs5_trend[0]['label'] : '';
         $vs5_trend_found = false;
 
@@ -395,6 +398,8 @@ function pg_dashboard_widget_5($request, $user)
                 'name'   => h($vs5_page['label']) . ($vs5_is_trend
                     ? ' <i class="bi bi-fire fg-danger ms-1" title="' . h(lang('Trending Page')) . '"></i>'
                     : ''),
+                // A record's form, on the quieter line under its title.
+                'meta'   => h((string) $vs5_page['form_name']),
                 'aside'  => pg_format_number((int) $vs5_page['views'], 0),
             ));
         }
@@ -410,6 +415,7 @@ function pg_dashboard_widget_5($request, $user)
                     'badge'  => '<i class="bi bi-fire"></i>',
                     'color'  => '#ef4444',
                     'name'   => h($vs5_trend[0]['label']),
+                    'meta'   => h((string) $vs5_trend[0]['form_name']),
                     'aside'  => pg_format_number((int) $vs5_trend[0]['views'], 0),
                 ));
         }
