@@ -123,6 +123,7 @@ function test_record_new_control()
 	pg_assert_same('', pg_rec_new_control(array('type' => 'pick list'), 'reference'));
 	pg_assert_same('', pg_rec_new_control(array('type' => 'file upload'), 'image'), 'a picture is chosen on the page');
 	pg_assert_same('', pg_rec_new_control(array('type' => 'check box')));
+	pg_assert_same('', pg_rec_new_control(array('type' => 'check box'), 'reference'), 'only the controls the window draws');
 }
 
 // What was typed as the writer takes it.

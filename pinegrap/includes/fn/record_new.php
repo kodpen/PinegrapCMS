@@ -56,7 +56,9 @@ function pg_rec_new_control($field, $kind = '')
 
     $control = pg_rec_edit_control($field, $kind);
 
-    return ($control === 'picture') ? '' : $control;
+    // Only the controls the window draws: a kind the in-place controls gain
+    // later stays to be filled beside the page.
+    return in_array($control, array('text', 'rich', 'number', 'date'), true) ? $control : '';
 }
 
 /**
