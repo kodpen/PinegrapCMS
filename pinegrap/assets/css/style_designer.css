@@ -7828,6 +7828,32 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
     padding: .35rem .5rem; border-radius: 3px; line-height: 1.45;
 }
 .sd-choice-hint { font-size: .64rem; color: var(--sd-text-muted, #8b9ab0); margin-top: .2rem; line-height: 1.5; }
+/* ── Condition rows of a form field's rule (Form Field panel) ──────────
+   "Show this field if" / "Require this field if": the join pick list, one
+   row per condition (other field, test, ×) with its answer part under it,
+   the gone field in the warning tint of the choices editor, and the link
+   that adds a row. */
+.sd-cf-rule { display: flex; flex-direction: column; gap: .3rem; }
+.sd-cf-cond { display: flex; flex-direction: column; gap: .25rem; padding: .3rem; border-radius: 3px;
+    border: 1px solid var(--sd-panel-border, #2e333a); }
+.sd-cf-cond-line { display: flex; align-items: center; gap: .25rem; }
+.sd-cf-cond-line .sd-cf-cond-field,
+.sd-cf-cond-line .sd-cf-cond-op { flex: 1 1 50%; min-width: 0; }
+.sd-cf-cond-del { min-width: 32px; min-height: 32px; }
+/* A narrow column (a phone): the other field on its own line, the test and
+   "×" under it, so neither pick list is cut to a few letters. */
+.sd-rcol-narrow .sd-cf-cond-line { flex-wrap: wrap; }
+.sd-rcol-narrow .sd-cf-cond-line .sd-cf-cond-field { flex-basis: 100%; }
+.sd-cf-cond-del:hover { color: #f85149; }
+.sd-cf-cond-chips { padding: 0; min-height: 0; }
+.sd-cf-chip { cursor: default; max-width: 100%; }
+.sd-cf-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sd-cf-chip-del { border: 0; background: transparent; color: inherit; padding: 0 0 0 .15rem; line-height: 1; cursor: pointer; }
+.sd-cf-chip-del:hover { color: #f85149; }
+.sd-cf-cond.is-gone { border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.10); }
+.sd-cf-cond-gone { font-size: .7rem; color: #b45309; line-height: 1.45; }
+.sd-cf-rule-add { align-self: flex-start; padding: 0; font-size: .72rem; text-decoration: none; }
+
 /* Overview tree: folded children (a <select>'s options are edited in the
    Choices panel, so the tree shows a count instead of five rows). */
 .sd-tree-fold-badge {

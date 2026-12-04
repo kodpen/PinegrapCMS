@@ -6,7 +6,7 @@ module: custom_form
 
 ## What is stored?
 - `rules.shown_when` beside `required_when` in `form_fields.rules` (no schema change): the first shape `{"field": <other field's name>, "answers": [...]}` or up to three conditions; the shape, cleaning and tests are in `custom-form-rule-conditions.md`.
-- The other fields are found by name without case; a condition on a gone field, or on the field itself, asks nothing; with none left the field is always shown, in the browser and on the server alike (#11453). Renaming the other field in the designer moves the rule to the new name (`_cfRenameField()`, `required_when` too).
+- The other fields are found by name without case; a condition on a gone field, or on the field itself, asks nothing; with none left the field is always shown, in the browser and on the server alike (#11453). Renaming the other field, or one of its option values, in the designer moves the rule with it (`custom-form-condition-rows.md`, `required_when` too).
 
 ## What does the server do? (owner, #5035 question 1)
 - `custom_form.php` works out `$shown_when_hidden = pg_cf_shown_when_hidden($fields, $values)` before the checks, from the values `pg_cf_rule_value()` reads (posted value, file name for an upload).
@@ -21,8 +21,8 @@ module: custom_form
 - It runs before the `required_when` switch, which skips disabled controls: a hidden field requires nothing of another. The steps script (`custom-form-steps.md`) already skips disabled controls and `[hidden]` rows.
 
 ## Designer?
-- Form Field panel row "Shown when" below "Required when": pick list of the other fields ("— Always shown —") + answers textarea; handlers `sd-cf-shown-field` / `sd-cf-shown-answers` write `_cf.rules.shown_when` on the field's lead control through `_cfRulesOf()` / `_cfWriteRules()`.
-- Canvas: the lead control's wrapper gets `sd-cf-shown-chip` with "Shown when <field>" (not drawn over a value-condition chip).
+- Form Field panel row "Show this field if" below "Require this field if": the condition rows of board C1 (`custom-form-condition-rows.md`), written on the field's lead control through `_cfRulesOf()` / `_cfWriteRules()`.
+- Canvas: the lead control's wrapper gets `sd-cf-shown-chip` with "Shown when <field>", the first condition's field, either shape (not drawn over a value-condition chip).
 
 ## Tests?
 - `tests/custom_form_shown_when_test.php`: cleaning, verdict, hidden set with cascade, groups and a cycle, drawn attributes, parity of a rule-less control, script order, submission source, designer row.
