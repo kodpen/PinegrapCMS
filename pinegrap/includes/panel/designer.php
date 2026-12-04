@@ -1113,7 +1113,7 @@ function pg_panel_designer($request, $action)
                 'status'  => 'success',
                 'items'   => $ts_items,
                 'heading' => $ts_run ? lang('Set up on the site') : lang('Publish also sets up the site'),
-                'note'    => $ts_run ? '' : lang('The template needs these. They are switched on with this Publish; you can switch them off in Site Settings later.'),
+                'note'    => $ts_run ? '' : lang('The template needs these: Publish switches them on in Site Settings, Features, where you can switch them off later.'),
             ));
             break;
 

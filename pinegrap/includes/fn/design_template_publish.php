@@ -252,7 +252,8 @@ function pg_design_template_publish_may($user)
 /**
  * The set-ups Publish runs for a design opened from a template, in the
  * order the sheet lists them. Each: preview($tpl) => items, run($tpl, $user)
- * => items done. An item is array('setup', 'key', 'label', 'line').
+ * => items done. An item is array('setup', 'key', 'label', 'line'); the line,
+ * when not '', is drawn beside the label.
  *
  * @return array key => array('preview' => callable, 'run' => callable)
  */
@@ -281,7 +282,7 @@ function pg_design_template_features_items($names)
             'setup' => 'features',
             'key'   => $name,
             'label' => pg_design_template_feature_label($name),
-            'line'  => lang('Site Settings, Features'),
+            'line'  => '',
         );
     }
 

@@ -595,7 +595,7 @@ var PgDesignerPublish = (function () {
             line.textContent = String(it.line || '');
             li.appendChild(ic);
             li.appendChild(name);
-            li.appendChild(line);
+            if (line.textContent) li.appendChild(line);
             list.appendChild(li);
         });
         box.appendChild(list);
