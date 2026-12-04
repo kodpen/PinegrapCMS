@@ -275,6 +275,34 @@ function pg_shipping_bulk_mark_recipient($recipient, $items, $today)
 }
 
 /**
+ * The recipients part of a bulk "mark shipped" update_order() request: the
+ * addresses that still have a line to ship (pg_shipping_bulk_mark_recipient()).
+ * An address shipped in full before is left out, so its ship date stays and
+ * the shipping e-mail does not name it as shipped again.
+ *
+ * @param  array  $recipients ship_tos rows: id, ship_date, delivery_date
+ * @param  array  $items      ship_tos id => its order_items rows: id,
+ *                            quantity, shipped_quantity
+ * @param  string $today      Y-m-d
+ * @return array
+ */
+function pg_shipping_bulk_mark_request($recipients, $items, $today)
+{
+    $request = array();
+
+    foreach ((array) $recipients as $recipient) {
+
+        $lines = isset($items[$recipient['id']]) ? $items[$recipient['id']] : array();
+
+        if (pg_shipping_bulk_mark_left($lines)) {
+            $request[] = pg_shipping_bulk_mark_recipient($recipient, $lines, $today);
+        }
+    }
+
+    return $request;
+}
+
+/**
  * Whether any of the lines still has something to ship.
  *
  * @param  array $items order_items rows: quantity, shipped_quantity
@@ -331,6 +359,29 @@ function pg_shipping_bulk_mark_skip($status, $address_count, $has_parcel, $left)
 }
 
 /**
+ * The valid rows grouped by the order they name, so an order is written once
+ * with all of its new numbers and its customer is mailed once. The key is the
+ * number without leading zeros: orders.order_number is a number column, so
+ * '010045' finds order 10045 too.
+ *
+ * @param  array $rows valid rows from pg_shipping_import_read()
+ * @return array order number => its rows, in the file's order
+ */
+function pg_shipping_import_orders($rows)
+{
+    $orders = array();
+
+    foreach ((array) $rows as $row) {
+
+        $key = ltrim((string) $row['order_number'], '0');
+
+        $orders[($key === '') ? '0' : $key][] = $row;
+    }
+
+    return $orders;
+}
+
+/**
  * Reads the uploaded file, writes each order's numbers and returns the result
  * list as HTML.
  *
@@ -350,9 +401,7 @@ function pg_shipping_import_run($path, $notify, $max_rows)
     // line => array(class, message); rows are listed in the file's order.
     $results = array();
 
-    // order_number => its valid rows, so an order is written once with all
-    // of its new numbers.
-    $orders = array();
+    $valid = array();
 
     foreach ($read['rows'] as $row) {
 
@@ -363,8 +412,10 @@ function pg_shipping_import_run($path, $notify, $max_rows)
             continue;
         }
 
-        $orders[$row['order_number']][] = $row;
+        $valid[] = $row;
     }
+
+    $orders = pg_shipping_import_orders($valid);
 
     require_once(PG_FUNCTIONS_DIR . '/update_order.php');
 
