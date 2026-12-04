@@ -150,7 +150,7 @@ function test_seo_record_links_count_in_the_graph()
 {
 	$graph = seo_record_pass_test_source('seo_links.php', 'pg_seo_build_link_graph');
 
-	pg_assert_contains("from_type <> 'record'", $graph, 'records are not loaded edge by edge');
-	pg_assert_contains("WHERE (from_type = 'record') AND (to_type = 'page') AND (to_id > 0)", $graph, 'counted per page');
+	pg_assert_contains("(CONCAT(from_type) <> 'record')", $graph, 'records are not loaded edge by edge');
+	pg_assert_contains("WHERE (CONCAT(from_type) = 'record') AND (CONCAT(to_type) = 'page') AND (to_id > 0)", $graph, 'counted per page');
 	pg_assert_contains('GROUP BY to_id', $graph);
 }

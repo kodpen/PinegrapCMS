@@ -219,7 +219,15 @@ function pg_seo_build_link_graph()
 
     // Adjacency, page to page only; self links count neither way
     // (pg_seo_link_graph_edges()).
-    $edges = pg_seo_link_graph_edges(db_items("SELECT from_type, from_id, to_id FROM seo_link WHERE to_type = 'page' AND to_id > 0 AND from_type <> 'record'"));
+    //
+    // Both reads below compare CONCAT(type) rather than the column, so that
+    // they scan the table in order instead of following idx_to or idx_from:
+    // most rows match, and a lookup per row took 43 seconds where the scan
+    // took half a second (1.4 million rows, 10,000 records).
+    $edges = pg_seo_link_graph_edges(db_items(
+        "SELECT from_type, from_id, to_id
+        FROM seo_link
+        WHERE (CONCAT(to_type) = 'page') AND (to_id > 0) AND (CONCAT(from_type) <> 'record')"));
     $outgoing = $edges['outgoing'];
     $incoming = $edges['incoming'];
 
@@ -230,7 +238,7 @@ function pg_seo_build_link_graph()
     foreach (db_items(
         "SELECT to_id, COUNT(*) AS links
         FROM seo_link
-        WHERE (from_type = 'record') AND (to_type = 'page') AND (to_id > 0)
+        WHERE (CONCAT(from_type) = 'record') AND (CONCAT(to_type) = 'page') AND (to_id > 0)
         GROUP BY to_id") as $row
     ) {
         $incoming[(int) $row['to_id']] = (isset($incoming[(int) $row['to_id']]) ? $incoming[(int) $row['to_id']] : 0) + (int) $row['links'];
