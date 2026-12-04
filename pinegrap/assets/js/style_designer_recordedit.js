@@ -90,7 +90,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-tag{position:absolute;padding:1px 7px;border-radius:4px;background:' + GREEN + ';color:#fff;font-size:11px;font-weight:600;white-space:nowrap;pointer-events:none}' +
         '.pg-re-tag.bad{background:#dc2626}' +
         '.pg-re-dot{position:absolute;width:9px;height:9px;border-radius:50%;background:' + GREEN + ';box-shadow:0 0 0 2px #fff;pointer-events:none}' +
-        '.pg-re-pic{position:absolute;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:rgba(22,27,34,.88);color:#fff;font:inherit;cursor:pointer}' +
+        '.pg-re-pic{position:absolute;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:6px;background:rgba(22,27,34,.88);color:#fff;font:inherit;white-space:nowrap;transform:translate(-50%,-50%);cursor:pointer}' +
         '.pg-re-pop{position:absolute;min-width:200px;padding:6px;border-radius:10px;background:#1f242c;color:#c9d1d9;box-shadow:inset 0 0 0 1px #343c48,0 14px 34px rgba(0,0,0,.45)}' +
         '.pg-re-pop button{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer}' +
         '.pg-re-pop .pg-re-row{display:flex;align-items:center;width:100%;min-height:30px;padding:4px 8px;border-radius:7px;text-align:left}' +
@@ -153,6 +153,7 @@ StyleDesigner.definePart('recordedit', function (K) {
             '#pg-re-foot .pg-re-fb{display:inline-block}' +
             '#pg-re-side{display:none;left:0;width:auto;top:auto;max-height:70vh;border-left:0;border-top:1px solid #30363d;border-radius:16px 16px 0 0;box-shadow:0 -14px 34px rgba(0,0,0,.45)}' +
             '#pg-re-side.open{display:block}' +
+            'html.pg-re-sheet #pg-pv-hotspots{display:none!important}' +
             '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select{min-height:40px}' +
         '}' +
         '@media (max-width:560px){' +
@@ -370,7 +371,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         if (l) l.parentNode.removeChild(l);
         var p = d.getElementById('pg-re-side');
         if (p) p.parentNode.removeChild(p);
-        d.documentElement.classList.remove('pg-re-side-w');
+        d.documentElement.classList.remove('pg-re-side-w', 'pg-re-sheet');
         R.pop = null;
         R.spots = [];
     }
@@ -429,7 +430,7 @@ StyleDesigner.definePart('recordedit', function (K) {
             else if (hot === s.el) h += '<span class="pg-re-tag" style="left:' + (b.left - 2) + 'px;top:' + (b.top - 24) + 'px">' + esc(f.label || f.name || '') + '</span>';
             var none = s.control === 'picture' && valueOf(fid) === '';
             if (s.control === 'picture' && (none || hot === s.el || (R.pop && R.pop.el === s.el))) {
-                h += '<button type="button" class="pg-re-pic' + (none ? ' ph' : '') + '" data-re-act="pic" data-re-at="' + R.spots.indexOf(s) + '" style="left:' + (b.left + b.width / 2 - 62) + 'px;top:' + (b.top + b.height / 2 - 14) + 'px">' + esc(none ? _sdT('Choose a picture…') : _sdT('Change picture')) + '</button>';
+                h += '<button type="button" class="pg-re-pic' + (none ? ' ph' : '') + '" data-re-act="pic" data-re-at="' + R.spots.indexOf(s) + '" style="left:' + (b.left + b.width / 2) + 'px;top:' + (b.top + b.height / 2) + 'px">' + esc(none ? _sdT('Choose a picture…') : _sdT('Change picture')) + '</button>';
             }
         });
         layer().querySelector('#pg-re-marks').innerHTML = h;
@@ -671,7 +672,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         var el = d.getElementById('pg-re-side');
         if (!R.on || !R.read) {
             if (el) el.parentNode.removeChild(el);
-            d.documentElement.classList.remove('pg-re-side-w');
+            d.documentElement.classList.remove('pg-re-side-w', 'pg-re-sheet');
             R.sheet = false;
             return;
         }
@@ -686,6 +687,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         el.innerHTML = '<h2>' + esc(_sdT('Fields not on this page')) + '</h2>' +
             (list.length ? list.map(rowHtml).join('') : '<p>' + esc(_sdT('Every field of this record is on the page.')) + '</p>');
         el.classList.toggle('open', R.sheet);
+        d.documentElement.classList.toggle('pg-re-sheet', R.sheet);
         d.documentElement.classList.add('pg-re-side-w');
         list.forEach(function (f) { sideMark(parseInt(f.id, 10)); });
         if (focus && d.getElementById(focus)) d.getElementById(focus).focus();
@@ -736,6 +738,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         R.sheet = !R.sheet;
         var el = R.doc && R.doc.getElementById('pg-re-side');
         if (el) el.classList.toggle('open', R.sheet);
+        if (R.doc) R.doc.documentElement.classList.toggle('pg-re-sheet', R.sheet);
         foot();
     }
 
