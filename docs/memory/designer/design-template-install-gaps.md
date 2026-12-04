@@ -9,7 +9,8 @@ description: What publishing a design template leaves undone (architect's review
 - Nothing here is decided: what a template switches on, what it sets up and what replaces what are the owner's (`workflow/decisions-made-product-154.md`).
 
 ## What does a template switch on?
-- Nothing. `requires` knows only `'ecommerce'` (`_pg_tpl_requirement_met()`, `includes/fn/designer.php`): an unmet one hides the template or skips its page or widget silently. Settings › Features stays as it was.
+- Found: nothing. `requires` knows only `'ecommerce'` (`_pg_tpl_requirement_met()`, `includes/fn/designer.php`): an unmet one hides the template or skips its page or widget silently.
+- Since TF1 a template's `features` list is switched on at its first Publish (`design-template-features.md`); no shipped template fills it yet.
 
 ## What does a booking template set up?
 - The page and the widget only. 14 of the 56 templates place the booking widget (`booking-templates.md`). None makes a service, a staff member or working hours, so the page shows the widget's `no_services` text until Settings › Bookings has a service with enabled staff.

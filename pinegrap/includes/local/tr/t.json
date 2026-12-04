@@ -8578,6 +8578,7 @@
     "The template is saved. The gallery shows it under Saved on this site.": "Şablon kaydedildi. Galeri onu Bu sitede kaydedilenler altında gösterir.",
     "The template is too long to keep: shorten its notes or take some tasks out.": "Şablon saklanamayacak kadar uzun: notlarını kısaltın ya da bazı görevleri çıkarın.",
     "The template language is not a code such as en_US or tr.": "Şablon dili en_US ya da tr gibi bir kod değil.",
+    "The template needs these: Publish switches them on in Site Settings, Features, where you can switch them off later.": "Şablonun bunlara ihtiyacı var: Yayınla bunları Site Ayarları, Özellikler'de açar; daha sonra oradan kapatabilirsiniz.",
     "The template stopped half way: {var:1}": "Şablon yarıda kaldı: {var:1}",
     "The template suggests the name, who can see it, the department and the colour; change them as you like.": "Şablon adı, kimlerin görebileceğini, departmanı ve rengi önerir; dilediğiniz gibi değiştirebilirsiniz.",
     "The template takes the place of this offer's conditions and results. The code, the message and the options stay as they are.": "Şablon bu teklifin koşullarının ve sonuçlarının yerini alır. Kod, mesaj ve seçenekler olduğu gibi kalır.",

@@ -3379,6 +3379,7 @@
     "Publish a race, a torchlight descent or a night on the slopes on the events page.": "Etkinlikler sayfasında bir yarış, meşaleli iniş veya pistlerde bir gece etkinliği yayımlayın.",
     "Publish a reading club, an author talk, a story time or a workshop on the events page.": "Etkinlikler sayfasında bir okuma kulübü, yazar söyleşisi, masal saati ya da atölye yayımlayın.",
     "Publish a talk, a tour, a workshop or a family day on the events page.": "Etkinlikler sayfasında bir söyleşi, tur, atölye ya da aile günü yayımlayın.",
+    "Publish also sets up the site": "Yayınla siteyi de kurar",
     "Publish an annual report or an audit on the transparency page.": "Şeffaflık sayfasında bir faaliyet raporu ya da denetim raporu yayımlayın.",
     "Publish an open morning, a performance or a trip on the events page.": "Etkinlikler sayfasında bir açık kapı sabahı, gösteri ya da gezi yayımlayın.",
     "Publish announcement": "Duyuru yayınla",
@@ -3986,6 +3987,7 @@
     "published": "yayınlandı",
     "published {var:1}": "{var:1} sayfasını yayımladı",
     "published {var:1} with a release bundle": "{var:1} sayfasını bir yayın paketiyle yayımladı",
+    "publishing the design template \"{var:1}\" switched on: {var:2}": "\"{var:1}\" tasarım şablonunun yayınlanması şunları açtı: {var:2}",
     "purchase, restore, subscription, refund": "satın alma, geri yükleme, abonelik, iade",
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line yalnızca satın alma siparişinden oluşturulmuş alış faturası taslağında kabul edilir.",
     "put {var:1} on the site": "{var:1} sayfasını sitede yayınladı"
