@@ -16905,10 +16905,12 @@
                 setHtml: setHtml,
                 chipMenus: chipMenus,
                 richField: richField,
-                menu: function (opener, x, y, items) {
+                menu: function (opener, x, y, items, above) {
                     ctxFollow(opener);
-                    ctxMenu(x, y, items);
+                    ctxMenu(x, y, items, above);
                 },
+                // The note window's "Send as Word" (ws_note_channel_word).
+                word: true,
                 read: openNoteView,
                 notes: openNoteEdit,
                 sync: function () { self.sync(); }
@@ -21652,6 +21654,12 @@
                         ctxFollow(insert);
                         self.tablePicker(now.left, now.top - 6);
                     } },
+                    // A document is written as a note, or sent as a Word file,
+                    // from the note window (workspace_channel_notes.js), where
+                    // the paperclip's Write a note is offered.
+                    noteHere ? { icon: 'bi-journal-plus', label: t('cn_document'), action: function () {
+                        window.PGWsChannelNotes.write(window.PGWsKit, self.noteHooks());
+                    } } : null,
                     { icon: 'bi-calculator', label: t('insert_calc'), action: function () { self.insertCalc(); } },
                     direct ? null : { icon: 'bi-ui-checks', label: t('insert_checklist'), action: function () { self.insertChecklist(); } },
                     window.pgImageEditor ? { icon: 'pg-design-canvas', label: t('canvas_new'), action: function () { self.newCanvas(false); } } : null,

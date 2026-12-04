@@ -368,3 +368,53 @@ function test_ws_ref_notes_open_reads_the_owner_channel()
 
 	pg_assert_contains('owner_channel_id', $body, 'the channel a note belongs to is read');
 }
+
+// "Send as Word" of the note window: both fields needed, a text over the
+// note's limit refused, and the file the fields make read back.
+function test_workspace_channel_notes_word_fields()
+{
+	$no_title = ws_note_word_fields(" \t ", 'Text');
+	$no_text = ws_note_word_fields('Plan', "  \n ");
+	$long = ws_note_word_fields('Plan', str_repeat('a', WS_NOTE_MAX + 1));
+	$fine = ws_note_word_fields("  Q1\x07 plan  ", "One\r\nTwo");
+
+	pg_assert_same(array(false, 'title'), array($no_title['ok'], $no_title['field']), 'an empty title is refused under the title');
+	pg_assert_same(array(false, 'body'), array($no_text['ok'], $no_text['field']), 'an empty text under the text');
+	pg_assert_same(array(false, 'body'), array($long['ok'], $long['field']), 'a text over the note\'s limit is refused, not cut');
+	pg_assert_true($fine['ok'], 'a title and a text go');
+	pg_assert_same('Q1  plan', $fine['title'], 'the title is cleaned as a note\'s is');
+	pg_assert_same("One\nTwo", $fine['body'], 'line ends made one kind');
+	pg_assert_same(200, mb_strlen(ws_note_word_fields(str_repeat('b', 300), 'x')['title']), 'the title is cut at the note\'s 200 characters');
+
+	if (!class_exists('ZipArchive') || !function_exists('pg_note_docx_document')) {
+		return;
+	}
+
+	$bytes = pg_note_docx_document($fine['title'], "# Goals\nShip **it**", array(), '');
+	$path = tempnam(sys_get_temp_dir(), 'pgcnw');
+	file_put_contents($path, $bytes);
+	$read = pg_office_docx_read($path, true);
+	@unlink($path);
+
+	$words = is_array($read) ? json_encode($read, JSON_UNESCAPED_UNICODE) : '';
+
+	pg_assert_contains('Q1  plan', $words, 'the file holds the title');
+	pg_assert_contains('Goals', $words, 'and the text');
+	pg_assert_same('Q1 plan.docx', pg_note_docx_name($fine['title'], 0), 'the file is named after the title, its spaces joined');
+}
+
+// The action, the screen and direct messages know Send as Word.
+function test_workspace_channel_notes_word_action()
+{
+	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
+	$direct = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
+	$source = ws_channel_notes_test_source('ws_note_channel_word');
+
+	pg_assert_contains("case 'ws_note_channel_word':\n            \$channel = ws_action_channel(\$viewer, \$request, 'post');", $actions, 'the action needs the right to post');
+	pg_assert_contains("'ws_note_channel_word'", $panel, 'the panel routes it to the workspace');
+	pg_assert_contains("'ws_note_channel_word' => 'item'", $direct, 'a direct message takes no document');
+	pg_assert_contains('ws_message_send_file_bytes(', $source, 'the file goes with the upload checks of any file');
+	pg_assert_contains('ws_note_export_tokens(', $source, 'tags are written out for the writer');
+	pg_assert_true(strpos($source, 'ws_note_save(') === false && strpos($source, 'ws_note_channel_write(') === false, 'no note is kept');
+}

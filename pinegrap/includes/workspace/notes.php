@@ -2434,6 +2434,79 @@ function ws_note_channel_write($viewer, $channel, $data)
 }
 
 /**
+ * The title and text of "Send as Word" in a channel's note window, or the
+ * refusal under its field. Pure.
+ *
+ * Both are needed: the title names the file and stands first in it. The
+ * title is cut to the note's 200 characters, as a note's is; a text over
+ * WS_NOTE_MAX is refused, never cut.
+ *
+ * @param string $title
+ * @param string $body
+ * @return array ok, error, field (title or body), title, body
+ */
+function ws_note_word_fields($title, $body)
+{
+    $title = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $title)), 0, 200);
+    $body = str_replace(array("\r\n", "\r"), "\n", (string) $body);
+    $fail = function ($error, $field) {
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'title' => '', 'body' => '');
+    };
+
+    if ($title === '') {
+        return $fail(lang('Write a title.'), 'title');
+    }
+
+    if (trim($body) === '') {
+        return $fail(lang('Write the text.'), 'body');
+    }
+
+    if (mb_strlen($body) > WS_NOTE_MAX) {
+        return $fail(lang(array('string' => 'A note can be at most {var:1} characters long.', 'vars' => WS_NOTE_MAX)), 'body');
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'title' => $title, 'body' => $body);
+}
+
+/**
+ * "Send as Word" of a channel's note window: the title and text written as
+ * a Word file (includes/fn/note_docx.php) and posted as the person's file
+ * message, with the upload checks of any file. No note is kept. The text is
+ * read as a note's Word file reads it: tags written out for the writer, a
+ * picture by its name (a note not yet written has no files of its own).
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param array $data title, body
+ * @return array ok, error, field, message_id
+ */
+function ws_note_channel_word($viewer, $channel, $data)
+{
+    if (!is_array($channel) || !ws_can_post_channel($viewer, $channel)) {
+        return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'field' => '', 'message_id' => 0);
+    }
+
+    $fields = ws_note_word_fields($data['title'] ?? '', $data['body'] ?? '');
+
+    if (!$fields['ok']) {
+        return array('ok' => false, 'error' => $fields['error'], 'field' => $fields['field'], 'message_id' => 0);
+    }
+
+    $host = (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING : '';
+    $text = ws_note_export_tokens($fields['body'], ws_refs_resolve($viewer, ws_tokens($fields['body'])), $host);
+    $bytes = pg_note_docx_document($fields['title'], $text, array());
+
+    if ($bytes === '') {
+        return array('ok' => false, 'error' => lang('The Word file could not be made.'), 'field' => '', 'message_id' => 0);
+    }
+
+    $taken = array();
+    $sent = ws_message_send_file_bytes($viewer, $channel, '', pg_note_docx_name($fields['title'], 0, $taken), $bytes);
+
+    return array('ok' => !empty($sent['ok']), 'error' => (string) ($sent['error'] ?? ''), 'field' => '', 'message_id' => (int) ($sent['message_id'] ?? 0));
+}
+
+/**
  * What moving a person's note into a channel does to its share rows. Pure.
  *
  * The note keeps one card, in the channel it moves to: the channel share of
@@ -3638,6 +3711,12 @@ function ws_notes_js_strings()
         'notes_menu_unpinned'   => lang('My Notes is no longer in the menu; the workspace menu still has it.'),
         // A note in a channel: its card and windows (workspace_channel_notes.js).
         'cn_write'              => lang('Write a note'),
+        'cn_document'           => lang('Document'),
+        'cn_save_note'          => lang('Save as a note'),
+        'cn_send_word'          => lang('Send as Word'),
+        'cn_send_choices'       => lang('Other ways to send'),
+        'cn_title_needed'       => lang('Write a title.'),
+        'cn_text_needed'        => lang('Write the text.'),
         'cn_channel_edit'       => lang('People who may post here can edit'),
         'cn_close_unsaved'      => lang('Close without saving? The changes to this note are lost.'),
         'cn_close_discard'      => lang('Discard the changes'),
