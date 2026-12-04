@@ -167,3 +167,23 @@ function test_marketplace_remote_products_suggestion_of_a_product_gone_is_not_of
 	pg_assert_contains("mp_remote_products_shop_rows(array((int) \$row['suggested_product_id']), true)",
 		remote_products_test_source('marketplace_products.php'), 'and so does a row drawn again');
 }
+
+// "Continue reading" from page N with a run the server does not take (a day
+// old, or from the future) went on from page N under a new run: the rows of
+// pages 0 to N-1 kept the old stamp, and the end of the read deleted them as
+// "no longer on the marketplace", with their dismissals.
+function test_marketplace_remote_products_read_start_restarts_with_a_new_run()
+{
+	$now = 1800000000;
+
+	pg_assert_same(array(0, $now), mp_remote_products_read_start(0, $now - 60, $now), 'page 0 starts a new read');
+	pg_assert_same(array(7, $now - 60), mp_remote_products_read_start(7, $now - 60, $now), 'a read goes on under its run');
+	pg_assert_same(array(0, $now), mp_remote_products_read_start(7, $now - 86401, $now),
+		'a run past a day starts again from the first page');
+	pg_assert_same(array(0, $now), mp_remote_products_read_start(7, $now + 5, $now), 'so does one from the future');
+	pg_assert_same(array(0, $now), mp_remote_products_read_start(7, 0, $now), 'and none at all');
+	pg_assert_same(array(0, $now), mp_remote_products_read_start(-3, $now - 60, $now));
+
+	pg_assert_contains('list($page, $run) = mp_remote_products_read_start(',
+		remote_products_test_source('marketplace_products.php'), 'the screen\'s read takes it');
+}

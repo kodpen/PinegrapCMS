@@ -115,17 +115,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 		}
 
-		$page = (isset($_POST['page']) && is_scalar($_POST['page'])) ? max(0, (int) $_POST['page']) : 0;
-
-		// The read's start, the same for every stretch of one read; a page 0
-		// starts a new one. A run from the future or a day ago is not one.
-		$run = (isset($_POST['run']) && is_scalar($_POST['run'])) ? (int) $_POST['run'] : 0;
-
-		if (($page === 0) || ($run > time()) || ($run < time() - 86400)) {
-
-			$run = time();
-
-		}
+		list($page, $run) = mp_remote_products_read_start(
+			(isset($_POST['page']) && is_scalar($_POST['page'])) ? (int) $_POST['page'] : 0,
+			(isset($_POST['run']) && is_scalar($_POST['run'])) ? (int) $_POST['run'] : 0,
+			time());
 
 		$result = mp_remote_products_read($account, $page, $run);
 

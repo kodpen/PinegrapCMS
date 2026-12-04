@@ -131,6 +131,28 @@ function mp_remote_products_read($account, $page, $run, $seconds = 12) {
 
 }
 
+// Where a stretch of a read starts, as array(page, run). $run is the read's
+// start, the same for every stretch of one read; page 0 starts a new one. A
+// run from the future or more than a day old is not one: the read starts
+// again from the first page under a new run, since going on from the page
+// asked for would leave the earlier pages' rows under the old run, and the
+// end of the read deletes those as gone from the marketplace.
+function mp_remote_products_read_start($page, $run, $now) {
+
+	$page = max(0, (int) $page);
+
+	$run = (int) $run;
+
+	if (($page === 0) || ($run > $now) || ($run < $now - 86400) || ($run <= 0)) {
+
+		return array(0, (int) $now);
+
+	}
+
+	return array($page, $run);
+
+}
+
 // Whether a read may ask for this page: a ceiling well past any real store.
 function mp_remote_products_page_allowed($page) {
 
