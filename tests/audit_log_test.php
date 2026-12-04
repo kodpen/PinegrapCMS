@@ -438,3 +438,26 @@ function test_audit_feed_token_step_is_called()
 	pg_assert_contains("WHERE (entity_type = 'settings') AND (label = 'seo')", $source, 'only the SEO settings lines');
 	pg_assert_contains('pg_audit_remask($row[\'before_json\'])', $source, 'masked by the trail\'s rule');
 }
+
+// A JSON text past the JSON limit is never decoded, so the secrets its kept
+// opening holds are masked by name like a cut start; other long text keeps
+// its opening as it is.
+function test_audit_large_json_text_opening_is_masked()
+{
+	$feeds = json_encode(array(array('format' => 'google', 'token' => 'FEED-SECRET-1'), array('blob' => str_repeat('x', 70000))));
+
+	pg_assert_same(null, pg_audit_json_text($feeds), 'the fixture is past the JSON limit');
+
+	$row = pg_audit_row('update', 'settings', 0, array('product_feeds' => '[]'), array('product_feeds' => $feeds), 'seo', 1);
+
+	pg_assert_true(strpos($row['after_json'], 'FEED-SECRET-1') === false, 'the token is not in the opening');
+
+	$after = json_decode($row['after_json'], true);
+
+	pg_assert_same(0, strpos($after['product_feeds']['start'] ?? '', '[{"format":"google","token":"***"'), 'the opening with the token masked');
+	pg_assert_same(sha1($feeds), $after['product_feeds']['sha1'] ?? null, 'hash of the text');
+
+	$text = '"token": "kept" ' . str_repeat('y', 3000);
+
+	pg_assert_same(mb_strcut($text, 0, pg_audit_limits()['start'], 'UTF-8'), pg_audit_redact(array('body' => $text))['body']['start'], 'text that is no JSON: opening as it is');
+}

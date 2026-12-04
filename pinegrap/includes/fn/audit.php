@@ -392,6 +392,8 @@ function pg_audit_json_text($value)
  * value may be, and otherwise as the masked text compacted like any long
  * string. Its stored form is therefore an object, a list or a compacted
  * text, never the original string; an empty object comes back as [].
+ * JSON text too long to decode keeps its opening with the secrets in it
+ * masked by name (pg_audit_mask_starts()).
  *
  * @param array $values
  * @return array
@@ -414,7 +416,16 @@ function pg_audit_redact(array $values)
         } elseif (is_array($value)) {
             $redacted[$key] = pg_audit_redact($value);
         } else {
-            $redacted[$key] = pg_audit_compact($value);
+            $compact = pg_audit_compact($value);
+
+            // JSON text past the JSON limit is not decoded: the opening it
+            // keeps is masked by name like a cut start, or the secrets in
+            // it (a token near the start of a long list) are kept in clear.
+            if (is_array($compact) && in_array(substr(ltrim($value), 0, 1), array('{', '['), true)) {
+                $compact = pg_audit_mask_starts($compact);
+            }
+
+            $redacted[$key] = $compact;
         }
     }
 
