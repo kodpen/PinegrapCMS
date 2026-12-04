@@ -10,6 +10,7 @@ description: Steps TR1 to TR18 of plan template-refresh: the templates whose own
 - Template id (without `pinegrap-`), then what it gets. "Booking" is a new `book_online` page with the booking widget and sample records; "booking samples" only the `booking` key of a template that has the page.
 - "Queue" a link and a short text to the walk-in queue's page; "calendar" a page with `calendar_view` and its event page; "tickets" event tickets on those events; "ratings" `'rating' => true` on the product page's comments; "map" the "Map of places" block on the contact page.
 - After its TR step each of these templates gets the own-looks round's `-1` and `-2` (clinic, dealership, restaurant: only `-2`).
+- Templates with no line lack nothing that was found: forum, hello, playground, portfolio, social, recruitment, ferry, filmstudio, travel; drivingschool gets only TF2's key.
 
 ## Which steps?
 - TR1 (M) salon: queue, gift card product, map.
