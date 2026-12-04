@@ -3301,6 +3301,7 @@
     "Propose a talk": "Konuşma önerin",
     "Proposed": "Önerilen",
     "Proposed by {var:1}": "{var:1} önerdi",
+    "Proposed change": "Önerilen değişiklik",
     "Proposed for {var:1}, {var:2}": "{var:1} için önerildi, {var:2}",
     "Proposed · {var:1} words": "Önerilen · {var:1} kelime",
     "Proposed: {var:1} instead of {var:2}": "Önerilen: {var:2} yerine {var:1}",

@@ -6476,7 +6476,7 @@
             || sender.claude || sender.ai || sender.mcp || sender.agent
             || !message.one_line || message.mentions_me || message.parent_id || message.task_id
             || message.file || message.poll || message.approval || message.ack || message.status_card || message.has_list
-            || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run
+            || message.thread || message.scheduled || message.note_card || message.note_group_card || message.flow_run || message.assist
             || (message.changes || []).length || (message.drafts || []).length || (message.design || []).length
             || (message.list_tasks || []).length || (pinId && (message.id === pinId))) {
             return 0;
@@ -15452,7 +15452,8 @@
                 meta.appendChild(agentMark);
             }
 
-            meta.appendChild(el('span', '', message.time));
+            // An assistant's work card: the flow's name before the time.
+            meta.appendChild(el('span', '', (message.assist && message.assist.flow) ? message.assist.flow + ' · ' + message.time : message.time));
 
             if (message.kind === 'decision' || message.kind === 'note') {
                 var flag = el('span', 'ws-msg-flag ws-flag-' + message.kind);
@@ -15545,6 +15546,10 @@
             } else if (message.note_group_card && window.PGWsNoteGroupShares && window.PGWsKit) {
                 // A group of notes shared here (workspace_note_group_shares.js).
                 body.appendChild(window.PGWsNoteGroupShares.card(window.PGWsKit, message.note_group_card, openNoteView));
+            } else if (message.assist && window.PGWsAssist) {
+                // An assistant's job: its work card, as the job is now
+                // (workspace_assist.js).
+                body.appendChild(window.PGWsAssist.node(message, self, featureHelpers()));
             } else if (message.scheduled) {
                 // A scheduled action written here: its card, as it is now.
                 body.appendChild(scheduledCard(message.scheduled, function (fresh) {
@@ -15587,14 +15592,14 @@
 
             // Readers' highlights drawn into the text, the toolbar on a
             // selection and the card on one (workspace_highlights.js).
-            if (window.PGWsHighlights && !message.deleted && !message.note_card && !message.note_group_card && !message.scheduled) {
+            if (window.PGWsHighlights && !message.deleted && !message.note_card && !message.note_group_card && !message.scheduled && !message.assist) {
                 window.PGWsHighlights.attach(message, body, featureHelpers(), function (fresh) {
                     self.replaceMessage(fresh);
                 }, senderTone);
             }
 
             // A translation this reader made shows again on a redraw.
-            if (window.PGWsTranslate && !message.deleted) {
+            if (window.PGWsTranslate && !message.deleted && !message.assist) {
                 window.PGWsTranslate.apply(message, body, featureHelpers());
             }
 

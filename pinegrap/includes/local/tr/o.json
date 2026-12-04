@@ -1366,6 +1366,7 @@
     "Only the owner of the channel changes the tier.": "Seviyeyi yalnızca kanalın sahibi değiştirir.",
     "Only the owner of the flow can try a box again or skip it.": "Bir kutuyu yalnızca akışın sahibi yeniden deneyebilir veya atlayabilir.",
     "Only the owner of the flow or the person who started the run can cancel it.": "Çalıştırmayı yalnız akışın sahibi ya da çalıştırmayı başlatan kişi iptal edebilir.",
+    "Only the owner of the flow or the person who started the run can stop the job.": "İşi yalnızca akışın sahibi veya çalıştırmayı başlatan kişi durdurabilir.",
     "Only the owner of the flow shares it.": "Akışı yalnız sahibi paylaşır.",
     "Only the owner of the group moves notes that are not yours.": "Size ait olmayan notları yalnızca grubun sahibi taşır.",
     "Only the owner of the table may do this.": "Bunu yalnızca tablonun sahibi yapabilir.",

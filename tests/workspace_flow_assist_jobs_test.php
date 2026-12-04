@@ -141,7 +141,8 @@ function test_workspace_flow_assist_jobs_tools()
 	pg_assert_contains('ws_assist_tool_run($row, $state, $name, $args)', workspace_flow_assist_jobs_test_source('ws_ai_tool_run'));
 	pg_assert_contains('ws_assist_turns($row)', workspace_flow_assist_jobs_test_source('ws_ai_step'));
 	pg_assert_contains('WS_ASSIST_STEPS_SINGLE', workspace_flow_assist_jobs_test_source('ws_assist_turns'));
-	pg_assert_contains('ws_assist_answered($row', workspace_flow_assist_jobs_test_source('ws_ai_deliver'));
+	pg_assert_contains('ws_assist_deliver($row, $text, $checked[\'rows\'], $channel)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'), 'a job posts no answer: its card shows the proposals');
+	pg_assert_contains('ws_assist_answered($row, $text)', workspace_flow_assist_jobs_test_source('ws_assist_deliver'));
 	pg_assert_contains('ws_assist_changes_input($changes, $row)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'));
 	pg_assert_contains('ws_assist_request_failed($row, $reason)', workspace_flow_assist_jobs_test_source('ws_ai_finish_fail'));
 }

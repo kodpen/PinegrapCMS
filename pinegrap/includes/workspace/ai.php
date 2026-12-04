@@ -2553,8 +2553,11 @@ function ws_ai_finish_fail($row, $reason)
     // or the chosen one deleted) nothing is written in the channel: the
     // message would be the asker's own, and the reason stays on the request
     // only.
+    // An assistant's job shows its failure on its work card instead
+    // (assist_card.php).
     $app = ws_ai_app();
-    $writer = ($channel && $app && ws_ai_loop_channel_allowed($channel))
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+    $writer = (!$job && ($channel && $app && ws_ai_loop_channel_allowed($channel)))
         ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $row['requested_by']), $channel)
         : null;
 
@@ -2792,6 +2795,12 @@ function ws_ai_deliver($row, $text, $proposals)
         return array('ok' => false, 'error' => 'changes: ' . $checked['error']);
     }
 
+    // An assistant's job posts no answer: its proposals wait on its work
+    // card, under the card's message (assist_card.php).
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_deliver')) {
+        return ws_assist_deliver($row, $text, $checked['rows'], $channel);
+    }
+
     // Page changes are checked the same way, before anything is written.
     $pages = (isset($proposals['pages']) && is_array($proposals['pages'])) ? $proposals['pages'] : array();
 
@@ -2871,11 +2880,6 @@ function ws_ai_deliver($row, $text, $proposals)
     ws_ai_react((int) $row['message_id'], '✅', true);
 
     ws_ai_log(ws_ai_log_answered($channel));
-
-    // An assistant's job goes on with its proposals (assist_jobs.php).
-    if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_answered')) {
-        ws_assist_answered($row, (int) $sent['message_id'], $text);
-    }
 
     // A flow's agent box waiting on a model agent's request goes on
     // (flow_agent_box.php).

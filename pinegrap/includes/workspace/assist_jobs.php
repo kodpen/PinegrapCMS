@@ -761,6 +761,9 @@ function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
     // Added in one statement, so two decisions at once both keep theirs.
     db_q("UPDATE ws_assist_jobs SET log = CONCAT(COALESCE(log, ''), ?), updated_at = ? WHERE id = ?", array(ws_assist_log_line($line), $now, (int) $job_id));
 
+    // Every line is a step of the job: its card is drawn again.
+    ws_assist_card_touch((int) $job_id);
+
     $size = db_item("SELECT LENGTH(log) AS bytes, LENGTH(log) - LENGTH(REPLACE(log, '\\n', '')) AS breaks FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'");
 
     if (!is_array($size) || (((int) $size['breaks'] <= WS_ASSIST_LOG_LINES) && ((int) $size['bytes'] <= WS_ASSIST_LOG_BYTES))) {
@@ -857,11 +860,15 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
     // a list's turns are counted for each record.
     $config = ws_step_assist_normalize($action);
     $list = ($config['mode'] === 'list');
+    // The box's and the flow's names head the work card.
+    $flow = ws_flow((int) $run['flow_id']);
     $config += array(
         'changes_max' => WS_ASSIST_CHANGES_DEFAULT,
         'steps'       => $list ? WS_ASSIST_STEPS_RECORD : WS_ASSIST_STEPS_SINGLE,
         'time'        => WS_ASSIST_TIME,
         'memory_max'  => WS_ASSIST_MEMORY_MAX,
+        'box_title'   => mb_substr(trim((string) ($node['label'] ?? '')), 0, 160),
+        'flow_name'   => $flow ? mb_substr((string) $flow['name'], 0, 160) : '',
     );
     $now = time();
 
@@ -873,6 +880,14 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
 
     if ($job_id <= 0) {
         $fail(lang('The job could not be started.'));
+        return;
+    }
+
+    // The work card is the job's one message in the channel: proposals,
+    // questions and failures show on it (assist_card.php).
+    if (ws_assist_card_post(ws_assist_job($job_id), $channel, $config) <= 0) {
+        db("UPDATE ws_assist_jobs SET status = 'failed', outcome = 'failed', error = '" . e(lang('The assistant cannot write in the report channel.')) . "', finished_at = '" . $now . "' WHERE id = '" . $job_id . "'");
+        $fail(lang('The assistant cannot write in the report channel.'));
         return;
     }
 
@@ -1186,15 +1201,14 @@ function ws_assist_changes_input($changes, $row)
 }
 
 /**
- * A job's request was answered (from ws_ai_deliver()): the answer and its
- * message are kept, each proposal becomes its record's item, and the job
- * waits for the decisions or ends.
+ * A job's request was answered (from ws_ai_deliver()): the answer is kept,
+ * each proposal becomes its record's item, and the job waits for the
+ * decisions or ends. Nothing is posted: the proposals wait on the card.
  *
- * @param array  $row        the request
- * @param int    $message_id the answer
+ * @param array  $row  the request
  * @param string $text
  */
-function ws_assist_answered($row, $message_id, $text)
+function ws_assist_answered($row, $text)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
 
@@ -1202,8 +1216,8 @@ function ws_assist_answered($row, $message_id, $text)
         return;
     }
 
-    db_q("UPDATE ws_assist_jobs SET message_id = ?, summary = ?, updated_at = ? WHERE id = ?",
-        array((int) $message_id, mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
+    db_q("UPDATE ws_assist_jobs SET summary = ?, updated_at = ? WHERE id = ?",
+        array(mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
@@ -1223,6 +1237,36 @@ function ws_assist_answered($row, $message_id, $text)
     }
 
     ws_assist_job_settle((int) $job['id']);
+}
+
+/**
+ * A job's request answered (from ws_ai_deliver()): its proposals are kept
+ * under the work card's message, so today's decision routes and their
+ * checks act on them; the request is answered with the card as its reply,
+ * and the job goes on.
+ *
+ * @param array  $row     the request
+ * @param string $text    the answer
+ * @param array  $rows    the changes, checked (ws_assist_changes_input())
+ * @param array  $channel the report channel
+ * @return array ok, error
+ */
+function ws_assist_deliver($row, $text, $rows, $channel)
+{
+    $job = ws_assist_job((int) $row['assist_job_id']);
+    $card = $job ? (int) $job['message_id'] : 0;
+
+    ws_changes_store($row, $card, $rows);
+
+    db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = '" . $card . "',
+            answered_at = '" . time() . "', error = '', ai_state = NULL
+        WHERE id = '" . (int) $row['id'] . "'");
+
+    ws_ai_log(ws_ai_log_answered($channel));
+    ws_assist_answered($row, $text);
+    ws_message_touch($card);
+
+    return array('ok' => true, 'error' => '');
 }
 
 /**

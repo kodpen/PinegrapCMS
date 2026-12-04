@@ -184,9 +184,7 @@ function ws_flow_kinds()
  */
 function ws_flow_kinds_not_offered()
 {
-    // An assistant's job is offered once the site runs such jobs
-    // (flow_assist_box.php).
-    return (defined('WS_ASSIST_READY') && WS_ASSIST_READY) ? array('start_action') : array('start_action', 'assist');
+    return array('start_action');
 }
 
 /**
