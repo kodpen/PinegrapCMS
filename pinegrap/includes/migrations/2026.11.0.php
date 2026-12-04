@@ -291,12 +291,12 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_stock_returned();          // 11.0.299
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
-	upgrade_2026_11_0_seo_record();              // 11.0.311
 	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
 	upgrade_2026_11_0_ws_channel_stages();       // 11.0.303
 	upgrade_2026_11_0_ws_task_labels();          // 11.0.309
 	upgrade_2026_11_0_ws_task_cover();           // 11.0.310
 	upgrade_2026_11_0_ws_task_parent();          // 11.0.306
+	upgrade_2026_11_0_seo_record();              // 11.0.311
 
 }
 
