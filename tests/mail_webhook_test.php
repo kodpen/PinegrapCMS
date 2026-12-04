@@ -210,3 +210,12 @@ function test_mail_webhook_confirm_visit_failure_is_answered()
 	$seen = strpos($source, "} elseif (pg_mail_webhook_seen(");
 	pg_assert_true(($confirm !== false) && ($seen !== false) && ($confirm < $seen), 'a confirmation is not marked seen before its visit');
 }
+
+function test_mail_webhook_brevo_batched()
+{
+	$read = pg_mail_brevo_webhook('[{"event":"hard_bounce","email":"a@example.com","message-id":"<m1>","ts_event":1},{"event":"spam","email":"b@example.com","message-id":"<m2>","ts_event":2},"junk"]', array());
+	pg_assert_true(is_array($read), 'a batched webhook is read');
+	pg_assert_same(array('hard', 'complaint'), array_column((array) $read, 'kind'));
+	pg_assert_same(array('a@example.com', 'b@example.com'), array_column((array) $read, 'address'));
+	pg_assert_same(array(), pg_mail_brevo_webhook('[]', array()), 'an empty batch records nothing');
+}
