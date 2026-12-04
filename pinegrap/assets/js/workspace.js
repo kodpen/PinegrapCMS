@@ -10550,9 +10550,26 @@
         }).catch(fail);
     }
 
+    // Whether a drawn message's words stand in a bubble: a message's own
+    // text (deleted too), never a card drawn in its place (a note, an
+    // assistant's job, a scheduled action, a mail) nor an empty body under
+    // a file.
+    function bubbleKind(message, body) {
+        if (message.deleted) {
+            return true;
+        }
+
+        if (message.note_card || message.note_group_card || message.assist || message.scheduled) {
+            return false;
+        }
+
+        return String(message.html || '').trim() !== '' && !body.querySelector('.ws-mail-card');
+    }
+
     function featureHelpers() {
         return {
             api: api, t: t, el: el, icon: icon, button: button, avatar: avatar, avatarStack: avatarStack, clear: clear,
+            menu: ctxMenu, menuButton: menuButton,
             offcanvas: offcanvas, showOffcanvas: showOffcanvas, hideOffcanvas: hideOffcanvas,
             formRow: formRow, select: select, nextId: nextId, ask: ask, fail: fail, toast: toast,
             richField: richField, peoplePicker: peoplePicker, touchScreen: touchScreen,
@@ -13044,13 +13061,16 @@
                 facts.push(t('th_bar_none'));
             } else {
                 facts.push((thread.count === 1) ? t('th_bar_reply') : t('th_bar_replies', thread.count));
-
-                if (thread.last) {
-                    facts.push(t('th_bar_last_reply', thread.last));
-                }
             }
 
-            bar.appendChild(el('span', 'ws-thread-bar-text', facts.join(' · ')));
+            var barText = el('span', 'ws-thread-bar-text', facts.join(' · '));
+
+            // When the last reply came, muted after the count.
+            if (thread.count && thread.last) {
+                barText.appendChild(el('span', 'ws-thread-bar-last', ' · ' + t('th_bar_last_reply', thread.last)));
+            }
+
+            bar.appendChild(barText);
 
             if (thread.unread && !thread.closed) {
                 bar.appendChild(el('span', 'ws-count', thread.unread > 99 ? '99+' : thread.unread));
@@ -15512,7 +15532,9 @@
             }
 
             // An assistant's work card: the flow's name before the time.
-            meta.appendChild(el('span', '', (message.assist && message.assist.flow) ? message.assist.flow + ' · ' + message.time : message.time));
+            var metaTime = el('span', '', (message.assist && message.assist.flow) ? message.assist.flow + ' · ' + message.time : message.time);
+
+            meta.appendChild(metaTime);
 
             if (message.kind === 'decision' || message.kind === 'note') {
                 var flag = el('span', 'ws-msg-flag ws-flag-' + message.kind);
@@ -15620,6 +15642,19 @@
                 chipMenus(body, self.channel);
                 self.bindChecks(body, message);
                 self.shareTextMarks(body, message);
+            }
+
+            // A mail stands as its own card and names its kind ("E-mail",
+            // "Sender not verified") after the time; other words stand in a
+            // bubble as wide as they are (bubbleKind()).
+            var mailKind = body.querySelector('.ws-mail-card > .ws-mail-card-head > .ws-mail-card-kind');
+
+            if (mailKind) {
+                metaTime.parentNode.insertBefore(mailKind, metaTime.nextSibling);
+            }
+
+            if (bubbleKind(message, body)) {
+                body.classList.add('ws-msg-bubble');
             }
 
             // Changed after it was sent: said at its end, where it shows
@@ -15753,8 +15788,11 @@
 
             // A conversation's card answered by e-mail, WhatsApp or SMS, or a
             // mail that could not leave with its Send again (workspace_mail.js).
+            // On the conversation's card the controls are its foot.
             if ((message.mail_reply || message.mail_resend || message.whatsapp_reply || message.sms_reply) && window.PGWsMail) {
-                main.appendChild(window.PGWsMail.node(message, self, featureHelpers()));
+                var mailCard = body.querySelector('.ws-mail-card-conversation');
+
+                (mailCard || main).appendChild(window.PGWsMail.node(message, self, featureHelpers(), mailCard));
             }
 
             // Pinegrap AI's reply draft under a conversation (workspace_mail.js).

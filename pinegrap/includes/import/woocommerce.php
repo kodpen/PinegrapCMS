@@ -80,7 +80,7 @@ function pg_import_woocommerce_open($file)
         }
 
         $row = pg_import_woocommerce_row($cursor['header'], $cells);
-        $type = mb_strtolower($row['type']);
+        $type = pg_import_woocommerce_type($row['type']);
 
         if ($type === 'variation') {
             $cursor['children'][pg_import_woocommerce_ref($row['parent'])][] = $at;
@@ -138,7 +138,7 @@ function pg_import_woocommerce_next(&$cursor)
         }
 
         $row = pg_import_woocommerce_row($cursor['header'], $cells);
-        $type = mb_strtolower($row['type']);
+        $type = pg_import_woocommerce_type($row['type']);
 
         // A variation of a parent in the file comes with its parent.
         if (($type === 'variation') && isset($cursor['parents'][pg_import_woocommerce_ref($row['parent'])])) {
@@ -226,6 +226,29 @@ function pg_import_woocommerce_row($header, $cells)
 }
 
 /**
+ * The kind of a row's Type cell: WooCommerce adds the downloadable and
+ * virtual flags to it ("simple, virtual", "variation, downloadable,
+ * virtual"), so variable, variation or simple is read among the parts; any
+ * other cell is kept as written, in lower case. Pure.
+ *
+ * @param string $cell
+ * @return string
+ */
+function pg_import_woocommerce_type($cell)
+{
+    $type = mb_strtolower(trim((string) $cell));
+    $types = array_map('trim', explode(',', $type));
+
+    foreach (array('variable', 'variation', 'simple') as $kind) {
+        if (in_array($kind, $types, true)) {
+            return $kind;
+        }
+    }
+
+    return $type;
+}
+
+/**
  * A parent reference as variations write it and parents are keyed: "id:11"
  * as it is, a SKU in lower case (WooCommerce compares SKUs so). Pure.
  *
@@ -285,14 +308,16 @@ function pg_import_woocommerce_categories($cell)
 
 /**
  * The money of a row in minor units: the price (the sale price when there
- * is one), the compare-at price (the regular price above a sale price) and
- * the refusal when a cell is not an amount. An empty price is null. Pure
- * but for product_builder.php, which the price reader needs.
+ * is one and $today is inside its "Date sale price starts/ends" days), the
+ * compare-at price (the regular price above a sale price) and the refusal
+ * when a cell is not an amount. An empty price is null. Pure but for
+ * product_builder.php, which the price reader needs.
  *
- * @param array $row
+ * @param array       $row
+ * @param string|null $today Y-m-d, null for the server's today
  * @return array{price:int|null,compare_at:int|null,refused:string}
  */
-function pg_import_woocommerce_money($row)
+function pg_import_woocommerce_money($row, $today = null)
 {
     if (!function_exists('pg_pb_price_figure')) {
         require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
@@ -318,7 +343,14 @@ function pg_import_woocommerce_money($row)
         }
     }
 
-    if ($amounts['sale price'] !== null) {
+    // A scheduled sale: WooCommerce writes its first and last day as Y-m-d.
+    $today = ($today !== null) ? (string) $today : date('Y-m-d');
+    $starts = substr(trim((string) ($row['date sale price starts'] ?? '')), 0, 10);
+    $ends = substr(trim((string) ($row['date sale price ends'] ?? '')), 0, 10);
+    $day = '/^\d{4}-\d{2}-\d{2}$/';
+    $on_sale = !((preg_match($day, $starts) === 1) && ($starts > $today)) && !((preg_match($day, $ends) === 1) && ($ends < $today));
+
+    if (($amounts['sale price'] !== null) && $on_sale) {
         $money['price'] = $amounts['sale price'];
 
         if (($amounts['regular price'] !== null) && ($amounts['regular price'] > $amounts['sale price'])) {
@@ -418,11 +450,7 @@ function pg_import_woocommerce_weight($row)
  */
 function pg_import_woocommerce_item($row, $children, $line)
 {
-    $type = mb_strtolower($row['type']);
-
-    // A product can be of several kinds at once ("simple, virtual").
-    $types = array_map('trim', explode(',', $type));
-    $type = in_array('variable', $types, true) ? 'variable' : (in_array('variation', $types, true) ? 'variation' : (in_array('simple', $types, true) ? 'simple' : $type));
+    $type = pg_import_woocommerce_type($row['type']);
 
     if ($row['id'] !== '') {
         $key = 'woo:product:' . $row['id'];

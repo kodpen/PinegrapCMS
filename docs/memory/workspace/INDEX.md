@@ -304,6 +304,7 @@
 - workflow-tables-column-type.md: Changing a workflow table column's type (wtable_retype.php, PR #8512): which types, how each cell converts, decimals and times never lost, the refusal listing cells, binned rows, screen, API
 - workflow-tables-conditions.md: Conditions over workflow table rows (wtable_where.php, PR #8400): comparisons per column type, how each type compares, all or any, sorting with empty cells last, sum/average/smallest/largest
 - workflow-tables-data-bulk-delete.md: The bulk Delete of the Data list's selection bar (WL10 #11404): the button, its confirm dialog, the per-table right, the result notice and the tests [decision: here]
+- workflow-tables-data-list-phone.md: A table's card on the Data list under 576 px (RL8): tile, name and "⋯" on one line, the description in two lines, the muted rows · columns · place line, the card head [decision: here]
 - workflow-tables-data-list.md: The Data list (CO6 #8978, CO6b #9192): workflow tables named Data, the list table driver, its scopes, windows, Deleted tables view, the canvases that use a table, the channel seam
 - workflow-tables-export.md: A workflow table downloads as an Excel file (TX1): who may, what each cell becomes, the shared xlsx writer the ERP export also uses
 - workflow-tables-grid-drawer.md: A Data table's grid (workspace_wtables.php?id=N, DM2): one-line cells, widths by type, the box with its head, "#" and totals held in view; the row and New row in one form drawer
@@ -749,6 +750,7 @@
 - workspace-rounder-look-drawing-2.md: Drawing in words of the Workspace's rounder look, part 2: board R2 the channel conversation on a wide screen, R3 the upright conversation timeline with its card, R4 the Board tab
 - workspace-rounder-look-drawing.md: Drawing in words of the Workspace's rounder look, part 1: board R0 the shared parts and their measures, R1 the channel conversation on a phone (head, tabs, messages, the e-mail card, the writing box)
 - workspace-rounder-look-lists-drawing.md: Drawing in words of the rounder look on the Workspace's list screens: board L1 the phone bar every list shares, L2 the Data list, L3 a Data table, L4 My notes; what was seen on a sandbox on 2026-12-04 [decision: decisions-made-workspace-56.md]
+- workspace-rounder-messages.md: Channel messages in the rounder look (RL3): the bubble and bubbleKind(), the chips, the replies pill, the round jump button, the e-mail card's order and its foot [decision: here]
 - workspace-sales-quote-change.md: A sales quote added from a change card (kind erp_quote, PR #1705): fields, the erp_lines value kind, what is filled in and checked, the writer erp_quote_save(), how the card and the assistants show it [decision: here]
 - workspace-sales-quote-invoice.md: A sales quote turned into an invoice draft from a change card (erp_quote action invoice, PR #1907): no fields, the shared state rule, the writer erp_quote_to_invoice(), the decision, the proposers
 - workspace-saved-replies-composer.md: Saved replies in the panel (#3114): the composer's ; list (at(), match()), {customer}/{order} filled by the server, insertStored() as one undo step, the Insert menu drawer that manages them

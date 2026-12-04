@@ -157,15 +157,37 @@ function pg_import_write_page($item, $import)
 }
 
 /**
+ * What undo is told of a page delete: true when the page went, or
+ * array('kept' => name) when the delete path refused it (the page took form
+ * submissions after the import), so the page and its report line stay.
+ * Pure.
+ *
+ * @param mixed  $deleted pg_delete_page_record()
+ * @param string $name
+ * @return true|array{kept:string}
+ */
+function pg_import_page_unwrite_answer($deleted, $name)
+{
+    if (is_array($deleted) && (($deleted['status'] ?? '') === 'error')) {
+        return array('kept' => (string) $name);
+    }
+
+    return true;
+}
+
+/**
  * Removes one imported page through the pages screen's delete path.
  *
  * @param int $page_id
+ * @return true|array{kept:string}
  */
 function pg_import_unwrite_page($page_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php');
 
+    $name = (string) db_value("SELECT page_name FROM page WHERE page_id = '" . (int) $page_id . "'");
+
     // Undo is the importing screen's, which only staff open; the folder
     // right was checked when the page was made.
-    pg_delete_page_record((int) $page_id, array('id' => 0, 'role' => 0, 'delete_pages' => true));
+    return pg_import_page_unwrite_answer(pg_delete_page_record((int) $page_id, array('id' => 0, 'role' => 0, 'delete_pages' => true)), $name);
 }

@@ -288,6 +288,60 @@ function test_picture_fit_place()
 	}
 }
 
+// A turned text whose translation is shorter keeps its aligned end on its
+// own turned line: it is not slid across the picture's axes.
+function test_picture_fit_place_turned_inside()
+{
+	if (!function_exists('pg_picture_tr_language_place')) {
+		pg_assert_true(false, 'pg_picture_tr_language_place() is missing');
+
+		return;
+	}
+
+	$src = array('x' => 100, 'y' => 100, 'w' => 100, 'h' => 25, 'align' => 'left', 'rot' => 90);
+	$room = array('x' => 20, 'y' => 20, 'w' => 300, 'h' => 200);
+
+	pg_assert_same(array('x' => 125.0, 'y' => 75.0), pg_picture_tr_language_place($src, $room, array('w' => 100, 'h' => 25), array('w' => 50, 'h' => 25)), 'turned 90: its start stays on its line');
+	$src['align'] = 'right';
+	pg_assert_same(array('x' => 125.0, 'y' => 125.0), pg_picture_tr_language_place($src, null, array('w' => 100, 'h' => 25), array('w' => 50, 'h' => 25)), 'turned 90, right: its end stays on its line');
+	$src['align'] = 'center';
+	pg_assert_same(array('x' => 125.0, 'y' => 100.0), pg_picture_tr_language_place($src, $room, array('w' => 100, 'h' => 25), array('w' => 50, 'h' => 25)), 'turned 90, centred: its middle kept');
+
+	$r = picture_fit_node('console.log(JSON.stringify(['
+		. 'M.languagePlace({ x: 100, y: 100, w: 100, h: 25, align: "left", rot: 90 }, { x: 20, y: 20, w: 300, h: 200 }, { w: 100, h: 25 }, { w: 50, h: 25 }),'
+		. 'M.languagePlace({ x: 100, y: 100, w: 100, h: 25, align: "right", rot: 90 }, null, { w: 100, h: 25 }, { w: 50, h: 25 })]));');
+
+	if ($r !== null) {
+		pg_assert_same(array(array('x' => 125, 'y' => 75), array('x' => 125, 'y' => 125)), $r, 'the script keeps it on its line alike');
+	}
+}
+
+// A slanted layer beside a text stops its room by its own edges: its
+// upright box overlaps the text's box, which once left it unread, so the
+// translation grew over it.
+function test_picture_fit_room_slanted_neighbour()
+{
+	if (!function_exists('pg_picture_tr_language_room')) {
+		pg_assert_true(false, 'pg_picture_tr_language_room() is missing');
+
+		return;
+	}
+
+	$doc = array('artboard' => array('width' => 400, 'height' => 600), 'layers' => array(
+		array('id' => 's', 'type' => 'shape', 'x' => 66, 'y' => 146, 'w' => 188, 'h' => 248, 'rot' => -30),
+		array('id' => 't', 'type' => 'text', 'x' => 200, 'y' => 115, 'w' => 120, 'h' => 25, 'size' => 20, 'text' => 'Sale ends now', 'align' => 'center'),
+	));
+	$want = array('x' => 200.0, 'y' => 16.0, 'w' => 184.0, 'h' => 125.28);
+
+	pg_assert_same($want, pg_picture_tr_language_room($doc, 't', array('w' => 400, 'h' => 600)), 'PHP: the slanted shape\'s edges stop the room');
+
+	$r = picture_fit_node('console.log(JSON.stringify(M.languageRoom(' . json_encode($doc) . ', "t", { w: 400, h: 600 })));');
+
+	if ($r !== null) {
+		pg_assert_true(picture_fit_same($want, $r), 'the script reads it alike ' . json_encode($r));
+	}
+}
+
 // The measure: every layout at each ratio, fitted by the old rule (the
 // source's box) and by the room. No text ends smaller than before, no
 // layout is marked that was not, fewer are, and both twins agree.

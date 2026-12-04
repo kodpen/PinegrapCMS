@@ -459,4 +459,10 @@ function test_look_examples_rounder_parts()
 	pg_assert_contains('.pg-round', $css, 'the scope is in the built stylesheet');
 	pg_assert_contains('class="pg-seg-badge"', $section['html'], 'a tab\'s count as a round badge');
 	pg_assert_contains('aria-pressed="true" title="', $section['html'], 'a pressed icon button with its name as title');
+
+	// The filled icon button (a list bar's "new" under 576 px) keeps the
+	// fill on hover; a menu in the scope takes the menu corner.
+	pg_assert_contains('class="pg-icon-button pg-icon-button-fill" title="New table"', $section['html'], 'the round filled "new" is shown');
+	pg_assert_true(preg_match('/\n\.pg-icon-button\.pg-icon-button-fill,\n\.pg-icon-button\.pg-icon-button-fill:hover \{\n  color: var\(--pg-on-accent-fill\);/', $src) === 1, 'the fill recipe, hover included');
+	pg_assert_contains(".pg-round .menu {\n  --bs-menu-border-radius: var(--pg-radius-menu);", $src, 'a menu in the scope has the menu corner');
 }

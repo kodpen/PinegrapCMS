@@ -298,6 +298,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_task_parent();          // 11.0.306
 	upgrade_2026_11_0_seo_record();              // 11.0.311
 	upgrade_2026_11_0_form_awaits_reply();       // 11.0.312
+	upgrade_2026_11_0_order_item_preorder();     // 11.0.313
 	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
 
 }
@@ -10548,6 +10549,21 @@ function upgrade_2026_11_0_form_awaits_reply() {
 	install_add_column('custom_form_pages', 'awaits_reply', "TINYINT NOT NULL DEFAULT 2");
 
 	install_note('Forms: each form gets a place for whether its submissions wait for a reply. Nothing changes yet; every form keeps counting as it does today.');
+
+}
+
+// 11.0.313 - The pre-order ship date an order line was sold with
+// (includes/fn/preorder.php, pg_preorder_line_store()):
+// order_items.preorder_date. Checkout writes the product's running
+// pre-order date on the line when the order is placed; the order page and
+// the receipts read the note from it instead of from today's product. NULL is
+// "not sold on pre-order"; lines placed before the step stay NULL (no
+// backfill). Column approved by the owner.
+function upgrade_2026_11_0_order_item_preorder() {
+
+	install_add_column('order_items', 'preorder_date', "DATE NULL DEFAULT NULL");
+
+	install_note('Orders: each order line now keeps the pre-order date it was sold with, so the order page and receipts keep their pre-order note; earlier orders show none.');
 
 }
 

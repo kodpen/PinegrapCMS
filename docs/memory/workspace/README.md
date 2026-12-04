@@ -34,7 +34,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `direct-messages-*`: 7 files; start at `direct-messages.md`.
 - `mail-phone-*`: 6 files.
 - `share-links-*`: 6 files; start at `share-links.md`.
-- `workflow-tables-*`: 35 files; start at `workflow-tables.md`.
+- `workflow-tables-*`: 36 files; start at `workflow-tables.md`.
 - `workspace-api-*`: 19 files; start at `workspace-api-overview.md`.
 - `workspace-app-*`: 7 files.
 - `workspace-calendar-*`: 7 files.

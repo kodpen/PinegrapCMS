@@ -279,7 +279,7 @@ function pg_look_examples_round_section($p)
         'id'      => 'round',
         'title'   => lang('Rounder parts (Workspace)'),
         'phone'   => true,
-        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
+        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', '.pg-icon-button-fill', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
         'html'    => '<div class="pg-round pg-look-stack">'
             . '<div class="pg-look-line">'
             . '<button type="button" class="pg-button pg-button-fill"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New task')) . '</button>'
@@ -298,6 +298,7 @@ function pg_look_examples_round_section($p)
             . $icon('bi-pin-angle', lang('Pin'), '', ' aria-pressed="true"')
             . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="true"')
             . $icon('bi-check2', lang('Mark as read'), ' pg-icon-button-sm')
+            . $icon('bi-plus-lg', lang('New table'), ' pg-icon-button-fill')
             . '</div>'
             . '<div class="pg-look-stack pg-look-375">'
             . '<div class="pg-look-line">'
@@ -307,9 +308,14 @@ function pg_look_examples_round_section($p)
             . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Open')) . '</button>'
             . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Reply')) . '</button>'
             . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="false"')
+            . '</div><div class="pg-look-line">'
+            . $icon('bi-plus-lg', lang('New table'), ' pg-icon-button-fill')
+            . '<label class="pg-input pg-input-sm pg-look-grow"><i class="bi bi-search" aria-hidden="true"></i><input type="search" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '"></label>'
+            . '<select class="pg-input pg-input-sm" id="' . $p . '_look_round_list" aria-label="' . h(lang('Show')) . '"><option>' . h(lang('All')) . ' (3)</option></select>'
+            . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="false"')
             . '</div></div>'
             . '<div class="pg-look-line">' . $swatches . '</div>'
-            . '</div><p class="pg-text-meta">' . h(lang('Inside .pg-round buttons, segmented controls, tabs and the search fields and selects in a row are pills; an icon button is a circle, 30 px from 576 px and 40 px under it, gray when pressed or open. A row under 576 px holds what fits at 375 px; the rest goes to the "⋯" menu or a second line. Corners are tokens, never numbers in a rule.')) . '</p>',
+            . '</div><p class="pg-text-meta">' . h(lang('Inside .pg-round buttons, segmented controls, tabs and the search fields and selects in a row are pills; an icon button is a circle, 30 px from 576 px and 40 px under it, gray when pressed or open. A list bar under 576 px is the round filled "new", the search, the view select and "⋯". A row under 576 px holds what fits at 375 px; the rest goes to the "⋯" menu or a second line. Corners are tokens, never numbers in a rule.')) . '</p>',
     );
 }
 

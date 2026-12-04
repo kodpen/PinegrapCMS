@@ -9,10 +9,11 @@ description: The Data list (CO6 #8978, CO6b #9192): workflow tables named Data, 
 
 ## How is the list drawn?
 - `includes/workspace/wtable_list.php`, loaded by the screen after `includes/fn/list_table.php`: list `workspace_wtables` printed whole (`pg_list_table_printed()`, in `pg_list_table_printed_lists()`, so a heading sort is kept), default sort Updated, newest first. Columns: Name (tile, link, description in the second text), Rows, Columns (one grouped count, `ws_wtable_list_column_counts()`), Canvases, Where, Updated, Action (Download as Excel; Delete for the owner).
-- Bar (`ws_wtable_list_bar()`, one line, `ui/workspace-screen-bar.md`): New table (filled) and Import from file (quiet) open `<dialog>` windows `#ws_wt_new` and `#ws_wt_import_new` holding the old cards' forms (same field ids and actions); the scopes All / Mine / Channels / Shared with me (`?scope=`) with their counts; the search; Deleted tables (`?view=deleted`) as an icon button at the end, pressed in that view and leading back. Heading "Data", the line under it "N tables · …".
+- Bar (`ws_wtable_list_bar()`, one line, `ui/workspace-screen-bar.md`): New table (filled) and Import from file (quiet) open `<dialog>` windows `#ws_wt_new` and `#ws_wt_import_new` holding the old cards' forms; the scopes All / Mine / Channels / Shared with me (`?scope=`) with their counts; the search; Deleted tables (`?view=deleted`) as an icon button at the end, pressed in that view and leading back. Heading "Data", the line under it "N tables · …".
 - Selection bar: Delete for the chosen tables, each under its own right (`workflow-tables-data-bulk-delete.md`, #11404).
-- No table yet: the empty screen (`ws_empty_screen_html()`, amber `bi-table`) with New table as its quiet action.
-- The name cell's parts sit in one `<span>`: on a phone the list's card cell is a flex row under its label and loose parts became columns one letter wide.
+- No table yet: the empty screen (`ws_empty_screen_html()`, amber `bi-table`) with New table as its filled pill; the bar then has none.
+- The list stands in `.pg-round ws-wt-list`, the dialogs outside; phone bar: `ui/workspace-screen-bar-notes-data.md`; phone card: `workflow-tables-data-list-phone.md`.
+- The name cell's parts sit in one `<span class="ws-wt-name">`: loose parts in the driver's phone card became columns one letter wide.
 
 ## Which canvases show beside a table? (#9192)
 - The Canvases column and, on an opened table, the line "Canvases that use it" under its title (above the description): the canvases whose live page binds the table (`ws_canvas_tables`, `workspace/canvas-tables.md`), read once for the list (`ws_canvas_tables_by_table()`).

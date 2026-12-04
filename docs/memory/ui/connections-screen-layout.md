@@ -12,7 +12,7 @@ module: connections_screen
 
 ## How is a row's state read?
 - `pg_connections_screen_facts()` reads what is stored once (accounts, `connect_apps`, constants, readers, marketplace accounts, the active e-document driver, model assistants, MCP servers, chat targets); `pg_connections_screen_state()` turns it into attention, connected, not_connected, off or none. Pure, in `includes/fn/connections_screen.php`. No outside call while the list is drawn.
-- Needs attention only from an account marked `reauth` on a row with `'attention' => true`. Off is an application switched off; the filter counts it as Not connected. None (no reader) shows "State cannot be read" and is listed only under All.
+- Needs attention only from an account marked `reauth` on a row with `'attention' => true`. Off is an application switched off, or a marketplace whose accounts are all paused or in error (`pg_connections_screen_marketplace_facts()`, #13323; it showed Connected); the filter counts it as Not connected. None (no reader) shows "State cannot be read" and is listed only under All.
 - A provider row: attention for a site account in `reauth`, connected with an active one, off when its application is switched off.
 
 ## In what order, and who sees what?
@@ -21,7 +21,7 @@ module: connections_screen
 - A long group folds after its attention and connected rows (at least two; never one row alone): "Show all (N more)". No fold while a search or filter is on.
 
 ## How do the search and filter work?
-- Both in the address: `?q=` (every word in the name, group, uses or place, Turkish letters folded: `pg_connections_screen_search()`), `?state=attention|connected|not_connected` as link segments with counts. No match: what was searched, where, Clear search.
+- `connections-screen-search.md`.
 
 ## Where are the drawers and the other side?
 - `connections-screen-drawers.md`.

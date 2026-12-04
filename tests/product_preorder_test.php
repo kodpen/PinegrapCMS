@@ -199,7 +199,7 @@ function test_product_preorder_readers()
 		'includes/fn/widgets_catalog.php'      => 'pg_preorder_tokens($p,',
 		'includes/fn/widgets_cart.php'         => "\$row_values['__item_preorder_label'] = h(pg_preorder_label(",
 		'includes/fn/widgets.php'              => "'__item_preorder_label'    => h(\$item['preorder_label'])",
-		'get_order_receipt_in_plain_text.php'  => '$preorder_label = pg_preorder_label($order_item,',
+		'get_order_receipt_in_plain_text.php'  => '$preorder_label = pg_preorder_order_line_label($order_item,',
 		'includes/api/resources/products.php'  => "'preorder_date'     => api_product_preorder_date(\$row)",
 	);
 

@@ -382,15 +382,15 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $old_encryption_key = (defined('ENCRYPTION_KEY') == TRUE) ? ENCRYPTION_KEY : '';
         $new_encryption_key = generate_encryption_key();
         
-        // if there is not an old encryption key in the config.php file, then add new encryption key to config.php file
-        if (defined('ENCRYPTION_KEY') == FALSE) {
-            $config_content = pg_config_insert_line($config_content, pg_config_define_line('ENCRYPTION_KEY', $new_encryption_key) . ' // DO NOT MODIFY OR SHARE');
-            
-        // else there is an old encryption key in the config.php file, so update it
-        } else {
-            $config_content = str_replace($old_encryption_key, $new_encryption_key, $config_content);
+        // Only the ENCRYPTION_KEY define changes; a file where it cannot be
+        // found for sure is not written, so no value is sealed with a key
+        // config.php does not hold.
+        $config_content = pg_encryption_key_config_content($config_content, (string) $old_encryption_key, $new_encryption_key, defined('ENCRYPTION_KEY'));
+
+        if ($config_content === '') {
+            output_error(lang('The encryption key could not be reset, because its line in the config.php file could not be found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
-        
+
         // Write the new content before any card number is re-encrypted; a key
         // that is not on disk must not be used on the stored data.
         if (!pg_write_config_file($config_content)) {

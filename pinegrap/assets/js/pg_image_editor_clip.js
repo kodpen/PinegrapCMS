@@ -489,8 +489,12 @@
     // document being drawn, by layer id: a VideoFrame the caller closes, or
     // null off the clip's span. A clip whose frame cannot be decoded is left
     // out and paints its source in; a still asks for none.
+    // The document's very end (a scene transition draws the scene leaving
+    // at its duration) is drawn as the moment before it, so a clip running
+    // to the end shows its last frame there rather than nothing.
     Editor.prototype.clipFramesAt = function (time) {
-        var self = this, times = M.clipFramesAt(this.doc, time), frames = {}, waits = [];
+        var self = this, end = M.docMotion(this.doc).duration, frames = {}, waits = [];
+        var times = M.clipFramesAt(this.doc, ((time !== null) && (time !== undefined) && (end > 0) && (time >= end)) ? end - 1 : time);
 
         this.doc.layers.forEach(function (l) {
             var fs, ms;
@@ -522,12 +526,24 @@
     };
 
     // With the playhead (a motion dock with no rows): each clip shows the
-    // frame at that moment, or nothing off its span.
+    // frame at that moment, or nothing off its span. With the playhead in a
+    // closed scene the stage shows that scene's layers (the scenes part), so
+    // its clips follow the scene's own time.
     Editor.prototype.clipsUpdate = function () {
-        var self = this, now = (this.time === null) ? null : this.motionNow();
+        var self = this, doc = this.doc, now = (this.time === null) ? null : this.motionNow(), layers = this.clipLayers(), at;
 
-        this.clipLayers().forEach(function (l) {
-            var st = self.clipStates[l.id], show = M.clipShowAt(self.doc.layers, l, now);
+        if ((this.time !== null) && (M.sceneCount(doc) > 1)) {
+            at = M.sceneAt(doc, this.time);
+
+            if (at.index !== M.sceneIndex(doc)) {
+                doc = M.sceneView(doc, at.index);
+                layers = doc.layers.filter(function (l) { return l.type === 'video'; });
+                now = at.local;
+            }
+        }
+
+        layers.forEach(function (l) {
+            var st = self.clipStates[l.id], show = M.clipShowAt(doc.layers, l, now);
 
             if (l.hidden) {
                 return;
@@ -544,14 +560,27 @@
         });
     };
 
-    // The clips' own sound for the sound part (soundStart()); a silent clip
-    // is left out, so its file is never fetched for sound.
+    // The clips' own sound for the sound part (soundStart()) and the mix of
+    // a saved video: with scenes every scene's clips, each from where its
+    // scene starts on the whole timeline, so a closed scene's clip is heard
+    // as its frames are seen; a silent clip is left out, so its file is
+    // never fetched for sound.
     Editor.prototype.soundsMore = function () {
-        var offset = this.motionStart(), o = origin();
+        var o = origin(), doc = this.doc, parts;
 
-        return this.clipLayers().filter(function (l) { return M.soundSrcOk(l.src, o); }).map(function (l) {
-            return M.clipSound(l, offset);
-        }).filter(function (s) { return !s.muted; });
+        if (M.sceneCount(doc) < 2) {
+            parts = [{ layers: this.clipLayers(), offset: this.motionStart() }];
+        } else {
+            parts = M.sceneList(doc).map(function (s, i) {
+                return { layers: s.layers.filter(function (l) { return l.type === 'video'; }), offset: M.sceneStartAt(doc, i) };
+            });
+        }
+
+        return parts.reduce(function (out, p) {
+            return out.concat(p.layers.filter(function (l) { return M.soundSrcOk(l.src, o); }).map(function (l) {
+                return M.clipSound(l, p.offset);
+            }));
+        }, []).filter(function (s) { return !s.muted; });
     };
 
     // ---- adding ----
@@ -1226,6 +1255,12 @@
             this.renderPanel();
         }
 
+        // A locked clip is selected only: neither moved nor trimmed, as its
+        // panel's controls are off.
+        if (l.locked) {
+            return;
+        }
+
         lane.appendChild(snapLine);
         this.trackDragging = true;
         this.clipDragging = true;
@@ -1528,6 +1563,9 @@
         var self = this, shown = el('span', { class: 'pgie-val', text: show(value) });
         var slider = el('input', { type: 'range', class: 'pgie-range', min: String(min), max: String(Math.max(min, max)), step: ((field === 'volume') || (field === 'radius')) ? '1' : '100', value: String(value), 'aria-label': label });
 
+        // A locked clip's numbers stay as they are, as its effects do.
+        slider.disabled = !!l.locked;
+
         slider.addEventListener('input', function () {
             var n = Number(slider.value), c = M.clipLayer(l), patch = {};
 
@@ -1582,9 +1620,12 @@
         M.CLIP_SPEEDS.forEach(function (s) {
             var on = (s === c.speed);
 
-            speeds.appendChild(el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: speedText(s), onclick: function () {
+            var b = el('button', { type: 'button', class: on ? 'on' : '', 'aria-pressed': on ? 'true' : 'false', text: speedText(s), onclick: function () {
                 self.clipSet(l.id, { speed: s });
-            } }));
+            } });
+
+            b.disabled = !!l.locked;
+            speeds.appendChild(b);
         });
         body.appendChild(section(t('clipSpeed'), speeds, el('span', { class: 'pgie-val', text: seconds((c.to - c.from) / c.speed) })));
 
@@ -1595,6 +1636,7 @@
             var vol = this.clipSlider(l, 'volume', t('soundVolume'), 0, 100, Math.round(c.volume * 100), function (n) { return X.pct(Math.round(n)); });
 
             mute.setAttribute('aria-pressed', c.muted ? 'true' : 'false');
+            mute.disabled = !!l.locked;
             vol.classList.add('pgie-sndvol');
             vol.appendChild(el('div', { class: 'pgie-sndvolrow' }, [mute, vol.lastChild]));
             body.appendChild(vol);
@@ -1759,6 +1801,7 @@
                 var time = el('input', { type: 'range', class: 'pgie-range', min: String(M.SCENE_TRANSITION_MIN), max: String(M.SCENE_TRANSITION_MAX), step: '100', value: String(tr.ms), 'aria-label': t('sceneTransitionTime') });
                 var timeShown = el('span', { class: 'pgie-val', text: seconds(tr.ms) });
 
+                time.disabled = !!l.locked;
                 time.addEventListener('input', function () {
                     timeShown.textContent = seconds(Number(time.value));
                     self.clipSet(l.id, { transition: { kind: kind, ms: Number(time.value) } }, 'clip-' + l.id + '-transition', true);

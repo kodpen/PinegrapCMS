@@ -13,10 +13,11 @@ description: The one-line bar and empty screen of My Notes (startNotes(), "⋯" 
 - A search that finds no note: `barEmptyFound()` with "No note matches." and Clear, which empties the search and loads again.
 
 ## What does Data's bar hold?
-- `ws_wtable_list_bar()` in `includes/workspace/wtable_list.php`, printed by the server in a `.ws-bar-frame`, no longer `#button_bar` (its id rules wrap the line and outweigh `.ws-bar`): New table (filled, from 576 px; the phone's floating one stays), Import from file (quiet, its word in `.ws-bar-label`).
+- `ws_wtable_list_bar()` in `includes/workspace/wtable_list.php`, printed by the server in a `.ws-bar-frame.pg-round`, no longer `#button_bar` (its id rules wrap the line and outweigh `.ws-bar`): New table (filled), Import from file (quiet), both from 576 px.
+- Under 576 px (RL8, board L1, `.ws-bar-list`): the round filled New table (`ws_bar_new_html()`), the search taking the free width, the views' select (as wide as the chosen view) and "⋯" (`ws_more_menu_html()`) with Import from file and Deleted tables. No button floats over the page (`.ws-wt-fab` went, #13222); an empty list's bar has no New table.
 - Then the scopes with their counts as `pg-seg` links plus a `select[data-ws-bar-go]` the stylesheet shows when narrow (a script in `workspace_wtables.php` goes to the chosen address); the grow slot; the list's search (`data-pg-list-search`); Deleted tables as `pg-icon-button`, its count in its name.
 - In the deleted view no scope is pressed (each leads back to its list), the select names Deleted tables and the icon button is pressed, leading back to the tables.
-- No table yet: `ws_empty_screen_html()` (`includes/workspace/screen.php`, the PHP twin of `emptyScreen()`), amber `bi-table`, New table as the quiet action. A search finding nothing stays the list driver's own line.
+- No table yet: `ws_empty_screen_html()` (`includes/workspace/screen.php`, the PHP twin of `emptyScreen()`), amber `bi-table`, New table as its filled pill, the one "new" on the screen (RL8). A search finding nothing stays the list driver's own line.
 
 ## What was kept?
 - Every address (`?scope=`, `?view=deleted`), the list's sort and saved choices, every button and menu item; only their places changed (#11214).

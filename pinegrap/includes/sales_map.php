@@ -203,7 +203,7 @@ function pg_sales_map_iso_countries()
         'CU' => 'Cuba', 'CV' => 'Cape Verde Islands', 'CX' => 'Christmas Island', 'CY' => 'Cyprus',
         'CZ' => 'Czech Republic', 'DE' => 'Germany', 'DJ' => 'Djibouti', 'DK' => 'Denmark',
         'DM' => 'Dominica', 'DO' => 'Dominican Republic', 'DZ' => 'Algeria', 'EC' => 'Ecuador',
-        'EE' => 'Estonia', 'EG' => 'Egypt', 'EH' => 'Western Samoa', 'ER' => 'Eritrea',
+        'EE' => 'Estonia', 'EG' => 'Egypt', 'EH' => 'Western Sahara', 'ER' => 'Eritrea',
         'ES' => 'Spain', 'ET' => 'Ethiopia', 'FI' => 'Finland', 'FJ' => 'Fiji',
         'FK' => 'Falkland Islands', 'FM' => 'Micronesia (FM)', 'FO' => 'Faroe Islands',
         'FR' => 'France', 'GA' => 'Gabon', 'GB' => 'United Kingdom', 'GD' => 'Grenada',
@@ -288,7 +288,8 @@ function pg_sales_map_country_aliases()
         'TC' => array('Turks and Caicos Islands'),
         'TR' => array('Türkiye'),
         'US' => array('USA', 'United States of America'),
-        'VA' => array('Vatican City', 'Holy See'));
+        'VA' => array('Vatican City', 'Holy See'),
+        'WS' => array('Western Samoa'));
 
     return $aliases;
 }
