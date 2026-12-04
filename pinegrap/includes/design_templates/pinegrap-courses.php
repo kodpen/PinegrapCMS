@@ -191,7 +191,11 @@ $courses_folders['members'] = array('name' => 'members', 'parent' => 'root', 'ac
 
 return array(
     'name'        => lang('Online Courses'),
-    'version'     => '1.1.4',
+    'version'     => '1.2.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // enrolment and assignments are, the shop the courses are sold in, and
+    // the courses whose blocks the classrooms, lessons and My Courses show.
+    'features'    => array('forms', 'commerce', 'courses'),
     'framework'   => 'bootstrap5',
     'order'       => 67,
     'icon'        => 'bi-mortarboard',
