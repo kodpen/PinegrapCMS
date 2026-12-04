@@ -15,6 +15,7 @@ module: payments
 
 ## What happens to iyzico's protected currency?
 - For a market's order (charged_currency not the base) `pg_payment_iyzico_order_settings()` clears `protected_currency` and `protected_rate`: the order is charged in its own currency unconverted, and its card refund is sent like any other.
+- The installment table under the card (`pg_payment_iyzico_installment_table()`) prints the cart's amount with the symbol of the cart's display (`pg_order_display()`), the base symbol when none is set. Before (fixed in the payment-drivers bug hunt), a euro market's cart showed its euro figures with the lira symbol.
 - A base order keeps today's behaviour: converted at today's rate into the protected currency, its card refund refused (`payment-driver-iyzico.md`). A store that wants the protected currency's refunds gives that currency's buyers a market.
 
 ## Tests?
