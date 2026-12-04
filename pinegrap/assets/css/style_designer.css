@@ -5874,6 +5874,9 @@ body.sd-resizing * { cursor: col-resize !important; }
     position: absolute; left: -2px; bottom: 100%; max-width: 260px; padding: 1px 6px; background: #3b82f6; color: #fff;
     font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 2px 2px 0 0;
 }
+/* At the picture's top the tag goes inside the outline: the box cuts what
+   stands above it. */
+.sd-cmp-mark.is-in span { bottom: auto; top: 0; left: 0; border-radius: 0 0 2px 0; }
 .sd-cmp-swap[hidden] { display: none; }
 dialog.sd-cmp-host[open], dialog.dialog.sd-cmp-host[open] { transform: none; filter: none; contain: none; }
 @media (max-width: 767.98px) {
