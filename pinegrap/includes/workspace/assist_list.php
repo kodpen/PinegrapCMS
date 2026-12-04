@@ -758,6 +758,7 @@ function ws_assist_job_advance($job_id)
     }
 
     db("UPDATE ws_assist_items SET status = 'running', request_id = '" . $request_id . "', started_at = '" . time() . "' WHERE id = '" . (int) $item['id'] . "'");
+    ws_assist_card_touch((int) $job['id']);
     ws_assist_kick_later();
 
     return false;
@@ -771,9 +772,10 @@ function ws_assist_job_advance($job_id)
  *
  * @param array  $job
  * @param string $why person | time | changes | tokens
+ * @param int    $by  the person who stopped it, 0 for none
  * @return int the items left
  */
-function ws_assist_job_stop($job, $why)
+function ws_assist_job_stop($job, $why, $by = 0)
 {
     if (!in_array((string) $job['status'], array('queued', 'running'), true)) {
         return 0;
@@ -781,7 +783,7 @@ function ws_assist_job_stop($job, $why)
 
     db("UPDATE ws_assist_items SET status = 'left' WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
     $left = (int) mysqli_affected_rows(db::$con);
-    ws_assist_log((int) $job['id'], 'stopped', array('why' => (string) $why, 'left' => $left));
+    ws_assist_log((int) $job['id'], 'stopped', array('why' => (string) $why, 'left' => $left) + (((int) $by > 0) ? array('by' => (int) $by) : array()));
 
     return $left;
 }

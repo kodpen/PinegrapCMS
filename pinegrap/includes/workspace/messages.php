@@ -264,6 +264,10 @@ function ws_message_payloads($viewer, $rows, $options = array())
         'link_previews' => function_exists('ws_link_preview_cards_map') ? ws_link_preview_cards_map($ids) : array(),
     );
 
+    // The work cards of assistants' jobs (assist_card.php), drawn from the
+    // jobs and the proposals read above.
+    $extra['assist'] = function_exists('ws_assist_cards_map') ? ws_assist_cards_map($viewer, $ids, $extra['changes']) : array();
+
     // The people the reader mentioned in their own messages who are not in
     // the channel: the screen offers to invite them.
     foreach ($rows as $row) {
@@ -462,9 +466,12 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             return ws_claude_request_state($viewer, $request, false, $row);
         }, $extra['claude'][$id]) : null,
         'drafts'      => $deleted ? array() : ($extra['drafts'][$id] ?? array()),
-        // The mark on an agent's reply, null for a reader who may not mark it.
-        'feedback'    => $deleted ? null : ($extra['feedback'][$id] ?? null),
-        'changes'     => $deleted ? array() : ($extra['changes'][$id] ?? array()),
+        // The mark on an agent's reply, null for a reader who may not mark
+        // it; a job's work card answers its requests but is no reply.
+        'feedback'    => ($deleted || isset($extra['assist'][$id])) ? null : ($extra['feedback'][$id] ?? null),
+        // A job's proposals are drawn on its work card, not under it.
+        'changes'     => ($deleted || isset($extra['assist'][$id])) ? array() : ($extra['changes'][$id] ?? array()),
+        'assist'      => $deleted ? null : ($extra['assist'][$id] ?? null),
         'design'      => $deleted ? array() : ($extra['design'][$id] ?? array()),
         // Mentioned, but not in the channel (see ws_message_mention_invite()).
         'invite'      => $deleted ? array() : ($extra['outside'][$id] ?? array()),

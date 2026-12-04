@@ -4845,6 +4845,20 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
+        // The work card of an assistant's job (assist_card.php): Approve all
+        // and Dismiss all decide each pending change the person may decide,
+        // through the routes above; Stop leaves the records not reached for
+        // the next run.
+        case 'ws_assist_decide_all':
+            $result = ws_assist_decide_all($viewer, (int) ($request['job_id'] ?? 0), ((string) ($request['decision'] ?? '') === 'apply') ? 'apply' : 'dismiss');
+
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'left' => $result['left'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+
+        case 'ws_assist_stop':
+            $result = ws_assist_card_stop($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
         // A change an agent applied at once within its tier, put back by a
         // member (agent_tiers.php).
         case 'ws_agent_change_undo':
