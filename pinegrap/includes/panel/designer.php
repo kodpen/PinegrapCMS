@@ -1098,8 +1098,8 @@ function pg_panel_designer($request, $action)
 
         // The Publish sheet of a design opened from a template and never
         // saved: what Publish sets up on the site (the features the
-        // template needs that are off), listed first; with `run`, done
-        // just before the save. Each set-up does only what is still
+        // template needs that are off, its sample bookings), listed
+        // first; with `run`, done just before the save. Each set-up does only what is still
         // missing, so a second run does nothing.
         case 'template_setup':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
@@ -1113,7 +1113,7 @@ function pg_panel_designer($request, $action)
                 'status'  => 'success',
                 'items'   => $ts_items,
                 'heading' => $ts_run ? lang('Set up on the site') : lang('Publish also sets up the site'),
-                'note'    => $ts_run ? '' : lang('The template needs these: Publish switches them on in Site Settings, Features, where you can switch them off later.'),
+                'note'    => $ts_run ? '' : pg_design_template_publish_note($ts_items),
             ));
             break;
 

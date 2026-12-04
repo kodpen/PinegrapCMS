@@ -9,9 +9,9 @@
  * feature is switched on, never off.
  *
  * The set-ups are a list (pg_design_template_publish_setups()): each has a
- * preview, the lines the sheet shows, and a run, what it does. Another
- * set-up (sample records a template ships) is one more entry beside
- * 'features'.
+ * preview, the lines the sheet shows, and a run, what it does: 'features'
+ * here, 'booking' (the template's sample services and hours) in
+ * includes/fn/design_template_booking.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -22,6 +22,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_booking.php');
 
 /**
  * The names a template's `features` may hold, each the key of its row on
@@ -252,7 +254,8 @@ function pg_design_template_publish_may($user)
 /**
  * The set-ups Publish runs for a design opened from a template, in the
  * order the sheet lists them. Each: preview($tpl) => items, run($tpl, $user)
- * => items done. An item is array('setup', 'key', 'label', 'line'); the line,
+ * => items done, note => the line under the preview when it has items. An
+ * item is array('setup', 'key', 'icon', 'label', 'line'); the line,
  * when not '', is drawn beside the label.
  *
  * @return array key => array('preview' => callable, 'run' => callable)
@@ -263,6 +266,12 @@ function pg_design_template_publish_setups()
         'features' => array(
             'preview' => 'pg_design_template_features_preview',
             'run'     => 'pg_design_template_features_run',
+            'note'    => lang('The template needs these: Publish switches them on in Site Settings, Features, where you can switch them off later.'),
+        ),
+        'booking' => array(
+            'preview' => 'pg_design_template_booking_preview',
+            'run'     => 'pg_design_template_booking_run',
+            'note'    => lang('Sample services for the booking page: change them, or add your team, in Settings, Bookings.'),
         ),
     );
 }
@@ -282,6 +291,7 @@ function pg_design_template_features_items($names)
             'setup' => 'features',
             'key'   => $name,
             'label' => pg_design_template_feature_label($name),
+            'icon'  => 'bi-toggle-on',
             'line'  => '',
         );
     }
@@ -370,5 +380,34 @@ function pg_design_template_publish_run($tpl, $user)
         $done = array_merge($done, (array) call_user_func($setup['run'], $tpl, $user));
     }
 
+    // The set-up journey learns what the template needs (its purpose, its
+    // "Booking hours" step), whether or not anything was made now.
+    if (function_exists('pg_launch_journey_template_noted') && isset($tpl['id'])) {
+        pg_launch_journey_template_noted((string) $tpl['id']);
+    }
+
     return $done;
+}
+
+/**
+ * The notes under the preview, one a set-up that has items, joined by a
+ * space. Pure but for lang().
+ *
+ * @param array $items as pg_design_template_publish_preview()
+ * @return string
+ */
+function pg_design_template_publish_note($items)
+{
+    $notes = array();
+
+    foreach (pg_design_template_publish_setups() as $key => $setup) {
+        foreach ($items as $item) {
+            if (isset($item['setup']) && ($item['setup'] === $key)) {
+                $notes[] = $setup['note'];
+                break;
+            }
+        }
+    }
+
+    return implode(' ', $notes);
 }

@@ -567,7 +567,7 @@ var PgDesignerPublish = (function () {
             .then(function (a) { return (a && a.status === 'success' && Array.isArray(a.items)) ? a : null; }, function () { return null; });
     }
 
-    // The set-up's block: its heading, one line a switch, a note. In the
+    // The set-up's block: its heading, one line an item, a note. In the
     // pick view above the pages, in the result view above where they went.
     function setupEl(ans, where) {
         if (!ans || !ans.items.length) return null;
@@ -585,7 +585,9 @@ var PgDesignerPublish = (function () {
             li.className = 'list-group-item bg-transparent d-flex align-items-center gap-3';
             li.setAttribute('data-setup', String(it.setup || '') + ':' + String(it.key || ''));
             var ic = document.createElement('span');
-            ic.className = 'bi bi-toggle-on fg-success flex-shrink-0';
+            // A switch turned on, a booking service made: the server names it.
+            var icon = /^bi-[a-z0-9-]+$/.test(String(it.icon || '')) ? String(it.icon) : 'bi-toggle-on';
+            ic.className = 'bi ' + icon + ' fg-success flex-shrink-0';
             ic.setAttribute('aria-hidden', 'true');
             var name = document.createElement('span');
             name.className = 'flex-grow-1 text-truncate';

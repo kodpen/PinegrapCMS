@@ -213,6 +213,24 @@ $pharmacy_css = implode("\n", array(
 return array(
     'name'        => lang('Pharmacy'),
     'version'     => '2.0.3',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Medication review'), 'minutes' => 20, 'price' => 0),
+            array('name' => lang('Blood pressure check'), 'minutes' => 15, 'price' => 500),
+            array('name' => lang('Vaccination'), 'minutes' => 15, 'price' => 2000),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:00', '19:00')),
+            2 => array(array('09:00', '19:00')),
+            3 => array(array('09:00', '19:00')),
+            4 => array(array('09:00', '19:00')),
+            5 => array(array('09:00', '19:00')),
+            6 => array(array('09:00', '14:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 115,
     'icon'        => 'bi-capsule',
