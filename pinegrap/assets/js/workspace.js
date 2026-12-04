@@ -31708,7 +31708,8 @@
         // The note as a Word file (workspace_notes_export.php?docx=1), fetched
         // so that the menu line can show it is busy and a failure is a notice
         // rather than an error page; the file is then saved under the name
-        // the answer gives.
+        // the answer gives. Keyed 'download' so that the note's own head menu
+        // (pg_doc_head.js) keeps it with Markdown and Print.
         function downloadWord(note, done) {
             var url = CFG.urls.notes_export + '?note=' + note.id + '&docx=1';
 
@@ -31745,7 +31746,10 @@
             }).catch(function () {
                 toast(t('notes_export_docx_failed'), 'danger');
             }).then(function () {
-                done();
+                // The note's own head menu runs the line without a callback.
+                if (typeof done === 'function') {
+                    done();
+                }
             });
         }
 
@@ -31781,7 +31785,7 @@
             if (CFG.urls.notes_export) {
                 items.push('-');
                 items.push({ icon: 'bi-filetype-md', label: t('notes_export_md'), key: 'export', action: function () { window.location.href = CFG.urls.notes_export + '?note=' + note.id; } });
-                items.push({ icon: 'bi-file-earmark-word', label: t('notes_export_docx'), key: 'exportWord', wait: true, action: function (done) { downloadWord(note, done); } });
+                items.push({ icon: 'bi-file-earmark-word', label: t('notes_export_docx'), key: 'download', wait: true, action: function (done) { downloadWord(note, done); } });
                 items.push({ icon: 'bi-printer', label: t('notes_print'), key: 'print', action: function () { window.open(CFG.urls.notes_export + '?note=' + note.id + '&print=1', '_blank', 'noopener'); } });
             }
 
@@ -32765,7 +32769,9 @@
 
                 options.menu = window.PGWsNotePage.headMenu(noteMenu(note), note.versions ? {
                     label: t('notes_versions'),
-                    count: note.versions,
+                    // My notes says only whether versions are kept (true);
+                    // a count is drawn only when one is given.
+                    count: (typeof note.versions === 'number') ? note.versions : null,
                     onClick: function () { showVersions(note); }
                 } : null);
             }
