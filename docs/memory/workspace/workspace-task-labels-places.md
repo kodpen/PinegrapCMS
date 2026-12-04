@@ -19,6 +19,9 @@ description: Task labels outside the task screens (BD5 second PR): "#name" in /t
 - `PGWsTaskLabels.dots(labels)` draws `.ws-lb-dots` of `.ws-lb-dot` spans, its title and aria-label the names.
 - My Tasks' row: not yet; `workspace_my_tasks.js` was held by BD8 (#13172). Its row needs the `labels` of `ws_tasks` (already sent) and `PGWsTaskLabels.dots()` in `.ws-mt-head`.
 
+## Where is Flows' part?
+- `workspace-flows-task-labels.md`: the condition "The task's label is" and the "Labels" field of the task boxes.
+
 ## What do channel templates carry?
 - The body's `labels`: the channel's own labels (name, tone), 30 at most, each name once (`ws_template_labels_clean()`). Each task's `labels`: names, ten at most (`ws_template_task_labels_clean()`). The team's labels are every channel's already, so only their names travel on the tasks.
 - "Save as template" from a channel (`ws_template_from_channel()`): the channel's active labels, each task's active labels by name (`ws_template_task_label_names()`; archived ones left out).
