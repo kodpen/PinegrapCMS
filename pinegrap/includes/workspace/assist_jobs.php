@@ -729,6 +729,85 @@ function ws_assist_busy_settlement()
 }
 
 /**
+ * Whether an open job still holds its box, so a run that reaches the box
+ * starts none: only while the run it belongs to goes on. A job its run left
+ * open (cancelled, ended or gone) holds nothing. Pure.
+ *
+ * @param string $job_status
+ * @param string $run_status its run's status, '' when the run is gone
+ * @return bool
+ */
+function ws_assist_job_holds_box($job_status, $run_status)
+{
+    return in_array((string) $job_status, array('queued', 'running', 'waiting'), true) && ws_flow_run_open($run_status);
+}
+
+/**
+ * Ends a job whose run ended before it: the job stops (the run is named as
+ * the reason), a request not yet taken up is cancelled and the records not
+ * handed over wait for the next run. Proposals already made stay as they
+ * are, for a person to decide. Once only: a job already ended is left.
+ *
+ * @param array $job ws_assist_jobs
+ * @return bool whether this call ended it
+ */
+function ws_assist_job_end_with_run($job)
+{
+    $now = time();
+
+    db("UPDATE ws_assist_jobs SET status = 'stopped', finished_at = '" . $now . "', updated_at = '" . $now . "'
+        WHERE id = '" . (int) $job['id'] . "' AND status IN ('queued', 'running', 'waiting')");
+
+    if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        return false;
+    }
+
+    ws_assist_requests_cancel((int) $job['id']);
+    db("UPDATE ws_assist_items SET status = 'left' WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
+    ws_assist_log((int) $job['id'], 'stopped', array('why' => 'run'));
+
+    return true;
+}
+
+/**
+ * Ends the open jobs of a run that was cancelled (ws_flow_run_cancel()), so
+ * their cards stop working and the box takes the next run's job.
+ *
+ * @param int $run_id
+ */
+function ws_assist_jobs_end_with_run($run_id)
+{
+    if (!ws_assist_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, status FROM ws_assist_jobs WHERE run_id = '" . (int) $run_id . "' AND status IN ('queued', 'running', 'waiting')") as $job) {
+        ws_assist_job_end_with_run($job);
+    }
+}
+
+/**
+ * Cancels a job's request the assistant has not taken up yet; its record
+ * of a list waits for the next run. A request already at work finishes.
+ *
+ * @param int $job_id
+ * @return int the requests cancelled
+ */
+function ws_assist_requests_cancel($job_id)
+{
+    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(lang('The job was stopped before the assistant took it up.')) . "', ai_state = NULL
+        WHERE assist_job_id = '" . (int) $job_id . "' AND status = 'queued'");
+    $cancelled = (int) mysqli_affected_rows(db::$con);
+
+    if ($cancelled > 0) {
+        db("UPDATE ws_assist_items i JOIN ws_ai_requests r ON r.id = i.request_id SET i.status = 'left'
+            WHERE i.job_id = '" . (int) $job_id . "' AND i.status = 'running' AND r.status = 'cancelled'");
+    }
+
+    return $cancelled;
+}
+
+/**
  * A job row, null for none.
  *
  * @param int $id
@@ -849,11 +928,17 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
         return;
     }
 
-    if (db_value("SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $run['flow_id'] . "' AND node_id = '" . e((string) $node['id']) . "'
-        AND status IN ('queued', 'running', 'waiting') LIMIT 1")) {
-        $busy = ws_assist_busy_settlement();
-        ws_flow_step_settle($step, 'running', $busy['status'], $busy['outcome'], $busy['text'], ws_assist_result_data(array(), array()));
-        return;
+    // A job of the box still open holds it while its run goes on; one its
+    // run left open (cancelled, or ended while it worked) is ended here.
+    foreach ((array) db_items("SELECT j.*, COALESCE(r.status, '') AS run_status FROM ws_assist_jobs j LEFT JOIN ws_flow_runs r ON r.id = j.run_id
+        WHERE j.flow_id = '" . (int) $run['flow_id'] . "' AND j.node_id = '" . e((string) $node['id']) . "' AND j.status IN ('queued', 'running', 'waiting')") as $open) {
+        if (ws_assist_job_holds_box((string) $open['status'], (string) $open['run_status'])) {
+            $busy = ws_assist_busy_settlement();
+            ws_flow_step_settle($step, 'running', $busy['status'], $busy['outcome'], $busy['text'], ws_assist_result_data(array(), array()));
+            return;
+        }
+
+        ws_assist_job_end_with_run($open);
     }
 
     $channel = ws_channel((int) $action['channel_id']);
@@ -1518,9 +1603,8 @@ function ws_assist_recheck($step)
     }
 
     if (!ws_flow_run_open($run['status'])) {
-        if ($job && in_array((string) $job['status'], array('queued', 'running', 'waiting'), true)) {
-            db("UPDATE ws_assist_jobs SET status = 'stopped', finished_at = '" . time() . "', updated_at = '" . time() . "' WHERE id = '" . (int) $job['id'] . "'");
-            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'run'));
+        if ($job) {
+            ws_assist_job_end_with_run($job);
         }
 
         return ws_flow_step_settle($step, 'waiting', 'skipped', '', lang('Not reached in this run.'));

@@ -465,7 +465,9 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
     $row = array('kind' => 'change', 'title' => $title, 'line' => $what, 'tile' => ws_assist_card_tile($type), 'pill' => null, 'change' => (int) $change['id'], 'buttons' => array());
     $pending = in_array($status, array('pending', 'applying'), true);
 
-    if ($pending && ($state === 'waiting')) {
+    // A proposal still pending is decided on the card in every state but
+    // working: also on a job its run left (cancelled while it waited).
+    if ($pending && ($state !== 'working')) {
         $row['buttons'][] = 'view';
 
         if (($status === 'pending') && !empty($entry['can_apply'])) {
