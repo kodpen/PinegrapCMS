@@ -21,6 +21,7 @@ module: design_template_replace
 ## What is left?
 - The binning runs before the save, as the set-ups do: a save that fails leaves the earlier pages in the Recycle Bin, where a restore brings them back.
 - A name held by a file, a folder or a short link is not a page: it is neither asked about nor freed, and its tab keeps "-2".
+- The toolbar's main button on a draft tab (every template tab but the home one) saves without the sheet, so it neither sets up nor asks: the pages go beside, as before. The sheet opens from the draft's Publish (`#sd-publish-page`) or from a page on the site.
 - The tab knows its template page by `tplKey`, set in `_pgTemplateApply()`; a design reopened after a reload is saved already and is never asked.
 
 ## Which test covers it?
