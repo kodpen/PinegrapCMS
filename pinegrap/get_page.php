@@ -3399,7 +3399,7 @@ if (function_exists('pg_page_cache_apply')) {
 // (includes/fn/visitor_record_landing.php). The page cache's beacon carries
 // the same name, so a view answered from the copy counts alike.
 $pg_visitor_page_name = $page_name;
-if ((VISITOR_TRACKING == true) && !$pg_panel_preview) {
+if (VISITOR_TRACKING && !$pg_panel_preview) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_record_landing.php');
 	$pg_visitor_page_name = pg_visitor_record_landing_name($page_name,
 		pg_visitor_record_landing($page_id, $page_name, (string) $page_type, ($access_control_type == 'public')),
