@@ -30249,28 +30249,44 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     -webkit-line-clamp: 3;
     line-clamp: 3;
 }
-/* The last line keeps its faces: in a narrow column the chips before them
-   give way (the bar shortens, a chip's text is cut) rather than the faces
-   dropping to a line of their own. */
+/* The last line keeps its faces: in a narrow card the steps' bar goes
+   (its "3/8" stays) and the due date's text ends in an ellipsis, rather
+   than the faces dropping to a line of their own; the notes' and the
+   clip's counts keep their numbers. */
+.ws-pane-board .ws-cb-card {
+    container: ws-cb-card / inline-size;
+}
 .ws-pane-board .ws-cb-meta {
     flex-wrap: nowrap;
     gap: .3rem 10px;
     margin-top: 10px;
     font-size: var(--pg-text-meta);
 }
-.ws-pane-board .ws-cb-meta > :not(.ws-cb-faces) {
-    min-width: 0;
-    overflow: hidden;
+.ws-pane-board .ws-cb-meta > * {
+    flex: none;
     white-space: nowrap;
 }
-.ws-pane-board .ws-cb-meta > .ws-cb-faces {
-    flex: none;
+.ws-pane-board .ws-cb-meta > .ws-cb-due {
+    flex: 0 1 auto;
+    min-width: 2.6rem;
+    overflow: hidden;
+}
+.ws-pane-board .ws-cb-due-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@container ws-cb-card (max-width: 260px) {
+    .ws-pane-board .ws-cb-meta {
+        gap: .3rem 8px;
+    }
+    .ws-pane-board .ws-cb-progress-bar {
+        display: none;
+    }
 }
 .ws-pane-board .ws-cb-progress-bar {
     --bs-progress-bar-bg: var(--pg-primary);
-    flex: 0 1 34px;
     width: 34px;
-    min-width: 12px;
 }
 .ws-pane-board .ws-cb-card.ws-cb-lifted {
     box-shadow: var(--pg-shadow-float);
