@@ -140,3 +140,20 @@ function test_shipment_lookup_counted_address()
 	pg_assert_true(!pg_shipment_lookup_address_counted('', false));
 	pg_assert_true(pg_shipment_lookup_address_counted('2a00:1450:4001::1', false));
 }
+
+// A public address the firewall has found to be a proxy that Trusted Proxies
+// does not list (waf_ip_is_unlisted_proxy()) carries every visitor behind it:
+// counted, ten lookups an hour held the whole store's customers to a 429.
+function test_shipment_lookup_unlisted_proxy_not_counted()
+{
+	pg_assert_true(!pg_shipment_lookup_address_counted('8.8.4.4', false, true));
+	pg_assert_true(pg_shipment_lookup_address_counted('8.8.8.8', false, false));
+}
+
+// The limiter asks the firewall about an unlisted proxy before counting.
+function test_shipment_lookup_throttle_asks_unlisted_proxy()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_lookup.php');
+
+	pg_assert_same(1, preg_match('/waf_ip_is_unlisted_proxy\(\$ip\)/', $source));
+}

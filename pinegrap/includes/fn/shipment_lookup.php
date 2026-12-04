@@ -180,17 +180,19 @@ function pg_shipment_lookup_over_limit($hits)
 
 /**
  * Whether a visitor address gets a counter of its own: a public address
- * that is not one of the Trusted Proxies. Behind a proxy that is not listed
- * every visitor would come from one private address and share one bucket,
- * as with the form limits (pg_cf_visitor_address_counted()).
+ * that is not one of the Trusted Proxies, nor a public proxy the firewall
+ * has found Trusted Proxies does not list. Behind a proxy that is not listed
+ * every visitor comes from that one address and would share one bucket, as
+ * the firewall's own limits leave it uncounted (waf_ip_is_counted()).
  *
  * @param  string $ip
- * @param  bool   $infrastructure waf_ip_is_infrastructure()
+ * @param  bool   $infrastructure  waf_ip_is_infrastructure()
+ * @param  bool   $unlisted_proxy  waf_ip_is_unlisted_proxy()
  * @return bool
  */
-function pg_shipment_lookup_address_counted($ip, $infrastructure)
+function pg_shipment_lookup_address_counted($ip, $infrastructure, $unlisted_proxy = false)
 {
-    if ($infrastructure) {
+    if ($infrastructure || $unlisted_proxy) {
         return false;
     }
 
@@ -211,8 +213,9 @@ function pg_shipment_lookup_throttled()
 
     $ip = (string) waf_client_ip();
     $infrastructure = function_exists('waf_ip_is_infrastructure') && waf_ip_is_infrastructure($ip);
+    $unlisted_proxy = function_exists('waf_ip_is_unlisted_proxy') && waf_ip_is_unlisted_proxy($ip);
 
-    if (!pg_shipment_lookup_address_counted($ip, $infrastructure)) {
+    if (!pg_shipment_lookup_address_counted($ip, $infrastructure, $unlisted_proxy)) {
         return false;
     }
 
