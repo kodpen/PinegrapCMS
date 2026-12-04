@@ -1,12 +1,11 @@
 ---
 name: site-problem-report
-description: Plan (owner 2026-12-02, after the launch): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
+description: Plan (owner 2026-12-02, opened 2026-12-04): an opt-in problem report a site sends to the Kodpen API, a counted summary of its own error records with no personal data
 ---
 
 ## What is asked?
 - Owner (2026-12-02), on catching the faults of the beta: "beta sürecindeki sitelerden direkt bir rapor ile tüm sorunları ve neyi düzeltmemiz gerektiğini tespit edecek bir mekanizma olmalı mı değerlendirelim".
-- Owner (2026-12-02): it waits until after the launch, as the add-on system does: "7 adımda çok makul ama addons özelliği gibi lansman sonrası planlara ekleyelim" (`workflow/after-launch-roadmap.md`).
-- Owner (2026-12-02), of SR1, which sends nothing: "aşama 1 i yapabiliriz ama yinede depoya girsin mimar karar versin". SR1 may go before the launch when the architect says so; SR2 to SR6 wait until he opens them.
+- Owner (2026-12-04) opened it before the launch: "Eklenti kanca ve Claude kanca ve github disindakilere hemen yapalım" (`workflow/decisions-made-product-154.md`). On 2026-12-02 he had put it after the launch, SR1 apart.
 - Owner (2026-12-02): not only beta sites: "beta olmayan sitelerden de alınan veriler ürün geliştirme için çok kaliteli olabilir". The report is a setting of every site.
 - Owner (2026-12-02), of who a report names: "seçenek olarak anonim ve alan adı bilgisi de dahil et seçeneği eklenebilir kurallara göre oynamak gerek". Two choices, anonymous or with the Hostname.
 
