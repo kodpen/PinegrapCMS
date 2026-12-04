@@ -90,14 +90,22 @@ function pg_campaign_test_addresses($typed, $own)
 }
 
 /**
- * The subject of a test: the campaign's, marked.
+ * The subject of a test: the campaign's, marked once (a subject that
+ * already starts with the mark keeps it alone).
  *
  * @param string $subject
  * @return string
  */
 function pg_campaign_test_subject($subject)
 {
-    return lang(array('string' => '[Test] {var:1}', 'vars' => array((string) $subject)));
+    $subject = trim((string) $subject);
+    $mark = rtrim(lang(array('string' => '[Test] {var:1}', 'vars' => array(''))));
+
+    if (($mark !== '') && (stripos($subject, $mark) === 0)) {
+        return $subject;
+    }
+
+    return lang(array('string' => '[Test] {var:1}', 'vars' => array($subject)));
 }
 
 /**

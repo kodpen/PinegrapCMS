@@ -102,3 +102,10 @@ function test_campaign_test_merge_fields_as_sent()
 	pg_assert_same(lang('Jane') . ' ' . lang('Doe'), $none['name'], 'no contact: the sample name');
 	pg_assert_same(lang('Jane'), $none['fields'][1]['data'], 'the sample first name');
 }
+
+function test_campaign_test_subject_marked_once()
+{
+	$marked = pg_campaign_test_subject('Spring sale');
+	pg_assert_same($marked, pg_campaign_test_subject($marked), 'a subject already marked is not marked again');
+	pg_assert_same($marked, pg_campaign_test_subject('  ' . $marked), 'nor with a space before it');
+}
