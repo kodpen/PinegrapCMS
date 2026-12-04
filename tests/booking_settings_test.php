@@ -61,6 +61,29 @@ function test_booking_settings_policy_defaults_and_bounds()
 	pg_assert_same(30, pg_booking_settings_policy_read('{"lead_minutes":30}')['lead_minutes']);
 }
 
+// The rule boxes as posted: an empty box keeps the stored value, a box with
+// a minus sign, a decimal, text or a value out of range is refused with its
+// bounds instead of saved as its lowest value.
+function test_booking_settings_policy_numbers()
+{
+	$stored = pg_booking_settings_policy_clean(array('lead_minutes' => 90, 'horizon_days' => 120, 'hold_minutes' => 15, 'cancel_hours' => 48));
+
+	$numbers = pg_booking_settings_policy_numbers(array('lead_minutes' => '', 'horizon_days' => '', 'hold_minutes' => null, 'cancel_hours' => ' '), $stored);
+
+	pg_assert_same(array('lead_minutes' => 90, 'horizon_days' => 120, 'hold_minutes' => 15, 'cancel_hours' => 48), $numbers['values'], 'an empty box keeps the stored value');
+	pg_assert_same(array(), $numbers['bad']);
+
+	$numbers = pg_booking_settings_policy_numbers(array('lead_minutes' => '30', 'horizon_days' => '730', 'hold_minutes' => '2', 'cancel_hours' => '0'), $stored);
+
+	pg_assert_same(array('lead_minutes' => 30, 'horizon_days' => 730, 'hold_minutes' => 2, 'cancel_hours' => 0), $numbers['values']);
+	pg_assert_same(array(), $numbers['bad']);
+
+	$numbers = pg_booking_settings_policy_numbers(array('lead_minutes' => '-5', 'horizon_days' => '0', 'hold_minutes' => '1.5', 'cancel_hours' => 'abc'), $stored);
+
+	pg_assert_same(array('lead_minutes' => array(0, 43200), 'horizon_days' => array(1, 730), 'hold_minutes' => array(2, 60), 'cancel_hours' => array(0, 720)), $numbers['bad'], 'each refused box with its bounds');
+	pg_assert_same(array('horizon_days' => array(1, 730)), pg_booking_settings_policy_numbers(array('horizon_days' => '731'), $stored)['bad'], 'above the top is refused');
+}
+
 // The widget's texts: known keys only, no markup, bounded; empty means the
 // widget's own wording.
 function test_booking_settings_texts_clean()

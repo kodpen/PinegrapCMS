@@ -113,6 +113,47 @@ function pg_booking_settings_policy_clean($input)
 }
 
 /**
+ * The four number boxes of Booking rules as posted. An empty box keeps the
+ * stored value; a minus sign, a decimal, text or a value out of the box's
+ * bounds is refused (the reader would turn it into the lowest value, so a
+ * cleared Booking horizon offered one day only). Pure.
+ *
+ * @param array $posted lead_minutes, horizon_days, hold_minutes, cancel_hours
+ * @param array $stored as pg_booking_policy()
+ * @return array values => key => int, bad => key => array(min, max)
+ */
+function pg_booking_settings_policy_numbers($posted, $stored)
+{
+    $bounds = array(
+        'lead_minutes' => array(0, 43200),
+        'horizon_days' => array(1, 730),
+        'hold_minutes' => array(2, 60),
+        'cancel_hours' => array(0, 720),
+    );
+
+    $posted = is_array($posted) ? $posted : array();
+    $stored = pg_booking_settings_policy_clean($stored);
+    $values = array();
+    $bad = array();
+
+    foreach ($bounds as $key => $range) {
+
+        $value = (isset($posted[$key]) && is_scalar($posted[$key])) ? trim((string) $posted[$key]) : '';
+
+        if ($value === '') {
+            $values[$key] = $stored[$key];
+        } elseif ((preg_match('/^\d+$/', $value) !== 1) || ((int) $value < $range[0]) || ((int) $value > $range[1])) {
+            $values[$key] = $stored[$key];
+            $bad[$key] = $range;
+        } else {
+            $values[$key] = (int) $value;
+        }
+    }
+
+    return array('values' => $values, 'bad' => $bad);
+}
+
+/**
  * The policies from their stored JSON text.
  *
  * @param string $json
