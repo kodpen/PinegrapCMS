@@ -5194,6 +5194,7 @@ function ws_handle_action($action, $request)
                 'priority'   => (string) ($request['priority'] ?? ''),
             ));
             $tasks = ws_tasks_for_person(ws_tasks_for_person($tasks, (int) ($request['person'] ?? 0)), !empty($request['mine']) ? (int) $viewer['id'] : 0);
+            $tasks = ws_tasks_for_label($tasks, (int) ($request['label'] ?? 0));
 
             return ws_action_ok(array('tasks' => ws_channel_board_list_figure($tasks, $figure)));
 
@@ -5230,6 +5231,7 @@ function ws_handle_action($action, $request)
                 'person'    => (int) ($request['person'] ?? 0),
                 'mine'      => !empty($request['mine']),
                 'q'         => (string) ($request['q'] ?? ''),
+                'label'     => (int) ($request['label'] ?? 0),
                 'cancelled' => !empty($request['cancelled']),
                 'done_all'  => !empty($request['done_all']),
                 'figure'    => (string) ($request['figure'] ?? ''),
@@ -5387,6 +5389,72 @@ function ws_handle_action($action, $request)
             }
 
             return ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id']))));
+
+        // Task labels (labels.php): the labels offered on a channel's tasks
+        // with what the person may make, a label made, changed or moved to
+        // the archive from the drawer's "Labels" picker, and a task's labels
+        // set as a whole (labels) or moved by the Board's "By label" (add,
+        // remove).
+        case 'ws_labels':
+            return ws_action_ok(ws_labels_panel_list($viewer, (int) ($request['channel_id'] ?? 0)));
+
+        case 'ws_label_save':
+        case 'ws_label_archive':
+            $label = null;
+
+            if ((int) ($request['label_id'] ?? 0) > 0) {
+                $label = ws_label((int) $request['label_id']);
+
+                if (!$label || !ws_label_can_read($viewer, (int) $label['channel_id'])) {
+                    return ws_action_error(lang('That label could not be found.'));
+                }
+            }
+
+            if ($action === 'ws_label_archive') {
+                if (!$label) {
+                    return ws_action_error(lang('That label could not be found.'));
+                }
+
+                $result = ws_label_archive($viewer, $label, empty($request['restore']));
+            } else {
+                $data = array();
+
+                foreach (array('name', 'tone') as $field) {
+                    if (array_key_exists($field, $request)) {
+                        $data[$field] = (string) $request[$field];
+                    }
+                }
+
+                $result = ws_label_save($viewer, $data, $label, (($request['scope'] ?? '') === 'team') ? 0 : (int) ($request['channel_id'] ?? 0));
+            }
+
+            if (!$result['ok']) {
+                return ws_action_error(ws_label_error_text($result['error'], $result['channel_id']), $result['field']);
+            }
+
+            $saved = ws_label((int) ($result['id'] ?? $label['id']));
+
+            return ws_action_ok(array('label' => $saved ? ws_label_present($saved, $viewer) : null));
+
+        case 'ws_task_labels':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $ids = array_key_exists('labels', $request)
+                ? (is_array($request['labels']) ? $request['labels'] : array())
+                : ws_task_labels_moved(ws_task_label_ids($task['id']), (int) ($request['add'] ?? 0), (int) ($request['remove'] ?? 0));
+            $result = ws_task_update($viewer, $task, array('labels' => $ids));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            $task = ws_task($task['id']);
+
+            return ws_action_ok(array('task' => ws_task_brief($task, ws_task_assignee_ids($task['id']))));
 
         case 'ws_task_check':
             $fields = ws_action_task_fields($request);
@@ -5880,6 +5948,9 @@ function ws_handle_action($action, $request)
             $filters['today'] = ws_task_reader_today();
             $first_day = pg_list_period_week_first_day();
             $tasks = ws_tasks_list($viewer, $filters);
+
+            // The "Label" of Filter: one of the team's labels, or none.
+            $tasks = ws_tasks_for_label($tasks, (int) ($request['label'] ?? 0));
 
             foreach ($tasks as $index => $task) {
                 $tasks[$index]['due_group'] = ws_task_due_group($task['due_date'], $filters['today'], $first_day);

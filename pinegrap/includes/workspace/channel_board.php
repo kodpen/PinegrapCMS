@@ -45,6 +45,7 @@ function ws_channel_board_groupings()
         'status' => lang('By status'),
         'person' => lang('By person'),
         'date'   => lang('By date'),
+        'label'  => lang('By label'),
     );
 }
 
@@ -465,6 +466,8 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'delegate_name'   => (string) ($brief['delegate_name'] ?? ''),
         'delegate_icon'   => (string) ($brief['delegate_icon'] ?? ''),
         'delegate_avatar' => (string) ($brief['delegate_avatar'] ?? ''),
+        // Its labels as chips (labels.php), the team's first.
+        'labels'          => array_values((array) ($brief['labels'] ?? array())),
     );
 }
 
@@ -520,7 +523,8 @@ function ws_tasks_status_board($briefs, $status, $today)
  *
  * @param array $viewer
  * @param array $channel
- * @param array $options priority, person (a user id, -1 nobody), mine, q
+ * @param array $options priority, person (a user id, -1 nobody), mine, q,
+ *                       label (a label id, -1 the tasks without one)
  * @return array[]
  */
 function ws_channel_board_tasks($viewer, $channel, $options)
@@ -601,7 +605,8 @@ function ws_channel_board_tasks($viewer, $channel, $options)
         ));
     }
 
-    return $out;
+    // The toolbar's "Label" (labels.php).
+    return ws_tasks_for_label($out, (int) ($options['label'] ?? 0));
 }
 
 /**
@@ -609,7 +614,7 @@ function ws_channel_board_tasks($viewer, $channel, $options)
  *
  * @param array $viewer
  * @param array $channel  one the person may read
- * @param array $options  group_by, priority, person, mine, q, cancelled (show
+ * @param array $options  group_by, priority, person, mine, q, label, cancelled (show
  *                        the cancelled tasks), done_all (every finished task),
  *                        figure (a key of ws_channel_board_figure_keys(): only
  *                        its tasks), figures_only (the figures and the stamp,
@@ -739,6 +744,12 @@ function ws_channel_board($viewer, $channel, $options = array())
 
                 $columns[] = $column('date:' . $bucket, $title[0], $title[1], $drop, ($drop === null) ? null : array('due_date' => $drop), $items);
             }
+            break;
+
+        // A column a label offered on the channel's tasks, then "No label"
+        // (labels.php); a drop puts the column's label on the task.
+        case 'label':
+            $columns = ws_channel_board_label_columns(array_map('ws_label_present', ws_labels_offered($viewer, (int) $channel['id'])), $open);
             break;
     }
 

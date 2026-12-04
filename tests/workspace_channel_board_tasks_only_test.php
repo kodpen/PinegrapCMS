@@ -29,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 function test_workspace_channel_board_tasks_only_groupings()
 {
-	pg_assert_same(array('status', 'person', 'date'), array_keys(ws_channel_board_groupings()), 'by status, by person and by date; no "By kind"');
+	pg_assert_same(array('status', 'person', 'date', 'label'), array_keys(ws_channel_board_groupings()), 'by status, by person, by date and by label; no "By kind"');
 	pg_assert_false(function_exists('ws_channel_board_decisions'), 'the board no longer reads decisions');
 	pg_assert_false(function_exists('ws_channel_board_files'), 'nor files');
 }

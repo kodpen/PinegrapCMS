@@ -843,3 +843,274 @@ function ws_settings_label_drawer($label, $tone, $form, $in_dialog)
 
     return pg_settings_drawer('pgset-ws-label-' . $id, $label ? h($label['name']) : h(lang('New label')), $body, $in_dialog);
 }
+
+/**
+ * The tone classes a label chip and dot are drawn with (backend.src.css,
+ * .ws-lb-tone-*). Unknown tones are gray. Pure.
+ *
+ * @param string $tone
+ * @return string
+ */
+function ws_label_tone_class($tone)
+{
+    return 'ws-lb-tone-' . (in_array((string) $tone, ws_label_tones(), true) ? (string) $tone : 'gray');
+}
+
+/**
+ * How a row of label chips is cut: the first ones shown, and the names of
+ * the rest that a gray "+n" chip lists in its title. Pure.
+ *
+ * @param array[] $labels id, name, tone, in the order they are drawn
+ * @param int     $max    how many chips at most before "+n"
+ * @return array shown (array[]), rest (string[] names)
+ */
+function ws_label_chips_cut($labels, $max = 3)
+{
+    $labels = array_values(array_filter((array) $labels, 'is_array'));
+    $max = max(1, (int) $max);
+
+    if (count($labels) <= $max) {
+        return array('shown' => $labels, 'rest' => array());
+    }
+
+    $rest = array();
+
+    foreach (array_slice($labels, $max) as $label) {
+        $rest[] = (string) ($label['name'] ?? '');
+    }
+
+    return array('shown' => array_slice($labels, 0, $max), 'rest' => $rest);
+}
+
+/**
+ * A label's name as a chip shows it: cut at 16 characters with three dots.
+ * Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function ws_label_chip_name($name)
+{
+    $name = (string) $name;
+
+    return (mb_strlen($name, 'UTF-8') > 16) ? rtrim(mb_substr($name, 0, 16, 'UTF-8')) . '…' : $name;
+}
+
+/**
+ * A task's labels as tone chips, three at most and a gray "+n" chip whose
+ * title lists the rest: the channel's task card message.
+ *
+ * @param array[] $labels ws_task_labels_map() entries
+ * @return string HTML, '' without labels
+ */
+function ws_task_label_chips_html($labels)
+{
+    $cut = ws_label_chips_cut($labels, 3);
+
+    if (empty($cut['shown'])) {
+        return '';
+    }
+
+    $html = '';
+
+    foreach ($cut['shown'] as $label) {
+        $html .= '<span class="ws-lb-chip ' . h(ws_label_tone_class($label['tone'] ?? '')) . '" title="' . h($label['name'] ?? '') . '">' . h(ws_label_chip_name($label['name'] ?? '')) . '</span>';
+    }
+
+    if (!empty($cut['rest'])) {
+        $html .= '<span class="ws-lb-chip ws-lb-more" title="' . h(implode(', ', $cut['rest'])) . '">+' . count($cut['rest']) . '</span>';
+    }
+
+    return '<div class="ws-lb-chips" aria-label="' . h(lang('Labels')) . '">' . $html . '</div>';
+}
+
+/**
+ * Keeps the tasks a "Label" filter lets through. Pure.
+ *
+ * @param array[] $tasks briefs or board cards, each with labels
+ * @param int     $label a label id; -1 the tasks without a label; 0 all
+ * @return array[]
+ */
+function ws_tasks_for_label($tasks, $label)
+{
+    $label = (int) $label;
+
+    if ($label === 0) {
+        return array_values((array) $tasks);
+    }
+
+    return array_values(array_filter((array) $tasks, function ($task) use ($label) {
+        $ids = array();
+
+        foreach ((array) ($task['labels'] ?? array()) as $item) {
+            $ids[] = (int) (is_array($item) ? ($item['id'] ?? 0) : $item);
+        }
+
+        return ($label < 0) ? empty($ids) : in_array($label, $ids, true);
+    }));
+}
+
+/**
+ * A task's labels after a card is dropped on the Board's "By label": the
+ * label of the column it came from taken off, the new column's put on (0
+ * for "No label" on either side). Pure.
+ *
+ * @param int[] $current the task's label ids now
+ * @param int   $add
+ * @param int   $remove
+ * @return int[]
+ */
+function ws_task_labels_moved($current, $add, $remove)
+{
+    $ids = array();
+
+    foreach ((array) $current as $id) {
+        if (((int) $id > 0) && ((int) $id !== (int) $remove) && !in_array((int) $id, $ids, true)) {
+            $ids[] = (int) $id;
+        }
+    }
+
+    if (((int) $add > 0) && !in_array((int) $add, $ids, true)) {
+        $ids[] = (int) $add;
+    }
+
+    return $ids;
+}
+
+/**
+ * The Board's "By label" columns: one a label offered on the channel's
+ * tasks (the team's, then the channel's, each in its order), then "No
+ * label". A task with two labels stands in both; a task none of whose
+ * labels has a column (an archived one only) stands in "No label". Pure but
+ * for the words.
+ *
+ * @param array[] $labels the labels offered (ws_label_present() shape)
+ * @param array[] $cards  ws_channel_board_task_card() cards, with labels
+ * @return array[] key, title, icon, drop, add, items, more, label
+ */
+function ws_channel_board_label_columns($labels, $cards)
+{
+    $columns = array();
+    $offered = array();
+
+    foreach ((array) $labels as $label) {
+        $offered[(int) $label['id']] = true;
+    }
+
+    foreach ((array) $labels as $label) {
+        $id = (int) $label['id'];
+
+        $columns[] = array(
+            'key'   => 'label:' . $id,
+            'title' => (string) $label['name'],
+            'icon'  => 'bi-tag',
+            'drop'  => $id,
+            'add'   => array('labels' => array($id)),
+            'items' => ws_tasks_for_label($cards, $id),
+            'more'  => 0,
+            'label' => array('id' => $id, 'tone' => (string) $label['tone']),
+        );
+    }
+
+    $none = array_values(array_filter((array) $cards, function ($card) use ($offered) {
+        foreach ((array) ($card['labels'] ?? array()) as $item) {
+            if (isset($offered[(int) (is_array($item) ? ($item['id'] ?? 0) : $item)])) {
+                return false;
+            }
+        }
+
+        return true;
+    }));
+
+    $columns[] = array(
+        'key'   => 'label:0',
+        'title' => lang('No label'),
+        'icon'  => 'bi-tag',
+        'drop'  => 0,
+        'add'   => array('labels' => array()),
+        'items' => $none,
+        'more'  => 0,
+        'label' => array('id' => 0, 'tone' => 'gray'),
+    );
+
+    return $columns;
+}
+
+/**
+ * The labels a task drawer's picker and the screens' "Label" filters offer:
+ * the team's and the channel's, active ones in their order, each with
+ * can_change; whether the person may make one for the team and for the
+ * channel, and the tone a new label starts with.
+ *
+ * @param array $viewer
+ * @param int   $channel_id 0: the team's alone (My Tasks)
+ * @return array team, channel (array[]), can_team, can_channel, tone, max, task_max
+ */
+function ws_labels_panel_list($viewer, $channel_id)
+{
+    $channel_id = ((int) $channel_id > 0) && ws_label_can_read($viewer, (int) $channel_id) ? (int) $channel_id : 0;
+    $team = array();
+    $own = array();
+    $tones = array();
+
+    foreach (ws_labels_rows(0) as $row) {
+        $team[] = ws_label_present($row, $viewer);
+        $tones[] = (string) $row['tone'];
+    }
+
+    if ($channel_id > 0) {
+        foreach (ws_labels_rows($channel_id) as $row) {
+            $own[] = ws_label_present($row, $viewer);
+            $tones[] = (string) $row['tone'];
+        }
+    }
+
+    return array(
+        'ready'       => ws_labels_ready(),
+        'team'        => $team,
+        'channel'     => $own,
+        'can_team'    => ws_labels_ready() && ws_label_can_manage($viewer, 0),
+        'can_channel' => ws_labels_ready() && ($channel_id > 0) && ws_label_can_manage($viewer, $channel_id),
+        'tone'        => ws_label_next_tone($tones),
+        'tones'       => ws_label_tones(),
+        'task_max'    => WS_TASK_LABELS_MAX,
+        'name_max'    => WS_LABEL_NAME_MAX,
+    );
+}
+
+/**
+ * The words the label chips, the drawer's "Labels" picker and the "Label"
+ * filters need (assets/js/workspace_task_labels.js).
+ *
+ * @return array key => text
+ */
+function ws_labels_js_strings()
+{
+    $strings = array(
+        'lb_labels'       => lang('Labels'),
+        'lb_label'        => lang('Label'),
+        'lb_every'        => lang('Every label'),
+        'lb_none'         => lang('No label'),
+        'lb_search'       => lang('Search or make a label'),
+        'lb_team'         => lang('Team'),
+        'lb_channel'      => lang('This channel'),
+        'lb_make'         => ws_js_template('Make a label “{var:1}”', 1),
+        'lb_make_ok'      => lang('Make the label'),
+        'lb_save'         => lang('Save'),
+        'lb_name'         => lang('Name'),
+        'lb_tone'         => lang('Tone'),
+        'lb_where'        => lang('Where it is offered'),
+        'lb_edit'         => ws_js_template('Change the label “{var:1}”', 1),
+        'lb_archive'      => lang('Move to the archive'),
+        'lb_archived'     => lang('In the archive'),
+        'lb_nothing'      => lang('No label matches.'),
+        'lb_drop'         => ws_js_template('Drop here: gets the label “{var:1}”', 1),
+        'lb_drop_none'    => lang('Drop here: no label'),
+    );
+
+    foreach (ws_label_tones() as $tone) {
+        $strings['lb_tone_' . $tone] = ws_label_tone_label($tone);
+    }
+
+    return $strings;
+}
