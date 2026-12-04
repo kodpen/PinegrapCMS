@@ -8465,6 +8465,10 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-th-check { margin-left: auto; color: #58a6ff; }
 .sd-th-new { align-items: center; justify-content: center; text-align: center; border-style: dashed; min-height: 120px; }
 .sd-th-new-icon { font-size: 22px; color: #58a6ff; }
+/* A section's groups: the template's suggestions first, then all. */
+.sd-th-group { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #8b949e; margin: 0 0 6px; }
+.sd-th-group .bi { color: #d2a8ff; }
+:is(.sd-th-looks, .sd-th-pals) + .sd-th-group { margin-top: 12px; }
 
 /* The little page each look card draws, in the palette of the moment. */
 .sd-th-demo { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-bottom: 4px; background: #fff; border-radius: 6px; color: #212529; min-height: 88px; }

@@ -1111,6 +1111,15 @@ function pg_panel_designer($request, $action)
             respond($tp);
             break;
 
+        // The palettes and looks the design's template suggests, which the
+        // Theme pane lists first (pg_design_template_suggestions()). An id
+        // no template has answers two empty lists.
+        case 'template_theme':
+            $tt_tpl = (isset($request['template']) && is_scalar($request['template']) && (string)$request['template'] !== '')
+                ? pg_design_template((string)$request['template']) : null;
+            respond(array('status' => 'success') + pg_design_template_suggestions($tt_tpl));
+            break;
+
         // The Publish sheet of a design opened from a template and never
         // saved: what Publish sets up on the site (the features the
         // template needs that are off, its sample bookings), listed

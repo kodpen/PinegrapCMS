@@ -3208,6 +3208,8 @@ return array(
     // before opening it, and change it later in the editor.
     'look'        => 'elegant',
     'palette'     => 'burgundy',
+    'palettes'    => array('rosewood', 'plum', 'burgundy'),
+    'looks'       => array('elegant', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

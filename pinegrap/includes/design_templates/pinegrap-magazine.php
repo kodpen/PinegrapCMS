@@ -4243,6 +4243,8 @@ return array(
     // look and palette.
     'look'        => 'editorial',
     'palette'     => 'sage',
+    'palettes'    => array('warm-mono', 'rosewood', 'sage'),
+    'looks'       => array('editorial', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
