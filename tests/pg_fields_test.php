@@ -402,6 +402,8 @@ function main() {
     out.init_calls = a.calls.map(function (c) { return c[0] + ':' + c[1]; });
     var dayOpts = a.calls.filter(function (c) { return c[0] === 'calendar'; })[0][2];
     out.date_options = [dayOpts.locale, dayOpts.firstWeekday, dayOpts.inputMode, dayOpts.selectedDates, dayOpts.enableDateToggle, dayOpts.selectedMonth, dayOpts.selectedYear, dayOpts.selectedTheme];
+    var startOpts = a.calls.filter(function (c) { return c[0] === 'calendar'; })[1][2];
+    out.date_first_day = [dayOpts.dateMin, startOpts.dateMin];
     out.chips_options = a.calls.filter(function (c) { return c[0] === 'chips'; }).map(function (c) { return c[2]; });
 
     var get = function (id) { return a.doc.querySelector('#' + id); };
@@ -1152,6 +1154,18 @@ function test_pg_fields_time_parse_and_format()
 	pg_assert_same(array('5:00 PM', '12:00 AM', '12:30 PM', '9:05 AM', '', ''), $r['format_time'], 'the picker\'s h:mm TT');
 	pg_assert_same(array('2026-10-26 17:00', '2026-10-26 00:00', '', ''), $r['parse_datetime'], 'a date alone is midnight');
 	pg_assert_same(array('26/10/2026 5:00 PM', '26/10/2026 12:05 AM', ''), $r['format_datetime']);
+}
+
+// The library's own first day is 1970-01-01: without one of ours every
+// earlier day was drawn disabled, so a birth date could not be picked.
+function test_pg_fields_calendar_reaches_days_before_1970()
+{
+	$r = pg_fields_test_result();
+	if (!$r) {
+		return;
+	}
+
+	pg_assert_same(array('1000-01-01', '1000-01-01'), $r['date_first_day'], 'a date and a date-and-time field without a min open on days before 1970');
 }
 
 function test_pg_fields_hooks_drawn_by_their_engine()
