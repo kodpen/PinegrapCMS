@@ -388,3 +388,29 @@ function test_look_examples_confirm_undone_by_history()
 	pg_assert_contains(h(lang('History keeps the page as it is now.')), $html, 'the History note');
 	pg_assert_false(strpos($html, 'pg-button-danger') !== false, 'no danger button');
 }
+
+// The assistant's job record: drawn as the run view draws it, a finished
+// job with its figures and a line of each tone, and a job that never
+// started with its reason in place of the log.
+function test_look_examples_assist_record()
+{
+	$html = array_column(pg_look_examples_patterns('light'), 'html', 'id')['pattern-assist-record'];
+
+	pg_assert_same(2, substr_count($html, '<section class="pg-card-inner wsf-assist-record"'), 'two records');
+	pg_assert_same(12, substr_count($html, 'class="pg-figure-grid-cell"'), 'six figures each');
+	pg_assert_same(1, substr_count($html, 'class="wsf-assist-log"'), 'one log');
+	pg_assert_contains('wsf-assist-line pg-tone-rose wsf-assist-refused', $html);
+	pg_assert_contains('wsf-assist-line pg-tone-violet wsf-assist-question', $html);
+	pg_assert_contains('wsf-assist-line pg-tone-amber wsf-assist-proposed', $html);
+	pg_assert_contains('wsf-assist-line pg-tone-teal wsf-assist-decided', $html);
+	pg_assert_same(1, substr_count($html, 'class="pg-text-2 wsf-assist-record-empty"'), 'the job that never started');
+	pg_assert_same(1, substr_count($html, h(lang('Open the work card'))), 'the card\'s link on the first');
+	pg_assert_same(0, substr_count($html, ' id="'), 'no ids, so both panes draw it');
+
+	// The same parts as the canvas draws, in the same order.
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+
+	foreach (array('wsf-assist-record-head', 'wsf-assist-record-kicker', 'wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-line-time', 'wsf-assist-line-tile', 'wsf-assist-line-tokens', 'wsf-assist-record-empty', 'wsf-assist-record-foot') as $class) {
+		pg_assert_contains($class, $script, $class);
+	}
+}

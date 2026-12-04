@@ -10,7 +10,7 @@ module: look_examples
 - After the form drawer: "Screen bar with filters" and "Empty screen" (#11104, `pg_look_examples_ws_screen_patterns()`, `workspace-screen-bar.md`).
 - Then, before the e-mail parts: the conversation timeline (#11047, `pg_look_examples_timeline_pattern()`), "Workspace list row" (#11079, `pg_look_examples_ws_list_row_pattern()`, live rows in a `.ws-menu-side` box), "Record head" and "Copy button" (#11098, `pg_look_examples_record_patterns()`), "Tools dock" (#11101, `pg_look_examples_tools_dock_pattern()`) and "Flow box" (#11083, `pg_look_examples_flow_box_pattern()`, `workspace/workspace-flows-box-look.md`).
 - Between "Copy button" and "Tools dock": "Figure grid" (#11138, `pg_look_examples_figure_grid_pattern()`, `commerce/product-insights-card.md`), "Address block" (#11139, `pg_look_examples_address_pattern()`, `commerce/order-screen-side-panel.md`), "Line row" (`pg_look_examples_line_row_pattern()`, `commerce/order-screen-shipment-card.md`).
-- After "Flow box": "Assistant work card" (`pg_look_examples_assist_card_pattern()`, `workspace/workspace-flows-assist-card.md`), then "Canvas tools" (`pg_look_examples_canvas_tools_pattern()`, `workspace/workspace-flows-canvas-tools.md`).
+- After "Flow box": "Assistant work card" (`pg_look_examples_assist_card_pattern()`, `workspace/workspace-flows-assist-card.md`), "Assistant job record" (`pg_look_examples_assist_record_pattern()`, `workspace/workspace-flows-assist-record.md`), then "Canvas tools" (`pg_look_examples_canvas_tools_pattern()`, `workspace/workspace-flows-canvas-tools.md`).
 - The e-mail settings drawing's seven parts close the group (DX2b #10930, `pg_look_examples_mail_patterns()`): `look-mail-patterns.md`.
 
 ## Which patterns does the phone pane draw?
