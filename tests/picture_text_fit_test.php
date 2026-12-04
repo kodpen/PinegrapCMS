@@ -447,19 +447,20 @@ function test_picture_fit_measure()
 }
 
 /**
- * The wrap's stub measure: ten px a letter.
+ * The wrap's stub measure: ten px a character (a code point, as the
+ * script's Array.from(s).length, so CJK and Thai measure alike in both).
  *
  * @param string $s
  * @return float
  */
 function picture_fit_measure($s)
 {
-	return strlen($s) * 10.0;
+	return preg_match_all('/./su', $s) * 10.0;
 }
 
-// The wrap: each of a text's own lines broken between words into the
-// fewest lines that fit the width, balanced; and the wraps the shrink
-// chooses from, in both twins.
+// The wrap: each of a text's own lines broken between words, and in CJK
+// and Thai between characters, into the fewest lines that fit the width,
+// balanced; and the wraps the shrink chooses from, in both twins.
 function test_picture_fit_wrap()
 {
 	$cases = picture_fit_fixture('wrap');
@@ -480,9 +481,17 @@ function test_picture_fit_wrap()
 		pg_assert_same($case['want'], pg_picture_tr_language_wraps($case['text'], 'picture_fit_measure'), 'PHP wraps: ' . $case['about']);
 	}
 
-	$r = picture_fit_node('var c = require(F + "wrap.json"), m = function (s) { return s.length * 10; };'
+	// Thai word ends come from ICU (the intl extension, CI has it).
+	if (class_exists('IntlBreakIterator')) {
+		foreach ($cases['thai'] as $case) {
+			pg_assert_same($case['want'], pg_picture_tr_language_wrap($case['text'], $case['max'], 'picture_fit_measure'), 'PHP wrap: ' . $case['about']);
+		}
+	}
+
+	$r = picture_fit_node('var c = require(F + "wrap.json"), m = function (s) { return Array.from(s).length * 10; };'
 		. 'console.log(JSON.stringify({ wrap: c.wrap.map(function (k) { return M.languageWrap(k.text, k.max, m); }),'
-		. ' wraps: c.wraps.map(function (k) { return M.languageWraps(k.text, m); }) }));');
+		. ' wraps: c.wraps.map(function (k) { return M.languageWraps(k.text, m); }),'
+		. ' thai: (typeof Intl === "object") && Intl.Segmenter ? c.thai.map(function (k) { return M.languageWrap(k.text, k.max, m); }) : null }));');
 
 	if ($r === null) {
 		pg_assert_true(true, 'Node is not available');
@@ -498,5 +507,11 @@ function test_picture_fit_wrap()
 
 	foreach ($cases['wraps'] as $i => $case) {
 		pg_assert_same($case['want'], $r['wraps'][$i], 'script wraps: ' . $case['about']);
+	}
+
+	if ($r['thai'] !== null) {
+		foreach ($cases['thai'] as $i => $case) {
+			pg_assert_same($case['want'], $r['thai'][$i], 'script wrap: ' . $case['about']);
+		}
 	}
 }

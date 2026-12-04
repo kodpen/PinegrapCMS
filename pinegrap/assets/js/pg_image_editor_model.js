@@ -2742,20 +2742,106 @@
     }
 
     // A line of more words than this is not broken (the balanced break
-    // measures every run of its words).
+    // measures every run of its pieces), nor one of more pieces than
+    // LANGUAGE_WRAP_PIECES (a CJK or Thai line has a piece a character).
     var LANGUAGE_WRAP_WORDS = 40;
+    var LANGUAGE_WRAP_PIECES = 80;
 
-    // The balanced breaks of a line's words (measure: a string's width):
-    // best[k][j] the narrowest widest line of the first j words in k lines,
-    // from[k][j] where its last line starts. Of two breaks as narrow the
-    // later is kept, so the last line is the shorter.
-    function wrapTable(words, measure) {
-        var n = words.length, seen = {}, best = [null, []], from = [null, []];
+    // A code point written without spaces and broken between any two
+    // characters: CJK ideographs, kana, Bopomofo, CJK symbols and
+    // punctuation, fullwidth forms. Hangul is written with spaces.
+    function wrapCjk(c) {
+        return ((c >= 0x2E80) && (c <= 0x2FDF)) || ((c >= 0x3000) && (c <= 0x312F))
+            || ((c >= 0x31F0) && (c <= 0x9FFF)) || ((c >= 0xF900) && (c <= 0xFAFF))
+            || ((c >= 0xFE30) && (c <= 0xFE4F)) || ((c >= 0xFF00) && (c <= 0xFFEF))
+            || ((c >= 0x20000) && (c <= 0x3FFFF));
+    }
+
+    // Characters a line never starts with (closing marks, small kana,
+    // the prolonged sound mark) and never ends with (opening marks).
+    var WRAP_NO_START = ')]},.:;!?%\u2019\u201D\u2010\u2013\u2014\u2026\u3001\u3002\u3005\u3009\u300B\u300D\u300F\u3011\u3015\u3017\u3019\u301C\u301F\u303B'
+        + '\u3041\u3043\u3045\u3047\u3049\u3063\u3083\u3085\u3087\u308E\u3095\u3096\u309B\u309C\u309D\u309E'
+        + '\u30A1\u30A3\u30A5\u30A7\u30A9\u30C3\u30E3\u30E5\u30E7\u30EE\u30F5\u30F6\u30FB\u30FC\u30FD\u30FE'
+        + '\uFF01\uFF05\uFF09\uFF0C\uFF0E\uFF1A\uFF1B\uFF1F\uFF3D\uFF5D\uFF5E\uFF60\uFF61\uFF63\uFF64\uFF65';
+    var WRAP_NO_END = '([{\u2018\u201C\u3008\u300A\u300C\u300E\u3010\u3014\u3016\u3018\u301D\uFF08\uFF3B\uFF5B\uFF5F\uFF62';
+
+    // Whether a line without spaces may break between the characters a
+    // and b: next to a CJK character, or where a Thai word ends (thai: a
+    // word boundary of wrapThai() lies between them), and never before a
+    // closing mark or after an opening one. Twin of
+    // pg_picture_tr_wrap_break().
+    function wrapBreak(a, b, thai) {
+        if ((WRAP_NO_START.indexOf(b) >= 0) || (WRAP_NO_END.indexOf(a) >= 0)) {
+            return false;
+        }
+
+        return wrapCjk(a.codePointAt(0)) || wrapCjk(b.codePointAt(0)) || !!thai;
+    }
+
+    // Thai is written without spaces between words and broken only where
+    // a word ends, which takes a dictionary: the ICU word boundaries
+    // (Intl.Segmenter here, IntlBreakIterator on the server). Without one
+    // a Thai word is not broken.
+    var wrapThaiSegmenter;
+
+    // The character indexes of a word at which a Thai word ends inside it
+    // (a set), null for a word without Thai or with no segmenter. Twin of
+    // pg_picture_tr_wrap_thai().
+    function wrapThai(word, chars) {
+        if (!/[\u0E01-\u0E5B]/.test(word)) {
+            return null;
+        }
+
+        if (wrapThaiSegmenter === undefined) {
+            try {
+                wrapThaiSegmenter = ((typeof Intl === 'object') && Intl.Segmenter) ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+            } catch (e) {
+                wrapThaiSegmenter = null;
+            }
+        }
+
+        if (!wrapThaiSegmenter) {
+            return null;
+        }
+
+        var units = {}, at = 0, out = {};
+
+        chars.forEach(function (c, i) {
+            units[at] = i;
+            at += c.length;
+        });
+
+        for (var it = wrapThaiSegmenter.segment(word)[Symbol.iterator](), r = it.next(); !r.done; r = it.next()) {
+            if (units.hasOwnProperty(r.value.index)) {
+                out[units[r.value.index]] = true;
+            }
+        }
+
+        return out;
+    }
+
+    // The pieces i to j of a line, each after its glue (' ' or '').
+    function wrapJoin(w, i, j) {
+        var out = w.pieces[i];
+
+        for (var k = i + 1; k < j; k++) {
+            out += w.glue[k] + w.pieces[k];
+        }
+
+        return out;
+    }
+
+    // The balanced breaks of a line's pieces (measure: a string's width):
+    // best[k][j] the narrowest widest line of the first j pieces in k
+    // lines, from[k][j] where its last line starts. Of two breaks as
+    // narrow the later is kept, so the last line is the shorter.
+    function wrapTable(w, measure) {
+        var n = w.pieces.length, seen = {}, best = [null, []], from = [null, []];
         var seg = function (i, j) {
             var key = i + ':' + j;
 
             if (!seen.hasOwnProperty(key)) {
-                seen[key] = Number(measure(words.slice(i, j).join(' '))) || 0;
+                seen[key] = Number(measure(wrapJoin(w, i, j))) || 0;
             }
 
             return seen[key];
@@ -2782,32 +2868,59 @@
             }
         }
 
-        return { n: n, best: best, from: from, words: words };
+        return { n: n, best: best, from: from, w: w };
     }
 
-    // The words of a line in k lines, as the table broke them.
+    // The pieces of a line in k lines, as the table broke them.
     function wrapLines(t, k) {
         var out = [], j = t.n;
 
         for (; k >= 1; k--) {
-            out.unshift(t.words.slice(t.from[k][j], j).join(' '));
+            out.unshift(wrapJoin(t.w, t.from[k][j], j));
             j = t.from[k][j];
         }
 
         return out.join('\n');
     }
 
-    // A line's words, null when it is not broken (one word, or too many).
+    // A line's pieces and the glue before each: its words (at spaces),
+    // each cut where wrapBreak() allows (CJK, Thai words); null when it is not
+    // broken (one piece, more than LANGUAGE_WRAP_WORDS words or
+    // LANGUAGE_WRAP_PIECES pieces). Twin of pg_picture_tr_wrap_words().
     function wrapWords(line) {
         var words = line.split(' ').filter(function (w) { return w !== ''; });
+        var out = { pieces: [], glue: [] };
 
-        return ((words.length < 2) || (words.length > LANGUAGE_WRAP_WORDS)) ? null : words;
+        if (words.length > LANGUAGE_WRAP_WORDS) {
+            return null;
+        }
+
+        words.forEach(function (word) {
+            var chars = Array.from(word), thai = wrapThai(word, chars);
+
+            out.pieces.push(chars[0]);
+            out.glue.push(' ');
+
+            for (var i = 1; i < chars.length; i++) {
+                if (wrapBreak(chars[i - 1], chars[i], thai && thai[i])) {
+                    out.pieces.push(chars[i]);
+                    out.glue.push('');
+                } else {
+                    out.pieces[out.pieces.length - 1] += chars[i];
+                }
+            }
+        });
+
+        out.glue[0] = '';
+
+        return ((out.pieces.length < 2) || (out.pieces.length > LANGUAGE_WRAP_PIECES)) ? null : out;
     }
 
     // A translated text wrapped to max (measure: a string's width): each
-    // of its own lines wider than max is broken between words into the
-    // fewest lines that fit, balanced (the narrowest widest line); a word
-    // is never broken, so a word wider than max sets the width instead.
+    // of its own lines wider than max is broken between words, and in CJK
+    // and Thai between characters (wrapWords()), into the fewest lines
+    // that fit, balanced (the narrowest widest line); a piece is never
+    // broken, so a piece wider than max sets the width instead.
     // tables: a cache of wrapTable() by line. Twin of
     // pg_picture_tr_language_wrap().
     function languageWrap(text, max, measure, tables) {
@@ -2821,7 +2934,7 @@
             }
 
             var t = tables.hasOwnProperty('=' + line) ? tables['=' + line] : (tables['=' + line] = wrapTable(words, measure));
-            // Every word on a line of its own: the widest word.
+            // Every piece on a line of its own: the widest piece.
             var limit = Math.max(max, t.best[t.n][t.n]);
 
             for (var k = 1; k < t.n; k++) {
