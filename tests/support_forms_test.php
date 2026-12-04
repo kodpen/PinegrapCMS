@@ -115,6 +115,13 @@ function test_support_forms_subject_and_body()
 	pg_assert_same('Contact us AB12CD34EF', pg_support_form_subject('', 'Contact us', 'AB12CD34EF'), 'no subject field: the form and the record');
 	pg_assert_same(255, mb_strlen(pg_support_form_subject(str_repeat('ş', 300), 'Contact us', 'X')));
 
+	// A typed conversation tag would thread the form into the request of
+	// whoever holds the typed address: the intake matches box and address only.
+	pg_assert_same('Help please', pg_support_form_subject('[#T42] Help please', 'Contact us', 'X'));
+	pg_assert_same('Re: Help', pg_support_form_subject('Re: [#T42]Help [#T7]', 'Contact us', 'X'));
+	pg_assert_same('Contact us X', pg_support_form_subject(' [#T42] ', 'Contact us', 'X'), 'only a tag: the form and the record');
+	pg_assert_false((bool) preg_match('/\[#T[0-9]+\]/', pg_support_form_subject('[#T[#T42]42]', 'Contact us', 'X')), 'no tag left after one is cut');
+
 	$labels = array(21 => 'Your name', 24 => 'Topic', 25 => 'Message');
 	$rows = array(
 		array('form_field_id' => 21, 'data' => 'Ayşe'),

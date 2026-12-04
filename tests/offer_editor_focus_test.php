@@ -75,7 +75,7 @@ function test_offers_list_toggle_hands_focus_on()
 	// the next row shown, else the last one shown, else the active chip.
 	pg_assert_contains("if (focused && tr.hidden) {", $src, 'a toggle filtered out of the list hands focus on');
 	pg_assert_contains("var next = $(after.length ? after[0] : shownRows[shownRows.length - 1]).find('.pg-offer-toggle');", $src, 'the next row shown, else the last one');
-	pg_assert_contains("(next.length ? next : \$('#pg-offers-toolbar [data-filter].active')).first().trigger('focus');", $src, 'else the active chip');
+	pg_assert_contains("(next.length ? next : \$('#button_bar [data-filter].active')).first().trigger('focus');", $src, 'else the active chip');
 }
 
 function test_offer_editor_template_card_opened_again_takes_focus()

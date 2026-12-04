@@ -262,6 +262,26 @@ function pg_support_request_item_visible($item, $customer_email)
 }
 
 /**
+ * The WHERE of the page's read (pure): the request's mails the customer may
+ * see, so the newest PAGE_ITEMS are counted among those and drafts, failed
+ * mails or mails of others cannot push the customer's own off the page.
+ * pg_support_request_item_visible() still decides each row.
+ *
+ * @param array $conversation   id, customer_email
+ * @param bool  $has_send_state whether ws_mail_items has send_state
+ * @return string
+ */
+function pg_support_request_items_where($conversation, $has_send_state)
+{
+    $email = e(mb_strtolower(trim((string) ($conversation['customer_email'] ?? ''))));
+
+    return "conversation_id = '" . (int) ($conversation['id'] ?? 0) . "'
+        AND ((direction = 'in' AND LOWER(from_email) = '" . $email . "')
+            OR (direction = 'out'" . ($has_send_state ? " AND send_state IN ('', 'queued', 'sent', 'external')" : '')
+        . " AND LOCATE('" . $email . "', LOWER(CONCAT(IFNULL(to_list, ''), ',', IFNULL(cc_list, '')))) > 0))";
+}
+
+/**
  * The mails a request's page shows, oldest first.
  *
  * @param array $conversation
@@ -269,10 +289,11 @@ function pg_support_request_item_visible($item, $customer_email)
  */
 function pg_support_request_items($conversation)
 {
+    $has_send_state = pg_schema_has('ws_mail_items', 'send_state');
     $columns = 'id, direction, from_email, from_name, to_list, cc_list, body_text, sent_at, created_at'
-        . (pg_schema_has('ws_mail_items', 'send_state') ? ', send_state' : '');
+        . ($has_send_state ? ', send_state' : '');
     $rows = (array) db_items("SELECT " . $columns . " FROM ws_mail_items
-        WHERE conversation_id = '" . (int) $conversation['id'] . "'
+        WHERE " . pg_support_request_items_where($conversation, $has_send_state) . "
         ORDER BY id DESC
         LIMIT " . PG_SUPPORT_REQUEST_PAGE_ITEMS);
     $email = (string) $conversation['customer_email'];
@@ -313,6 +334,20 @@ function pg_support_request_number($conversation_id)
 }
 
 /**
+ * The WHERE of the member's requests (pure): their conversations of boxes
+ * answered by e-mail, so WhatsApp and SMS talks, which a member may hold
+ * many of, are not among the rows read and cannot push requests out of
+ * them. pg_support_request_box_shown() still decides each row.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_support_request_account_where($user_id)
+{
+    return "c.user_id = '" . (int) $user_id . "' AND b.transport NOT IN ('whatsapp', 'sms')";
+}
+
+/**
  * The signed-in member's requests, last written first: conversations tied
  * to the user of support boxes answered by e-mail.
  *
@@ -333,7 +368,7 @@ function pg_support_request_account_rows($user_id)
     $rows = (array) db_items("SELECT c.id, c.box_id, c.subject, c.status, c.created_at, c.last_in_at, c.last_out_at, b.transport, b.settings
         FROM ws_mail_conversations AS c
         JOIN ws_mail_boxes AS b ON b.id = c.box_id
-        WHERE c.user_id = '" . (int) $user_id . "'
+        WHERE " . pg_support_request_account_where($user_id) . "
         ORDER BY GREATEST(c.last_in_at, c.last_out_at, c.created_at) DESC, c.id DESC
         LIMIT " . (PG_SUPPORT_REQUEST_ACCOUNT_LIMIT * 2));
 
@@ -422,7 +457,9 @@ function pg_support_request_reply_raw($conversation, $box, $text, $message_id, $
         'from_email' => (string) $conversation['customer_email'],
         'from_name'  => (string) $conversation['customer_name'],
         'to'         => (string) $box['address'],
-        'subject'    => ws_mail_reply_subject(preg_replace('/[\r\n\t]+/', ' ', (string) $conversation['subject']), (int) $conversation['id']),
+        // Another request's tag kept in the subject would be read first by
+        // the intake and lead the answer away from this request.
+        'subject'    => ws_mail_reply_subject(pg_support_form_subject_untagged(preg_replace('/[\r\n\t]+/', ' ', (string) $conversation['subject'])), (int) $conversation['id']),
         'text'       => (string) $text,
         'message_id' => (string) $message_id,
         'date'       => (int) $date,

@@ -1995,6 +1995,26 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('message_id' => $result['message_id']));
 
+        // "Send as Word" of the same window: the text posted as a .docx file
+        // message, no note kept.
+        case 'ws_note_channel_word':
+            $channel = ws_action_channel($viewer, $request, 'post');
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $result = ws_note_channel_word($viewer, $channel, array(
+                'title' => (string) ($request['title'] ?? ''),
+                'body'  => (string) ($request['body'] ?? ''),
+            ));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error'], $result['field']);
+            }
+
+            return ws_action_ok(array('message_id' => $result['message_id']));
+
         // The owner's switch on a channel card: may the channel's posters edit?
         case 'ws_note_channel_edit':
             $note = ws_note_for($viewer, (int) ($request['note_id'] ?? 0), 'owner');

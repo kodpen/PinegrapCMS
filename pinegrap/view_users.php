@@ -96,22 +96,23 @@ echo
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
 
-                <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-                            <a class="btn btn-sm btn-solid theme-primary m-1 " href="add_user.php?send_to=' . h(urlencode(REQUEST_URL)) . '"><span class="bi bi-plus-circle me-3"></span>' . lang(array('string'=>'Create') ) . '</a>
-                            <a class="btn btn-sm btn-link pg-link-secondary py-0 m-1" href="import_users.php?send_to=' . h(urlencode(REQUEST_URL)) . '"><span class="bi bi-box-arrow-in-right me-1"></span>' . lang(array('string'=>'Import') ) . '</a>
-                            <div class="pg-toolbar-grow"></div>
-                            <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                                <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                                <input type="search" class="form-ghost" data-pg-list-search="view_users" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-                            </label>
-                            ' . pg_list_sort_menu('view_users.php', $sort_columns, $sort_levels, $sort_default, array('filter' => $filter)) . '
-                            <form id="search_form" action="view_users.php" method="get" class="search_form">
-                                <div class="input-group input-group-sm">
-                                    <label class="input-group-text material-icons" title="' . lang('Content that viewed') . '" for="filter_select">visibility</label>
-                                    <select id="filter_select" aria-label="' . h(lang('Content that viewed')) . '" name="filter" class="form-control" title="' . lang('Content that viewed') . '" onchange="submit_form(\'search_form\')">' . get_filter_options($view['filters'], $filter) . '</select>
-                                </div>
-                            </form>
-                </nav>
+                ' . pg_screen_toolbar(array(
+                    'primary'   => '<a class="pg-button pg-button-fill" href="add_user.php?send_to=' . h(urlencode(REQUEST_URL)) . '"><span class="bi bi-plus-circle" aria-hidden="true"></span>' . lang(array('string'=>'Create') ) . '</a>',
+                    'secondary' => '<a class="pg-button pg-button-ghost" href="import_users.php?send_to=' . h(urlencode(REQUEST_URL)) . '"><span class="bi bi-box-arrow-in-right" aria-hidden="true"></span>' . lang(array('string'=>'Import') ) . '</a>',
+                    'search'    => array(
+                        '<label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
+                            <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                            <input type="search" class="form-ghost" data-pg-list-search="view_users" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
+                        </label>',
+                        pg_list_sort_menu('view_users.php', $sort_columns, $sort_levels, $sort_default, array('filter' => $filter)),
+                        '<form id="search_form" action="view_users.php" method="get" class="search_form">
+                            <div class="input-group input-group-sm w-auto">
+                                <label class="input-group-text material-icons" title="' . lang('Content that viewed') . '" for="filter_select">visibility</label>
+                                <select id="filter_select" aria-label="' . h(lang('Content that viewed')) . '" name="filter" class="form-control" title="' . lang('Content that viewed') . '" onchange="submit_form(\'search_form\')">' . get_filter_options($view['filters'], $filter) . '</select>
+                            </div>
+                        </form>',
+                    ),
+                ), array('class' => 'navigation')) . '
                 <form name="form" action="delete_users.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="selection" />

@@ -289,17 +289,21 @@ function pg_sms_signin_number($user_id)
 }
 
 /**
- * Whether this session holds a sign-in code sent for the account.
+ * Whether this session holds a sign-in code sent for the account to the
+ * number it would be checked against: a code sent before the contact's
+ * mobile number changed can only read as expired.
  *
- * @param int $user_id
+ * @param int    $user_id
+ * @param string $number  E.164 digits, pg_sms_signin_number()
  * @return bool
  */
-function pg_sms_signin_sent($user_id)
+function pg_sms_signin_sent($user_id, $number)
 {
     $store = isset($_SESSION['software']['sms_code']['signin']) ? $_SESSION['software']['sms_code']['signin'] : null;
 
-    return is_array($store) && isset($store['subject'], $store['time'])
+    return is_array($store) && isset($store['subject'], $store['number'], $store['time'])
         && ($store['subject'] === 'user:' . (int) $user_id)
+        && ((string) $store['number'] === (string) $number)
         && ((time() - (int) $store['time']) <= pg_sms_code_lifetime());
 }
 

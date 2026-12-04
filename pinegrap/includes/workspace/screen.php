@@ -447,6 +447,8 @@ function ws_js_strings()
         'presence_away'          => lang('Away'),
         'presence_offline'       => lang('Offline'),
         'presence_online'        => lang('Online'),
+        'head_members'           => ws_js_template('{var:1} members', 1),
+        'head_online'            => ws_js_template('{var:1} online', 1),
         'preview_keys'           => lang('Enter: create · Esc: cancel'),
         'previous'               => lang('Earlier days'),
         'priority'               => lang('Task priority'),
