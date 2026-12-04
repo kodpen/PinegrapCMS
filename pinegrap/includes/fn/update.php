@@ -1811,6 +1811,8 @@ function pg_extract_archive_clear($destination, array $entries)
  * 'error' is '' on success, or:
  *   curl_missing      cURL is not installed
  *   curl_error        no answer came ('curl_errno', 'curl_error')
+ *   http_error        an error page ('http_status'): another status than
+ *                     200 the decision does not read as an answer
  *   invalid_response  the answer could not be used
  *
  * @param string $mode 'update', or 'repair' for Repair Software
@@ -1841,7 +1843,8 @@ function pg_update_server_version($mode = 'update')
     $result['curl_error'] = $check['error'];
 
     if ($check['decision']['outcome'] === 'unusable') {
-        $result['error'] = ($check['errno'] !== 0) ? 'curl_error' : 'invalid_response';
+        $result['error'] = pg_update_server_error($check['status'], $check['errno']);
+        $result['http_status'] = $check['status'];
         return $result;
     }
 
@@ -1849,6 +1852,24 @@ function pg_update_server_version($mode = 'update')
     $result['version'] = is_array($check['decision']['release']) ? $check['decision']['release']['version'] : '';
 
     return $result;
+}
+
+/**
+ * Why a release check has no usable answer: no answer at all (cURL), an
+ * error page (its HTTP status, a server down or failing), or an answer that
+ * holds no release. No database or network access.
+ *
+ * @param int $status the HTTP status, 0 when no answer came
+ * @param int $errno  cURL's error number, 0 when none
+ * @return string 'curl_error', 'http_error' or 'invalid_response'
+ */
+function pg_update_server_error($status, $errno)
+{
+    if ((int) $errno !== 0) {
+        return 'curl_error';
+    }
+
+    return (((int) $status !== 0) && ((int) $status !== 200)) ? 'http_error' : 'invalid_response';
 }
 
 // How long an "up to date" answer of the update server is worth on the
@@ -2402,7 +2423,8 @@ function pg_vendor_release_pick($decisions)
  * channels after it are not asked, since that answer is kept anyway.
  *
  * @param string $mode 'update' or 'repair'
- * @return array decision, and errno and error: cURL's for the kept answer,
+ * @return array decision, status (the kept answer's HTTP status, 0 when
+ *               none came), and errno and error: cURL's for the kept answer,
  *               when no answer came
  */
 function pg_vendor_release_check($mode)
@@ -2417,6 +2439,7 @@ function pg_vendor_release_check($mode)
 
         $checks[] = array(
             'decision' => pg_vendor_release_offer(pg_vendor_release_read($answer), $installed, $build, $channel, $mode),
+            'status'   => (int) $answer['status'],
             'errno'    => (int) $answer['errno'],
             'error'    => (string) $answer['error'],
         );

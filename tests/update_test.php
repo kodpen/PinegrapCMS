@@ -160,3 +160,25 @@ function test_update_check_step_source()
 	pg_assert_contains("in_array(\$decision['outcome'], array('update', 'blocked'), true)", $daily, 'the daily check reads the decision');
 	pg_assert_false(strpos($daily, '$new_version_parts') !== false, 'no hand-made comparison in the daily check');
 }
+
+// A release check the update server answered with an error page is told by
+// its HTTP status, not as an invalid answer or no answer at all.
+function test_update_server_error_names_the_status()
+{
+	pg_assert_same('curl_error', pg_update_server_error(0, 28), 'no answer');
+	pg_assert_same('http_error', pg_update_server_error(503, 0), 'an error page');
+	pg_assert_same('http_error', pg_update_server_error(404, 0), 'a 404 without release_not_found');
+	pg_assert_same('invalid_response', pg_update_server_error(200, 0), 'a 200 that holds no release');
+
+	pg_assert_contains('HTTP 503', pg_update_check_error_text(array('error' => 'http_error', 'http_status' => 503)));
+
+	$steps = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
+	pg_assert_false(strpos($steps, "lang('No response from the update server.')") !== false, 'the check step names why');
+}
+
+// The daily and manual check carry the status into the sentence they log.
+function test_update_check_carries_the_http_status()
+{
+	$daily = (string) file_get_contents(PG_FUNCTIONS_DIR . '/software_update_check.php');
+	pg_assert_contains("\$details['http_status'] = \$server['http_status'];", $daily);
+}
