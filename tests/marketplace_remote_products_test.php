@@ -111,3 +111,18 @@ function test_marketplace_remote_products_read_stops_at_the_page_ceiling()
 	pg_assert_false(strpos($source, 'while ($page < 2000)') !== false,
 		'the ceiling no longer ends the stretch as "not done", which the screen asks again for ever');
 }
+
+// Remove match left the row's suggestion "sure": it went back to Suggested
+// with its sure tag and the next "Accept all sure" matched again the very
+// pair the operator had just taken apart.
+function test_marketplace_remote_products_unmatch_drops_the_sure_flag()
+{
+	$source = remote_products_test_source('includes/api/outbound/remote_products.php');
+
+	$start = strpos($source, 'function mp_remote_products_unmatch(');
+	$body = substr($source, $start, strpos($source, 'function mp_remote_products_dismiss(') - $start);
+
+	pg_assert_contains("UPDATE marketplace_remote_products SET suggestion_sure = '0'", $body,
+		'the row is no longer accepted by "Accept all sure"');
+	pg_assert_contains("WHERE (id = '\" . e((int) \$row['id']) . \"')", $body, 'only this row');
+}

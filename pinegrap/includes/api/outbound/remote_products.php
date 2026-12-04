@@ -734,6 +734,12 @@ function mp_remote_products_unmatch($account, $id) {
 	db("DELETE FROM marketplace_product_map
 		WHERE (account_id = '" . e((int) $account['id']) . "') AND " . mp_remote_products_map_code_sql($row['remote_code']));
 
+	// The row keeps its suggestion for a single Accept, but a pair the
+	// operator just took apart is not sure any more: "Accept all sure" would
+	// match it again.
+	db("UPDATE marketplace_remote_products SET suggestion_sure = '0'
+		WHERE (id = '" . e((int) $row['id']) . "')");
+
 	return mp_ok();
 
 }
