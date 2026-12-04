@@ -8964,7 +8964,8 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders = array())
                     'google_product_category' => '', 'tax_rate' => null, 'default_quantity' => 1,
                 );
                 if ($kind['selection_type'] !== '') $product['selection_type'] = $kind['selection_type'];
-                $product = array_merge($product, _pg_tpl_product_access($p, $folders));
+                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p));
+                $ships = $product['shippable'] === '1';
                 $img = isset($p['image']) ? _pg_tpl_catalog_file($tpl['id'], $p['image'], $folder_id, $user_id) : '';
                 $pid = (int)pg_pb_create_product($product, array('images' => ($img !== '') ? array($img) : array(), 'group_ids' => array(), 'zone_ids' => $ships ? $zone_ids : array(), 'attributes' => array(), 'submit_form' => array()));
                 if ($pid <= 0) continue;
@@ -9028,6 +9029,26 @@ function _pg_tpl_product_kind($p)
     }
     $ships = !(is_array($p) && array_key_exists('shippable', $p) && !$p['shippable']);
     return array('selection_type' => '', 'taxable' => '1', 'shippable' => $ships ? '1' : '0');
+}
+
+// A gift card product's columns: 'gift_card' => array('subject' => …,
+// 'body' => …) sells a card whose code the buyer's recipient gets by e-mail
+// (the plain-text e-mail of the product screen's Gift Card tab; ^^code^^,
+// ^^amount^^ and the others are filled when the order completes). A card is
+// neither shipped nor taxed: the tax is paid when it is spent. Empty for any
+// other product. Pure.
+function _pg_tpl_gift_card_columns($p)
+{
+    if (!is_array($p) || !isset($p['gift_card']) || !is_array($p['gift_card'])) return array();
+    $card = $p['gift_card'];
+    return array(
+        'gift_card'               => '1',
+        'shippable'               => '0',
+        'taxable'                 => '0',
+        'gift_card_email_subject' => isset($card['subject']) ? mb_substr((string)$card['subject'], 0, 255) : '',
+        'gift_card_email_format'  => 'plain_text',
+        'gift_card_email_body'    => isset($card['body']) ? (string)$card['body'] : '',
+    );
 }
 
 // The access a template product gives once its order is paid, as products
