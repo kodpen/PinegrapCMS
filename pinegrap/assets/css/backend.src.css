@@ -16933,10 +16933,11 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
 .ws-pane-messages .ws-msg-bubble + .ws-reactions {
   margin-top: .35rem;
 }
-/* A mail in a channel: one card with the card's corners. Its kind chip
-   stands after the message's time (workspace.js moves it there). */
+/* A mail in a channel: one card with the card's corners, wide enough for
+   its foot's five controls on one line. Its kind chip stands after the
+   message's time (workspace.js moves it there). */
 .ws-pane-messages .ws-mail-card {
-  max-width: 45rem;
+  max-width: 50rem;
   padding: .75rem .9rem;
   border: 1px solid var(--pg-border-color);
   border-radius: var(--pg-radius-card);
@@ -16990,17 +16991,25 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
 .ws-mail-foot-actions {
   margin-left: auto;
 }
-.ws-mail-foot-select {
+.ws-mail-foot .ws-mail-foot-select {
+  flex: 0 1 auto;
   width: auto;
   max-width: 12rem;
 }
 .ws-mail-foot .ws-mail-foot-more {
   display: none;
 }
+.ws-mail-foot-short {
+  display: none;
+}
+/* Why Reply cannot send stands on its own line under the buttons. */
+.ws-mail-foot-actions > .small {
+  flex: 1 0 100%;
+  order: 1;
+}
 @container ws-mail-card (max-width: 32rem) {
   .ws-mail-foot,
-  .ws-mail-foot-state,
-  .ws-mail-foot-actions {
+  .ws-mail-foot-state {
     flex-wrap: nowrap;
   }
   .ws-mail-foot {
@@ -17010,7 +17019,7 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
   .ws-mail-foot-actions {
     margin-left: 0;
   }
-  .ws-mail-foot-select,
+  .ws-mail-foot .ws-mail-foot-select,
   .ws-mail-foot-actions > .pg-button {
     flex: 1 1 0;
     min-width: 0;
@@ -17022,8 +17031,12 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-tabs button.act
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .ws-mail-foot .ws-mail-foot-wide {
+  .ws-mail-foot .ws-mail-foot-wide,
+  .ws-mail-foot .ws-mail-foot-long {
     display: none;
+  }
+  .ws-mail-foot .ws-mail-foot-short {
+    display: inline;
   }
   .ws-mail-foot .ws-mail-foot-more {
     display: inline-flex;

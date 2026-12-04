@@ -1189,6 +1189,9 @@
 
         var foot = h.el('div', 'ws-mail-foot pg-round');
 
+        shortWords(link, h.t('mail_open_short'));
+        shortWords(row.querySelector('.pg-button:not(a)'), message.mail_reply ? h.t('mail_reply_short') : '');
+
         if (message.mail_state) {
             var states = h.el('div', 'ws-mail-foot-state');
 
@@ -1201,6 +1204,29 @@
         }
 
         return foot;
+    }
+
+    // A narrow card shows a button's short words ("Open it", "Reply") so
+    // two stand whole side by side at 375 px; its full label stays its name.
+    function shortWords(button, words) {
+        var label = button ? button.lastChild : null;
+
+        if (!words || !label || label.nodeType !== 3) {
+            return;
+        }
+
+        var long = document.createElement('span');
+        var short = document.createElement('span');
+
+        long.className = 'ws-mail-foot-long';
+        long.textContent = label.nodeValue;
+        short.className = 'ws-mail-foot-short';
+        short.textContent = words;
+        short.setAttribute('aria-hidden', 'true');
+        button.setAttribute('aria-label', label.nodeValue);
+        button.title = label.nodeValue;
+        button.replaceChild(long, label);
+        button.appendChild(short);
     }
 
     // The card foot's "⋯": what a narrow card leaves off its line.

@@ -532,6 +532,9 @@ function ws_mail_js_strings()
         'mail_reply_send'    => lang('Send e-mail'),
         'mail_reply_text'    => lang('Answer'),
         'mail_draft_open'    => lang('Open the reply draft'),
+        // A narrow card's foot: its two buttons in short words.
+        'mail_open_short'    => lang('Open it'),
+        'mail_reply_short'   => lang('Reply'),
     );
 }
 

@@ -337,6 +337,9 @@ function test_workspace_mail_card_rounder_order_and_foot()
 	pg_assert_contains("ws-mail-foot-more'", $foot, 'and in the "⋯" menu on a narrow one');
 	pg_assert_true(strpos($foot, "row.appendChild(link)") < strpos($foot, 'replyButton('), 'Open e-mail before Reply');
 
+	pg_assert_contains("shortWords(link, h.t('mail_open_short'));", $mail, 'a narrow card shows Open in short words');
+	pg_assert_same(lang('Reply'), ws_mail_js_strings()['mail_reply_short'], 'and Reply');
+
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains("@container ws-mail-card (max-width: 32rem) {", $css, 'a narrow card lays its foot on two lines');
