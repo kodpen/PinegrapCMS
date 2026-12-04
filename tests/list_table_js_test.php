@@ -534,6 +534,51 @@ JS
 	pg_assert_same('1731px', $result['heldOpen'], 'an open details panel is not part of the kept width');
 }
 
+// A list printed whole sorts in the browser by what its cells show. In quick
+// edit mode a cell holds its field: an input's text is not in textContent and
+// a select's textContent is every option it offers, so a click on an editable
+// column's heading left the rows where they were. A cell reads as the value
+// its field holds, as the search reads it.
+function test_list_table_js_sort_value_of_a_field()
+{
+	$result = list_table_js_test_node(<<<'JS'
+function el(tag, attrs, kids, extra) {
+    var node = { nodeType: 1, tagName: tag, childNodes: kids || [],
+        getAttribute: function (name) { return (attrs && (name in attrs)) ? attrs[name] : null; },
+        hasAttribute: function (name) { return !!attrs && (name in attrs); } };
+    for (var key in (extra || {})) { node[key] = extra[key]; }
+    return node;
+}
+function txt(value) { return { nodeType: 3, nodeValue: value }; }
+function select(chosen) {
+    var names = ['Ana', 'Bahçe', 'Çatı'];
+    return el('SELECT', {}, [], { options: names.map(function (name) { return { selected: name === chosen, textContent: name }; }),
+        textContent: names.join('') });
+}
+var out = {};
+out.select = T.sortCellValue(el('TD', {}, [select('Bahçe')]));
+out.input = T.sortCellValue(el('TD', {}, [el('INPUT', { type: 'text' }, [], { value: ' 42 ' })]));
+out.text = T.sortCellValue(el('TD', {}, [txt('  Kırmızı   kalem ')]));
+out.sortValue = T.sortCellValue(el('TD', { 'data-pg-sort-value': '1700000000' }, [txt('dün')]));
+var rows = ['Çatı', 'Ana', 'Bahçe'].map(function (name, i) {
+    return { id: String(i + 1), values: { folder: T.sortCellValue(el('TD', {}, [select(name)])) } };
+});
+out.sorted = T.sortRows(rows, [{ sort: 'folder', order: 'asc' }], new Intl.Collator('tr', { numeric: true, sensitivity: 'base' }));
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('Bahçe', $result['select'], 'a select reads as its choice');
+	pg_assert_same('42', $result['input'], 'a text box reads as its value');
+	pg_assert_same('Kırmızı kalem', $result['text']);
+	pg_assert_same('1700000000', $result['sortValue'], 'a sort value the server gave wins');
+	pg_assert_same(array('2', '3', '1'), $result['sorted'], 'the rows sort by their fields\' choices');
+}
+
 // Below 768 px a card shows the name, the first four shown columns in the
 // user's order (a picture and the SEO score count) and the row's buttons;
 // while quick edit is on, every shown column. Which ones depends only on

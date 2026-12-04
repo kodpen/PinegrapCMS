@@ -2119,7 +2119,7 @@
                 var key = cell.getAttribute('data-pg-col');
 
                 if (key) {
-                    values[key] = cell.hasAttribute('data-pg-sort-value') ? cell.getAttribute('data-pg-sort-value') : cell.textContent.trim();
+                    values[key] = sortCellValue(cell);
                 }
             });
 
@@ -2323,6 +2323,19 @@
     };
 
     /** A list printed whole: the rows the search words and the filters keep. */
+    /**
+     * The value a list printed whole sorts a cell by: the sort value the
+     * server gave it, else what it shows, read as the search reads it (an
+     * open quick edit field as the value it holds, a select as its choice).
+     */
+    function sortCellValue(cell) {
+        if (cell.hasAttribute('data-pg-sort-value')) {
+            return cell.getAttribute('data-pg-sort-value');
+        }
+
+        return searchText(cell).replace(/\s+/g, ' ').trim();
+    }
+
     Driver.prototype.showHere = function () {
         var value = this.search;
         var filters = this.filters;
@@ -2426,6 +2439,7 @@
         allSelected: allSelected,
         filterHas: filterHas,
         searchText: searchText,
+        sortCellValue: sortCellValue,
         heldWidth: heldWidth,
         compareSortValues: compareSortValues,
         clockOffset: clockOffset,
