@@ -47,4 +47,5 @@ function test_product_attribute_title_readers()
 	require_once(__DIR__ . '/helpers/source_reader.php');
 
 	pg_assert_contains('pg_product_attribute_title(', pg_test_function_source('ws_change_variant_set_labels'), 'the Workspace variant set card names an attribute by its title');
+	pg_assert_contains('pg_product_attribute_title(', pg_test_function_source('pg_tr_extract_catalog'), 'translation offers the title the product page shows');
 }
