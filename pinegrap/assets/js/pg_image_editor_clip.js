@@ -544,14 +544,27 @@
         });
     };
 
-    // The clips' own sound for the sound part (soundStart()); a silent clip
-    // is left out, so its file is never fetched for sound.
+    // The clips' own sound for the sound part (soundStart()) and the mix of
+    // a saved video: with scenes every scene's clips, each from where its
+    // scene starts on the whole timeline, so a closed scene's clip is heard
+    // as its frames are seen; a silent clip is left out, so its file is
+    // never fetched for sound.
     Editor.prototype.soundsMore = function () {
-        var offset = this.motionStart(), o = origin();
+        var o = origin(), doc = this.doc, parts;
 
-        return this.clipLayers().filter(function (l) { return M.soundSrcOk(l.src, o); }).map(function (l) {
-            return M.clipSound(l, offset);
-        }).filter(function (s) { return !s.muted; });
+        if (M.sceneCount(doc) < 2) {
+            parts = [{ layers: this.clipLayers(), offset: this.motionStart() }];
+        } else {
+            parts = M.sceneList(doc).map(function (s, i) {
+                return { layers: s.layers.filter(function (l) { return l.type === 'video'; }), offset: M.sceneStartAt(doc, i) };
+            });
+        }
+
+        return parts.reduce(function (out, p) {
+            return out.concat(p.layers.filter(function (l) { return M.soundSrcOk(l.src, o); }).map(function (l) {
+                return M.clipSound(l, p.offset);
+            }));
+        }, []).filter(function (s) { return !s.muted; });
     };
 
     // ---- adding ----
