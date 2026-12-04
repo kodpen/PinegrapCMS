@@ -145,8 +145,12 @@ function pg_svg_sanitize_value_ok($value)
     }
 
     // A "url" not in a url() form (u r l split, a stray url without its
-    // brackets matched above) is not passed on.
-    return preg_match_all('/\burl\b/', $lower) === preg_match_all('/\burl\s*\(/', $lower);
+    // brackets matched above) is not passed on. The checked url() forms are
+    // taken out first, and a url joined to a name (#my-url, url_2) is part of
+    // that name.
+    $rest = preg_replace('/url\s*\(\s*[^)]*\)/', ' ', $lower);
+
+    return !preg_match('/(?<![a-z0-9_.:#-])url(?![a-z0-9_.:-])/', $rest);
 }
 
 /**

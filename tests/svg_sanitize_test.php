@@ -258,3 +258,14 @@ function test_svg_sanitize_unclosed_url_goes()
 	svg_sanitize_assert_clean($out, 'unclosed url');
 	pg_assert_contains('<rect width="1" height="1" style="stroke: red"/>', $out, 'the open outside paint goes, the rect stays');
 }
+
+// "url" inside an id is part of the name, not a stray url: the gradient and
+// the fill that names it both stay.
+function test_svg_sanitize_url_inside_id()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<linearGradient id="my-url"/><rect width="1" height="1" fill="url(#my-url)" style="stroke: url(#url_2)"/><rect width="2" height="2" fill="url (https://evil.example/p.svg)"/>'));
+
+	pg_assert_contains('<linearGradient id="my-url"/>', $out, 'an id with url in its name stays');
+	pg_assert_contains('fill="url(#my-url)" style="stroke: url(#url_2)"', $out, 'a fill naming it stays');
+	pg_assert_contains('<rect width="2" height="2"/>', $out, 'an outside url still goes');
+}
