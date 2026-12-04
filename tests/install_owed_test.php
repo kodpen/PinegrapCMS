@@ -309,14 +309,14 @@ function test_install_owed_cut_last_request_keeps_the_key()
 	$source = install_owed_test_source('install/index.php');
 
 	$waits_at = strpos($source, '$install_note_waits = pg_install_owed_note_waits($install_restore[\'owed\'], is_file(pg_install_owed_design_note_path()), time());');
-	$clear_at = strpos($source, "if ((\$install_owed_result['busy'] == false) && (count(\$install_owed_result['pending']) == 0) && (\$install_note_waits == false)) {");
+	$clear_at = strpos($source, "if ((\$install_owed_result['busy'] == false) && (\$install_owed_result['gone'] == false) && (count(\$install_owed_result['pending']) == 0) && (\$install_note_waits == false)) {");
 	$unset_at = strpos($source, "unset(\$_SESSION['software']['install']['continue_id']);", (int) $clear_at);
 	pg_assert_true(($waits_at !== false) && ($clear_at > $waits_at), 'the state stays while the note waits');
 	pg_assert_true(($unset_at > $clear_at) && (strpos(substr($source, $clear_at, $unset_at - $clear_at), 'if ($install_note_waits == false) {') !== false), 'and the session keeps the id that opens the lock');
 
 	$owed = install_owed_test_source('includes/fn/install_owed.php');
 	pg_assert_contains("if (!pg_install_owed_outstanding(\$state['owed'], is_file(pg_install_owed_design_note_path()), time())) {", $owed, 'the other doors do not drop a state whose note waits');
-	pg_assert_contains("if (!\$answer['busy'] && !pg_install_owed_outstanding(\$state['owed'], is_file(pg_install_owed_design_note_path()), time())) {", $owed, 'and drop it only when nothing is owed');
+	pg_assert_contains("if (!\$answer['busy'] && !\$answer['gone'] && !pg_install_owed_outstanding(\$state['owed'], is_file(pg_install_owed_design_note_path()), time())) {", $owed, 'and drop it only when nothing is owed');
 }
 
 // The template's own request puts it in place: that pays the debt.

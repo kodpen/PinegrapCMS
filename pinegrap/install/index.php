@@ -6042,7 +6042,7 @@ else {
 		$install_note_waits = pg_install_owed_note_waits($install_restore['owed'], is_file(pg_install_owed_design_note_path()), time());
 
 		// Another door running the last steps right now keeps the state until it is done.
-		if (($install_owed_result['busy'] == false) && (count($install_owed_result['pending']) == 0) && ($install_note_waits == false)) {
+		if (($install_owed_result['busy'] == false) && ($install_owed_result['gone'] == false) && (count($install_owed_result['pending']) == 0) && ($install_note_waits == false)) {
 
 			pg_restore_state_clear();
 
