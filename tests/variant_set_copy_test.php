@@ -83,6 +83,18 @@ function test_variant_set_copy_field_links()
 			),
 			array(array('id' => 60, 'name' => 'x'), array('id' => 61, 'name' => 'x')),
 			array(100 => 200, 101 => 201)));
+
+	// A hand-added field that shares its name with a generated one keeps its
+	// own copy: the generated field's copy is the one linked.
+	pg_assert_same(
+		array(71 => 200),
+		pg_variant_set_copy_field_links(
+			array(
+				array('id' => 1, 'name' => 'note', 'template_field_id' => 0),
+				array('id' => 2, 'name' => 'note', 'template_field_id' => 100),
+			),
+			array(array('id' => 70, 'name' => 'note'), array('id' => 71, 'name' => 'note')),
+			array(100 => 200)));
 }
 
 // Both group copies hand the variant set part to the helper.
