@@ -8,7 +8,8 @@
  *
  * - fields: the `fields` of the record_edit_read answer (id, name, label,
  *   control, rss), the item's fields that have a control in place
- *   (pg_rec_edit_control(): text, rich, number, date, picture).
+ *   (pg_rec_edit_control(): text, rich, number, date, address, picture,
+ *   choice, check, reference).
  * - Inside the item's own detail widget (form_item_view of its form) a
  *   binding names a field as the widget's binding pass reads it
  *   (pg_sw_index_form_data()): its name, the name stripped to
@@ -21,9 +22,10 @@
  *   (pg_page_record_bind_props()). A shared component is walked in the
  *   scope it stands in; a list or another record's widget is not walked.
  * - A property takes the controls that write what it shows: text the text,
- *   formatted text, number and date controls; html formatted text; src a
- *   picture; alt a line of text. An address (href), a summary and a field
- *   of another control are not edited in place.
+ *   formatted text, number, date and address (slug) controls; html
+ *   formatted text; src a picture; alt a line of text. A link (href), a
+ *   summary and a choice, check box or reference field are not edited in
+ *   place: the side panel "Fields not on this page" holds them.
  *
  * Nothing runs at load but the definition of window.PGRecordEditSpots.
  * tests/record_edit_spots_test.php runs it in Node.
@@ -39,7 +41,7 @@
 
     // The controls each bound property takes, in the order they are tried.
     var PROPS = {
-        text: ['text', 'rich', 'number', 'date'],
+        text: ['text', 'rich', 'number', 'date', 'address'],
         html: ['rich'],
         src: ['picture'],
         alt: ['text']
