@@ -80,7 +80,7 @@ function pg_import_woocommerce_open($file)
         }
 
         $row = pg_import_woocommerce_row($cursor['header'], $cells);
-        $type = mb_strtolower($row['type']);
+        $type = pg_import_woocommerce_type($row['type']);
 
         if ($type === 'variation') {
             $cursor['children'][pg_import_woocommerce_ref($row['parent'])][] = $at;
@@ -138,7 +138,7 @@ function pg_import_woocommerce_next(&$cursor)
         }
 
         $row = pg_import_woocommerce_row($cursor['header'], $cells);
-        $type = mb_strtolower($row['type']);
+        $type = pg_import_woocommerce_type($row['type']);
 
         // A variation of a parent in the file comes with its parent.
         if (($type === 'variation') && isset($cursor['parents'][pg_import_woocommerce_ref($row['parent'])])) {
@@ -223,6 +223,29 @@ function pg_import_woocommerce_row($header, $cells)
     }
 
     return $row;
+}
+
+/**
+ * The kind of a row's Type cell: WooCommerce adds the downloadable and
+ * virtual flags to it ("simple, virtual", "variation, downloadable,
+ * virtual"), so variable, variation or simple is read among the parts; any
+ * other cell is kept as written, in lower case. Pure.
+ *
+ * @param string $cell
+ * @return string
+ */
+function pg_import_woocommerce_type($cell)
+{
+    $type = mb_strtolower(trim((string) $cell));
+    $types = array_map('trim', explode(',', $type));
+
+    foreach (array('variable', 'variation', 'simple') as $kind) {
+        if (in_array($kind, $types, true)) {
+            return $kind;
+        }
+    }
+
+    return $type;
 }
 
 /**
@@ -418,11 +441,7 @@ function pg_import_woocommerce_weight($row)
  */
 function pg_import_woocommerce_item($row, $children, $line)
 {
-    $type = mb_strtolower($row['type']);
-
-    // A product can be of several kinds at once ("simple, virtual").
-    $types = array_map('trim', explode(',', $type));
-    $type = in_array('variable', $types, true) ? 'variable' : (in_array('variation', $types, true) ? 'variation' : (in_array('simple', $types, true) ? 'simple' : $type));
+    $type = pg_import_woocommerce_type($row['type']);
 
     if ($row['id'] !== '') {
         $key = 'woo:product:' . $row['id'];
