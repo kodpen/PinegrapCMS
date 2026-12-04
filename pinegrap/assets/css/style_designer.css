@@ -1006,7 +1006,7 @@
 }
 .sd-bp-bar .sd-proto-problems-btn:disabled { opacity:1; cursor:default; background:none; }
 .sd-bp-bar .sd-proto-problems-btn .bi { font-size:.8rem; }
-.sd-bp-bar .sd-proto-problems-btn:not(.sd-proto-problems-warn):not(.sd-proto-problems-broken) .bi { color:var(--sd-success); }
+.sd-bp-bar .sd-proto-problems-btn:not(:disabled):not(.sd-proto-problems-warn):not(.sd-proto-problems-broken) .bi { color:var(--sd-success); }
 .sd-bp-bar .sd-proto-problems-btn.sd-proto-problems-warn {
     border-color:color-mix(in srgb, var(--sd-warning) 55%, transparent); background:var(--sd-warning-soft); color:var(--sd-warning);
 }
@@ -7720,13 +7720,16 @@ textarea.sd-as-co-input { resize: vertical; min-height: 38px; }
    not type here", and a warning the operator can close is a warning they
    will close and then ask about. */
 .sd-viewmode-bar {
-    display: flex; align-items: center; gap: .5rem;
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
     padding: .35rem .7rem; font-size: .74rem;
-    background: rgba(240,136,62,.14); border-bottom: 1px solid rgba(240,136,62,.4);
+    /* The tint over the studio's own ground: it sits outside the dark
+       wrapper, so a light panel theme showed through it. */
+    background: color-mix(in srgb, #f0883e 14%, var(--sd-panel-bg)); border-bottom: 1px solid rgba(240,136,62,.4);
     color: #f0b37e;
 }
 .sd-viewmode-bar .sd-vm-who { font-weight: 600; color: #ffd7ae; }
-.sd-viewmode-bar .sd-vm-actions { margin-left: auto; display: flex; gap: .35rem; }
+.sd-viewmode-bar .sd-vm-text { flex: 1 1 16rem; min-width: 0; }
+.sd-viewmode-bar .sd-vm-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .35rem; }
 /* Read-only is enforced on the server; this only stops the operator from
    doing work that would be refused. Pointer-events, not display:none —
    an invisible palette would read as a broken editor. The NOTES sub-tab of
@@ -7739,7 +7742,9 @@ textarea.sd-as-co-input { resize: vertical; min-height: 38px; }
 .sd-readonly #sd-comp-outer,
 .sd-readonly #sd-left-vsep,
 .sd-readonly .sd-panel-right,
-.sd-readonly .sd-bp-bar,
+/* The canvas bar stays in the Prototype view: it holds the way back to
+   Design, Problems, the zoom, Play and Share. */
+body:not(.sd-proto-on) .sd-readonly .sd-bp-bar,
 /* The whole bottom panel, not just the strips inside it: it is a flex child
    of the canvas wrapper with a height of its own, so hiding only its
    contents left a ~210px blank band under the canvas — a gap with no

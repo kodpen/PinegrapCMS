@@ -82586,7 +82586,18 @@ const StyleDesigner = (function () {
         ui.stateLine.textContent = kind === 'reading' ? _sdT('Reading the links…') : '';
         ui.stateAlert.hidden = kind !== 'failed';
         ui.stateAlertText.textContent = message || _sdT('The links could not be read.');
-        if (kind) ui.oneCard.hidden = true;
+        if (!kind) return;
+        ui.oneCard.hidden = true;
+        // Nothing is known while the links are read or could not be read:
+        // the bar's Problems button neither says "No problems" nor opens a
+        // list of an earlier reading; the next drawing marks it again
+        // (_sdProtoProblemsMark()).
+        _sdProtoProblemsClose(false);
+        ui.problemsBtn.disabled = true;
+        ui.problemsBtn.classList.remove('sd-proto-problems-broken', 'sd-proto-problems-warn');
+        ui.problemsBtn.title = '';
+        ui.problemsIcon.className = 'bi bi-hourglass-split';
+        ui.problemsTxt.textContent = _sdT('Problems');
     }
 
     // The folded e-mail band's row of name chips at its place, cut to the
@@ -85852,11 +85863,22 @@ const StyleDesigner = (function () {
         _sdProto.ui.play.title = label;
         _sdProto.ui.play.setAttribute('aria-label', label);
         _sdProto.ui.share.hidden = !_pgPrototypeShareReady();
+        _sdProtoViewOnlyMark();
+    }
+
+    // Viewing only (K2): the active tab locked or the design open in view
+    // mode. The strip shows; Sketch, New page, Tidy up and the one-page
+    // card's buttons are not offered. Called again by _collabSetMode() when
+    // view mode starts or ends while the view is open.
+    function _sdProtoViewOnlyMark() {
+        var ui = _sdProto.ui;
+        if (!ui) return;
         var active = _pgPageByKey(_activeKey);
         var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');
-        _sdProto.ui.viewOnly.hidden = !viewOnly;
-        _sdProto.ui.sketchBtn.disabled = viewOnly;
-        _sdProto.ui.sketchNew.disabled = viewOnly;
+        ui.viewOnly.hidden = !viewOnly;
+        ui.sketchBtn.disabled = viewOnly;
+        ui.sketchNew.disabled = viewOnly;
+        ui.oneCard.hidden = !(_sdProto.onePage && !viewOnly && !_sdIsContentLevel() && ui.state.hidden);
         _sdProtoTidyMark();
     }
 
@@ -85984,8 +86006,9 @@ const StyleDesigner = (function () {
         _sdProtoViewMarks();
         _sdProtoArrangeMark();
         // One page: the card to add the next, for an operator who may add
-        // one (not a content-level one, not in view mode).
-        ui.oneCard.hidden = !(pages === 1 && !_sdIsContentLevel() && _collab.mayEdit !== false);
+        // one (not a content-level one, not viewing only).
+        _sdProto.onePage = pages === 1;
+        _sdProtoViewOnlyMark();
         // A new arrangement starts from Fit, so a zoom to a frame is
         // forgotten; a redraw keeps it and names its frame again.
         if (first) {
@@ -92151,7 +92174,7 @@ const StyleDesigner = (function () {
             var mine = _collabHolderIsMe(holder);
             bar.innerHTML =
                 '<span class="bi bi-eye"></span>' +
-                '<span>' +
+                '<span class="sd-vm-text">' +
                 (mine
                     ? esc(_sdT('View mode — this page is open for editing in another tab of yours.')) + ' ' +
                       esc(_sdT('Take it over here, or continue there.'))
@@ -92197,6 +92220,8 @@ const StyleDesigner = (function () {
         }
         var saveBtn = document.getElementById('sd-ajax-save');
         if (saveBtn) saveBtn.disabled = !mayEdit;
+        // The Prototype view's viewing-only marks follow (K2).
+        if (_sdProto.open) _sdProtoViewOnlyMark();
     }
 
     // The note the locked-out session leaves is the editor's OWN per-node
