@@ -31,5 +31,5 @@ description: Plan flows-assist-box: how a job of the "Complete with an assistant
 ## Which outputs?
 - `summary` (two sentences), `report` (a line an item), `items` (a list for "For each": `title`, `action`, `record_type`, `record_id`, `url`, `state`), `titles` (the applied items' titles, a line each).
 - Numbers: `count` (applied), `proposed`, `rejected`, `looked`, `skipped`, `left`, `tokens`, `duration` (seconds).
-- `questions` (a line each: the record's title and the question), `text` (the assistant's last answer whole), `error`, `card` (the card's message id).
+- `questions` (a line each: the record's title and the question), `answer` (the assistant's last answer whole), `error`, `card` (the card's message id).
 - `items` and the texts keep the runner's limits: 50 items, 16 KB (`workspace/workspace-flows-for-each.md`, `-outputs.md`).

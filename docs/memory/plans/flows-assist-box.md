@@ -37,4 +37,4 @@ priority: 6
 - The Permissions and Limits tabs, applying without a yes, undo, the site-wide card, the difference drawer, answering a question on the card, translations, comments, SEO, web sources, the trial, ready flows, Claude and agents: `flows-assist-box-later.md`. A tab or button of those is not drawn until its step.
 
 ## Close-out
-- When AB6 has landed the architect frees or holds Phase 2 by the owner's word, and keeps this plan open for it. At the feature's end the plan files are deleted; `workspace/workspace-flows-assist-box.md` and the drawing stay.
+- AB6 landed on 2026-12-04 (PR #13153): Phase 1 is whole. Phase 2 waits for the owner's word; the architect then cuts it into steps. At the feature's end the plan files are deleted; `workspace/workspace-flows-assist-box.md` and the drawing stay.

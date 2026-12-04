@@ -25,4 +25,4 @@ description: Plan flows-assist-box: the box's schema (tables ws_assist_jobs and 
 - `includes/workspace/flow_assist_box.php` (AB2): the box as `flow_ai_box.php` is for `ai`: its constants, `ws_step_assist_normalize()`, `_problems()`, `_outcomes()`, `_outputs()`, `_check()`, the wait key `assist:<job id>`, `_recheck()`.
 - `includes/workspace/assist_jobs.php` (AB3): job and item rows, the brief, the gate, starting and settling. `includes/workspace/assist_list.php` (AB4): sources, filters, cursor, hash. `includes/workspace/assist_card.php` (AB5): the card's data and markup.
 - The assistant's turns run in today's loop (`ws_ai_step()` in `ai.php`, the same for a model assistant), told apart by `assist_job_id` the way a task run is by `task_id`: its own context, tool list and settlement. `ai.php` gets the branches only; what they call lives in the modules above.
-- Each new module is named in the `module:` line of `workspace/workspace-flows-assist-box.md`.
+- A memory file's `module:` line takes `includes/fn/` modules only; these are named in the text of `workspace/workspace-flows-assist-*.md`.
