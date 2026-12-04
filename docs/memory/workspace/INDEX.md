@@ -244,8 +244,10 @@
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head (drawHead()) and a channel note's Edit window (edit()); what each holds, Undo and Redo off the rows, Close asking while unsaved
 - note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
+- notes-list-focus-kept.md: My Notes' list keeps the keyboard focus over its redraw (each 30 s, a return to the tab, a save): focusSpot() / focusBack() in workspace_note_list.js, data-note-id on every row (#13142)
 - notes-screen-close-out.md: My Notes after the redraw, checked against the sheet at 1440, 1024 and 390 px in both themes (#12295): what matches, the row padding fixed, three differences kept
 - notes-screen-drawing.md: The My Notes screen's redraw (2026-11-28): where its sheet is, what each board A to D shows, the measures, the row's states, and the drawn choices that bind the plan's steps [decision: decisions-made-workspace-53.md]
+- notes-screen-leaving-unsaved.md: My Notes keeps the open note while its save fails (savedToLeave() before another note, New note, My highlights, Import); deleting another note keeps its save (#13140)
 - notes-screen-opening.md: Which note My Notes opens on (address, the note last open, else the first listed), the phone opening on the list, the next after a delete, the first note's card
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
 - person-status-agents.md: A person's own status told to agents (PS3): the briefs' "People" block, the instructions' lines, status on the API person card and members, the line under an agent question
@@ -492,6 +494,7 @@
 - workspace-flows-assist-card.md: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, View change
 - workspace-flows-assist-jobs.md: Jobs of the flow box "Complete with an assistant": start, gate, brief, tools, change limit, settling, outcomes, values, recheck
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
+- workspace-flows-assist-record.md: Job record of the flow box "Complete with an assistant" in the run view: six figures, the log as sentences, folding, tokens of each record, the empty record, who sees what
 - workspace-flows-box-form.md: PGWsFlow.boxForm() and its siblings in workspace_flow.js: a box's canvas settings drawn in another screen (the quick setup's step setting) with its own state, safe beside a mounted canvas
 - workspace-flows-box-look.md: How a flow box looks: a 196 x 72 card, group colour on tile, kind and port, three cut lines, tooltip, 8 px ports, ring, problem and run lines, 1.75 px arrows, List view entry
 - workspace-flows-box-try.md: Trying one box of a flow's draft without running it (F4e, PR #2024, ws_flow_box_try()): answers per kind, run values, rights, panel action, read-only API route, canvas button

@@ -106,6 +106,7 @@
 - bug-hunt-areas-customer-value.md: Bug hunt of the customer value summary counts (agent channel message 10367, #10667): what was read, the four faults fixed, what was found clean
 - bug-hunt-areas-daily-work.md: The code hunt of the daily-work area (DW1 to DW3, 2026-11-29, bug-hunt-areas-10): "Mark as shipped", the "Running low" view, the blog form; what was found and read clean
 - bug-hunt-areas-dashboard-card-gallery.md: Screen hunt of the dashboard card gallery (2026-12-03, #13107, DG1-DG9) at 1440 and 390 px, light and dark: no fault found; what was opened and read clean
+- bug-hunt-areas-dashboard-card-parts.md: Bug hunt of the dashboard card parts (2026-12-04, #13151, DP1-DP5): two faults and a Turkish text fixed, what was opened on a sandbox and read clean, what was left
 - bug-hunt-areas-dashboard-cards.md: Bug hunt of the new dashboard's cards (2026-12-01): opened at 1440 and 390 px, light and dark, all 30 cards with every part on; four faults fixed, one issue, what read clean
 - bug-hunt-areas-delivery-tower.md: The delivery tower bug hunt (2026-11-26, #11800): rules, passes, desk, scorecard, chooser, API; two faults fixed, the hand-closed rule built, read clean, left [decision: here]
 - bug-hunt-areas-design-variables.md: The bug hunt in a design's variables (2026-11-26, PR #11770): the Variables tab, the start questions, "Ask me again", Export and Import; what was read, fixed, seen and left
@@ -191,7 +192,7 @@
 - bug-hunt-areas-notes-export.md: Bug hunt in the Workspace notes export (2026-12-01, PR #12613): zip file names, the print page's last editor, time for a large vault, shared_by in a single download; fixed
 - bug-hunt-areas-notes-import.md: The bug hunt of the notes import (zip, Evernote, Keep, web page, Notion, OneNote), 2026-11-29, PR #12495: three faults fixed (tags made by a file, OneNote page size, YAML escapes); what read clean
 - bug-hunt-areas-notes-lock.md: Bug hunt in the notes lock (2026-11-29, PR #12492): locked notes named by their first line, table headers in the import picker, the notes import compare; fixed
-- bug-hunt-areas-notes-screen.md: The bug hunt in the My Notes screen as redrawn by NR1 to NR3 (2026-12-04, #13138): two folder faults fixed, three workspace.js faults left as issues, what read clean
+- bug-hunt-areas-notes-screen.md: The bug hunt in the My Notes screen as redrawn by NR1 to NR3 (2026-12-04, #13138): two folder faults fixed, three workspace.js faults opened as issues and fixed by #13154, what read clean
 - bug-hunt-areas-notifications-bell.md: The bug hunt of the panel's bell and the mails it sends (2026-11-24, #11438): the seven faults fixed, what was read clean, what was judged decided [decision: here]
 - bug-hunt-areas-oauth-connected-accounts.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
 - bug-hunt-areas-office-docx-edit.md: Bug hunt of Word documents edited in place, server side (DA1-DA7, 2026-11-28): what was fixed, what read clean, what was left [decision: here]
