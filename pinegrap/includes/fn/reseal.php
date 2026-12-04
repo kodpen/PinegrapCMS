@@ -155,6 +155,19 @@ function pg_reseal_registry()
     // GA4 Measurement Protocol's API secret (ad_conversions_ga4.php).
     $registry[] = $config_text('ad_conversions', 'ad_conversions_ga4_mp', 'connect', array('fields' => array('secret')));
 
+    // A supplier feed's download secret (JSON, pg_supplier_feed_secret_encode()).
+    $registry[] = $rows('supplier_feeds', 'supplier_feeds', 'secret', 'id', 'iv', array('json' => true));
+    // A GitHub repository link's webhook secret (workspace/github_links.php).
+    $registry[] = $rows('workspace', 'ws_channel_links', 'secret', 'id', 'connect');
+    // The map tile service's key inside its JSON row (place_tiles.php).
+    $registry[] = $config_text('map_tiles', 'place_map_tiles', 'connect', array(
+        'fields'     => array('key'),
+        'json_flags' => JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+    ));
+    // A prototype link's token, kept so its address can be shown again
+    // (prototype_links.php).
+    $registry[] = $rows('prototype_links', 'prototype_links', 'token_secret', 'id', 'iv');
+
     return $registry;
 }
 

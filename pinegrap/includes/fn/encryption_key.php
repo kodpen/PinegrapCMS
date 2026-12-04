@@ -108,6 +108,9 @@ function pg_encryption_key_reset_labels()
         'translation'   => lang('Machine translation key'),
         'activitypub'   => lang('ActivityPub signing key'),
         'workspace'     => lang('Workspace connections'),
+        'supplier_feeds' => lang('Supplier feed credentials'),
+        'map_tiles'     => lang('Map tiles key'),
+        'prototype_links' => lang('Prototype link addresses'),
     );
 }
 
