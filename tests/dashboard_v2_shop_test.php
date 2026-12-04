@@ -340,6 +340,16 @@ function test_dashboard_v2_shop_salesmap_unknown_region_opens_nothing()
 	pg_assert_true(isset($rows['Ankara']['url']), 'a province still opens its orders');
 }
 
+// EH is Western Sahara, as the shipped countries table names it: under
+// "Western Samoa" an order to Western Sahara went to "Unknown" and one
+// typed "Western Samoa" shaded Western Sahara instead of Samoa.
+function test_dashboard_v2_shop_sales_map_western_sahara_and_samoa()
+{
+	pg_assert_same('Western Sahara', pg_sales_map_iso_countries()['EH']);
+	pg_assert_same('EH', pg_sales_map_iso_code('Western Sahara'));
+	pg_assert_same('WS', pg_sales_map_iso_code('Western Samoa'), 'Samoa\'s former name');
+}
+
 // The cards read the widgets' own queries: one definition of an order, an
 // offer list and a currency list.
 function test_dashboard_v2_shop_cards_share_the_widget_queries()
