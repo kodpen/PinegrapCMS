@@ -176,13 +176,15 @@ function pg_push_broker_detail($body)
  * 200 or 201. forget: ok on 2xx, and on 404 and 410, which say the endpoint
  * is already gone. A refusal gives reason (unreachable, unreadable, busy,
  * token, refused), the status and code the device is answered with, the
- * field, retry_after in seconds for busy, and the broker's detail.
+ * field, retry_after in seconds for busy (Retry-After as seconds or an HTTP
+ * date, 1 to 3600, 60 when unreadable), and the broker's detail.
  *
- * @param string $action register or forget
- * @param array  $result
+ * @param string   $action register or forget
+ * @param array    $result
+ * @param int|null $now    the time an HTTP date is counted from; null is now
  * @return array
  */
-function pg_push_broker_answer($action, $result)
+function pg_push_broker_answer($action, $result, $now = null)
 {
     $status = (int) ($result['status'] ?? 0);
     $body = json_decode((string) ($result['body'] ?? ''), true);
@@ -214,7 +216,15 @@ function pg_push_broker_answer($action, $result)
         $out['reason'] = 'busy';
         $out['status'] = 429;
         $out['code'] = 'rate_limited';
-        $out['retry_after'] = ctype_digit($wait) ? max(1, min(3600, (int) $wait)) : 60;
+        $when = ($wait !== '') ? strtotime($wait) : false;
+
+        if (ctype_digit($wait)) {
+            $out['retry_after'] = max(1, min(3600, (int) $wait));
+        } elseif (($when !== false) && preg_match('/[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT\z/', $wait)) {
+            $out['retry_after'] = max(1, min(3600, $when - (($now === null) ? time() : (int) $now)));
+        } else {
+            $out['retry_after'] = 60;
+        }
     } elseif (in_array($status, array(400, 404, 410, 422), true)) {
         $out['reason'] = 'token';
         $out['status'] = 422;

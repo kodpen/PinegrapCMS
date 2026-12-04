@@ -234,3 +234,16 @@ function test_push_broker_forget_does_not_ask_a_silent_broker_again_in_one_reque
 	pg_assert_same(3, count($asked), 'an answering broker is asked for each endpoint');
 	pg_push_broker_unanswered(false);
 }
+
+// Retry-After may be an HTTP date as well as seconds; the device is told the
+// broker's wait, not a minute.
+function test_push_broker_busy_reads_a_retry_after_date()
+{
+	$now = gmmktime(12, 0, 0, 12, 4, 2026);
+	$date = gmdate('D, d M Y H:i:s', $now + 600) . ' GMT';
+
+	pg_assert_same(600, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => $date)), $now)['retry_after']);
+	pg_assert_same(3600, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => gmdate('D, d M Y H:i:s', $now + 86400) . ' GMT')), $now)['retry_after'], 'at most an hour');
+	pg_assert_same(1, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => gmdate('D, d M Y H:i:s', $now - 60) . ' GMT')), $now)['retry_after'], 'a past date: at once');
+	pg_assert_same(60, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => 'soon')), $now)['retry_after'], 'unreadable: a minute');
+}
