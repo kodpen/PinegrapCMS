@@ -126,6 +126,21 @@ function test_content_review_sweep_removes_gone_items()
 	pg_assert_false(stripos($all, 'CURDATE') !== false || stripos($all, 'NOW()') !== false, 'no database clock');
 }
 
+function test_content_review_sweep_releases_only_counted_items()
+{
+	$live = array('exists' => true, 'folder_id' => 4, 'in_bin' => false, 'collection' => 0);
+	$binned = array('exists' => true, 'folder_id' => 9, 'in_bin' => true, 'collection' => 0);
+	$record = array('exists' => true, 'folder_id' => 4, 'in_bin' => false, 'collection' => 1);
+	$no_collection = array('exists' => true, 'folder_id' => 4, 'in_bin' => false, 'collection' => 0);
+
+	pg_assert_true(pg_content_review_sweep_releases('page', $live, false), 'a live page whose person may no longer edit it becomes nobody\'s');
+	pg_assert_false(pg_content_review_sweep_releases('page', $live, true), 'a person who may edit the page stays');
+	pg_assert_false(pg_content_review_sweep_releases('page', $binned, false), 'a page in the Recycle Bin keeps its person: it can come back');
+	pg_assert_true(pg_content_review_sweep_releases('record', $record, false), 'a record whose person may no longer edit it becomes nobody\'s');
+	pg_assert_false(pg_content_review_sweep_releases('record', $no_collection, false), 'a record of a form no longer a collection keeps its person');
+	pg_assert_false(pg_content_review_sweep_releases('page', array('exists' => false), false), 'a gone item is left to the delete statements');
+}
+
 function test_content_review_hooks()
 {
 	$migration = content_review_test_source('includes/migrations/2026.11.0.php');
