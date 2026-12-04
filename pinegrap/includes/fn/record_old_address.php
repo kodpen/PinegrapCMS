@@ -167,8 +167,32 @@ function pg_record_old_address_delete($form_id)
  */
 function pg_record_address_redirect($address)
 {
-    $query = $_GET;
-    unset($query['page']);
-    header('Location: ' . URL_SCHEME . HOSTNAME . $address . ($query ? '?' . http_build_query($query) : ''), true, 301);
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_record_address_redirect_location($address, $_GET), true, 301);
     exit();
+}
+
+/**
+ * The address a 301 sends the visitor to: $address with the visitor's query
+ * string kept, the router's page parameter left out. An address that
+ * carries a query of its own (?r=<code>, a record with no name today) keeps
+ * it: the visitor's parameters join it with '&', and one it names is not
+ * repeated. Pure.
+ *
+ * @param string $address the address from the site's root
+ * @param array  $get     the request's query parameters ($_GET)
+ * @return string
+ */
+function pg_record_address_redirect_location($address, array $get)
+{
+    $address = (string)$address;
+    unset($get['page']);
+    $cut = strpos($address, '?');
+    if ($cut !== false) {
+        parse_str(substr($address, $cut + 1), $own);
+        foreach (array_keys($own) as $key) {
+            unset($get[$key]);
+        }
+    }
+    if (!$get) return $address;
+    return $address . (($cut !== false) ? '&' : '?') . http_build_query($get);
 }
