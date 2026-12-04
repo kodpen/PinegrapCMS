@@ -436,6 +436,8 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-text-avg-cost="' . h(lang('Average cost: {var:1}')) . '"
          data-text-account-price="' . h(lang('The account\'s own price (list price {var:1})')) . '"
          data-text-account-discount="' . h(lang('The account\'s discount: {var:1}')) . '"
+         data-text-account-price-base="' . h(lang('The account\'s own price is {var:1}; type it in the document\'s currency')) . '"
+         data-text-list-price-base="' . h(lang('List price {var:1}; type it in the document\'s currency')) . '"
          data-text-percent="' . h(lang('{var:1}%')) . '"
          data-decimal-mark="' . h(erp_number_separators()['decimal']) . '"
          data-text-max-lines="' . lang(array('string' => 'An invoice can carry at most {var:1} lines.', 'vars' => ERP_MANUAL_MAX_LINES)) . '">' . ($columns

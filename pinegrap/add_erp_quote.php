@@ -143,14 +143,22 @@ if (!$_POST) {
         if ($template === null) {
             $liveform->mark_error('template_id', lang('The template could not be found.'));
         } else {
-            // The lines alone, drawn the way the editor draws stored lines.
-            $rows = erp_quote_editor_rows(array('line_data' => json_encode(erp_quote_template_lines($template['form_data']))));
+            // The lines alone, drawn the way the editor draws stored lines. A
+            // product deleted since the template was kept is let go: its
+            // line stays with its description.
+            $lines = erp_quote_template_lines($template['form_data']);
+            $ids = array_filter(array_map('intval', array_column($lines, 'product_id')));
+            $known = erp_quote_template_lines_known($lines, $ids ? (array) db_values("SELECT id FROM products WHERE id IN (" . implode(', ', array_unique($ids)) . ")") : array());
+            $rows = erp_quote_editor_rows(array('line_data' => json_encode($known['lines'])));
             $display = array();
             foreach ($rows as $row) {
                 $display[] = erp_invoice_form_line($row, true);
             }
             $liveform->assign_field_value('lines', $display);
             $liveform->add_notice(h(lang(array('string' => 'Lines filled from the template {var:1}.', 'vars' => (string) $template['name']))));
+            if ($known['dropped'] > 0) {
+                $liveform->add_warning(h(lang(array('string' => 'Products deleted since the template was kept: {var:1}. Their lines keep the description; pick a product again if one is needed.', 'vars' => pg_format_number($known['dropped'], 0)))));
+            }
         }
 
         go($self_url);

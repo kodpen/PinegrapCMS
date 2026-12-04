@@ -161,6 +161,33 @@ function erp_quote_template_lines($form_data)
 }
 
 /**
+ * A template's lines as they fill a quote today: a line whose product was
+ * deleted since keeps its description, quantity and price but no longer
+ * points at the product, so the quote and the invoice made from it never
+ * carry a product that is gone. Pure.
+ *
+ * @param array $lines      Stored lines (erp_quote_template_lines())
+ * @param int[] $known_ids  The lines' products that still exist
+ * @return array ['lines' => stored lines, 'dropped' => int lines that lost their product]
+ */
+function erp_quote_template_lines_known(array $lines, array $known_ids)
+{
+    $known = array_flip(array_map('intval', $known_ids));
+    $dropped = 0;
+
+    foreach ($lines as $index => $line) {
+        $product_id = (int) ($line['product_id'] ?? 0);
+
+        if (($product_id > 0) && !isset($known[$product_id])) {
+            $lines[$index]['product_id'] = 0;
+            $dropped++;
+        }
+    }
+
+    return array('lines' => $lines, 'dropped' => $dropped);
+}
+
+/**
  * Whether a user sees a template.
  *
  * @param array $template  scope, user_id
