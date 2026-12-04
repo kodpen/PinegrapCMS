@@ -487,7 +487,7 @@
 - list-quick-edit-keyboard.md: List quick edit keys (backend.src.js cells, the list table driver): Enter, Escape, Tab to the next row, textarea and multiselect, focus past the last row, the old editor's style scope
 - list-row-keys.md: Keys in a list table driver row (pg_list_table.js Driver.prototype.key): Enter opens and Space selects only from the row itself; a row's link or button keeps Enter and Space, a field every key
 - list-row-names.md: Orders, products, submitted forms, pages and files lists: row box names, SEO links, No Image, folder access by icon and word, names and descriptions that wrap instead of a cut
-- list-screen-phone.md: Panel list screens on a touch phone: toolbar and list fields at 16px (no iOS zoom), a tap outside hides a hover popover, bulk buttons on one scrolling line
+- list-screen-phone.md: Panel list screens on a touch phone: toolbar and list fields at 16px (no iOS zoom), a tap outside hides a hover popover, the selection bar's rows (bulk buttons on one scrolling line, tools never wrap)
 - list-seo-details.md: A click on the SEO score of the Pages and Products lists loads the analysis into the Details panel under the SEO line (no drawer); the run buttons and failure lines there [decision: here]
 - list-stale-filter.md: All Ads, Verified Shipping Addresses and Submitted Forms reset a remembered filter whose ad region, state or custom form is gone to '[All]' (pg_list_filter_known())
 - list-status-words.md: A word beside a list row's green or red state (pg_list_status_word()): product groups, key codes, arrival dates, gift cards, ERP expenses
@@ -505,6 +505,7 @@
 - list-table-order-side-lists.md: Product attributes, cart quotes, returns, subscriptions and a contact's orders on the list table driver (TD10a): printed whole, what changes in place and what stays on the record's screen
 - list-table-overview.md: The panel list table driver as a whole: the decision behind it, its parts by label, which file holds what, the recipe for a new list, its filter, where a new screen is registered [decision: here]
 - list-table-own-code-screens.md: Screens with their own DataTables code moved off it (TD13b): All Offers on the driver with multi-value chip filters, the link picker printed, product group and File Manager tables plain
+- list-table-phone-block-value.md: A list card below 768 px: a block value (a table, a list, a pre box, an open fold) takes the card's full width under its label; the Audit trail's Changes table wraps in its cells [decision: here]
 - list-table-phone-card-values.md: The phone card below 768 px: a .text-nowrap cell wraps instead of being cut; the card's "Details" moves focus into the sheet, Escape closes it, focus comes back to the button
 - list-table-phone.md: A list on the table driver below 768 px: the phone card (name, first four shown columns, buttons, "Details"), the page scrolls instead of the frame, the sticky bar, the observers' root [decision: decisions-made-product-144.md]
 - list-table-printed.md: Browser mode of the list table driver: a small list printed whole (pg_list_table_printed()), its sort kept by list_table_sort, the toolbar search box

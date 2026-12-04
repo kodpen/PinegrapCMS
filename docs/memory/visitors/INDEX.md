@@ -43,6 +43,7 @@
 - seo-impact-window-days.md: The SEO screens' recent-views column starts its window with pg_seo_impact_since(): calendar days, not 86400-second blocks, so a clock change does not move the first day.
 - seo-link-graph-self-links.md: SEO link graph: a page's link to itself is neither an incoming link nor a click-path step, so a page only its own menu item links to is an orphan
 - seo-record-audit-rows.md: Where a record's SEO audit is stored (seo_record, kind record in seo_issue and seo_link, step 11.0.311) and what clears it when the record is deleted for good
+- seo-record-pass.md: SEO pass over public records (blog posts, collections): which records, the order in the budget, the stale mark on save, the four-group score, the clean-up
 - seo-structure-non-html-output.md: Pages may output JSON/XML/CSV, so SEO/structure rules must not assume an HTML document; what the structure check does with such output and the robots splice risk.
 - site-search-rollup.md: site_search_daily (11.0.147), the per-day search rollup: who counts (no staff), once per visit, the signed result click through page_view.php, the 400-day sweep. [decision: decisions-made-product-19.md]
 - site-search-terms-on-visit.md: Who writes visitors.site_search_terms, and why the search widget writes it only on the first results page
