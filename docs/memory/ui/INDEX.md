@@ -46,6 +46,7 @@
 - booking-edit-unknown-id.md: The booking screen (edit_booking.php) opens an existing booking for any id but 0; a negative or unknown id ends on Record not found (404), 0 or no id is a new booking
 - booking-settings-messages.md: Settings › Bookings, the Messages row: value rows Mails and Text messages saying which booking events send, Change to campaign profiles or SMS Messages, the Reminders warning; writes nothing
 - booking-settings-rows.md: Settings › Bookings as folded rows with lines of state; services as list rows edited in drawers, Move up and Move down, the drawer a refused save opens
+- booking-settings-rule-boxes.md: Settings › Bookings, Booking rules number boxes (Lead time, Booking horizon, Hold, Cancellation window): an empty box keeps its value, a bad one is refused with its bounds
 - booking-settings-staff-rows.md: Settings › Bookings, the Staff row: members as list rows each edited in a drawer, Add a staff member's drawer and the hours a new member starts with, the drawer a refused staff box opens
 - booking-settings.md: Settings › Bookings: five folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses
 - bootstrap-6-browsers.md: What old browsers lose on the panel's Bootstrap 6.0.0-alpha.1 (light-dark(), :has(), the bundle's parse floor), the Escape bridge fix, and the open question of a later prerelease [decision: decisions-made-panel-3.md]

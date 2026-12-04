@@ -250,6 +250,7 @@
 - office-sheet-formula-save.md: Simple formulas in a workbook save (office_edit.php, SF2): typed "=" formulas, open formula cells, the changed sheet worked out in dependency order, circles, what loses its result
 - office-sheet-formula-view.md: Simple formulas in the workbook grid: typed with "=", the editor shows the formula, the hint, the Functions list, the decimal comma, values drawn by the twin pg_office_formula.js, refusals
 - office-sheet-formulas.md: Start file for simple formulas in the Excel editor (SUM, IF, ROUND, + - * / ^, %, TOPLA, EĞER): decisions, the nineteen functions, "a result is a number", which file holds what, adding a function [decision: decisions-made-product-115.md, decisions-made-product-120.md, decisions-made-product-126.md]
+- office-sheet-freeze-locked-windows.md: Freeze top row is not offered on a workbook whose windows are locked (workbookProtection lockWindows): the reader's sizes.locked and the grid's freezable() (#13339, PR #13387)
 - office-sheet-head-menu.md: The sheet grid's row and column head menu (pg_office_view.js): insert, delete, Column width…, Row height…, Freeze top row; where it opens, what it puts in the list of changes
 - office-sheet-number-text.md: Sheet number formats (#12542): drawn before the save, typed values and format entries turning number-like text into numbers, the text-count line, the recalculation sentence
 - office-sheet-rows-columns.md: Insert and delete a row or column of an .xlsx (office_shift.php): the save entry, what moves, what is refused and why, one entry of a save's list

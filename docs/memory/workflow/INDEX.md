@@ -271,6 +271,7 @@
 - bug-hunt-areas-publish-check-server.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - bug-hunt-areas-publish-new-version.md: The publish-new-version bug hunt (2026-11-29, #12490): a live page's new version and the Publish check's Content group, what it fixed and what read clean
 - bug-hunt-areas-record-edit-in-place.md: Bug hunt of record edit in place ("Edit content here", "Edit this record's content", 2026-11-26): what was fixed, what read clean, what was left [decision: here]
+- bug-hunt-areas-record-old-address.md: Bug hunt of renamed records' old addresses (form_old_address, the 301 from an old name, 2026-12-04): what was fixed, what read clean, what was left
 - bug-hunt-areas-record-revisions.md: The bug hunt of collection record revisions (2026-12-02): three faults fixed (non-UTF-8 item stored as {}, erasure missing older revisions, the sweep's pick), what was read clean
 - bug-hunt-areas-redirects-urls.md: The bug hunt of redirects and URL handling (2026-11-24, hunt 22): the three faults fixed, the findings left for a decision, what was read clean
 - bug-hunt-areas-referral-programme.md: Bug hunt of the referral programme (2026-12-02): My Account part, link and arrival, take-back, referral sources and their routes; what was fixed, what read clean
@@ -300,7 +301,7 @@
 - bug-hunt-areas-settings-panes-after-tidy.md: Bug hunt of five Site Settings panes after their tidy rounds (2026-12-04, #13136): Team, Languages, SEO, Channels, Integrations; five faults fixed, what read clean, what was left
 - bug-hunt-areas-settings-save.md: The owner's backend sweep of 2026-11-22: every Site Settings pane saved unchanged on the sandbox; what an unchanged save rewrites and why that is no fault; the one fault it found
 - bug-hunt-areas-settings-search.md: Bug hunt of Site Settings' search box and folded rows (2026-12-01, PR #12729): every hit clicked on a sandbox, the three faults fixed, what read clean, issue #12719
-- bug-hunt-areas-sheet-editor-formats.md: Bug hunt of the sheet editor's formats, widths and heights, paste, fill and Undo (2026-12-04, PR #13338): what was fixed, what read clean, issue #13339
+- bug-hunt-areas-sheet-editor-formats.md: Bug hunt of the sheet editor's formats, widths and heights, paste, fill and Undo (2026-12-04, PR #13338): what was fixed, what read clean, what was left
 - bug-hunt-areas-sheet-formulas-2.md: Second bug hunt of the sheet's simple formulas after the calculator-level plan SC1-SC5 (2026-12-01, PR #12760): five faults fixed, what read clean, issue #12770
 - bug-hunt-areas-shipping-carriers.md: The shipping carriers bug hunt (2026-12-01, #12700): UPS, FedEx and USPS in carrier_api.php, their callers in shipping.php and their settings screens; read clean, no fault fixed, screens not opened
 - bug-hunt-areas-shipping-import.md: The bug hunt of Mark Shipped Selected and the Import Tracking Numbers CSV (area 89, 2026-12-04): what was fixed, the issue opened, what was read clean
