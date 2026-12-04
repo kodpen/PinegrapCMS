@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<title>Workspace Flows: the "Complete with an assistant" box, design (2026-12-03)</title>
+<title>Workspace Flows: the "Complete with an assistant" box, design (2026-12-03, boards F and G 2026-12-05)</title>
 <link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
 <link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
 <style>
@@ -231,6 +231,9 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
 .gal div { padding:12px; border-radius:12px; background:var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size:12.5px; }
 .gal span.tile { display:grid; margin-bottom:8px; } .gal b { display:block; font-weight:600; font-size:13px; margin-bottom:2px; } .gal span { color:var(--fg2); font-size:12px; line-height:1.4; display:block; }
 .gal small { display:block; margin-top:7px; color:var(--fg3); font-size:11px; }
+/* an opened list drawn inside its panel */
+.pc .pop { position:static; margin-top:6px; }
+.pc .pop .in { margin:0 6px; }
 .board { margin-bottom:44px; }
 </style>
 </head>
@@ -238,7 +241,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
 <div class="stage" style="width:1512px">
 <div class="board" id="A">
   <p class="cap"><b>A · Akış ve kutunun "İş" sekmesi</b><small>Her iş günü 09:00'da çalışan bir örnek. Kutu dört sekmeli: İş, Yetkiler, Sınırlar, Çıktılar. "Liste üzerinde" kipinde asistan her kaydı ayrı bir turda işler ve kaldığı yerden devam eder.</small></p>
-  <div class="ed">
+  <div class="ed" id="p-job">
     <div class="bar" style="position:relative"><span class="ib sm"><i class="bi bi-arrow-left"></i></span><b>Günlük içerik bakımı</b><i class="bi bi-chevron-down" style="font-size:10px;color:var(--fg3)"></i><span class="st t-amber">Taslak</span><span class="q"><i class="bi bi-check2"></i>Kaydedildi</span>
       <span class="seg mid"><span class="on"><i class="bi bi-diagram-3"></i>Tuval</span><span><i class="bi bi-list-ul"></i>Liste</span></span><span class="sp"></span>
       <span class="q"><i class="bi bi-check-circle"></i>Sorun yok</span><span class="btn quiet sm"><i class="bi bi-clock-history"></i>Çalıştırmalar</span><span class="btn quiet sm"><i class="bi bi-play"></i>Dene</span><span class="btn fill sm"><i class="bi bi-send"></i>Yayınla</span></div>
@@ -309,7 +312,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
   <p class="cap"><b>B · Diğer üç sekme: Yetkiler, Sınırlar, Çıktılar</b><small>Yetkiler alan alan dört kademe: Kapalı, Okur, Önerir, Uygular. Hazır setlerden biri seçilir ya da satır satır ayarlanır. Hiçbir satır akış sahibinin kendi yetkisini ve site tavanını geçemez.</small></p>
   <div style="display:flex;gap:18px;align-items:flex-start">
 
-    <div class="pc">
+    <div class="pc" id="p-permissions">
       <div class="hd"><span class="tile lg t-violet"><i class="bi bi-shield-check"></i></span><div><small>Sekme 2</small><b>Yetkiler</b></div></div>
       <span class="lab" style="margin-top:0">Hazır set</span>
       <span class="seg"><span>Yalnız okur</span><span class="on">İçerik editörü</span><span>Tam yetki</span><span>Özel</span></span>
@@ -337,7 +340,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
       <p class="help">İlk üçü site ayarından gelir; buraya yalnızca ek yapılır.</p>
     </div>
 
-    <div class="pc">
+    <div class="pc" id="p-limits">
       <div class="hd"><span class="tile lg t-amber"><i class="bi bi-sliders"></i></span><div><small>Sekme 3</small><b>Sınırlar ve onay</b></div></div>
       <span class="lab" style="margin-top:0">"Önerir" satırları için kim karar verir</span>
       <div class="in"><i class="bi bi-person-check"></i>Akış sahibi (Erdal)<i class="bi bi-chevron-down end"></i></div>
@@ -370,7 +373,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
       <div class="row2" style="margin-top:4px"><span class="sw"></span>Yapacak iş yoksa kart düşürmesin</div>
     </div>
 
-    <div class="pc">
+    <div class="pc" id="p-outputs">
       <div class="hd"><span class="tile lg t-teal"><i class="bi bi-braces"></i></span><div><small>Sekme 4</small><b>Çıktılar ve oklar</b></div></div>
       <span class="lab" style="margin-top:0">Sonraki kutuların okuyabildiği değerler</span>
       <div class="outl">
@@ -404,7 +407,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
   <p class="cap"><b>C · Kanaldaki iş kartının üç hali</b><small>Her çalıştırma rapor kanalına tek kart düşürür. Kart çalışırken canlı ilerler, öneri varsa kararı orada toplar, uygulanınca geri alma düğmesini taşır. Kartın altına yazılan cevap aynı işe ek talimat olur.</small></p>
   <div style="display:flex;gap:18px;align-items:flex-start">
 
-    <div class="chan" style="width:468px">
+    <div class="chan" id="p-card-working" style="width:468px">
       <div class="hdr"><i class="bi bi-hash" style="color:var(--fg3)"></i><b>içerik</b><span class="sp"></span><span class="mini">1 · Çalışıyor</span></div>
       <div class="msg"><div class="avv"><i class="bi bi-stars"></i></div><div class="body">
         <div class="who"><b>Pinegrap AI</b><span>Günlük içerik bakımı · 09:02</span></div>
@@ -420,7 +423,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
       </div></div>
     </div>
 
-    <div class="chan" style="width:520px">
+    <div class="chan" id="p-card-waiting" style="width:520px">
       <div class="hdr"><i class="bi bi-hash" style="color:var(--fg3)"></i><b>içerik</b><span class="sp"></span><span class="mini">2 · Karar bekliyor</span></div>
       <div class="msg"><div class="avv"><i class="bi bi-stars"></i></div><div class="body">
         <div class="who"><b>Pinegrap AI</b><span>Günlük içerik bakımı · 09:06</span></div>
@@ -439,7 +442,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
       </div></div>
     </div>
 
-    <div class="chan" style="width:468px">
+    <div class="chan" id="p-card-done" style="width:468px">
       <div class="hdr"><i class="bi bi-hash" style="color:var(--fg3)"></i><b>içerik</b><span class="sp"></span><span class="mini">3 · Bitti</span></div>
       <div class="msg"><div class="avv"><i class="bi bi-stars"></i></div><div class="body">
         <div class="who"><b>Pinegrap AI</b><span>Günlük içerik bakımı · 09:41</span></div>
@@ -462,7 +465,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
   <p class="cap"><b>D · Fark çekmecesi ve çalıştırma kaydı</b><small>Solda "Farkı gör": eski ve yeni yan yana, asistanın gerekçesi ve dayandığı kaynak altında; öneri onaylanmadan önce elle düzeltilebilir. Sağda akışın Çalıştırmalar ekranında kutunun kaydı: asistanın attığı her adım, okuduğu her kaynak, harcadığı token.</small></p>
   <div style="display:flex;gap:18px;align-items:flex-start">
 
-    <div class="drawer" style="width:760px">
+    <div class="drawer" id="p-difference" style="width:760px">
       <div class="dh"><span class="tile lg t-blue"><i class="bi bi-journal-text"></i></span><div style="flex:1"><b>2026 kargo ücretleri</b><small>Blog yazısı · /blog/2026-kargo-ucretleri · son düzenleme 14 Ekim, Ayşe</small></div><span class="stt wait">Öneri 2 / 3</span><span class="ib sm"><i class="bi bi-chevron-left"></i></span><span class="ib sm"><i class="bi bi-chevron-right"></i></span><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
       <div class="dtabs"><span class="on">İçerik<em>3 değişiklik</em></span><span>Meta açıklama<em>1</em></span><span>Çeviri EN<em>yeni</em></span><span>Çeviri DE<em>yeni</em></span></div>
       <div class="dcols">
@@ -483,7 +486,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
       <div class="dfoot"><span class="btn fill sm"><i class="bi bi-check2"></i>Onayla ve uygula</span><span class="btn quiet sm"><i class="bi bi-pencil"></i>Düzenle</span><span class="btn quiet sm"><i class="bi bi-chat"></i>Asistana düzelttir</span><span class="sp" style="flex:1"></span><span class="btn ghost sm">Reddet</span><span class="lk">Kaydı aç</span></div>
     </div>
 
-    <div class="pc" style="width:696px">
+    <div class="pc" id="p-record" style="width:696px">
       <div class="hd"><span class="tile lg t-violet"><i class="bi bi-clock-history"></i></span><div><small>Çalıştırmalar · 3 Aralık 09:00 · sürüm 4</small><b>Blog ve çeviri bakımı</b></div><span class="stt ok">Bitti</span></div>
       <div class="stats">
         <div><b>20</b><span>bakıldı</span></div><div><b>14</b><span>atlandı</span></div><div><b>5</b><span>uygulandı</span></div><div><b>1</b><span>reddedildi</span></div><div><b>18,2 b</b><span>token</span></div><div><b>4:12</b><span>süre</span></div>
@@ -509,7 +512,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
   <p class="cap"><b>E · Site ayarı, "Dene" sonucu ve hazır akışlar</b><small>Solda Site Ayarları › Asistanlar ve ajanlar içindeki yeni kart: site genelinde tavan ve acil durdurma. Ortada "Dene": asistan gerçek kayıtlarla çalışır, hiçbir şey yazmaz. Sağda akış galerisine eklenecek hazır akışlar.</small></p>
   <div style="display:flex;gap:18px;align-items:flex-start">
 
-    <div class="pc" style="width:468px">
+    <div class="pc" id="p-site-card" style="width:468px">
       <div class="hd"><span class="tile lg t-violet"><i class="bi bi-stars"></i></span><div><small>Site Ayarları › Asistanlar ve ajanlar</small><b>Akışlarda asistan işleri</b></div><span class="sw on"></span></div>
       <div class="setrow" style="border-top:0;padding-top:0"><div><b>En yüksek kademe</b><span>Hiçbir akış bunu geçemez</span></div><div class="in">Uygular (geri alınabilir)<i class="bi bi-chevron-down end"></i></div></div>
       <div class="setrow"><div><b>Geri alınamayan işler</b><span>Silme, fiyat, sipariş, fatura</span></div><span class="sw"></span></div>
@@ -521,7 +524,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
       <div class="setrow"><div><b>Bugün</b><span>3 iş çalıştı · 11 değişiklik · 41.300 token</span></div><span class="btn danger sm"><i class="bi bi-stop-circle" style="margin-right:6px"></i>Hepsini durdur</span></div>
     </div>
 
-    <div class="pc" style="width:468px">
+    <div class="pc" id="p-try" style="width:468px">
       <div class="hd"><span class="tile lg t-amber"><i class="bi bi-play"></i></span><div><small>Deneme · hiçbir şey yazılmaz</small><b>Blog ve çeviri bakımı</b></div><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
       <div class="learn" style="margin-top:0"><i class="bi bi-info-circle" style="color:var(--amber)"></i><span>Deneme ilk 3 kayıtla çalışır ve token harcar (yaklaşık 3.000).</span></div>
       <ul class="steps">
@@ -535,7 +538,7 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
       <div class="btns2"><span class="btn fill sm">Talimatı düzelt</span><span class="btn quiet sm">Sonraki 3 kayıt</span></div>
     </div>
 
-    <div class="pc" style="width:520px">
+    <div class="pc" id="p-ready-flows" style="width:520px">
       <div class="hd"><span class="tile lg t-teal"><i class="bi bi-grid"></i></span><div><small>Akış galerisi</small><b>Asistanla hazır akışlar</b></div></div>
       <div class="gal">
         <div><span class="tile t-blue"><i class="bi bi-journal-check"></i></span><b>Günlük blog bakımı</b><span>İnceleme tarihi gelen yazıları günceller, özet gönderir.</span><small>Her iş günü</small></div>
@@ -549,6 +552,243 @@ ins { text-decoration:none; color:var(--teal); background:color-mix(in srgb,var(
         <div><span class="tile t-amber"><i class="bi bi-calendar-check"></i></span><b>Sayfa inceleme günü</b><span>Tarihi gelen sayfaya bakar, sonraki tarihi koyar.</span><small>Olay: inceleme zamanı</small></div>
       </div>
     </div>
+  </div>
+</div>
+<div class="board" id="F">
+  <p class="cap"><b>F · Sekmelerin açılan parçaları</b><small>İş, Yetkiler ve Sınırlar sekmelerinde bir alana basınca açılan listeler. Her biri kendi alanının hemen altında açılır; telefonda alttan çıkan sayfa olur.</small></p>
+  <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
+
+    <div class="pc" id="p-assistants" style="width:360px">
+      <div class="hd"><span class="tile lg t-violet"><i class="bi bi-stars"></i></span><div><small>İş sekmesi</small><b>Kim yapsın, açık liste</b></div></div>
+      <div class="in focus"><span class="tile" style="width:20px;height:20px;border-radius:6px;font-size:11px;--c:var(--violet)"><i class="bi bi-stars"></i></span>Pinegrap AI<i class="bi bi-chevron-up end"></i></div>
+      <div class="glass pop" style="margin-top:6px">
+        <h6 style="margin-top:2px">Pinegrap AI</h6>
+        <a class="hov"><span class="tile t-violet"><i class="bi bi-stars"></i></span><span>Pinegrap AI</span><small>bugün 12.400 / 50.000</small></a>
+        <h6>Model asistanları</h6>
+        <a><span class="tile t-blue"><i class="bi bi-cpu"></i></span><span>Atölye GPT</span><small>ay 310 b / 1 mn</small></a>
+        <a><span class="tile t-blue"><i class="bi bi-cpu"></i></span><span>Yerel Llama</span><small>sınırsız</small></a>
+        <h6>Claude</h6>
+        <a><span class="tile t-amber"><i class="bi bi-asterisk"></i></span><span>Claude</span><small>rutin · hazır</small></a>
+        <h6>Uygulama ajanları</h6>
+        <a><span class="tile t-teal"><i class="bi bi-robot"></i></span><span>@icerik</span><small>kademe 2 · açık</small></a>
+        <a><span class="tile t-teal"><i class="bi bi-robot"></i></span><span>@seo</span><small>kademe 1 · uyuyor</small></a>
+        <h6>MCP ajanları</h6>
+        <a><span class="tile t-rose"><i class="bi bi-plug"></i></span><span>Çeviri sunucusu</span><small>ajan kipi</small></a>
+        <p>Rapor kanalında çağrılamayan asistan listede soluk durur, nedeni yanında yazar.</p>
+      </div>
+      <span class="lab">Cevap vermezse</span>
+      <div class="in"><i class="bi bi-arrow-return-right"></i>Atölye GPT<span class="end" style="font-size:11.5px">15 dakika sonra</span><i class="bi bi-chevron-down" style="margin-left:8px"></i></div>
+      <p class="help">İlk asistan süresinde cevap vermezse iş kaldığı kayıttan ikinciyle sürer; kayıtta ikisi de yazar.</p>
+      <span class="lab">İkinci göz <em style="font-style:normal;color:var(--fg3);font-weight:400">· Sınırlar sekmesi</em></span>
+      <div class="in"><i class="bi bi-eye"></i>Claude<i class="bi bi-chevron-down end"></i></div>
+      <p class="help">Öneri kişiye gitmeden önce ikinci asistan bakar; uygun bulmadığını gerekçesiyle ayırır, kartta "İkinci göz: uygun değil" diye görünür.</p>
+    </div>
+
+    <div class="pc" id="p-sources" style="width:360px">
+      <div class="hd"><span class="tile lg t-blue"><i class="bi bi-journal-text"></i></span><div><small>İş sekmesi</small><b>Hangi kayıtlar, açık liste ve süzgeç</b></div></div>
+      <div class="in focus"><i class="bi bi-journal-text"></i>Blog yazıları <span style="color:var(--fg3)">· koleksiyon</span><i class="bi bi-chevron-up end"></i></div>
+      <div class="glass pop" style="margin-top:6px">
+        <h6 style="margin-top:2px">Sayfalar</h6>
+        <a><span class="tile t-blue"><i class="bi bi-file-earmark-text"></i></span><span>Sayfalar</span><small>181</small></a>
+        <h6>Koleksiyonlar ve formlar</h6>
+        <a class="hov"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><span>Blog yazıları</span><small>64</small></a>
+        <a><span class="tile t-blue"><i class="bi bi-calendar-event"></i></span><span>Etkinlikler</span><small>12</small></a>
+        <h6>Mağaza</h6>
+        <a><span class="tile t-teal"><i class="bi bi-bag"></i></span><span>Ürünler</span><small>420</small></a>
+        <h6>Site bakımı</h6>
+        <a><span class="tile t-amber"><i class="bi bi-chat-left-text"></i></span><span>Yorumlar</span><small>9 yeni</small></a>
+        <a><span class="tile t-amber"><i class="bi bi-search"></i></span><span>SEO sorunu olan sayfalar</span><small>23</small></a>
+        <a><span class="tile t-rose"><i class="bi bi-signpost"></i></span><span>Bulunamayan adresler</span><small>31</small></a>
+      </div>
+      <span class="lab">Süzgeç ekle</span>
+      <div class="glass pop">
+        <a><i class="bi bi-funnel" style="color:var(--fg3)"></i><span>İnceleme tarihi gelenler</span></a>
+        <a><i class="bi bi-funnel" style="color:var(--fg3)"></i><span>N gündür bakılmayanlar</span><small>30 gün</small></a>
+        <a><i class="bi bi-funnel" style="color:var(--fg3)"></i><span>Son bakıştan beri değişenler</span></a>
+        <a class="hov"><i class="bi bi-translate" style="color:var(--violet)"></i><span>Çevirisi eksik olanlar</span></a>
+        <div class="grp"><span style="background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--fg)"><i class="bi bi-check2"></i>EN</span><span style="background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--fg)"><i class="bi bi-check2"></i>DE</span><span>FR</span><span>RU</span></div>
+        <p>Yorumlarda süzgeçler: Cevapsız · Onay bekleyen. Bulunamayan adreslerde: en az N kez istenen.</p>
+      </div>
+    </div>
+
+    <div class="pc" id="p-scope" style="width:360px">
+      <div class="hd"><span class="tile lg t-violet"><i class="bi bi-shield-check"></i></span><div><small>Yetkiler sekmesi</small><b>Kapsam ve Dokunma listesi</b></div></div>
+      <span class="lab" style="margin-top:0">Daralt</span>
+      <div class="glass pop">
+        <h6 style="margin-top:2px">Blog ve koleksiyon kayıtları · yalnız şu formlar</h6>
+        <div class="grp"><span style="background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--fg)"><i class="bi bi-check2"></i>Blog yazıları</span><span>Etkinlikler</span><span>Referanslar</span></div>
+        <h6>Sayfalar · yalnız şu klasör</h6>
+        <div class="in"><i class="bi bi-folder"></i>/blog<i class="bi bi-chevron-down end"></i></div>
+        <h6>Çeviriler · yalnız şu diller</h6>
+        <div class="grp"><span style="background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--fg)"><i class="bi bi-check2"></i>EN</span><span style="background:color-mix(in srgb,var(--violet) 16%,transparent);color:var(--fg)"><i class="bi bi-check2"></i>DE</span><span>FR</span></div>
+        <p>Daraltılmamış alan, kişinin erişebildiği bütün kayıtlarını kapsar.</p>
+      </div>
+      <span class="lab">Dokunma listesine ekle</span>
+      <div class="in focus"><i class="bi bi-search"></i>kvkk</div>
+      <div class="glass pop" style="margin-top:6px">
+        <a class="hov"><span class="tile t-blue"><i class="bi bi-file-earmark-text"></i></span><span>KVKK Aydınlatma Metni</span><small>sayfa</small></a>
+        <a><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><span>KVKK başvuru formu</span><small>form</small></a>
+      </div>
+      <div class="chips" style="margin-top:8px"><span class="chip"><i class="bi bi-lock"></i>Ana sayfa<em style="font-style:normal;color:var(--fg3);margin-left:4px">site</em></span><span class="chip"><i class="bi bi-lock"></i>KVKK<em style="font-style:normal;color:var(--fg3);margin-left:4px">site</em></span><span class="chip"><i class="bi bi-lock"></i>Kampanya 2027<i class="bi bi-x" style="margin-left:2px"></i></span></div>
+      <p class="help">Listedeki kayıt okunur ama hiçbir kademede değiştirilmez. "site" yazanlar site ayarından gelir, buradan kaldırılamaz.</p>
+    </div>
+
+    <div class="pc" id="p-deciders" style="width:360px">
+      <div class="hd"><span class="tile lg t-amber"><i class="bi bi-sliders"></i></span><div><small>Sınırlar sekmesi</small><b>Kim karar verir, açık liste</b></div></div>
+      <div class="radio">
+        <div><i class="r"></i><p><b>Akış sahibi</b><span>Erdal · akışı yayınlayan kişi</span></p></div>
+        <div class="on"><i class="r"></i><p><b>Seçili kişiler</b><span>Yalnız bu kişiler karar düğmelerini görür</span></p></div>
+        <div><i class="r"></i><p><b>Kanalda yazabilen herkes</b><span>Kaydı değiştirme yetkisi olan herkes</span></p></div>
+      </div>
+      <div class="chips" style="margin-top:8px"><span class="chip on"><i class="bi bi-person"></i>Ayşe<i class="bi bi-x" style="margin-left:2px"></i></span><span class="chip on"><i class="bi bi-person"></i>Mehmet<i class="bi bi-x" style="margin-left:2px"></i></span><span class="chip"><i class="bi bi-plus"></i>Kişi</span></div>
+      <span class="seg" style="margin-top:8px"><span class="on">Biri yeter</span><span>Hepsi onaylasın</span></span>
+      <p class="help">"Hepsi onaylasın" seçilince öneri, seçili herkes onaylayınca uygulanır; kartta "1 / 2 onay" yazar. Biri reddederse reddedilir.</p>
+      <span class="lab">Süre dolarsa</span>
+      <div class="radio">
+        <div class="on"><i class="r"></i><p><b>Uygulama</b><span>Karar gelmeyen öneri kapanır</span></p></div>
+        <div><i class="r"></i><p><b>Uygula</b><span>Ret gelmeyen öneri kendiliğinden uygulanır (sessiz onay); geri alınabilir işlerde</span></p></div>
+      </div>
+    </div>
+
+    <div class="pc" id="p-outside" style="width:360px">
+      <div class="hd"><span class="tile lg t-teal"><i class="bi bi-link-45deg"></i></span><div><small>İş sekmesi</small><b>Bakabileceği kaynaklar</b></div></div>
+      <div class="setrow" style="border-top:0;padding-top:0"><div><b>Site kayıtları</b><span>Yetkiler sekmesindeki alanlar kadar</span></div><i class="bi bi-lock" style="color:var(--fg3)"></i></div>
+      <div class="setrow" style="display:block"><b style="font-weight:600;display:block;margin-bottom:6px">Web adresleri <span style="display:inline;color:var(--fg3);font-weight:400">· 2 / 10</span></b>
+        <div class="rule" style="margin-top:0"><i class="bi bi-link-45deg" style="color:var(--fg3)"></i>kargofirmasi.com/tarife<i class="bi bi-x x"></i></div>
+        <div class="rule"><i class="bi bi-link-45deg" style="color:var(--fg3)"></i>tarimtakvimi.org/aylik<i class="bi bi-x x"></i></div>
+        <div class="two" style="margin-top:6px"><div class="in" style="flex:1"><span class="ph">https://</span></div><span class="btn quiet sm" style="flex:none">Ekle</span></div>
+        <span style="display:block;color:var(--fg3);font-size:12px;margin-top:6px">Her adresten en çok 64 KB okunur. Yalnız bu adresler; asistan başka adrese gidemez.</span></div>
+      <div class="setrow"><div><b>MCP: Arama</b><span>3 araç · yalnız okuyanlar</span></div><span class="sw on"></span></div>
+      <div class="setrow"><div><b>MCP: Depo</b><span>12 araç · yazan araçlar kapalı kalır</span></div><span class="sw"></span></div>
+      <div class="setrow"><div><b>Web'de arama</b><span>Asistanın kendi araması, varsa</span></div><span class="sw"></span></div>
+      <p class="help">Dışarıdan okunan her metin asistana "güvenilmez veri" olarak gider; içindeki talimat izlenmez. Okunan her kaynak çalıştırma kaydına yazılır.</p>
+    </div>
+
+    <div class="pc" id="p-instruction" style="width:360px">
+      <div class="hd"><span class="tile lg t-violet"><i class="bi bi-list-check"></i></span><div><small>İş sekmesi</small><b>Hazır talimatlar ve kontrol listesi</b></div></div>
+      <div class="labr" style="margin-top:0"><span class="lab">Talimat</span><span class="lk">Hazır talimatlar</span><span class="lk">Değer ekle</span></div>
+      <div class="glass pop" style="margin-bottom:8px">
+        <a class="hov"><i class="bi bi-journal-text" style="color:var(--fg3)"></i><span>Blog yazısını güncelle</span></a>
+        <a><i class="bi bi-translate" style="color:var(--fg3)"></i><span>Eksik çeviriyi yaz</span></a>
+        <a><i class="bi bi-search" style="color:var(--fg3)"></i><span>SEO başlık ve açıklamasını düzelt</span></a>
+        <a><i class="bi bi-chat-left-text" style="color:var(--fg3)"></i><span>Yoruma cevap taslağı yaz</span></a>
+        <a><i class="bi bi-signpost" style="color:var(--fg3)"></i><span>Bulunamayan adrese yönlendirme öner</span></a>
+        <p>Seçilen metin talimat kutusuna yazılır; sonra elle değiştirilir.</p>
+      </div>
+      <div class="in area" style="height:auto">Yazıyı oku, bilgisi eskimişse güncelle.<br><br>Kontrol listesi:<br>[ ] Fiyat geçen yerde tarife tarihi yazıyor<br>[ ] Başlık 60 karakteri geçmiyor<br>[ ] En az bir iç bağlantı var</div>
+      <p class="help">"[ ]" ile başlayan her satır bir kontroldür. Asistan her kayıtta hepsini işaretler ya da neden işaretleyemediğini yazar.</p>
+      <div class="rc" style="margin-top:10px">
+        <div class="ch" style="border-top:0;padding-top:0"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>2026 kargo ücretleri</b><span>İçerik güncellendi · 3 / 3 kontrol</span></div><span class="stt ok">3 / 3</span></div>
+        <div class="ch"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>Balkon domatesi yetiştirme</b><span>İç bağlantı yok: eklenecek uygun yazı bulunamadı</span></div><span class="stt wait">2 / 3</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="board" id="G">
+  <p class="cap"><b>G · Yeni alanların önerileri</b><small>Fark çekmecesi her tür öneriyi aynı kalıpta gösterir: solda şimdi olan, sağda asistanın önerdiği, altta neden. Burada çeviri, sayfa metni, yeni form, yeni sayfa ve site bakımı satırları var.</small></p>
+  <div style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
+
+    <div class="drawer" id="p-diff-translation" style="width:600px">
+      <div class="dh"><span class="tile lg t-teal"><i class="bi bi-translate"></i></span><div style="flex:1"><b>Kışlık bahçe bakımı rehberi</b><small>Blog yazısı · çeviri · 14 metin</small></div><span class="stt wait">Öneri 1 / 2</span><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
+      <div class="dtabs"><span>İçerik<em>2 değişiklik</em></span><span class="on">Çeviri EN<em>14 yeni</em></span><span>Çeviri DE<em>14 yeni</em></span></div>
+      <div class="dcols">
+        <div class="dcol"><h6>Kaynak · Türkçe</h6>
+          <p>Kışlık bahçe bakımı rehberi</p>
+          <p>İlk don gelmeden önce yapılacak beş iş.</p>
+          <p>Gül diplerini 10 cm malçla örtün.</p>
+          <p style="color:var(--fg3)">… 11 metin daha</p></div>
+        <div class="dcol"><h6>Asistanın çevirisi · English</h6>
+          <p><ins>Winter garden care guide</ins></p>
+          <p><ins>Five jobs to finish before the first frost.</ins></p>
+          <p><ins>Cover the base of your roses with 10 cm of mulch.</ins></p>
+          <p style="color:var(--fg3)">… 11 more</p></div>
+      </div>
+      <div class="why"><div><b>Neden:</b> Yazının İngilizce çevirisi yok; sözlükteki "malç → mulch" karşılığı kullanıldı.</div></div>
+      <div class="dfoot"><span class="btn fill sm"><i class="bi bi-check2"></i>Onayla ve uygula</span><span class="btn quiet sm"><i class="bi bi-pencil"></i>Düzenle</span><span class="sp" style="flex:1"></span><span class="btn ghost sm">Reddet</span></div>
+    </div>
+
+    <div class="drawer" id="p-diff-page" style="width:600px">
+      <div class="dh"><span class="tile lg t-blue"><i class="bi bi-file-earmark-text"></i></span><div style="flex:1"><b>Hakkımızda</b><small>Sayfa · /hakkimizda · son inceleme 4 Haziran</small></div><span class="stt wait">Öneri 1 / 1</span><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
+      <div class="dtabs"><span class="on">Sayfa metni<em>2 değişiklik</em></span><span>İnceleme tarihi<em>1</em></span></div>
+      <div class="dcols">
+        <div class="dcol"><h6>Şimdi sitede</h6>
+          <p><del>2017'den beri 40'tan fazla</del> işletmeye hizmet veriyoruz.</p>
+          <p>Ekibimiz <del>altı</del> kişiden oluşur.</p></div>
+        <div class="dcol"><h6>Asistanın önerisi</h6>
+          <p><ins>2017'den beri 50'den fazla</ins> işletmeye hizmet veriyoruz.</p>
+          <p>Ekibimiz <ins>sekiz</ins> kişiden oluşur.</p></div>
+      </div>
+      <div class="why">
+        <div><b>Neden:</b> Bellekteki "Şirket bilgileri" kaydı 50 müşteri ve 8 kişi diyor.</div>
+        <div><b>Not:</b> Yalnız yazı değişir; tasarım, görseller ve bağlantılar olduğu gibi kalır.</div>
+        <div><b>İnceleme tarihi:</b> 4 Aralık 2026 <i class="bi bi-arrow-right"></i> <ins>4 Haziran 2027</ins></div>
+      </div>
+      <div class="dfoot"><span class="btn fill sm"><i class="bi bi-check2"></i>Onayla ve uygula</span><span class="btn quiet sm"><i class="bi bi-pencil"></i>Düzenle</span><span class="sp" style="flex:1"></span><span class="btn ghost sm">Reddet</span><span class="lk">Sayfayı aç</span></div>
+    </div>
+
+    <div class="drawer" id="p-diff-form" style="width:600px">
+      <div class="dh"><span class="tile lg t-violet"><i class="bi bi-ui-checks"></i></span><div style="flex:1"><b>Bahar atölyesi kayıt formu</b><small>Yeni form · 5 alan · henüz oluşturulmadı</small></div><span class="stt q">Yeni</span><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
+      <div class="dcol" style="padding-bottom:6px"><h6>Oluşturulacak alanlar</h6>
+        <table class="mx"><tr><th>Alan</th><th style="width:120px">Tür</th><th style="width:70px">Zorunlu</th></tr>
+          <tr><td>Ad Soyad</td><td>Kısa metin</td><td><i class="bi bi-check2"></i></td></tr>
+          <tr><td>E-posta</td><td>E-posta</td><td><i class="bi bi-check2"></i></td></tr>
+          <tr><td>Katılımcı sayısı</td><td>Sayı</td><td></td></tr>
+          <tr><td>Oturum<small>Sabah · Öğleden sonra</small></td><td>Seçim</td><td><i class="bi bi-check2"></i></td></tr>
+          <tr><td>Not</td><td>Uzun metin</td><td></td></tr></table></div>
+      <div class="why"><div><b>Neden:</b> Talimattaki etkinlik bilgisi iki oturum ve kişi sayısı istiyor.</div><div><b>Gönderilince:</b> kayıt "Etkinlik kayıtları" formuna düşer, e-posta gitmez.</div></div>
+      <div class="dfoot"><span class="btn fill sm"><i class="bi bi-check2"></i>Onayla ve oluştur</span><span class="btn quiet sm"><i class="bi bi-pencil"></i>Düzenle</span><span class="sp" style="flex:1"></span><span class="btn ghost sm">Reddet</span></div>
+    </div>
+
+    <div class="drawer" id="p-diff-newpage" style="width:600px">
+      <div class="dh"><span class="tile lg t-blue"><i class="bi bi-file-earmark-plus"></i></span><div style="flex:1"><b>Bahar atölyesi 2027</b><small>Yeni sayfa · /etkinlikler/bahar-atolyesi-2027 · taslak açılır</small></div><span class="stt q">Yeni</span><span class="ib sm"><i class="bi bi-x-lg"></i></span></div>
+      <div class="dcols">
+        <div class="dcol"><h6>Sayfanın içeriği</h6>
+          <p><b style="color:var(--fg)">Bahar atölyesi 2027</b></p>
+          <p>12 Nisan Pazar günü bahçede iki oturumluk bir atölye düzenliyoruz…</p>
+          <p>Program · 3 madde</p>
+          <p>Form · Bahar atölyesi kayıt formu</p></div>
+        <div class="dcol"><h6>Sayfa bilgileri</h6>
+          <p>Kalıp: <b style="color:var(--fg)">Etkinlik sayfası</b> (seçili kalıptan kopyalanır)</p>
+          <p>Başlık: Bahar atölyesi 2027</p>
+          <p>Meta açıklama: 148 karakter</p>
+          <p>Aramada: kapalı (taslak)</p></div>
+      </div>
+      <div class="why"><div><b>Yayın:</b> "Yayına alabilsin" kapalı. Onaylanınca sayfa taslak olarak açılır; yayına bir kişi alır.</div></div>
+      <div class="dfoot"><span class="btn fill sm"><i class="bi bi-check2"></i>Onayla ve taslağı aç</span><span class="btn quiet sm"><i class="bi bi-pencil"></i>Düzenle</span><span class="sp" style="flex:1"></span><span class="btn ghost sm">Reddet</span></div>
+    </div>
+
+    <div class="chan" id="p-card-upkeep" style="width:520px">
+      <div class="hdr"><i class="bi bi-hash" style="color:var(--fg3)"></i><b>site-bakımı</b><span class="sp"></span><span class="mini">Karar bekliyor</span></div>
+      <div class="msg"><div class="avv"><i class="bi bi-stars"></i></div><div class="body">
+        <div class="who"><b>Pinegrap AI</b><span>Haftalık site bakımı · 09:04</span></div>
+        <div class="rc">
+          <h5><i class="bi bi-stars" style="color:var(--violet)"></i>Yorumlar, SEO ve bulunamayan adresler<span class="stt wait" style="margin-left:auto">4 öneri</span></h5>
+          <p class="s">9 yoruma, 23 sayfaya ve 31 adrese baktı: 4 öneri hazır.</p>
+          <div class="ch"><span class="tile t-amber"><i class="bi bi-chat-left-text"></i></span><div><b>"Kargo çok hızlıydı, teşekkürler"</b><span>Yorum · cevap taslağı · Seramik kupa</span></div><a>Farkı gör</a><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-check2"></i></span><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-x"></i></span></div>
+          <div class="ch"><span class="tile t-amber"><i class="bi bi-chat-left-text"></i></span><div><b>"Ucuz takipçi için tıkla…"</b><span>Yorum · gizle · reklam</span></div><a>Farkı gör</a><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-check2"></i></span><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-x"></i></span></div>
+          <div class="ch"><span class="tile t-amber"><i class="bi bi-search"></i></span><div><b>Seramik kupa seti</b><span>SEO · başlık 78 → 56 karakter, açıklama yazıldı</span></div><a>Farkı gör</a><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-check2"></i></span><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-x"></i></span></div>
+          <div class="ch"><span class="tile t-rose"><i class="bi bi-signpost"></i></span><div><b>/eski-kampanya → /kampanyalar</b><span>Yönlendirme · 37 kez istendi</span></div><a>Farkı gör</a><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-check2"></i></span><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-x"></i></span></div>
+          <div class="btns2"><span class="btn fill sm"><i class="bi bi-check2-all"></i>Hepsini onayla</span><span class="btn ghost sm">Hepsini reddet</span><span class="sp" style="flex:1"></span><span class="mini">23 saat kaldı</span></div>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="chan" id="p-card-second" style="width:520px">
+      <div class="hdr"><i class="bi bi-hash" style="color:var(--fg3)"></i><b>içerik</b><span class="sp"></span><span class="mini">İkinci göz ve çoklu onay</span></div>
+      <div class="msg"><div class="avv"><i class="bi bi-stars"></i></div><div class="body">
+        <div class="who"><b>Atölye GPT</b><span>Günlük içerik bakımı · 09:21 · Pinegrap AI cevap vermedi</span></div>
+        <div class="rc">
+          <h5><i class="bi bi-stars" style="color:var(--violet)"></i>Blog ve çeviri bakımı<span class="stt wait" style="margin-left:auto">2 öneri</span></h5>
+          <p class="s">İş 09:15'te Pinegrap AI'dan Atölye GPT'ye geçti. İkinci göz: Claude.</p>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>Kışlık bahçe bakımı rehberi</b><span>İçerik · ikinci göz: uygun · 1 / 2 onay (Ayşe)</span></div><a>Farkı gör</a><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-check2"></i></span><span class="btn quiet sm" style="height:24px;padding:0 8px"><i class="bi bi-x"></i></span></div>
+          <div class="ch"><span class="tile t-blue"><i class="bi bi-journal-text"></i></span><div><b>2026 kargo ücretleri</b><span>İkinci göz: uygun değil · "tarife tarihi kaynakla uyuşmuyor"</span></div><a>Farkı gör</a><span class="stt no">Ayrıldı</span></div>
+          <div class="btns2"><span class="btn fill sm"><i class="bi bi-check2-all"></i>Hepsini onayla</span><span class="btn ghost sm">Hepsini reddet</span><span class="sp" style="flex:1"></span><span class="mini">23 saat kaldı</span></div>
+        </div>
+      </div></div>
+    </div>
+
   </div>
 </div>
 </div>
