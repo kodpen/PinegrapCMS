@@ -1173,10 +1173,16 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // and nothing written when the site keeps no stock per location).
     $stock_location_id = pg_stock_order_location_save($order_id);
     $stock_ref = (string) ($order['order_number'] ?? $order_id);
+    $preorder_today = pg_preorder_today();
 
     foreach ($lines as $product) {
         $quantity = $product['quantity'];
         $contact_group_id = $product['contact_group_id'];
+
+        // A line sold while its product's pre-order runs keeps the date, so
+        // the order page and receipts show the note of the sale, not of
+        // today's product; read before the line takes stock.
+        pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
 
         // Stock and a calendar event's spots.
         pg_order_complete_line_stock($product, $stock_left, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
