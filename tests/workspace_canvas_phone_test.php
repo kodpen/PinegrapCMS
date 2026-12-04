@@ -43,4 +43,14 @@ function test_workspace_canvas_phone_data_list()
 	preg_match('/\.ws-wt-fab \{([^}]*)\}/', $css, $rule);
 	pg_assert_true(!empty($rule), 'the placing rule is there');
 	pg_assert_true(!preg_match('/\b(width|height|padding|font|color|background|border|shadow)\b/', $rule[1]), 'the screen\'s class only places the button');
+
+	// The empty list's own New table stands alone (#13222).
+	pg_assert_true(strpos($screen, "\$fab = \$empty_list ? '' : '<button") !== false, 'no floating New table beside the empty list\'s own');
+
+	// The footer keeps room under its last line for a floating button.
+	pg_assert_true(strpos($css, 'html:has(.ws-wt-fab) #footer') !== false, 'the footer clears Data\'s New table');
+	pg_assert_true(strpos($css, 'html:has(.ws-mycal-screen .ws-mycal-fab:not(.d-none)) #footer') !== false, 'the footer clears My calendar\'s New plan');
+
+	// The floating button's rule is its own, not part of the board's picker rule.
+	pg_assert_true(!preg_match('/\.ws-cb-picker,\s*(\/\*.*?\*\/\s*)?\.ws-wt-fab/s', $css), 'the picker is not placed as the floating button');
 }

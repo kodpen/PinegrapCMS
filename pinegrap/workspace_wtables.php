@@ -893,6 +893,7 @@ if (!$table) {
     $deleted_view = ws_wtable_bin_ready() && (($_GET['view'] ?? '') === 'deleted');
 
     $bulk_delete = '';
+    $empty_list = false;
 
     if ($deleted_view) {
         $list_name = WS_WTABLE_LIST_DELETED;
@@ -954,7 +955,8 @@ if (!$table) {
 
         // Before the first table the list says what a table is for, with
         // New table; a search that finds nothing is the driver's own line.
-        $list_html = empty($tables)
+        $empty_list = empty($tables);
+        $list_html = $empty_list
             ? ws_empty_screen_html('amber', 'bi-table', ($scope === 'shared') ? lang('Nothing is shared with you yet') : lang('No table yet'),
                 lang('A table keeps rows of your own columns: text, numbers, money, dates, people, statuses and formulas. Share it with a colleague or a channel.'),
                 '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>')
@@ -1053,8 +1055,9 @@ if (!$table) {
     }
 
     // On a phone New table floats at the bottom right of the screen, in
-    // place of the toolbar's button.
-    $fab = '<button type="button" class="pg-button pg-button-fill ws-wt-fab sm:d-none" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>';
+    // place of the toolbar's button; the empty list's own New table stands
+    // alone, so the floating one comes with the first table.
+    $fab = $empty_list ? '' : '<button type="button" class="pg-button pg-button-fill ws-wt-fab sm:d-none" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>';
 
     $body = $import_card . $list_html . $windows . $fab;
 
