@@ -165,6 +165,41 @@ function pg_tax_exempt_box($posted, $tax_on, $exempt_on)
 }
 
 /**
+ * The tax-exempt box as a checkout form draws it from the order: ticked only
+ * when the order is exempt by the box. An exemption a VIES-confirmed VAT id
+ * set (orders.vat_id) is the reverse charge, not the box: drawn ticked from
+ * it, the box would keep the order untaxed after the customer changes the
+ * billing country or clears the id, since the posted box decides then. Pure.
+ *
+ * @param array|null $order a row of orders (tax_exempt, vat_id when present)
+ * @return string '1' or ''
+ */
+function pg_tax_exempt_box_start($order)
+{
+    if (!is_array($order) || ((string) ($order['tax_exempt'] ?? '') !== '1')) {
+        return '';
+    }
+
+    return (trim((string) ($order['vat_id'] ?? '')) === '') ? '1' : '';
+}
+
+/**
+ * The VIES-confirmed VAT id an order carries, '' for none or before the
+ * migration step adds the column.
+ *
+ * @param string|int $order_id
+ * @return string
+ */
+function pg_vat_order_id($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_vat_order_ready()) {
+        return '';
+    }
+
+    return (string) db_value("SELECT vat_id FROM orders WHERE id = '" . (int) $order_id . "'");
+}
+
+/**
  * Runs the check for a checkout form and writes the order's VAT columns.
  * Called after the form's own checks, before its orders UPDATE; answers the
  * tax_exempt value that UPDATE writes. A refusal marks the tax number box;
@@ -186,6 +221,10 @@ function pg_vat_checkout_apply($form, $tax_exempt, $order_id, $notice_form = nul
     );
 
     if (!defined('ECOMMERCE_TAX') || !ECOMMERCE_TAX || !pg_vat_order_ready() || !$form->field_in_session('tax_number')) {
+        // No check stands behind this submit: a reverse charge confirmed on
+        // an earlier one (another form, the tax then on) no longer applies.
+        pg_vat_order_write($order_id, pg_vat_order_fields_empty());
+
         return $tax_exempt;
     }
 
@@ -250,7 +289,8 @@ function pg_vat_order_write($order_id, array $fields)
 /**
  * The line an order with a VIES-confirmed VAT id carries on its screen and
  * printout: the reverse charge, the id, when VIES confirmed it and, when VIES
- * gave one, the consultation number. '' for an order without a confirmed id.
+ * gave one, the consultation number. '' for an order without a confirmed id
+ * or one that is not tax-exempt.
  *
  * @param array $order a row of orders (vat_id, vat_checked_at, vat_request_id)
  * @return string plain text, not escaped
@@ -259,7 +299,8 @@ function pg_vat_order_note(array $order)
 {
     $vat_id = trim((string) ($order['vat_id'] ?? ''));
 
-    if ($vat_id === '') {
+    // An order charged VAT carries no reverse charge, whatever id it kept.
+    if (($vat_id === '') || (array_key_exists('tax_exempt', $order) && ((string) $order['tax_exempt'] !== '1'))) {
         return '';
     }
 
