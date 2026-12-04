@@ -149,6 +149,42 @@ function pg_campaign_test_fields($user_id)
 }
 
 /**
+ * The body of a test as the campaign send makes it for one address: merge
+ * fields filled, and a commercial plain text mail ending with the
+ * organization and the preferences link of that address, as
+ * email_campaign_job.php ends it. An HTML body keeps its footer, without
+ * the reference code and address id a recipient row would give.
+ *
+ * @param array  $campaign subject, body, format, purpose
+ * @param array  $fields   merge fields for replace_variables()
+ * @param string $address  the address the test goes to
+ * @param string $base     scheme, host and software directory, no trailing
+ *                         slash (null: this site's)
+ * @return string
+ */
+function pg_campaign_test_body(array $campaign, array $fields, $address, $base = null)
+{
+    $format = ((string) ($campaign['format'] ?? '') === 'plain_text') ? 'plain_text' : 'html';
+    $body = replace_variables(array('content' => (string) $campaign['body'], 'fields' => $fields, 'format' => $format));
+
+    if ($format === 'html') {
+        return str_replace(array('<reference_code></reference_code>', '<email_address_id></email_address_id>'), '', $body);
+    }
+
+    if ((string) ($campaign['purpose'] ?? '') === 'commercial') {
+        if ($base === null) {
+            $base = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY;
+        }
+
+        $body .= "\n\n\n" . pg_mail_organization_line(pg_mail_organization()) . "\n\n"
+            . lang('Update email preferences or unsubscribe') . ':' . "\n\n"
+            . $base . '/email_preferences.php?' . pg_email_preferences_query((string) $address);
+    }
+
+    return $body;
+}
+
+/**
  * Sends the test. The campaign row is given without its id, so the mail
  * carries no bounce reference and nothing is counted against the campaign;
  * the web version and preferences links of the stored body lead nowhere in
@@ -163,15 +199,14 @@ function pg_campaign_test_fields($user_id)
 function pg_campaign_test_send(array $campaign, array $addresses, $user_id)
 {
     $merge = pg_campaign_test_fields($user_id);
-    $format = ((string) ($campaign['format'] ?? '') === 'plain_text') ? 'plain_text' : 'html';
     $subject = pg_campaign_test_subject(replace_variables(array('content' => (string) $campaign['subject'], 'fields' => $merge['fields'], 'format' => 'plain_text')));
-    $body = replace_variables(array('content' => (string) $campaign['body'], 'fields' => $merge['fields'], 'format' => $format));
-    $body = str_replace(array('<reference_code></reference_code>', '<email_address_id></email_address_id>'), '', $body);
     unset($campaign['id'], $campaign['email_campaign_id'], $campaign['bcc_email_address']);
     $sent = 0;
     $failed = array();
 
     foreach ($addresses as $address) {
+        $body = pg_campaign_test_body($campaign, $merge['fields'], $address);
+
         if (email(pg_email_campaign_mail_properties($campaign, $address, $merge['name'], $subject, $body))) {
             $sent++;
         } else {

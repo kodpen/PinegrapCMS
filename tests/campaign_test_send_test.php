@@ -68,3 +68,21 @@ function test_campaign_test_panel_on_the_card()
 	pg_assert_false(strpos(pg_campaign_content_card(array('mode' => 'add')), 'send_test') !== false, 'nothing stored yet on create: no test');
 	pg_assert_false(strpos(pg_campaign_content_card(array('mode' => 'read', 'test' => array('own' => 'a@b.co', 'samples' => 0))), 'send_test') !== false, 'a sent campaign: no test');
 }
+
+function test_campaign_test_plain_text_footer()
+{
+	$campaign = array('subject' => 'Hi', 'body' => 'Hello ^^first_name^^', 'format' => 'plain_text', 'purpose' => 'commercial');
+	$fields = pg_mail_merge_contact_fields(array('first_name' => 'Ann'));
+	$body = pg_campaign_test_body($campaign, $fields, 'me@example.com', 'https://site.example');
+	pg_assert_contains('Hello Ann', $body, 'merge fields filled');
+	pg_assert_contains(lang('Update email preferences or unsubscribe') . ':', $body, 'a commercial plain text test ends as the campaign does');
+	pg_assert_contains('https://site.example/email_preferences.php?' . pg_email_preferences_query('me@example.com'), $body, 'the preferences link of the address it goes to');
+
+	$campaign['purpose'] = 'transactional';
+	pg_assert_false(strpos(pg_campaign_test_body($campaign, $fields, 'me@example.com', 'https://site.example'), 'email_preferences.php') !== false, 'no footer on a transactional one');
+
+	$html = array('subject' => 'Hi', 'body' => '<p>^^first_name^^</p><a href="x?r=<reference_code></reference_code>&id=<email_address_id></email_address_id>">v</a>', 'format' => 'html', 'purpose' => 'commercial');
+	$out = pg_campaign_test_body($html, pg_mail_merge_contact_fields(array('first_name' => '<b>')), 'me@example.com');
+	pg_assert_contains('&lt;b&gt;', $out, 'a name escaped in HTML');
+	pg_assert_false(strpos($out, '<reference_code>') !== false || strpos($out, '<email_address_id>') !== false, 'no reference code, no address id');
+}
