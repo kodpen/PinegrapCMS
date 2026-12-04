@@ -85840,11 +85840,22 @@ const StyleDesigner = (function () {
         _sdProto.ui.play.title = label;
         _sdProto.ui.play.setAttribute('aria-label', label);
         _sdProto.ui.share.hidden = !_pgPrototypeShareReady();
+        _sdProtoViewOnlyMark();
+    }
+
+    // Viewing only (K2): the active tab locked or the design open in view
+    // mode. The strip shows; Sketch, New page, Tidy up and the one-page
+    // card's buttons are not offered. Called again by _collabSetMode() when
+    // view mode starts or ends while the view is open.
+    function _sdProtoViewOnlyMark() {
+        var ui = _sdProto.ui;
+        if (!ui) return;
         var active = _pgPageByKey(_activeKey);
         var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');
-        _sdProto.ui.viewOnly.hidden = !viewOnly;
-        _sdProto.ui.sketchBtn.disabled = viewOnly;
-        _sdProto.ui.sketchNew.disabled = viewOnly;
+        ui.viewOnly.hidden = !viewOnly;
+        ui.sketchBtn.disabled = viewOnly;
+        ui.sketchNew.disabled = viewOnly;
+        ui.oneCard.hidden = !(_sdProto.onePage && !viewOnly && !_sdIsContentLevel() && ui.state.hidden);
         _sdProtoTidyMark();
     }
 
@@ -85972,8 +85983,9 @@ const StyleDesigner = (function () {
         _sdProtoViewMarks();
         _sdProtoArrangeMark();
         // One page: the card to add the next, for an operator who may add
-        // one (not a content-level one, not in view mode).
-        ui.oneCard.hidden = !(pages === 1 && !_sdIsContentLevel() && _collab.mayEdit !== false);
+        // one (not a content-level one, not viewing only).
+        _sdProto.onePage = pages === 1;
+        _sdProtoViewOnlyMark();
         // A new arrangement starts from Fit, so a zoom to a frame is
         // forgotten; a redraw keeps it and names its frame again.
         if (first) {
@@ -92185,6 +92197,8 @@ const StyleDesigner = (function () {
         }
         var saveBtn = document.getElementById('sd-ajax-save');
         if (saveBtn) saveBtn.disabled = !mayEdit;
+        // The Prototype view's viewing-only marks follow (K2).
+        if (_sdProto.open) _sdProtoViewOnlyMark();
     }
 
     // The note the locked-out session leaves is the editor's OWN per-node

@@ -433,10 +433,10 @@ function test_designer_canvas_bar_prototype_menus()
 	$start = designer_canvas_bar_fn($js, '_sdProtoShareStart');
 	pg_assert_contains('return (page && page.page_id > 0 && page.page_draft && !page.pickedPending) ? page.page_id : 0;', $start, 'at the selected saved draft, else the first');
 	pg_assert_contains('_sdProto.ui.share.hidden = !_pgPrototypeShareReady();', designer_canvas_bar_fn($js, '_sdProtoPlayState'), 'shown as the Preview menu\'s row is');
-	$bar = designer_canvas_bar_fn($js, '_sdProtoPlayState');
+	$bar = designer_canvas_bar_fn($js, '_sdProtoViewOnlyMark');
 	pg_assert_contains("var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');", $bar, 'view mode or a locked tab');
-	pg_assert_contains('_sdProto.ui.sketchBtn.disabled = viewOnly;', $bar, 'Sketch disabled in view mode');
-	pg_assert_contains('_sdProto.ui.sketchNew.disabled = viewOnly;', $bar, 'New page disabled in view mode');
+	pg_assert_contains('ui.sketchBtn.disabled = viewOnly;', $bar, 'Sketch disabled in view mode');
+	pg_assert_contains('ui.sketchNew.disabled = viewOnly;', $bar, 'New page disabled in view mode');
 	pg_assert_contains('_sdProtoTidyMark();', $bar, 'Tidy up disabled in view mode (and in the site map)');
 	pg_assert_contains('ui.tidy.disabled = viewOnly || tree;', designer_canvas_bar_fn($js, '_sdProtoTidyMark'), 'Tidy up off while viewing only');
 
@@ -481,4 +481,19 @@ function test_designer_canvas_bar_prototype_problems_while_reading()
 	pg_assert_contains('ui.problemsBtn.disabled = true;', $state, 'the button waits');
 	pg_assert_contains("ui.problemsTxt.textContent = _sdT('Problems');", $state, 'its word is plain Problems');
 	pg_assert_contains("ui.problemsBtn.classList.remove('sd-proto-problems-broken', 'sd-proto-problems-warn');", $state, 'without a colour');
+}
+
+// Viewing only follows view mode while the Prototype view is open: the
+// strip, Sketch, New page, Tidy up and the one-page card change with it,
+// and the card is not offered for a locked tab either.
+function test_designer_canvas_bar_prototype_view_only_follows_lock()
+{
+	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
+	pg_assert_contains('if (_sdProto.open) _sdProtoViewOnlyMark();', designer_canvas_bar_fn($js, '_collabSetMode'), 'a change of view mode marks the open view');
+	$mark = designer_canvas_bar_fn($js, '_sdProtoViewOnlyMark');
+	pg_assert_contains("var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');", $mark, 'view mode or a locked tab');
+	pg_assert_contains('ui.oneCard.hidden = !(_sdProto.onePage && !viewOnly && !_sdIsContentLevel() && ui.state.hidden);', $mark, 'the one-page card follows it');
+	pg_assert_contains('_sdProtoTidyMark();', $mark, 'and Tidy up');
+	pg_assert_contains('_sdProtoViewOnlyMark();', designer_canvas_bar_fn($js, '_sdProtoPlayState'), 'Play and Share mark it too');
+	pg_assert_contains('_sdProto.onePage = pages === 1;', designer_canvas_bar_fn($js, '_sdProtoDraw'), 'the drawing keeps whether it holds one page');
 }
