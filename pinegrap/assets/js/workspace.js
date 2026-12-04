@@ -6394,7 +6394,13 @@
             node.appendChild(stack);
         }
 
-        node.appendChild(el('span', 'small', channel.members.length + agents.length));
+        // The rest beyond the faces drawn, as "+9"; the whole count stands
+        // in the head's muted line (headTitle()).
+        var rest = Math.max(0, channel.members.length - 4) + Math.max(0, agents.length - 4);
+
+        if (rest) {
+            node.appendChild(el('span', 'ws-head-faces-rest', '+' + rest));
+        }
     }
 
     // The hour and minute of a moment, in the site's time zone like the
@@ -13703,7 +13709,7 @@
             // channel's colour is set on the card so every row of it (the
             // tabs too) sees it: its border, a wash from the sign's side,
             // the icon tile and the open tab.
-            var card = el('div', 'ws-channel-card');
+            var card = el('div', 'ws-channel-card pg-round');
             var head = el('div', 'ws-head ws-head-channel');
             head.appendChild(channelsToggle());
 
@@ -13746,7 +13752,7 @@
             info.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(info);
 
-            var addTask = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-check2-square', t('new_task'));
+            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-check2-square');
             addTask.addEventListener('click', function () { self.newChannelTask(); });
             actions.appendChild(addTask);
 
@@ -13820,8 +13826,11 @@
                 card.appendChild(eraBar);
             }
 
-            var tabs = el('div', 'ws-tabs');
+            // The tabs are the rounder look's track: the chosen one a raised
+            // pill, a count a round badge after its word.
+            var tabs = el('div', 'ws-tabs pg-seg');
             tabs.setAttribute('role', 'tablist');
+            tabs.setAttribute('aria-label', channel.name);
             self.tabsNode = tabs;
 
             var board = self.hasBoard(channel);
@@ -13872,7 +13881,7 @@
             // keys, Home and End move between the tabs.
             tabList.forEach(function (tab) {
                 var on = self.tab === tab[0];
-                var item = button(on ? 'active' : '', tab[1]);
+                var item = button('pg-seg-item' + (on ? ' active' : ''), tab[1]);
                 item.id = paneId + '-' + tab[0];
                 item.setAttribute('role', 'tab');
                 item.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -14051,7 +14060,7 @@
             var filesTab = self.tabsNode.querySelector('[data-ws-tab="files"]');
 
             if (filesTab && window.PGWsChannelNotes && window.PGWsChannelNotes.tabShown(counts, self.tab) && !self.tabsNode.querySelector('[data-ws-tab="notes"]')) {
-                var notesTab = button('', t('cn_tab'));
+                var notesTab = button('pg-seg-item', t('cn_tab'));
 
                 notesTab.id = filesTab.id.replace(/-files$/, '-notes');
                 notesTab.setAttribute('role', 'tab');
@@ -14085,7 +14094,7 @@
                     return;
                 }
 
-                var badge = el('span', 'ws-tab-mark' + (mark[0] === 'summary' ? ' ws-tab-dot' : ''), mark[0] === 'summary' ? '' : (mark[1] > 99 ? '99+' : String(mark[1])));
+                var badge = el('span', 'ws-tab-mark' + (mark[0] === 'summary' ? ' ws-tab-dot' : ' pg-seg-badge'), mark[0] === 'summary' ? '' : (mark[1] > 99 ? '99+' : String(mark[1])));
 
                 badge.setAttribute('aria-hidden', 'true');
                 tab.appendChild(badge);
@@ -15019,7 +15028,17 @@
             tile.setAttribute('aria-hidden', 'true');
             tile.appendChild(channelIcon(channel));
             h.appendChild(tile);
-            h.appendChild(el('span', 'ws-head-name', channel.name));
+
+            // The name, and under it one muted line: how many people and
+            // how many of them are online now.
+            var names = el('span', 'ws-head-names');
+            var members = channel.members || [];
+            var online = members.filter(function (member) { return member && (member.presence === 'online'); }).length;
+            var line = t('head_members', members.length) + (online ? ' \u00b7 ' + t('head_online', online) : '');
+
+            names.appendChild(el('span', 'ws-head-name', channel.name));
+            names.appendChild(el('span', 'ws-head-sub', line));
+            h.appendChild(names);
 
             if (channel.topic) {
                 h.title = channel.topic;
@@ -16886,10 +16905,12 @@
                 setHtml: setHtml,
                 chipMenus: chipMenus,
                 richField: richField,
-                menu: function (opener, x, y, items) {
+                menu: function (opener, x, y, items, above) {
                     ctxFollow(opener);
-                    ctxMenu(x, y, items);
+                    ctxMenu(x, y, items, above);
                 },
+                // The note window's "Send as Word" (ws_note_channel_word).
+                word: true,
                 read: openNoteView,
                 notes: openNoteEdit,
                 sync: function () { self.sync(); }
@@ -21633,6 +21654,12 @@
                         ctxFollow(insert);
                         self.tablePicker(now.left, now.top - 6);
                     } },
+                    // A document is written as a note, or sent as a Word file,
+                    // from the note window (workspace_channel_notes.js), where
+                    // the paperclip's Write a note is offered.
+                    noteHere ? { icon: 'bi-journal-plus', label: t('cn_document'), action: function () {
+                        window.PGWsChannelNotes.write(window.PGWsKit, self.noteHooks());
+                    } } : null,
                     { icon: 'bi-calculator', label: t('insert_calc'), action: function () { self.insertCalc(); } },
                     direct ? null : { icon: 'bi-ui-checks', label: t('insert_checklist'), action: function () { self.insertChecklist(); } },
                     window.pgImageEditor ? { icon: 'pg-design-canvas', label: t('canvas_new'), action: function () { self.newCanvas(false); } } : null,

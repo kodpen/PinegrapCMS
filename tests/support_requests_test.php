@@ -84,6 +84,23 @@ function test_support_requests_customer_sees_only_their_mails()
 	pg_assert_false(pg_support_request_item_visible($in, ''), 'no customer address');
 }
 
+function test_support_requests_items_read_only_the_customers_mails()
+{
+	// The newest PAGE_ITEMS are read after the team's drafts, failed mails
+	// and mails of others are left out, so these cannot push the customer's
+	// own mails off the page.
+	$sql = pg_support_request_items_where(array('id' => 12, 'customer_email' => "O'Neil@Example.com"), true);
+
+	pg_assert_contains("conversation_id = '12'", $sql);
+	pg_assert_contains("direction = 'in' AND LOWER(from_email) = 'o\\'neil@example.com'", $sql, 'the customer\'s own mails, the address escaped');
+	pg_assert_contains("direction = 'out' AND send_state IN ('', 'queued', 'sent', 'external')", $sql, 'answers sent or being sent');
+	pg_assert_contains("LOCATE('o\\'neil@example.com', LOWER(CONCAT(IFNULL(to_list, ''), ',', IFNULL(cc_list, '')))) > 0", $sql, 'to the customer');
+
+	$old = pg_support_request_items_where(array('id' => 12, 'customer_email' => 'a@example.com'), false);
+	support_requests_test_lacks('send_state', $old, 'before the send state column');
+	pg_assert_contains("direction = 'out' AND LOCATE(", $old);
+}
+
 function test_support_requests_state_words()
 {
 	pg_assert_same('teal', pg_support_request_state('open')['tone']);
@@ -99,6 +116,13 @@ function test_support_requests_state_words()
 function test_support_requests_number()
 {
 	pg_assert_same('#T42', pg_support_request_number(42));
+}
+
+function test_support_requests_account_reads_only_mail_boxes()
+{
+	// The rows read are capped before the box check; WhatsApp and SMS talks
+	// left in them could fill the cap and leave requests out.
+	pg_assert_same("c.user_id = '5' AND b.transport NOT IN ('whatsapp', 'sms')", pg_support_request_account_where('5'));
 }
 
 function test_support_requests_account_view_and_section()
@@ -174,6 +198,19 @@ function test_support_requests_reply_to_a_long_subject_threads_back()
 	$parsed = pg_mail_parse($raw, array('with_content' => true));
 
 	pg_assert_same(9, ws_mail_subject_tag((string) $parsed['subject']), 'the tag survives the cut');
+}
+
+function test_support_requests_reply_to_a_subject_with_another_tag_threads_back()
+{
+	// A request opened by a mail whose subject carried another request's tag
+	// keeps it; the intake reads the first tag, so the answer would open a
+	// new conversation or join that other request.
+	$conversation = array('id' => 9, 'subject' => 'Re: [#T4] Broken mug', 'customer_email' => 'ayse@example.com', 'customer_name' => '');
+	$raw = pg_support_request_reply_raw($conversation, array('address' => 'help@shop.test'), 'Again.', 'pg-request-9-ghi@shop.test', 1700000000);
+	$parsed = pg_mail_parse($raw, array('with_content' => true));
+
+	pg_assert_same(9, ws_mail_subject_tag((string) $parsed['subject']));
+	pg_assert_same('Re: Broken mug [#T9]', $parsed['subject']);
 }
 
 function test_support_requests_page_html()

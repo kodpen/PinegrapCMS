@@ -6,7 +6,7 @@
  * bars under it and the tabs are one card (.ws-channel-card, drawn by
  * drawCenter() in workspace.js), the channel's colour sits on that card as
  * a wash from the side its sign stands on and no longer as a top stripe,
- * the tabs are pills, the day mark is a chip without rules and the writing
+ * the tabs are the rounder look's track, the day mark is a chip without rules and the writing
  * box is a card.
  *
  * @author      Erdal Güral (Kodpen)
@@ -57,7 +57,7 @@ function test_workspace_channel_look_card_holds_header_bars_and_tabs()
 {
 	$center = workspace_channel_look_method('drawCenter');
 
-	pg_assert_contains("var card = el('div', 'ws-channel-card');", $center, 'drawCenter() builds the card');
+	pg_assert_contains("var card = el('div', 'ws-channel-card pg-round');", $center, 'drawCenter() builds the card, in the rounder look');
 	pg_assert_contains("var head = el('div', 'ws-head ws-head-channel');", $center, 'the header keeps its classes for the tour and the menu');
 	pg_assert_contains('card.appendChild(head);', $center, 'the header is in the card');
 	pg_assert_contains('card.appendChild(auditBar);', $center, 'the audit bar is a row of the card');
@@ -109,16 +109,13 @@ function test_workspace_channel_look_colour_is_on_the_card()
 function test_workspace_channel_look_tabs_are_pills()
 {
 	$css = workspace_channel_look_css();
+	$center = workspace_channel_look_method('drawCenter');
 
-	$pill = workspace_channel_look_block($css, '.ws-channel-card .ws-tabs button');
-	pg_assert_contains('border-radius:', $pill, 'a tab is a pill');
-
-	$open = workspace_channel_look_block($css, '.ws-channel-card .ws-tabs button.active');
-	pg_assert_contains('background:', $open, 'the open tab is filled');
-
-	pg_assert_contains('.ws-channel-card[data-ws-colored] .ws-tabs button.active {', $css, 'in the channel\'s colour when it has one');
-	pg_assert_contains('.ws-channel-card .ws-tabs button:focus-visible {', $css, 'the keyboard focus shows');
-	pg_assert_contains('.ws-tabs button.active .ws-tab-mark {', $css, 'counts keep their marks');
+	pg_assert_contains("var tabs = el('div', 'ws-tabs pg-seg');", $center, 'the tabs are the look\'s track');
+	pg_assert_contains("button('pg-seg-item' + (on ? ' active' : ''), tab[1]);", $center, 'each tab a segment; the chosen one the raised pill');
+	pg_assert_false(strpos($css, '.ws-channel-card .ws-tabs button') !== false, 'no rule of the card draws its own tab pills');
+	pg_assert_contains('.ws-channel-card .ws-tabs > .pg-seg-item:focus-visible {', $css, 'the keyboard focus shows inside the track');
+	pg_assert_contains('.ws-tabs:not(.pg-seg) button.active .ws-tab-mark {', $css, 'other screens\' strips keep their marks');
 }
 
 function test_workspace_channel_look_day_mark_is_a_chip()

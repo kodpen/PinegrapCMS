@@ -26,9 +26,10 @@
  * kept versions read through ws_note_get (versions / version), the same
  * list the notes screen reads; Put back saves the chosen version's text as
  * a change of the note, for who may edit. Write a note (the composer's
- * attach menu) writes the note and its card in one move
- * (ws_note_channel_write); the note belongs to the channel, and its card's
- * foot names who wrote it ("Written by").
+ * attach menu, and Insert's Document) writes the note and its card in one
+ * move (ws_note_channel_write); the note belongs to the channel, and its
+ * card's foot names who wrote it ("Written by"). Its foot's split button
+ * can send the text as a Word file instead (ws_note_channel_word).
  *
  * The channel's Notes tab (tab()) lists the notes that belong to it as the
  * Files tab lists files: a bar with a search over the titles and "Write a
@@ -304,12 +305,37 @@
         buttonNode.setAttribute('aria-busy', on ? 'true' : 'false');
     }
 
+    // The field a window's choice refuses before it is sent: 'title' or
+    // 'body' when empty, '' when both are written. Pure.
+    function emptyField(title, body) {
+        if (String(title || '').trim() === '') {
+            return 'title';
+        }
+
+        return (String(body || '').trim() === '') ? 'body' : '';
+    }
+
+    // The lines of the foot's arrow menu: each choice with its tick and its
+    // key. Pure.
+    function sendChoices(choice) {
+        return [
+            { key: 'note', icon: 'bi-journal-text', label: 'cn_save_note', checked: choice !== 'word' },
+            { key: 'word', icon: 'bi-file-earmark-word', label: 'cn_send_word', checked: choice === 'word' }
+        ];
+    }
+
     /**
-     * Write a note: a window with a title and the note's writing box; Send
-     * writes the note and its card in the channel in one move.
+     * Write a note (the paperclip) or Insert's Document: a window with a
+     * title and the note's writing box. Its foot is Cancel and a split
+     * button: the main part does the chosen thing, "Save as a note" (the
+     * note and its card in the channel in one move) or "Send as Word" (the
+     * text posted as a .docx file message, no note kept); the arrow picks
+     * one. The window opens on "Save as a note" every time. An empty title
+     * or text is refused under its field.
      *
      * @param {object} kit   window.PGWsKit
-     * @param {object} hooks channelId, richField, sync
+     * @param {object} hooks channelId, richField, menu, sync, word (Send as
+     *                       Word offered)
      */
     function write(kit, hooks) {
         var win = windowNode(kit, kit.t('cn_write'), 'bi-journal-plus');
@@ -320,6 +346,42 @@
             return;
         }
 
+        // A refusal under its field: the title's under its row, the text's
+        // under the writing box.
+        var errors = {
+            title: kit.form.error(''),
+            body: kit.form.error('')
+        };
+
+        box.title.closest('.ws-plan-field').appendChild(errors.title);
+        win.body.appendChild(errors.body);
+        Object.keys(errors).forEach(function (key) {
+            errors[key].setAttribute('role', 'alert');
+        });
+
+        function refuse(field, message) {
+            var line = errors[field] || null;
+
+            Object.keys(errors).forEach(function (key) {
+                errors[key].classList.add('d-none');
+            });
+            box.title.removeAttribute('aria-invalid');
+
+            if (!line) {
+                return false;
+            }
+
+            line.textContent = message;
+            line.classList.remove('d-none');
+
+            if (field === 'title') {
+                box.title.setAttribute('aria-invalid', 'true');
+                box.title.focus();
+            }
+
+            return true;
+        }
+
         win.footer.appendChild(kit.el('span', 'flex-grow-1'));
 
         var cancel = lookButton(kit, 'ghost', kit.t('cancel'));
@@ -327,17 +389,60 @@
         cancel.setAttribute('data-bs-dismiss', 'dialog');
         win.footer.appendChild(cancel);
 
-        var send = lookButton(kit, 'fill', kit.t('send'), 'bi-send');
+        var choice = 'note';
+        var send = lookButton(kit, 'fill', kit.t('cn_save_note'), 'bi-journal-check');
+        var label = send.querySelector('.pg-btn-label');
+        var more = null;
 
-        win.footer.appendChild(send);
+        if (hooks.word && hooks.menu) {
+            var group = kit.el('span', 'pg-button-split');
+
+            more = lookButton(kit, 'fill pg-button-split-more', '', 'bi-chevron-down');
+
+            more.setAttribute('aria-label', kit.t('cn_send_choices'));
+            more.setAttribute('aria-haspopup', 'menu');
+            more.title = kit.t('cn_send_choices');
+            more.addEventListener('click', function (event) {
+                var place = more.getBoundingClientRect();
+
+                event.stopPropagation();
+                hooks.menu(more, Math.max(8, place.right - 240), place.top - 6, sendChoices(choice).map(function (line) {
+                    return {
+                        icon: line.icon,
+                        label: kit.t(line.label),
+                        checked: line.checked,
+                        action: function () {
+                            choice = line.key;
+                            label.textContent = kit.t(line.label);
+                        }
+                    };
+                }), true);
+            });
+            group.appendChild(send);
+            group.appendChild(more);
+            win.footer.appendChild(group);
+        } else {
+            win.footer.appendChild(send);
+        }
 
         send.addEventListener('click', function () {
+            var title = box.title.value;
+            var body = box.field.value();
+
+            if (refuse(emptyField(title, body), kit.t(emptyField(title, body) === 'title' ? 'cn_title_needed' : 'cn_text_needed'))) {
+                return;
+            }
+
             busy(send, true);
 
-            kit.api('ws_note_channel_write', {
+            if (more) {
+                busy(more, true);
+            }
+
+            kit.api((choice === 'word') ? 'ws_note_channel_word' : 'ws_note_channel_write', {
                 channel_id: hooks.channelId,
-                title: box.title.value,
-                body: box.field.value()
+                title: title,
+                body: body
             }).then(function () {
                 pgUI.dialog.hide(win.node).then(function () {
                     if (hooks.sync) {
@@ -346,7 +451,14 @@
                 });
             }).catch(function (error) {
                 busy(send, false);
-                kit.fail(error);
+
+                if (more) {
+                    busy(more, false);
+                }
+
+                if (!refuse(error && error.field, (error && error.message) || '')) {
+                    kit.fail(error);
+                }
             });
         });
 
@@ -1128,6 +1240,8 @@
     window.PGWsChannelNotes = {
         card: cardNode,
         write: write,
+        emptyField: emptyField,
+        sendChoices: sendChoices,
         tab: tab,
         tabShown: tabShown
     };

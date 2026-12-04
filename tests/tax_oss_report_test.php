@@ -161,3 +161,35 @@ function test_tax_oss_order_in_base()
 	list($plain_order) = pg_oss_order_in_base(array('discount' => 500, 'tax' => 190), $lines, 'TRY');
 	pg_assert_same(500, $plain_order['discount'], 'an order without a charged currency is in base');
 }
+
+function test_tax_oss_line_rate_from_the_list()
+{
+	// A line without a stored rate: four at 1.50 in France on its reduced
+	// 5.5% is 6.00 taxed 0.33. Its own tax is within the quantity's slack of
+	// 6%, but the member state's listed rate fits it, so that is the rate.
+	$order = array('id' => 11, 'discount' => 0, 'tax' => 33 + 204, 'day' => '2026-11-27');
+	$lines = array(
+		1 => array('amount' => 600, 'rate' => null, 'tax' => 33, 'quantity' => 4, 'alone' => false, 'country' => 'FR', 'stored' => false, 'goods' => true),
+		2 => array('amount' => 800, 'rate' => null, 'tax' => 204, 'quantity' => 4, 'alone' => false, 'country' => 'FI', 'stored' => false, 'goods' => true),
+	);
+
+	$rows = pg_oss_report_rows(pg_oss_report_add(pg_oss_report_empty(), $order, $lines)['apart'], 1.0)['rows'];
+	pg_assert_same(array('FI', 25.5), array($rows[0]['country'], $rows[0]['rate']), 'Finland\'s 25.5%, not 26%');
+	pg_assert_same(array('FR', 5.5), array($rows[1]['country'], $rows[1]['rate']), 'France\'s reduced 5.5%, not 6%');
+
+	pg_assert_same(5.5, pg_oss_line_rate(600, 33, 4, 'FR', '2026-11-27'), 'the reduced rate of the list');
+	pg_assert_same(20.0, pg_oss_line_rate(10000, 2000, 1, 'FR', '2026-11-27'), 'the standard rate of the list');
+	pg_assert_same(10.0, pg_oss_line_rate(10000, 1000, 1, 'FR', '2026-11-27'), 'a rate not on the list: the one its tax stands for');
+	pg_assert_same(6.0, pg_oss_line_rate(600, 33, 4, 'FR', ''), 'no day: the one its tax stands for');
+	pg_assert_same(16.0, pg_oss_line_rate(10000, 1600, 1, 'DE', '2020-08-01'), 'the rate of the order\'s day');
+}
+
+function test_tax_oss_line_goods()
+{
+	pg_assert_same(true, pg_oss_line_goods('1', 0), 'a shippable product');
+	pg_assert_same(false, pg_oss_line_goods('0', 4), 'a product that is not shipped');
+	// The product was deleted after the sale: its row is gone, so the line's
+	// recipient tells, as only a shippable line is put under one.
+	pg_assert_same(true, pg_oss_line_goods(null, 4), 'a deleted product with a recipient is goods');
+	pg_assert_same(false, pg_oss_line_goods(null, 0), 'a deleted product without a recipient is a service');
+}

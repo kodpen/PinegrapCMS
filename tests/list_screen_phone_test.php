@@ -120,12 +120,14 @@ function test_list_screen_phone_orders_status_select_is_readable()
 	// All Orders on a 390 px phone: Sort, the status select, the type select
 	// and the filters button shared one row, which left the status select
 	// 66 px and cut Incomplete and Complete to the same "Tamaml…".
-	$phone = list_screen_phone_test_blocks('(max-width: 575.98px)');
-	$bar = (string) list_screen_phone_test_rule($phone, '.pg-orders-bar-end');
-	pg_assert_true(strpos($bar, 'flex-wrap: nowrap') === false, 'the controls may take a second row');
+	// Below 768 px the group is a run of the scrolling tools row, so it
+	// never wraps and the select keeps the width of its longest word.
+	$phone = list_screen_phone_test_blocks('(max-width: 767.98px)');
+	$bar = (string) list_screen_phone_test_rule($phone, '.pg-toolbar-tools .pg-orders-bar-end');
+	pg_assert_true(strpos($bar, 'flex-wrap: nowrap') !== false, 'the controls stay on the scrolling row');
 
-	$status = (string) list_screen_phone_test_rule($phone, '.pg-orders-bar-end > .pg-toolbar-filter:has(#status)');
-	pg_assert_true(preg_match('/flex:\s*1 1 (\d+(?:\.\d+)?)rem/', $status, $m) === 1 && (float) $m[1] >= 10, 'the status select keeps room for its longest word');
+	$status = (string) list_screen_phone_test_rule($phone, '.pg-toolbar-tools .pg-orders-bar-end #status');
+	pg_assert_true(preg_match('/min-width:\s*(\d+(?:\.\d+)?)rem/', $status, $m) === 1 && (float) $m[1] >= 10, 'the status select keeps room for its longest word');
 }
 
 function test_list_screen_phone_selection_bar_tools_never_wrap()

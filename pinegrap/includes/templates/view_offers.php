@@ -22,41 +22,47 @@ if (!defined('PG_INIT_LOADED')) {
     <?=$liveform->output_errors()?>
     <?=$liveform->get_warnings()?>
     <?=$liveform->output_notices()?>
-    <div class="pg-toolbar mb-5" id="pg-offers-toolbar">
-        <a class="pg-button pg-button-fill" href="edit_offer.php"><i class="bi bi-plus-lg" aria-hidden="true"></i> <?=lang('New Offer')?></a>
-        <?php
-        // One chip per filter; the count rides in a badge so the active chip
-        // stays readable when it fills in. A filter that may be empty is drawn
-        // hidden at 0, so recount() can show it once a toggle gives it a row.
-        $filters = array(
-            array('key' => 'all',        'label' => lang('All'),        'count' => $counts['all'],        'always' => true),
-            array('key' => 'active',     'label' => lang('Active'),     'count' => $counts['active'],     'always' => true),
-            array('key' => 'disabled',   'label' => lang('Disabled'),   'count' => $counts['disabled'],   'always' => true),
-            array('key' => 'scheduled',  'label' => lang('Planned'),    'count' => $counts['scheduled'],  'always' => false),
-            array('key' => 'expired',    'label' => lang('Expired'),    'count' => $counts['expired'],    'always' => false),
-            array('key' => 'code',       'label' => lang('With code'),  'count' => $counts['code'],       'always' => true),
-            array('key' => 'auto',       'label' => lang('Automatic'),  'count' => $counts['auto'],       'always' => true),
-            array('key' => 'incomplete', 'label' => lang('Incomplete'), 'count' => $counts['incomplete'], 'always' => false, 'badge' => 'theme-warning'));
-        ?>
-        <?php // Each chip is a filter of the list table driver on the Status cell's groups (pg_offer_list_filter()); All shows every row. ?>
-        <div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="<?=lang('Filter')?>">
-            <?php foreach ($filters as $f): ?>
-                <button type="button" class="btn btn-sm btn-outline theme-secondary rounded-pill px-5 d-inline-flex align-items-center gap-3<?php if ($f['key'] == 'all'): ?> active<?php endif ?><?php if (!$f['always'] && $f['count'] == 0): ?> d-none<?php endif ?>" data-filter="<?=$f['key']?>" data-pg-list-filter="view_offers" data-pg-filter-column="enabled" data-pg-filter-value="<?=$f['key'] == 'all' ? '' : $f['key']?>"<?php if (!$f['always']): ?> data-optional="1"<?php endif ?> aria-pressed="<?=$f['key'] == 'all' ? 'true' : 'false'?>">
-                    <?=h($f['label'])?><span class="badge rounded-pill <?=isset($f['badge']) ? $f['badge'] : 'theme-secondary'?>" data-count><?=$f['count']?></span>
-                </button>
-            <?php endforeach ?>
-        </div>
-        <?=pg_list_table_search_box('view_offers')?>
-        <div class="pg-toolbar-grow"></div>
-        <div class="pg-menu-wrap ms-auto">
-            <button type="button" class="btn btn-sm btn-text theme-secondary" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="<?=lang('More')?>"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
-            <ul class="menu pg-menu-end">
-                <li><a class="menu-item pg-link-body-emphasis" href="view_key_codes.php"><i class="bi bi-key me-3" aria-hidden="true"></i><?=lang('All Key Codes')?></a></li>
-                <li><hr class="menu-divider"></li>
-                <li><a class="menu-item pg-link-body-emphasis<?php if ($orphan_count == 0): ?> disabled<?php endif ?>" href="#" id="pg-offers-cleanup" data-count="<?=$orphan_count?>"><i class="bi bi-trash me-3" aria-hidden="true"></i><?=lang('Delete unused rule and result records')?> <span class="fg-secondary small">(<?=$orphan_count?>)</span></a></li>
-            </ul>
-        </div>
+    <?php
+    // One chip per filter; the count rides in a badge so the active chip
+    // stays readable when it fills in. A filter that may be empty is drawn
+    // hidden at 0, so recount() can show it once a toggle gives it a row.
+    $filters = array(
+        array('key' => 'all',        'label' => lang('All'),        'count' => $counts['all'],        'always' => true),
+        array('key' => 'active',     'label' => lang('Active'),     'count' => $counts['active'],     'always' => true),
+        array('key' => 'disabled',   'label' => lang('Disabled'),   'count' => $counts['disabled'],   'always' => true),
+        array('key' => 'scheduled',  'label' => lang('Planned'),    'count' => $counts['scheduled'],  'always' => false),
+        array('key' => 'expired',    'label' => lang('Expired'),    'count' => $counts['expired'],    'always' => false),
+        array('key' => 'code',       'label' => lang('With code'),  'count' => $counts['code'],       'always' => true),
+        array('key' => 'auto',       'label' => lang('Automatic'),  'count' => $counts['auto'],       'always' => true),
+        array('key' => 'incomplete', 'label' => lang('Incomplete'), 'count' => $counts['incomplete'], 'always' => false, 'badge' => 'theme-warning'));
+    ?>
+    <?php // Each chip is a filter of the list table driver on the Status cell's groups (pg_offer_list_filter()); All shows every row. ?>
+    <?php ob_start() ?>
+    <div class="d-flex flex-wrap align-items-center gap-1" role="group" aria-label="<?=lang('Filter')?>">
+        <?php foreach ($filters as $f): ?>
+            <button type="button" class="btn btn-sm btn-outline theme-secondary rounded-pill px-5 d-inline-flex align-items-center gap-3<?php if ($f['key'] == 'all'): ?> active<?php endif ?><?php if (!$f['always'] && $f['count'] == 0): ?> d-none<?php endif ?>" data-filter="<?=$f['key']?>" data-pg-list-filter="view_offers" data-pg-filter-column="enabled" data-pg-filter-value="<?=$f['key'] == 'all' ? '' : $f['key']?>"<?php if (!$f['always']): ?> data-optional="1"<?php endif ?> aria-pressed="<?=$f['key'] == 'all' ? 'true' : 'false'?>">
+                <?=h($f['label'])?><span class="badge rounded-pill <?=isset($f['badge']) ? $f['badge'] : 'theme-secondary'?>" data-count><?=$f['count']?></span>
+            </button>
+        <?php endforeach ?>
     </div>
+    <?php $chips_html = ob_get_clean() ?>
+    <?php ob_start() ?>
+    <div class="pg-menu-wrap">
+        <button type="button" class="btn btn-sm btn-text theme-secondary" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="<?=lang('More')?>"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
+        <ul class="menu pg-menu-end">
+            <li><a class="menu-item pg-link-body-emphasis" href="view_key_codes.php"><i class="bi bi-key me-3" aria-hidden="true"></i><?=lang('All Key Codes')?></a></li>
+            <li><hr class="menu-divider"></li>
+            <li><a class="menu-item pg-link-body-emphasis<?php if ($orphan_count == 0): ?> disabled<?php endif ?>" href="#" id="pg-offers-cleanup" data-count="<?=$orphan_count?>"><i class="bi bi-trash me-3" aria-hidden="true"></i><?=lang('Delete unused rule and result records')?> <span class="fg-secondary small">(<?=$orphan_count?>)</span></a></li>
+        </ul>
+    </div>
+    <?php $more_html = ob_get_clean() ?>
+    <?php // The filter chips are tools: on a phone they scroll in the tools row under New Offer, the search and the menu. ?>
+    <?=pg_screen_toolbar(array(
+        'primary'  => array('label' => lang('New Offer'), 'url' => 'edit_offer.php', 'icon' => 'bi-plus-lg'),
+        'secondary' => $chips_html,
+        'search'   => pg_list_table_search_box('view_offers'),
+        'overflow' => $more_html,
+    ), array('class' => 'mb-5'))?>
 
     <?php // The offers, printed whole: the driver sorts, searches and filters them in the browser; its quick edit writes through pg_offer_quick_update(). ?>
     <?=pg_list_table_html($list['source'], $list['page'], lang('All Offers'))?>
@@ -110,7 +116,7 @@ if (!defined('PG_INIT_LOADED')) {
             });
             // An optional chip shows while it has rows; the chip in use stays
             // so the operator is not left on a filter they cannot see.
-            $('#pg-offers-toolbar [data-filter]').each(function () {
+            $('#button_bar [data-filter]').each(function () {
                 var chip = $(this), n = counts[chip.data('filter')] || 0;
                 chip.find('[data-count]').text(n);
                 if (chip.attr('data-optional') === '1') {
@@ -173,7 +179,7 @@ if (!defined('PG_INIT_LOADED')) {
                     var shownRows = rows().filter(function (r) { return !r.hidden; });
                     var after = shownRows.filter(function (r) { return r.compareDocumentPosition(tr) & Node.DOCUMENT_POSITION_PRECEDING; });
                     var next = $(after.length ? after[0] : shownRows[shownRows.length - 1]).find('.pg-offer-toggle');
-                    (next.length ? next : $('#pg-offers-toolbar [data-filter].active')).first().trigger('focus');
+                    (next.length ? next : $('#button_bar [data-filter].active')).first().trigger('focus');
                 }
             }).catch(function () { btn.prop('disabled', false); toast(labels.request_failed, 'danger'); });
         });

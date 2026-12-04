@@ -6,9 +6,9 @@ module: order_list
 
 ## How is the bar put together?
 - One bar (`#button_bar`): Add Order, Export, Import Tracking Numbers, a rule (`.pg-orders-bar-rule`), the period navigator (`pg_period_nav()` with ` pg-orders-period`), then one group pushed right (`.pg-orders-bar-end`, no grow slot): Sort, the status select, the type select, the profit select when profit is on, the filters button.
-- Under 1280 px the rule becomes a line break, so the navigator starts the second row with the group after it; nothing is moved with `order`, so Tab follows the rows (`admin-screen-toolbar-rules.md`).
+- From 768 px to 1280 px the rule becomes a line break, so the navigator starts the second row with the group after it; nothing is moved with `order`, so Tab follows the rows (`admin-screen-toolbar-rules.md`).
 - The period reads short (`pg_list_period_heading($range, null, true)`: "22 Eki – 22 Kas 2026", the year once inside one year) and the status select is at most 200 px, its text cut with an ellipsis, so in Turkish the bar is one row at 1440 px (#11208; it needed about 1,447 px of 1,348).
-- On a phone (under 576 px) the status select takes the rest of Sort's row (`flex: 1 1 10rem`) and the type select and the filters button start the next one: five rows. Sharing one row had left it 66 px, "Tamaml…" for both Incomplete and Complete (bug hunt, panel on a phone). A longer Sort label (German "Sortieren nach") only moves it under Sort; `flex: 1 1 5rem` had still cut it. Nothing moves by `order`, so Tab follows the rows.
+- Below 768 px the bar is the two rows of `.pg-toolbar-rows` (#13286, `ui/screen-toolbar-phone-rows.md`): Add Order alone in `.pg-toolbar-head`; Export, Import Tracking Numbers, the period navigator and the end group on the scrolling `.pg-toolbar-tools` row, the rule hidden. Each row's controls sit in a bare `.pg-toolbar-part` (no `-at-N`: the markup is already the wide order). It was five rows, 215 px at 360; now 89 px. The status select keeps its 200 px cap there.
 
 ## What is the figure strip?
 - Today's four figures (Total Sales Amount Online, Total Sales Amount and Orders of the current filter, Refund Pending) as cells of one card, `.pg-figure-strip` (`ui/look-figure-cards.md`), each sparkline at its value's right. Refund Pending above zero is `.is-bad`.
