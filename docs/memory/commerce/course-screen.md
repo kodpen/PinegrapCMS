@@ -27,7 +27,6 @@ module: courses_admin
 - A lesson counts only when its page sits right in the course's folder (`pg_course_lesson_in_folder()`); the gate in `pg_course_gate()` lets any other page through.
 
 ## What is the learners list?
-- The view `edit_course.php?id=…&view=learners` (printed list `edit_course_learners`): every member with private access to the folder (`aclfolder_rights` 1) and every member with progress rows, with the enrolment day (first counting order, else the first open), lessons done "n of m", last activity ("Not started yet" in quiet ink for a member who never opened a lesson) and the completion day. Search in the toolbar; "Download CSV" (`&csv=1`, cells through `csv_cell()`).
-- "Reset progress" asks first, then deletes the member's done, first-open and completion rows of the course: the certificate's code no longer checks, and a member given the folder by hand counts their days again from the next open.
+- The view `edit_course.php?id=…&view=learners`, with "Reset progress": `course-learners.md`.
 
 Related: docs/memory/commerce/course-tables.md, docs/memory/commerce/course-gate.md
