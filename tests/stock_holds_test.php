@@ -322,6 +322,20 @@ function test_stock_holds_cart_return_releases()
 	}
 }
 
+// The designer's cart and express order widgets free the hold on render as
+// the classic pages do, but only on a real visit: the designer's Preview
+// reads the operator's own cart and writes nothing.
+function test_stock_holds_widget_cart_return_releases()
+{
+	$source = stock_holds_test_source('includes/fn/widgets_cart.php');
+	$cart = stock_holds_test_between($source, 'function _render_system_widget_shopping_cart(', 'check_inventory($_pg_cart_form_lf)');
+	$express = stock_holds_test_between($source, 'function _render_system_widget_express_order(', 'check_inventory($_eo_lf)');
+
+	pg_assert_contains('if ($_pg_cart_write) pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $cart, 'the cart widget releases');
+	pg_assert_contains('if ($_eo_write) pg_stock_hold_release((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0));', $express, 'the express order widget releases');
+	pg_assert_true(strpos($express, 'pg_stock_hold_release') > strpos($express, 'exit();'), 'a payment return is forwarded before any release');
+}
+
 // A line's notice names the holds only when other checkouts hold units of a
 // product the line needs and there was stock for them to take.
 function test_stock_holds_line_held()
