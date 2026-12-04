@@ -5306,6 +5306,29 @@ a.link-top-row {
 .pg-look-narrow {
   max-width: 12rem;
 }
+/* Design examples' corner swatches: each draws the corner token its
+   markup names in --pg-look-corner; a bottom sheet's only at its top. */
+/* A row of Design examples drawn at a phone's narrowest width. */
+.pg-look-375 {
+  max-width: 375px;
+}
+.pg-look-corner {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.pg-look-corner-box {
+  width: 72px;
+  height: 48px;
+  border-radius: var(--pg-look-corner);
+  background: var(--pg-surface-1);
+  box-shadow: var(--pg-shadow-card), inset 0 0 0 1px var(--pg-border-color-translucent);
+}
+.pg-look-corner-top {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
 /* Design examples' "Menu row icon": an item plays its icon's move on hover
    and keyboard focus, as a menu row does. */
 .pg-look-mi-item {
@@ -36044,6 +36067,35 @@ select.pg-list-table-field option.private {
   --pg-thumb-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
+/* Corners and control sizes. A rule reads these and never writes a corner
+   as a number. They do not change with the theme, so they sit on :root
+   alone: a [data-bs-theme] subtree inside .pg-round keeps the rounder
+   values it inherits. The control corners are look A's; .pg-round (the
+   rounder look, below the segmented control) turns them into pills. */
+:root {
+  --pg-radius-round: 999px;
+  --pg-radius-bubble: 16px;
+  --pg-radius-chip: 14px;
+  --pg-radius-task-card: 16px;
+  --pg-radius-column: 20px;
+  --pg-radius-menu: 16px;
+  --pg-radius-dialog: 20px;
+  --pg-radius-bottom-sheet: 26px;
+  --pg-radius-button: 10px;
+  --pg-radius-button-sm: 8px;
+  --pg-radius-icon-button: 9px;
+  --pg-radius-icon-button-sm: 8px;
+  --pg-radius-seg: 11px;
+  --pg-radius-seg-item: 8px;
+  --pg-radius-field: 10px;
+  --pg-radius-field-sm: 9px;
+  --pg-icon-button-size: 32px;
+  --pg-icon-button-size-sm: 28px;
+  /* The rounder look's icon button: 30 px from 576 px, 40 px on a phone. */
+  --pg-icon-button-round: 30px;
+  --pg-icon-button-touch: 40px;
+}
+
 /* The typeface's features. Only the family (set unlayered below) and its
    features change here; sizes stay until a screen family moves to the scale. */
 body {
@@ -36182,7 +36234,7 @@ body.pg-measure-edit .row > .order-3 > nav.buttons.navigation,
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--pg-field-line);
-  border-radius: 10px;
+  border-radius: var(--pg-radius-field);
   background: var(--pg-field-bg);
   box-shadow: var(--pg-field-shadow);
   color: var(--pg-fg-body);
@@ -36231,7 +36283,7 @@ select:not([multiple], [size]:not([size="1"])) :is(option, optgroup) {
 }
 .pg-input-sm {
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--pg-radius-field-sm);
   font-size: var(--pg-text-2);
 }
 /* A select drawn as the field itself loses the browser's arrow for the
@@ -36255,7 +36307,7 @@ select.pg-input {
    a drawer keeps the look's 36px. */
 :is(.pg-settings-body, #pg_settings_sections) .pg-input:not(textarea, .drawer *, .pg-set-drawer *) {
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--pg-radius-field-sm);
   font-size: var(--pg-text-2);
 }
 /* A settings row's Bootstrap field is the field in a row. */
@@ -36448,7 +36500,7 @@ select.pg-input {
   height: 34px;
   padding: 0 14px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--pg-radius-button);
   background: none;
   color: var(--pg-fg-body);
   font: inherit;
@@ -36490,7 +36542,7 @@ select.pg-input {
 .pg-button-sm {
   height: 28px;
   padding: 0 11px;
-  border-radius: 8px;
+  border-radius: var(--pg-radius-button-sm);
 }
 /* Split button: the main action and, flush on its right, a narrow chevron
    button that opens the action's own menu; outer corners rounded, a
@@ -36518,20 +36570,20 @@ select.pg-input {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: var(--pg-icon-button-size);
+  height: var(--pg-icon-button-size);
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--pg-radius-icon-button);
   background: none;
   color: var(--pg-fg-2);
   font-size: 15px;
   cursor: pointer;
 }
 .pg-icon-button-sm {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: var(--pg-icon-button-size-sm);
+  height: var(--pg-icon-button-size-sm);
+  border-radius: var(--pg-radius-icon-button-sm);
   font-size: 14px;
 }
 /* Disabled or busy: faded and without hover, as .pg-button; a segment
@@ -36564,7 +36616,7 @@ select.pg-input {
 .pg-seg {
   display: inline-flex;
   padding: 3px;
-  border-radius: 11px;
+  border-radius: var(--pg-radius-seg);
   background: var(--pg-quiet);
   box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
 }
@@ -36583,7 +36635,7 @@ select.pg-input {
   height: 26px;
   padding: 0 11px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--pg-radius-seg-item);
   background: none;
   color: var(--pg-fg-2);
   font: inherit;
@@ -36623,6 +36675,51 @@ select.pg-input {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* A tab's count as a small round badge after its word. */
+.pg-seg-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--pg-radius-round);
+  background: color-mix(in srgb, var(--pg-fg-body) 9%, transparent);
+  color: var(--pg-fg-2);
+  font-style: normal;
+  font-size: var(--pg-text-count);
+  font-weight: var(--pg-weight-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* The rounder look (the Workspace's parts): on a container, its buttons,
+   segmented controls and tabs, and the search fields and selects standing
+   in a row are pills; its icon buttons are circles, 30 px from 576 px and
+   40 px under it, and keep the quiet fill when pressed or open. Only the
+   tokens change, so every recipe above draws it. */
+.pg-round {
+  --pg-radius-button: var(--pg-radius-round);
+  --pg-radius-button-sm: var(--pg-radius-round);
+  --pg-radius-icon-button: var(--pg-radius-round);
+  --pg-radius-icon-button-sm: var(--pg-radius-round);
+  --pg-radius-seg: var(--pg-radius-round);
+  --pg-radius-seg-item: var(--pg-radius-round);
+  --pg-radius-field-sm: var(--pg-radius-round);
+  --pg-icon-button-size: var(--pg-icon-button-round);
+}
+.pg-round input[type="search"].pg-input,
+.pg-round .pg-input:has(> input[type="search"]) {
+  border-radius: var(--pg-radius-round);
+}
+.pg-round textarea.pg-input {
+  border-radius: var(--pg-radius-field);
+}
+@media (max-width: 575.98px) {
+  .pg-round {
+    --pg-icon-button-size: var(--pg-icon-button-touch);
+    --pg-icon-button-size-sm: var(--pg-icon-button-touch);
   }
 }
 

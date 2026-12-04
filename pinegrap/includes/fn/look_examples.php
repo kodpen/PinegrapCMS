@@ -231,7 +231,86 @@ function pg_look_examples($prefix = 'light')
             . '</div><p class="pg-text-meta">' . h(lang('A row\'s "more" menu sits last in its actions, after the quiet buttons; a danger item is last, under a divider, and asks a confirm.')) . '</p>',
     );
 
+    $sections[] = pg_look_examples_round_section($p);
+
     return $sections;
+}
+
+/**
+ * The rounder look of the Workspace's parts (board R0 of the rounder-look
+ * drawing): the same recipes inside .pg-round, which turns their corner and
+ * size tokens into pills and circles, and the corner tokens of the cards and
+ * columns. The phone pane draws it too, with 40 px icon buttons.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html', 'phone')
+ */
+function pg_look_examples_round_section($p)
+{
+    $icon = function ($glyph, $name, $class = '', $attrs = '') {
+        return '<button type="button" class="pg-icon-button' . $class . '"' . $attrs . ' title="' . h($name) . '" aria-label="' . h($name) . '"><i class="bi ' . $glyph . '" aria-hidden="true"></i></button>';
+    };
+
+    $tabs = '';
+
+    foreach (array(lang('Messages'), lang('Board'), lang('Decisions'), lang('Files'), lang('Summary')) as $index => $tab) {
+        $tabs .= '<button type="button" class="pg-seg-item" role="tab" aria-selected="' . ($index ? 'false' : 'true') . '"' . ($index ? ' tabindex="-1"' : '') . '>' . h($tab)
+            . (($index === 3) ? ' <em class="pg-seg-badge">4</em>' : '') . '</button>';
+    }
+
+    $corners = array(
+        array('--pg-radius-bubble', lang('Message bubble'), ''),
+        array('--pg-radius-chip', lang('Chip'), ''),
+        array('--pg-radius-card', lang('Card'), ''),
+        array('--pg-radius-task-card', lang('Task card'), ''),
+        array('--pg-radius-column', lang('Board column'), ''),
+        array('--pg-radius-menu', lang('Menu and popover'), ''),
+        array('--pg-radius-dialog', lang('Dialog'), ''),
+        array('--pg-radius-bottom-sheet', lang('Bottom sheet'), ' pg-look-corner-top'),
+    );
+    $swatches = '';
+
+    foreach ($corners as $corner) {
+        $swatches .= '<span class="pg-look-corner"><span class="pg-look-corner-box' . $corner[2] . '" style="--pg-look-corner: var(' . $corner[0] . ')" aria-hidden="true"></span>'
+            . '<span class="pg-text-meta">' . h($corner[1]) . '</span></span>';
+    }
+
+    return array(
+        'id'      => 'round',
+        'title'   => lang('Rounder parts (Workspace)'),
+        'phone'   => true,
+        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
+        'html'    => '<div class="pg-round pg-look-stack">'
+            . '<div class="pg-look-line">'
+            . '<button type="button" class="pg-button pg-button-fill"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New task')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet"><i class="bi bi-funnel" aria-hidden="true"></i>' . h(lang('Filter')) . '</button>'
+            . '<label class="pg-input pg-input-sm pg-look-narrow"><i class="bi bi-search" aria-hidden="true"></i><input type="search" placeholder="' . h(lang('Search tasks')) . '" aria-label="' . h(lang('Search tasks')) . '"></label>'
+            . '<select class="pg-input pg-input-sm pg-look-narrow" id="' . $p . '_look_round_view" aria-label="' . h(lang('Which tasks')) . '"><option>' . h(lang('Mine')) . '</option><option>' . h(lang('Everyone')) . '</option></select>'
+            . '</div>'
+            . '<div class="pg-look-line"><span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">'
+            . '<button type="button" class="pg-seg-item" aria-pressed="true">' . h(lang('All')) . '</button>'
+            . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
+            . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('On the way')) . '</button>'
+            . '</span></div>'
+            . '<div class="pg-look-line"><span class="pg-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</span></div>'
+            . '<div class="pg-look-line">'
+            . $icon('bi-search', lang('Search'))
+            . $icon('bi-pin-angle', lang('Pin'), '', ' aria-pressed="true"')
+            . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="true"')
+            . $icon('bi-check2', lang('Mark as read'), ' pg-icon-button-sm')
+            . '</div>'
+            . '<div class="pg-look-stack pg-look-375">'
+            . '<div class="pg-look-line">'
+            . '<select class="pg-input pg-input-sm pg-look-grow" id="' . $p . '_look_round_state" aria-label="' . h(lang('State')) . '"><option>' . h(lang('Open')) . '</option></select>'
+            . '<select class="pg-input pg-input-sm pg-look-grow" id="' . $p . '_look_round_who" aria-label="' . h(lang('Assignee')) . '"><option>' . h(lang('Nobody')) . '</option></select>'
+            . '</div><div class="pg-look-line">'
+            . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Open')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Reply')) . '</button>'
+            . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="false"')
+            . '</div></div>'
+            . '<div class="pg-look-line">' . $swatches . '</div>'
+            . '</div><p class="pg-text-meta">' . h(lang('Inside .pg-round buttons, segmented controls, tabs and the search fields and selects in a row are pills; an icon button is a circle, 30 px from 576 px and 40 px under it, gray when pressed or open. A row under 576 px holds what fits at 375 px; the rest goes to the "⋯" menu or a second line. Corners are tokens, never numbers in a rule.')) . '</p>',
+    );
 }
 
 /**
@@ -1977,7 +2056,7 @@ function pg_look_examples_section($section, $prefix)
 }
 
 /**
- * The phone pane: the patterns marked 'phone', drawn on their own page
+ * The phone pane: the parts and patterns marked 'phone', drawn on their own page
  * (design_examples.php?phone=1) that the screen shows in a 390 px frame.
  * A frame, not a narrow box, because the panel's phone rules are media
  * queries on the window's width.
@@ -1988,7 +2067,7 @@ function pg_look_examples_phone_pane()
 {
     $out = '<div class="pg-look-pane pg-look-phone-pane">';
 
-    foreach (pg_look_examples_patterns('phone') as $section) {
+    foreach (array_merge(pg_look_examples('phone'), pg_look_examples_patterns('phone')) as $section) {
         if (!empty($section['phone'])) {
             $out .= pg_look_examples_section($section, 'phone');
         }
@@ -2006,7 +2085,7 @@ function pg_look_examples_phone_frame()
 {
     return '<section class="pg-look-phone" aria-labelledby="pg_look_phone_title">'
         . '<h2 class="pg-title-section pg-look-pane-title" id="pg_look_phone_title">' . h(lang('Phone')) . '</h2>'
-        . '<p class="pg-text-2 pg-look-phone-line">' . h(lang('The settings pane, the form drawer, the document head, the choice cards and the step line at 390 px, as a phone draws them.')) . '</p>'
+        . '<p class="pg-text-2 pg-look-phone-line">' . h(lang('The rounder parts, the settings pane, the form drawer, the document head, the choice cards and the step line at 390 px, as a phone draws them.')) . '</p>'
         . '<iframe class="pg-look-phone-frame" src="design_examples.php?phone=1" width="390" height="844" loading="lazy" title="' . h(lang('Design examples at 390 px')) . '"></iframe>'
         . '</section>';
 }
