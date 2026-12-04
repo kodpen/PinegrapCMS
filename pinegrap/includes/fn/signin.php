@@ -1677,16 +1677,17 @@ function pg_signin_address_user($identity)
 }
 
 /**
- * The role of the account a finished sign-in would reach, without tying an
- * identity or touching its sign-in date (an identity row whose account is
- * gone is still removed, as pg_signin_identity_user() always does): the
- * identity's holder, else the account pg_signin_address_user() finds. null when the sign-in reaches no account
+ * The account a finished sign-in would reach, without tying an identity or
+ * touching its sign-in date (an identity row whose account is gone is still
+ * removed, as pg_signin_identity_user() always does): the identity's holder,
+ * else the account pg_signin_address_user() finds. array('role', 'email')
+ * with the stored role and address; null when the sign-in reaches no account
  * (one would be opened or handed over to the membership form).
  *
  * @param array $identity what pg_signin_finish() returned
- * @return int|null
+ * @return array|null
  */
-function pg_signin_reached_role($identity)
+function pg_signin_reached_account($identity)
 {
     $user_id = pg_signin_identity_user($identity['provider'], $identity['subject']);
 
@@ -1698,9 +1699,76 @@ function pg_signin_reached_role($identity)
         return null;
     }
 
-    $role = db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $user_id . "'");
+    $row = db_item("SELECT user_role, user_email FROM user WHERE user_id = '" . (int) $user_id . "'");
 
-    return (($role === null) || ($role === false) || ($role === '')) ? null : (int) $role;
+    if (!is_array($row) || ($row['user_role'] === null) || ($row['user_role'] === '')) {
+        return null;
+    }
+
+    return array('role' => (int) $row['user_role'], 'email' => (string) $row['user_email']);
+}
+
+/**
+ * The role of the account a finished sign-in would reach; null when it
+ * reaches none. See pg_signin_reached_account().
+ *
+ * @param array $identity what pg_signin_finish() returned
+ * @return int|null
+ */
+function pg_signin_reached_role($identity)
+{
+    $reached = pg_signin_reached_account($identity);
+
+    return ($reached === null) ? null : $reached['role'];
+}
+
+/**
+ * The addresses the block list is asked about for a provider sign-in: the
+ * one the provider reported and the stored address of the account it
+ * reaches, each once (letter case aside), empty ones left out. A member is
+ * refused when either is listed: the identity is tied to the account, not
+ * to the address, so a provider account reporting another address must not
+ * sign in a member whose own address is on the list.
+ *
+ * @param string $reported
+ * @param string $stored
+ * @return array
+ */
+function pg_signin_block_addresses($reported, $stored)
+{
+    $list = array();
+    $seen = array();
+
+    foreach (array($reported, $stored) as $address) {
+        $address = trim((string) $address);
+        $key = function_exists('mb_strtolower') ? mb_strtolower($address, 'UTF-8') : strtolower($address);
+
+        if (($address !== '') && !isset($seen[$key])) {
+            $seen[$key] = true;
+            $list[] = $address;
+        }
+    }
+
+    return $list;
+}
+
+/**
+ * The first address of pg_signin_block_addresses() that is on the block
+ * list, '' when none is.
+ *
+ * @param string $reported
+ * @param string $stored
+ * @return string
+ */
+function pg_signin_blocked_address($reported, $stored)
+{
+    foreach (pg_signin_block_addresses($reported, $stored) as $address) {
+        if (pg_email_blocked($address)) {
+            return $address;
+        }
+    }
+
+    return '';
 }
 
 /**

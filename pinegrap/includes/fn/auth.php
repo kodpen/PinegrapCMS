@@ -697,24 +697,7 @@ function pg_member_register($form, $opts = array())
     require_once(PG_FUNCTIONS_DIR . '/connect_user_to_order.php');
     connect_user_to_order();
 
-    if (REGISTRATION_EMAIL_ADDRESS) {
-        // Staff read the software language and follow the link from their
-        // mailbox: build the notice outside the page's language and point
-        // its link at the site's own host, never the sign-up's Host header.
-        list($subject, $body) = pg_staff_lang(function () {
-            return array(
-                lang('Registration Confirmation'),
-                get_registration_confirmation_screen(HOSTNAME_SETTING));
-        });
-
-        email(array(
-            'to'                 => REGISTRATION_EMAIL_ADDRESS,
-            'from_name'          => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject'            => $subject,
-            'format'             => 'html',
-            'body'               => $body));
-    }
+    pg_member_registration_notice();
 
     $form->remove();
 
@@ -722,6 +705,37 @@ function pg_member_register($form, $opts = array())
     $out['user_id']    = $new_user_id;
     $out['contact_id'] = $contact_id;
     return $out;
+}
+
+/**
+ * Tells the Registration e-mail address (Site Settings, Security) that a
+ * member account was opened: the sign-up form and an account opened by a
+ * provider sign-in (signin.php). The notice names the account signed in in
+ * this session, so it is sent after pg_session_sign_in(). Nothing when no
+ * address is set.
+ */
+function pg_member_registration_notice()
+{
+    if (!defined('REGISTRATION_EMAIL_ADDRESS') || !REGISTRATION_EMAIL_ADDRESS) {
+        return;
+    }
+
+    // Staff read the software language and follow the link from their
+    // mailbox: build the notice outside the page's language and point its
+    // link at the site's own host, never the sign-up's Host header.
+    list($subject, $body) = pg_staff_lang(function () {
+        return array(
+            lang('Registration Confirmation'),
+            get_registration_confirmation_screen(HOSTNAME_SETTING));
+    });
+
+    email(array(
+        'to'                 => REGISTRATION_EMAIL_ADDRESS,
+        'from_name'          => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'subject'            => $subject,
+        'format'             => 'html',
+        'body'               => $body));
 }
 
 // Activate a membership from the 'membership_entrance' liveform: the checks
