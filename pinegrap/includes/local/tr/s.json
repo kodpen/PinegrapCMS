@@ -5930,6 +5930,7 @@
     "Stopped. The page is as it was.": "Durduruldu. Sayfa olduğu gibi kaldı.",
     "Stopped. {var:1} sections were written.": "Durduruldu. {var:1} bölüm yazıldı.",
     "Stopped: the general job last ran {var:1}": "Durdu: genel görev en son {var:1} çalıştı",
+    "Stopped: the invoice it repeats was cancelled.": "Durduruldu: yinelediği fatura iptal edildi.",
     "Stopped: {n} left": "Durduruldu: {n} kaldı",
     "Stopped: {var:1}.": "Duran: {var:1}.",
     "Stopping…": "Durduruluyor…",
