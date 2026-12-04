@@ -157,14 +157,16 @@ function pg_xlsx_sheet_rows($rows, $first_row, $style = 0)
 }
 
 /**
- * A sheet name Excel accepts: none of []*?/\: and at most 31 characters.
+ * A sheet name Excel accepts: none of []*?/\:, no apostrophe at either
+ * end (Excel calls the workbook damaged) and at most 31 characters.
  *
  * @param string $title
  * @return string
  */
 function pg_xlsx_sheet_title($title)
 {
-    $title = trim(mb_substr(preg_replace('/[\[\]\*\?\/\\\\:]/', ' ', (string) $title), 0, 31));
+    $title = trim(preg_replace('/[\[\]\*\?\/\\\\:]/', ' ', (string) $title), " '");
+    $title = trim(mb_substr($title, 0, 31), " '");
 
     return ($title === '') ? 'Sheet1' : $title;
 }
