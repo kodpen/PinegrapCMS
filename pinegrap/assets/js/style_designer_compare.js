@@ -173,7 +173,7 @@ StyleDesigner.definePart('compare', function (K) {
             link: _sdT('Link changed'), look: _sdT('{what} look changed'), other: _sdT('{what} changed'),
             look_rows: _sdT('Look changed ({count} elements)'), other_rows: _sdT('Other changes ({count})'),
             place_named: _sdT('{what}: {name}'),
-            kind_element: _sdT('Element'), kind_section: _sdT('Section'), kind_header: _sdT('Header'), kind_footer: _sdT('Footer'),
+            kind_element: _sdT('Element'), kind_section: _sdT('Section'), kind_header: _sdT('Page header'), kind_footer: _sdT('Footer'),
             kind_menu: _sdT('Menu'), kind_heading: _sdT('Heading'), kind_text: _sdT('Text'), kind_picture: _sdT('Picture'),
             kind_video: _sdT('Video'), kind_link: _sdT('Link'), kind_button: _sdT('Button'), kind_icon: _sdT('Icon'),
             kind_list: _sdT('List'), kind_list_item: _sdT('List item'), kind_form: _sdT('Form'), kind_box: _sdT('Box'),
