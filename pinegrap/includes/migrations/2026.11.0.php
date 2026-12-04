@@ -292,6 +292,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
 	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
+	upgrade_2026_11_0_ws_task_parent();          // 11.0.306
 
 }
 
@@ -10361,5 +10362,27 @@ function upgrade_2026_11_0_ws_assist_jobs() {
 	}
 
 	install_note('Workspace: the tables that will keep the jobs of the "Complete with an assistant" flow box and the records each job looks at are added. Nothing changes in the Workspace with this update.');
+
+}
+
+// 11.0.306 - Sub-tasks: an item of a task's own checklist made into a task
+// records the task it came from (includes/workspace/subtasks.php).
+// ws_tasks.parent_task_id: the parent task, 0 for none; idx_parent reads a
+// task's sub-tasks. Column approved by the owner; no backfill, as no task had
+// a parent before this step.
+function upgrade_2026_11_0_ws_task_parent() {
+
+	if (!install_table_exists('ws_tasks')) {
+
+		install_skipped('ws_tasks does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_tasks', 'parent_task_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_tasks', 'idx_parent', "INDEX idx_parent (parent_task_id)");
+
+	install_note('Workspace: an item of a task\'s own checklist can be made a task of its own, a sub-task; the item then follows that task. Nothing changes in existing tasks.');
 
 }
