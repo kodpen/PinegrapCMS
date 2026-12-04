@@ -47,6 +47,7 @@ function pg_pdf_parse($pdf)
     }
 
     $objects = array();
+    $positions = array();
     $offset = 0;
 
     while (preg_match('/(?<![0-9])(\d+)\s+\d+\s+obj\b/', $pdf, $match, PREG_OFFSET_CAPTURE, $offset)) {
@@ -69,10 +70,13 @@ function pg_pdf_parse($pdf)
         }
 
         $objects[(int) $match[1][0]] = trim(substr($pdf, $start, $end - $start));
+        $positions[(int) $match[1][0]] = $match[0][1];
         $offset = $end + 6;
     }
 
-    // Objects packed in object streams, where no plain copy exists.
+    // Objects packed in object streams. A packed copy stands where its
+    // object stream stands: an incremental update may pack a changed object
+    // after its plain copy, or write a plain copy after the packed one.
     foreach ($objects as $number => $body) {
         if (!preg_match('#/Type\s*/ObjStm\b#', pg_pdf_dictionary($body))) {
             continue;
@@ -95,8 +99,9 @@ function pg_pdf_parse($pdf)
         foreach ($packed as $position => $entry) {
             $next = isset($packed[$position + 1]) ? $packed[$position + 1][1] : strlen($data);
 
-            if (!isset($objects[$entry[0]])) {
+            if (!isset($positions[$entry[0]]) || ($positions[$entry[0]] < $positions[$number])) {
                 $objects[$entry[0]] = trim(substr($data, $entry[1], $next - $entry[1]));
+                $positions[$entry[0]] = $positions[$number];
             }
         }
     }

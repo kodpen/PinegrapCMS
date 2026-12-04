@@ -228,3 +228,22 @@ function test_pdf_merge_keeps_an_object_stream_ending_in_a_line_byte()
 		pg_assert_same(1, count(pdf_merge_test_pages($merged)), 'its page kept');
 	}
 }
+
+// An incremental update may write a changed object into a new object
+// stream: that later copy replaces the plain one the file began with.
+function test_pdf_merge_takes_the_later_copy_from_an_object_stream()
+{
+	$stream = gzcompress("3 0 << /Type /Page /Parent 2 0 R /MediaBox [0 0 500 500] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\n");
+	$update = "6 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length " . strlen($stream) . " >>\nstream\n" . $stream . "\nendstream\nendobj\n"
+		. "7 0 obj\n<< /Type /XRef /Size 8 /Root 1 0 R /W [1 4 2] /Length 0 >>\nstream\n\nendstream\nendobj\nstartxref\n0\n%%EOF\n";
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array(pdf_merge_test_one() . $update)));
+
+	pg_assert_same(1, count($pages), 'one page');
+	pg_assert_same(1, preg_match('#/MediaBox \[0 0 500 500\]#', $pages[0]), 'the updated size');
+
+	// A plain copy written after the object stream still wins.
+	$later = "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 600] /Contents 4 0 R >>\nendobj\n";
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array(pdf_merge_test_one() . $update . $later)));
+
+	pg_assert_same(1, preg_match('#/MediaBox \[0 0 600 600\]#', $pages[0]), 'the last copy');
+}
