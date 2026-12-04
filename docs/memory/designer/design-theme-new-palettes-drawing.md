@@ -35,6 +35,6 @@ description: The drawing of plan template-refresh's TF3: twelve palettes of four
 
 ## What does a template suggest?
 - Today one look and one palette. New: up to three palettes and two looks that fit its trade; the first pair is worn at Publish, the others stand first in the Theme pane's lists.
-- Which template suggests which comes from the architect's table, a new palette first; no two templates of one trade lead with the same pair.
+- Which template suggests which: `design-template-theme-suggestions.md`, a new palette first, no two templates leading with the same pair.
 
 Related: docs/memory/plans/template-refresh.md, docs/memory/designer/design-theme-look-and-palette.md, docs/memory/designer/design-template-theme-colours.md
