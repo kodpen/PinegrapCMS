@@ -5,8 +5,10 @@
  * Tests that the shared admin screen toolbar wraps on narrow screens at the
  * position its controls take in the markup: the location and the search keep
  * full-width lines but no `order`, an empty spacer is hidden instead of taking
- * a line, and the File/Catalog Manager carries no phone order of its own, so
- * Tab and screen readers follow the rows as drawn.
+ * a line, a bar in rows is a head row and a tools row that never wrap (the
+ * tools scrolling sideways, a menu in them anchored to the bar), `order`
+ * only from 768 px up, and the File/Catalog Manager carries no phone order
+ * of its own, so Tab and screen readers follow the rows as drawn.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -42,6 +44,30 @@ function test_toolbar_narrow_order_shared_rules_keep_markup_order()
 	pg_assert_true(strpos($block, 'order:') === false, 'location and search are not reordered');
 	pg_assert_true(preg_match('/\.pg-toolbar-grow,\s*\.pg-toolbar-search\s*\{[^}]*flex: 1 1 100%/', $block) === 1, 'location and search keep a full-width line');
 	pg_assert_true(preg_match('/\.pg-toolbar-grow:empty\s*\{\s*display: none;\s*\}/', $block) === 1, 'an empty spacer takes no line');
+}
+
+function test_toolbar_narrow_order_bar_in_rows_on_a_phone()
+{
+	$block = toolbar_narrow_order_test_shared_block();
+
+	pg_assert_true(preg_match('/\.pg-toolbar-head\s*\{[^}]*flex-wrap: nowrap/', $block) === 1, 'the head row never wraps');
+	pg_assert_true(preg_match('/\.pg-toolbar-tools\s*\{[^}]*flex-wrap: nowrap[^}]*overflow-x: auto[^}]*scrollbar-width: none/', $block) === 1, 'the tools row scrolls sideways with no scrollbar');
+	pg_assert_true(preg_match('/\.pg-toolbar-tools \.pg-menu-wrap,\s*#button_bar \.pg-toolbar-tools \.pg-menu-wrap\s*\{\s*position: static;\s*\}/', $block) === 1, 'a menu in the tools row is not clipped by it');
+	pg_assert_true(preg_match('/\.pg-toolbar-rows\s*\{\s*position: relative;\s*\}/', $block) === 1, 'the bar anchors that menu');
+}
+
+function test_toolbar_narrow_order_wide_bar_keeps_its_slot_places()
+{
+	$source = (string) pg_css_bundle_text('assets/css/backend.min.css');
+	$start = strpos($source, '@media (min-width: 768px) {', (int) strpos($source, '.pg-toolbar-grow:empty { display: none; }'));
+	$block = ($start === false) ? '' : (string) substr($source, $start, (int) strpos($source, "\n}", $start) - $start);
+
+	pg_assert_contains('.pg-toolbar-rows :is(.pg-toolbar-head, .pg-toolbar-tools) { display: contents; }', $block, 'the rows dissolve on a wide screen');
+	pg_assert_contains('.pg-toolbar-rows { reading-flow: flex-visual; }', $block, 'Tab follows the drawn order where known');
+	foreach (array(1, 2, 4, 5, 6, 7) as $at) {
+		pg_assert_contains('.pg-toolbar-rows .pg-toolbar-at-' . $at . ' > * { order: ' . $at . '; }', $block, 'slot place ' . $at);
+	}
+	pg_assert_contains('.pg-toolbar-rows .pg-toolbar-grow { order: 3; }', $block, 'the grow between the clusters');
 }
 
 function test_toolbar_narrow_order_minified_rules_keep_markup_order()

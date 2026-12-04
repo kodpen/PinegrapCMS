@@ -145,7 +145,7 @@ function test_workspace_mail_list_filter_links()
 	$html = ws_mail_list_filters_html(ws_mail_list_filters($_GET));
 
 	// One toolbar: Status and Held by are selects, each keeping the other.
-	pg_assert_contains('<nav id="button_bar" class="pg-toolbar"', $html, 'the screen toolbar');
+	pg_assert_contains('<nav id="button_bar" class="pg-toolbar pg-toolbar-rows"', $html, 'the screen toolbar');
 	pg_assert_same(false, strpos($html, 'rounded-pill"'), 'no pill rows');
 	pg_assert_true((bool) preg_match('/<select id="pg_filter_status" name="status"[^>]*>/', $html), 'status select');
 	pg_assert_contains('<option value="waiting" selected>', $html, 'the chosen status');
