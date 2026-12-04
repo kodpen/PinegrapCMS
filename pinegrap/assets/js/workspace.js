@@ -25902,7 +25902,8 @@
                 priority: filters.priority || '',
                 person: filters.person || 0,
                 mine: filters.mine ? 1 : 0,
-                figure: filters.figure || ''
+                figure: filters.figure || '',
+                label: filters.label || 0
             }).then(function (data) {
                 if (self.channel === channel) {
                     taskRows(list, data.tasks, redraw);
@@ -27917,6 +27918,14 @@
             title.appendChild(document.createTextNode(task.title));
             main.appendChild(title);
 
+            // The labels as tone chips under the title (workspace_task_labels.js).
+            var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null;
+
+            if (labels) {
+                labels.classList.add('ws-row-labels');
+                main.appendChild(labels);
+            }
+
             var sub = el('div', 'ws-row-sub');
             sub.appendChild(el('span', task.overdue ? 'fg-danger' : '', task.due_label));
             sub.appendChild(document.createTextNode(' · ' + task.status_label + (task.estimate_label ? ' · ' + task.estimate_label : '')));
@@ -28222,6 +28231,16 @@
 
         var madeByField = { label: t('task_made_by'), control: madeBy, off: true, tag: function () { return state.made_by ? chosen(madeBy) : ''; }, clear: function () { state.made_by = ''; madeBy.value = ''; } };
 
+        // "Label": the team's labels, which every channel shares
+        // (workspace_task_labels.js), or the tasks without one.
+        state.label = 0;
+
+        var labelControl = window.PGWsTaskLabels ? window.PGWsTaskLabels.filter({ select: select, t: t, api: api }, 0, 0, function (value) {
+            state.label = value;
+            load();
+        }) : null;
+        var labelField = labelControl ? { label: t('lb_label'), control: labelControl, tag: function () { return state.label ? t('lb_label') + ': ' + chosen(labelControl) : ''; }, clear: function () { state.label = 0; labelControl.value = '0'; } } : null;
+
         bar.appendChild(el('div', 'pg-toolbar-grow'));
 
         var agents = taskAgentsToggle(state.agent_channels === 'only', function (on) {
@@ -28236,8 +28255,9 @@
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + chosen(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
+                labelField,
                 { label: t('urgent_soon'), row: soon.row, tag: function () { return state.soon ? t('urgent_soon') : ''; }, clear: function () { setSoon(false); } }
-            ],
+            ].filter(Boolean),
             phone: [{ label: t('tasks_views'), node: views.node }, { node: agents }],
             onChange: load
         });

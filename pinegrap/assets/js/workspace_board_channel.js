@@ -3,7 +3,9 @@
  *
  * Workspace - the Board tab of a channel: the channel's tasks as cards in
  * columns (ws_channel_board, includes/workspace/channel_board.php), grouped
- * by status, by the people on them or by when they are due.
+ * by status, by the people on them, by when they are due or by their labels
+ * (a drop on "By label" puts the column's label on and takes the one the
+ * card came from off, ws_task_labels).
  *
  * A task card is moved to another column by dragging it, or from the
  * keyboard: Space picks it up, the left and right arrows choose the column,
@@ -64,7 +66,7 @@
 (function () {
     'use strict';
 
-    var GROUPS = ['status', 'person', 'date'];
+    var GROUPS = ['status', 'person', 'date', 'label'];
 
     // A grouping the board no longer offers (the former "By kind") is read
     // as the first one.
@@ -251,6 +253,7 @@
                 person: self.person,
                 mine: prefs.mine,
                 figure: self.figure,
+                label: self.label || 0,
                 onChange: function () {
                     if (self === board) {
                         reload();
@@ -306,7 +309,8 @@
             q: self.q,
             cancelled: prefs.cancelled ? 1 : 0,
             done_all: self.doneAll ? 1 : 0,
-            figure: self.figure
+            figure: self.figure,
+            label: self.label || 0
         };
 
         Object.keys(extra).forEach(function (key) {
@@ -515,9 +519,10 @@
             fields: [
                 { label: t('priority'), control: urgency, tag: function () { return prefs.priority ? t('priority') + ': ' + k.bar.selectedText(urgency) : ''; }, clear: function () { prefs.priority = ''; urgency.value = ''; } },
                 { label: t('who'), control: who, tag: function () { return self.person ? t('who') + ': ' + k.bar.selectedText(who) : ''; }, clear: function () { self.person = 0; who.value = '0'; } },
+                labelField(self),
                 self.cancelledField,
                 self.coversField
-            ],
+            ].filter(Boolean),
             onChange: function () { load(self); }
         });
         bar.appendChild(self.filter.slot);
@@ -687,6 +692,9 @@
         } else if ((!self.source && (self.data.group_by === 'status')) || column.dot) {
             // A status column: the status's dot.
             head.appendChild(k.el('span', 'ws-cb-dot ws-cb-dot-' + column.key));
+        } else if (column.label && window.PGWsTaskLabels) {
+            // "By label": the dot in the label's tone, gray for "No label".
+            head.appendChild(k.el('span', 'ws-cb-dot ws-lb-dot ' + window.PGWsTaskLabels.toneClass(column.label.tone)));
         } else {
             var mark = k.icon(column.icon || 'bi-columns', 'ws-cb-col-icon');
 
@@ -799,6 +807,9 @@
 
             case 'date':
                 return (column.drop === '') ? t('cb_drop_no_date') : t('cb_drop_date', column.title);
+
+            case 'label':
+                return column.drop ? t('lb_drop', column.title) : t('lb_drop_none');
         }
 
         // A column the channel made itself: the column, not only a status.
@@ -937,6 +948,14 @@
             card.appendChild(k.el('div', 'ws-cb-title', item.title));
         }
 
+        // The labels as tone chips, three and "+n" (workspace_task_labels.js).
+        var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(item.labels, 3, t('lb_labels')) : null;
+
+        if (labels) {
+            labels.classList.add('ws-cb-labels');
+            card.appendChild(labels);
+        }
+
         var meta = k.el('div', 'ws-cb-meta');
 
         // The due date as a chip: amber for today and tomorrow, rose with
@@ -1040,6 +1059,11 @@
     }
 
     function newTask(self, column) {
+        if (column.label) {
+            labelNewTask(self, column);
+            return;
+        }
+
         var k = kit();
         var defaults = self.hooks.taskDefaults();
         var add = column.add || {};
@@ -1162,6 +1186,18 @@
                         day.series = series;
                         k.moveTask(day, false, reload);
                     }
+                });
+                break;
+
+            case 'label':
+                // The column's label put on, the one it came from taken off;
+                // the eleventh label is refused in the store's words.
+                k.api('ws_task_labels', { task_id: item.id, add: to.drop, remove: from.drop }).then(function () {
+                    k.toast(t('task_saved'), 'success');
+                    reload();
+                }).catch(function (error) {
+                    k.fail(error);
+                    reload();
                 });
                 break;
         }
@@ -2250,6 +2286,45 @@
     }
 
     // ── What the channel screen calls ──
+
+    // ── Labels (includes/workspace/labels.php) ──
+
+    // The "Label" of Filter: every label, none, or one of the channel's.
+    function labelField(self) {
+        var k = kit();
+
+        if (!window.PGWsTaskLabels) {
+            return null;
+        }
+
+        var select = window.PGWsTaskLabels.filter(k, self.channel.id, self.label || 0, function (value) {
+            self.label = value;
+            load(self);
+        });
+
+        return {
+            label: t('lb_label'),
+            control: select,
+            tag: function () { return self.label ? t('lb_label') + ': ' + k.bar.selectedText(select) : ''; },
+            clear: function () { self.label = 0; select.value = '0'; }
+        };
+    }
+
+    // "New task in this column" of a label's column: New task, then the
+    // label put on the task saved.
+    function labelNewTask(self, column) {
+        var k = kit();
+        var add = (column.add && column.add.labels) || [];
+
+        k.openTask(0, self.hooks.taskDefaults(), function (taskId) {
+            if (taskId && add.length) {
+                k.api('ws_task_labels', { task_id: taskId, labels: add }).then(reload).catch(k.fail);
+                return;
+            }
+
+            reload();
+        });
+    }
 
     function state(pane, channel, hooks) {
         return {

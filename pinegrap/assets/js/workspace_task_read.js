@@ -837,6 +837,12 @@
             }
         }));
 
+        // "Labels" after "Task priority" (workspace_task_labels.js): its
+        // picker saves the labels on their own, not through the form.
+        if (window.PGWsTaskLabels && task.labels) {
+            list.appendChild(window.PGWsTaskLabels.row(ctx, { valueRow: valueRow, redraw: redraw, stillShown: stillShown }));
+        }
+
         var departments = [{ key: 0, node: ctx.h.el('span', '', t('no_department')), save: 'department', text: t('no_department') }];
 
         (boot.departments || []).forEach(function (item) {
