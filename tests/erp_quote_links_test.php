@@ -300,3 +300,16 @@ function test_erp_quote_link_signs_only_the_quote_shown()
 	pg_assert_contains('name="d" value="\' . h(erp_signature_document_hash_quote($quote)) . \'"', $page, 'the form carries what it showed');
 	pg_assert_contains("erp_quote_link_accept(\$token, \$png, \$signer_name, \$shown_hash)", $page);
 }
+
+// The Guest link card says the link works only while the customer could
+// accept through it: a quote signed, expired, cancelled or invoiced since the
+// link was made keeps the link row live, yet the page refuses it.
+function test_erp_quote_guest_link_card_reads_the_link_state()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
+
+	pg_assert_contains("erp_quote_link_state(\$live_link, array_merge(\$quote, array('signed' => (\$signature !== null) ? 1 : 0)), time()) === 'open'", $page);
+	pg_assert_contains("\$runs_until = erp_quote_link_runs_until(\$quote);", $page, 'the date the link runs to now');
+	pg_assert_contains("'A guest link starting with {var:1} is still out, but it does not accept the quote as it stands now.'", $page);
+	pg_assert_true(strpos($page, "\$live_link['expires_at']") === false, 'not the date at issue');
+}
