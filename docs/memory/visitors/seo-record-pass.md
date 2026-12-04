@@ -20,6 +20,13 @@ description: SEO pass over public records (blog posts, collections): which recor
 - Not yet: the title and description uniqueness checks see no other record (titles are known only once rendered), and a link to a record resolves to its page, not to kind `record`, so no record is judged orphan.
 - The score job (`seo_score_job.php`) only recomposes records whose record page's speed moved (`pg_seo_record_recompose()`); a record is never scored without its render.
 
+## How does the link graph read record links?
+- A record's links count as incoming links of the pages they reach, never as a step of the click path (`pg_seo_build_link_graph()`, `seo_links.php`). They are counted per page in SQL, since every record repeats its page's menu (about 128 `seo_link` rows a record).
+- Both graph reads compare `CONCAT(to_type)` / `CONCAT(from_type)` so MariaDB scans the table: following `idx_to` for most rows took 85 s with 10,000 records, the scan 1.4 s (#13280).
+
+## How long does a pass take?
+- Sandbox, 10,000 legacy blog records: 130 to 170 ms a record, almost all of it the record page's own render; a full pass took 28 minutes, about 14 runs of the 120 s budget. A pass with nothing due takes 0.7 s (#13280).
+
 ## What does a record no longer public lose?
 - On the next pass `pg_seo_record_clean()` deletes the `seo_record` row, findings and links (`pg_seo_record_delete()`, `seo-record-audit-rows.md`) of every stored record the sitemap no longer lists (`pg_seo_record_departed()`, pure).
 - The accessibility pass (`seo_a11y_job.php`) does not walk records.
