@@ -10,13 +10,15 @@ description: The Sales map card's world map when the home country has no region 
 ## How is it shaded and named?
 - Every country that sold, by its ISO code, in the quantile steps of `pg_sales_map_steps()`, as the Visitor map card's world map (`dashboard-v2-visitmap-world.md`), but in the Sales map's own hue (no `.pg-dash-map-world`).
 - A sale with no known country keeps its "Unknown" row and moves no step. A country the file has no outline for keeps its row; the renderer skips an id it cannot find.
-- `places` are only the countries that sold, by sales; tip "<country in the panel language>\n<money> · N orders". With the `shop` gate a country is an SVG link to the same orders as its row (`pg_sales_map_orders_url()` by the stored name).
+- `places` are only the countries that sold, by sales; tip "<country in the panel language>\n<money> · N orders". With the `shop` gate a country is an SVG link to the same orders as its row (`pg_sales_map_orders_url()`: the stored name and the code, matched exactly).
 
 ## What do both maps (home regions and world) share since #13328?
 - Steps rank only places with a code, the home map's provinces too: an "Unknown" region (orders without a state) no longer pushes the provinces down a step.
 - A place whose orders totalled 0 (full discount) takes no step but keeps its tip (money · N orders) and link; it read "No sales" before.
 - The home map's "Unknown" region row opens nothing: by its country alone the link listed every order of that country.
 - `pg_sales_map_iso_countries()` names EH "Western Sahara" (was "Western Samoa"); "Western Samoa" is an alias of WS.
-- Open: Niger's link also lists Nigeria's orders, the orders list's Country filter matches part of a name (#13327).
+
+## Why did Niger's link list Nigeria's orders?
+- The link sent only the name and the Country filter matches part of a name, so Niger took Nigeria, Guinea took Equatorial Guinea, Oman took Romania, Mali took Somalia, Sudan took South Sudan. Since #13327 every country and province link also sends `billing_country_code`, and the list matches that country exactly (`commerce/orders-list-exact-country.md`).
 
 Pinned in `tests/dashboard_v2_shop_test.php`. Related: docs/memory/ui/dashboard-v2-shop-cards.md, docs/memory/ui/dashboard-sales-map-data.md
