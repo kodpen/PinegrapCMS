@@ -976,6 +976,12 @@ function erp_expense_save_check($data, $id = 0)
             return $fail(lang('Enter an exchange rate greater than zero.'), 'exchange_rate');
         }
 
+        // A rate past what the rate column keeps was cut or refused by the
+        // database while the base figures used the typed one.
+        if (($refusal = erp_exchange_rate_refusal($exchange_rate)) !== '') {
+            return $fail($refusal, 'exchange_rate');
+        }
+
         $figures = erp_expense_figures(
             (int) ($data['amount'] ?? 0),
             !empty($data['includes_tax']),
@@ -985,6 +991,12 @@ function erp_expense_save_check($data, $id = 0)
 
         if ($figures['error'] !== '') {
             return $fail($figures['error'], $figures['field']);
+        }
+
+        // erp_to_base() of a total past the integer range gave a random
+        // figure (PHP 8.3) or a warning (PHP 8.5).
+        if (($currency !== $base) && !erp_base_amount_fits($figures['total'], $exchange_rate)) {
+            return $fail(lang('The total is too large in the home currency.'), 'exchange_rate');
         }
 
         // The base figures add up the way the document ones do: the total
