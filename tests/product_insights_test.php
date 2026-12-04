@@ -571,10 +571,12 @@ function test_product_insights_dates_short_may_in_turkish()
 	pg_assert_same('17 May', $result['day'], 'a day bucket');
 	pg_assert_same('May 2021', $result['month'], 'a month bucket');
 	pg_assert_true(strpos($result['cells'], 'Mayıs') === false, 'no long month name in the cells');
+	pg_assert_same(1, substr_count($result['cells_nov'], '5 Kas 2020'), 'the date of an old sale once, not as value and note');
 }
 
 // The card's dates follow the site's date order, as the Last sale value
-// (get_relative_time()) does.
+// (get_relative_time()) does; a sale past a month shows its date once, not
+// as the value and again as the note.
 function test_product_insights_dates_follow_the_date_order()
 {
 	$result = product_insights_test_dates_run('en', 'month_day');
@@ -591,5 +593,6 @@ function test_product_insights_dates_follow_the_date_order()
 	}
 
 	pg_assert_same('May 17', $result['day'], 'a day bucket, month first');
+	pg_assert_same(1, substr_count($result['cells'], 'May 17 2021'), 'the date of an old sale once');
 	pg_assert_true(strpos($result['cells'], '17 May') === false, 'no day-first date beside it');
 }

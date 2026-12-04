@@ -958,10 +958,18 @@ function pg_product_insights_figure_cells($data, $symbol, $now)
             $states[(string) ($figures['margin_state'] ?? '')] ?? '');
     }
 
+    // Last sale: how long ago, the date under it. Past a month the value is
+    // the date itself (get_relative_time()), so the note is left out; both
+    // read the site's time zone, as the periods do.
     $last = (int) $figures['last_sale'];
-    $cells .= ($last > 0)
-        ? pg_figure_grid_cell(lang('Last sale'), h(get_relative_time(array('timestamp' => $last, 'format' => 'plain_text'))), pg_product_insights_date($last, true))
-        : pg_figure_grid_cell(lang('Last sale'), '—', lang('Never sold'));
+
+    if ($last > 0) {
+        $ago = get_relative_time(array('timestamp' => $last, 'format' => 'plain_text', 'type' => 'date'));
+        $date = pg_product_insights_date($last, true);
+        $cells .= pg_figure_grid_cell(lang('Last sale'), h($ago), ($date !== $ago) ? $date : '');
+    } else {
+        $cells .= pg_figure_grid_cell(lang('Last sale'), '—', lang('Never sold'));
+    }
 
     return $cells;
 }
