@@ -1732,7 +1732,7 @@ pg_page_shell([
             ' . get_token_field() . '
             <input type="hidden" name="id" value="' . $invoice_id . '" />
             <input type="hidden" name="erp_action" value="cancel" />
-            <nav class="buttons navigation text-center ' . (($cancel_note !== '') ? 'mb-3' : 'mb-7') . '" aria-label="' . h(lang('data edit buttons')) . '">
+            <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                 <div class="container">
                     <div class="btn-group flex-wrap justify-content-center">
                         ' . ($can_return
@@ -1745,9 +1745,9 @@ pg_page_shell([
                             ? '<button type="button" class="btn my-1 btn-outline theme-danger" disabled aria-describedby="erp_cancel_note"><i class="bi bi-x-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel the Document') . '</span></button>'
                             : '') . '
                     </div>
+                    ' . (($cancel_note !== '') ? '<p class="small fg-secondary text-center mx-auto mt-2 mb-0" style="max-width:40rem" id="erp_cancel_note">' . h($cancel_note) . '</p>' : '') . '
                 </div>
             </nav>
-            ' . (($cancel_note !== '') ? '<p class="small fg-secondary text-center mx-auto mb-7" style="max-width:40rem" id="erp_cancel_note">' . h($cancel_note) . '</p>' : '') . '
         </form>'
             : '') . '
     </div>
