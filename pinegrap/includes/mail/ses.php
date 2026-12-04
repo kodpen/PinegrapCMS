@@ -126,8 +126,8 @@ function pg_mail_ses_send($message, $settings)
  * destination). A SubscriptionConfirmation gives one event of kind
  * 'confirm' with the address to visit, when that address is an SNS host
  * over HTTPS. A notification's Bounce (Permanent is hard, Transient and
- * Undetermined soft), Complaint and Delivery give one event per address.
- * Pure.
+ * Undetermined soft), Complaint (but a not-spam feedback report) and
+ * Delivery give one event per address. Pure.
  *
  * https://docs.aws.amazon.com/ses/latest/dg/notification-contents.html
  *
@@ -172,7 +172,10 @@ function pg_mail_ses_webhook($raw, $headers)
             $recipients[] = isset($recipient['emailAddress']) ? $recipient['emailAddress'] : '';
         }
     } elseif (($type === 'Complaint') && isset($message['complaint']) && is_array($message['complaint'])) {
-        $kind = 'complaint';
+        // A not-spam feedback report takes back an earlier spam mark: it is
+        // no complaint, as pg_mail_parse_dsn() reads the same ARF type.
+        $feedback = isset($message['complaint']['complaintFeedbackType']) ? strtolower((string) $message['complaint']['complaintFeedbackType']) : '';
+        $kind = ($feedback === 'not-spam') ? '' : 'complaint';
 
         foreach ((isset($message['complaint']['complainedRecipients']) ? (array) $message['complaint']['complainedRecipients'] : array()) as $recipient) {
             $recipients[] = isset($recipient['emailAddress']) ? $recipient['emailAddress'] : '';
