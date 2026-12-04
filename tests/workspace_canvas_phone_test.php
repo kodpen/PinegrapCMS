@@ -44,6 +44,20 @@ function test_workspace_canvas_phone_data_list()
 
 	pg_assert_true(strpos($css, '.pg-seg-icons .pg-seg-item:not(.is-active, [aria-pressed="true"], [aria-current]) .pg-seg-label {') !== false, 'below 576 px only the chosen segment keeps its label');
 
+	// The bar's phone row (board L1): the search grows, then the select
+	// (as wide as the chosen view) and "⋯"; the grow slot gives way.
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	pg_assert_true(preg_match('/\.ws-bar-list > \.ws-bar-search \{\s*order: 1;\s*flex: 1 1 0;/', $src) === 1, 'the search takes the free width');
+	pg_assert_true(preg_match('/\.ws-bar-list \.ws-bar-views-select \{\s*field-sizing: content;/', $src) === 1, 'the select is as wide as its view');
+	pg_assert_true(preg_match('/\.ws-bar-list > \.ws-more \{\s*order: 3;/', $src) === 1, '"⋯" ends the row');
+
+	// The phone card (board L2): only the name and the row's "⋯", no labels.
+	$card = '.ws-wt-list .pg-list-table[data-pg-list-table="workspace_wtables"] .pg-list-table-grid > tbody > tr';
+	pg_assert_contains($card . ' {' . "\n" . '    display: grid;', $src, 'a card is a grid of name and "⋯"');
+	pg_assert_contains($card . ' > td:is([data-pg-col="name"], [data-pg-col="actions"]):not([hidden]) {', $src, 'only the name and the actions show');
+	pg_assert_contains($card . ' > td::before {' . "\n" . '    content: none;', $src, 'no column labels');
+	pg_assert_contains('-webkit-line-clamp: 2;', $src, 'the description in two lines at most');
+
 	// The footer keeps room under its last line for My calendar's floating button.
 	pg_assert_true(strpos($css, 'html:has(.ws-mycal-screen .ws-mycal-fab:not(.d-none)) #footer') !== false, 'the footer clears My calendar\'s New plan');
 }
