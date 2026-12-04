@@ -199,7 +199,9 @@
         var queue = [];
         var index = 0;
         var token = 0;
-        var player = {};
+        // The utterance being spoken: Chrome drops one nothing holds, and
+        // its end event with it, so the reading would stop mid-article.
+        var player = { utterance: null };
 
         // The label goes into the button's text element; a button with no
         // text element is named by aria-label.
@@ -235,6 +237,7 @@
         var finish = function () {
             token++;
             queue = [];
+            player.utterance = null;
             if (active === player) active = null;
             setState('idle');
         };
@@ -246,6 +249,7 @@
             u.lang = p.lang;
             var v = voiceFor(env.voices(), p.lang);
             if (v) u.voice = v;
+            player.utterance = u;
             u.onend = function () { next(t); };
             u.onerror = function (e) {
                 if (t !== token) return;

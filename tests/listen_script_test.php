@@ -305,6 +305,31 @@ console.log(JSON.stringify(out));');
 	pg_assert_true($r['enWithTrVoice'], 'an English article with only a Turkish voice: hidden');
 }
 
+// Chrome drops an utterance nothing holds once it is handed over, and its
+// end event with it: the reading stopped after a sentence or two. The
+// player holds the one being spoken, and lets it go when it stops.
+function test_listen_holds_the_spoken_piece()
+{
+	$r = _listen_node('
+var root = listenBlock();
+var doc = fakeDoc(el("html", { lang: "en" }, [el("body", {}, [root])]));
+var synth = fakeSynth([{ lang: "en" }]);
+var win = fakeWin(synth);
+var p = L.createPlayer(root, { synth: synth, Utterance: win.SpeechSynthesisUtterance, voices: function () { return synth.voices; },
+  doc: doc, labels: {}, read: function () { return [{ text: "One.", lang: "en" }, { text: "Two.", lang: "en" }]; } });
+p.show(); p.start();
+var out = { first: p.utterance === synth.current && !!synth.current };
+synth.finish(); out.second = p.utterance === synth.current && synth.current.text === "Two.";
+p.stop(); out.after = p.utterance === null;
+console.log(JSON.stringify(out));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_true($r['first'], 'the first piece is held');
+	pg_assert_true($r['second'], 'then the next');
+	pg_assert_true($r['after'], 'let go on Stop');
+}
+
 // Stop pressed while paused, then Listen (or another block's Listen): the
 // synthesis stays paused after cancel(), so the next piece must not wait
 // silent behind it.
