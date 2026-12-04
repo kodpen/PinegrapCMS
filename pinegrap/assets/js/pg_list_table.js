@@ -229,6 +229,18 @@
     // ------------------------------------------------------------------
 
     /**
+     * The seconds the server's clock runs ahead of the browser's, from the
+     * time the server printed the list (data-pg-list-now); 0 without one.
+     * A whole-list selection is a moment on the server's clock: the rows
+     * created after it are left out.
+     */
+    function clockOffset(serverSeconds, localSeconds) {
+        serverSeconds = Number(serverSeconds);
+
+        return (isFinite(serverSeconds) && (serverSeconds > 0)) ? serverSeconds - Number(localSeconds) : 0;
+    }
+
+    /**
      * Two sort values of a list printed whole: numbers as numbers, the rest
      * by the collator (the page's language, so Turkish letters sort in their
      * place); an empty value comes first, as NULL does in MySQL.
@@ -658,6 +670,7 @@
         this.levels = sortParse(root.getAttribute('data-pg-list-sort'));
         this.next = root.getAttribute('data-pg-list-next') || null;
         this.total = parseInt(root.getAttribute('data-pg-list-total'), 10) || 0;
+        this.clockOffset = clockOffset(root.getAttribute('data-pg-list-now'), Date.now() / 1000);
         this.search = '';
         this.filters = {};
         this.widthHeld = false;
@@ -1553,7 +1566,9 @@
 
             this.replace(function () { this.selectIds(shown); });
         } else {
-            this.replace(function () { this.selectAll(Date.now() / 1000); });
+            var now = Date.now() / 1000 + this.clockOffset;
+
+            this.replace(function () { this.selectAll(now); });
         }
     };
 
@@ -2413,6 +2428,7 @@
         searchText: searchText,
         heldWidth: heldWidth,
         compareSortValues: compareSortValues,
+        clockOffset: clockOffset,
         sortRows: sortRows,
         prefsKey: prefsKey,
         prefsClean: prefsClean,

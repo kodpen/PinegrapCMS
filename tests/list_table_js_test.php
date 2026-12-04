@@ -115,6 +115,38 @@ JS
 	pg_assert_same('bag', $selection['search']);
 }
 
+// Select all is a moment on the server's clock: rows created after it are
+// left out (created <= as_of), so a computer whose clock runs behind would
+// leave out the newest rows the list shows. The driver keeps the offset of
+// the list's printed time (data-pg-list-now) from the browser's clock.
+function test_list_table_js_select_all_moment_on_server_clock()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var out = {};
+out.behind = T.clockOffset(1700000600, 1700000000.4);
+out.ahead = T.clockOffset(1700000000, 1700000090);
+out.missing = [T.clockOffset(NaN, 1700000000), T.clockOffset(0, 1700000000), T.clockOffset(undefined, 5)];
+var s = new T.Selection();
+s.selectAll(1700000000.4 + out.behind);
+out.payload = s.payload({ search: '', params: {} });
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(599.6, round($result['behind'], 1), 'a clock 10 minutes behind');
+	pg_assert_same(-90, $result['ahead'], 'a clock ahead');
+	pg_assert_same(array(0, 0, 0), $result['missing'], 'no printed time: the browser clock');
+	pg_assert_same(1700000600, $result['payload']['as_of'], 'the moment on the server clock');
+
+	$html = pg_list_table_html(pg_list_table_source(array('list' => 'items', 'id' => 'item.id', 'from' => 'item')), array('rows' => array(), 'next' => null, 'total' => 0), 'Items');
+	pg_assert_true((bool) preg_match('/ data-pg-list-now="(\d+)"/', $html, $match), 'the list carries the server time');
+	pg_assert_true(abs((int) $match[1] - time()) <= 5, 'the server time now');
+}
+
 function test_list_table_js_undo_of_replaced_selection()
 {
 	$result = list_table_js_test_node(<<<'JS'
