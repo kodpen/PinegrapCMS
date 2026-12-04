@@ -48,3 +48,36 @@ function test_image_editor_clip_scenes_sound_every_scene()
 	pg_assert_same(array(array('/a.mp4', 1000), array('/b.mp4', 4500)), $r['heard'], 'both scenes\' clips, each from its scene\'s start; the muted one silent');
 	pg_assert_same(array(array('/b.mp4', 500)), $r['one'], 'without scenes: the document\'s clips as before');
 }
+
+// The play bar in a closed scene: the stage shows that scene's layers, so
+// its clip asks for the frame of the scene's own time (1.5 s into the
+// second scene, its clip from 0.5 s: 1 s of source) and its node is shown;
+// in the open scene the open scene's clips as before.
+function test_image_editor_clip_scenes_stage_closed_scene()
+{
+	$r = image_editor_groups_fx_node(
+		image_editor_detach_place_dom()
+		. 'window.location = { origin: "" };' . "\n"
+		. 'var e = clipEditor([C("a", { src: "/a.mp4" })]), out = {}, drawn = [];' . "\n"
+		. 'e.doc.motion = Object.assign({}, e.doc.motion || {}, { duration: 4000 });' . "\n"
+		. 'e.doc.scenes = [{ id: "s1", duration: 4000 }, { id: "s2", layers: [C("b", { src: "/b.mp4", start: 500 })], duration: 4000 }];' . "\n"
+		. 'e.doc.scene = "s1";' . "\n"
+		. 'e.motionStart = function () { return M.sceneStartAt(this.doc, M.sceneIndex(this.doc)); };' . "\n"
+		. 'e.clipDraw = function (l, ms) { drawn.push([l.id, ms]); };' . "\n"
+		. 'var node = N("foreignObject"); node.style.visibility = "hidden"; node.firstChild = null; node.removeAttribute = none; e.clipStates.b = { nodes: [node] };' . "\n"
+		. 'e.time = 5500; e.clipsUpdate(); out.closed = drawn.slice(); out.shown = node.style.visibility;' . "\n"
+		. 'drawn = []; e.time = 1000; e.clipsUpdate(); out.open = drawn.slice();' . "\n"
+		. 'console.log(JSON.stringify(out));',
+		true,
+		array('_artboard', '_sound', '_video', '_clip')
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(array('b', 1000)), $r['closed'], 'the closed scene\'s clip at its scene\'s own time');
+	pg_assert_same('', $r['shown'], 'and its node shown');
+	pg_assert_same(array(array('a', 1000)), $r['open'], 'in the open scene its clips as before');
+}

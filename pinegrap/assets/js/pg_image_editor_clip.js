@@ -522,12 +522,24 @@
     };
 
     // With the playhead (a motion dock with no rows): each clip shows the
-    // frame at that moment, or nothing off its span.
+    // frame at that moment, or nothing off its span. With the playhead in a
+    // closed scene the stage shows that scene's layers (the scenes part), so
+    // its clips follow the scene's own time.
     Editor.prototype.clipsUpdate = function () {
-        var self = this, now = (this.time === null) ? null : this.motionNow();
+        var self = this, doc = this.doc, now = (this.time === null) ? null : this.motionNow(), layers = this.clipLayers(), at;
 
-        this.clipLayers().forEach(function (l) {
-            var st = self.clipStates[l.id], show = M.clipShowAt(self.doc.layers, l, now);
+        if ((this.time !== null) && (M.sceneCount(doc) > 1)) {
+            at = M.sceneAt(doc, this.time);
+
+            if (at.index !== M.sceneIndex(doc)) {
+                doc = M.sceneView(doc, at.index);
+                layers = doc.layers.filter(function (l) { return l.type === 'video'; });
+                now = at.local;
+            }
+        }
+
+        layers.forEach(function (l) {
+            var st = self.clipStates[l.id], show = M.clipShowAt(doc.layers, l, now);
 
             if (l.hidden) {
                 return;
