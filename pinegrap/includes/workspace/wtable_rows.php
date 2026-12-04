@@ -777,6 +777,11 @@ function ws_wtable_person_cells_refusal($columns, $cells, $old = array(), $team_
 function ws_wtable_touch($table_id)
 {
     db("UPDATE ws_wtables SET updated_at = '" . time() . "' WHERE id = '" . (int) $table_id . "'");
+
+    // Its card in the channel draws it again (wtable_card.php).
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch($table_id);
+    }
 }
 
 /**

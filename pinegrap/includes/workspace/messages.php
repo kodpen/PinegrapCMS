@@ -231,6 +231,8 @@ function ws_message_payloads($viewer, $rows, $options = array())
         'outside'    => array(),
         // Notes shared in the channel, as they are now (notes.php).
         'note_cards' => function_exists('ws_note_cards_map') ? ws_note_cards_map($viewer, $ids) : array(),
+        // Channel tables, one card each, as the reader may see them (wtable_card.php).
+        'table_cards' => function_exists('ws_wtable_cards_map') ? ws_wtable_cards_map($viewer, $ids) : array(),
         // Note groups shared in the channel, one card each (note_group_shares.php).
         'note_group_cards' => function_exists('ws_note_group_cards_map') ? ws_note_group_cards_map($viewer, $ids) : array(),
         // Scheduled actions written in the channel (scheduled.php).
@@ -404,9 +406,9 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'past'        => $past,
         // A copy of a decision of a discussion follows the original there.
         // An approval request stays what the people were asked to approve.
-        // A note card's text is only the card's caption; the note itself is
-        // edited on the notes screen.
-        'can_edit'    => !$past && $mine && !$deleted && empty($row['locked']) && in_array($row['kind'], array('message', 'note', 'decision'), true) && !isset($extra['scheduled'][$id]) && !isset($extra['copies'][$id]) && !isset($extra['approvals'][$id]) && !isset($extra['note_cards'][$id]) && !isset($extra['note_group_cards'][$id]),
+        // A note card's or a table card's text is only the card's caption;
+        // the note or the table is changed on its own screen.
+        'can_edit'    => !$past && $mine && !$deleted && empty($row['locked']) && in_array($row['kind'], array('message', 'note', 'decision'), true) && !isset($extra['scheduled'][$id]) && !isset($extra['copies'][$id]) && !isset($extra['approvals'][$id]) && !isset($extra['note_cards'][$id]) && !isset($extra['note_group_cards'][$id]) && !isset($extra['table_cards'][$id]),
         'can_delete'  => !$past && !$deleted && ((($row['sender_kind'] === 'user') && ($mine || ($viewer['role'] < 3)) && (empty($row['locked']) || ($viewer['role'] < 3)))
             || (($row['sender_kind'] === 'guest') && ($viewer['role'] < 3))),
         // Deleted for the person alone, whoever wrote it.
@@ -481,6 +483,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             'share' => (($extra['share_links'][$id]['kind'] ?? '') === 'note') ? $extra['share_links'][$id] : null,
         ),
         'note_group_card' => $deleted ? null : ($extra['note_group_cards'][$id] ?? null),
+        // A channel table's card: the table as it is now (wtable_card.php).
+        'table_card'  => $deleted ? null : ($extra['table_cards'][$id] ?? null),
         // Its tables and checklists that can be shared by link, in their
         // order; empty outside an agent channel and for an agent's answer
         // drawn from another text.
@@ -2502,6 +2506,12 @@ function ws_message_delete($viewer, $message, $as_app = 0)
 
     db("UPDATE ws_messages SET body = '', file_id = 0, file_name = '', deleted_at = '" . time() . "' WHERE id = '" . (int) $message['id'] . "'");
     db("DELETE FROM ws_refs WHERE source_type = 'message' AND source_id = '" . (int) $message['id'] . "'");
+
+    // A table's card goes with the message; the table stays in Data
+    // (wtable_card.php).
+    if (function_exists('ws_wtable_card_message_deleted')) {
+        ws_wtable_card_message_deleted((int) $message['id']);
+    }
 
     if (function_exists('ws_link_preview_message_deleted')) {
         ws_link_preview_message_deleted($message['id']);

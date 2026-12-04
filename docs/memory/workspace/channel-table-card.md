@@ -1,0 +1,28 @@
+---
+name: channel-table-card
+description: A channel Data table's card in the conversation (OT1): ws_wtables.card_message_id, actions ws_wtable_channel_new and ws_wtable_card_post, table_card live/binned/gone
+---
+
+## What ties a table to its card?
+- `ws_wtables.card_message_id` (2026.11.0, step 11.0.314): the message that carries the card, 0 for none; a table has one card, the newest. Plan `plans/workspace-one-table.md`, drawing `channel-table-card-drawing.md`, owner decision `workflow/decisions-made-workspace-56.md`.
+- The message also holds a `ws_refs` line (`source_type` message, `ref_type` `wtable_card`, `ref_id` the table), as a flow run card does: a table deleted for good leaves no row, and the line lets the card still say "gone".
+- Code: `includes/workspace/wtable_card.php`; tests `tests/workspace_table_card_test.php`. Before the step (`ws_wtable_card_ready()` false) no card is made or read.
+
+## How is a channel's table made with its card?
+- Panel action `ws_wtable_channel_new` (`channel_id`, `name`, `starter`, `samples`): `ws_wtable_channel_new_check()` refuses a direct message or a group one (`channel_unwritable`), an unknown starter (`starter_unknown`), then the store's `ws_wtable_create_check()` with `channel_id` (name, 500 tables a channel), then `ws_message_send_check()`.
+- The table is made by `ws_wtable_create()` or `ws_wtable_starter_create(…, $channel_id)`; the card's message is posted as the person ("Added a table: <name>"); a message that fails takes the table back (`ws_wtable_delete_final()`).
+- Refusals are worded by `ws_wtable_card_refusal_text()`: the channel sentences of `ws_wtable_home_refusal_text()`, else the screen's words, as the Data list's "New table" gives them; the action answers `field` for the window to write under.
+
+## How does a table made in Data get a card?
+- Panel action `ws_wtable_card_post` (`table_id`), the table's "Show in the channel": a live channel table, by whoever may write in it (edit, so may post in the channel), with no card in a live message (`card_exists` 409 otherwise; `not_channel_table` for a person's own table). It posts one and moves the column.
+- Both actions are `item` in `ws_direct_action_classes()`.
+
+## What does a reader get?
+- `ws_wtable_cards_map($viewer, $message_ids)`: one read of the card lines, one of the tables (binned too), one of the columns, one of who wrote the newest row; the first three rows per live table. Built for the viewer with `ws_wtable_access()`; pure `ws_wtable_card_build()`.
+- A card: `table_id`, `state` (live, binned, gone), `name`, `url`, `columns` (first four: id, name, type), `more_columns`, `rows` (three, each cell `text` as the grid writes it and `color` of a status chip), `row_count`, `changed_by` (newest row write), `changed_at` (the table's `updated_at`), `can_write`, `can_restore` (a binned table, for its manager).
+- A stranger the table does not reach gets no card: the message's words show. Binned: head only. Gone: state and table id only, for whoever reads the message. An older card of a table with a newer one gives nothing.
+- Payload: `table_card` in `ws_message_payload()` (`$extra['table_cards']`); such a message is not editable. API: `table_card` (`WorkspaceMessageTableCard`, `ws_api_message_table_card()`; `can_restore` is not shown there).
+
+## What keeps the card in step?
+- `ws_wtable_card_touch()` touches the card's message on a row write (`ws_wtable_touch()`), a column change, a rename, the bin, a restore and the final delete: the next sync draws it again, no message is written.
+- A deleted message (`ws_message_delete()`) drops its refs and clears the column (`ws_wtable_card_message_deleted()`); the table stays in Data.

@@ -1113,7 +1113,7 @@ function ws_api_message_canvas($row, $canvases)
     );
 }
 
-function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks = null, $threads = null, $hidden = null, $polls = null, $proposals = null, $note_cards = null, $checks = null, $forwards = null, $group_cards = null, $canvases = null, $link_previews = null, $feedback = null, $highlights = null)
+function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks = null, $threads = null, $hidden = null, $polls = null, $proposals = null, $note_cards = null, $checks = null, $forwards = null, $group_cards = null, $canvases = null, $link_previews = null, $feedback = null, $highlights = null, $table_cards = null)
 {
     // Who ticked its checklist (interact.php).
     if ($checks === null) {
@@ -1133,6 +1133,11 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
     // The note it shares (notes.php).
     if ($note_cards === null) {
         $note_cards = function_exists('ws_note_cards_map') ? ws_note_cards_map($viewer, array($row['id'])) : array();
+    }
+
+    // The channel table whose card it carries (wtable_card.php).
+    if ($table_cards === null) {
+        $table_cards = function_exists('ws_wtable_cards_map') ? ws_wtable_cards_map($viewer, array($row['id'])) : array();
     }
 
     // The note group it shares (note_group_shares.php).
@@ -1276,6 +1281,7 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         'poll'           => (!$deleted && isset($polls[(int) $row['id']])) ? ws_api_poll_present($polls[(int) $row['id']]) : null,
         'note_card'      => ws_api_message_note_card($row, $note_cards),
         'note_group_card' => ws_api_message_note_group_card($row, $group_cards),
+        'table_card'     => ws_api_message_table_card($row, $table_cards),
         'checks'         => $deleted ? array() : ws_api_message_checks($row['body'], $checks[(int) $row['id']] ?? array()),
         'mail'           => $deleted ? null : $mail,
         'forwards'       => ws_api_message_forwards($row, $forwards),
@@ -1372,6 +1378,7 @@ function ws_api_message_schema()
         'poll'           => 'WorkspacePoll?',
         'note_card'      => 'WorkspaceMessageNoteCard?',
         'note_group_card' => 'WorkspaceMessageNoteGroupCard?',
+        'table_card'     => 'WorkspaceMessageTableCard?',
         'checks'         => 'WorkspaceMessageCheck[]',
         'mail'           => 'WorkspaceMessageMail?',
         'forwards'       => array(array(
@@ -1549,6 +1556,58 @@ function ws_api_message_note_card($row, $note_cards)
         'can_edit'   => in_array((string) ($card['access'] ?? ''), array('owner', 'edit'), true),
         // The application whose key made the last change, else the person.
         'changed_by' => ws_api_note_changer($card['updated_by'] ?? null, $card['updated_app'] ?? null),
+    );
+}
+
+function ws_api_message_table_card_schema()
+{
+    return array(
+        'table_id'     => 'integer',
+        'state'        => 'string',
+        'name'         => 'string',
+        'url'          => 'string',
+        'columns'      => array(array('id' => 'integer', 'name' => 'string', 'type' => 'string')),
+        'more_columns' => 'integer',
+        'rows'         => array(array('id' => 'integer', 'cells' => array(array('text' => 'string', 'color' => 'string')))),
+        'row_count'    => 'integer',
+        'changed_by'   => 'WorkspaceMessageSender?',
+        'changed_at'   => 'datetime?',
+        'can_write'    => 'boolean',
+    );
+}
+
+/**
+ * The channel table whose card a message carries, from the page's
+ * ws_wtable_cards_map(): state live, binned or gone, its name and address,
+ * the first columns and rows as the grid shows them, and whether the reader
+ * may write in it. Null when it carries none, for a reader the table does
+ * not reach, and on a deleted message.
+ *
+ * @param array $row         ws_messages row
+ * @param array $table_cards ws_wtable_cards_map() by message id
+ * @return array|null
+ */
+function ws_api_message_table_card($row, $table_cards)
+{
+    $card = $table_cards[(int) $row['id']] ?? null;
+
+    if (((int) $row['deleted_at'] > 0) || !is_array($card)) {
+        return null;
+    }
+
+    return array(
+        'table_id'     => (int) $card['table_id'],
+        'state'        => (string) $card['state'],
+        'name'         => (string) $card['name'],
+        'url'          => (string) $card['url'],
+        'columns'      => array_values((array) $card['columns']),
+        'more_columns' => (int) $card['more_columns'],
+        'rows'         => array_values((array) $card['rows']),
+        'row_count'    => (int) $card['row_count'],
+        // The person whose row write was the newest, as a note's changer.
+        'changed_by'   => ws_api_note_changer($card['changed_by'] ?? null, null),
+        'changed_at'   => ((int) $card['changed_at'] > 0) ? api_time((int) $card['changed_at']) : null,
+        'can_write'    => !empty($card['can_write']),
     );
 }
 
@@ -1928,12 +1987,13 @@ function ws_api_messages_present($viewer, $rows)
     $link_previews = function_exists('ws_link_preview_card_rows_map') ? ws_link_preview_card_rows_map($ids) : array();
     $feedback = function_exists('ws_agent_feedback_map') ? ws_agent_feedback_map($viewer, $ids) : array();
     $highlights = ws_api_message_highlights_map($viewer, $rows);
+    $table_cards = function_exists('ws_wtable_cards_map') ? ws_wtable_cards_map($viewer, $ids) : array();
     $out = array();
 
     // A message the person deleted for themselves stays in the page, marked
     // hidden, so that since_id and before_id still page past it.
     foreach ($rows as $row) {
-        $out[] = ws_api_message_present($viewer, $row, $refs, $reactions, $acks, $threads, $hidden, $polls, $proposals, $note_cards, $checks, $forwards, $group_cards, $canvases, $link_previews, $feedback, $highlights);
+        $out[] = ws_api_message_present($viewer, $row, $refs, $reactions, $acks, $threads, $hidden, $polls, $proposals, $note_cards, $checks, $forwards, $group_cards, $canvases, $link_previews, $feedback, $highlights, $table_cards);
     }
 
     return $out;

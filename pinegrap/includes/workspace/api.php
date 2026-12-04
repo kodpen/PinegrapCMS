@@ -366,6 +366,7 @@ function ws_openapi_objects()
         'WorkspaceMessageThread'    => 'ws_api_message_thread_schema',
         'WorkspaceMessageNoteCard'  => 'ws_api_message_note_card_schema',
         'WorkspaceMessageNoteGroupCard' => 'ws_api_message_note_group_card_schema',
+        'WorkspaceMessageTableCard' => 'ws_api_message_table_card_schema',
         'WorkspaceMessageCheck'     => 'ws_api_message_check_schema',
         'WorkspaceCheckin'          => 'ws_api_checkin_schema',
         'WorkspaceCheckinAnswer'    => 'ws_api_checkin_answer_schema',

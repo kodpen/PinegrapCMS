@@ -1664,6 +1664,11 @@ function ws_wtable_update($viewer, $table, $input)
 
     db("UPDATE ws_wtables SET " . implode(', ', $sets) . ", updated_at = '" . time() . "' WHERE id = '" . (int) $table['id'] . "'");
 
+    // Its card in the channel draws it again (wtable_card.php).
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch((int) $table['id']);
+    }
+
     return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200);
 }
 
@@ -1735,6 +1740,12 @@ function ws_wtable_delete_final($table_id)
         return;
     }
 
+    // Its card in the channel says it was deleted (wtable_card.php): the
+    // message is touched while the row still names it.
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch($id);
+    }
+
     db("DELETE FROM ws_wtables WHERE id = '" . $id . "'");
 
     // The rows' tags are found through the rows, so they go first.
@@ -1767,6 +1778,11 @@ function ws_wtable_delete_final($table_id)
 function ws_wtable_columns_changed($table_id)
 {
     db("UPDATE ws_wtables SET revision = revision + 1, updated_at = '" . time() . "' WHERE id = '" . (int) $table_id . "'");
+
+    // Its card in the channel draws it again (wtable_card.php).
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch($table_id);
+    }
 }
 
 /**

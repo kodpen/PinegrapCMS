@@ -299,6 +299,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_seo_record();              // 11.0.311
 	upgrade_2026_11_0_form_awaits_reply();       // 11.0.312
 	upgrade_2026_11_0_order_item_preorder();     // 11.0.313
+	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
 
 }
 
@@ -10563,5 +10564,26 @@ function upgrade_2026_11_0_order_item_preorder() {
 	install_add_column('order_items', 'preorder_date', "DATE NULL DEFAULT NULL");
 
 	install_note('Orders: each order line now keeps the pre-order date it was sold with, so the order page and receipts keep their pre-order note; earlier orders show none.');
+
+}
+
+// 11.0.314 - A channel's Data table gets a card in the conversation
+// (includes/workspace/wtable_card.php). ws_wtables.card_message_id: the
+// message that carries the table's card, 0 none (a table made from the Data
+// list, or one whose card message was deleted). No row is rewritten: every
+// existing table starts without a card. Column approved by the owner.
+function upgrade_2026_11_0_ws_wtable_card() {
+
+	if (!install_table_exists('ws_wtables')) {
+
+		install_skipped('ws_wtables does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_wtables', 'card_message_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Workspace: a channel\'s data table can show a card in the conversation. Existing tables keep working as they do.');
 
 }
