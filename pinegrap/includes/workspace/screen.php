@@ -549,6 +549,8 @@ function ws_js_strings()
         'copied'                 => lang('Copied.'),
         'copy_link'              => lang('Copy the link'),
         'copy_number'            => lang('Copy the task number'),
+        'duplicate_task'         => lang('Duplicate'),
+        'task_copy_note'         => ws_js_template('A copy of {var:1}. Its dates, notes and time spent are not copied.', 1),
         'copy_text'              => lang('Copy the text'),
         // A reader's highlights (assets/js/workspace_highlights.js).
         'hl_toolbar'             => lang('Highlight'),
