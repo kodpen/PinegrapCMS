@@ -4,7 +4,8 @@
  *
  * Tests the sheet names of the shared xlsx writer (pg_xlsx_sheet_title(),
  * includes/fn/xlsx_write.php): Excel takes no name that starts or ends with
- * an apostrophe and reports the workbook as damaged, so a workflow table
+ * an apostrophe, named History or holding a control character and reports
+ * the workbook as damaged, so a workflow table
  * named "'26 budget" or a copied .xls sheet named so lost its file.
  *
  * @author      Erdal Güral (Kodpen)
@@ -24,6 +25,16 @@ function test_xlsx_sheet_title_has_no_apostrophe_at_its_ends()
 	pg_assert_same("Ali's list", pg_xlsx_sheet_title("Ali's list"), 'an apostrophe inside stays');
 	pg_assert_same('Sheet1', pg_xlsx_sheet_title("''"), 'nothing left');
 	pg_assert_same('Plan', pg_xlsx_sheet_title(" 'Plan' "), 'spaces around the apostrophes');
+}
+
+// History is Excel's own name, and a control character is no letter.
+function test_xlsx_sheet_title_not_history_nor_control_characters()
+{
+	pg_assert_same('History (1)', pg_xlsx_sheet_title('History'), 'History');
+	pg_assert_same('history (1)', pg_xlsx_sheet_title("'history'"), 'in any case');
+	pg_assert_same('History of sales', pg_xlsx_sheet_title('History of sales'), 'a longer name stays');
+	pg_assert_same('Sheet1', pg_xlsx_sheet_title("\x01\x02"), 'control characters only');
+	pg_assert_same('a b', pg_xlsx_sheet_title("a\tb"), 'a tab');
 }
 
 // Cut to 31 characters, the name does not end in an apostrophe either.
