@@ -3621,6 +3621,7 @@
     "The count the box read is not a whole number from 1 to {var:1}.": "Kutunun okuduğu sayı 1 ile {var:1} arasında bir tam sayı değil.",
     "The count was applied: the stock of {var:1} of {var:2} product(s) changed.": "Sayım uygulandı: {var:2} ürünün {var:1} tanesinin stoğu değişti.",
     "The count was cancelled; no stock was changed.": "Sayım iptal edildi; hiçbir stok değişmedi.",
+    "The counted panel JavaScript errors were deleted.": "Sayılan panel JavaScript hataları silindi.",
     "The country is not known.": "Ülke tanınmıyor.",
     "The country of a visitor's address": "Ziyaretçi adresinin ülkesi",
     "The country of origin is not a known country.": "Menşe ülkesi bilinen bir ülke değil.",

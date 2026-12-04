@@ -7,6 +7,93 @@ window.pgLang = function (key) {
     return (v !== undefined && v !== null) ? String(v) : key;
 };
 
+// Panel script errors and unhandled promise rejections go to
+// js_error_report.php, which counts them per signature for Site Log
+// (includes/fn/js_errors.php). At most ten a browser session (the server
+// holds the same cap) and the same fault once a page. "Script error." with
+// no file is a script of another origin the browser tells nothing about, and
+// a browser extension's error is not the panel's: neither is sent.
+(function () {
+    var limit = 10, storageKey = 'pg_js_error_sends', memoryCount = 0, seen = {};
+
+    function sentCount() {
+        try {
+            return parseInt(window.sessionStorage.getItem(storageKey), 10) || 0;
+        } catch (e) {
+            return memoryCount;
+        }
+    }
+
+    function countSend(n) {
+        memoryCount = n;
+
+        try {
+            window.sessionStorage.setItem(storageKey, String(n));
+        } catch (e) {}
+    }
+
+    function send(kind, message, file, line, column, stack) {
+        if (typeof software_backend_user === 'undefined' || !software_backend_user
+            || typeof software_token === 'undefined' || !software_token || !window.fetch
+            || typeof path === 'undefined' || typeof software_directory === 'undefined') {
+            return;
+        }
+
+        message = String(message || '').slice(0, 500);
+        file = String(file || '').slice(0, 300);
+
+        if (!message || (/^(Uncaught )?Script error\.?$/i.test(message) && !file)
+            || /^(chrome|moz|safari|safari-web)-extension:/i.test(file)) {
+            return;
+        }
+
+        var signature = kind + '|' + message + '|' + file + '|' + line;
+        var count = sentCount();
+
+        if (seen[signature] || count >= limit) {
+            return;
+        }
+
+        seen[signature] = true;
+        countSend(count + 1);
+
+        try {
+            window.fetch(path + software_directory + '/js_error_report.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    token: software_token,
+                    kind: kind,
+                    message: message,
+                    file: file,
+                    line: parseInt(line, 10) || 0,
+                    column: parseInt(column, 10) || 0,
+                    stack: String(stack || '').slice(0, 800),
+                    screen: String(window.location.pathname || '').slice(0, 200)
+                })
+            }).catch(function () {});
+        } catch (e) {}
+    }
+
+    window.addEventListener('error', function (event) {
+        send('error', event.message, event.filename, event.lineno, event.colno, event.error && event.error.stack);
+    });
+
+    window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason, message;
+
+        try {
+            message = (reason && reason.message) ? ((reason.name ? reason.name + ': ' : '') + reason.message) : String(reason);
+        } catch (e) {
+            message = 'Unhandled rejection';
+        }
+
+        send('rejection', message, '', 0, 0, reason && reason.stack);
+    });
+})();
+
 // The licence key field: four groups of four of 0-9 and A-Z without I, L, O
 // and U, typed in any case and shown in upper case; the dashes are added by
 // the mask and dropped again when Site Settings saves the key.
