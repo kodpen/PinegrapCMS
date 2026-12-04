@@ -292,7 +292,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
 	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
-	upgrade_2026_11_0_ws_task_labels();          // 11.0.306
+	upgrade_2026_11_0_ws_task_labels();          // 11.0.309
 
 }
 
@@ -10365,7 +10365,7 @@ function upgrade_2026_11_0_ws_assist_jobs() {
 
 }
 
-// Task labels (11.0.306; includes/workspace/labels.php). ws_labels holds the
+// Task labels (11.0.309; includes/workspace/labels.php). ws_labels holds the
 // labels a task may carry: channel_id 0 is a label of the whole team, any
 // other a channel's own; tone is one of the look's eight tones; an archived
 // label (archived_at > 0) stays on its tasks and leaves the pickers.

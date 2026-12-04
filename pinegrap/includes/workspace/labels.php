@@ -45,7 +45,7 @@ if (!defined('WS_LABEL_NAME_MAX')) {
 }
 
 /**
- * Has the database the label tables (2026.11.0, 11.0.306)?
+ * Has the database the label tables (2026.11.0, 11.0.309)?
  *
  * @return bool
  */

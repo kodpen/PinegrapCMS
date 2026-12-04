@@ -4,7 +4,7 @@ description: Task labels: ws_labels and ws_task_labels, team and channel labels,
 ---
 
 ## What is a label, and where is it kept?
-- A name (40 characters) in one of eight tones (`ws_label_tones()`: gray, blue, teal, green, amber, orange, rose, violet), put on tasks. Table `ws_labels` (step 11.0.306): `channel_id` 0 is the team's, offered on every task; any other is that channel's own, offered on its tasks only.
+- A name (40 characters) in one of eight tones (`ws_label_tones()`: gray, blue, teal, green, amber, orange, rose, violet), put on tasks. Table `ws_labels` (step 11.0.309): `channel_id` 0 is the team's, offered on every task; any other is that channel's own, offered on its tasks only.
 - `ws_task_labels (task_id, label_id)` ties a task to its labels. Module `includes/workspace/labels.php`; `ws_labels_ready()` probes both tables.
 - Not the `@`/`#` tags of `channel-item-tags.md` nor a task's "Tagged records": on screen always "Labels".
 
