@@ -29308,6 +29308,266 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
         flex: 0 0 min(292px, 82vw);
     }
 }
+/* A channel's own columns on the Board tab (channel_stages.php): the dot in
+   the column's tone, the count over its work limit in amber, the ghost "⋯"
+   shown on hover and focus (always on touch), its floating menu (a bottom
+   sheet at phone width), the name renamed in place and the dashed
+   "Add a column" with its form. "By status" columns share the board's
+   width while each keeps 220 px. */
+.ws-pane-board:not(.ws-mt-board) .ws-cb-by-status > .ws-cb-col {
+    flex: 1 1 220px;
+    min-width: 220px;
+    border-radius: 20px;
+}
+.ws-cb-tone-gray { --ws-cb-tone: var(--pg-tone-gray); }
+.ws-cb-tone-blue { --ws-cb-tone: var(--pg-tone-blue); }
+.ws-cb-tone-teal { --ws-cb-tone: var(--pg-tone-teal); }
+.ws-cb-tone-green { --ws-cb-tone: var(--pg-tone-lime); }
+.ws-cb-tone-amber { --ws-cb-tone: var(--pg-tone-amber); }
+.ws-cb-tone-orange { --ws-cb-tone: color-mix(in srgb, var(--pg-tone-amber) 55%, var(--pg-tone-rose)); }
+.ws-cb-tone-rose { --ws-cb-tone: var(--pg-tone-rose); }
+.ws-cb-tone-violet { --ws-cb-tone: var(--pg-tone-violet); }
+.ws-cb-dot[class*="ws-cb-tone-"] {
+    background: var(--ws-cb-tone);
+}
+.ws-pane-board .ws-cb-col-count.ws-cb-over {
+    background: color-mix(in srgb, var(--pg-tone-amber) 18%, transparent);
+    color: color-mix(in srgb, var(--pg-tone-amber) 80%, var(--pg-fg-emphasis));
+}
+.ws-cb-col-head {
+    min-height: 40px;
+}
+.ws-cb-stage-more {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    opacity: 0;
+}
+.ws-cb-col:hover .ws-cb-stage-more,
+.ws-cb-stage-more:focus-visible,
+.ws-cb-stage-more[aria-expanded="true"] {
+    opacity: 1;
+}
+.ws-cb-stage-more[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--pg-tone-gray) 16%, transparent);
+}
+@media (hover: none) {
+    .ws-cb-stage-more {
+        width: 40px;
+        height: 40px;
+        opacity: 1;
+    }
+}
+.ws-cb-menu-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    pointer-events: none;
+}
+.ws-cb-menu {
+    position: fixed;
+    width: 248px;
+    padding: 6px;
+    border: 1px solid var(--pg-border-color);
+    border-radius: 16px;
+    background: var(--pg-card-bg);
+    box-shadow: var(--pg-shadow-float);
+    pointer-events: auto;
+}
+.ws-cb-mi {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font-weight: 550;
+    text-align: start;
+}
+.ws-cb-mi > .bi {
+    width: 16px;
+    color: var(--pg-fg-2);
+    text-align: center;
+}
+button.ws-cb-mi:hover:not([disabled]),
+button.ws-cb-mi:focus-visible,
+label.ws-cb-mi:hover {
+    background: color-mix(in srgb, var(--pg-tone-gray) 14%, transparent);
+}
+.ws-cb-mi-off {
+    opacity: .45;
+}
+.ws-cb-mi-bad,
+.ws-cb-mi-bad > .bi {
+    color: var(--pg-tone-rose-text);
+}
+.ws-cb-mi-rule {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--pg-border-color);
+}
+.ws-cb-mi-wrap {
+    flex-wrap: wrap;
+    padding-top: 8px;
+    padding-bottom: 9px;
+}
+.ws-cb-tones {
+    display: flex;
+    flex-basis: 100%;
+    gap: 8px;
+    padding-inline-start: 26px;
+}
+.ws-cb-tone {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ws-cb-tone);
+}
+.ws-cb-tone-on {
+    box-shadow: 0 0 0 2px var(--pg-card-bg), 0 0 0 4px var(--pg-fg-2);
+}
+.ws-cb-tone:focus-visible {
+    outline: 2px solid var(--ws-accent);
+    outline-offset: 3px;
+}
+.ws-cb-limit {
+    width: 56px;
+    height: 28px;
+    margin-inline-start: auto;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.ws-cb-rename {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 30px;
+    border-color: var(--pg-primary);
+    border-radius: 14px;
+    box-shadow: 0 0 0 3px var(--pg-primary-bg-subtle);
+}
+.ws-cb-rename-hint {
+    margin: -6px 6px 8px;
+    color: var(--pg-fg-3);
+    font-size: var(--pg-text-meta);
+}
+.ws-cb-add-col {
+    flex: none;
+    align-self: flex-start;
+}
+.ws-cb-add-col-button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 150px;
+    min-height: 120px;
+    padding: 10px;
+    border: 1.5px dashed color-mix(in srgb, var(--pg-tone-gray) 45%, transparent);
+    border-radius: 20px;
+    background: none;
+    color: var(--pg-fg-2);
+    font-weight: var(--pg-weight-strong);
+}
+.ws-cb-add-col-button .bi {
+    color: var(--pg-fg-3);
+    font-size: 17px;
+}
+.ws-cb-add-col-button:hover,
+.ws-cb-add-col-button:focus-visible {
+    border-color: var(--pg-primary);
+    color: var(--pg-primary-fg-emphasis);
+}
+.ws-cb-add-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 220px;
+    padding: 14px;
+    border: 1px solid var(--pg-primary-border-subtle);
+    border-radius: 20px;
+    background: var(--pg-card-bg);
+    box-shadow: var(--pg-shadow-float);
+}
+.ws-cb-add-form .pg-field-label {
+    margin-bottom: -4px;
+}
+.ws-cb-add-status {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.ws-cb-add-status .ws-cb-dot {
+    position: absolute;
+    inset-inline-start: 12px;
+    pointer-events: none;
+}
+.ws-cb-add-status select {
+    width: 100%;
+    padding-inline-start: 28px;
+    border-radius: 999px;
+}
+.ws-cb-add-foot-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+}
+.ws-cb-sheet-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    display: flex;
+    align-items: flex-end;
+    background: var(--pg-scrim);
+}
+.ws-cb-menu.ws-cb-sheet {
+    position: static;
+    width: 100%;
+    max-height: 85vh;
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    border-radius: 26px 26px 0 0;
+}
+.ws-cb-sheet-grab {
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pg-tone-gray) 40%, transparent);
+}
+.ws-cb-sheet-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px 8px;
+    font-size: var(--pg-text-base);
+    font-weight: var(--pg-weight-title);
+}
+.ws-cb-sheet .ws-cb-mi {
+    min-height: 48px;
+    border-radius: 14px;
+}
+.ws-cb-sheet .ws-cb-tones {
+    gap: 10px;
+    padding-top: 4px;
+}
+.ws-cb-sheet .ws-cb-tone {
+    width: 30px;
+    height: 30px;
+}
+.ws-cb-sheet .ws-cb-limit {
+    width: 72px;
+    height: 40px;
+}
 /* My Tasks' Board layout (workspace_my_tasks_board.js): the channel
    board's columns; on a phone one column a screen, snapped as it scrolls
    sideways. */
