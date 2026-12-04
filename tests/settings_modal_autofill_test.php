@@ -99,3 +99,30 @@ function test_settings_modal_autofill_pane_forgets_the_press_that_asked_for_it()
 		pg_assert_contains($reset, $after, 'after the paint: ' . $reset);
 	}
 }
+
+// A code field (Additional robots.txt Content, the site-wide JSON-LD, Panel
+// CSS) is a CodeMirror editor over a hidden textarea. The guard holds only
+// controls on screen, so an edit in the editor never counted as the
+// operator's: Save stayed disabled when a code field was the only change, and
+// SEO's "Block All Search Engines" wrote its rule into a pane that could not
+// be saved.
+function test_settings_modal_autofill_code_field_edit_is_the_operators()
+{
+	$dialog = settings_modal_autofill_test_dialog();
+
+	foreach (array('keydown', 'beforeinput') as $event) {
+		$listener = settings_modal_autofill_test_listener($dialog, $event);
+		pg_assert_contains('if (event.isTrusted && inCodeField(event.target)) {', $listener, $event . ' in a code field\'s editor');
+		pg_assert_contains('touched = true;', $listener, $event . ' in a code field marks the pane touched');
+	}
+
+	$at = strpos($dialog, 'window.pgSettingsAdopt = function (list) {');
+	pg_assert_true($at !== false, 'the dialog publishes pgSettingsAdopt()');
+	$adopt = substr($dialog, (int) $at, 1200);
+	pg_assert_contains('if (control && (control.form === form)) {', $adopt, 'a control of the pane that is not held (a code field\'s textarea) is adopted too');
+	pg_assert_contains('review();', $adopt, 'and the pane is reviewed, so Save follows');
+
+	$seo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/seo.php');
+	$block = strpos($seo, 'function pgRobotsNoIndex() {');
+	pg_assert_contains('window.pgSettingsAdopt([textarea]);', substr($seo, (int) $block, 2500), 'Block All Search Engines says the rule it wrote is the operator\'s');
+}
