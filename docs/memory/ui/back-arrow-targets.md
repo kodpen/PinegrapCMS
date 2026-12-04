@@ -4,6 +4,7 @@ description: The back arrow of a panel screen (pg_page_shell 'cancel') goes wher
 ---
 
 ## Where does a screen's back arrow go?
+- On a phone it stands on the screen's name line, not on a row of its own (`panel-phone-screen-name.md`).
 - Where its Save goes: `send_to` through `pg_send_to_url()` first when Save honours it, else the list or screen Save redirects to, with the same filter and id.
 - The url goes through `pg_output_go_script()`, so a screen adds no escaping of its own.
 - A Site Settings screen (registered in `includes/settings/registry.php`) prints no arrow (`settings-modal-navigation.md`).
@@ -35,5 +36,4 @@ description: The back arrow of a panel screen (pg_page_shell 'cancel') goes wher
 - No copy of the way back in a toolbar, card or content: `back-arrow-no-copies.md`.
 
 ## How does the arrow step back inside a Workspace view?
-- Workspace screens print no arrow. `viewBack(label, onBack, refocusKey)` (`workspace.js`, kit `PGWsKit.viewBack`) draws `button#ws-view-back.pg-backbtn` at the head of `.pg-breadcrumb` (made before `main#content` if missing) while a view is open; `viewBack(null)` removes it.
-- Used by `workspace_flow.js`: a flow and the gallery (to the flow list), the gallery opened from a flow (to that flow), a scheduled action (to the list) (#3971). Kept: OneNote back inside the modal Import dialog, and the phone-only notes list switch.
+- Through `viewBack()` in `workspace.js`; where it draws the arrow, on a phone too: `workspace-view-back-arrow.md`.

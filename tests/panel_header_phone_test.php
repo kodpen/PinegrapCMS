@@ -9,7 +9,8 @@
  * account button is the avatar alone, 44px, with no chevron, so the mascot
  * keeps its place down to 320px; from 768px up nothing hides them. Below
  * 768px a screen names itself in one line under the breadcrumb strip instead
- * (pg_header_phone_name()).
+ * (pg_header_phone_name()), and a back arrow sits on that line, before the
+ * name, instead of on a row of its own (#13284).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -174,4 +175,70 @@ function test_panel_header_phone_name_media_rules()
 	}
 
 	pg_assert_true($shown, 'below 768px one line, cut with an ellipsis');
+}
+
+// Below 768px a screen's back arrow sits on its name line, before the name:
+// one row, the arrow a 44px target (#13284). The strip's copy of the arrow
+// is drawn from 768px only, so one arrow is ever reachable.
+function test_panel_header_phone_name_carries_the_back_arrow()
+{
+	$back = '<button type="button" class="pg-backbtn no-popover" aria-label="Back"><span class="bi bi-arrow-left" aria-hidden="true"></span></button>';
+
+	pg_assert_same('<div class="pg-phone-head pg-print-none">' . $back . '<h1 class="pg-phone-name">Orders</h1></div>', pg_header_phone_name('Orders', array(), false, $back), 'the arrow and the name in one row, the arrow first');
+	pg_assert_same('<h1 class="pg-phone-name pg-print-none">Orders</h1>', pg_header_phone_name('Orders', array(), false, ''), 'no arrow: the name line as it was');
+	pg_assert_same('', pg_header_phone_name('Edit Product', array(array('label' => 'Edit Product')), false, $back), 'no name line: no row, the arrow stays in the strip');
+	pg_assert_same('', pg_header_phone_name('Orders', array(), true, $back), 'no top bar: no row');
+}
+
+function test_panel_header_phone_strip_gives_the_arrow_up()
+{
+	$php = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+
+	pg_assert_contains("pg_header_phone_name(\$properties['heading'] ?? '', \$properties['breadcrumb'] ?? array(), \$bar_in_drawer, \$output_cancel_button);", $php, 'the name line is handed the arrow');
+	pg_assert_contains("'class=\"pg-backbtn pg-backbtn-wide no-popover\"'", $php, 'the strip\'s copy is marked for wide screens');
+	pg_assert_contains("\$output_strip_class .= ' pg-breadcrumb-wide';", $php, 'a strip holding the arrow alone is marked for wide screens');
+	pg_assert_true(strpos($php, "\$output_phone_name = pg_header_phone_name(") < strpos($php, "\$output_breadcrumb = '<div class=\"' . \$output_strip_class"), 'the strip is put together after the name line');
+}
+
+function test_panel_header_phone_head_media_rules()
+{
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$row = false;
+	$target = false;
+	$wide = false;
+
+	pg_assert_true((bool) preg_match('/(?:^|[}\/])\s*\.pg-phone-head\s*\{\s*display: none;\s*\}/', $css), 'from 768px the row is not drawn');
+
+	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 767.98px)') as $body) {
+		if (preg_match('/\n\s*\.pg-phone-head\s*\{([^}]*)\}/', $body, $match) && (strpos($match[1], 'display: flex;') !== false)) {
+			$row = true;
+		}
+
+		if (preg_match('/\.pg-phone-head \.pg-backbtn\s*\{([^}]*)\}/', $body, $match)
+			&& (strpos($match[1], 'width: 44px;') !== false)
+			&& (strpos($match[1], 'height: 44px;') !== false)) {
+			$target = true;
+		}
+
+		if (preg_match('/\.pg-breadcrumb \.pg-backbtn-wide,\s*\.pg-breadcrumb\.pg-breadcrumb-wide\s*\{\s*display: none;\s*\}/', $body)) {
+			$wide = true;
+		}
+	}
+
+	pg_assert_true($row, 'below 768px the arrow and the name share one row');
+	pg_assert_true($target, 'below 768px the arrow is a 44px target');
+	pg_assert_true($wide, 'below 768px the strip\'s copy and an emptied strip give way');
+	pg_assert_true((bool) preg_match('/\.pg-phone-head \.pg-phone-name\s*\{[^}]*min-width: 0;/', $css), 'the name shrinks and keeps its ellipsis');
+}
+
+// The Workspace's own arrow (viewBack()) takes the same place below 768px.
+function test_panel_header_phone_workspace_view_back_on_the_name_line()
+{
+	$js = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
+
+	pg_assert_contains("var VIEW_BACK_PHONE = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;", $js, 'the same width as the stylesheet');
+	pg_assert_contains("document.querySelector('h1.pg-phone-name')", $js, 'it looks for the name line');
+	pg_assert_contains("head = el('div', 'pg-phone-head pg-print-none');", $js, 'the row output_header() draws');
+	pg_assert_contains('head.insertBefore(arrow, name);', $js, 'the arrow before the name');
+	pg_assert_contains("VIEW_BACK_PHONE.addEventListener('change', viewBackWidth);", $js, 'it moves when the width crosses 768px');
 }

@@ -10,7 +10,7 @@ description: A Data table's grid (workspace_wtables.php?id=N, DM2): one-line cel
 - A formula's error shows `#CODE` in red, the code in the title.
 
 ## How does the grid scroll?
-- `div.ws-wt-grid` (`role="region"`, focusable, named "Rows") scrolls both ways inside the card, at most the window's height less the bar (20 rem at least). The head row (`thead th`) and the totals (`tfoot`) are sticky at its top and bottom, the "#" column at its start; the same on a phone.
+- `div.ws-wt-grid` (`role="region"`, focusable, named "Rows") scrolls both ways inside the card, at most the window's height less the bar (20 rem at least), with no frame of its own (`workflow-tables-table-phone.md`). The head row (`thead th`) and the totals (`tfoot`) are sticky at its top and bottom, the "#" column at its start; the same on a phone.
 - The rules are `ws_wtable_grid_style()`, a `<style>` printed with the grid on this screen only, in `@layer custom` with `--pg-*` tokens: `backend.src.css` was held by open PRs when it was written. Moving them there later changes nothing drawn.
 
 ## How does a row open?

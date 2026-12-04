@@ -10233,6 +10233,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                      ($cf_staff ? '<input type="hidden" name="office_use_only" value="true">' : '');
 
         $rendered = $form_open . $rendered . pg_cf_validation_script()
+                  . (strpos($rendered, 'data-pg-rating=') !== false ? pg_cf_rating_assets() : '')
                   . ($cf_steps > 1 ? pg_cf_steps_script() : '')
                   . ($cf_suggest > 0 ? pg_cf_article_suggest_script() : '') . '</form>';
     }
