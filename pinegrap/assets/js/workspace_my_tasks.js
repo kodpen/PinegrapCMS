@@ -208,6 +208,11 @@
             sub.appendChild(channel);
         }
 
+        // A sub-task: the parent's number (subtasks.php).
+        if (task.parent) {
+            sub.appendChild(h.el('span', 'ws-mt-sub-part', h.t('tr_part_of', task.parent.number)));
+        }
+
         if (task.made_by_label) {
             var madeBy = h.el('span', 'ws-mt-sub-part');
 

@@ -417,6 +417,7 @@ function ws_flow_event_outputs()
         'workspace.task.completed'      => array_merge($task, array($value('priority', 'text', lang('Priority')), $channel, $actor)),
         'workspace.task.status_changed' => array_merge($task, array($value('previous_status', 'text', lang('Previous status')), $value('priority', 'text', lang('Priority')), $channel, $actor)),
         'workspace.task.overdue'        => array_merge($task, array($channel, $value('due_date', 'text', lang('Due date')))),
+        'workspace.task.subtasks_completed' => array_merge($task, array($value('subtasks', 'number', lang('Sub-tasks')), $value('subtask_id', 'number', lang('The last sub-task')), $channel, $actor)),
         'workspace.approval.decided'    => array_merge($task, array($channel, $value('message_id', 'number', lang('Message')), $actor)),
         'workspace.guest.message'       => array($value('guest', 'text', lang('Guest')), $value('text', 'text', lang('What the guest wrote')), $channel, $value('message_id', 'number', lang('Message'))),
         'workspace.mail.received'       => array($value('customer', 'text', lang('Customer')), $value('customer_email', 'text', lang('E-mail')), $value('subject', 'text', lang('Subject')),

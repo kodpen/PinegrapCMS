@@ -295,6 +295,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_channel_stages();       // 11.0.303
 	upgrade_2026_11_0_ws_task_labels();          // 11.0.309
 	upgrade_2026_11_0_ws_task_cover();           // 11.0.310
+	upgrade_2026_11_0_ws_task_parent();          // 11.0.306
 
 }
 
@@ -10440,5 +10441,27 @@ function upgrade_2026_11_0_ws_task_cover() {
 	install_add_column('ws_tasks', 'cover_file_id', "INT NOT NULL DEFAULT 0");
 
 	install_note('Workspace: tasks get a place for their cover picture; a task shows the first picture it tags until another one is chosen.');
+
+}
+
+// 11.0.306 - Sub-tasks: an item of a task's own checklist made into a task
+// records the task it came from (includes/workspace/subtasks.php).
+// ws_tasks.parent_task_id: the parent task, 0 for none; idx_parent reads a
+// task's sub-tasks. Column approved by the owner; no backfill, as no task had
+// a parent before this step.
+function upgrade_2026_11_0_ws_task_parent() {
+
+	if (!install_table_exists('ws_tasks')) {
+
+		install_skipped('ws_tasks does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_tasks', 'parent_task_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_tasks', 'idx_parent', "INDEX idx_parent (parent_task_id)");
+
+	install_note('Workspace: an item of a task\'s own checklist can be made a task of its own, a sub-task; the item then follows that task. Nothing changes in existing tasks.');
 
 }
