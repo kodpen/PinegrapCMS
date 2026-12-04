@@ -290,7 +290,9 @@ function pg_rec_content_io($user, $style_id)
             return check_edit_access((int) $folder_id) === true;
         },
         'blog' => function () {
-            return function_exists('pg_blog_form_page_id') ? pg_blog_form_page_id() : 0;
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+
+            return pg_blog_form_page_id();
         },
         'rows' => 'pg_rec_content_rows',
     );
