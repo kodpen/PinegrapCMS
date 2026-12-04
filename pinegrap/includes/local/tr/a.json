@@ -3090,6 +3090,7 @@
     "A retired schoolteacher has volunteered to read them all. She comes in three days a week, opens the next book where she left off, and copies anything interesting onto index cards.": "Emekli bir öğretmen hepsini okumaya gönüllü oldu. Haftada üç gün geliyor, sıradaki defteri kaldığı yerden açıyor ve ilginç bulduğu her şeyi fiş kartlarına geçiriyor.",
     "A return arrives back": "Bir iade geri ulaşır",
     "A return can be requested": "İade talep edilebiliyor",
+    "A return cannot be dated before the invoice it gives back ({var:1}).": "İade, geri verdiği faturadan ({var:1}) önceki bir tarihle yazılamaz.",
     "A return from {var:1} to {var:2} needs a customs declaration, which is not sent to Sendcloud yet.": "{var:1} ülkesinden {var:2} ülkesine bir iade gümrük beyannamesi gerektirir; gümrük beyannamesi henüz Sendcloud'a gönderilmiyor.",
     "A return has been written against this invoice, so its date is not moved.": "Bu faturaya iade kesilmiş, bu yüzden tarihi değiştirilmez.",
     "A return is approved": "Bir iade onaylanır",
