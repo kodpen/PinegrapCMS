@@ -33,9 +33,11 @@
  *                       done(office) or done(null, message); without it
  *                       the choice is not drawn
  *           for a presentation (kind 'pptx', only looked at):
- *             slidePictures function (n, done): asks the window's door for
- *                       slide n's pictures and calls done(answer) with
- *                       {pictures: {layer id: data: address}} or done(null);
+ *             slidePictures function (n, done, stamp): asks the window's
+ *                       door for slide n's pictures, sending stamp (the
+ *                       read's design.stamp), and calls done(answer) with
+ *                       {pictures: {layer id: data: address}, changed} or
+ *                       done(null);
  *                       without it, or without the image editor on the
  *                       page, the text list alone is drawn
  *           for a canvas (pgOfficeView.renderCanvas(), only looked at):
@@ -10771,8 +10773,8 @@
     // A presentation: the tabs Slides and Text. Slides draws each slide's
     // document (office.design, mapped on the server) with the image editor's
     // painter, its pictures asked for one slide at a time through
-    // options.slidePictures(n, done) — the window's own door, read with its
-    // view rights. Without the painter, the documents or that door, the text
+    // options.slidePictures(n, done, stamp) — the window's own door, read
+    // with its view rights, the stamp the one of this read (design.stamp). Without the painter, the documents or that door, the text
     // list alone, as before.
     function renderSlides(container, office, strings, options) {
         var design = office && office.design;
@@ -10980,14 +10982,35 @@
             if (!asked[n]) {
                 asked[n] = (page.doc && (page.doc.layers || []).some(function (layer) { return layer && layer.type === 'image'; }))
                     ? new Promise(function (resolve) {
+                        // Asked with the stamp of the read that drew the
+                        // slides: a file saved over since answers changed and
+                        // no pictures, and the preview says so.
                         ask(n, function (answer) {
+                            if (answer && answer.changed) {
+                                showChanged();
+                            }
+
                             resolve((answer && answer.pictures) ? answer.pictures : {});
-                        });
+                        }, design.stamp || '');
                     })
                     : Promise.resolve({});
             }
 
             return asked[n];
+        }
+
+        // The note that the file changed since it was read, once, over the
+        // slides.
+        var changedNote = null;
+
+        function showChanged() {
+            if (changedNote) {
+                return;
+            }
+
+            changedNote = el('div', 'office-note', strings.slides_changed || '');
+            changedNote.setAttribute('role', 'status');
+            slidesPane.insertBefore(changedNote, slidesPane.firstChild);
         }
 
         // A painter for a page, its layers ready: kept, so a slide is drawn

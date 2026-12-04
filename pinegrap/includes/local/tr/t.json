@@ -10781,6 +10781,7 @@
     "This postcode belongs to {var:1}, not to the province given. Check the address before shipping.": "Bu posta kodu {var:1} iline ait, girilen ile değil. Kargolamadan önce adresi kontrol edin.",
     "This poster cannot be used. Ask the coordinator for a new one.": "Bu afiş kullanılamaz. Koordinatörden yenisini isteyin.",
     "This prescription request could not be found, or it is not yours to see.": "Bu reçete talebi bulunamadı ya da görme yetkiniz yok.",
+    "This presentation was changed after it was opened. Open it again to see the new version.": "Bu sunum açıldıktan sonra değiştirildi. Yeni sürümü görmek için yeniden açın.",
     "This priority group is not one of the place's.": "Bu öncelik grubu bu yerin gruplarından biri değil.",
     "This private viewing request could not be found, or it is not yours to see.": "Bu özel gösterim isteği bulunamadı ya da onu görme yetkiniz yok.",
     "This problem is already closed.": "Bu sorun zaten kapalı.",

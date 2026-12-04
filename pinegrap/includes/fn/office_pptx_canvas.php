@@ -243,7 +243,9 @@ function pg_pptx_canvas_measure($text, $layer)
 
 /**
  * A paragraph broken into lines between words where it passes the width;
- * a word longer than the width keeps a line of its own. Pure.
+ * a word longer than the width keeps a line of its own. A line's width is
+ * added up a word at a time (the measure adds up its letters), so a long
+ * paragraph in a wide box is not measured again whole for every word. Pure.
  *
  * @param string   $text
  * @param float    $width   pixels
@@ -256,15 +258,24 @@ function pg_pptx_canvas_wrap($text, $width, $layer, $measure)
     $words = explode(' ', (string) $text);
     $lines = array();
     $line = null;
+    $line_width = 0.0;
 
     foreach ($words as $word) {
-        $next = ($line === null) ? $word : $line . ' ' . $word;
+        if ($line === null) {
+            $line = $word;
+            $line_width = (float) call_user_func($measure, $word, $layer);
+            continue;
+        }
 
-        if (($line !== null) && ($line !== '') && (call_user_func($measure, $next, $layer) > $width)) {
+        $added = (float) call_user_func($measure, ' ' . $word, $layer);
+
+        if (($line !== '') && ($line_width + $added > $width)) {
             $lines[] = $line;
             $line = $word;
+            $line_width = (float) call_user_func($measure, $word, $layer);
         } else {
-            $line = $next;
+            $line .= ' ' . $word;
+            $line_width += $added;
         }
     }
 
@@ -388,8 +399,12 @@ function pg_pptx_canvas_text($element, $catalogue, $measure)
 
         $text = str_replace("\t", ' ', (string) $paragraph['text']);
 
+        // Lines are added one by one: merging a copy of the list for every
+        // paragraph took seconds over a box of many thousands of them.
         foreach (explode("\n", $text) as $part) {
-            $lines = array_merge($lines, $element['wrap'] ? pg_pptx_canvas_wrap($part, $inner_w, $layer, $measure) : array($part));
+            foreach (($element['wrap'] ? pg_pptx_canvas_wrap($part, $inner_w, $layer, $measure) : array($part)) as $wrapped) {
+                $lines[] = $wrapped;
+            }
         }
     }
 

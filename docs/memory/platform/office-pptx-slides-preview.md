@@ -6,7 +6,7 @@ module: office_pptx_slides
 
 ## What does a .pptx show now?
 - Quick Look, the file window and a channel's Preview open a presentation on two tabs (`pg-seg`): "Slides" first, "Text" the list of `office-pptx-preview.md` unchanged, drawn on first use.
-- Slides: a strip of numbered thumbs 148 px wide in the slide's ratio (chosen one with the selected edge, a hidden one dimmed and marked "Hidden slide"), the chosen slide fitted beside it on the look's ground and never larger than its own size, "3 / 24" with Previous slide and Next slide, "Speaker notes" folded under it (from the text reader). Below 768 px the strip is one row under the slide (width: `office-pptx-slides-strip.md`).
+- Slides: a strip of numbered thumbs 148 px wide in the slide's ratio (chosen one ringed, a hidden one dimmed and marked "Hidden slide"), the chosen slide fitted beside it on the look's ground and never larger than its own size, "3 / 24" with Previous slide and Next slide, "Speaker notes" folded under it (from the text reader). In a view below 48rem the strip is one row under the slide (`pptx-slides-narrow-changed.md`).
 - Arrow keys, Page Up/Down, Home and End change the slide while the focus is in the strip or on the slide. A screen reader hears "Slide 3 of 24: <title>".
 - A slide not drawn yet is a skeleton in its ratio; one that fails shows "This slide could not be drawn." and the Text tab still reads it.
 - The piece is in Design examples as "Slides" (`pg_look_examples_slides_pattern()`).

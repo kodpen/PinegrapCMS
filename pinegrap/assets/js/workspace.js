@@ -2304,8 +2304,8 @@
                 // slide's pictures at a time through the same door.
                 if (data.office && data.office.kind === 'pptx') {
                     window.pgOfficeView.render(box, data.office, (CFG.office && CFG.office.strings) || {}, {
-                        slidePictures: function (n, done) {
-                            api('ws_file_office', { message_id: file.message_id, slide: n }).then(function (answer) {
+                        slidePictures: function (n, done, stamp) {
+                            api('ws_file_office', { message_id: file.message_id, slide: n, stamp: stamp || '' }).then(function (answer) {
                                 done(answer);
                             }).catch(function () {
                                 done(null);

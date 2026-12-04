@@ -23833,10 +23833,14 @@ button.ws-file-name {
    148 px wide beside the chosen slide on the look's ground; below 768 px
    the strip lies under the slide as one row that scrolls sideways. A slide
    not drawn yet is a skeleton in its ratio. */
+/* The view is the container its layout asks, so a narrow box (the File
+   Manager's Details pane) puts the strip under the slide as a phone does. */
 .office-slides-view {
   display: flex;
   flex-direction: column;
   gap: .75rem;
+  container-type: inline-size;
+  container-name: pgslides;
 }
 .office-slides-tabs {
   align-self: flex-start;
@@ -24044,7 +24048,7 @@ button.ws-file-name {
   margin: 0 0 .35rem;
   white-space: pre-wrap;
 }
-@media (max-width: 767.98px) {
+@container pgslides (max-width: 47.98rem) {
   .office-slides-body {
     flex-direction: column-reverse;
     align-items: stretch;
