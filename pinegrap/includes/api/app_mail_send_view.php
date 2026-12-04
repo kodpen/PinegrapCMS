@@ -20,9 +20,11 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/app_mail_send.php');
 
-// The Workspace's e-mail mailboxes, id => array(name, address), in name
-// order; empty while the Workspace is off or has none. WhatsApp and SMS
-// boxes stay closed to every key, so they are not offered.
+// The e-mail mailboxes, id => array(name, address), in name order; empty
+// while mail is not set up or has none. Mail is read and answered with the
+// Workspace on or off (ws_mail_on()), and so is a key's send, so the row
+// follows the mail gate, not the Workspace switch. WhatsApp and SMS boxes
+// stay closed to every key, so they are not offered.
 function api_app_mail_send_box_list() {
 
 	static $list = null;
@@ -33,12 +35,7 @@ function api_app_mail_send_box_list() {
 
 	$list = array();
 
-	// The module is loaded here, not by every panel page.
-	if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php')) {
-		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-	}
-
-	if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !function_exists('ws_enabled') || !ws_enabled()) {
+	if (!function_exists('ws_mail_on') || !ws_mail_on()) {
 		return $list;
 	}
 
