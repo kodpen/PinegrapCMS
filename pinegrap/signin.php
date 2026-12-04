@@ -121,17 +121,27 @@ $email = $identity['email'];
 $send_to = $identity['send_to'];
 $signup_mode = $identity['signup'];
 
-// Block list, checked on the address the provider reported, before
-// anything is matched, tied or opened. Staff reached by the sign-in are let
-// through, as with the password and the passkey; members, a new account and
-// a Connect are refused.
-if (($email !== '') && pg_signin_block_refuses(pg_email_blocked($email), $identity['connect_user'], pg_signin_reached_role($identity))) {
+// Block list, checked on the address the provider reported and on the
+// stored address of the account the sign-in reaches, before anything is
+// matched, tied or opened. Staff reached by the sign-in are let through, as
+// with the password and the passkey; members, a new account and a Connect
+// are refused.
+$reached = pg_signin_reached_account($identity);
+$blocked_address = pg_signin_blocked_address($email, ($identity['connect_user'] > 0 || $reached === null) ? '' : $reached['email']);
+
+if (pg_signin_block_refuses($blocked_address !== '', $identity['connect_user'], ($reached !== null) ? $reached['role'] : null)) {
     log_activity(pg_log_lang(array(
         'string' => '{var:1} sign-in refused because the email address is blocked ({var:2})',
-        'vars'   => array($label, $email))), '');
-    pg_signin_fail(lang(array(
-        'string' => 'You signed in to {var:1} as {var:2}, but this e-mail address cannot be used on this site.',
-        'vars'   => array($label, $email))), $identity);
+        'vars'   => array($label, $blocked_address))), '');
+    // The account's own address is on the list, not the one the provider
+    // reported: said as the account, not as that address.
+    pg_signin_fail(pg_email_address_matches($blocked_address, $email)
+        ? lang(array(
+            'string' => 'You signed in to {var:1} as {var:2}, but this e-mail address cannot be used on this site.',
+            'vars'   => array($label, $email)))
+        : lang(array(
+            'string' => 'You signed in to {var:1}, but the account on this site it is connected to cannot sign in.',
+            'vars'   => $label)), $identity);
 }
 
 // A "Connect": the identity is tied to the account that pressed the button;

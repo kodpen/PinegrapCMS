@@ -14,7 +14,7 @@ description: Sign in with Google, Microsoft and Apple: the flow, how an account 
 - A provider account whose address differs from the account's is tied by connecting it while signed in ("Connect with ...", [[social-sign-in-connect]]); signing in with it before that is refused.
 
 ## Does the Blocked Email Addresses list stop a provider sign-in?
-- For members, a sign-in that would open or hand over an account, and every Connect: yes, on the address the provider reported, before anything is tied. Staff (role below 3) are let through, as with the password (`validate_login()`) and the passkey: `signin.php` asks `pg_signin_reached_role()` (identity holder, else `pg_signin_address_user()`, nothing tied) and `pg_signin_block_refuses()` decides.
+- For members, a sign-in that would open or hand over an account, and every Connect: yes, on the address the provider reported and (not for a Connect) on the stored address of the account reached, before anything is tied (#13210). Staff (role below 3) are let through, as with the password (`validate_login()`) and the passkey: `signin.php` asks `pg_signin_reached_role()` (identity holder, else `pg_signin_address_user()`, nothing tied) and `pg_signin_block_refuses()` decides.
 - Before (#4005): staff were refused too ("cannot be used on this site"), so an operator whose own address or domain was on the list was locked out of provider sign-in, and one without a password had only Forgot Password.
 
 ## What does a refused or failed sign-in show?
