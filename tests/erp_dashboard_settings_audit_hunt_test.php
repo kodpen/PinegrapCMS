@@ -4,7 +4,7 @@
  *
  * Tests for the faults found in the ERP dashboard, settings, audit trail,
  * export and numbering: the invoice series length every derived series fits
- * in.
+ * in, the receipts export behind the cash right.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,6 +21,8 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/numbering.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
 
 function test_erp_hunt_series_leaves_room_for_the_derived_series()
 {
@@ -32,4 +34,16 @@ function test_erp_hunt_series_leaves_room_for_the_derived_series()
 	pg_assert_false(erp_series_input_valid('PGF-1'), 'no dash');
 	pg_assert_false(erp_series_input_valid('ÇGF'), 'Latin letters only');
 	pg_assert_true(strlen(str_repeat('A', ERP_SERIES_MAX_LENGTH) . 'AI') <= 10, 'the longest derived series fits the column');
+}
+
+function test_erp_hunt_receipts_export_needs_the_cash_right()
+{
+	pg_assert_false(erp_export_profile_allowed(array('id' => 'csv_receipts', 'entity' => 'receipts'), false), 'receipts without the cash right');
+	pg_assert_true(erp_export_profile_allowed(array('id' => 'csv_receipts', 'entity' => 'receipts'), true), 'receipts with it');
+	pg_assert_true(erp_export_profile_allowed(array('id' => 'csv_invoices', 'entity' => 'invoices'), false), 'invoices need no cash right');
+	pg_assert_true(erp_export_profile_allowed(array('id' => 'csv_accounts', 'entity' => 'accounts'), false), 'accounts need no cash right');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_export.php');
+	pg_assert_contains('erp_export_profile_allowed($profile, $can_cash)', $screen, 'a posted receipts profile is refused');
+	pg_assert_contains('erp_export_profile_allowed($definition, $can_cash)', $screen, 'the choice is not offered');
 }

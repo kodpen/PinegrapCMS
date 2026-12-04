@@ -104,6 +104,21 @@ function erp_export_profile($id)
 }
 
 /**
+ * Whether a user may run a profile: a receipts file lists every collection
+ * and payment with its till, which is the cash right's (manage_erp_cash), as
+ * on the till and receipt screens. Without it the ERP right alone wrote the
+ * whole cash book into a file.
+ *
+ * @param array $profile
+ * @param bool  $can_cash  the cash right (erp_can_open_receipt())
+ * @return bool
+ */
+function erp_export_profile_allowed($profile, $can_cash)
+{
+    return ((string) ($profile['entity'] ?? '') !== 'receipts') || (bool) $can_cash;
+}
+
+/**
  * The column headings a profile writes.
  *
  * For a Paraşüt profile these are the headings of its sheet, written in the
