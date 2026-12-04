@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Workspace channel: head, tabs and messages in the look&#039;s own parts</title>
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<link rel="stylesheet" href="../../ui/look-sheet/boards.css">
+<style>
+body { width: 1640px; padding: 30px 40px 40px; box-sizing: border-box; }
+.stage { width: auto; }
+.boards { display: block; }
+.board + .board { margin-top: 46px; }
+.cap { max-width: 1180px; }
+/* a picture of the real screen: the strip from the top bar's foot down to the last message */
+.shot { position: relative; width: 1440px; height: 470px; border-radius: 14px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.shot .im { position: absolute; inset: 0; background-position: 0 -50px; background-repeat: no-repeat; }
+.shot .im.dk { display: none; }
+[data-theme="dark"] .shot .im.dk { display: block; }
+[data-theme="dark"] .shot .im.lt { display: none; }
+.pin { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 11px; background: var(--rose); color: #fff; font: 700 12px/22px Inter, sans-serif; text-align: center; box-shadow: 0 0 0 2px var(--surf1); }
+.pin.st { position: static; display: inline-block; margin: 0 8px 0 0; box-shadow: none; vertical-align: 1px; }
+.says { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 34px; width: 1440px; margin-top: 16px; }
+.say { margin: 0; font-size: 12.5px; color: var(--fg2); }
+.say b { color: var(--fg); font-weight: 600; font-size: 13px; margin-right: 6px; }
+.rules { border-collapse: collapse; width: 1440px; font-size: 12.5px; color: var(--fg2); }
+.rules th { text-align: left; font-weight: 600; color: var(--fg3); padding: 0 14px 8px 0; }
+.rules td { padding: 8px 14px 8px 0; vertical-align: top; border-top: 1px solid var(--line); }
+.rules td b { color: var(--fg); font-weight: 600; }
+.rules code { font-size: 11.5px; color: var(--fg3); }
+</style>
+</head>
+<body>
+<h1 class="sheet-title">Workspace channel: head, tabs and messages in the look&#039;s own parts</h1>
+<p class="cap">Every picture is the real channel screen of the product, taken at 1440 px, with only the rules of a.css (A) or a.css and b.css (B) laid over it. Each rule reads a token of the look; nothing here is a colour or a shape the panel does not already have.</p>
+<div class="boards">
+<div class="board"><p class="cap"><b><i>1</i>Today, for the difference</b>The channel as it stands on development, with what a person meets on it.</p><div class="shot"><i class="im dk" style="background-image:url(today-dark.png)"></i><i class="im lt" style="background-image:url(today-light.png)"></i><span class="pin" style="left:720px;top:38px">1</span><span class="pin" style="left:648px;top:84px">2</span><span class="pin" style="left:1293px;top:12px">3</span><span class="pin" style="left:1189px;top:68px">4</span><span class="pin" style="left:796px;top:281px">5</span><span class="pin" style="left:120px;top:196px">6</span></div><div class="says"><p class="say"><span class="pin st">1</span><b>A box of its own</b>The head and the tabs stand in a black card with a line, apart from the messages.</p><p class="say"><span class="pin st">2</span><b>Gray on black</b>The tabs are the look&#039;s segmented control, but on the black card its track and thumb read as a gray block.</p><p class="say"><span class="pin st">3</span><b>The worded button in the middle</b>&quot;New task&quot; stands between the icon buttons: faces, search, info, New task, tour, menu.</p><p class="say"><span class="pin st">4</span><b>Icon buttons of 28 px</b>The rounder scope asks for 30 px.</p><p class="say"><span class="pin st">5</span><b>A gray block per message</b>The bubble takes --pg-bg-2, a gray far lighter than the page; it is not a fill of the look.</p><p class="say"><span class="pin st">6</span><b>The chosen row</b>The raised thumb of the segmented control, as a row&#039;s fill.</p></div></div>
+<div class="board"><p class="cap"><b><i>2</i>A: the look&#039;s parts alone</b>The box around the head goes, the buttons take the order below, a bubble takes the card fill. The tabs stay the look&#039;s segmented control.</p><div class="shot"><i class="im dk" style="background-image:url(a-dark.png)"></i><i class="im lt" style="background-image:url(a-light.png)"></i><span class="pin" style="left:720px;top:38px">1</span><span class="pin" style="left:1222px;top:12px">2</span><span class="pin" style="left:1344px;top:68px">3</span><span class="pin" style="left:648px;top:84px">4</span><span class="pin" style="left:796px;top:281px">5</span></div><div class="says"><p class="say"><span class="pin st">1</span><b>No box</b>Head and tabs stand on the conversation&#039;s surface: .ws-channel-card has no fill, line or shadow.</p><p class="say"><span class="pin st">2</span><b>The order</b>Faces, &quot;New task&quot; (the quiet pill, a plus), then the icon buttons: search, channel info, the call buttons where drawn, the tour; the menu last.</p><p class="say"><span class="pin st">3</span><b>30 px</b>A head icon button reads --pg-icon-button-round.</p><p class="say"><span class="pin st">4</span><b>The tabs</b>The look&#039;s segmented control, unchanged: track --pg-quiet, thumb --pg-thumb.</p><p class="say"><span class="pin st">5</span><b>A faint bubble</b>The bubble takes --pg-surface-inset, the look&#039;s card fill: text with a faint shape under it.</p></div></div>
+<div class="board"><p class="cap"><b><i>3</i>B: A, with the Workspace&#039;s tone</b>The chosen tab, the chosen row of the side list and the channel&#039;s tile take the Workspace&#039;s violet by the icon tile&#039;s recipe; a head icon button shows the quiet fill at rest.</p><div class="shot"><i class="im dk" style="background-image:url(b-dark.png)"></i><i class="im lt" style="background-image:url(b-light.png)"></i><span class="pin" style="left:648px;top:84px">1</span><span class="pin" style="left:120px;top:196px">2</span><span class="pin" style="left:299px;top:12px">3</span><span class="pin" style="left:1344px;top:68px">4</span></div><div class="says"><p class="say"><span class="pin st">1</span><b>The chosen tab</b>Fill: the violet tone mixed at --pg-tint-to; line: at --pg-tint-line. The track stays --pg-quiet.</p><p class="say"><span class="pin st">2</span><b>The chosen row</b>The same fill and line as the chosen tab.</p><p class="say"><span class="pin st">3</span><b>The tile</b>Round, the same fill and line, its sign in --pg-tone-violet.</p><p class="say"><span class="pin st">4</span><b>Circles at rest</b>A head icon button has --pg-quiet at rest, so each reads as a circle.</p></div></div>
+<div class="board"><p class="cap"><b><i>4</i>Each part and its rule</b>What a step builds, part by part. A token is named as it stands in backend.src.css.</p><table class="rules"><tr><th>Part</th><th>Today</th><th>A</th><th>B adds</th></tr><tr><td><b>.ws-channel-card</b></td><td>background rgb(12,13,15), 1 px line</td><td>background none, line transparent, no shadow</td><td></td></tr><tr><td><b>.ws-head-actions (order)</b></td><td>faces, search, info, New task, tour, menu</td><td>faces, New task, search, info, calls, tour, menu</td><td></td></tr><tr><td><b>&quot;New task&quot;</b></td><td>pg-button-quiet, bi-check2-square</td><td>pg-button-quiet, bi-plus-lg</td><td></td></tr><tr><td><b>.ws-head-actions .pg-icon-button</b></td><td>28 px, no fill</td><td>width and height --pg-icon-button-round (30 px)</td><td>background --pg-quiet</td></tr><tr><td><b>.ws-tabs.pg-seg</b></td><td>track --pg-quiet</td><td>unchanged</td><td>unchanged</td></tr><tr><td><b>.ws-tabs .pg-seg-item.active</b></td><td>--pg-thumb with its shadow</td><td>unchanged</td><td>color-mix(--pg-tone-violet --pg-tint-to), inset line color-mix(--pg-tone-violet --pg-tint-line)</td></tr><tr><td><b>.ws-channel-link.active</b></td><td>--pg-thumb</td><td>unchanged</td><td>the chosen tab&#039;s fill and line</td></tr><tr><td><b>.ws-head-icon</b></td><td>square, gray</td><td>unchanged</td><td>round, the chosen tab&#039;s fill and line, colour --pg-tone-violet</td></tr><tr><td><b>.ws-msg-bubble</b></td><td>--pg-bg-2</td><td>--pg-surface-inset</td><td></td></tr></table></div>
+</div>
+<script>
+var q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+</script>
+</body>
+</html>

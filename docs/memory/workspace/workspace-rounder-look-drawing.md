@@ -5,13 +5,14 @@ description: Drawing in words of the Workspace's rounder look, part 1: board R0 
 
 ## What is it?
 - The drawings the owner chose (2026-12-04: canvas in agent channel message 274 for the phone, poll answer in message 278 for the writing box; `workflow/decisions-made-workspace-54.md`), line by line. Built by plan `plans/workspace-rounder-look.md`. The wide screen and the timeline: `workspace-rounder-look-drawing-2.md`.
-- Only corners, sizes, fills and the order of controls in a row change. Every label, action and right stays. The fills: `workspace-rounder-look-fills.md`.
+- Only corners, sizes and the order of controls in a row change. Every label, action and right stays.
+- No fill or colour is taken from the canvases: theirs are not the look's. The channel's head, tabs and bubble: `workspace-channel-head-drawing.md`.
 
 ## Board R0: the shared parts (step RL1)
 1. A button, a search field and a select standing in a row: corner 999 px. A button's height and text size stay the look's.
 2. The Segmented control: one track with corner 999 px; the chosen segment is a raised pill inside it.
-3. Tabs: the same track, no underline; the chosen tab a pill in the accent tint; a tab's count is a small round badge after its word.
-4. An icon button: a circle, 30 px from 576 px and 40 px under it, the quiet fill at rest, the raised fill pressed or open; it carries its name as `title` and `aria-label`.
+3. Tabs: the same track, no underline; the chosen tab a raised pill; a tab's count is a small round badge after its word.
+4. An icon button: a circle, 30 px from 576 px and 40 px under it; pressed or open it takes the gray fill; it carries its name as `title` and `aria-label`.
 5. Corners: message bubble 16 px, chip 14 px, card 16 px, task card 16 px, board column 20 px, menu and popover 16 px, dialog 20 px, a bottom sheet 26 px at its top only.
 6. Each value is a token of the look, shown on the Design examples screen with every part above in light and dark; no rule writes a corner as a number.
 7. A row of controls under 576 px holds only what fits at 375 px; the rest goes to a "⋯" menu or a second line. Nothing is cut, nothing scrolls sideways.
