@@ -954,12 +954,13 @@ if (!$table) {
         ));
 
         // Before the first table the list says what a table is for, with
-        // New table; a search that finds nothing is the driver's own line.
+        // New table, filled: the bar leaves its own out, so the screen has
+        // one "new". A search that finds nothing is the driver's own line.
         $empty_list = empty($tables);
         $list_html = $empty_list
             ? ws_empty_screen_html('amber', 'bi-table', ($scope === 'shared') ? lang('Nothing is shared with you yet') : lang('No table yet'),
                 lang('A table keeps rows of your own columns: text, numbers, money, dates, people, statuses and formulas. Share it with a colleague or a channel.'),
-                '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>')
+                '<button type="button" class="pg-button pg-button-fill pg-button-sm" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>')
             : pg_list_table_html($list['source'], $list['page'], lang('Data'), $bulk_delete);
     }
 
@@ -1054,14 +1055,11 @@ if (!$table) {
     </dialog>';
     }
 
-    // On a phone New table floats at the bottom right of the screen, in
-    // place of the toolbar's button; the empty list's own New table stands
-    // alone, so the floating one comes with the first table.
-    $fab = $empty_list ? '' : '<button type="button" class="pg-button pg-button-fill ws-wt-fab sm:d-none" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New table')) . '</button>';
+    // The list in the rounder look: its card's buttons are pills, its icon
+    // buttons circles; the windows keep their own corners.
+    $body = $import_card . '<div class="pg-round ws-wt-list">' . $list_html . '</div>' . $windows;
 
-    $body = $import_card . $list_html . $windows . $fab;
-
-    $toolbar = ws_wtable_list_bar($list_name, $scope_items, $deleted_link);
+    $toolbar = ws_wtable_list_bar($list_name, $scope_items, $deleted_link, $empty_list);
 
     // Workflow tables are the Workspace's Data: the place takes that name,
     // one of them stays a table.
@@ -2360,6 +2358,27 @@ $shell . '
     document.addEventListener("submit", function (e) {
         var form = e.target.closest("form[data-ws-confirm]");
         if (form && !window.confirm(form.dataset.wsConfirm)) { e.preventDefault(); }
+    });
+
+    // The "⋯" of a phone card keeps its menu in a <template>, so the search
+    // of the list never reads its words: the first press puts it in before
+    // the menu toggle looks for it.
+    document.addEventListener("click", function (e) {
+        var button = e.target.closest(".ws-wt-card-menu > [data-bs-toggle]");
+        var later = button ? button.parentNode.querySelector(":scope > template") : null;
+        if (later) {
+            button.after(later.content.cloneNode(true));
+            later.remove();
+        }
+    }, true);
+
+    // Details in the "⋯" of a phone card opens the details sheet of its row,
+    // as the Details line of the list driver does.
+    document.addEventListener("click", function (e) {
+        var item = e.target.closest("[data-ws-wt-details]");
+        var row = item ? item.closest("tr") : null;
+        var more = row ? row.querySelector("td[data-pg-card-more] > button") : null;
+        if (more) { more.click(); }
     });
 
     // Deletes and restores post through one form outside the cards and the

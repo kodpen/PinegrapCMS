@@ -23,6 +23,10 @@ module: look_examples
 - `pg_look_examples_round_section()` in `includes/fn/look_examples.php`, the last part, marked `'phone' => true`: the phone pane draws marked parts before the patterns. Its corner swatches (`.pg-look-corner*`) name each token.
 - `test_look_examples_rounder_parts()` in `tests/look_examples_test.php`: each measure's value, the scope's tokens, the 40 px phone rule, every recipe reading its corner token.
 
+## Which shared parts did RL8 add?
+- `.pg-icon-button-fill`: a filled icon button (`.pg-button-fill`'s fill, kept on hover), shown in "Rounder parts"; `.pg-round .menu` takes `--pg-radius-menu`.
+- `ws_bar_new_html()` (the round filled "new" of a list bar under 576 px, `sm:d-none`, beside the worded `d-none sm:d-inline-flex` button) and `ws_more_menu_html()` (a "⋯" and its menu, icon and word per item, danger last under a divider) in `includes/workspace/screen.php`; `.ws-bar-list` orders a `.ws-bar` as board L1 under 576 px. RL9 and RL10 reuse them (`workspace/workflow-tables-data-list.md`).
+
 ## What do the later steps do?
 - RL2 to RL11 put `.pg-round` on their part's container and use the corner tokens for bubbles, chips, task cards, columns, menus, dialogs and the bottom sheet; a row under 576 px holds what fits at 375 px, the rest in a "⋯" menu or a second line (R0 line 7).
 

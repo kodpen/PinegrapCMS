@@ -1695,7 +1695,9 @@ function ws_screen_message_toasts($liveform)
  * @param string $title  the title, plain text
  * @param string $text   the sentence, plain text; '' for none
  * @param string $action the action's markup (a button or link of class
- *                       "pg-button pg-button-quiet pg-button-sm"); '' for none
+ *                       "pg-button pg-button-quiet pg-button-sm", or
+ *                       pg-button-fill where the bar has no main action
+ *                       then, as a list screen's empty list); '' for none
  * @return string
  */
 function ws_empty_screen_html($tone, $icon, $title, $text = '', $action = '')
@@ -1706,4 +1708,74 @@ function ws_empty_screen_html($tone, $icon, $title, $text = '', $action = '')
         . (((string) $text !== '') ? '<p class="pg-text-2 ws-empty-screen-text">' . h((string) $text) . '</p>' : '')
         . (string) $action
         . '</div></div>';
+}
+
+/**
+ * The "new" action of a Workspace list screen's bar under 576 px (board L1
+ * of the rounder look): a round filled icon button with the plus sign, its
+ * name as title and aria-label. From 576 px the bar's worded button stands
+ * in its place (sm:d-none here, d-none sm:d-inline-flex there). Inside
+ * .pg-round it is a 40 px circle on a phone.
+ *
+ * @param string $name  the action's name ("New table", "New note"), plain text
+ * @param string $attrs further attributes, already escaped (' data-bs-toggle=…')
+ * @return string
+ */
+function ws_bar_new_html($name, $attrs = '')
+{
+    return '<button type="button" class="pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none"' . (string) $attrs
+        . ' title="' . h((string) $name) . '" aria-label="' . h((string) $name) . '"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>';
+}
+
+/**
+ * A "⋯" icon button and its menu (look A's menu): each item with its icon
+ * and its word; a danger item comes last, under a divider. A list bar puts
+ * here, under 576 px, every action but "new", the search and the views
+ * (board L1 line 6); a list row puts its actions here on a phone card.
+ *
+ * @param array  $items list of array('label', 'icon' (a Bootstrap icon
+ *                      name), 'url' (a link) or 'attrs' (a button's
+ *                      further attributes, already escaped), 'class' (more
+ *                      classes on the item), 'current' (bool, the page
+ *                      shown), 'danger' (bool))
+ * @param string $class classes on the wrap (sm:d-none for a bar's)
+ * @param string $name  the button's name; '' for "More actions"
+ * @param bool   $later the menu waits in a <template> until its button is
+ *                      first pressed (the screen's script puts it in): a
+ *                      list row's words then stay out of its search text
+ * @return string '' without items
+ */
+function ws_more_menu_html(array $items, $class = '', $name = '', $later = false)
+{
+    $list = '';
+    $divided = false;
+
+    foreach ($items as $item) {
+        $danger = !empty($item['danger']);
+        $current = !empty($item['current']);
+        $classes = 'menu-item' . ($danger ? ' fg-emphasis-danger' : '') . ($current ? ' active' : '')
+            . (((string) ($item['class'] ?? '') !== '') ? ' ' . (string) $item['class'] : '');
+        $inner = '<i class="bi ' . h((string) ($item['icon'] ?? '')) . ' me-3" aria-hidden="true"></i>' . h((string) ($item['label'] ?? ''));
+
+        if ($danger && !$divided && ($list !== '')) {
+            $list .= '<li><hr class="menu-divider"></li>';
+            $divided = true;
+        }
+
+        $list .= '<li>' . (isset($item['url'])
+            ? '<a class="' . h($classes) . '" href="' . h((string) $item['url']) . '"' . ($current ? ' aria-current="page"' : '') . (string) ($item['attrs'] ?? '') . '>' . $inner . '</a>'
+            : '<button type="button" class="' . h($classes) . '"' . (string) ($item['attrs'] ?? '') . '>' . $inner . '</button>') . '</li>';
+    }
+
+    if ($list === '') {
+        return '';
+    }
+
+    $name = ((string) $name !== '') ? (string) $name : lang('More actions');
+
+    // Fixed: a list card's overflow would cut the menu under a short list.
+    return '<span class="pg-menu-wrap ws-more' . (((string) $class !== '') ? ' ' . h((string) $class) : '') . '">'
+        . '<button type="button" class="pg-icon-button" data-bs-toggle="menu" data-bs-strategy="fixed" aria-haspopup="menu" aria-expanded="false" title="' . h($name) . '" aria-label="' . h($name) . '">'
+        . '<i class="bi bi-three-dots" aria-hidden="true"></i></button>'
+        . ($later ? '<template>' : '') . '<ul class="menu pg-menu-end">' . $list . '</ul>' . ($later ? '</template>' : '') . '</span>';
 }
