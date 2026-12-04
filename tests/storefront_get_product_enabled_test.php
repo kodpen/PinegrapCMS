@@ -60,6 +60,10 @@ function _pg_format_price_with_discount($original, $effective, $symbol) { return
 function get_discounted_product_prices() { return $GLOBALS['discounts']; }
 function pg_product_oos_notice($product) { return ''; }
 function encode_json($value) { return json_encode($value); }
+function pg_product_preorder_ready() { return false; }
+function pg_preorder_select_sql($table, $ready) { return ', 0 AS preorder, NULL AS preorder_date'; }
+function pg_preorder_today() { return '2026-12-04'; }
+function pg_preorder_variant_fields($product, $today) { return array('preorder' => '0', 'preorder_date' => '', 'preorder_label' => ''); }
 
 register_shutdown_function(function () {
 	echo "\n" . json_encode($GLOBALS['queries']);

@@ -5938,6 +5938,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // attribute → option assignments. One JOIN-rich query keeps it to
         // a single round-trip.
         $_civ_var_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready(), 'product_');
+        $_civ_preorder_today = pg_preorder_today();
         $_civ_var_rows = db_items(
             "SELECT
                  products.id            AS product_id,
@@ -5961,7 +5962,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.custom_field_2 AS product_cf2,
                  products.custom_field_3 AS product_cf3,
                  products.custom_field_4 AS product_cf4,
-                 $_civ_var_rating_cols,
+                 $_civ_var_rating_cols$_civ_preorder_cols,
                  pa.id          AS attr_id,
                  pa.name        AS attr_name,
                  pa.label       AS attr_label,
@@ -6071,7 +6072,15 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'rating_avg'      => $_p_rating['__rating_avg'],
                         'rating_count'    => $_p_rating['__rating_count'],
                         'attrs'           => array(),
-                    );
+                    // This variant's pre-order note (preorder,
+                    // preorder_date, preorder_label); empty while it ships
+                    // now, so the note drawn for another variant clears.
+                    ) + pg_preorder_variant_fields(array(
+                        'preorder'           => $_vr['preorder'],
+                        'preorder_date'      => $_vr['preorder_date'],
+                        'inventory'          => $_p_inv,
+                        'inventory_quantity' => $_p_inv_qty,
+                    ), $_civ_preorder_today);
                 }
                 $_aid = isset($_vr['attr_id']) ? (int)$_vr['attr_id'] : 0;
                 $_oid = isset($_vr['option_id']) ? (int)$_vr['option_id'] : 0;
