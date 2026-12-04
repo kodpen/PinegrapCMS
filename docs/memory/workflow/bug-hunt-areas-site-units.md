@@ -5,7 +5,7 @@ description: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what 
 
 ## Which area?
 - The site-wide Units choice of `plans/site-units-setting.md` (UN1, UN2, landed 2026-12-01/02): `config.ecommerce_metric_units`, `pg_site_metric_units()`, Site Settings › Ecommerce › Shipping › "Units of measure", the product screen's boxes, the shipping containers' form, list and quick edit, `includes/fn/measure_units.php`.
-- Given by coordinator 3; product picture tiles (PT1) and the products bulk edit were held by other PRs and left alone.
+- Given by a coordinator; product picture tiles (PT1) and the products bulk edit were held by other PRs and left alone.
 
 ## What did it fix?
 - The products list and the duplicate products list printed Weight in lb and Dim in inches on a metric site, and the list's quick edit opened and stored both as pounds and inches: 1.25 typed as kilograms was stored as 1.25 lb. Now `pg_measure_weight_text()`, `pg_measure_dimensions_text()` and the quick edit's `$metric` (`commerce/measure-units-helpers.md`).
