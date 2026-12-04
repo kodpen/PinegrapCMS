@@ -15,5 +15,5 @@ description: Bug hunt of product pre-order (2026-12-04): what was fixed, what re
 - The hourly end and the live end on the date or when stock is in; the product screen refusing a past or missing date; the API's 422 and 503; stock on cancel (a line sold on pre-order records no stock taken, so a cancel puts none back and the pre-order keeps running); the cart line's label; the receipt mail and plain-text receipt; the Turkish and German texts.
 
 ## What was left?
-- The order page, the receipts and the panel decide the note from today's product, not from the order, and the panel order screen and list never show it: needs an `order_items` column (#13255).
+- The order page and the receipts decided the note from today's product: fixed by #13255 (`order_items.preorder_date`, `commerce/product-preorder.md`). The panel order screen and list still never show that an order holds a pre-order line.
 - A tracked pre-order product with no stock also shows its out-of-stock message beside the pre-order note (the notice ignores the back order on purpose); left as it is, not a clear fault.

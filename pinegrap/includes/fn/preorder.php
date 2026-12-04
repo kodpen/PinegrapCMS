@@ -418,3 +418,109 @@ function pg_preorder_end_hourly()
 
     return max(0, (int) mysqli_affected_rows(db::$con));
 }
+
+/**
+ * Whether the upgrade has added order_items.preorder_date (11.0.313), the
+ * pre-order ship date an order line was sold with.
+ *
+ * @return bool
+ */
+function pg_order_item_preorder_ready()
+{
+    return function_exists('pg_schema_has') && pg_schema_has('order_items', 'preorder_date');
+}
+
+/**
+ * The line's stored pre-order date for a SELECT on order_items (or its
+ * alias), with a comma in front, as line_preorder_date; NULL before the
+ * upgrade.
+ *
+ * @param  string $table The order_items table's name or alias in the query.
+ * @param  bool   $ready pg_order_item_preorder_ready()
+ * @return string
+ */
+function pg_preorder_line_select_sql($table, $ready)
+{
+    $table = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $table));
+
+    if (!$ready || ($table === '')) {
+        return ', NULL AS line_preorder_date';
+    }
+
+    return ', ' . $table . '.preorder_date AS line_preorder_date';
+}
+
+/**
+ * The date an order line stores when it is placed: the running pre-order's
+ * date of its product, read before the sale takes stock, or '' (NULL) when
+ * the product ships from stock.
+ *
+ * @param  array  $product preorder, preorder_date, inventory, inventory_quantity
+ * @param  string $today
+ * @return string YYYY-MM-DD or ''
+ */
+function pg_preorder_line_date($product, $today)
+{
+    return pg_preorder_active_date($product, $today);
+}
+
+/**
+ * The "Pre-order, ships from <date>" note of a placed order's line, else ''.
+ * Once the line can hold its date, the note is the line's own: a line sold
+ * from stock says nothing after its product goes on pre-order, and a line
+ * sold on pre-order keeps its note after the stock comes in; a line placed
+ * before the upgrade has no date and no note. Before the upgrade the note is
+ * decided from today's product as before. Plain text.
+ *
+ * @param  array  $row        line_preorder_date, and the product's preorder,
+ *                            preorder_date, inventory, inventory_quantity
+ * @param  string $today
+ * @param  bool   $line_ready pg_order_item_preorder_ready()
+ * @return string
+ */
+function pg_preorder_order_line_label($row, $today, $line_ready)
+{
+    if (!$line_ready) {
+        return pg_preorder_label($row, $today);
+    }
+
+    $date = pg_preorder_date_parse(isset($row['line_preorder_date']) ? (string) $row['line_preorder_date'] : '');
+
+    if (($date === false) || ($date === '')) {
+        return '';
+    }
+
+    return (string) lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($date))));
+}
+
+/**
+ * Stores the pre-order date on a line of an order being placed, when its
+ * product's pre-order runs now; called before the line takes stock. Nothing
+ * is written before the upgrade or for a line shipped from stock.
+ *
+ * @param  int    $order_item_id
+ * @param  int    $product_id
+ * @param  string $today
+ * @return string The stored date, or ''.
+ */
+function pg_preorder_line_store($order_item_id, $product_id, $today)
+{
+    $order_item_id = (int) $order_item_id;
+    $product_id = (int) $product_id;
+
+    if (($order_item_id <= 0) || ($product_id <= 0) || !pg_product_preorder_ready() || !pg_order_item_preorder_ready()) {
+        return '';
+    }
+
+    $product = db_item("SELECT preorder, preorder_date, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+
+    $date = is_array($product) ? pg_preorder_line_date($product, $today) : '';
+
+    if ($date === '') {
+        return '';
+    }
+
+    db_q("UPDATE order_items SET preorder_date = ? WHERE id = ?", array($date, (string) $order_item_id));
+
+    return $date;
+}
