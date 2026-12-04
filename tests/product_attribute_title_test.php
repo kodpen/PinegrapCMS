@@ -49,3 +49,13 @@ function test_product_attribute_title_readers()
 	pg_assert_contains('pg_product_attribute_title(', pg_test_function_source('ws_change_variant_set_labels'), 'the Workspace variant set card names an attribute by its title');
 	pg_assert_contains('pg_product_attribute_title(', pg_test_function_source('pg_tr_extract_catalog'), 'translation offers the title the product page shows');
 }
+
+// The attributes list says a label of spaces only is none: the shop shows
+// the name.
+function test_product_attribute_list_blank_label()
+{
+	$row = array('id' => 4, 'name' => 'Size', 'label' => '   ', 'options' => array('S'), 'created_timestamp' => 1700000000, 'last_modified_timestamp' => 1700000000, 'created_username' => '', 'last_modified_username' => '');
+	$cells = pg_product_attribute_list_cells($row, pg_product_attribute_edit_columns());
+
+	pg_assert_contains('No Label', $cells['label']['html'], 'a label of spaces only is said to be missing');
+}

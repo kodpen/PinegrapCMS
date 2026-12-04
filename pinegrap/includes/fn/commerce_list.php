@@ -266,7 +266,7 @@ function pg_product_attribute_list_cells(array $row, array $quick_edit)
 
     return array(
         'name' => pg_list_cell(pg_commerce_list_open_link('edit_product_attribute.php?id=' . $id, h($row['name'])), 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'name', $id, $row['name'])),
-        'label' => pg_list_cell(((string) $row['label'] !== '') ? h($row['label']) : '<span class="fg-danger">[' . h(lang('No Label')) . ']</span>', 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'label', $id, $row['label'])),
+        'label' => pg_list_cell((trim((string) $row['label']) !== '') ? h($row['label']) : '<span class="fg-danger">[' . h(lang('No Label')) . ']</span>', 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'label', $id, $row['label'])),
         'options' => pg_list_cell(h(implode(', ', $row['options'])), 'align-middle', array('data-pg-sort-value' => count($row['options']) . ' ' . implode(', ', $row['options']))),
         'created' => pg_list_table_when_cell($row['created_timestamp'], (string) ($row['created_username'] ?? '')),
         'last_modified' => pg_list_table_when_cell($row['last_modified_timestamp'], (string) ($row['last_modified_username'] ?? '')),
