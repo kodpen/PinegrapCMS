@@ -242,8 +242,8 @@
         };
     };
 
-    // Horizontal bars under a small heading: text, the figure, and a bar
-    // as long as its share of the largest row.
+    // Horizontal bars under a small heading: text, the figure (with an
+    // optional quiet tag), and a bar as long as its share of the largest row.
     pgDash.rows = function (title, rows) {
         var box = el("div", "pg-dash-rows");
         if (!rows || !rows.length) {
@@ -264,7 +264,13 @@
             }
             text.title = row.text;
             item.appendChild(text);
-            item.appendChild(el("span", "pg-dash-row-note", row.note));
+            var note = el("span", "pg-dash-row-note", row.note);
+            // A quiet tag before the figure, as the Form submissions card's
+            // "Content" on the blog form and a collection.
+            if (row.tag) {
+                note.insertBefore(el("span", "pg-dash-row-tag", row.tag), note.firstChild);
+            }
+            item.appendChild(note);
             var bar = el("span", "pg-dash-row-bar");
             bar.style.setProperty("--share", most > 0 ? String((row.value || 0) / most) : "0");
             item.appendChild(bar);
