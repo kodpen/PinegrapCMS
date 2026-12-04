@@ -84,9 +84,37 @@
         }
     }
 
+    // "Show covers", on at first, kept per browser like the view.
+    var COVERS_KEY = 'ws-board-covers';
+
+    function storedCovers() {
+        try {
+            return window.localStorage.getItem(COVERS_KEY) !== 'off';
+        } catch (error) {
+            return true;
+        }
+    }
+
+    function storeCovers(on) {
+        try {
+            window.localStorage.setItem(COVERS_KEY, on ? 'on' : 'off');
+        } catch (error) {
+            // Private mode or a full store: the choice holds for this page.
+        }
+
+        showCovers(on);
+    }
+
+    // A task's card message in a conversation follows the same switch.
+    function showCovers(on) {
+        document.documentElement.classList.toggle('ws-covers-off', !on);
+    }
+
     // How the reader last grouped and filtered, for the next channel opened
     // on this page.
-    var prefs = { view: storedView(), group: 'status', status: 'open', priority: '', mine: false, cancelled: false };
+    var prefs = { covers: storedCovers(), view: storedView(), group: 'status', status: 'open', priority: '', mine: false, cancelled: false };
+
+    showCovers(prefs.covers);
 
     // The board on the screen; one at a time.
     var board = null;
@@ -460,11 +488,28 @@
             tag: function () { return prefs.cancelled ? t('cb_cancelled') : ''; },
             clear: function () { prefs.cancelled = false; cancelled.input.checked = false; }
         };
+        // "Show covers" at the foot of "Filter": a way of drawing the cards,
+        // not a filter, so it puts no tag under the bar and is not cleared.
+        var covers = k.form.switchRow(t('cb_covers'), prefs.covers);
+
+        covers.input.addEventListener('change', function () {
+            prefs.covers = covers.input.checked;
+            storeCovers(prefs.covers);
+            draw(self);
+        });
+
+        self.coversField = {
+            label: t('cb_covers'),
+            row: covers.row,
+            tag: function () { return ''; },
+            clear: function () {}
+        };
         self.filter = k.bar.filter({
             fields: [
                 { label: t('priority'), control: urgency, tag: function () { return prefs.priority ? t('priority') + ': ' + k.bar.selectedText(urgency) : ''; }, clear: function () { prefs.priority = ''; urgency.value = ''; } },
                 { label: t('who'), control: who, tag: function () { return self.person ? t('who') + ': ' + k.bar.selectedText(who) : ''; }, clear: function () { self.person = 0; who.value = '0'; } },
-                self.cancelledField
+                self.cancelledField,
+                self.coversField
             ],
             onChange: function () { load(self); }
         });
@@ -499,6 +544,7 @@
         self.groups.hidden = list;
         self.status.hidden = !list;
         self.cancelledField.off = list || (prefs.group !== 'status');
+        self.coversField.off = list;
         self.filter.refresh();
     }
 
@@ -791,6 +837,20 @@
         var top = k.el('div', 'ws-cb-card-top');
         var end = k.el('span', 'ws-cb-card-end');
 
+        // The cover: the picture chosen in the task's "Files", else its first
+        // one, across the card's top; the channel's Board alone sends it.
+        if (item.cover && prefs.covers) {
+            var cover = k.el('img', 'ws-cb-cover');
+
+            cover.src = item.cover;
+            cover.alt = '';
+            cover.loading = 'lazy';
+            cover.decoding = 'async';
+            cover.draggable = false;
+            card.appendChild(cover);
+            card.classList.add('ws-cb-has-cover');
+        }
+
         top.appendChild(k.el('span', 'ws-cb-number', item.number));
 
         if (item.status === 'done') {
@@ -886,6 +946,14 @@
             notes.appendChild(document.createTextNode(String(item.notes_count)));
             notes.title = t('cb_notes', item.notes_count);
             meta.appendChild(notes);
+        }
+
+        if (item.files_count) {
+            var clip = k.el('span', 'ws-cb-notes ws-cb-files');
+            clip.appendChild(k.icon('bi-paperclip', 'me-1'));
+            clip.appendChild(document.createTextNode(String(item.files_count)));
+            clip.title = t('files_count', item.files_count);
+            meta.appendChild(clip);
         }
 
         // The assistant or agent holding the task, as a task row shows it

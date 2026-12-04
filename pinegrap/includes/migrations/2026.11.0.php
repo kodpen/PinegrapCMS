@@ -294,6 +294,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
 	upgrade_2026_11_0_ws_channel_stages();       // 11.0.303
 	upgrade_2026_11_0_ws_task_labels();          // 11.0.309
+	upgrade_2026_11_0_ws_task_cover();           // 11.0.310
 
 }
 
@@ -10426,5 +10427,18 @@ function upgrade_2026_11_0_ws_task_labels() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Workspace: the tables for task labels are added: names in a colour that the team, or one channel, puts on its tasks. They stay empty until somebody makes a label.');
+
+}
+
+/**
+ * A task's cover on the Board: the tagged picture chosen in the task
+ * drawer's "Files" (its file id), 0 for the first tagged picture by itself,
+ * -1 for no cover at all.
+ */
+function upgrade_2026_11_0_ws_task_cover() {
+
+	install_add_column('ws_tasks', 'cover_file_id', "INT NOT NULL DEFAULT 0");
+
+	install_note('Workspace: tasks get a place for their cover picture; a task shows the first picture it tags until another one is chosen.');
 
 }

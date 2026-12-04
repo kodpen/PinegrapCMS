@@ -5587,6 +5587,22 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         }
     }
 
+    // The files it tags and the cover its Board card shows (ws_task_files.php),
+    // read only for a task that tags a file or a product.
+    $files = array();
+    $cover = null;
+
+    foreach ($refs as $ref) {
+        if ($ref['type'] === 'file') {
+            $files[] = $ref['id'];
+        }
+    }
+
+    if (!empty($files) || in_array('product', array_column($refs, 'type'), true)) {
+        $shown = ws_task_files_detail($viewer, $task)['cover'];
+        $cover = $shown ? array('file_id' => ($shown['file_id'] > 0) ? $shown['file_id'] : null, 'url' => $shown['url'], 'chosen' => $shown['chosen']) : null;
+    }
+
     return array(
         'id'                => (int) $task['id'],
         'number'            => ws_task_number($task['id']),
@@ -5614,6 +5630,8 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         'checklist_done'    => (int) ($task['items_done'] ?? 0),
         'checklist_total'   => (int) ($task['items_total'] ?? 0),
         'notes_count'       => (int) ($task['notes_count'] ?? 0),
+        'files'             => array_values(array_unique($files)),
+        'cover'             => $cover,
         // The tasks it cannot start before, and the ones that wait for it
         // (task_links.php); the minutes spent on it (task_time.php).
         'blocked_by'        => isset($known['links'][$id]) ? $known['links'][$id]['blocked_by'] : ws_task_link_ids($task['id']),
@@ -5660,6 +5678,8 @@ function ws_api_task_schema()
         'checklist_done'    => 'integer',
         'checklist_total'   => 'integer',
         'notes_count'       => 'integer',
+        'files'             => array('integer'),
+        'cover'             => 'object?',
         'blocked_by'        => array('integer'),
         'blocks'            => array('integer'),
         'time_minutes'      => 'integer',

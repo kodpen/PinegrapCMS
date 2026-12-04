@@ -21013,6 +21013,14 @@ button.ws-mt-done:focus-visible,
 .ws-mt-due.is-late {
   color: var(--pg-tone-rose-text);
 }
+.ws-mt-files {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+  white-space: nowrap;
+}
 .ws-mt-people.ws-avatars .avatar {
   --bs-avatar-size: 22px;
 }
@@ -21633,6 +21641,98 @@ button.ws-tr-row:focus-visible > .ws-tr-pen {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
 }
+/* "Files": the tagged files as cards two a row, the cover named on its
+   card, a dashed "Add a file" as high as a card last. */
+.ws-tr-files {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ws-tr-files-part .ws-tr-why {
+  padding: 8px 0 0;
+}
+.ws-tr-file,
+.ws-tr-file-add {
+  min-height: 62px;
+  border-radius: 14px;
+}
+.ws-tr-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 6px 8px 8px;
+  border: 1px solid var(--pg-border-color);
+  background: var(--pg-card-bg);
+}
+.ws-tr-file.is-cover {
+  border-color: var(--pg-primary-border-subtle);
+}
+.ws-tr-file-tile {
+  display: inline-grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--pg-bg-2);
+  color: var(--pg-fg-2);
+  font-size: 11px;
+  font-weight: var(--pg-weight-strong);
+  object-fit: cover;
+}
+.ws-tr-file-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-tr-file-name {
+  display: block;
+  overflow: hidden;
+  color: var(--pg-fg-1);
+  font-weight: var(--pg-weight-medium);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.ws-tr-file-name:hover {
+  text-decoration: underline;
+}
+.ws-tr-file-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-tr-file-cover {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--pg-primary-bg-subtle);
+  color: var(--pg-primary-fg-emphasis);
+  font-weight: var(--pg-weight-medium);
+}
+.ws-tr-file-more {
+  flex: 0 0 auto;
+}
+.ws-tr-file-add-wrap {
+  display: flex;
+}
+.ws-tr-file-add {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed var(--pg-border-color);
+  background: transparent;
+  color: var(--pg-fg-2);
+  font-weight: var(--pg-weight-medium);
+}
+.ws-tr-file-add:hover,
+.ws-tr-file-add:focus-visible {
+  border-color: var(--pg-primary);
+  color: var(--pg-fg-1);
+}
 /* New task: five fields, the rest under "More". */
 .ws-tr-more {
   margin-bottom: 16px;
@@ -21717,6 +21817,9 @@ button.ws-tr-row:focus-visible > .ws-tr-pen {
   }
   .ws-tr-opt {
     min-height: 44px;
+  }
+  .ws-tr-files {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -29107,12 +29210,29 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     --bs-progress-bar-transition: none;
     width: 2.6rem;
 }
-.ws-cb-thumb {
+/* A task's card message shows the cover too, unless the browser turned the
+   Board's "Show covers" off. */
+.ws-task-card-cover {
     display: block;
     width: 100%;
-    max-height: 7rem;
-    margin-bottom: .35rem;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 10px;
     border-radius: var(--ws-radius-xs);
+    background: var(--pg-bg-2);
+    object-fit: cover;
+}
+.ws-covers-off .ws-task-card-cover {
+    display: none;
+}
+/* A task's cover: 16:9 across the card's top, edge to edge, in the card's
+   top corners, 10 px above the first line; nothing over it. */
+.ws-cb-cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 10px;
+    border-radius: var(--ws-radius-xs);
+    background: var(--pg-bg-2);
     object-fit: cover;
 }
 /* The channel's Board: its columns grow with the pane up to twice their
@@ -29128,6 +29248,12 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 }
 .ws-pane-board .ws-cb-card::before {
     content: none;
+}
+.ws-pane-board .ws-cb-cover {
+    width: calc(100% + 1.75rem);
+    max-width: none;
+    margin: -.65rem -.8rem 10px -.95rem;
+    border-radius: calc(.75rem - 1px) calc(.75rem - 1px) 0 0;
 }
 .ws-pane-board .ws-cb-card:hover {
     border-color: rgba(var(--ws-accent-rgb), .45);

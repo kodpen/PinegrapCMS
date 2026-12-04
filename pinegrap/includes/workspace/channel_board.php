@@ -448,6 +448,11 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'assignees'      => array_map('ws_channel_board_face', (array) ($brief['assignees'] ?? array())),
         'progress'       => $brief['progress'] ?? null,
         'notes_count'    => (int) ($brief['notes_count'] ?? 0),
+        // The paper clip's count; the cover is read for the channel's
+        // Board alone (ws_channel_board()), '' elsewhere.
+        'files_count'    => (int) ($brief['files_count'] ?? 0),
+        'cover_file_id'  => (int) ($brief['cover_file_id'] ?? 0),
+        'cover'          => '',
         'recurring'      => !empty($brief['recurring']),
         'series_latest'  => !empty($extra['series_latest']),
         'reminder'       => !empty($extra['reminder']),
@@ -635,6 +640,15 @@ function ws_channel_board($viewer, $channel, $options = array())
     }
 
     $tasks = ws_channel_board_figure_filter($tasks, $figure, $today, $now);
+
+    // The cards' covers (ws_task_files.php), read for all of them at once.
+    $covers = ws_task_covers_map($viewer, $tasks);
+
+    foreach ($tasks as $index => $task) {
+        if (isset($covers[(int) $task['id']])) {
+            $tasks[$index]['cover'] = $covers[(int) $task['id']]['url'];
+        }
+    }
     $cutoff = strtotime('-' . WS_CHANNEL_BOARD_DONE_DAYS . ' days', strtotime($today . ' 00:00:00'));
     $done_hidden = 0;
 
@@ -765,6 +779,7 @@ function ws_channel_board_js_strings()
         'cb_mine'          => lang('Only mine'),
         'cb_search'        => lang('Search the cards'),
         'cb_cancelled'     => lang('Show the cancelled ones'),
+        'cb_covers'        => lang('Show covers'),
         'cb_more_done'     => ws_js_template('{var:1} finished earlier', 1),
         'cb_empty'         => lang('Nothing here.'),
         'cb_add'           => lang('New task in this column'),

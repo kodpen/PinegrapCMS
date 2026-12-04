@@ -4032,7 +4032,7 @@ function ws_handle_action($action, $request)
                 ws_claude_dispatch();
             }
 
-            return ws_action_ok(array('message_id' => $result['message_id'], 'file_group' => (int) ($result['file_group'] ?? 0), 'ai' => !empty($asked['ai']) || !empty($asked['models']), 'agent' => !empty($asked['agent'])));
+            return ws_action_ok(array('message_id' => $result['message_id'], 'file_id' => (int) ($result['file_id'] ?? 0), 'file_group' => (int) ($result['file_group'] ?? 0), 'ai' => !empty($asked['ai']) || !empty($asked['models']), 'agent' => !empty($asked['agent'])));
 
         // A file of the file manager in a conversation (library.php): the
         // channels the file manager's "Send to a channel" offers, and the
@@ -5346,6 +5346,23 @@ function ws_handle_action($action, $request)
             $cell = ws_notice_cell_count($viewer, 'tasks');
 
             return ws_action_ok(array('task' => ws_task_detail($viewer, $task), 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
+
+        // "Use as cover" in the task drawer's "Files" (ws_task_files.php):
+        // the pressed picture, or none when it was the cover shown.
+        case 'ws_task_cover':
+            $task = ws_task((int) ($request['task_id'] ?? 0));
+
+            if (!$task || !ws_can_see_task($viewer, $task)) {
+                return ws_action_error(lang('That task could not be found.'));
+            }
+
+            $result = ws_task_cover_set($viewer, $task, (int) ($request['file_id'] ?? 0));
+
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            return ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id']))));
 
         case 'ws_task_check':
             $fields = ws_action_task_fields($request);
