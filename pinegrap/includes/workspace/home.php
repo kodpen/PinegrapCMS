@@ -404,6 +404,15 @@ function ws_home_calendar_rows($items, $start, $end, $now)
     $rows = array();
 
     foreach ($items as $event) {
+        $starts = (int) $event['starts_at'];
+        $ends = (int) $event['ends_at'];
+
+        // The plan's own read takes what ends at today's first second (an
+        // item over at midnight); it is yesterday's, not one at 00:00 today.
+        if (($starts > (int) $end) || (($starts < (int) $start) && ($ends <= (int) $start))) {
+            continue;
+        }
+
         $all_day = !empty($event['all_day']);
         $from = max((int) $start, (int) $event['starts_at']);
         $to = min((int) $end, (int) $event['ends_at']);
