@@ -939,7 +939,8 @@ function ws_assist_undo_run($viewer, $job_id)
     $job = ws_assist_job($job_id);
     $channel = $job ? ws_channel((int) $job['channel_id']) : null;
 
-    if (!$job || !$channel || !ws_can_read_channel($viewer, $channel) || !ws_agent_undo_ready()) {
+    // The undo is written in the report channel: not while the Workspace is off.
+    if (!$job || !$channel || !ws_enabled() || !ws_can_read_channel($viewer, $channel) || !ws_agent_undo_ready()) {
         return array('ok' => false, 'error' => lang('That job could not be found.'), 'done' => 0, 'failed' => 0, 'text' => '');
     }
 
@@ -980,7 +981,7 @@ function ws_assist_undo_run($viewer, $job_id)
  */
 function ws_assist_undo_run_offered($viewer, $job)
 {
-    $channel = ws_agent_undo_ready() ? ws_channel((int) $job['channel_id']) : null;
+    $channel = (ws_agent_undo_ready() && ws_enabled()) ? ws_channel((int) $job['channel_id']) : null;
 
     if (!$channel || !ws_can_post_channel($viewer, $channel)) {
         return 0;

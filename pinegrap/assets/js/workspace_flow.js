@@ -16535,10 +16535,11 @@
         }
 
         var foot = el('div', 'wsf-assist-record-foot');
+        var footed = false;
 
         // Undo this run: every change the job applied that the reader may
         // still undo, newest first (assist_card.php).
-        if (record.undo_run > 0) {
+        if ((record.undo_run > 0) && (FL.workspace !== false)) {
             var undo = el('button', 'pg-button pg-button-quiet pg-button-sm');
 
             undo.type = 'button';
@@ -16550,6 +16551,7 @@
             });
             foot.appendChild(undo);
             foot.appendChild(el('span', 'pg-text-meta', t('fl_assist_undo_within')));
+            footed = true;
         }
 
         if (record.card_url && (FL.workspace !== false)) {
@@ -16558,9 +16560,10 @@
             link.href = record.card_url;
             link.setAttribute('data-refocus', 'assist-card-' + node.id);
             foot.appendChild(link);
+            footed = true;
         }
 
-        if (foot.childNodes.length) {
+        if (footed) {
             wrap.appendChild(foot);
         }
 

@@ -398,7 +398,8 @@ function ws_action_flow_run_answer($viewer, $run_id)
  * The panel actions the Flows screen (workspace_flows.php) sends, which
  * answer on a site whose Workspace is off while flows run there
  * (pg_flows_enabled()): the list, the canvas, publishing, templates, runs,
- * shares and the web address, the team the screen picks people from
+ * shares and the web address, Undo this run on an assistant's job record
+ * (refused while the Workspace is off), the team the screen picks people from
  * (ws_bootstrap), the screen's run of what is due (ws_tick) and the
  * customer search of Run (ws_ref_search). The flow views that live in a
  * channel stay the Workspace's: a draft's card, the editor over a channel
@@ -416,7 +417,7 @@ function ws_flow_actions_without_workspace()
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
         'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
-        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove',
+        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_assist_undo_run',
     );
 }
 

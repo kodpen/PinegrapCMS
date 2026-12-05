@@ -195,10 +195,10 @@
         var K = h.K;
         var t = K.t;
         var row = K.el('div', 'wsf-assist-tier3 mb-5');
-        var on = K.form.switchRow(t('fl_assist_tier3'), node.config.tier3 === true);
+        var on = K.form.switchRow(t('fl_assist_irreversible'), node.config.tier3 === true);
 
         on.row.classList.add('wsf-assist-switch');
-        on.row.appendChild(K.el('span', 'pg-text-meta', ' · ' + t('fl_assist_tier3_help')));
+        on.row.appendChild(K.el('span', 'pg-text-meta', ' · ' + t('fl_assist_irreversible_help')));
         on.input.disabled = !h.edit;
         on.input.setAttribute('data-refocus', 'assist-tier3-' + node.id);
         on.input.addEventListener('change', function () {
@@ -206,7 +206,7 @@
             h.changed();
         });
         row.appendChild(on.row);
-        row.appendChild(K.el('span', 'pg-pill pg-tone-rose', t('fl_assist_tier3_pill')));
+        row.appendChild(K.el('span', 'pg-pill pg-tone-rose', t('fl_assist_irreversible_pill')));
         box.appendChild(row);
     }
 

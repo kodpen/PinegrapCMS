@@ -195,8 +195,8 @@ function test_workspace_flow_assist_undo_permissions_tab()
 
 	$strings = workspace_flow_assist_undo_test_strings();
 	pg_assert_same('Applies', $strings['fl_assist_level_apply']);
-	pg_assert_same('Changes that cannot be undone', $strings['fl_assist_tier3']);
-	pg_assert_same('tier 3', $strings['fl_assist_tier3_pill']);
+	pg_assert_same('Changes that cannot be undone', $strings['fl_assist_irreversible']);
+	pg_assert_same('tier 3', $strings['fl_assist_irreversible_pill']);
 }
 
 // The tab's words, read from the flows' string list.
@@ -205,7 +205,7 @@ function workspace_flow_assist_undo_test_strings()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 	$out = array();
 
-	foreach (array('fl_assist_level_apply', 'fl_assist_tier3', 'fl_assist_tier3_pill') as $key) {
+	foreach (array('fl_assist_level_apply', 'fl_assist_irreversible', 'fl_assist_irreversible_pill') as $key) {
 		$out[$key] = preg_match("~'" . $key . "'\s*=>\s*lang\('([^']*)'\)~", $source, $match) ? $match[1] : '';
 	}
 
