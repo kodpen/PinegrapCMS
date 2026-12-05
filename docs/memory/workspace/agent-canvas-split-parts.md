@@ -5,7 +5,7 @@ description: Layers "split": a text as a text layer, a site file's picture as a 
 
 ## When does a text become a text layer?
 - In a split (`agent-canvas-layers.md`) a top-level `text` becomes `type: 'text'` when the editor's text layer can hold it (`ws_canvas_split_text_layer()`); otherwise it stays an svg layer as in #8799. Built in #8823.
-- Kept as svg: a `class` (style rules reach it, its look is unknown), a stroke, a fill that is no plain colour (gradient, none, alpha), a font the editor does not offer, `rotate`, `textLength`, `dx`/`dy` or several x on the text, a `tspan` with any attribute but x, y, dy or with markup inside, words beside tspans, a size in em or %, a stretching, mirroring or skewing transform, a filter, clip path or mask.
+- Kept as svg: a `class` (style rules reach it, its look is unknown), a stroke, a fill that is no plain colour (gradient, none, alpha), a font the editor does not offer, `rotate`, `textLength`, `dx`/`dy` or several x on the text, a `tspan` with any attribute but x, y, dy or with markup inside, words beside tspans, a size in em or %, an x, y or dy in % or another unit (a dy in em is that many of the text's size, #13638), a stretching, mirroring or skewing transform, a filter, clip path or mask.
 - Lines: tspans one under another at the same x become lines joined by a new line; their distance gives `lineHeight` (times the size), else 1.25.
 
 ## Which fields does it get?
@@ -17,6 +17,6 @@ description: Layers "split": a text as a text layer, a site file's picture as a 
 - An `add` with a frame moves a text or picture layer by its box and scales a text's size with the frame's height (`ws_canvas_split_into()`).
 
 ## When does a picture become a picture layer?
-- A top-level `image` (or the one of a saved motion group) whose href names a file the agent may use: `type: 'image'`, `src` the site address (`PATH` + name), `fileId`, the box the file fills by `preserveAspectRatio`'s default (fitted, centred), stretched with `none`; another value stays svg.
+- A top-level `image` (or the one of a saved motion group) whose href names a file the agent may use: `type: 'image'`, `src` the site address (`PATH` + name), `fileId`, the box the file fills by `preserveAspectRatio`'s default (fitted, centred), stretched with `none`; another value stays svg. Its `opacity` is read as a text's (attribute or style, own or the root's); a picture with `display:none` stays an svg layer, which draws nothing (#13638).
 - The sanitizer drops every address, so `ws_canvas_split_mark_pictures()` runs on the raw SVG first: a resolvable href becomes `#pgfile-<random token>-<n>`, which the sanitizer keeps; a mark the agent forged has no file and stays an empty svg layer.
 - Files (`ws_canvas_split_file()`): an address of this site, absolute or from `PATH`, query dropped, no folder; a picture file (png, jpg, gif, webp, avif, svg) that a message of the channel carries, or, with the `files:read` scope, one in a folder whose resolved access is public and no attachment (`pg_files_public_sql()`, the files API's reach). Pinegrap AI's tools get the channel's files only. Any other address is dropped by the sanitizer, as before.
