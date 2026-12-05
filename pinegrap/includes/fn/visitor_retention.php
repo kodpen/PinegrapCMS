@@ -1328,23 +1328,28 @@ function pg_visitor_cleanup_run($budget_seconds = 15, $chunk = 5000)
  * through the start_timestamp index: the latest start before it, then the
  * highest id of that second. Ordering by the time alone lets both engines
  * read the index from its end; adding the id to the order made MyISAM sort
- * every row before the boundary. 0 when no visit started before it.
+ * every row before the boundary. 0 when no visit started before it; a
+ * visit without a start time (0) counts as one that did.
  *
  * @param int $before
  * @return int
  */
 function pg_visitor_last_id_before($before)
 {
-    $last_start = (int) db_value(
+    $last_start = db_value(
         "SELECT start_timestamp
         FROM visitors
         WHERE start_timestamp < " . (int) $before . "
         ORDER BY start_timestamp DESC
         LIMIT 1");
 
-    return ($last_start > 0)
-        ? (int) db_value("SELECT MAX(id) FROM visitors WHERE start_timestamp = " . $last_start)
-        : 0;
+    // A start of 0 is a row like any other here: it lies before every
+    // boundary and is removed. Only no row at all means nothing to remove.
+    if (($last_start === null) || ($last_start === false)) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT MAX(id) FROM visitors WHERE start_timestamp = " . (int) $last_start);
 }
 
 /**

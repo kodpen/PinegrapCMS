@@ -151,3 +151,18 @@ function test_visitor_day_bounds_meet_across_a_midnight_clock_change()
 
 	date_default_timezone_set($zone);
 }
+
+// A row without a start time (0) lies before any boundary and is removed.
+// The last id before the boundary was looked up only when the latest start
+// there was above 0, so where every row before the boundary had start 0 the
+// removal found nothing to do, while the card went on counting them as
+// older than the period.
+function test_visitor_last_id_before_counts_rows_without_a_start()
+{
+	$reflection = new ReflectionFunction('pg_visitor_last_id_before');
+	$lines = file($reflection->getFileName());
+	$body = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+
+	pg_assert_true(strpos($body, '$last_start > 0') === false, 'a start of 0 is a row to remove, not "none"');
+	pg_assert_contains('$last_start === null', $body, 'only no row at all means none');
+}
