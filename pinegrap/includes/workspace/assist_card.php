@@ -207,6 +207,9 @@ function ws_assist_card_stop_reason($log, $name = '')
         case 'tokens':
             return lang('The assistant\'s tokens ran out.');
 
+        case 'budget':
+            return lang('The job reached its token budget.');
+
         case 'run':
             return lang('The run was cancelled.');
     }
@@ -334,6 +337,14 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     $total = count($items);
 
     if ($state === 'working') {
+        // "Show progress live on the card" off: only that the job is at work.
+        if (array_key_exists('live', $config) && empty($config['live'])) {
+            $card['line'] = lang('The assistant is at work on the job.');
+            $card['foot']['stop'] = !empty($reader['may_stop']);
+
+            return $card;
+        }
+
         // A list shows how far it has got; one job only what it reads.
         if ($list && ($total > 0)) {
             $card['progress'] = array('done' => $done, 'total' => $total, 'percent' => (int) floor($done * 100 / $total));
@@ -826,12 +837,38 @@ function ws_assist_card_post($job, $channel, $config)
 }
 
 /**
- * Stamps a job's card so an open channel draws it again.
+ * Whether a job's card shows its progress live (the box's "Show progress
+ * live on the card"), once a request for each job.
  *
  * @param int $job_id
+ * @return bool
  */
-function ws_assist_card_touch($job_id)
+function ws_assist_card_live($job_id)
 {
+    static $live = array();
+
+    if (!isset($live[(int) $job_id])) {
+        $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true);
+        $live[(int) $job_id] = !is_array($config) || !array_key_exists('live', $config) || !empty($config['live']);
+    }
+
+    return $live[(int) $job_id];
+}
+
+/**
+ * Stamps a job's card so an open channel draws it again. A step of the
+ * work's progress (a record read or skipped, the next record handed over)
+ * stamps it only while the card shows progress live.
+ *
+ * @param int  $job_id
+ * @param bool $progress
+ */
+function ws_assist_card_touch($job_id, $progress = false)
+{
+    if ($progress && !ws_assist_card_live($job_id)) {
+        return;
+    }
+
     if (function_exists('ws_interact_ready') && ws_interact_ready()) {
         db("UPDATE ws_messages SET touched_at = '" . time() . "'
             WHERE id = (SELECT message_id FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "') AND id > 0");

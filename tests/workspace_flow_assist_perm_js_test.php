@@ -125,7 +125,7 @@ function test_workspace_flow_assist_perm_js_wiring()
 	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 	$bundle = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/workspace_flow.txt');
 
-	pg_assert_contains("['settings', 'perm', 'outputs', 'links']", $flow, 'Job, Permissions, Outputs');
+	pg_assert_contains("['settings', 'perm', 'limits', 'outputs', 'links']", $flow, 'Job, Permissions, Limits, Outputs');
 	pg_assert_contains('window.PGWsFlowAssistPerm.draw(panel, node', $flow);
 	pg_assert_contains('permissions: assist.permissions', $flow);
 	pg_assert_true(strpos($bundle, "assets/js/workspace_flow.js\nassets/js/workspace_flow_assist_perm.js") !== false, 'bundled after the canvas');

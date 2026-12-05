@@ -22,7 +22,8 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 - `never` [{type, id, label}] ≤50, added by searching `ws_ref_search` over page, form, product, file. The site's list (`ws_assist_site_settings()['never']`) shows as chips marked "site", not removable here.
 
 ## In which order does the gate decide?
-- `ws_assist_gate_answer($facts)`, pure, each line only lowers: 1 actor cannot read: off, cannot change: read; 2 in "Do not touch" (site's or box's; a stock change is its product's): read; 3 the kind's area off: off, the action's area level (a kind or action in no ready area: read); 4 outside the narrowing (`ws_assist_scope_reaches()`: a record's form, a page's folder or one below it): read; 5 the site's `ceiling`; 6 tier 3: read unless the box's `tier3`, propose unless the site's too.
+- `ws_assist_gate_answer($facts)`, pure, each line only lowers: 1 actor cannot read: off, cannot change: read; 2 in "Do not touch" (site's or box's; a stock change is its product's): read; 3 the kind's area off: off, the action's area level (a kind or action in no ready area: read).
+- Then: 4 outside the narrowing (`ws_assist_scope_reaches()`: a record's form, a page's folder or one below it): read; 5 the site's `ceiling`; 6 tier 3: read unless the box's `tier3`, propose unless the site's too; 8 outside the box's hours: propose (`workspace-flows-assist-limits.md`).
 - `ws_assist_gate_table()` and `ws_assist_gate_level()` are gone.
 
 ## What else does it change?

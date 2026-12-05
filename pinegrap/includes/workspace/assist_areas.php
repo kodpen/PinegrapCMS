@@ -437,11 +437,13 @@ function ws_assist_never_has($never, $type, $id)
  * 6. A change of tier 3 (a deletion, a money field, an order's status) is
  *    read only unless the box's "Changes that cannot be undone" is on, and
  *    proposed unless the site's is on too.
+ * 8. Outside "Hours changes may be applied": proposed at most.
  *
  * @param array $facts may_read, may_change, never (bool), kind_level,
  *                     action_level, inside (bool), ceiling, action, tier
  *                     (int; not given: 3 for a deletion, else 2),
- *                     tier3_box, tier3_site (bool)
+ *                     tier3_box, tier3_site, hours_open (bool; not given:
+ *                     open)
  * @return string off | read | propose | apply
  */
 function ws_assist_gate_answer($facts)
@@ -473,6 +475,11 @@ function ws_assist_gate_answer($facts)
 
     if ($tier >= WS_TIER_IRREVERSIBLE) {
         $level = ws_assist_level_min($level, empty($facts['tier3_box']) ? 'read' : (empty($facts['tier3_site']) ? 'propose' : 'apply'));
+    }
+
+    // Line eight: outside the box's hours a change waits as a proposal.
+    if (array_key_exists('hours_open', $facts) && empty($facts['hours_open'])) {
+        $level = ws_assist_level_min($level, 'propose');
     }
 
     return $level;
