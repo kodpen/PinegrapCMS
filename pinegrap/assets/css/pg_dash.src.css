@@ -3291,6 +3291,12 @@
     color: var(--pgd-muted);
   }
 
+  /* Google Analytics: the last reading failed, the figures are older. */
+  .pg-dash-card-note.pg-dash-ga-failed {
+    margin-top: .25rem;
+    color: var(--pgd-warn);
+  }
+
   /* Content and design: four page sketches, each with its own hero
      gradient, the name and a state chip. */
   .pg-dash-pages {
