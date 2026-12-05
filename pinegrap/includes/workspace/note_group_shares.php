@@ -484,6 +484,27 @@ function ws_note_group_shares_after_place($viewer, $note, $from, $to)
 }
 
 /**
+ * The person's own group a member keeps the note in (0 for none): the owner
+ * of the group keeps no place of it, so this is where the note sits in their
+ * list.
+ *
+ * @param int $user_id
+ * @param int $note_id
+ * @return int group id
+ */
+function ws_note_group_kept_by_member($user_id, $note_id)
+{
+    if (((int) $user_id <= 0) || ((int) $note_id <= 0) || !ws_note_groups_ready()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT p.group_id FROM ws_note_places p
+        INNER JOIN ws_note_groups g ON g.id = p.group_id
+        WHERE p.note_id = '" . (int) $note_id . "' AND g.user_id = '" . (int) $user_id . "' AND p.user_id <> '" . (int) $user_id . "'
+        ORDER BY p.group_id LIMIT 1");
+}
+
+/**
  * Takes a note out of a group, whoever put it there: the owner of the group
  * any note, a person with edit their own (ws_note_group_place_refusal()).
  *

@@ -166,3 +166,14 @@ function test_workspace_note_group_shares_shown()
 	pg_assert_same(array(1, 2), array_column(ws_note_group_shares_shown($shares, false, array(40)), 'id'), 'another person never learns of a channel they do not read');
 	pg_assert_same(array(1), array_column(ws_note_group_shares_shown($shares, false, array()), 'id'), 'nor its name');
 }
+
+function test_workspace_note_group_owner_drops_a_members_note_out()
+{
+	// The owner keeps no place of a member's note in their group: dropped in
+	// no group, the note is taken out of the group, not left where it was.
+	$source = workspace_note_group_shares_test_source('ws_note_place');
+
+	pg_assert_contains('ws_note_group_kept_by_member(', $source);
+	pg_assert_contains('ws_note_group_take_out(', $source);
+	pg_assert_true(function_exists('ws_note_group_kept_by_member'), 'the helper is in note_group_shares.php');
+}
