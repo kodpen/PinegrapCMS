@@ -16687,13 +16687,10 @@ html[data-bs-theme="dark"] .ws-group-icon {
   flex-basis: 100%;
   color: var(--pg-fg-3);
 }
-/* The upright rail (board R3 of the rounder look): from 992 px one rail
-   28px wide at the conversation's right edge, in the place of the pane's
-   scrollbar, which is not drawn. It reads from top to bottom, oldest
-   first; each day's name stands upright at the day's start, the bars
-   beside it. Under 992 px it is not drawn: measured at no width, the
-   script marks the screen .ws-ctl-narrow and the timeline stands at the
-   foot of Channel info. A discussion pane, when open, stands to its
+/* The upright rail: one rail at the conversation's right edge, in the
+   place of the pane's scrollbar, which is not drawn. It reads from top to
+   bottom, oldest first. The timeline's switch shows or hides it
+   (.ws-center.ws-rail-off). A discussion pane, when open, stands to its
    right. */
 .ws-pane-row {
   display: flex;
@@ -16714,7 +16711,35 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-pane-row > .ws-pane {
   scrollbar-width: none;
 }
-.ws-pane-row > .ws-pane::-webkit-scrollbar {
+.ws-center:not(.ws-rail-off) .ws-pane-row > .ws-pane::-webkit-scrollbar {
+  display: none;
+}
+/* With the rail hidden it is not drawn and the conversation draws the
+   browser's thin scrollbar again. */
+.ws-center.ws-rail-off .ws-pane-row > .ws-ctl {
+  display: none;
+}
+.ws-center.ws-rail-off .ws-pane-row > .ws-pane {
+  scrollbar-width: thin;
+}
+/* The timeline's switch: the look's small icon button. Shown, it is the
+   last button at the rail's foot, pressed; hidden, it stands alone at the
+   conversation's bottom right corner above the writing box, where the
+   jump to the newest message stands, and the jump steps aside. */
+.ws-composer-wrap .ws-ctl-toggle-float {
+  position: absolute;
+  right: 1.25rem;
+  bottom: calc(100% + .5rem);
+  z-index: 4;
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-quiet);
+}
+.ws-center.ws-rail-off .ws-jump-end {
+  right: calc(1.25rem + var(--pg-icon-button-size-sm) + .5rem);
+}
+/* A conversation whole on the screen: the strip fills the rail and the
+   window that marks the part on the screen is not drawn. */
+.ws-ctl.ws-ctl-rail.is-whole .ws-ctl-here {
   display: none;
 }
 /* The jump to the newest message steps aside from the rail. */
@@ -16931,8 +16956,19 @@ html[data-bs-theme="dark"] .ws-group-icon {
   .ws-ctl-rail .ws-ctl-zoom {
     display: none;
   }
-  .ws-center.ws-has-rail .ws-jump-end {
-    right: calc(1rem + 22px);
+  .ws-center.ws-has-rail .ws-jump-end,
+  .ws-center.ws-rail-off .ws-jump-end {
+    right: calc(var(--pg-icon-button-touch) + .75rem);
+  }
+  /* The switch is finger-size and stands at the corner in both states;
+     a shown rail ends above it. */
+  .ws-composer-wrap .ws-ctl-toggle-float {
+    right: .25rem;
+    width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
+  }
+  .ws-ctl.ws-ctl-rail {
+    padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

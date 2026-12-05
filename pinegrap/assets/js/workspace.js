@@ -743,6 +743,41 @@
     var BAR_NARROW = window.matchMedia ? window.matchMedia('(max-width: 1099.98px)') : null;
     var BAR_PHONE = window.matchMedia ? window.matchMedia('(max-width: 575.98px)') : null;
 
+    // The timeline rail beside a conversation: shown or hidden as the
+    // person chose, kept in the browser for every channel; with no choice
+    // kept it is shown from 992 px and hidden under it.
+    var RAIL_KEY = 'pg_ws_ctl_rail';
+    var RAIL_NARROW = window.matchMedia ? window.matchMedia('(max-width: 991.98px)') : null;
+    var railKept = null;
+
+    function railShown() {
+        if (railKept !== null) {
+            return railKept;
+        }
+
+        try {
+            var kept = window.localStorage.getItem(RAIL_KEY);
+
+            if ((kept === 'on') || (kept === 'off')) {
+                return kept === 'on';
+            }
+        } catch (error) {
+            // Private mode: the width decides.
+        }
+
+        return !barMatches(RAIL_NARROW);
+    }
+
+    function keepRail(on) {
+        railKept = on;
+
+        try {
+            window.localStorage.setItem(RAIL_KEY, on ? 'on' : 'off');
+        } catch (error) {
+            // Private mode or a full store: the switch still holds for this page.
+        }
+    }
+
     function barMatches(query) {
         return !!(query && query.matches);
     }
@@ -13949,7 +13984,8 @@
             // mounted once the pane beside it is made, whose scroll its
             // window follows. The current conversation only: none over an
             // earlier version. Under 992 px it is a thin rail; on the other
-            // tabs it stands in Channel info.
+            // tabs it stands in Channel info. The timeline's switch shows or
+            // hides it (railSwitch()).
             var timelineHolder = (window.PGWsConversationTimeline && !self.era && (self.tab === 'messages')) ? el('div', 'ws-ctl') : null;
 
             if (window.PGWsConversationTimeline && !timelineHolder) {
@@ -13958,6 +13994,8 @@
 
             self.root.classList.toggle('ws-ctl-narrow', !!window.PGWsConversationTimeline && !self.era && !timelineHolder);
             center.classList.toggle('ws-has-rail', !!timelineHolder);
+            center.classList.remove('ws-rail-off');
+            self.railPlace = null;
 
             window.requestAnimationFrame(function () {
                 var active = tabs.querySelector('.active');
@@ -14007,7 +14045,7 @@
             self.pane = pane;
             messageKeys(pane);
 
-            if (timelineHolder) {
+            var mountRail = function () {
                 window.PGWsConversationTimeline.mount(timelineHolder, channel, 'rail', {
                     root: self.root,
                     go: function (messageId) { self.timelineGo(messageId); },
@@ -14018,7 +14056,7 @@
                     marks: function () { return self.timelineMarks(); },
                     chips: function (messageId) { return self.timelineChips(messageId); }
                 });
-            }
+            };
 
             self.watchEnd(self.tab === 'messages' ? pane : null);
 
@@ -14029,9 +14067,10 @@
                 self.drawSelectBar();
                 self.fit();
 
-                // The timeline's frame, once the messages stand.
+                // The rail, or the switch alone at the corner; the
+                // timeline's frame once the messages stand.
                 if (timelineHolder) {
-                    window.requestAnimationFrame(function () { window.PGWsConversationTimeline.scrolled(); });
+                    self.railSwitch(center, timelineHolder, mountRail);
                 }
             } else if (self.tab === 'decisions') {
                 self.loadList('ws_channel_decisions', t('no_decisions'));
@@ -14943,6 +14982,69 @@
         // The counts on the timeline's rail: where the "New" line stands,
         // and each discussion with replies the reader has not seen, among
         // the loaded messages.
+        // The timeline's switch (bi-distribute-vertical, pressed while the
+        // rail is shown). Shown from 992 px it is the last button at the
+        // rail's foot; hidden, and under 992 px in both states, it stands
+        // alone at the conversation's bottom right corner above the writing
+        // box. The choice is kept in the browser for every channel.
+        railSwitch: function (center, holder, mountRail) {
+            var self = this;
+            var button = el('button', 'pg-icon-button pg-icon-button-sm ws-ctl-toggle');
+
+            button.type = 'button';
+            button.appendChild(icon('bi-distribute-vertical'));
+
+            var place = function () {
+                var foot = (railShown() && !barMatches(RAIL_NARROW)) ? holder.querySelector('.ws-ctl-zoom') : null;
+                var to = foot || self.composerWrap;
+
+                button.classList.toggle('ws-ctl-toggle-float', !foot);
+
+                if (to && (button.parentNode !== to)) {
+                    to.appendChild(button);
+                }
+            };
+
+            var set = function (on) {
+                window.PGWsConversationTimeline.unmount('rail');
+                clear(holder);
+                holder.className = 'ws-ctl';
+                holder.hidden = !on;
+                center.classList.toggle('ws-rail-off', !on);
+                center.classList.toggle('ws-has-rail', on);
+                button.setAttribute('aria-pressed', on ? 'true' : 'false');
+                button.title = t(on ? 'ctl_rail_hide' : 'ctl_rail_show');
+                button.setAttribute('aria-label', button.title);
+
+                if (on) {
+                    mountRail();
+                    window.requestAnimationFrame(function () { window.PGWsConversationTimeline.scrolled(); });
+                }
+
+                place();
+            };
+
+            button.addEventListener('click', function () {
+                var on = !railShown();
+
+                keepRail(on);
+                set(on);
+                button.focus();
+            });
+
+            if (!self.railMedia) {
+                self.railMedia = true;
+                barOnMedia(RAIL_NARROW, function () {
+                    if (self.railPlace) {
+                        self.railPlace();
+                    }
+                });
+            }
+
+            self.railPlace = place;
+            set(railShown());
+        },
+
         timelineMarks: function () {
             var self = app;
             var out = [];

@@ -573,3 +573,79 @@ function test_workspace_conversation_timeline_total_without_hidden()
 	pg_assert_same(898, ws_conversation_timeline_total(900, 2, 598), 'a long one counts without the hidden messages of its window');
 	pg_assert_same(5, ws_conversation_timeline_total(3, 0, 5), 'never fewer than the messages drawn');
 }
+
+function test_workspace_conversation_timeline_js_fit()
+{
+	$source = workspace_conversation_timeline_test_parts(array('timelineRuns', 'timelineLayout', 'timelineFitScale'));
+
+	$result = workspace_conversation_timeline_test_node($source . '
+var seven = [];
+for (var i = 0; i < 7; i++) { seven.push({ id: i + 1, at: i * 600 + (i > 3 ? 90000 : 0), s: i % 2 }); }
+var runs = timelineRuns(seven, 120, 1800);
+var fit = timelineFitScale(runs, 560);
+var many = [];
+for (var j = 0; j < 40; j++) { many.push({ id: j + 1, at: j * 900, s: j % 3 }); }
+var crowd = timelineRuns(many, 120, 1800);
+var tight = timelineFitScale(crowd, 200);
+console.log(JSON.stringify({
+	fits: timelineLayout(runs, fit).width <= 560,
+	snug: timelineLayout(runs, fit * 1.01).width > 560,
+	above: fit > SCALE_TOP,
+	tight: [timelineLayout(crowd, tight).width <= 200, tight < SCALE_OPEN],
+	none: [timelineFitScale([], 560), timelineFitScale(runs, 0)]
+}));
+');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true($result['fits'] && $result['snug'], 'a conversation whole on the screen runs the rail\'s whole length');
+	pg_assert_true($result['above'], 'above the top zoom where it must');
+	pg_assert_same(array(true, true), $result['tight'], 'and below the opening zoom when the rail is short');
+	pg_assert_same(array(0.05, 0.05), $result['none'], 'nothing to lay out stays at the least scale');
+}
+
+function test_workspace_conversation_timeline_switch_and_whole()
+{
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$screen = workspace_conversation_timeline_test_source('assets/js/workspace.js');
+	$source = workspace_conversation_timeline_test_source('assets/js/workspace_conversation_timeline.js');
+	$strings = workspace_conversation_timeline_test_source('includes/workspace/conversation_timeline.php');
+
+	// The switch: one small icon button, pressed while the rail is shown, kept in the browser for every channel.
+	pg_assert_contains("el('button', 'pg-icon-button pg-icon-button-sm ws-ctl-toggle')", $screen, 'the switch is the look\'s small icon button');
+	pg_assert_contains("icon('bi-distribute-vertical')", $screen, 'with the timeline\'s sign');
+	pg_assert_contains("button.setAttribute('aria-pressed', on ? 'true' : 'false');", $screen, 'pressed while the rail is shown');
+	pg_assert_contains("t(on ? 'ctl_rail_hide' : 'ctl_rail_show')", $screen, 'its title says what a click does');
+	pg_assert_contains("'ctl_rail_hide'     => lang('Hide the timeline'),", $strings, 'Hide the timeline');
+	pg_assert_contains("'ctl_rail_show'     => lang('Show the timeline'),", $strings, 'Show the timeline');
+	pg_assert_contains("var RAIL_KEY = 'pg_ws_ctl_rail';", $screen, 'the choice is kept in the browser, one for every channel');
+	pg_assert_contains("var RAIL_NARROW = window.matchMedia ? window.matchMedia('(max-width: 991.98px)') : null;", $screen, 'with none kept the width decides');
+	pg_assert_contains('return !barMatches(RAIL_NARROW);', $screen, 'shown from 992 px, hidden under it');
+	pg_assert_contains("var foot = (railShown() && !barMatches(RAIL_NARROW)) ? holder.querySelector('.ws-ctl-zoom') : null;", $screen, 'shown on a wide screen it stands at the rail\'s foot');
+	pg_assert_contains("button.classList.toggle('ws-ctl-toggle-float', !foot);", $screen, 'otherwise alone at the corner above the writing box');
+	pg_assert_contains("center.classList.toggle('ws-rail-off', !on);", $screen, 'hidden, the screen marks it');
+
+	// Hidden: no rail, the thin scrollbar, the switch at the corner and the jump beside it.
+	pg_assert_contains(".ws-center.ws-rail-off .ws-pane-row > .ws-ctl {\n  display: none;\n}", $css, 'a hidden rail is not drawn');
+	pg_assert_contains(".ws-center.ws-rail-off .ws-pane-row > .ws-pane {\n  scrollbar-width: thin;\n}", $css, 'the conversation draws the thin scrollbar');
+	pg_assert_contains(".ws-center:not(.ws-rail-off) .ws-pane-row > .ws-pane::-webkit-scrollbar {\n  display: none;\n}", $css, 'and its WebKit scrollbar too');
+	$float = workspace_conversation_timeline_test_block($css, '.ws-composer-wrap .ws-ctl-toggle-float');
+	pg_assert_contains('right: 1.25rem;', $float, 'the switch stands at the bottom right corner');
+	pg_assert_contains('bottom: calc(100% + .5rem);', $float, 'above the writing box');
+	pg_assert_contains('background: var(--pg-quiet);', $float, 'quiet, round');
+	pg_assert_contains('right: calc(1.25rem + var(--pg-icon-button-size-sm) + .5rem);', workspace_conversation_timeline_test_block($css, '.ws-center.ws-rail-off .ws-jump-end'), 'the jump steps aside from it');
+	pg_assert_true((bool) preg_match('/@media \(max-width: 991\.98px\) \{[^@]*\.ws-composer-wrap \.ws-ctl-toggle-float \{\s*right: \.25rem;\s*width: var\(--pg-icon-button-touch\);/', $css), 'under 992 px it is finger-size at the corner');
+	pg_assert_true((bool) preg_match('/@media \(max-width: 991\.98px\) \{[^@]*\.ws-ctl\.ws-ctl-rail \{\s*padding-bottom: calc\(var\(--pg-icon-button-touch\) \+ \.75rem\);/', $css), 'and a shown rail ends above it');
+
+	// Whole on the screen: the strip fills the rail, no window, the zoom rests, the kept zoom untouched.
+	pg_assert_contains(".ws-ctl.ws-ctl-rail.is-whole .ws-ctl-here {\n  display: none;\n}", $css, 'no window over a whole conversation');
+	pg_assert_contains("view.holder.classList.toggle('is-whole', view.whole);", $source, 'the rail marks the state');
+	pg_assert_contains('return !!pane && (pane.clientHeight > 0) && (pane.scrollHeight <= pane.clientHeight + 1);', $source, 'while the messages pane has nothing to scroll');
+	pg_assert_contains('var layout = timelineLayout(runs, view.whole ? timelineFitScale(runs, width) : view.scale);', $source, 'laid out at the zoom that fills the rail');
+	pg_assert_contains('view.zoomOut.disabled = view.whole ||', $source, 'zoom out rests');
+	pg_assert_contains('view.zoomIn.disabled = view.whole ||', $source, 'zoom in rests');
+	pg_assert_contains('if (view.whole || !view.layout ||', $source, 'keys, the wheel and a pinch neither zoom nor write the kept zoom');
+	pg_assert_contains('if (view.up && (wholeOnScreen(view) !== view.whole)) {', $source, 'it ends as soon as the conversation is longer than the screen');
+}
