@@ -346,13 +346,7 @@ function ws_mail_fetch_box($box, $out)
         }
     }
 
-    if ($taken && ($session['error'] === '')) {
-        if ((string) $box['after_fetch'] === 'move') {
-            pg_imap_uid_move($session, $taken, (string) ($settings['move_folder'] ?? ''));
-        } else {
-            pg_imap_uid_mark_seen($session, $taken);
-        }
-    }
+    $after = ($session['error'] === '') ? ws_mail_fetch_after($session, (string) $box['after_fetch'], (string) ($settings['move_folder'] ?? ''), $taken) : '';
 
     $out['uidvalidity'] = $selected['uidvalidity'];
     $out['last_uid'] = ws_mail_fetch_cursor((int) $box['last_uid'], $plan['reset'], $selected['uidnext'], $outcomes);
@@ -377,7 +371,38 @@ function ws_mail_fetch_box($box, $out)
         return array_merge($out, array('error' => $stop));
     }
 
+    if ($after !== '') {
+        return array_merge($out, array('error' => $after));
+    }
+
     return array_merge($out, array('ok' => true));
+}
+
+/**
+ * Marks the mail a read took as read, or moves it to the box's folder for
+ * read mail. A move the server refuses (the folder is not there) leaves the
+ * mail where it was and is the run's error, so the box's state says so;
+ * the session stays usable for the Sent folder after it.
+ *
+ * @param array  $session
+ * @param string $after_fetch seen | move
+ * @param string $move_folder
+ * @param int[]  $taken
+ * @return string '' when done, else move_folder
+ */
+function ws_mail_fetch_after(&$session, $after_fetch, $move_folder, $taken)
+{
+    if (!$taken) {
+        return '';
+    }
+
+    if ((string) $after_fetch === 'move') {
+        return pg_imap_uid_move($session, $taken, (string) $move_folder) ? '' : 'move_folder';
+    }
+
+    pg_imap_uid_mark_seen($session, $taken);
+
+    return '';
 }
 
 /**
