@@ -978,6 +978,34 @@ function api_store_referral_sources_get($params) {
 
 }
 
+// The field of the first clash pg_referral_source_form_error() reports: per
+// other source the code is compared first, then the name, without case.
+// Pure.
+function api_store_referral_source_taken_field($values, $others) {
+
+	$name = mb_strtolower((string)$values['name'], 'UTF-8');
+	$code = mb_strtolower((string)$values['code'], 'UTF-8');
+
+	foreach ($others as $other) {
+
+		if (mb_strtolower((string)($other['code'] ?? ''), 'UTF-8') === $code) {
+
+			return 'code';
+
+		}
+
+		if (mb_strtolower((string)($other['name'] ?? ''), 'UTF-8') === $name) {
+
+			return 'name';
+
+		}
+
+	}
+
+	return 'code';
+
+}
+
 // The screen's check (pg_referral_source_form_error()): a blank name or code
 // is 422; a name or code another source has is 409 referral_source_taken.
 function api_store_referral_source_prepare($params, $row) {
@@ -1006,7 +1034,7 @@ function api_store_referral_source_prepare($params, $row) {
 
 	if ($error !== '') {
 
-		api_fail(409, 'referral_source_taken', $error, 'code');
+		api_fail(409, 'referral_source_taken', $error, api_store_referral_source_taken_field($values, $others));
 
 	}
 

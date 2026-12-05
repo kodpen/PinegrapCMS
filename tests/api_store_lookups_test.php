@@ -133,6 +133,16 @@ function test_api_store_referral_source_values()
 	pg_assert_true(pg_referral_source_form_error(api_store_referral_source_values(null, array('name' => 'X')), array()) !== '', 'a new source needs a code');
 }
 
+// A 409 names the field that clashes: a client reads the field to know
+// which box to change.
+function test_api_store_referral_source_taken_field()
+{
+	$others = array(array('name' => 'Radio', 'code' => 'RAD'), array('name' => 'Print', 'code' => 'PRT'));
+	pg_assert_same('name', api_store_referral_source_taken_field(array('name' => 'radio', 'code' => 'NEW'), $others), 'the name is taken');
+	pg_assert_same('code', api_store_referral_source_taken_field(array('name' => 'New', 'code' => 'prt'), $others), 'the code is taken');
+	pg_assert_same('code', api_store_referral_source_taken_field(array('name' => 'Print', 'code' => 'RAD'), $others), 'the code of the first clash, as the message names it');
+}
+
 function test_api_store_arrival_date_post()
 {
 	$row = array('name' => 'Valentine', 'description' => '', 'code' => 'V', 'arrival_date' => '2027-02-14', 'status' => 'enabled', 'start_date' => '2027-02-01', 'end_date' => '2027-02-12', 'default_selected' => '1', 'sort_order' => '4', 'custom' => '0', 'custom_maximum_arrival_date' => '0000-00-00');
