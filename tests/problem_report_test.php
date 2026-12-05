@@ -339,3 +339,55 @@ function test_problem_report_fold_non_ascii_email()
 	pg_assert_same('Mail to <email> failed', pg_problem_report_fold_message('Mail to ali@çiçek.com failed'));
 	pg_assert_same(array('email'), pg_problem_report_leaks('to ali@çiçek.com'));
 }
+
+// A colon-separated list of paths (open_basedir, include_path) loses every path, not only the first.
+function test_problem_report_fold_path_lists()
+{
+	$roots = array('/var/www/site/pinegrap');
+
+	pg_assert_same('is_readable(): open_basedir restriction in effect. File(<path>) is not within the allowed path(s): (<path>:<path>:<path>)', pg_problem_report_fold_message('is_readable(): open_basedir restriction in effect. File(/home/ada/x) is not within the allowed path(s): (/var/www/site:/tmp:/home/ada/lib)', $roots));
+	pg_assert_same('include_path=.:<path>:<path>', pg_problem_report_fold_message('include_path=.:/usr/share/php:/home/ada/lib', $roots));
+	pg_assert_same(array('path'), pg_problem_report_leaks('allowed path(s): (<path>:/home/ada/lib/)', $roots));
+}
+
+// The last check finds an IPv6 address in its compressed form too.
+function test_problem_report_leaks_compressed_ipv6()
+{
+	pg_assert_same(array('ip'), pg_problem_report_leaks('connect to fe80::1 failed'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('from 2001:db8::7334'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('server ::1 refused'));
+	pg_assert_same(array(), pg_problem_report_leaks('Feed::add() failed'));
+	pg_assert_same(array(), pg_problem_report_leaks('2026-12-05T10:00:00Z'));
+	pg_assert_same('connect to <ip> failed', pg_problem_report_scrub(array('m' => 'connect to fe80::1 failed'), array())['m']);
+}
+
+// An IPv6 address that ends in "::" goes whole, not number by number.
+function test_problem_report_fold_ipv6_ending_in_colons()
+{
+	pg_assert_same('allow <ip> denied', pg_problem_report_fold_message('allow 2a02:4780:12:: denied'));
+	pg_assert_same('route <ip>/N', pg_problem_report_fold_message('route 2001:db8::/32'));
+	pg_assert_same('Feed:: is abstract', pg_problem_report_fold_message('Feed:: is abstract'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('allow 2a02:4780:12:: denied'));
+}
+
+// A step that stopped without a MySQL error (a timeout, a fatal error) is not told as "MySQL error 0".
+function test_problem_report_card_upgrade_without_mysql_error()
+{
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'The upgrade stopped before it finished.'));
+	$lines = array();
+
+	foreach (pg_problem_report_rows(array('upgrade' => array('failed' => $failed))) as $row) {
+		$lines[$row['name']] = $row['line'];
+	}
+
+	pg_assert_same('2026.11.0 stopped', $lines['Database upgrade']);
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'MySQL error 1062: Duplicate entry'));
+	$lines = array();
+
+	foreach (pg_problem_report_rows(array('upgrade' => array('failed' => $failed))) as $row) {
+		$lines[$row['name']] = $row['line'];
+	}
+
+	pg_assert_same('2026.11.0 stopped with MySQL error 1062', $lines['Database upgrade']);
+}
