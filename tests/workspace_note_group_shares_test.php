@@ -129,3 +129,27 @@ function test_workspace_note_group_owner_sees_members_notes_in_the_folder()
 	pg_assert_same(array(10, 3), array($out[0]['group_id'], $out[0]['group_sort']), 'drawn in the owner\'s own folder, in the group\'s order');
 	pg_assert_same(0, $out[0]['shared_group'], 'an own folder is not a shared one');
 }
+
+// The source of a function of note_group_shares.php, for the order of the
+// steps a database-bound function takes.
+function workspace_note_group_shares_test_source($name)
+{
+	$function = new ReflectionFunction($name);
+	$lines = file($function->getFileName());
+
+	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+}
+
+function test_workspace_note_group_move_shares_the_new_group_first()
+{
+	// A note moved between two groups shared with the same person: the group
+	// it goes into writes its rows before the one it left deletes its own, so
+	// the person never stands without a share of it, and keeps the place they
+	// gave it and its bell lines.
+	$source = workspace_note_group_shares_test_source('ws_note_group_shares_after_place');
+	$to = strpos($source, 'ws_note_group_share_sync((int) $to');
+	$from = strpos($source, 'ws_note_group_share_sync((int) $from');
+
+	pg_assert_true(($to !== false) && ($from !== false), 'both groups are synced');
+	pg_assert_true(($to !== false) && ($from !== false) && ($to < $from), 'the new group first');
+}

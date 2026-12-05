@@ -460,17 +460,18 @@ function ws_note_group_shares_after_place($viewer, $note, $from, $to)
         return;
     }
 
+    // The group it goes into first: a person both groups are shared with
+    // keeps a share of the note throughout, so the one it left takes back
+    // neither the place they gave it nor its bell lines.
+    if ((int) $to > 0) {
+        ws_note_group_share_sync((int) $to, (int) $viewer['id']);
+    }
+
     if ((int) $from > 0) {
         ws_note_group_share_sync((int) $from, (int) $viewer['id']);
     }
 
-    if ((int) $to <= 0) {
-        return;
-    }
-
-    ws_note_group_share_sync((int) $to, (int) $viewer['id']);
-
-    if (!ws_notes_inbox_ready()) {
+    if (((int) $to <= 0) || !ws_notes_inbox_ready()) {
         return;
     }
 
