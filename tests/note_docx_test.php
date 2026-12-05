@@ -283,3 +283,14 @@ function test_note_docx_pictures_are_not_held_in_memory()
 
 	@unlink($out);
 }
+
+// The title stands as the person wrote it, as the notes screen shows it:
+// its signs are no formatting and an address in it is no link.
+function test_note_docx_title_is_plain_text()
+{
+	$out = note_docx_test_read('Q1 **draft** _v2_ see https://shop.test', 'Text');
+	$document = $out['parts']['word/document.xml'];
+
+	pg_assert_contains('<w:pStyle w:val="Title"/></w:pPr><w:r><w:t xml:space="preserve">Q1 **draft** _v2_ see https://shop.test</w:t></w:r></w:p>', $document, 'the title as written');
+	pg_assert_false(strpos($document, '<w:hyperlink') !== false, 'no link in the title');
+}

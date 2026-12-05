@@ -190,7 +190,8 @@ function pg_note_docx_write($title, $text, $files, $base, $path)
         'base'     => (string) $base,
     );
 
-    $body = pg_note_docx_paragraph(pg_note_docx_runs($doc, (string) $title), 'Title')
+    // The title as written: the notes screen draws it as plain text.
+    $body = pg_note_docx_paragraph(pg_note_docx_run((string) $title), 'Title')
         . pg_note_docx_body($doc, str_replace(array("\r\n", "\r"), "\n", (string) $text));
 
     if (pg_note_docx_package($doc, $title, $body, $path)) {
