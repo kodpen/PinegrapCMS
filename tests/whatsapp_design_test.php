@@ -361,3 +361,45 @@ function test_whatsapp_design_category_choices()
 	$errors = pg_whatsapp_design_check(whatsapp_design_test_posted(array('category' => 'AUTHENTICATION')));
 	pg_assert_true(isset($errors['category']), 'an authentication draft is not saved or sent');
 }
+
+function test_whatsapp_design_header_files_only_from_the_library()
+{
+	$where = pg_whatsapp_design_library_sql();
+	pg_assert_true(strpos($where, "(attachment = '0')") !== false, 'a form\'s upload or a volunteer document is not offered');
+	pg_assert_true(strpos($where, '(folder > 0)') !== false, 'a file in no folder (an ERP document) is not offered');
+	pg_assert_true(strpos($where, "(design = '0')") !== false, 'a design file is not offered');
+}
+
+function test_whatsapp_design_positional_parameters_by_number()
+{
+	// A template made in WhatsApp Manager may name {{2}} before {{1}}: a
+	// positional parameter fills the variable of its place, not of its turn.
+	$design = pg_whatsapp_design_from_row(array(
+		'name' => 'shipped', 'language' => 'en', 'status' => 'APPROVED', 'parameter_format' => 'POSITIONAL', 'samples' => '',
+		'components' => json_encode(array(array('type' => 'BODY', 'text' => 'Order {{2}} is on its way, {{1}}.', 'example' => array('body_text' => array(array('Jo', '1042')))))),
+	));
+	pg_assert_same(array('Jo', '1042'), array($design['samples']['1'], $design['samples']['2']), 'samples by number');
+	$send = pg_whatsapp_design_send_components($design);
+	pg_assert_same(array(array('type' => 'text', 'text' => 'Jo'), array('type' => 'text', 'text' => '1042')), $send['components'][0]['parameters'], 'the test fills {{1}} first');
+
+	$design = whatsapp_design_test_posted(array('body' => 'Order {{2}} is on its way, {{1}}.'));
+	$components = pg_whatsapp_design_components($design);
+	pg_assert_same(array(array('Ayşe', '1042')), $components[0]['example']['body_text'], 'the review\'s example lists {{1}} first');
+}
+
+function test_whatsapp_design_posted_keeps_an_unoffered_header()
+{
+	// A rejected template made in WhatsApp Manager with a location header:
+	// the form posts LOCATION, which the designer cannot make. The check
+	// names it instead of saving and sending the template without it.
+	$rejected = pg_whatsapp_design_new();
+	$rejected['meta_id'] = '991';
+	$rejected['status'] = 'REJECTED';
+	$rejected['name'] = 'visit_us';
+	$design = pg_whatsapp_design_posted(array('body' => 'Come and see us.', 'category' => 'UTILITY', 'header_format' => 'LOCATION'), $rejected);
+	pg_assert_same(array('type' => 'HEADER', 'format' => 'LOCATION'), $design['header'], 'the header is not dropped');
+	pg_assert_true(isset(pg_whatsapp_design_check($design)['header_file']), 'the check asks for a header the designer offers');
+
+	$design = pg_whatsapp_design_posted(array('body' => 'Come and see us.', 'header_format' => 'NONE'), $rejected);
+	pg_assert_same(array(), $design['header'], 'None is no header');
+}
