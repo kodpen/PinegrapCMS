@@ -311,3 +311,35 @@ function test_workspace_canvas_chart_line_widths()
 	pg_assert_contains('stroke-width="' . $v['marks']['trend_line'] . '"', $tile, 'a tile\'s trend on its own board');
 	pg_assert_true($v['marks']['line'] === 2 * $v['marks']['trend_line'], 'a card shown at half size reads as wide as the tile\'s trend');
 }
+
+// The texts of a drawing that reach past its viewBox, by the guide's rough width of a character.
+function workspace_canvas_chart_texts_outside($svg)
+{
+	preg_match('/viewBox="0 0 ([\d.]+) ([\d.]+)"/', $svg, $box);
+	preg_match_all('/<text id="([^"]+)" x="([-\d.]+)" y="([-\d.]+)"[^>]*font-size="(\d+)"[^>]*?(?: text-anchor="(\w+)")?>([^<]*)</', $svg, $found, PREG_SET_ORDER);
+	$out = array();
+
+	foreach ($found as $t) {
+		$width = mb_strlen(html_entity_decode($t[6], ENT_QUOTES | ENT_XML1, 'UTF-8')) * $t[4] * 0.56;
+		$anchor = $t[5] ?? '';
+		$left = ($anchor === 'end') ? $t[2] - $width : (($anchor === 'middle') ? $t[2] - $width / 2 : (float) $t[2]);
+
+		if (($left < 0) || ($left + $width > $box[1]) || ($t[3] > $box[2]) || ($t[3] - $t[4] < 0)) {
+			$out[] = $t[1];
+		}
+	}
+
+	return $out;
+}
+
+function test_workspace_canvas_chart_donut_legend_stays_on_the_board()
+{
+	foreach (array('card', 'slide', 'square', 'portrait', 'story') as $board) {
+		foreach (array(array(), array('subtitle' => 'Last 30 days', 'note' => 'Source: orders')) as $words) {
+			$op = array_merge(array('kind' => 'donut', 'board' => $board, 'title' => 'Payment methods', 'labels' => array('Card', 'Transfer', 'Cash', 'Wallet', 'Gift', 'Other'), 'values' => array(612, 214, 98, 41, 20, 12)), $words);
+			$svg = ws_canvas_chart_svg(ws_canvas_chart_check($op)['chart'])['svg'];
+
+			pg_assert_same(array(), workspace_canvas_chart_texts_outside($svg), $board . (($words !== array()) ? ' with a subtitle and a note' : '') . ': every word on the board');
+		}
+	}
+}

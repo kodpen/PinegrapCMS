@@ -433,10 +433,10 @@ class WsCanvasChartDraw
         return (string) round($x, 2);
     }
 
-    public function text($name, $x, $y, $words, $role, $colour = null, $anchor = '')
+    public function text($name, $x, $y, $words, $role, $colour = null, $anchor = '', $size = null)
     {
         $t = $this->v['type'][$role];
-        $this->parts[] = '<text id="' . $this->id($name) . '" x="' . $this->n($x) . '" y="' . $this->n($y) . '" font-family="Inter" font-size="' . $t['size'] . '" font-weight="' . $t['weight'] . '" fill="' . ($colour ?: $this->p[$t['ink']]) . '"'
+        $this->parts[] = '<text id="' . $this->id($name) . '" x="' . $this->n($x) . '" y="' . $this->n($y) . '" font-family="Inter" font-size="' . ($size ?: $t['size']) . '" font-weight="' . $t['weight'] . '" fill="' . ($colour ?: $this->p[$t['ink']]) . '"'
             . (($anchor !== '') ? ' text-anchor="' . $anchor . '"' : '') . '>' . htmlspecialchars($words, ENT_QUOTES | ENT_XML1, 'UTF-8') . '</text>';
     }
 
@@ -662,13 +662,38 @@ class WsCanvasChartDraw
     public function donut($chart, $w, $h)
     {
         $mk = $this->v['marks'];
+        $g = $this->v['grid'];
         $top = $this->head($chart, $w, $h, array());
         $values = $chart['series'][0]['values'];
         $total = array_sum($values);
         $wide = ($w >= 1000);
         $R = $mk['donut_outer'];
         $r = $mk['donut_inner'];
-        $cx = $wide ? $this->v['grid']['margin'] + $R + 90 : $w / 2;
+        $figure = null;
+        $columns = 1;
+        $pitch = 64;
+        $rows = count($values);
+
+        // Under the donut on a narrow board: two legend columns, then a smaller donut, when one column runs past the plot.
+        if (!$wide) {
+            $room = $this->bottom($chart, $h) + $this->v['type']['axis']['size'] + 14 - $top;
+
+            if (2 * $R + 64 + ($rows - 1) * $pitch > $room) {
+                $columns = 2;
+                $pitch = 56;
+                $rows = (int) ceil($rows / 2);
+            }
+
+            $fit = ($room - 64 - ($rows - 1) * $pitch) / 2;
+
+            if ($fit < $R) {
+                $r = round($r * $fit / $R, 2);
+                $figure = (int) round($this->v['type']['figure']['size'] * $fit / $R);
+                $R = round($fit, 2);
+            }
+        }
+
+        $cx = $wide ? $g['margin'] + $R + 90 : $w / 2;
         $cy = $wide ? max($top + $R, ($top + $h) / 2) : $top + $R;
         $a = -M_PI / 2;
         $colour = function ($i) {
@@ -696,18 +721,20 @@ class WsCanvasChartDraw
             $a = $b;
         }
 
-        $this->text('total', $cx, $cy + 20, ws_canvas_chart_number($total, $this->format), 'figure', null, 'middle');
+        $this->text('total', $cx, $cy + 20 * (($figure ?: $this->v['type']['figure']['size']) / $this->v['type']['figure']['size']), ws_canvas_chart_number($total, $this->format), 'figure', null, 'middle', $figure);
 
-        $lx = $wide ? $cx + $R + 110 : $this->v['grid']['margin'];
-        $rx = $w - $this->v['grid']['margin'];
+        $span = ($w - 2 * $g['margin'] - ($columns - 1) * $g['gutter']) / $columns;
         $ly = $wide ? $cy - (count($values) - 1) * 32 : $cy + $R + 64;
 
         foreach ($values as $i => $value) {
-            $y = $ly + $i * 64;
+            $column = (int) floor($i / $rows);
+            $lx = $wide ? $cx + $R + 110 : $g['margin'] + $column * ($span + $g['gutter']);
+            $rx = $wide ? $w - $g['margin'] : $lx + $span;
+            $y = $ly + ($i % $rows) * $pitch;
             $this->rect('legend-key', $lx, $y - 16, 18, 18, $colour($i));
             $this->text('legend', $lx + 32, $y, $chart['labels'][$i], 'label', $this->p['ink']);
             $this->text('legend-share', $rx, $y, round($value / $total * 100) . ' %', 'label', $this->p['ink'], 'end');
-            $this->text('legend-count', $rx - 100, $y, ws_canvas_chart_number($value, $this->format), 'axis', null, 'end');
+            $this->text('legend-count', $rx - (($columns > 1) ? 80 : 100), $y, ws_canvas_chart_number($value, $this->format), 'axis', null, 'end');
         }
     }
 
