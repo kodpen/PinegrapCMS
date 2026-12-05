@@ -1878,6 +1878,30 @@ function ws_guest_person_line($message_id)
 }
 
 /**
+ * Whether a poll takes the guest's vote: its question a message of the
+ * guest's room, after its clear floor, not deleted (a deleted question takes
+ * no vote, as in the panel and the API: ws_poll_vote_check()). Pure.
+ *
+ * @param array|null $poll       channel_id, message_id
+ * @param array|null $message    the poll's message: id, channel_id, deleted_at
+ * @param int        $channel_id the guest's room
+ * @param int        $floor      ws_guest_room_floor()
+ * @return bool
+ */
+function ws_guest_poll_reached($poll, $message, $channel_id, $floor)
+{
+    if (!is_array($poll) || !is_array($message) || ((int) $channel_id <= 0)) {
+        return false;
+    }
+
+    return ((int) ($poll['channel_id'] ?? 0) === (int) $channel_id)
+        && ((int) ($message['id'] ?? 0) === (int) ($poll['message_id'] ?? 0))
+        && ((int) ($message['channel_id'] ?? 0) === (int) $channel_id)
+        && ((int) ($message['deleted_at'] ?? 0) === 0)
+        && ws_guest_message_in_reach((int) $message['id'], $floor);
+}
+
+/**
  * The guest's vote in a poll of their room, replacing the one before; an
  * empty choice takes it back.
  *
@@ -1890,9 +1914,9 @@ function ws_guest_person_line($message_id)
 function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '')
 {
     $poll = function_exists('ws_poll') ? ws_poll((int) $poll_id) : null;
+    $message = $poll ? db_item("SELECT id, channel_id, deleted_at FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'") : null;
 
-    if (!$poll || ((int) $poll['channel_id'] !== (int) $context['channel']['id']) || !ws_guest_votes_ready()
-        || !ws_guest_message_in_reach($poll['message_id'], ws_guest_room_floor($context['channel']['id']))) {
+    if (!ws_guest_votes_ready() || !ws_guest_poll_reached($poll, is_array($message) ? $message : null, (int) $context['channel']['id'], ws_guest_room_floor($context['channel']['id']))) {
         return array('ok' => false, 'error' => lang('Invalid request.'));
     }
 

@@ -4,7 +4,7 @@
  *
  * Tests for a guest's room (includes/workspace/guests.php): the message a
  * line answers is quoted to the guest only from the room's current
- * conversation.
+ * conversation, and a vote reaches only a poll the page lists.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -49,4 +49,24 @@ function test_ws_guest_quote_reached_refuses_what_the_page_does_not_list()
 	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('kind' => 'task')), 7, 100, array()));
 	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('sender_kind' => 'app', 'sender_id' => 4)), 7, 100, array(9)));
 	pg_assert_same(false, ws_guest_quote_reached(ws_guest_rooms_test_quote(array('sender_kind' => 'system', 'kind' => 'system')), 7, 100, array()));
+}
+
+function test_ws_guest_poll_reached_takes_a_poll_of_the_current_conversation()
+{
+	pg_assert_same(true, ws_guest_poll_reached(array('channel_id' => 7, 'message_id' => 150), array('id' => 150, 'channel_id' => 7, 'deleted_at' => 0), 7, 100));
+}
+
+function test_ws_guest_poll_reached_refuses_a_poll_whose_question_was_deleted()
+{
+	// The panel and the API refuse it too (ws_poll_vote_check()).
+	pg_assert_same(false, ws_guest_poll_reached(array('channel_id' => 7, 'message_id' => 150), array('id' => 150, 'channel_id' => 7, 'deleted_at' => 1700000000), 7, 100));
+	pg_assert_same(false, ws_guest_poll_reached(array('channel_id' => 7, 'message_id' => 150), null, 7, 100));
+}
+
+function test_ws_guest_poll_reached_refuses_another_room_or_an_earlier_conversation()
+{
+	pg_assert_same(false, ws_guest_poll_reached(array('channel_id' => 8, 'message_id' => 150), array('id' => 150, 'channel_id' => 8, 'deleted_at' => 0), 7, 100));
+	pg_assert_same(false, ws_guest_poll_reached(array('channel_id' => 7, 'message_id' => 90), array('id' => 90, 'channel_id' => 7, 'deleted_at' => 0), 7, 100));
+	pg_assert_same(false, ws_guest_poll_reached(array('channel_id' => 7, 'message_id' => 150), array('id' => 151, 'channel_id' => 7, 'deleted_at' => 0), 7, 100));
+	pg_assert_same(false, ws_guest_poll_reached(null, array('id' => 150, 'channel_id' => 7, 'deleted_at' => 0), 7, 100));
 }
