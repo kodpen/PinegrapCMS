@@ -22,4 +22,4 @@ description: Bakery template 1.2.0 (TR22): reviews with stars under every produc
 ## Which tests cover it?
 - `design_template_bakery_classes_test.php` (`test_bakery_classes_workshop_calendar`, the five pages, the widgets), `…_shop_test.php` (`test_bakery_shop_product_reviews`; the year check skips the stars' SVG namespace), `…_assembly_test.php` (the product thread among the comments widgets, its label and stars), `_test_bk_page_keys()`.
 
-Related: docs/memory/designer/design-template-bakery.md, docs/memory/plans/template-refresh-steps-2.md
+Related: docs/memory/designer/design-template-bakery.md, docs/memory/designer/design-template-refresh-rules.md
