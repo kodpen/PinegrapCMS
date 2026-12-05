@@ -1430,11 +1430,23 @@ function pg_ltd_run_set_pages($state, $row, $user, $set)
         $state = pg_ltd_state_origin($state, $page_id, $style_id, $from_folder);
         return pg_ltd_state_line($state, 'made', lang(array('string' => 'The page "{var:1}" moved to the design "{var:2}".', 'vars' => array($name, $set['name']))), 'pages');
     };
+    // A page's origin is in the cursor before the page moves: a request that
+    // ends after the save leaves the page out of the style's pages, and the
+    // step run again would never record it (the page_parts and types steps
+    // and Back to classic read it). One recorded for a page that did not
+    // move is taken out.
+    $unmoved = function ($state, $page_id) {
+        unset($state['origins'][(string)(int)$page_id]);
+        return $state;
+    };
     foreach ($open['pages'] as $page) {
         if (!pg_collab_may_edit_page('', (int)$page['page_id'])) {
+            $state = $unmoved($state, (int)$page['page_id']);
             $state = pg_ltd_state_line($state, 'skipped', lang(array('string' => 'Skipped: "{var:1}" is being edited in the Page Design Studio.', 'vars' => array($page['page_name']))));
             continue;
         }
+        $state = pg_ltd_state_origin($state, (int)$page['page_id'], $style_id, false);
+        pg_ltd_state_write($state);
         $tree = json_decode((string)$page['tree_json'], true);
         $warnings = array();
         if (is_array($tree)) {
@@ -1446,13 +1458,21 @@ function pg_ltd_run_set_pages($state, $row, $user, $set)
         if (is_array($tree)) $page['tree_json'] = pg_designer_tree_encode(pg_ltd_fold_body_classes($tree, $classes));
         $saved = pg_ltd_save_page($design_id, $page, $user);
         if (!$saved['ok']) {
+            $state = $unmoved($state, (int)$page['page_id']);
             $state = pg_ltd_state_line($state, 'failed', $page['page_name'] . ': ' . implode(' ', (array)$saved['errors']));
             continue;
         }
         $state = $moved($state, (int)$page['page_id'], (string)$page['page_name'], false);
         foreach ($warnings as $w) $state = pg_ltd_state_line($state, 'skipped', $page['page_name'] . ': ' . $w);
     }
+    $waiting = array();
+    foreach (pg_classic_style_folder_pages($style_id) as $p) {
+        $waiting[] = (int)$p['page_id'];
+        $state = pg_ltd_state_origin($state, (int)$p['page_id'], $style_id, true);
+    }
+    if ($waiting) pg_ltd_state_write($state);
     $folder = pg_classic_style_convert_folder_pages($style_id, $user, $classes, $design_id);
+    foreach (array_diff($waiting, array_map('intval', $folder)) as $page_id) $state = $unmoved($state, $page_id);
     foreach ($folder as $page_id) {
         $state = $moved($state, (int)$page_id, (string)db_value("SELECT page_name FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1"), true);
     }

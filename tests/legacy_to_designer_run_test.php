@@ -255,3 +255,17 @@ function test_ltdr_types_step_reads_what_a_layout_file_drops()
 	pg_assert_same(true, $read !== false, 'the run reads what the layout file drops, as the dry run does');
 	pg_assert_same(true, $read < strpos($step, 'pg_ltd_type_target('), 'before the target is decided');
 }
+
+function test_ltdr_set_pages_keeps_origins_before_moving()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$step = pg_test_function_source('pg_ltd_run_set_pages');
+	$write = strpos($step, 'pg_ltd_state_write($state)');
+	pg_assert_same(true, $write !== false, 'the cursor is written inside the step');
+	pg_assert_same(true, $write < strpos($step, 'pg_ltd_save_page('), 'a page\'s origin is kept before it moves');
+	$folder = strpos($step, 'pg_classic_style_convert_folder_pages(');
+	$last = strrpos(substr($step, 0, $folder), 'pg_ltd_state_write($state)');
+	pg_assert_same(true, $last !== false && $last > strpos($step, 'pg_classic_style_folder_pages('), 'and the folder pages\' before they move');
+	$s = pg_ltd_state_origin(pg_ltd_state_new(array(), array(), 1), 8, 3, true);
+	pg_assert_same(array('8' => array(3, 1)), $s['origins']);
+}
