@@ -244,10 +244,12 @@ function test_carrier_label_basitkargo_unclear_answers()
 	pg_assert_same(2, count($sent));
 	pg_assert_same(array_values(preg_grep('/^Idempotency-Key/', $sent[0]['headers'])), array_values(preg_grep('/^Idempotency-Key/', $sent[1]['headers'])), 'the same key');
 
-	carrier_label_basitkargo_test_stub(array('POST /v2/order/barcode' => array(array(409, ''))));
+	carrier_label_basitkargo_test_stub(array('POST /v2/order/barcode' => array(array(409, ''), array(409, ''))));
 	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
+	$sent = carrier_label_basitkargo_test_sent();
 	carrier_label_basitkargo_test_done();
 	pg_assert_true($answer['unclear'], '409');
+	pg_assert_same(2, count($sent), 'a 409 is asked once more, not again and again');
 
 	carrier_label_basitkargo_test_stub(array('POST /v2/order/barcode' => array(array(502, '<html>Bad gateway</html>'))));
 	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
@@ -493,3 +495,37 @@ function test_carrier_label_basitkargo_phone_is_ten_digits()
 	}
 }
 
+// The reference: while the first request with a key is still being made the
+// service answers 409; the same key is asked again a few seconds later. A
+// timeout followed by a 409 then gets the order, not an unclear failure.
+function test_carrier_label_basitkargo_in_progress_is_asked_again()
+{
+	carrier_label_basitkargo_test_stub(array(
+		'POST /v2/order/barcode'     => array(array(0, ''), array(409, '{"message":"İstek işleniyor."}'), 'order_barcode.json'),
+		'GET /label/svg/888-6AR-OUP' => array('label.svg'),
+	));
+
+	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
+	$sent = $GLOBALS['carrier_label_basitkargo_test_sent'];
+	$waits = pg_label_basitkargo_waits();
+	carrier_label_basitkargo_test_done();
+
+	pg_assert_true($answer['success'], isset($answer['error']) ? $answer['error'] : '');
+	pg_assert_same('888-6AR-OUP', $answer['reference']);
+	pg_assert_same(4, count($sent));
+	pg_assert_same(1, count(array_unique(array_map(function ($request) {
+		return implode('', preg_grep('/^Idempotency-Key/', $request['headers']));
+	}, array_slice($sent, 0, 3)))), 'the same key each time');
+	pg_assert_same(array(5), $waits, 'a wait of a few seconds before the 409 is asked again');
+
+	// A request without a key (a cancel) is not asked again on a 409.
+	carrier_label_basitkargo_test_stub(array(
+		'GET /v2/order/888-6AR-OUP'          => array('order_shipped.json'),
+		'DELETE /order/barcode/BK4815162342' => array(array(409, '')),
+	));
+	$answer = pg_label_call('basitkargo', 'cancel', array('888-6AR-OUP', carrier_label_basitkargo_test_account()));
+	$sent = carrier_label_basitkargo_test_sent();
+	carrier_label_basitkargo_test_done();
+	pg_assert_false($answer['success']);
+	pg_assert_same(2, count($sent));
+}

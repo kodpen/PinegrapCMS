@@ -288,8 +288,8 @@ function pg_label_basitkargo_http($method, $path, $token, $payload = null, $key 
 /**
  * A request to the API read into one shape. A 429 with a Retry-After of at
  * most 10 seconds is waited for and asked once more; a request with an
- * Idempotency-Key that went out without an answer is asked once more with
- * the same key.
+ * Idempotency-Key that went out without an answer, or was answered 409
+ * (still being made), is asked once more with the same key.
  *
  * @return array ok (a 2xx answer), reached, sent, status, data (the JSON
  *               answer, array), body, message (Basit Kargo's words or the
@@ -306,6 +306,14 @@ function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key
         $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
         $retry_after = ($call['status'] === 429) ? pg_label_basitkargo_retry_after($call['headers'], time()) : 0;
     } elseif (($call['status'] === 0) && $call['sent'] && ($key !== '')) {
+        $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
+    }
+
+    // A 409 to a keyed request means the first one is still being made
+    // (often after a timeout): the reference asks for the same key again a
+    // few seconds later. A second 409 stays unclear.
+    if (($call['status'] === 409) && ($key !== '')) {
+        pg_label_basitkargo_sleep(5);
         $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
     }
 
