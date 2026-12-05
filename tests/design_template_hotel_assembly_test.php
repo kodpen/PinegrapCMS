@@ -53,7 +53,7 @@ function test_hotel_assembly_template_offered()
 	pg_assert_same(76, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the gift vouchers\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('elegant', $tpl['look']);
 	pg_assert_same('cocoa', $tpl['palette'], 'the palette the e-mails\' browns are made for');
@@ -177,7 +177,7 @@ function test_hotel_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-hotel');
 	_tpl_threads_check_no_fixed_block('pinegrap-hotel', array(
 		'booking_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'event_messages' => 'comments', 'post_comments' => 'comments',
+		'event_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'booking_view' => lang('Message'), 'enquiry_view' => lang('Message'),
 		'conversation' => lang('reply'));

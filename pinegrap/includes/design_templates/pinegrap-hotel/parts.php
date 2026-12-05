@@ -311,13 +311,16 @@ $event_spaces = array(
 );
 
 // The gift vouchers and stays the shop sells (with the shop), with their
-// prices. The SKUs name the template, so the products are its own.
+// prices. The SKUs name the template, so the products are its own. The two
+// amounts ('gift_card') are gift card products: the recipient gets their
+// code by e-mail when the order completes; the spa day, the dinner and the
+// two nights are vouchers the hotel sends by hand.
 $vouchers = array(
-    'gift100'  => array('sku' => 'HOTEL-VOUCHER-100', 'icon' => 'bi-gift', 'title' => lang('Gift Voucher'),
-        'text'  => lang('A voucher for a stay, a dinner or the spa, valid for a year.'),
+    'gift100'  => array('sku' => 'HOTEL-VOUCHER-100', 'icon' => 'bi-gift', 'title' => lang('Gift Card'), 'gift_card' => true,
+        'text'  => lang('A gift card for a stay, a dinner or the spa, its code sent by e-mail.'),
         'price' => array('USD' => 100, 'EUR' => 100, 'GBP' => 100, 'TRY' => 4000)),
-    'gift250'  => array('sku' => 'HOTEL-VOUCHER-250', 'icon' => 'bi-gift', 'title' => lang('Gift Voucher for a Stay'),
-        'text'  => lang('A larger voucher for a night or two by the sea, valid for a year.'),
+    'gift250'  => array('sku' => 'HOTEL-VOUCHER-250', 'icon' => 'bi-gift', 'title' => lang('Gift Card for a Stay'), 'gift_card' => true,
+        'text'  => lang('A larger gift card for a night or two by the sea, its code sent by e-mail.'),
         'price' => array('USD' => 250, 'EUR' => 250, 'GBP' => 250, 'TRY' => 10000)),
     'spa'      => array('sku' => 'HOTEL-SPA-DAY', 'icon' => 'bi-flower1', 'title' => lang('Spa Day for Two'),
         'text'  => lang('A hammam ritual and an olive oil massage for two, with lunch by the pool.'),
@@ -589,6 +592,9 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // to reach it; at the bottom the year and the site's name.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $room_types, $views, $hotel, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
+    // The gift cards' page needs the shop: linked only while it is on, so a
+    // site without the shop has no dead link.
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -626,15 +632,16 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $room_type
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Guests'), array(
                     $heading('h2', lang('For Guests'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Ask for a Room'), '{{page:book}}', $plain),
                         $link(lang('My Bookings'), '{{page:my_bookings}}', $plain),
                         $link(lang('Rates and Board'), '{{page:rates}}', $plain),
                         $link(lang('Special Offers'), '{{page:offers}}', $plain),
+                    ), $shop_on ? array($link(lang('Gift Cards'), '{{page:vouchers}}', $plain)) : array(), array(
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Hotel'), 'h6 text-uppercase small fw-bold mb-3'),
@@ -1066,6 +1073,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_bookings', lang('Booking Requests')),
                 $item('staff_enquiries', lang('Event Enquiries')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

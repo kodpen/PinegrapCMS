@@ -295,6 +295,7 @@ function test_podcast_shared_parts_stand_without_the_shop()
 	}
 	$d = _test_ppd_load();
 	pg_assert_contains('{{page:support}}', json_encode($d['header']), 'the header opens the support page');
+	pg_assert_contains('{{page:support}}#pd-monthly', json_encode($d['footer']), 'the footer opens the monthly tier, which stands without the shop too');
 	$nodes = array();
 	_test_ppd_nodes($d['header'], $nodes);
 	$menu = null;
