@@ -532,6 +532,34 @@ function ws_palette_records($viewer, $query, $limit, $type = '', $only = null)
 }
 
 /**
+ * People in the order an @ search lists them: those in the channel open on
+ * the screen first, then by name in the Turkish alphabet's order (ç right
+ * after c, ı before i, ş after s): a byte order put "Çağla" and "Şule" after
+ * "Zeynep". Equal names keep the order they came in. Pure.
+ *
+ * @param array[] $people  each with id and name
+ * @param array   $members user id => anything, the open channel's people
+ * @return array[]
+ */
+function ws_palette_people_order($people, $members)
+{
+    $people = array_values((array) $people);
+    $keys = array();
+    // "{" sorts after every lower-case letter, so "c{" stands between c and d.
+    $letters = array('ç' => 'c{', 'ğ' => 'g{', 'ı' => 'h{', 'ö' => 'o{', 'ş' => 's{', 'ü' => 'u{', 'â' => 'a', 'î' => 'i', 'û' => 'u');
+
+    foreach ($people as $index => $person) {
+        $keys[$index] = array(isset($members[(int) $person['id']]) ? 0 : 1, strtr(ws_lower((string) $person['name']), $letters), $index);
+    }
+
+    uksort($people, function ($a, $b) use ($keys) {
+        return ($keys[$a][0] <=> $keys[$b][0]) ?: (strcmp($keys[$a][1], $keys[$b][1]) ?: ($keys[$a][2] <=> $keys[$b][2]));
+    });
+
+    return array_values($people);
+}
+
+/**
  * The people of the team whose name matches; those in the channel open on
  * the screen first.
  *
@@ -561,13 +589,9 @@ function ws_palette_people($viewer, $query, $channel_id, $limit)
         }
     }
 
-    usort($people, function ($a, $b) use ($members) {
-        return (isset($members[$b['id']]) <=> isset($members[$a['id']])) ?: strcmp(ws_lower($a['name']), ws_lower($b['name']));
-    });
-
     $out = array();
 
-    foreach (array_slice($people, 0, $limit) as $person) {
+    foreach (array_slice(ws_palette_people_order($people, $members), 0, $limit) as $person) {
         $sub = array();
 
         if ($person['title'] !== '') {

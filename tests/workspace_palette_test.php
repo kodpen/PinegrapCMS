@@ -43,3 +43,24 @@ function test_workspace_palette_task_search_folds_the_turkish_i()
 	pg_assert_true(strpos($source, "t.title LIKE '%") === false, 'no plain LIKE of its own');
 	pg_assert_contains("REPLACE(REPLACE(CONVERT(t.title USING utf8mb4)", ws_text_like_sql('t.title', 'YANIT', 'utf8mb4'), 'a word with an i letter adds the folded column');
 }
+
+// An @ search: the people of the open channel first, then by name in the
+// Turkish alphabet's order ("Çağla" after "Can", not after
+// "Zeynep").
+function test_workspace_palette_people_order()
+{
+	$people = array(
+		array('id' => 1, 'name' => 'Zeynep Kaya'),
+		array('id' => 2, 'name' => 'Çağla Demir'),
+		array('id' => 3, 'name' => 'Ali Vural'),
+		array('id' => 4, 'name' => 'Şule Ak'),
+		array('id' => 5, 'name' => 'Can Er'),
+		array('id' => 6, 'name' => 'Ömer Taş'),
+	);
+	$ids = function ($list) { return array_map(function ($person) { return $person['id']; }, $list); };
+
+	pg_assert_same(array(3, 5, 2, 6, 4, 1), $ids(ws_palette_people_order($people, array())), 'by name in the Turkish alphabet');
+	pg_assert_same(array(4, 1, 3, 5, 2, 6), $ids(ws_palette_people_order($people, array(1 => 0, 4 => 1))), 'the channel\'s people first');
+
+	pg_assert_contains('ws_palette_people_order(', pg_test_function_source('ws_palette_people'), 'the @ search sorts through it');
+}
