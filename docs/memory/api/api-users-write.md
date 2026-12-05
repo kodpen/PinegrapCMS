@@ -13,13 +13,17 @@ description: External API POST /users, POST /users/{id}, DELETE and POST /users/
 - `api_user_row_writable()`: an administrator's row and the owner's own row are 403 on update and delete.
 - `permissions` only for the role `user` (422 otherwise: the screen shows "every right" for the roles above), and only the rights the screen offers on this site (`api_user_permissions_offered()`, by the modules on); `page_types` replaces the stored list. Enum rights are stored `yes`/`no`, TINYINT ones `1`/`0`.
 - `pg_user_write_problem()`: 422 for a blank username or bad address, 409 `username_taken` / `email_taken`.
+- `customer_id` on create: 422 when the customer does not exist, 409 `customer_taken` when another account is linked to it (`api_user_customer_problem()` on `pg_user_form_contact_problem()`, as Create User). Until PR #13627 a second account was linked to the same customer.
+- The start page is looked up only when the request sends `start_page_id` (`api_user_start_page_to_check()`); before PR #13627 a stored page deleted since refused every update with 422, even one that only sent `disabled`.
 
 ## How is an update written?
-- `api_user_fields_from_row()` reads the stored values (password hint included, written back but never answered), the sent fields are laid over them (`api_user_fields_apply()`), then `pg_user_update(..., false)`: folder and item access is not part of the API and stays as it is.
+- `api_user_fields_from_row()` reads the stored values (password hint and the "Packing only" right `manage_packing` included, written back but never answered; the columns are `api_user_write_columns()`), the sent fields are laid over them (`api_user_fields_apply()`), then `pg_user_update(..., false)`: folder and item access is not part of the API and stays as it is.
 - `disabled` is the screen's Account enabled switch (`account_enabled_drawn`), with `pg_user_form_may_disable()`; before the column exists it is 503 `service_unavailable`.
 
 ## What is never written or sent?
 - No password, hint, second factor or token on any route: a new account always gets the set password link mail (`pg_user_new_account_mail()`), a reset stays in the panel. Folder, menu, region, contact group, calendar and ad region access stays the panel's.
 - Events `user.created`, `user.updated`, `user.deleted` through `pg_announce()` carry `id`, `username`, `email`, `role` only (`api_user_event_payload()`); the panel's own user screens do not announce. The site log line names the application and key, like the customer writes; the audit lines come from the write functions.
+
+- Why `manage_packing`: `pg_user_update()` writes it whenever the store is on; until PR #13627 the update did not load it, so every API change of an account took the right away.
 
 Tests: `tests/api_users_test.php` (role ceiling, own and administrator rows, the permission subset, the fields kept, the dry run before each write).
