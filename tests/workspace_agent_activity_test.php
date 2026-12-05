@@ -107,6 +107,8 @@ function test_workspace_agent_activity_actions()
 	pg_assert_same(false, ws_agent_activity_actions($asker, $queued, array('status' => 'paused') + $push)['knock']);
 	pg_assert_same(array('cancel' => false, 'retry' => false, 'knock' => false), ws_agent_activity_actions($admin, array('status' => 'answered') + $queued, $push));
 	pg_assert_same(array('cancel' => false, 'retry' => false, 'knock' => false), ws_agent_activity_actions(null, $queued, $push));
+	pg_assert_same(array('cancel' => false, 'retry' => false, 'knock' => false), ws_agent_activity_actions($asker, $failed, $model, true, false), 'no Ask again for a reader who may no longer write in the channel');
+	pg_assert_same(array('cancel' => true, 'retry' => false, 'knock' => true), ws_agent_activity_actions($asker, $queued, $push, true, false), 'Cancel and Knock now do not ask in the channel');
 }
 
 function test_workspace_agent_activity_place()

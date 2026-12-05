@@ -351,9 +351,12 @@ function ws_agent_token_limit_text($used, $limit)
  * @param bool  $message_open false when the request's message was deleted or
  *                            is in an earlier version of the conversation
  *                            (ws_agent_request_message_refusal())
+ * @param bool  $can_post     false when the reader may no longer write in the
+ *                            request's channel (ws_can_post_channel()): asking
+ *                            again is asking there
  * @return array cancel, retry, knock (bool)
  */
-function ws_agent_activity_actions($viewer, $row, $agent, $message_open = true)
+function ws_agent_activity_actions($viewer, $row, $agent, $message_open = true, $can_post = true)
 {
     $none = array('cancel' => false, 'retry' => false, 'knock' => false);
 
@@ -366,7 +369,7 @@ function ws_agent_activity_actions($viewer, $row, $agent, $message_open = true)
 
     return array(
         'cancel' => in_array($status, array('queued', 'sent', 'running'), true),
-        'retry'  => ($status === 'failed') && $active && $message_open && ((int) ($row['message_id'] ?? 0) > 0) && ((int) ($row['channel_id'] ?? 0) > 0),
+        'retry'  => ($status === 'failed') && $active && $message_open && $can_post && ((int) ($row['message_id'] ?? 0) > 0) && ((int) ($row['channel_id'] ?? 0) > 0),
         'knock'  => ($status === 'queued') && $active && ((string) ($agent['kind'] ?? '') === 'app') && ((string) ($agent['door_kind'] ?? '') === 'push'),
     );
 }
@@ -779,7 +782,15 @@ function ws_agent_activity_retry($viewer, $row, $agent)
         return $refused;
     }
 
-    $rows = ws_agent_reach_rows(ws_channel((int) $row['channel_id']));
+    // Asking again is asking in the channel: one who left it, lost it or
+    // sees it archived may not.
+    $channel = ws_channel((int) $row['channel_id']);
+
+    if (!is_array($channel) || !ws_can_post_channel($viewer, $channel)) {
+        return lang('You cannot write in this channel.');
+    }
+
+    $rows = ws_agent_reach_rows($channel);
     $channel_row = null;
 
     foreach ($rows as $candidate) {
@@ -894,7 +905,9 @@ function ws_agent_activity_block($self_url, $viewer, $agent, $counts, $form = nu
         $state = ws_agent_request_state($row);
         $channel = ((int) $row['channel_id'] > 0) ? ws_channel((int) $row['channel_id']) : null;
         $place = ws_agent_activity_place($row, is_array($channel) ? (string) $row['channel_name'] : null, is_array($channel) && ws_can_read_channel($viewer, $channel));
-        $may = ws_agent_activity_actions($viewer, $row, $agent, ((string) $row['status'] !== 'failed') || (ws_agent_request_message_check($row) === ''));
+        $failed = ((string) $row['status'] === 'failed');
+        $may = ws_agent_activity_actions($viewer, $row, $agent, !$failed || (ws_agent_request_message_check($row) === ''),
+            !$failed || (is_array($channel) && ws_can_post_channel($viewer, $channel)));
         $asker = ((int) $row['requested_by'] > 0) ? ws_person_name((int) $row['requested_by']) : '';
         $button = function ($action, $label, $theme) use ($form, $row) {
             return ($form !== null)
