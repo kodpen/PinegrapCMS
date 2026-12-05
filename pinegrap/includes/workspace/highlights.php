@@ -271,6 +271,15 @@ function ws_highlight_make_check($args)
         return $refuse(lang('You cannot highlight for everyone here.'), 'scope');
     }
 
+    $same = $args['same'] ?? null;
+
+    // His "all" row where he may no longer react is read-only, as its
+    // removal is (ws_highlight_can_remove()): made "me" it would leave
+    // everyone's screen.
+    if (is_array($same) && (ws_highlight_scope($same['scope'] ?? '') === 'all') && ($scope !== 'all') && empty($args['can_react'])) {
+        return $refuse(lang('You cannot remove this highlight.'), 'scope');
+    }
+
     $length = mb_strlen($quote, 'UTF-8');
 
     if ($length < 1) {
@@ -284,8 +293,6 @@ function ws_highlight_make_check($args)
     if (($occurrence < 0) || (ws_highlight_find((string) ($args['plain'] ?? ''), $quote, $occurrence) === null)) {
         return $refuse(lang('That text is no longer in the message.'), 'quote');
     }
-
-    $same = $args['same'] ?? null;
 
     if (!is_array($same)) {
         $counts = (array) ($args['counts'] ?? array());
