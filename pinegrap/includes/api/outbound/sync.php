@@ -2021,12 +2021,31 @@ function mp_sync_approve($account, $package, $order_id) {
 
 	}
 
+	// A failure worth repeating (their outage, a rate limit) writes nothing:
+	// the acceptance pass asks again next time. last_error would take the
+	// package out of that pass and out of the own-carrier shipment report for
+	// good, for a refusal nobody made.
+	if (!mp_sync_refusal_kept($result)) {
+
+		return;
+
+	}
+
 	// The order is here either way; only the acceptance failed, and that is a
 	// thing the operator can do by hand on the marketplace.
 	db("UPDATE marketplace_order_map
 		SET last_error = '" . e(mb_substr((string)$result['error'], 0, 500)) . "',
 			updated_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . e($map_id) . "'");
+
+}
+
+// Whether a failed call to the marketplace about a package is written on its
+// map row (last_error): a refusal is, one the connector marks worth
+// repeating (retry) is not. Pure.
+function mp_sync_refusal_kept($result) {
+
+	return is_array($result) && empty($result['ok']) && empty($result['retry']);
 
 }
 

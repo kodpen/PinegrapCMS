@@ -224,3 +224,22 @@ function test_marketplace_orders_cancel_returns_stock_only_for_its_own_cancellat
 	pg_assert_false(mp_order_cancel_returns_stock('not_found'));
 	pg_assert_false(mp_order_cancel_returns_stock(''));
 }
+
+// A failed acceptance is kept on the map row only when the marketplace
+// refused it. One worth repeating (their outage, a rate limit) leaves the
+// row as it was: last_error takes a package out of the acceptance pass and
+// the own-carrier shipment report for good.
+function test_marketplace_orders_only_a_refusal_is_kept_on_the_row()
+{
+	pg_assert_true(mp_sync_refusal_kept(mp_error('That order is already being prepared.')));
+	pg_assert_false(mp_sync_refusal_kept(mp_error('Trendyol is not answering.', true)), 'a failure worth repeating');
+	pg_assert_false(mp_sync_refusal_kept(mp_ok()), 'an acceptance');
+	pg_assert_true(mp_sync_refusal_kept(array('ok' => false, 'error' => 'x')), 'no retry flag is a refusal');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$start = strpos($source, 'function mp_sync_approve(');
+	$end = strpos($source, "\nfunction ", $start + 10);
+	$body = substr($source, $start, $end - $start);
+
+	pg_assert_contains('if (!mp_sync_refusal_kept($result)) {', $body, 'the auto-accept asks before it writes the error');
+}
