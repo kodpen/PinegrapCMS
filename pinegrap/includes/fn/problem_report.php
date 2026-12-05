@@ -186,8 +186,13 @@ function pg_problem_report_fold_message($message, array $roots = array())
         '#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#' => '<ip>',
         '#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
         '#(?<![\w:])(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i' => '<ip>',
+        // A licence key, with its dashes or as saved without them.
+        '#\b[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}\b#i' => '<key>',
+        '#\b[0-9A-HJKMNP-TV-Z]{16}\b#' => '<key>',
         // Long hexadecimal runs (tokens, hashes) holding a digit.
         '#\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b#i' => 'X',
+        // Other tokens: a run of 16 or more letters and digits holding both.
+        '#\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{16,}\b#' => 'X',
         '#\b\d+(?:[.,]\d+)*\b#' => 'N',
     );
 

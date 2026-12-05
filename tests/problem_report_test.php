@@ -290,3 +290,13 @@ function test_problem_report_fold_query_strings()
 	pg_assert_same(array('query'), pg_problem_report_leaks('edit_user.php?user=john', $roots));
 	pg_assert_same(array(), pg_problem_report_leaks('Is it ready? Yes', $roots));
 }
+
+// A token of letters and digits and a licence key go; a class name stays.
+function test_problem_report_fold_tokens_and_licence_keys()
+{
+	pg_assert_same('Invalid token X given', pg_problem_report_fold_message('Invalid token aZ9kQ2mN7pL4xR8tY1uW3vB6 given'));
+	pg_assert_same('Bearer X.X.abc refused', pg_problem_report_fold_message('Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abc refused'));
+	pg_assert_same('Licence <key> refused', pg_problem_report_fold_message('Licence ABCD-EFGH-JKMN-PQRS refused'));
+	pg_assert_same('Licence <key> refused', pg_problem_report_fold_message('Licence ABCDEFGHJKMNPQRS refused'));
+	pg_assert_same('Class PinegrapVendorApiClient not found', pg_problem_report_fold_message('Class PinegrapVendorApiClient not found'));
+}

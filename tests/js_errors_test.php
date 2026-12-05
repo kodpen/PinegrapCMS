@@ -228,3 +228,12 @@ function test_js_errors_fold_query_strings()
 	pg_assert_same('Error: GET view_log.php?<query> failed', pg_js_error_fold_message('Error: GET view_log.php?search=john+smith failed'));
 	pg_assert_same('Error: Is it ready? Yes', pg_js_error_fold_message('Error: Is it ready? Yes'));
 }
+
+// A token of letters and digits and a licence key go; a name stays.
+function test_js_errors_fold_tokens_and_licence_keys()
+{
+	pg_assert_same('Error: Invalid token X given', pg_js_error_fold_message('Error: Invalid token aZ9kQ2mN7pL4xR8tY1uW3vB6 given'));
+	pg_assert_same('Error: Invalid token X given', pg_js_error_fold_message('Error: Invalid token 7f3a9b2c1d4e5f60718293a4b5c6d7e8 given'));
+	pg_assert_same('Error: Licence <key> refused', pg_js_error_fold_message('Error: Licence abcd-efgh-jkmn-pqrs refused'));
+	pg_assert_same('TypeError: pgLicenseKeyMask is not a function', pg_js_error_fold_message('TypeError: pgLicenseKeyMask is not a function'));
+}
