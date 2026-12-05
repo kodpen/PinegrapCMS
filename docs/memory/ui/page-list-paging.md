@@ -21,7 +21,8 @@ module: page_list
 - In SQL: `pg_page_list_folder_ids()` gives the folders a basic user can edit and/or whose `get_access_control_type()` matches the view (public, private…); the condition is `page.page_folder IN (…)`, `(1 = 0)` when none. `null` means no restriction (manager and above, no access-type view). Before, these were filtered row by row in PHP.
 
 ## How is the style column built?
-- `pg_page_list_folder_styles()` walks the folder chain in memory (as `get_style()` does) for desktop and mobile from one `SELECT … FROM folder` per request; names come from one `IN (…)` query per page window. Mobile without a mobile style falls back to the desktop one in red. A previewed theme's styles are read with one `preview_styles` query per window.
+- `pg_page_list_folder_styles()` walks the folder chain in memory (as `get_style()` does) for desktop and mobile from one `SELECT … FROM folder` per request; names come from one `IN (…)` query per page window.
+- Mobile without a mobile style falls back, in red, to the page's own desktop style, else the folder's desktop one (`pg_page_list_inherited_style()`, as `get_activated_style()` serves it; before #13765 the page's own was skipped). A previewed theme's styles are read with one `preview_styles` query per window.
 
 ## Where did the lazy SEO recalculation go?
 - The screen recalculates up to 200 stale pages of the view (last changed first, 3 s budget) before the list fetches, as the products screen does; the action only reads.
