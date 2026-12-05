@@ -90,6 +90,7 @@
 - erp-local-sale.md: Counter sale (add_order.php) and the ERP: customer in the session, walk-in account opened on first need, VAT per rate, invoice from the order screen, waybill from an invoice and its write-back.
 - erp-manual-invoice-draft-issue.md: Manual ERP invoices: files and endpoints, the draft boundary (_D series, no number), the issue transaction and its refusals, what may change after issue, invoice_manual.php functions, FX drafts.
 - erp-manual-invoice-form-and-snapshot.md: Manual invoice form mechanics (lines[n][field] arrays, template row, JS vs PHP totals), the account snapshot columns (4.51, 4.64 district and postcode) and extra document data.
+- erp-manual-invoice-issue-checks.md: What issuing a typed ERP invoice draft checks again: the e-document buyer on the account card (not the draft's copy), a delivery note's account and side, the enabled currency.
 - erp-module-basics.md: ERP module switch and gate areas, the four permission columns, defensive constants, why tables always install, step names, menu slot 22 and titles, naming traps, where open ERP work is tracked.
 - erp-money-and-currency.md: ERP money storage (integer minor units), the single rounding point in money.php, tax-inclusive splits, home-currency rule, *_base columns, opt-in FX switch, rate history and the fx_diff ledger line.
 - erp-money-overflow.md: ERP amounts too large for an integer: the typed figure, the exchange rate bound and the home-currency total bound, checked where a document is saved or issued
