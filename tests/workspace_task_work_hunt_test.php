@@ -169,3 +169,18 @@ function test_workspace_task_work_notes_show_the_newest()
 	pg_assert_same(21, $result['first'], 'the oldest of the newest 500 comes first');
 	pg_assert_same(520, $result['last'], 'the note just written is listed');
 }
+
+// A description that ends in a block of code left open: the new item is put
+// after the block, where it is read as an item, not inside it as code.
+function test_workspace_task_work_item_added_after_open_code_block()
+{
+	$result = workspace_task_work_hunt_run('item_add_after_open_code');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(true, $result['ok'] ?? null, (string) ($result['error'] ?? ''));
+	pg_assert_same(array('Check the output'), $result['items'], $result['description']);
+	pg_assert_true(strpos($result['description'], "php tools/test.php\n```") !== false, 'the code keeps its lines');
+}

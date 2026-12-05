@@ -958,6 +958,13 @@ function ws_task_item_add($viewer, $task, $text)
         array_splice($lines, $last + 1, 0, array($item));
     } else {
         $body = rtrim(implode("\n", $lines));
+
+        // A block of code left open runs to the end of the text: it is closed
+        // first, or the item would be read as a line of code and never shown.
+        if ($code) {
+            $body .= "\n```";
+        }
+
         $lines = ($body === '') ? array($item) : array($body, '', $item);
     }
 
