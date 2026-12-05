@@ -429,15 +429,21 @@ function pg_office_docx_table_new($near, $rows, $columns, $style, $width)
 /**
  * Makes sure a paragraph follows a table: a table cell and the body each
  * end with a paragraph, and two tables one right after the other are read
- * by a word processor as one.
+ * by a word processor as one. A paragraph the same save deletes does not
+ * count: the table would lose it.
  *
- * @param DOMElement $table
+ * @param DOMElement            $table
+ * @param SplObjectStorage|null $gone  paragraphs the save deletes
  * @return bool whether a paragraph was added
  */
-function pg_office_docx_table_close($table)
+function pg_office_docx_table_close($table, $gone = null)
 {
     for ($node = $table->nextSibling; $node !== null; $node = $node->nextSibling) {
         if (($node instanceof DOMElement) && in_array($node->localName, array('p', 'tbl', 'sdt', 'customXml', 'altChunk', 'sectPr'), true)) {
+            if (($node->localName === 'p') && ($gone !== null) && $gone->contains($node)) {
+                continue;
+            }
+
             if ($node->localName === 'p') {
                 return false;
             }

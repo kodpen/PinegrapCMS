@@ -230,6 +230,35 @@ function test_office_docx_table_width_columns()
 	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[6]), 'one column: the whole text');
 }
 
+// A new table followed only by a paragraph the same save deletes gets a
+// paragraph of its own, so that delete is not refused.
+function test_office_docx_table_before_deleted_paragraph()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$body = array('<w:p><w:r><w:t>P</w:t></w:r></w:p>', '<w:p><w:r><w:t>Q</w:t></w:r></w:p>',
+		'<w:tbl><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr>' . '<w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>C1</w:t></w:r></w:p><w:p><w:r><w:t>C2</w:t></w:r></w:p></w:tc>' . '</w:tr></w:tbl>',
+		'<w:p><w:r><w:t>S</w:t></w:r></w:p>');
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('p' => 1, 'delete' => true),
+		array('after' => 0, 'table' => array('rows' => 1, 'columns' => 1, 'cells' => array(array('Yeni')))),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_contains('<w:p><w:r><w:t>P</w:t></w:r></w:p><w:tbl>', $xml, 'the table after its paragraph');
+	pg_assert_contains('</w:tbl><w:p/><w:tbl>', $xml, 'a paragraph of its own keeps it apart from the table of the file');
+	pg_assert_same(false, strpos($xml, '<w:t>Q</w:t>'), 'the paragraph deleted');
+
+	office_docx_table_test_done($path);
+}
+
 // A cell's second paragraph sent without an alignment is the cell's
 // plain kind, not a copy of the first one's alignment.
 function test_office_docx_table_cell_paragraphs_alone()
