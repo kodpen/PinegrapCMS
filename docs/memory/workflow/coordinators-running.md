@@ -12,8 +12,9 @@ description: Who gives out work since 2026-12-05: two coordinators, 10 workers e
 - Owner (2026-12-05, agent channel): "önce iş adımları ilerlenecek sonra yer varsa hata avı". The places had gone to hunts because the plans' next lines lacked their `free` mark: the architect marks a plan's whole chain at once.
 
 ## What does an open PR hold?
-- Every product file it changes, from its first push, as a draft too, until it lands or is closed. No coordinator gives out work that changes a held file: the step, issue or hunt waits, or is cut so that it leaves the file out.
+- Every product file it changes, from its first push, as a draft too, until it lands or closes. Work that changes a held file is not given out: it waits, or is cut to leave the file out.
 - Before a worker is started: the open PRs' files (`gh api repos/kodpen/pinegrapcms/pulls/<n>/files`) and the map below. A hunt's area and files are written on the map first.
+- A script or stylesheet under `assets/` is held by function and rule block, not whole (`held-file-bundled-sources.md`).
 - Not held: the language shards under `includes/local/` (`tr_add.php` writes them, the landing settles them) and what no PR commits.
 - The open version's migration file is held like any file: two schema steps go one after the other.
 - A hunt that meets a fault in a held file opens a `bug` issue for it and fixes nothing there.
