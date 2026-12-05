@@ -315,7 +315,8 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
  * jobs' tables, else the assistants and the memory entries to choose from.
  *
  * @param array $viewer
- * @return array|false assistants, memory, records_max, sources, filters
+ * @return array|false assistants, memory, records_max, sources, filters,
+ *                     look_days, permissions
  */
 function ws_step_assist_form($viewer)
 {
@@ -334,6 +335,8 @@ function ws_step_assist_form($viewer)
         'sources'     => $list['sources'],
         'filters'     => $list['filters'],
         'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,
+        // The Permissions tab: areas, levels, presets, the site's list.
+        'permissions' => ws_assist_areas_offer($viewer),
     );
 }
 
@@ -394,6 +397,11 @@ function ws_step_assist_check($viewer, $config)
 
     if ($records !== '') {
         return $fail($records);
+    }
+
+    // Nor an area the Permissions tab turns off.
+    if (($config['mode'] === 'list') && (ws_assist_area_level($config['areas'], (string) $sources[$config['source']]['type'], 'read') === 'off')) {
+        return $fail(lang('The records it goes through are in an area turned off on the Permissions tab.'));
     }
 
     $model = (strpos($config['assistant'], 'model:') === 0) && function_exists('ws_model_agent_row') ? ws_model_agent_row(ws_model_agent_id_of($config['assistant'])) : null;

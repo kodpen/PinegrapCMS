@@ -122,6 +122,9 @@ function test_workspace_flow_assist_box_settings()
 		'per_run'     => 20,
 		'skip_same'   => true,
 		'closes_in'   => 24,
+		'areas'       => ws_assist_area_defaults(),
+		'scope'       => array(),
+		'never'       => array(),
 	), ws_step_assist_normalize(array()), 'an empty box');
 	pg_assert_same(ws_step_assist_normalize(array()), ws_step_config_normalize('assist', 'nothing'), 'read through its normalizer');
 
