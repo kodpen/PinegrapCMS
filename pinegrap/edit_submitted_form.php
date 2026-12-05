@@ -1024,18 +1024,14 @@ if (!$_POST) {
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
 
-            // If the form was incomplete before and has now been completed,
-            // then check if custom form actions should be completed (e.g. email alerts).
+            // Incomplete before and completed now: what a completed record
+            // sends (notification e-mails, auto e-mail campaigns, the entry
+            // of the form's open application programme), as the list's
+            // Status and the designer's Publish send it.
             if (!$complete and $new_complete) {
-                // Send notification e-mails and create auto e-mail campaigns.
-                // This logic lives in functions.php so that add_submitted_form.php
-                // can reuse it.  The true argument preserves the original behavior
-                // of only acting on custom forms that have save-for-later enabled.
-                pg_send_custom_form_notifications($custom_form_page_id, $id, $contact_id, true);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
-                // Completed, it becomes an entry of the form's open
-                // application programme, checked for eligibility.
-                pg_application_entry_record($custom_form_page_id, $id);
+                pg_submitted_form_completed_actions($custom_form_page_id, $id, $contact_id);
             }
             
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);

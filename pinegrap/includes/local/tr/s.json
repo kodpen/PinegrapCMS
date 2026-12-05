@@ -7184,6 +7184,7 @@
     "submit-an-article": "haber-gonder",
     "submits the sitemap;": "site haritasını gönderir;",
     "submitted form": "gönderilen form",
+    "submitted form (form name: {var:1}, reference code: {var:2}) was completed in the Page Design Studio": "gönderilen form (form adı: {var:1}, referans kodu: {var:2}) Sayfa Tasarım Stüdyosu'nda tamamlandı",
     "submitted form (form name: {var:1}, reference code: {var:2}) was created": "gönderilen form (form adı: {var:1}, referans kodu: {var:2}) oluşturuldu",
     "submitted form (form name: {var:1}, reference code: {var:2}) was created in the Page Design Studio": "gönderilmiş form (form adı: {var:1}, referans kodu: {var:2}) Sayfa Tasarım Stüdyosu'nda oluşturuldu",
     "submitted form (form name: {var:1}, reference code: {var:2}) was deleted": "gönderilen form (form adı: {var:1}, referans kodu: {var:2}) silindi",

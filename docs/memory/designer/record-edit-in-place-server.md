@@ -5,7 +5,7 @@ module: record_edit
 ---
 
 ## What does it write?
-- One collection item's fields (`custom_form_pages.collection = 1`), never a page's tree: no Publish, no design undo. `includes/fn/record_edit.php`, loaded by `functions.php`.
+- One collection item's fields (`custom_form_pages.collection = 1`), never a page's tree: no design Publish or undo. `includes/fn/record_edit.php`, loaded by `functions.php`.
 - Controls (`pg_rec_edit_control()`, pure): text, rich, number, date, picture, and from RW3 address, choice, check, reference; each kind and how a field of several values is one string: `record-write-field-kinds.md`.
 
 ## Who may write, and what about approval?
@@ -25,8 +25,8 @@ module: record_edit
 - The picture it pointed at before is not deleted (Edit Submitted Form deletes a replaced upload): a chosen picture may be a library file shown elsewhere.
 
 ## Which endpoints?
-- `api.php` actions `record_edit_read` and `record_edit_save` (`includes/panel/record_edit.php`): `any_role`, token checked, body `{item_id, changes}`. Statuses: `ok`/`saved`/`unchanged` 200, `missing` 404, `denied` 403, `conflict`/`approval` 409, `invalid`/`refused` 422.
-- Each answer after a read or save carries `record` (id, form_page_id, reference_code, address_name, title, form_name) and `fields` (id, name, label, control, required, rss, value, file_name, multiline); `rss` is the RSS role (RE2), so the Preview finds a bound post title or picture (`record-edit-in-place-spots.md`).
+- `api.php` actions `record_edit_read`, `record_edit_save` and `record_edit_publish` (`record-write-publish.md`) in `includes/panel/record_edit.php`: `any_role`, token checked, body `{item_id, changes}`. Statuses: `ok`/`saved`/`unchanged`/`published` 200, `missing` 404, `denied` 403, `conflict`/`approval` 409, `invalid`/`refused` 422.
+- Each answer after a read or save carries `record` (id, form_page_id, reference_code, address_name, title, form_name, complete) and `fields` (id, name, label, control, required, rss, value, file_name, multiline); `rss` is the RSS role (RE2), so the Preview finds a bound title or picture (`record-edit-in-place-spots.md`).
 
 ## Which test guards it?
 - `tests/record_edit_test.php`; the `designer` source in `tests/record_revisions_test.php`.
