@@ -203,7 +203,8 @@ StyleDesigner.definePart('newrecord', function (K) {
         var values = {};
         S.set.asked.forEach(function (f) { values[f.id] = S.values[f.id] !== undefined ? S.values[f.id] : (f.value || ''); });
         S.errors = {};
-        if (!String(values[S.set.title] || '').trim()) {
+        // A collection without a Title field has no Title to ask for.
+        if (S.set.title && !String(values[S.set.title] || '').trim()) {
             S.errors[S.set.title] = _sdT('Write a title first.');
             _nrRedraw();
             var t = S.view.querySelector('#sd-nr-f' + S.set.title);
