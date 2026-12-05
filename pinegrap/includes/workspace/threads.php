@@ -987,6 +987,12 @@ function ws_thread_follow_refusal($viewer, $channel, $follow)
         return lang('The discussion was concluded.');
     }
 
+    // Nothing is written in a discussion of an archived channel, and the
+    // change writes a line in it.
+    if ((int) (ws_thread_parent_channel($channel)['archived_at'] ?? 1) > 0) {
+        return lang('This channel is archived. It can be read but not written in.');
+    }
+
     if ($follow && (ws_thread_follow_agent($channel['id']) === '') && (ws_thread_follow_last($thread) === '')) {
         return lang('No assistant was asked in this discussion yet.');
     }
@@ -1338,10 +1344,13 @@ function ws_thread_present($viewer, $thread, $channel)
     $counts = db_item("SELECT COUNT(*) AS total, MAX(id) AS last_id, MAX(created_at) AS last_at FROM ws_messages
         WHERE channel_id = '" . (int) $channel['id'] . "' AND deleted_at = 0 AND sender_kind <> 'system'" . ws_file_group_counted_sql());
     $closed = ((int) $thread['closed_at'] > 0);
+    // Stop and Follow again write a line, which an archived channel's
+    // discussion does not take (ws_thread_follow_refusal()).
+    $parent_archived = ((int) (ws_thread_parent_channel($channel)['archived_at'] ?? 1) > 0);
     $agents = array_values(array_filter(explode(',', (string) $thread['assistants'])));
     $followed = ws_thread_follow_ready() ? ws_thread_follow_clean($thread['follow_agent'] ?? '') : '';
     $followed = ws_thread_follow_reaches($channel, $followed) ? $followed : '';
-    $follow = ws_thread_follow_state($followed, (($followed === '') && $member && !$closed && ws_thread_follow_ready()) ? ws_thread_follow_last($thread) : '', (bool) $member, $closed);
+    $follow = ws_thread_follow_state($followed, (($followed === '') && $member && !$closed && !$parent_archived && ws_thread_follow_ready()) ? ws_thread_follow_last($thread) : '', (bool) $member, $closed || $parent_archived);
     $names = array();
 
     foreach ($agents as $agent) {

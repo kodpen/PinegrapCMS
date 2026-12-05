@@ -48,3 +48,19 @@ function test_ws_threads_join_needs_a_part_in_the_channel()
 	pg_assert_true(strpos($source, 'ws_can_post_channel($viewer, $parent)') !== false, 'joining asks whether the person writes in the channel');
 	pg_assert_true(strpos($source, 'ws_can_read_channel($viewer, $parent)') === false, 'reading the channel, which inspection grants, is not enough');
 }
+
+// Nothing is written in a discussion of an archived channel
+// (ws_can_post_channel()): Stop and Follow again write a line there, so they
+// are refused, and the header does not offer them.
+function test_ws_threads_follow_change_refused_in_an_archived_channel()
+{
+	$refusal = ws_threads_test_source('ws_thread_follow_refusal');
+
+	pg_assert_true(strpos($refusal, 'ws_thread_parent_channel($channel)') !== false, 'the refusal reads the channel the discussion is about');
+	pg_assert_true(strpos($refusal, "'archived_at'") !== false && strpos($refusal, 'This channel is archived. It can be read but not written in.') !== false, 'an archived channel refuses the change');
+
+	$present = ws_threads_test_source('ws_thread_present');
+
+	pg_assert_true(strpos($present, '$parent_archived') !== false, 'the header knows the channel is archived');
+	pg_assert_same(false, ws_thread_follow_state('claude', '', true, true)['can_change'], 'a closed discussion offers no change');
+}
