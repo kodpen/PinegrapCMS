@@ -260,7 +260,11 @@
         part.appendChild(heading(h, t('fl_assist_decisions')));
         grid.appendChild(field(h, 'assist-closes-' + node.id, t('fl_assist_closes_in'), hours));
         grid.appendChild(field(h, 'assist-on-close-' + node.id, t('fl_assist_on_close'), onClose));
-        grid.appendChild(field(h, 'assist-partial-' + node.id, t('fl_assist_partial'), partial));
+        var partialField = field(h, 'assist-partial-' + node.id, t('fl_assist_partial'), partial);
+
+        // The third field takes the row, as the limits' last two do.
+        partialField.classList.add('wsf-assist-limit-wide');
+        grid.appendChild(partialField);
         part.appendChild(grid);
         part.appendChild(K.el('div', 'pg-field-help mt-1', applies ? t('fl_assist_on_close_help') : t('fl_assist_closes_in_help') + ' ' + t('fl_assist_on_close_none')));
         box.appendChild(part);
