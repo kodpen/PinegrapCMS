@@ -1216,8 +1216,17 @@ function ws_model_agent_run($agent, $budget)
             break;
         }
 
-        // The row is read again: a failure or a success above changed it.
-        $agent = ws_model_agent_row((int) $agent['id']) ?: $agent;
+        // The row is read again: a failure or a success above changed it,
+        // and an assistant paused, deleted or left without its key meanwhile
+        // takes no next request (ws_model_kick() leaves them alone too).
+        $agent = ws_model_agent_row((int) $agent['id']);
+        $blocked = $agent ? ws_model_agent_blocked($agent) : 'missing';
+
+        if ($blocked !== '') {
+            $status = ($blocked === 'held') ? 'held' : 'idle';
+            break;
+        }
+
         ws_model_running($agent);
     } while (((time() - $started) < $budget) && (++$guard < 20));
 

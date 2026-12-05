@@ -561,3 +561,16 @@ function test_workspace_model_endpoint_keeps_the_query()
 	pg_assert_same('https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/deployments/d/?api-version=2024-10-21'), 'a base with its query');
 	pg_assert_same('https://r.openai.azure.com/openai/deployments/d/models?api-version=2024-10-21', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21', '/models'));
 }
+
+// An assistant paused, deleted or left without its key while its pass runs
+// takes no next request in that pass: the row read again after each step is
+// asked whether it may still answer.
+function test_workspace_model_run_stops_when_blocked()
+{
+	$source = workspace_model_agents_test_source('ws_model_agent_run');
+	$reread = strpos($source, 'ws_model_agent_row((int) $agent[\'id\'])');
+	$asked = strpos($source, 'ws_model_agent_blocked(', (int) $reread);
+
+	pg_assert_true(($reread !== false) && ($asked !== false), 'the row read again is asked');
+	pg_assert_true(strpos($source, '?: $agent') === false, 'a deleted assistant is not run on its old row');
+}
