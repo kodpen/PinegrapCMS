@@ -150,6 +150,21 @@ function pg_shipment_date($value)
 }
 
 /**
+ * The ship_date an order.shipped event carries: the day, or null for none.
+ * A date cleared on the order screen arrives as '' and an empty DATE column
+ * reads back as '0000-00-00'; the event's field list promises null for both.
+ *
+ * @param  mixed $value
+ * @return string|null
+ */
+function pg_shipment_event_ship_date($value)
+{
+    $day = pg_shipment_date($value);
+
+    return ($day !== '') ? $day : null;
+}
+
+/**
  * The moment written for something that happened on a calendar day.
  *
  * Today is now. An earlier day is its noon: the row keeps a unix time, the

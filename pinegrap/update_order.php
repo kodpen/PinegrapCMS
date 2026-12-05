@@ -323,10 +323,7 @@ function update_order($request) {
             'tracking_numbers' => isset($shipped_recipient['tracking_numbers'])
                 ? array_values($shipped_recipient['tracking_numbers'])
                 : array(),
-            'ship_date'        => (isset($shipped_recipient['ship_date'])
-                && ($shipped_recipient['ship_date'] !== '0000-00-00'))
-                ? $shipped_recipient['ship_date']
-                : null,
+            'ship_date'        => pg_shipment_event_ship_date($shipped_recipient['ship_date'] ?? null),
             'parcels'          => pg_shipment_api_parcels((int) $shipped_recipient['id']),
         ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $shipped_recipient['id']))), array('listeners' => false));
 

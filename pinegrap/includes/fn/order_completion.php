@@ -978,7 +978,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     pg_announce('order.created', array(
         'id'           => $order_id,
-        'order_number' => $order_number
+        'order_number' => (string) $order_number
     ), array('listeners' => false));
 
     // The customer's text and WhatsApp messages, when the store sends them:
