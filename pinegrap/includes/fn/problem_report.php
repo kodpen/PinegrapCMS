@@ -171,6 +171,8 @@ function pg_problem_report_fold_message($message, array $roots = array())
     $rules = array(
         // Addresses with a scheme: a query string or a visitor's page.
         '#\b[a-z][a-z0-9+.\-]*://[^\s\'"<>]+#i' => '<url>',
+        // A query string without a scheme: after a path or a bare script name.
+        '#\?[^\s\'"<>()]*=[^\s\'"<>()]*#' => '?<query>',
         // Quoted values: SQL values, array keys a visitor chose, file names.
         '#\'[^\']*\'#' => '\'?\'',
         '#"[^"]*"#' => '"?"',
@@ -624,11 +626,12 @@ function pg_problem_report_source_integrity($since, $now)
 
 /**
  * What in a text could still name a person or the server: e-mail
- * addresses, IP addresses, the software directory, a full path. Pure.
+ * addresses, IP addresses, the software directory, a full path, a query
+ * string. Pure.
  *
  * @param string   $text
  * @param string[] $roots
- * @return string[] the kinds found: email, ip, path
+ * @return string[] the kinds found: email, ip, path, query
  */
 function pg_problem_report_leaks($text, array $roots = array())
 {
@@ -655,6 +658,10 @@ function pg_problem_report_leaks($text, array $roots = array())
 
     if ($path) {
         $found[] = 'path';
+    }
+
+    if (preg_match('#\?[^\s\'"<>()]*=#', $text)) {
+        $found[] = 'query';
     }
 
     return $found;

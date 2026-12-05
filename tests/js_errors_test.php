@@ -221,3 +221,10 @@ function test_js_errors_store_and_read()
 
 	pg_assert_same(array(), pg_js_error_read($file), 'no file');
 }
+
+// A query string without a scheme or a leading slash goes too.
+function test_js_errors_fold_query_strings()
+{
+	pg_assert_same('Error: GET view_log.php?<query> failed', pg_js_error_fold_message('Error: GET view_log.php?search=john+smith failed'));
+	pg_assert_same('Error: Is it ready? Yes', pg_js_error_fold_message('Error: Is it ready? Yes'));
+}

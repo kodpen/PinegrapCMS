@@ -101,6 +101,7 @@ function pg_js_error_fold_message($message)
     $text = (string) preg_replace('/^Uncaught (?:\(in promise\) )?/i', '', $text);
 
     $text = (string) preg_replace('#\b[a-z][a-z0-9+.\-]*://\S+#i', '<url>', $text);
+    $text = (string) preg_replace('#\?[^\s\'"`<>()]*=[^\s\'"`<>()]*#', '?<query>', $text);
     $text = (string) preg_replace('/[^\s@\'"`<>()]+@[^\s@\'"`<>()]+\.[a-z]{2,}/i', '<email>', $text);
     $text = (string) preg_replace('/(?<![\w:])(?=[0-9a-f:]*[0-9a-f])[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}(?![\w:])/i', '<ip>', $text);
     $text = (string) preg_replace('/\b\d{1,3}(?:\.\d{1,3}){3}\b/', '<ip>', $text);

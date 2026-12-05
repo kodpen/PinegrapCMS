@@ -278,3 +278,15 @@ function test_problem_report_card_html()
 	pg_assert_true(preg_match('/href="data:application\/json;charset=utf-8,([^"]*)"/', $html, $match) === 1, 'a data: link');
 	pg_assert_same(pg_problem_report_json($report), rawurldecode(html_entity_decode($match[1], ENT_QUOTES)));
 }
+
+// A query string goes whole, after a path or after a bare script name, and the
+// scrub catches one another source left in.
+function test_problem_report_fold_query_strings()
+{
+	$roots = array('/var/www/site/pinegrap');
+
+	pg_assert_same('Page not found <path>?<query>', pg_problem_report_fold_message('Page not found /shop/cart.php?email=ada&user=john', $roots));
+	pg_assert_same('GET view_log.php?<query> failed', pg_problem_report_fold_message('GET view_log.php?search=john+smith failed', $roots));
+	pg_assert_same(array('query'), pg_problem_report_leaks('edit_user.php?user=john', $roots));
+	pg_assert_same(array(), pg_problem_report_leaks('Is it ready? Yes', $roots));
+}
