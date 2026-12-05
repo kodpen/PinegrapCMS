@@ -285,6 +285,21 @@ function test_free_work_holder_matches_a_steps_file_tag()
 	pg_assert_same(0, free_work_holder('channel-documents', 'KD3', $titles));
 }
 
+// A title that names the steps file with its ending, as the claim rule
+// writes it ("[plan:<plan file name>]"), holds the step all the same.
+function test_free_work_holder_reads_a_tag_with_the_file_ending()
+{
+	$titles = array(13568 => '[plan:flows-assist-box-steps-4.md] AB10 — Limits and approval tab');
+
+	pg_assert_same(13568, free_work_holder('flows-assist-box', 'AB10', $titles));
+	pg_assert_same(0, free_work_holder('flows-assist', 'AB10', $titles));
+
+	$landed = free_work_landed(array('[plan:flows-assist-box-steps-3.md] AB7 — schema and site settings reader (#13482)'));
+
+	pg_assert_same(array(13482 => '[plan:flows-assist-box-steps-3.md] AB7 — schema and site settings reader'), $landed);
+	pg_assert_same(13482, free_work_holder('flows-assist-box', 'AB7', $landed));
+}
+
 function test_free_work_landed_steps_from_the_log()
 {
 	$landed = free_work_landed(array(
