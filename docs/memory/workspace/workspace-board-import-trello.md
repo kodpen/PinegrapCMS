@@ -4,7 +4,7 @@ description: A Trello board's JSON export read as a new channel's board (BD6 fir
 ---
 
 ## What does the first part of BD6 do?
-- Reads one Trello board export and answers the preview; it writes nothing to the workspace. The window in the New channel window and the batches are the second part (`plans/workspace-board-depth-import.md`).
+- Reads one Trello board export and answers the preview; it writes nothing to the workspace. The window and the batches: `workspace-board-import-write.md`.
 - Endpoint `workspace_board_import.php`: `upload` (multipart, `files[]`, one `.json`) stages and answers the preview; `preview` (JSON, `stage`) answers it again; `discard` drops the stage. Token checked as the notes import does; any workspace member (who may make a channel) may use it.
 
 ## How is the file read?
@@ -24,7 +24,7 @@ description: A Trello board's JSON export read as a new channel's board (BD6 fir
 ## Where is the stage?
 - `data/temp/ws_board_import_<token>/stage.json` (user, created, file, board); the token kept in `$_SESSION['software']['ws_board_import']`, one a session; swept after a day. Write and folder helpers are the notes import's (`ws_note_import_replace()`, `ws_note_import_temp_dir()`).
 
-## What is left for the second part?
-- The import window (three states, `workspace-board-depth-drawing.md` board G), the `import` step in batches (channel, columns from the lists and their statuses, labels, tasks by `ws_task_create()`, comments, members' assignments), `finish`, and the summary line. A Cancelled column for archived cards counts against the 12 columns: settle it there.
+## Where is the write?
+- The window, the `import` and `finish` steps and the summary line: `workspace-board-import-write.md` (BD6 second part).
 
-Related: docs/memory/plans/workspace-board-depth-import.md, docs/memory/workspace/workspace-notes-import.md, docs/memory/workspace/workspace-board-columns.md, docs/memory/workspace/workspace-task-labels.md
+Related: docs/memory/workspace/workspace-board-import-write.md, docs/memory/plans/workspace-board-depth-import.md, docs/memory/workspace/workspace-notes-import.md, docs/memory/workspace/workspace-board-columns.md, docs/memory/workspace/workspace-task-labels.md

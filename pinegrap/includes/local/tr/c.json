@@ -813,6 +813,7 @@
     "Cards of what the telescope points at this season, each with its kind, a short line, its brightness and what you need to see it.": "Teleskobun bu mevsim baktıkları kartlarda: her birinde türü, kısa bir satır, parlaklığı ve görmek için gerekenler.",
     "Cards per area listing each lift with its kind, ride time and seats, its status said with an icon and a word.": "Bölge başına kartlar: her teleferik türü, yolculuk süresi ve koltuk sayısıyla, durumu simge ve sözcükle.",
     "Cards side by side": "Yan yana kartlar",
+    "Cards that could not be written: {var:1}.": "Yazılamayan kartlar: {var:1}.",
     "Cards with more labels than a task takes keep the first ones: {var:1}.": "Bir görevin alabileceğinden çok etiketi olan kartlarda ilk etiketler kalır: {var:1}.",
     "Cards with the same tax number:": "Aynı vergi numarasını taşıyan kartlar:",
     "Cards without a title are left out: {var:1}.": "Başlığı olmayan kartlar alınmaz: {var:1}.",
