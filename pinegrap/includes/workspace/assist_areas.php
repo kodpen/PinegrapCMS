@@ -479,6 +479,40 @@ function ws_assist_gate_answer($facts)
 }
 
 /**
+ * The tier of a job's change for the gate's line six: 3 for a deletion or
+ * an invoice, a kind of ws_change_tier3_types(), a money field, an order's
+ * status or cancellation reason; else 2. Unlike ws_change_tier() a field
+ * the catalogue does not know (or a create-only one) is not raised: the
+ * catalogue refuses it on its own. Pure but for the catalogue.
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param string[]   $fields the names of the fields it writes
+ * @param array|null $types  ws_change_types()
+ * @return int
+ */
+function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
+{
+    if (in_array((string) $action, array('delete', 'invoice'), true) || in_array((string) $type, ws_change_tier3_types(), true)) {
+        return WS_TIER_IRREVERSIBLE;
+    }
+
+    $types = ($types === null) ? ws_change_types() : $types;
+    $kind = $types[(string) $type] ?? array();
+
+    foreach ((array) $fields as $field) {
+        $spec = $kind['fields'][(string) $field] ?? ($kind['create'][(string) $field] ?? null);
+
+        if ((is_array($spec) && ((string) ($spec[0] ?? '') === 'money'))
+            || (((string) $type === 'order') && in_array((string) $field, array('status', 'cancellation_reason'), true))) {
+            return WS_TIER_IRREVERSIBLE;
+        }
+    }
+
+    return WS_TIER_REVERSIBLE;
+}
+
+/**
  * The level a box gives a kind or an action: its area's, read for a kind
  * or action in no ready area (an off area still hides the kind). Pure.
  *

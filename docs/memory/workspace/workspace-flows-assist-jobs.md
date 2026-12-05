@@ -11,7 +11,7 @@ description: Jobs of the flow box "Complete with an assistant": start, gate, bri
 - It writes the job (`config`: settings as filled + `changes_max`, `steps`, `time`, `memory_max`, `box_title`, `flow_name`), posts the work card (`message_id`), one `ws_ai_requests` row (`assist_job_id`, asked by the run's actor in the report channel, `message_id` 0), puts the step waiting on `assist:<job id>`.
 
 ## What does the gate answer?
-- `ws_assist_gate($job, $type, $action, $id)`: the actor's rights, the "Do not touch" lists, the box's areas and narrowing (`ws_assist_job_settings()`) and the site's `ceiling`, by `ws_assist_gate_answer()` (`workspace-flows-assist-areas.md`). `apply` is still only proposed. A refusal answers the model, logs `refused`.
+- `ws_assist_gate($job, $type, $action, $id)`: the actor's rights, the "Do not touch" lists, the box's areas and narrowing (`ws_assist_job_settings()`) and the site's `ceiling`, by `ws_assist_gate_answer()` (`workspace-flows-assist-areas.md`). `apply`: `workspace-flows-assist-applies.md`. A refusal answers the model, logs `refused`.
 
 ## What does the loop do for a job? (`ai.php` branches on `assist_job_id`)
 - `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory as data), `state.changes_max`. Turns `ws_assist_turns()`.

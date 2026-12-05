@@ -7,7 +7,8 @@
  * (includes/workspace/assist_card.php) and the conversation reads it again
  * with its tick while the job works; this file binds its buttons: a row's
  * approve and dismiss (today's change routes), View change (today's change
- * card in a drawer), Approve all, Dismiss all and Stop.
+ * card in a drawer), Undo of a change the job applied, Approve all,
+ * Dismiss all, Undo this run and Stop.
  *
  * assets/js/workspace.js draws the conversation and calls in here with its
  * own helpers. What a reader may do is decided by the server and checked
@@ -118,6 +119,18 @@
             } else if (what === 'dismiss-all') {
                 send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'dismiss' }, function (answer) {
                     h.toast(answer.text, answer.left ? 'warning' : 'success');
+                });
+            } else if (what === 'undo') {
+                send([button], view, h, 'ws_agent_change_undo', { change_id: changeId }, function () {
+                    h.toast(h.t('assist_undone'), 'success');
+                });
+            } else if (what === 'undo-run') {
+                h.ask(h.t('assist_undo_ask', button.getAttribute('data-count')), h.t('assist_undo_run'), true).then(function (yes) {
+                    if (yes) {
+                        send(all(), view, h, 'ws_assist_undo_run', { job_id: card.job_id }, function (answer) {
+                            h.toast(answer.text, answer.failed ? 'warning' : 'success');
+                        });
+                    }
                 });
             } else if (what === 'stop') {
                 h.ask(h.t('assist_stop_ask'), h.t('assist_stop'), true).then(function (yes) {

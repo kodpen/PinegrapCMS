@@ -5008,8 +5008,15 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
-        // A change an agent applied at once within its tier, put back by a
-        // member (agent_tiers.php).
+        // Undo this run: every change an assistant's job applied that is
+        // still open, undone newest first (assist_card.php).
+        case 'ws_assist_undo_run':
+            $result = ws_assist_undo_run($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+
+        // A change an agent or an assistant's job applied at once, put back
+        // by a member (agent_tiers.php).
         case 'ws_agent_change_undo':
             $result = ws_agent_change_undo($viewer, (int) ($request['change_id'] ?? 0));
 

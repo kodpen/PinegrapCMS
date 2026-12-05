@@ -44,6 +44,8 @@ function ws_assist_record_tile($kind, $values)
         'question'    => array('bi-question-lg', 'violet'),
         'waiting'     => array('bi-hourglass-split', ''),
         'decided'     => array('bi-x-lg', ''),
+        'not_applied' => array('bi-exclamation-circle', 'amber'),
+        'undone'      => array('bi-arrow-counterclockwise', ''),
         'stopped'     => array('bi-stop-circle', ''),
         'failed'      => array('bi-exclamation-triangle', 'rose'),
         'ended'       => array('bi-flag', ''),
@@ -199,6 +201,27 @@ function ws_assist_record_sentence($line, $context)
             $text = ($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied'));
 
             return array('text' => $text, 'detail' => $detail);
+
+        case 'not_applied':
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+
+            if (trim((string) ($values['error'] ?? '')) !== '') {
+                $detail[] = trim((string) $values['error']);
+            }
+
+            return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);
+
+        case 'undone':
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            return array('text' => lang('The change was undone'), 'detail' => $detail);
 
         case 'stopped':
             $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
@@ -433,6 +456,8 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'lines'    => array(),
         'empty'    => '',
         'card_url' => (string) ($reader['card_url'] ?? ''),
+        // Undo this run: how many of its changes the reader may still undo.
+        'undo_run' => (int) ($reader['undo_run'] ?? 0),
     );
 
     if (!in_array('started', array_column($lines, 'kind'), true)) {
@@ -600,7 +625,7 @@ function ws_assist_records_of_run($viewer, $run, $graph)
  * @param array $viewer
  * @param array $job
  * @param bool  $edit the reader edits the flow: a failure's reason is theirs to see
- * @return array assistant, memory, names, errors, card_url
+ * @return array assistant, memory, names, errors, card_url, undo_run
  */
 function ws_assist_record_reader($viewer, $job, $edit)
 {
@@ -626,7 +651,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
             }
         }
 
-        if (((string) $line['kind'] === 'stopped') && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }
@@ -640,6 +665,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
         'errors'    => (bool) $edit,
         'card_url'  => ($channel && ws_can_read_channel($viewer, $channel))
             ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $job['message_id'] : '',
+        'undo_run'  => ws_assist_undo_run_offered($viewer, $job),
     );
 }
 
@@ -721,8 +747,19 @@ function ws_assist_record_html($record, $kicker)
         $html .= '</div>';
     }
 
+    $foot = '';
+
+    if ((int) ($record['undo_run'] ?? 0) > 0) {
+        $foot .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-assist-undo-run="' . (int) $record['job_id'] . '"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . h(lang('Undo this run')) . '</button>'
+            . '<span class="pg-text-meta">' . h(lang('within 7 days')) . '</span>';
+    }
+
     if ((string) $record['card_url'] !== '') {
-        $html .= '<div class="wsf-assist-record-foot"><a class="pg-button pg-button-ghost pg-button-sm" href="' . h($record['card_url']) . '">' . h(lang('Open the work card')) . '</a></div>';
+        $foot .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($record['card_url']) . '">' . h(lang('Open the work card')) . '</a>';
+    }
+
+    if ($foot !== '') {
+        $html .= '<div class="wsf-assist-record-foot">' . $foot . '</div>';
     }
 
     return $html . '</section>';

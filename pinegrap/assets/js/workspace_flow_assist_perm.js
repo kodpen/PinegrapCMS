@@ -3,8 +3,8 @@
  *
  * Workspace - the Permissions tab of the flow box "Complete with an
  * assistant" (includes/workspace/assist_areas.php): the preset, a row for
- * each ready area with its level, "Scope" (what an area is narrowed to,
- * opened with Narrow) and "Do not touch" (the box's own records with ×, an
+ * each ready area with its level, "Changes that cannot be undone", "Scope"
+ * (what an area is narrowed to, opened with Narrow) and "Do not touch" (the box's own records with ×, an
  * add row that searches pages, forms and records by name, and the site's
  * entries, which cannot be removed here).
  *
@@ -30,7 +30,7 @@
     'use strict';
 
     // The levels' words, as ws_assist_areas_js_strings() names them.
-    var LEVEL_WORDS = { off: 'fl_assist_level_off', read: 'fl_assist_level_read', propose: 'fl_assist_level_propose' };
+    var LEVEL_WORDS = { off: 'fl_assist_level_off', read: 'fl_assist_level_read', propose: 'fl_assist_level_propose', apply: 'fl_assist_level_apply' };
     var PRESET_WORDS = { reads: 'fl_assist_preset_reads', editor: 'fl_assist_preset_editor', full: 'fl_assist_preset_full', custom: 'fl_assist_preset_custom' };
 
     // The kinds the "Do not touch" search looks in.
@@ -110,6 +110,7 @@
 
         drawPreset(box, node, h);
         drawAreas(box, node, h);
+        drawTier3(box, node, h);
         drawScope(box, node, h);
         drawNever(box, node, h);
     }
@@ -185,6 +186,28 @@
             list.appendChild(row);
         });
         box.appendChild(list);
+    }
+
+    // "Changes that cannot be undone": a deletion, a price, an order's
+    // status (tier 3), off unless chosen; with it on they are proposed, and
+    // applied at once only where the site allows it too.
+    function drawTier3(box, node, h) {
+        var K = h.K;
+        var t = K.t;
+        var row = K.el('div', 'wsf-assist-tier3 mb-5');
+        var on = K.form.switchRow(t('fl_assist_tier3'), node.config.tier3 === true);
+
+        on.row.classList.add('wsf-assist-switch');
+        on.row.appendChild(K.el('span', 'pg-text-meta', ' · ' + t('fl_assist_tier3_help')));
+        on.input.disabled = !h.edit;
+        on.input.setAttribute('data-refocus', 'assist-tier3-' + node.id);
+        on.input.addEventListener('change', function () {
+            node.config.tier3 = on.input.checked;
+            h.changed();
+        });
+        row.appendChild(on.row);
+        row.appendChild(K.el('span', 'pg-pill pg-tone-rose', t('fl_assist_tier3_pill')));
+        box.appendChild(row);
     }
 
     // The areas that can be narrowed now: a records area by forms, a page
