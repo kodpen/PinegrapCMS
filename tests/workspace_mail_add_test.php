@@ -245,3 +245,16 @@ function test_workspace_mail_add_return_presses_the_step_button()
 	pg_assert_contains("['next', 'test', 'finish']", $script, 'the step\'s fill buttons');
 	pg_assert_contains('event.preventDefault();', $script);
 }
+
+// A starting point is a fresh choice: the server typed for another one is
+// cleared. No server kept it, and Finish refused "Enter the password for
+// this server and user." on a field of the skipped Sign in step.
+function test_workspace_mail_add_start_clears_another_starts_server()
+{
+	$script = ws_mail_add_script();
+
+	pg_assert_contains("function clearServer(root) {", $script);
+	pg_assert_contains("['host', 'port', 'user', 'password', 'connection_id']", $script, 'the server fields');
+	pg_assert_contains("if ((card.value === '') || (card.value !== provider(root))) {", $script, 'No server, or another starting point');
+	pg_assert_true(strpos($script, 'clearServer(root);') < strpos($script, "set(field(root, 'provider'), card.value);"), 'cleared before the service is set');
+}

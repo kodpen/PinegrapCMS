@@ -610,6 +610,16 @@ function ws_mail_add_script()
                 }
             }
 
+            // The server typed for another starting point, cleared: No server
+            // would keep it (Finish then asked for its password on the step
+            // it skipped), and another service would sign in to it.
+            function clearServer(root) {
+                [\'host\', \'port\', \'user\', \'password\', \'connection_id\'].forEach(function (name) {
+                    // Every starting point reads IMAP over TLS on 993.
+                    set(field(root, name), (name === \'port\') ? \'993\' : \'\');
+                });
+            }
+
             // Sign in ends with Test connection when the server is typed
             // here: another server, or Gmail\'s app password.
             function typed(root) {
@@ -727,6 +737,10 @@ function ws_mail_add_script()
                         }
 
                         return;
+                    }
+
+                    if ((card.value === \'\') || (card.value !== provider(root))) {
+                        clearServer(root);
                     }
 
                     set(field(root, \'provider\'), card.value);
