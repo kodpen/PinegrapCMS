@@ -110,6 +110,15 @@ function test_country_form_required_errors_refuse_a_value_over_the_column()
 	pg_assert_same(lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('Code'), 50))), $errors['code'], 'the length message names the field');
 }
 
+function test_country_form_edit_delete_skips_the_browser_check()
+{
+	// A blank name or code, or days the browser refuses, must not hold back
+	// Delete: the server never checks the fields on a delete.
+	pg_assert_true(
+		(bool) preg_match('/name="submit_delete" value="Delete"[^>]*formnovalidate/', file_get_contents(PG_FUNCTIONS_DIR . '/edit_country.php')),
+		'Edit Country\'s Delete button carries formnovalidate, as Edit State\'s does');
+}
+
 function test_country_form_card_marks_a_missing_name()
 {
 	$html = pg_country_form_card(null);
