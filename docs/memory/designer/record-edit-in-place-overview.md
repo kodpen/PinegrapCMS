@@ -24,6 +24,10 @@ module: record_edit
 - `record-edit-in-place-canvas-row.md` (RE4, #11690): the canvas and palette row, `preview_record_open`, the link for a product or an event.
 - The drawing: `designer-record-edit-drawing.md` (boards R1 to R3) and `designer-record-edit-drawing-save.md` (R4 to R6); it decides where words and drawing differ (`workflow/screen-follows-drawing.md`).
 
+## How is a record written on its page?
+- Owner (2026-12-04, `workflow/decisions-made-product-159.md`): a post is added and written in the designer on the page that shows it, drawing `record-write-on-page-drawing.md`. Same rules as above; a record stays a `forms` row, no product or event; translation, history and rows stay on its own screen.
+- Files: `record-write-content-tab.md`, `-new-post.md`, `-fields-panel.md`, `-field-kinds.md`, `-publish.md`, `-warnings.md`, `-site-link.md` (the site's "Edit record").
+
 ## How is a new control or kind added?
 - A field kind: `pg_rec_edit_control()` on the server, `accepts()` in `pg_record_edit_spots.js` for the property, the control in `style_designer_recordedit.js`; tests in `tests/record_edit_test.php`, `record_edit_spots_test.php`, `record_edit_preview_test.php`.
 - Another record kind written in place needs its own writer with history and the owner's yes; until then it gets "Open the record" (`pg_rec_edit_open_screen()`).

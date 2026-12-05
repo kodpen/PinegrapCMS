@@ -5,7 +5,7 @@ module: record_edit, record_content, record_new
 ---
 
 ## Which area and files?
-- Steps RW1 to RW3 of `plans/record-write-on-page.md`: `includes/fn/record_content.php`, `record_new.php`, `record_edit.php`, the designer sub actions `content_records` and `record_new_*`, the host `openRecord()` in `style_designer.src.js`, the parts `newrecord` and `recordedit`. PR `[iş] Bug hunt: writing a record on its page`.
+- Writing a record on its page, RW1 to RW3 (`designer/record-edit-in-place-overview.md`): `includes/fn/record_content.php`, `record_new.php`, `record_edit.php`, the designer sub actions `content_records` and `record_new_*`, the host `openRecord()` in `style_designer.src.js`, the parts `newrecord` and `recordedit`. PR `[iş] Bug hunt: writing a record on its page`.
 
 ## What was fixed?
 - A row of the Content tab, or a record made by "New post", whose record the record page's view filters leave out: the Preview drew the page's default record and "Edit content here" turned on for that other record. `openRecord()` now names the record (`_sdRecEdit.want.record`) and the part's `read()` turns the switch on only for it.

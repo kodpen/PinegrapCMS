@@ -30,4 +30,4 @@ description: Drawing of a record written on its page, boards W1 to W3 in words: 
 5. The foot bar, dark: "3 changes · <title>" with the "Draft" pill, then "Discard" (quiet), "Save to the record" (primary), "Publish" (success, only for a record that is not live).
 6. Under 900 px the panel is a sheet opened by a "Fields" button of the foot bar; the bar's buttons keep their labels down to 390 px.
 
-Related: docs/memory/plans/record-write-on-page.md, docs/memory/designer/designer-record-edit-drawing.md, docs/memory/designer/designer-pages-window.md
+Related: docs/memory/designer/record-edit-in-place-overview.md, docs/memory/designer/designer-record-edit-drawing.md, docs/memory/designer/designer-pages-window.md

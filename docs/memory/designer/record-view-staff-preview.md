@@ -22,7 +22,9 @@ module: widgets
 
 ## What does the page send?
 - 200, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store` (`pg_sw_record_staff_preview_headers()`), and `pg_page_cache_personal('record_staff_preview')`: the page cache neither keeps nor serves it. `get_page.php` calls `pg_sw_record_staff_preview_inject()` before `pg_page_cache_apply()`.
-- The strip, right after `<body>`, outside the design's tree, in the page flow (never over the editor toolbar): "This record is not live. Only staff who may edit it see this page." and "Edit record" (the panel's edit screen, back to the page). Own colours, light and a `[data-bs-theme="dark"]` variant; right padding clears the editor's button box, fixed top right.
+- The strip, right after `<body>`, outside the design's tree, in the page flow (never over the editor toolbar): "This record is not live. Only staff who may edit it see this page."
+- Its links: "Edit record", the designer on the record with "Edit content here" on, then "Open the record" (the panel's edit screen, back to the page); only the panel's screen as "Edit record" where the person may not change the page in the designer (`record-write-site-link.md`).
+- Own colours, light and a `[data-bs-theme="dark"]` variant; right padding clears the editor's button box, fixed top right.
 
 ## What does the panel show?
 - Submitted Form screen (`edit_submitted_form.php`), Summary card: "View on the page" (new tab) beside "Workspace", only for a record that is not live (`rows`) whose form has a designed record page (`pg_ap_record_page()`). A live record gets no button, as before.
