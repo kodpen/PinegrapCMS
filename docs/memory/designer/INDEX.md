@@ -260,6 +260,7 @@
 - design-template-mail-frame-light.md: Every design template's E-mail Frame is data-bs-theme="light" so the 600 px E-mail Card stays light under a dark page theme; the test over all templates (#10070).
 - design-template-marina-pages.md: Marina template 2.0.0: home, berths, the kind pages and arriving on the Marina blocks: the builders, each page's composition, motion, what left, the test
 - design-template-marina.md: Marina template (pinegrap-marina): kinds of berth, rates as words, Charter Boats and Events collections, berth requests, charter enquiries, event entries, no shop, pmn- look, tests.
+- design-template-market-reviews-favourites.md: Marketplace template 1.1.0 (TR6): product reviews with stars under every product, the Favourites page and its links, the market's Google reviews under the home page's promises, its features
 - design-template-market.md: Marketplace template (pinegrap-market): makers as a Sellers collection beside the store's catalog, one cart, maker applications and order help followed from the account, pmk- look, tests.
 - design-template-museum-pages.md: Museum template 2.0.0: home, exhibitions and collection on the Museum blocks: the builders, each page's composition, motion, what left, the test
 - design-template-museum.md: Museum template (pinegrap-museum): exhibitions and highlights as collections, event place and school visit requests, tickets and membership in the shop, timed entry, pmz- look, tests.
@@ -282,6 +283,7 @@
 - design-template-podcast-pages.md: Podcast Network 2.0.0: home, sponsorship, listening and hosts pages on the Podcast blocks and Stats, Steps, Team blocks; builders, limits, phone and dark fixes, test
 - design-template-podcast.md: Podcast Network template (pinegrap-podcast): podcasts and episodes as collections, bound player, sponsorship and pitch requests, supporters' membership folder, ppd- look, tests.
 - design-template-portfolio.md: Web Designer Portfolio template (pinegrap-portfolio): case studies as a collection, services with three packages, a project brief followed from the account, pdp- look, tests.
+- design-template-realestate-booking-map.md: Real Estate template 1.1.0 (TR5, #13413): a viewing booked at a free time on book_online beside the request, the Map of places over the Office Places list, features, sample viewings
 - design-template-realestate.md: Real Estate Agency template (pinegrap-realestate): listings as a collection, neighbourhoods, agents, viewing and valuation requests followed from the account, pre- look, tests.
 - design-template-record-schema.md: What the built-in design templates preset for record pages: Item page (ItemPage) on every non-article collection form, sample photos ending in .jpg so sample records carry a picture (TP1)
 - design-template-recruitment.md: Recruitment Agency template (pinegrap-recruitment): jobs as a collection, applications and staff requests followed from the account, Career Advice, job alerts, no shop, prc- look, tests.
