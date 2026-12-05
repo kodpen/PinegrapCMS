@@ -415,12 +415,23 @@ function ws_api_plan_item_refused($result)
 /**
  * What a rehearsed plan item write would write (ws_event_save_check()).
  *
+ * The customer of a visit is echoed when the request sent it; one the item
+ * keeps is told only where the key may name it (ws_api_plan_item_contacts()),
+ * as GET shows it, else null.
+ *
  * @param array $checked
+ * @param bool  $sent     the request sent contact_id
+ * @param array $contacts ws_api_plan_item_would_contacts()
  * @return array
  */
-function ws_api_plan_item_would($checked)
+function ws_api_plan_item_would($checked, $sent, $contacts)
 {
     $item = $checked['item'];
+    $contact_id = (int) ($item['contact_id'] ?? 0);
+
+    if (($contact_id > 0) && !$sent && !(isset($contacts[$contact_id]) && ($contacts[$contact_id] !== null))) {
+        $contact_id = null;
+    }
 
     return array(
         'id'        => ((int) $checked['event_id'] > 0) ? (int) $checked['event_id'] : null,
@@ -431,8 +442,27 @@ function ws_api_plan_item_would($checked)
         'ends_at'   => api_time($item['ends_at']),
         'all_day'   => (bool) $item['all_day'],
         'people'    => array_values(array_map('intval', $item['people'])),
-        'contact_id' => (int) ($item['contact_id'] ?? 0),
+        'contact_id' => $contact_id,
     );
+}
+
+/**
+ * The customer a rehearsed write keeps, looked up as GET names it: none
+ * outside a dry run, when the request sent contact_id or the item names
+ * nobody.
+ *
+ * @param array $viewer
+ * @param array $params  the request
+ * @param array $checked ws_event_save_check()
+ * @return array ws_api_plan_item_contacts()
+ */
+function ws_api_plan_item_would_contacts($viewer, $params, $checked)
+{
+    if (!api_dry_run_requested() || array_key_exists('contact_id', $params) || ((int) ($checked['item']['contact_id'] ?? 0) <= 0)) {
+        return array();
+    }
+
+    return ws_api_plan_item_contacts($viewer, array(array('kind' => $checked['item']['kind'], 'contact_id' => $checked['item']['contact_id'])));
 }
 
 function ws_api_plan_items_create($params)
@@ -448,7 +478,7 @@ function ws_api_plan_items_create($params)
         ws_api_plan_item_refused($checked);
     }
 
-    api_dry_run_stop('created', 'workspace_plan_item', ws_api_plan_item_would($checked));
+    api_dry_run_stop('created', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
 
     $result = ws_event_save($viewer, $data);
 
@@ -475,7 +505,7 @@ function ws_api_plan_items_update($params)
         ws_api_plan_item_refused($checked);
     }
 
-    api_dry_run_stop('updated', 'workspace_plan_item', ws_api_plan_item_would($checked));
+    api_dry_run_stop('updated', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
 
     $result = ws_event_save($viewer, $data);
 
