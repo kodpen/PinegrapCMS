@@ -309,3 +309,14 @@ function test_api_form_record_view_fixed_value_wins()
 
 	pg_assert_same(4, count(api_form_live_filters($filters, array(), true)), 'every row is checked');
 }
+
+// The body keeps its column width when its field has a role of its own (a
+// rich text body that is also the feed's description, role summary).
+function test_api_form_record_view_body_width_with_its_own_role()
+{
+	$parts = api_form_view_parts(api_form_record_view_test_tree(), api_form_record_view_test_fields());
+
+	$frame = api_form_frame_parts($parts, array('body' => 'summary'), array('body' => true), array());
+
+	pg_assert_same(array('field' => 'body', 'width' => 680), $frame['body'], 'the body and its column');
+}
