@@ -5,7 +5,7 @@ module: seo, ai_crawlers
 ---
 
 ## Does a noindex page get a `Disallow` line?
-- No, since #13079 (2026.11.0). Owner (2026-12-05): robots.txt never lists a noindex page, no per-page switch. `get_robots.txt.php` reads no page row and passes no page rules to `pg_robots_txt_content()`; `pg_build_robots_disallow_rules()` and `pg_tr_robots_rules()` / `pg_tr_robots_render()` are gone.
+- No, since #13079 (2026.11.0). Owner (2026-12-05): robots.txt never lists a noindex page, no per-page switch (`workflow/decisions-made-product-167.md`). `get_robots.txt.php` reads no page row and passes no page rules to `pg_robots_txt_content()`; `pg_build_robots_disallow_rules()` and `pg_tr_robots_rules()` / `pg_tr_robots_render()` are gone.
 - Why: robots.txt is public. A Disallow line published unlisted addresses meant to be reached only by their link (a quote page holding a customer's name and a token, and its translated copy). And a page blocked from crawling is never fetched, so its noindex tag is never read.
 - The page stays out by its `noindex` meta tag and `X-Robots-Tag` header (`page-noindex-switch.md`). Test: `tests/robots_noindex_pages_test.php`.
 - An operator who wants a page uncrawled writes the rule in Additional robots.txt Content (Site Settings > SEO).
