@@ -186,6 +186,22 @@ function ws_palette_sender_name($row, $people, $mail = array())
 }
 
 /**
+ * Where a found message was written, as its line says it: a channel by its
+ * name after a #; a direct message, whose channel row has no name, by the
+ * other person (ws_record_ref_where()), else "Direct message". Pure.
+ *
+ * @param array  $channel    the channel row (kind, name)
+ * @param string $other_name a direct message's other person, '' for none
+ * @return string
+ */
+function ws_palette_where($channel, $other_name)
+{
+    $where = ws_record_ref_where($channel, $other_name);
+
+    return ((string) ($channel['kind'] ?? '') === 'direct') ? $where['name'] : '#' . $where['name'];
+}
+
+/**
  * Message rows as lines of the answer.
  *
  * @param array   $viewer
@@ -216,6 +232,7 @@ function ws_palette_message_items($viewer, $rows, $type, $query)
 
     // A voice message found by its transcript shows the transcript.
     $heard = function_exists('ws_voice_transcripts') ? ws_voice_transcripts($rows) : array();
+    $wheres = array();
     $out = array();
 
     foreach ($rows as $row) {
@@ -237,7 +254,13 @@ function ws_palette_message_items($viewer, $rows, $type, $query)
             $title = (string) $row['file_name'];
         }
 
-        $sub = array('#' . (string) $channel['name']);
+        // Read once per channel: a direct message names the other person.
+        if (!array_key_exists((int) $channel['id'], $wheres)) {
+            $other = ((string) ($channel['kind'] ?? '') === 'direct') ? ws_direct_other_id($channel, (int) $viewer['id']) : 0;
+            $wheres[(int) $channel['id']] = ws_palette_where($channel, ($other > 0) ? ws_person_name($other) : '');
+        }
+
+        $sub = array($wheres[(int) $channel['id']]);
         $sender = ws_palette_sender_name($row, $people, $mail);
 
         if ($sender !== '') {
