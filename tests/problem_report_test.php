@@ -339,3 +339,13 @@ function test_problem_report_fold_non_ascii_email()
 	pg_assert_same('Mail to <email> failed', pg_problem_report_fold_message('Mail to ali@çiçek.com failed'));
 	pg_assert_same(array('email'), pg_problem_report_leaks('to ali@çiçek.com'));
 }
+
+// A colon-separated list of paths (open_basedir, include_path) loses every path, not only the first.
+function test_problem_report_fold_path_lists()
+{
+	$roots = array('/var/www/site/pinegrap');
+
+	pg_assert_same('is_readable(): open_basedir restriction in effect. File(<path>) is not within the allowed path(s): (<path>:<path>:<path>)', pg_problem_report_fold_message('is_readable(): open_basedir restriction in effect. File(/home/ada/x) is not within the allowed path(s): (/var/www/site:/tmp:/home/ada/lib)', $roots));
+	pg_assert_same('include_path=.:<path>:<path>', pg_problem_report_fold_message('include_path=.:/usr/share/php:/home/ada/lib', $roots));
+	pg_assert_same(array('path'), pg_problem_report_leaks('allowed path(s): (<path>:/home/ada/lib/)', $roots));
+}
