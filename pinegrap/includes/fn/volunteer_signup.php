@@ -472,7 +472,9 @@ function _pg_volunteer_swap_finish(array $programme, array $shift, array $offere
  */
 function _pg_volunteer_signup_give_up(array $programme, array $shift, array $own, &$signed)
 {
-    if (!db_q("UPDATE volunteer_signups SET state = 'cancelled', offered_at = 0, cancelled_at = UNIX_TIMESTAMP(), updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = ?", array((int) $own['id'], $own['state'])) || (mysqli_affected_rows(db::$con) < 1)) {
+    // A waiting row never held a place: it keeps no cancel stamp, so the
+    // report never counts it as a late cancel, whoever gave it up.
+    if (!db_q("UPDATE volunteer_signups SET state = 'cancelled', offered_at = 0, cancelled_at = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND state = ?", array(($own['state'] === 'signed') ? time() : 0, (int) $own['id'], $own['state'])) || (mysqli_affected_rows(db::$con) < 1)) {
         return false;
     }
 
