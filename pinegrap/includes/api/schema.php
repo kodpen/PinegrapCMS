@@ -3257,7 +3257,7 @@ function api_schema() {
 			'handler' => 'api_calendar_events_list',
 			'returns' => array('list' => 'CalendarEvent'),
 			'summary' => 'Events on the calendars',
-			'description' => 'In date order, cursor paged. A repeating event is answered once, with its first start and end and its recurrence rule: unit (day, week, month, year), times (how many repeats follow the first), days (the weekdays a daily or weekly repeat is limited to) and month_by (date or weekday). skipped_occurrences numbers the repeats that were cancelled. Times are the site\'s wall-clock times written with its offset. Only events on calendars the owner may open are listed.',
+			'description' => 'In date order, cursor paged. A repeating event is answered once, with its first start and end and its recurrence rule: unit (day, week, month, year), times (how many repeats follow the first), days (the weekdays a daily repeat is limited to; a weekly repeat keeps the weekday of its first start) and month_by (date or weekday). skipped_occurrences numbers the repeats that were cancelled. Times are the site\'s wall-clock times written with its offset. Only events on calendars the owner may open are listed.',
 			'params'  => array(
 				array('name' => 'calendar_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only events on this calendar.'),
 				array('name' => 'published',     'in' => 'query', 'type' => 'bool'),

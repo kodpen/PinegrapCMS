@@ -39,17 +39,35 @@ function test_api_calendars_one_off_event_has_no_rule()
 	pg_assert_same(null, api_calendar_event_recurrence(api_calendars_test_row()), 'no repeat');
 }
 
-function test_api_calendars_weekly_rule_lists_its_days()
+function test_api_calendars_daily_rule_lists_its_days()
+{
+	$rule = api_calendar_event_recurrence(api_calendars_test_row(array(
+		'recurrence' => '1', 'recurrence_number' => '4', 'recurrence_type' => 'day',
+		'recurrence_day_mon' => '1', 'recurrence_day_thu' => '1',
+	)));
+
+	pg_assert_same('day', $rule['unit'], 'unit');
+	pg_assert_same(4, $rule['times'], 'times');
+	pg_assert_same(array('mon', 'thu'), $rule['days'], 'days');
+	pg_assert_same(null, $rule['month_by'], 'month_by only for a monthly repeat');
+}
+
+// The calendar repeats a weekly event every seven days from its start and
+// never reads the weekday columns for it (get_calendar_event() and the
+// widget's expansion), so a rule that listed them would make a client draw
+// the event on every listed weekday.
+function test_api_calendars_weekly_rule_has_no_days()
 {
 	$rule = api_calendar_event_recurrence(api_calendars_test_row(array(
 		'recurrence' => '1', 'recurrence_number' => '4', 'recurrence_type' => 'week',
-		'recurrence_day_mon' => '1', 'recurrence_day_thu' => '1',
+		'recurrence_day_sun' => '1', 'recurrence_day_mon' => '1', 'recurrence_day_tue' => '1',
+		'recurrence_day_wed' => '1', 'recurrence_day_thu' => '1', 'recurrence_day_fri' => '1',
+		'recurrence_day_sat' => '1',
 	)));
 
 	pg_assert_same('week', $rule['unit'], 'unit');
 	pg_assert_same(4, $rule['times'], 'times');
-	pg_assert_same(array('mon', 'thu'), $rule['days'], 'days');
-	pg_assert_same(null, $rule['month_by'], 'month_by only for a monthly repeat');
+	pg_assert_same(null, $rule['days'], 'a weekly repeat keeps the weekday of its start');
 }
 
 function test_api_calendars_monthly_rule_says_how_it_lands()
@@ -65,7 +83,7 @@ function test_api_calendars_monthly_rule_says_how_it_lands()
 
 	pg_assert_same('date', $by_date['month_by'], 'same date each month');
 	pg_assert_same('weekday', $by_weekday['month_by'], 'same weekday of the same week');
-	pg_assert_same(null, $by_date['days'], 'days only for a daily or weekly repeat');
+	pg_assert_same(null, $by_date['days'], 'days only for a daily repeat');
 }
 
 function test_api_calendars_time_carries_the_site_offset()

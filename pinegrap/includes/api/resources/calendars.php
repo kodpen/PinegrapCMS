@@ -116,8 +116,10 @@ function api_calendar_event_recurrence($row) {
 		'month_by' => null
 	);
 
-	// A weekly or daily repeat can be limited to days of the week.
-	if (in_array($rule['unit'], array('day', 'week'), true)) {
+	// A daily repeat can be limited to days of the week. A weekly repeat is
+	// every seven days from its start: the calendar never reads the weekday
+	// columns for it, so they are not part of its rule.
+	if ($rule['unit'] === 'day') {
 
 		$rule['days'] = array();
 
