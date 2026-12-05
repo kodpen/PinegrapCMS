@@ -1,6 +1,6 @@
 ---
 name: zone-whole-country
-description: A tax or shipping zone that lists a country and none of its states covers the whole country (owner, poll 29): pg_zone_address_zones(), both lookups, the 11.0.301 notice; a state delete or move drops the country instead of widening
+description: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535)
 module: store_zones
 ---
 
