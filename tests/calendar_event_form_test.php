@@ -308,3 +308,25 @@ function test_calendar_event_form_repeating_multi_day_event_is_checked_to_its_la
 
 	pg_assert_same(array('3 2026-01-30 00:00 - 2026-01-31 23:59', '3 2026-02-28 00:00 - 2026-03-01 23:59'), $calls);
 }
+
+function test_calendar_event_form_repeating_event_reports_every_taken_location()
+{
+	$calls = array();
+	$locations = array(array('id' => '1', 'name' => 'A'), array('id' => '2', 'name' => 'B'));
+
+	// Both rooms are taken on the first instance: the check stopped at the
+	// first room, so the second one's clash came up only on the next save.
+	// A room already found taken is not asked again for later instances.
+	pg_calendar_event_form_instance_conflicts(array(0 => '2026-12-07', 1 => '2026-12-14'), array(), $locations, '2026-12-07 10:00', '2026-12-07 11:00', calendar_event_form_test_checker($calls, array('1 2026-12-07 10:00', '2 2026-12-07 10:00')));
+
+	pg_assert_same(array('1 2026-12-07 10:00 - 2026-12-07 11:00', '2 2026-12-07 10:00 - 2026-12-07 11:00'), $calls);
+}
+
+function test_calendar_event_form_repeating_event_skips_cancelled_instances()
+{
+	$calls = array();
+
+	pg_calendar_event_form_instance_conflicts(array(0 => '2026-12-07', 1 => '2026-12-14', 2 => '2026-12-21'), array('1'), array(array('id' => '1', 'name' => 'A')), '2026-12-07 10:00', '2026-12-07 11:00', calendar_event_form_test_checker($calls, array()));
+
+	pg_assert_same(array('1 2026-12-07 10:00 - 2026-12-07 11:00', '1 2026-12-21 10:00 - 2026-12-21 11:00'), $calls);
+}

@@ -217,7 +217,9 @@ function pg_calendar_event_form_check_window($start_time, $end_time)
  * the event's end time as many days later as the event's end is after its
  * start (pg_calendar_occurrence_window()), so an overnight or multi-day
  * event is checked to its real end. An instance cancelled on its own
- * ($exceptions, instance numbers) is skipped.
+ * ($exceptions, instance numbers) is skipped. Every location is checked on
+ * each instance until its first conflict, which is marked once; later
+ * instances leave it out.
  *
  * @param array    $dates      instance number => 'Y-m-d' (pg_calendar_event_recurrence_dates())
  * @param array    $exceptions instance numbers to skip
@@ -238,10 +240,14 @@ function pg_calendar_event_form_instance_conflicts(array $dates, array $exceptio
         $instance_start = date('Y-m-d H:i', $window[0]);
         $instance_end = date('Y-m-d H:i', $window[1]);
 
-        foreach ($locations as $location) {
+        foreach ($locations as $key => $location) {
             if ($conflicts($location, $instance_start, $instance_end)) {
-                break;
+                unset($locations[$key]);
             }
+        }
+
+        if (!$locations) {
+            return;
         }
     }
 }
@@ -435,7 +441,7 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
 
         // A repeating event is checked instance by instance; on the edit
         // screen an instance cancelled on its own is skipped. A location
-        // stops being checked for an instance at its first conflict there.
+        // stops being checked after its first conflict.
         } elseif ($selected_locations) {
             $calendar_event_exceptions = array();
 
