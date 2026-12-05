@@ -795,6 +795,18 @@ function test_mcp_client_a_final_line_end_is_refused()
 	pg_assert_same(null, pg_mcp_client_task(array('taskId' => "t\n")), 'a task id ending in a line end');
 }
 
+// A server's tool list is somebody else's JSON: a name, title or description
+// that is not text is not taken as the word "Array".
+function test_mcp_client_tool_fields_that_are_not_text()
+{
+	pg_assert_same(null, pg_mcp_client_tool_normalise(array('name' => array('search')), '{}'), 'a name that is a list');
+
+	$tool = pg_mcp_client_tool_normalise(array('name' => 'a', 'title' => array('x'), 'description' => array('y'), 'annotations' => array('title' => 'Search')), '{}');
+
+	pg_assert_same('Search', $tool['title'], 'a title that is not text gives way to the hints\' title');
+	pg_assert_same('', $tool['description'], 'a description that is not text');
+}
+
 function test_mcp_client_headers_strip_line_breaks()
 {
 	$conn = pg_mcp_client_connection('https://a.example.com/mcp', array("X-Key: a\r\nX-Other: b", 'not a header'));
