@@ -414,3 +414,14 @@ function test_cloud_picker_name_gets_its_extension_from_the_type()
 	pg_assert_same('Teklif.docx', pg_cloud_picker_onedrive_meta(array('name' => 'Teklif', 'size' => 4096, 'file' => array('mimeType' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')))['name'], 'a OneDrive item');
 	pg_assert_same('Teklif', pg_cloud_picker_onedrive_meta(array('name' => 'Teklif', 'file' => array()))['name'], 'no type reported');
 }
+
+// A Drive shortcut has no bytes either, but it is no Docs, Sheets or Slides
+// file: the refusal says what it is and what to pick instead.
+function test_cloud_picker_google_shortcut_is_named_as_one()
+{
+	$shortcut = pg_cloud_picker_google_meta(array('name' => 'Fiyat listesi.pdf', 'mimeType' => 'application/vnd.google-apps.shortcut'));
+
+	pg_assert_true(!$shortcut['ok'], 'a shortcut is refused');
+	pg_assert_contains('shortcut', $shortcut['error'], 'as a shortcut');
+	pg_assert_true(strpos($shortcut['error'], 'Docs, Sheets or Slides') === false, 'not as a Docs file');
+}

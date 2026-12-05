@@ -235,6 +235,14 @@ function pg_cloud_picker_google_meta($data)
         return array('ok' => false, 'error' => lang('The chosen file could not be found.'), 'name' => '', 'size' => 0);
     }
 
+    // The Picker lists shortcuts beside files; the id is the shortcut's own,
+    // which has no bytes, and drive.file reaches only what was picked.
+    if ($type === 'application/vnd.google-apps.shortcut') {
+        return array('ok' => false, 'name' => $name, 'size' => 0, 'error' => lang(array(
+            'string' => '{var:1} is a shortcut in Google Drive. Pick the file it points to instead.',
+            'vars'   => array($name))));
+    }
+
     if (strpos($type, 'application/vnd.google-apps.') === 0) {
         return array('ok' => false, 'name' => $name, 'size' => 0, 'error' => lang(array(
             'string' => '{var:1} is a Google Docs, Sheets or Slides file. Download it from Google Drive in another format and upload that.',

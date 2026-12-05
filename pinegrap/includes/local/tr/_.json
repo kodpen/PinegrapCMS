@@ -1448,6 +1448,7 @@
     "{var:1} is a list of variant objects.": "{var:1} bir varyant nesneleri listesidir.",
     "{var:1} is a list.": "{var:1} bir listedir.",
     "{var:1} is a number of digits, as Meta shows it.": "{var:1}, Meta'nın gösterdiği gibi yalnızca rakamlardan oluşur.",
+    "{var:1} is a shortcut in Google Drive. Pick the file it points to instead.": "{var:1}, Google Drive'da bir kısayol. Bunun yerine gösterdiği dosyayı seçin.",
     "{var:1} is above the largest accepted value.": "{var:1} kabul edilen en büyük değerin üzerinde.",
     "{var:1} is accepted as well": "{var:1} de kabul edilir",
     "{var:1} is ahead by {var:2} %, and the difference is unlikely to be chance.": "{var:1} %{var:2} önde ve farkın tesadüf olması pek olası değil.",
