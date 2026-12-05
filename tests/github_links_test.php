@@ -183,6 +183,25 @@ function test_github_link_channels_check_the_full_row()
 	pg_assert_false(strpos($source, "ws_can_post_channel(\$viewer, \$brief)") !== false, 'never the short form');
 }
 
+function test_github_link_seen_by_who_reads_its_channel()
+{
+	// Reading, not posting: an archived channel takes no post, yet its link
+	// still writes failed deliveries and has to be seen and removed.
+	$viewer = array('id' => 5, 'member' => true, 'settings' => true, 'role' => 2);
+	$archived = array('id' => 9, 'kind' => 'public', 'archived_at' => 1700000000);
+
+	pg_assert_true(ws_github_link_seen($viewer, $archived), 'an archived public channel');
+	pg_assert_true(ws_github_link_seen($viewer, null), 'a deleted channel');
+	pg_assert_false(ws_github_link_seen(array('member' => false) + $viewer, $archived), 'not a member of the team');
+
+	$card = pg_test_function_source('ws_github_links_page_card');
+	pg_assert_contains('ws_github_links_seen($viewer)', $card, 'the card lists the links seen');
+
+	$post = pg_test_function_source('ws_github_links_settings_post');
+	pg_assert_contains('ws_github_link_seen($viewer, is_array($channel) ? $channel : null)', $post, 'Remove takes a link seen');
+	pg_assert_false(strpos($post, 'ws_can_post_channel') !== false, 'never the post check');
+}
+
 function test_github_line_read_round_trips_every_written_shape()
 {
 	$link = array('events' => array('ci', 'pull_request', 'label'), 'labels' => array('ready', 'ci', 'pr'));

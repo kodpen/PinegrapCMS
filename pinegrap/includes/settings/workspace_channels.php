@@ -57,7 +57,7 @@ if ($ws_card !== '') {
 $ws_card = ws_github_links_settings_card($ws_viewer);
 
 if ($ws_card !== '') {
-    $ws_parts['ws-github'] = array('html' => $ws_card) + ws_channels_fold_github(count(ws_github_links()));
+    $ws_parts['ws-github'] = array('html' => $ws_card) + ws_channels_fold_github(count(ws_github_links_seen($ws_viewer)));
 }
 
 // ── Link previews ──

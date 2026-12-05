@@ -3311,6 +3311,7 @@
     "The channel does not allow transcripts.": "Kanal yazıya dökmeye izin vermiyor.",
     "The channel gets a copy of the file you pick; the original stays where it is.": "Kanala seçtiğiniz dosyanın bir kopyası gider; asıl dosya yerinde kalır.",
     "The channel gets a copy of this file; the original stays where it is.": "Kanala bu dosyanın bir kopyası gider; asıl dosya yerinde kalır.",
+    "The channel is archived. Remove the link, or bring the channel back from the archive.": "Kanal arşivde. Bağlantıyı kaldırın ya da kanalı arşivden geri getirin.",
     "The channel is made in the group “{var:1}”: whoever holds access on the group is let in.": "Kanal “{var:1}” grubunda açılır: grupta yetkisi olan herkes kanala girer.",
     "The channel is no longer shared with them.": "Kanal artık onunla paylaşılmıyor.",
     "The channel is private: whoever holds access on the group will read it.": "Kanal özel: grupta yetkisi olan herkes onu okuyabilecek.",

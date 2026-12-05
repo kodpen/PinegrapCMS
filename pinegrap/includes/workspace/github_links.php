@@ -158,6 +158,47 @@ function ws_github_link_channels($viewer)
 }
 
 /**
+ * May this person see a link, by its channel: one they may read, an
+ * archived one too (its link still receives deliveries it cannot write,
+ * and is removed here), or any whose channel is gone. A private channel the
+ * person is not in stays out of sight.
+ *
+ * @param array      $viewer
+ * @param array|null $channel ws_channel() of the link, null when deleted
+ * @return bool
+ */
+function ws_github_link_seen($viewer, $channel)
+{
+    if (empty($viewer['member'])) {
+        return false;
+    }
+
+    return !is_array($channel) || ws_can_read_channel($viewer, $channel);
+}
+
+/**
+ * The links this person may see (ws_github_link_seen()).
+ *
+ * @param array $viewer
+ * @return array[] ws_github_link_public(), each with its channel row
+ *                 (null when deleted)
+ */
+function ws_github_links_seen($viewer)
+{
+    $seen = array();
+
+    foreach (ws_github_links() as $link) {
+        $channel = ws_channel($link['channel_id']);
+
+        if (ws_github_link_seen($viewer, is_array($channel) ? $channel : null)) {
+            $seen[] = $link + array('channel' => is_array($channel) ? $channel : null);
+        }
+    }
+
+    return $seen;
+}
+
+/**
  * The application the lines are written as: an api_apps row named GitHub,
  * with no scope and no secret, so it can sign in nowhere. Its id is kept as
  * a service entry of the connected accounts; made again when it was deleted.
@@ -404,6 +445,10 @@ function ws_github_link_write($link, $line)
         return lang('The channel no longer exists.');
     }
 
+    if ((int) ($channel['archived_at'] ?? 0) > 0) {
+        return lang('The channel is archived. Remove the link, or bring the channel back from the archive.');
+    }
+
     $row = pg_load_user_row($link['created_by']);
     $actor = is_array($row) ? ws_viewer($row) : null;
 
@@ -611,10 +656,10 @@ function ws_github_links_settings_post($viewer, $action, $liveform, $input = nul
         $link = ws_github_link(is_scalar($post['link_id'] ?? 0) ? (int) ($post['link_id'] ?? 0) : 0);
         $channel = $link ? ws_channel($link['channel_id']) : null;
 
-        // A link to a channel the person cannot post in (a private channel
-        // they are not in) is not theirs to remove; one whose channel is
-        // gone is anyone's who may link.
-        if (!$link || !ws_github_links_can_manage($viewer) || (is_array($channel) && !ws_can_post_channel($viewer, $channel))) {
+        // A link the person may not see (a private channel they are not
+        // in) is not theirs to remove; one whose channel is archived or gone
+        // is anyone's who may link.
+        if (!$link || !ws_github_links_can_manage($viewer) || !ws_github_link_seen($viewer, is_array($channel) ? $channel : null)) {
             $refuse(lang('That link could not be found.'));
             return;
         }
@@ -765,14 +810,8 @@ function ws_github_links_page_card($self_url, $viewer)
     $list = '';
     $ask = 'return confirm(' . h(json_encode(lang('Remove this link and delete its webhook from the repository?'))) . ')';
 
-    foreach (ws_github_links() as $link) {
-        $channel = ws_channel($link['channel_id']);
-
-        // A private channel the person is not in stays out of sight.
-        if (is_array($channel) && !isset($names[$link['channel_id']]) && ($channel['kind'] !== 'public')) {
-            continue;
-        }
-
+    foreach (ws_github_links_seen($viewer) as $link) {
+        $channel = $link['channel'];
         $events = array();
 
         foreach ($link['events'] as $event) {
@@ -827,7 +866,7 @@ function ws_github_links_settings_card($viewer)
         return '';
     }
 
-    $count = count(ws_github_links());
+    $count = count(ws_github_links_seen($viewer));
 
     return '
     <div id="pgset-ws-github" class="pg-set-card">
