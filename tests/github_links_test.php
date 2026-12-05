@@ -128,6 +128,26 @@ function test_github_line_pull_requests_and_labels()
 	pg_assert_same('', pg_github_line('pull_request', 'nope', $link), 'not a payload');
 }
 
+function test_github_line_mentions_nobody()
+{
+	// A pull request's title, its branch and a run's title are typed by
+	// whoever opens the pull request; written through ws_message_send(), a
+	// typed @name, a people tag or @everyone there would ring the channel.
+	$pull = array('number' => 7, 'title' => '@everyone look <@user:1> <@app:3> mail a@b.io', 'html_url' => 'https://github.com/o/r/pull/7', 'merged' => false,
+		'head' => array('ref' => '@herkes', 'sha' => '1234567abcdef'));
+	$link = array('events' => array('ci', 'pull_request', 'label'), 'labels' => array('ready'));
+	$line = pg_github_line('pull_request', array('action' => 'opened', 'pull_request' => $pull), $link);
+
+	pg_assert_same('[pr] opened #7 ＠herkes 1234567 https://github.com/o/r/pull/7 ＠everyone look mail a@b.io', $line, 'no mention, an e-mail address stays');
+	pg_assert_same('＠herkes', pg_github_line_read($line)['branch'], 'still read back');
+
+	$line = pg_github_line('pull_request', array('action' => 'labeled', 'label' => array('name' => 'ready'), 'pull_request' => $pull), $link);
+	pg_assert_false(strpos($line, '@everyone') !== false, 'label line');
+
+	$run = array('conclusion' => 'success', 'name' => 'ci', 'head_branch' => 'main', 'head_sha' => 'abcdef1234', 'html_url' => 'https://github.com/o/r/actions/runs/1', 'display_title' => 'ping @agent now', 'pull_requests' => array());
+	pg_assert_same('[ci] green main abcdef1 ci=success https://github.com/o/r/actions/runs/1 ping ＠agent now', pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => $run), $link), 'CI line');
+}
+
 function test_github_label_prefix()
 {
 	pg_assert_same('needs-review', pg_github_label_prefix(' Needs Review! '), 'folded');
@@ -180,11 +200,11 @@ function test_github_line_read_round_trips_every_written_shape()
 	$cases = array(
 		'ci red' => array(
 			pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => $run), $link),
-			array('kind' => 'ci', 'state' => 'red', 'number' => 42, 'branch' => 'plan/x', 'sha' => 'abcdef1', 'check' => 'php-checks=failure', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the @thing now'),
+			array('kind' => 'ci', 'state' => 'red', 'number' => 42, 'branch' => 'plan/x', 'sha' => 'abcdef1', 'check' => 'php-checks=failure', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the ＠thing now'),
 		),
 		'ci green, no pull request' => array(
 			pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => array('conclusion' => 'success', 'pull_requests' => array()) + $run), $link),
-			array('kind' => 'ci', 'state' => 'green', 'number' => null, 'branch' => 'plan/x', 'sha' => 'abcdef1', 'check' => 'php-checks=success', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the @thing now'),
+			array('kind' => 'ci', 'state' => 'green', 'number' => null, 'branch' => 'plan/x', 'sha' => 'abcdef1', 'check' => 'php-checks=success', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the ＠thing now'),
 		),
 		'ci with no address and no title' => array(
 			pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => array('html_url' => '', 'display_title' => '') + $run), $link),
@@ -192,7 +212,7 @@ function test_github_line_read_round_trips_every_written_shape()
 		),
 		'ci of a branch named like a check' => array(
 			pg_github_line('workflow_run', array('action' => 'completed', 'workflow_run' => array('head_branch' => 'a=success') + $run), $link),
-			array('kind' => 'ci', 'state' => 'red', 'number' => 42, 'branch' => 'a=success', 'sha' => 'abcdef1', 'check' => 'php-checks=failure', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the @thing now'),
+			array('kind' => 'ci', 'state' => 'red', 'number' => 42, 'branch' => 'a=success', 'sha' => 'abcdef1', 'check' => 'php-checks=failure', 'url' => 'https://github.com/o/r/actions/runs/9', 'title' => 'Fix the ＠thing now'),
 		),
 		'pr opened' => array(
 			pg_github_line('pull_request', array('action' => 'opened', 'pull_request' => $pull), $link),
