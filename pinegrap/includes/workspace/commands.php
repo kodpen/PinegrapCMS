@@ -1583,12 +1583,15 @@ function ws_command_run_assign($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
-    $people = array();
+    $named = ws_command_assign_people($rest_text, ws_team_members());
+    $people = $named['ids'];
 
-    foreach (ws_tokens($rest_text) as $token) {
-        if ($token['type'] === 'user') {
-            $people[] = $token['id'];
-        }
+    // A username nobody, or more than one person, has is not guessed.
+    if (!empty($named['unknown'])) {
+        return array('type' => 'error', 'error' => lang(array(
+            'string' => 'Nobody in the team has the username {var:1} alone: pick the person from the @ list.',
+            'vars'   => '@' . implode(', @', $named['unknown']),
+        )));
     }
 
     if (empty($people)) {
@@ -1612,6 +1615,26 @@ function ws_command_run_assign($viewer, $channel, $rest)
     ws_message_system($channel['id'], $line, $task_id);
 
     return array('type' => 'done');
+}
+
+/**
+ * The people /assign is given after the task: those picked from the @ list
+ * (a tag) and those whose username was typed after @, read as /task reads
+ * them (ws_command_typed_assignees()). Pure.
+ *
+ * @param string  $text the line after the task
+ * @param array[] $team briefs with id and username (ws_team_members())
+ * @return array ids (in the order named, once each), unknown (names typed
+ *               that nobody, or several people, have)
+ */
+function ws_command_assign_people($text, $team)
+{
+    $parsed = ws_command_typed_assignees(ws_command_parse_task($text), $team);
+
+    return array(
+        'ids'     => array_values(array_unique(array_map('intval', $parsed['assignees']))),
+        'unknown' => array_values(array_merge($parsed['typed_unknown'], $parsed['typed_ambiguous'])),
+    );
 }
 
 /**

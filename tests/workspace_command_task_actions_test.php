@@ -47,3 +47,23 @@ function test_workspace_command_assign_line_names_the_added_only()
 	pg_assert_false(strpos($line, '<@user:5>') !== false, 'one already on it is not named');
 }
 
+// /assign reads a username typed after @ as /task does: one team member's
+// username, in any case and with or without the Turkish letters, is that
+// person; a name nobody or several have is given back to be named.
+function test_workspace_command_assign_people_reads_typed_usernames()
+{
+	$team = array(
+		array('id' => 5, 'username' => 'ayse'),
+		array('id' => 9, 'username' => 'Mehmet'),
+		array('id' => 11, 'username' => 'can'),
+		array('id' => 12, 'username' => 'CAN'),
+	);
+
+	pg_assert_same(array('ids' => array(5), 'unknown' => array()), ws_command_assign_people('<@user:5>', $team), 'a tag');
+	pg_assert_same(array('ids' => array(9), 'unknown' => array()), ws_command_assign_people('@mehmet', $team), 'a typed username');
+	pg_assert_same(array('ids' => array(5, 9), 'unknown' => array()), ws_command_assign_people('@Ayşe, @MEHMET', $team), 'folded, in any case, with a comma');
+	pg_assert_same(array('ids' => array(5), 'unknown' => array()), ws_command_assign_people('<@user:5> @ayse', $team), 'the same person twice');
+	pg_assert_same(array('ids' => array(5), 'unknown' => array('nobody')), ws_command_assign_people('<@user:5> @nobody', $team), 'a username nobody has');
+	pg_assert_same(array('ids' => array(), 'unknown' => array('can')), ws_command_assign_people('@can', $team), 'a username two people share');
+	pg_assert_same(array('ids' => array(), 'unknown' => array()), ws_command_assign_people('', $team), 'nobody named');
+}
