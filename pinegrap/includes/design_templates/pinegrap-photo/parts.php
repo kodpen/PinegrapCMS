@@ -489,8 +489,8 @@ $account_bar_tree = function () use ($el, $widget, $shared, $lang_switcher) {
 // The header: the studio's name, the menu and the way to book a shoot. The
 // links to the current page are marked active on the server (smart active
 // state), so one header serves every page. The deposits and gift vouchers
-// are the shop's and are linked from the shop pages only, so the header
-// stands on a site without the shop.
+// are the shop's: the footer links them only while the shop is on, so the
+// header stands on a site without the shop.
 $header = function () use ($el, $link, $icon, $span, $attr) {
     $items = array();
     foreach (array(
@@ -539,6 +539,8 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // about the photos.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categories, $studio, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
+    // The vouchers page is the shop's: linked only while the shop is on.
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -581,15 +583,16 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
                 )),
                 $el('div', 'col-6 col-md-4 col-lg-3', lang('Clients'), array(
                     $heading('h2', lang('For Clients'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Book a Shoot'), '{{page:book}}', $plain),
                         $link(lang('Book a Studio Mini Session'), '{{page:book_online}}', $plain),
                         $link(lang('My Bookings'), '{{page:my_bookings}}', $plain),
                         $link(lang('Client Area'), '{{page:client_area}}', $plain),
                         $link(lang('My Selections'), '{{page:my_selections}}', $plain),
+                    ), $shop_on ? array($link(lang('Gift Vouchers'), '{{page:vouchers}}', $plain)) : array(), array(
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-4 col-lg-3', lang('Footer Links'), array(
                     $heading('h2', lang('The Studio'), 'h6 text-uppercase small fw-bold mb-3'),
