@@ -16,12 +16,12 @@ description: Jobs of the flow box "Complete with an assistant": start, gate, bri
 ## What does the loop do for a job? (`ai.php` branches on `assist_job_id`)
 - `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory as data), `state.changes_max`; turns `ws_assist_turns()`.
 - Memory: `ws_assist_memory_entries()` (live entries the actor reads) cut by `ws_assist_memory_text()`: whole entries headed `## title` while they fit.
-- Tools (`ws_assist_job_tools()`): answer, fail, search_records, read_record, propose_change (what the areas propose, else none; `rule`: `workspace-flows-assist-diff.md`), ask_question (`ws_assist_tool_run()`). A read writes the item; ask_question marks it `question` (`{text, choices}` JSON).
-- Limit: `ws_assist_change_refusal()` against `changes_max` (the box's, held to the site's day by `ws_assist_changes_cap()`; logs `stopped`); `ws_ai_propose_change()` reads `state.changes_max`, `ws_ai_deliver()` checks ten at a time (`ws_assist_changes_input()`).
-- `ws_ai_deliver()` hands a job's answer to `ws_assist_deliver()`: no reply; proposals stored under the card (`ws_changes_store()` writes `assist_job_id`), the request answered with the card's id, `ws_assist_answered()` (→ `summary`). A failure: `ws_ai_finish_fail()` posts nothing → `ws_assist_request_failed()`. Both put its tokens on its item and job (`ws_assist_request_tokens()`).
+- Tools (`ws_assist_job_tools()`): answer, fail, search_records, read_record, propose_change (what the areas propose, else none; `rule`: `workspace-flows-assist-diff.md`), ask_question (`ws_assist_tool_run()`). A read writes the item; ask_question marks it `question` (`{text, choices}`).
+- Limit: `ws_assist_change_refusal()` against `changes_max` (the box's, capped by the site's day, `ws_assist_changes_cap()`; logs `stopped`); `ws_ai_propose_change()` reads `state.changes_max`, `ws_ai_deliver()` checks ten at a time (`ws_assist_changes_input()`).
+- `ws_ai_deliver()` hands a job's answer to `ws_assist_deliver()`: no reply; proposals stored under the card (`ws_changes_store()` writes `assist_job_id`), the request answered with the card's id, `ws_assist_answered()` (→ `summary`). A failure: `ws_ai_finish_fail()` posts nothing → `ws_assist_request_failed()`. Both put its tokens on its item and job.
 
 ## How does it settle?
-- `ws_assist_job_settle()`: an open request waits; pending changes make the job `waiting` with `decide_until` = now + `closes_in` hours; else outcome `ws_assist_outcome()`: failed (request failed, not stopped), changed, question, partial (a `stopped` log line: change limit, time, token budget, or tokens, `ws_assist_tokens_spent()`), rejected (proposed, none applied), nothing.
+- `ws_assist_job_settle()`: an open request waits; pending changes or open questions (`workspace-flows-assist-answers.md`) make it `waiting` until now + `closes_in` hours; else outcome `ws_assist_outcome()`: failed (request failed, not stopped), changed, question, partial (a `stopped` log line: change limit, time, token budget, or tokens, `ws_assist_tokens_spent()`), rejected (proposed, none applied), nothing.
 - Decisions tell the job (`ws_change_told_job()`); who decides: `workspace-flows-assist-deciders.md`.
 - Values: `ws_assist_result_data()`, 16 outputs within 50 items / 16 KB; `card` = the card's message id.
 

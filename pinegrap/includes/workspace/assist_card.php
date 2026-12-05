@@ -298,6 +298,24 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
             continue;
         }
 
+        // A question answered on the card (assist_answers.php): "Answer:
+        // <choice>" and what came of it.
+        $answer = !empty($sees[$type]) ? (string) ($item['answer'] ?? '') : '';
+        $said = ($answer !== '') ? lang(array('string' => 'Answer: {var:1}', 'vars' => $answer)) : '';
+
+        if (($said !== '') && empty($by_record[$type . ':' . (int) $item['record_id']]) && ($status !== 'question')) {
+            $card['rows'][] = array(
+                'kind'    => 'item',
+                'title'   => $title,
+                'line'    => $said . (((string) ($item['note'] ?? '') !== '') ? ' · ' . (string) $item['note'] : ''),
+                'tile'    => ws_assist_card_tile($type, true),
+                'pill'    => ($status === 'answered') ? array('label' => lang('Answered'), 'tone' => 'violet') : (($status === 'failed') ? array('label' => lang('Failed'), 'tone' => 'rose') : null),
+                'change'  => 0,
+                'buttons' => array(),
+            );
+            continue;
+        }
+
         if (in_array($status, array('queued', 'left', 'nothing'), true) && empty($by_record[$type . ':' . (int) $item['record_id']])) {
             $current += ($status === 'nothing') ? 1 : 0;
             continue;
@@ -310,7 +328,14 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 $entry['edited'] = true;
             }
 
-            $card['rows'][] = ws_assist_card_change_row($state, $title, $type, $change, $entry, !empty($sees[$type]));
+            $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, !empty($sees[$type]));
+
+            if ($said !== '') {
+                $row['tile'] = ws_assist_card_tile($type, true);
+                $row['line'] = $said . (((string) $row['line'] !== '') ? ' · ' . $row['line'] : '');
+            }
+
+            $card['rows'][] = $row;
         }
 
         if (!empty($by_record[$type . ':' . (int) $item['record_id']])) {
@@ -323,7 +348,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         // A question waits in its own box while decisions are asked for.
         if (($status === 'question') && ($state === 'waiting')) {
             $card['questions'][] = array(
-                'title'   => $title,
+                'item_id'    => (int) ($item['id'] ?? 0),
+                // Answered by a choice, a typed answer or "Leave it" by the
+                // box's deciders (assist_answers.php).
+                'may_answer' => !empty($reader['answers'][(int) ($item['id'] ?? 0)]),
+                'title'      => $title,
                 'text'    => !empty($sees[$type]) ? (string) ($question['text'] ?? '') : '',
                 'choices' => !empty($sees[$type]) ? array_values((array) ($question['choices'] ?? array())) : array(),
             );
@@ -613,7 +642,8 @@ function ws_assist_card_html($card)
         $html .= '<div class="ws-assist-question">'
             . '<div class="ws-assist-question-head">' . $pill(array('label' => lang('Question'), 'tone' => 'violet')) . '<strong class="ws-assist-row-title" title="' . h($question['title']) . '">' . h($question['title']) . '</strong></div>'
             . (((string) $question['text'] !== '') ? '<p class="ws-assist-question-text">' . h($question['text']) . '</p>' : '')
-            . (!empty($question['choices']) ? '<p class="pg-text-meta ws-assist-choices">' . h(lang(array('string' => 'Choices: {var:1}', 'vars' => implode(' · ', $question['choices'])))) . '</p>' : '')
+            . (empty($question['may_answer']) ? (!empty($question['choices']) ? '<p class="pg-text-meta ws-assist-choices">' . h(lang(array('string' => 'Choices: {var:1}', 'vars' => implode(' · ', $question['choices'])))) . '</p>' : '')
+                : ws_assist_card_answer_html($question))
             . '</div>';
     }
 
@@ -662,6 +692,29 @@ function ws_assist_card_html($card)
     }
 
     return $html . '</div>';
+}
+
+/**
+ * The answers a decider gives a question on the card: a button for each
+ * choice, "Leave it", and a typed answer. Pure but for lang().
+ *
+ * @param array $question ws_assist_card_data()'s questions entry
+ * @return string
+ */
+function ws_assist_card_answer_html($question)
+{
+    $item = (int) $question['item_id'];
+    $html = '<div class="ws-assist-answers">';
+
+    foreach ((array) $question['choices'] as $choice) {
+        $html .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-assist="answer" data-item="' . $item . '" data-answer="' . h($choice) . '">' . h($choice) . '</button>';
+    }
+
+    $label = lang('Write an answer');
+
+    return $html . '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="leave" data-item="' . $item . '">' . h(lang('Leave it')) . '</button></div>'
+        . '<div class="ws-assist-answer-row"><input type="text" class="pg-input pg-input-sm ws-assist-answer-input" maxlength="500" data-ws-assist-input="' . $item . '" placeholder="' . h($label) . '" aria-label="' . h($label) . '">'
+        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-assist="answer-text" data-item="' . $item . '">' . h(lang('Send')) . '</button></div>';
 }
 
 /**
@@ -763,6 +816,16 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $entries = ws_assist_decide_entries($viewer, $job, $entries);
         $reader = ws_assist_card_reader($viewer, $job);
         $reader['sees'] = $sees;
+        $reader['answers'] = array();
+
+        // Who answers each open question (assist_answers.php).
+        if ((string) $job['status'] === 'waiting') {
+            foreach ($items[(int) $job['id']] ?? array() as $item) {
+                if ((string) $item['status'] === 'question') {
+                    $reader['answers'][(int) $item['id']] = ws_assist_reply_may($viewer, $job, $item);
+                }
+            }
+        }
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);
         $config = json_decode((string) $job['config'], true);
 
@@ -822,7 +885,38 @@ function ws_assist_card_reader($viewer, $job)
  */
 function ws_assist_card_post($job, $channel, $config)
 {
-    $model = (strpos((string) $config['assistant'], 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($config['assistant'])) : null;
+    $writer = ws_assist_card_writer($job, $channel, (string) $config['assistant']);
+
+    if (!$writer) {
+        return 0;
+    }
+
+    $name = trim((string) ($config['flow_name'] ?? ''));
+    $sent = ws_message_send($writer['writer'], $channel, ($name !== '') ? $name : lang('Complete with an assistant'), array('app_id' => (int) $writer['app_id']));
+
+    if (!$sent['ok']) {
+        return 0;
+    }
+
+    db("UPDATE ws_assist_jobs SET message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $job['id'] . "'");
+
+    return (int) $sent['message_id'];
+}
+
+/**
+ * Who writes as a job's assistant in its report channel: a model assistant
+ * through its own application, Pinegrap AI through its own; null where
+ * neither its owner nor the person the flow runs for may write there. The
+ * card and the assistant's replies under it (assist_answers.php).
+ *
+ * @param array  $job
+ * @param array  $channel
+ * @param string $assistant the job's assistant (ai, model:<id>)
+ * @return array|null writer, app_id
+ */
+function ws_assist_card_writer($job, $channel, $assistant)
+{
+    $model = (strpos($assistant, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($assistant)) : null;
     $before = function_exists('ws_model_running') ? ws_model_running() : null;
 
     // The application the assistant writes through is the one ws_ai_app()
@@ -838,20 +932,7 @@ function ws_assist_card_post($job, $channel, $config)
         ws_model_running(is_array($before) ? $before : null);
     }
 
-    if (!$writer) {
-        return 0;
-    }
-
-    $name = trim((string) ($config['flow_name'] ?? ''));
-    $sent = ws_message_send($writer, $channel, ($name !== '') ? $name : lang('Complete with an assistant'), array('app_id' => (int) $app['id']));
-
-    if (!$sent['ok']) {
-        return 0;
-    }
-
-    db("UPDATE ws_assist_jobs SET message_id = '" . (int) $sent['message_id'] . "' WHERE id = '" . (int) $job['id'] . "'");
-
-    return (int) $sent['message_id'];
+    return $writer ? array('writer' => $writer, 'app_id' => (int) $app['id']) : null;
 }
 
 /**
@@ -1121,5 +1202,6 @@ function ws_assist_card_js_strings()
         'assist_undo_run'    => lang('Undo this run'),
         'assist_undo_ask'    => ws_js_template('Undo the {var:1} changes this run applied? A record changed since stays as it is.', 1),
         'assist_undone'      => lang('The change was undone.'),
+        'assist_answered'    => lang('The answer went to the assistant.'),
     );
 }
