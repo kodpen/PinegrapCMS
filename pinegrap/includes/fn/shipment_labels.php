@@ -40,7 +40,8 @@ define('PG_SHIPMENT_LABEL_KEEP_DAYS', 30);
 // ...and never longer than this many days after it was made.
 define('PG_SHIPMENT_LABEL_KEEP_DAYS_MAX', 90);
 
-// Rows the daily sweep looks at in one run; the rest wait for the next day.
+// Rows the daily sweep looks at in one run; a full batch runs again on the
+// next tick of the general job.
 define('PG_SHIPMENT_LABEL_SWEEP_LIMIT', 500);
 
 /**
@@ -1717,8 +1718,24 @@ function pg_shipment_label_sweep_state_path()
 }
 
 /**
+ * The time a sweep run writes as its last: now, or a day back when it found
+ * a full batch, so the next tick of the general job goes on with the rest
+ * instead of waiting a day. Pure.
+ *
+ * @param int $now
+ * @param int $due   rows the run found due
+ * @param int $limit rows a run takes
+ * @return int unix time
+ */
+function pg_shipment_label_sweep_stamp($now, $due, $limit)
+{
+    return ((int) $due >= (int) $limit) ? (int) $now - 86400 : (int) $now;
+}
+
+/**
  * The daily sweep of the general job: once a day, the files whose time is up
- * are removed and their rows marked. A tick between runs reads one small file.
+ * are removed and their rows marked, a batch a tick until none is left. A
+ * tick between runs reads one small file.
  *
  * @return int files removed
  */
@@ -1739,6 +1756,11 @@ function pg_shipment_label_sweep_daily()
     @file_put_contents($path, (string) $now, LOCK_EX);
 
     $ids = pg_shipment_label_expired_ids($now, PG_SHIPMENT_LABEL_SWEEP_LIMIT);
+    $stamp = pg_shipment_label_sweep_stamp($now, count($ids), PG_SHIPMENT_LABEL_SWEEP_LIMIT);
+
+    if ($stamp !== $now) {
+        @file_put_contents($path, (string) $stamp, LOCK_EX);
+    }
 
     if (!$ids) {
         return 0;
@@ -1884,8 +1906,9 @@ function pg_shipment_label_print_selection($rows, $order_ids)
  * makes its label now gets that one, for one box, read once without
  * waiting (mp_label_create_for_ship_to()); a carrier label service's would
  * be a second shipment of the parcel. An order not completed is not
- * selected; an address pg_shipment_label_create_check() refuses is
- * reported and passed over (pg_shipment_label_bulk_run()).
+ * selected; an address pg_shipment_label_create_check() refuses, or one
+ * with a tracking number already, is reported and passed over
+ * (pg_shipment_label_bulk_run()).
  *
  * @param array $order_ids
  * @param int   $user_id
@@ -1932,7 +1955,12 @@ function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
 
         $check = pg_shipment_label_create_check((int) $ship_to_id);
 
-        return $check['ok'] ? '' : (string) $check['error'];
+        if (!$check['ok']) {
+            return (string) $check['error'];
+        }
+
+        return pg_shipment_label_bulk_numbered_refusal((int) db_value(
+            "SELECT COUNT(*) FROM shipping_tracking_numbers WHERE ship_to_id = '" . (int) $ship_to_id . "'"));
     };
 
     $create = function ($ship_to_id) use (&$marketplaces, $user_id) {
@@ -1942,6 +1970,23 @@ function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
     };
 
     return pg_shipment_label_bulk_run($addresses, $limit, $check, $create);
+}
+
+/**
+ * The refusal of Create Labels for an address that has a tracking number
+ * already (entered by hand, a CSV upload, an import): its parcel has gone,
+ * and a label would buy a second shipment. The automatic label and the Pack
+ * screen pass over the same addresses; Create Label on the order stays for
+ * a person who means it. Pure.
+ *
+ * @param int $numbers the address's shipping_tracking_numbers rows
+ * @return string '' when the address may go to a service
+ */
+function pg_shipment_label_bulk_numbered_refusal($numbers)
+{
+    return ((int) $numbers > 0)
+        ? lang('An address that has a tracking number already gets no label from Create Labels. Create it from its order if the parcel is to be sent again.')
+        : '';
 }
 
 /**
@@ -2246,19 +2291,29 @@ function pg_shipment_label_pickup_window($date, $from, $to, $now)
 
 /**
  * The labels a pickup can take, one request each per label service and
- * carrier: active outbound labels of a service that books pickups. Pure.
+ * carrier: active outbound labels of a service that books pickups whose
+ * parcel the carrier does not have yet. A parcel scanned, on its way,
+ * delivered or sent back has left the store; a label stays active after
+ * that, and the carrier would be sent for it again. Pure.
  *
- * @param array    $rows    shipment_labels rows with carrier (the parcel's)
+ * @param array    $rows    shipment_labels rows with carrier, parcel_status
+ *                          and parcel_delivered_at (the parcel's)
  * @param string[] $drivers pg_shipment_label_pickup_drivers()
  * @return array "driver carrier" => rows, in the order given
  */
 function pg_shipment_label_pickup_groups($rows, $drivers)
 {
     $groups = array();
+    $handed_over = array('in_transit', 'out_for_delivery', 'delivered', 'returned');
 
     foreach ((array) $rows as $row) {
         if (($row['state'] !== 'active') || (int) $row['is_return'] || ((string) $row['reference'] === '')
             || !in_array((string) $row['driver'], (array) $drivers, true)) {
+            continue;
+        }
+
+        if (in_array(isset($row['parcel_status']) ? (string) $row['parcel_status'] : '', $handed_over, true)
+            || (isset($row['parcel_delivered_at']) && ((int) $row['parcel_delivered_at'] > 0))) {
             continue;
         }
 
@@ -2341,7 +2396,7 @@ function pg_shipment_label_pickup_badge($label)
 
 /**
  * Active outbound labels of orders or of one address, with the parcel's
- * carrier. A cancelled or incomplete order's labels are left out, as the
+ * carrier and status. A cancelled or incomplete order's labels are left out, as the
  * order screen offers them no pickup and Create Labels skips such orders.
  *
  * @param array $order_ids
@@ -2366,11 +2421,14 @@ function pg_shipment_label_pickup_rows($order_ids, $ship_to_id = 0)
         $where = 'sl.order_id IN (' . implode(',', $order_ids) . ')';
     }
 
-    // A parcel is unique by (ship_to_id, number): one carrier a label.
-    $carrier = pg_shipment_rows_ready() ? 'stn.carrier' : "''";
+    // A parcel is unique by (ship_to_id, number): one carrier and one
+    // status a label.
+    $parcel = pg_shipment_rows_ready()
+        ? 'stn.carrier AS carrier, stn.status AS parcel_status, stn.delivered_at AS parcel_delivered_at'
+        : "'' AS carrier, '' AS parcel_status, 0 AS parcel_delivered_at";
 
     return db_items(
-        "SELECT sl.*, " . $carrier . " AS carrier
+        "SELECT sl.*, " . $parcel . "
         FROM shipment_labels AS sl
         JOIN orders AS o ON o.id = sl.order_id
         LEFT JOIN shipping_tracking_numbers AS stn ON stn.ship_to_id = sl.ship_to_id AND stn.number = sl.number AND sl.number <> ''
