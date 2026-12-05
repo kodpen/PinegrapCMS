@@ -127,7 +127,7 @@ function db_q_contacts_forms_test_files()
 		'edit_contact.php' => 6,
 		'view_contacts.php' => 5,
 		'edit_submitted_form.php' => 9,
-		'view_submitted_forms.php' => 6,
+		'view_submitted_forms.php' => 5,
 		'includes/fn/submitted_form_list.php' => 3,
 		'includes/fn/contact_list.php' => 2,
 		'edit_field.php' => 8,
