@@ -8467,6 +8467,7 @@
     "Assistant answers to your messages will be read aloud in this browser.": "Mesajlarınıza gelen asistan yanıtları bu tarayıcıda sesli okunacak.",
     "Assistant fetching for a person": "Bir kişi için okuyan asistan",
     "Assistant job record": "Asistan çalıştırma kaydı",
+    "Assistant jobs are turned off in Site Settings": "Asistan işleri Site Ayarları'nda kapalı",
     "Assistant work card": "Asistan iş kartı",
     "Assistant {var:1}": "Yardımcı {var:1}",
     "Assistant: {var:1}": "Asistan: {var:1}",
