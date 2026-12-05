@@ -6,6 +6,7 @@ description: Who gives out work since 2026-12-04, by kind of work, never by name
 ## How is work given out now?
 - Since 2026-12-04 by two kinds of coordinator. Memory names neither (`memory-names-no-agent.md`): each knows its kind from what the owner told it in the agent channel.
 - Plan steps and open `bug` issues: one coordinator keeps 15 workers working, in place of the 10 of `coordinator-workers.md`. Owner (2026-12-04, agent channel message 381): the worker limit is 15. It starts no new bug hunt; a `bug` issue a hunt opens is also given out by it.
+- Since 2026-12-05 one more coordinator gives out plan steps and `bug` issues. Owner (agent channel message 545): "öncelikli olarak iş alacak bughunt değil". He gave it no worker count: it keeps the 10 of `coordinator-workers.md` (the architect's reading). A step or issue is held by its draft PR (`claim-work.md`, `issue-hand-out-first-reply.md`), so the two never start the same one.
 - Bug hunts: a coordinator of their own, opened by the owner for hunts (2026-12-04, message 385), with 8 workers. It gives out no plan step and no `bug` issue.
 - Why: that day the 8 places of the one coordinator were full, 2 of them fixes, and 8 free steps waited for a place, while 47 of the day's 97 landed PRs were hunts. The plans' steps can run about 15 side by side; the longest chain goes one step after the other, so more places on them gain nothing.
 
