@@ -124,7 +124,7 @@ function test_dashboard_v2_notfound_rows()
 		return array('id' => 1, 'path' => $path, 'referrer' => '', 'hit_count' => $hits, 'crawler_hits' => $crawlers, 'first_seen' => 1, 'last_seen' => 2);
 	};
 	$rows = array($row('catalogue-2024.pdf', 118, 40), $row('blog/summer-sale', 42, 0), $row('old', 17, 0), $row('a', 5, 0), $row('b', 4, 0), $row('c', 3, 0));
-	$answers = array('old' => array('state' => 'redirect', 'id' => 7), 'a' => array('state' => 'reserved', 'id' => 0));
+	$answers = array('old' => array('state' => 'redirect', 'id' => 7), 'a' => array('state' => 'reserved', 'id' => 0), 'b' => array('state' => 'gone', 'id' => 8));
 
 	$out = pg_dashboard_v2_notfound_rows($rows, $answers, '/admin/', '/admin/view_not_found_log.php?who=visitors');
 
@@ -139,6 +139,7 @@ function test_dashboard_v2_notfound_rows()
 	pg_assert_same('', $out[2]['redirect'], 'a short link answers it');
 	pg_assert_same('Short link', $out[2]['state']);
 	pg_assert_same(array('', ''), array($out[3]['redirect'], $out[3]['state']), 'a language directory: nothing to offer');
+	pg_assert_same(array('', 'Broken short link'), array($out[4]['redirect'], $out[4]['state']), 'a short link whose page or file was deleted: no new redirect, the link is the one to fix');
 
 	foreach ($out as $one) {
 		pg_assert_false(stripos($one['note'], 'week') !== false, 'never this week');

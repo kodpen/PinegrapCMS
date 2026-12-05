@@ -711,7 +711,10 @@ function pg_not_found_log_where($filters)
  * (pg_short_link_keys()): name => array('state' => 'redirect' (a short link
  * has it, so the router answers before any 404), 'binned' (a short link in
  * the Recycle Bin holds the name, so no new one can take it, and the address
- * still answers 404 when no page, file or pattern does), 'page' or 'file'
+ * still answers 404 when no page, file or pattern does), 'gone' (a live
+ * short link has it but its page or file was deleted, so the router drops it
+ * and the address answers 404 when no page, file or pattern does; the link
+ * is the one to edit), 'page' or 'file'
  * (one has the name now), 'pattern' (a live short link with a * matches it,
  * pg_short_link_match_in()), 'id' => the short link's id or 0; 'reserved': the first part is a language
  * directory, so no short link can take the name). A name nothing answers is
@@ -752,7 +755,14 @@ function pg_not_found_log_answers($names)
     foreach (array_chunk($names, 200) as $chunk) {
         $in = "'" . implode("', '", array_map('e', $chunk)) . "'";
         $found = array(
-            'short_link' => db_items("SELECT id, name" . ($recycled ? ", recycled" : "") . " FROM short_links WHERE name IN ($in) AND destination_type <> 'workspace_guest'"),
+            // The destination's page and file names, joined as router.php
+            // reads them, tell a link whose page or file was deleted.
+            'short_link' => db_items("SELECT short_links.id, short_links.name" . ($recycled ? ", short_links.recycled" : "") . ",
+                    short_links.destination_type, page.page_name, files.name AS file_name
+                FROM short_links
+                LEFT JOIN page ON short_links.page_id = page.page_id
+                LEFT JOIN files ON short_links.file_id = files.id
+                WHERE short_links.name IN ($in) AND short_links.destination_type <> 'workspace_guest'"),
             'page'       => db_items("SELECT page_name AS name FROM page WHERE page_name IN ($in)"),
             'file'       => db_items("SELECT name FROM files WHERE name IN ($in)"),
         );
@@ -813,11 +823,15 @@ function pg_not_found_log_answers($names)
  * same key is found (pg_not_found_log_answers()), the short links read
  * first. A live link wins over one in the Recycle Bin of the same name and
  * answers before a page. A binned link does not answer: router.php goes on
- * to the page lookup, so a page or file with the name replaces it. Pure.
+ * to the page lookup, so a page or file with the name replaces it. Nor does
+ * a live link whose page or file was deleted (gone): the router drops it
+ * (pg_short_link_destination_gone()) and goes on the same way; it is still
+ * the link to edit, so it wins over a binned one. Pure.
  *
  * @param array|null $held what the name has so far
  * @param string     $type short_link, page or file
- * @param array      $row  the row found (id and recycled for a short link)
+ * @param array      $row  the row found (id, recycled, destination_type,
+ *                         page_name and file_name for a short link)
  * @return array
  */
 function pg_not_found_log_answer_take($held, $type, $row)
@@ -827,10 +841,14 @@ function pg_not_found_log_answer_take($held, $type, $row)
             return $held;
         }
 
-        return array('state' => !empty($row['recycled']) ? 'binned' : 'redirect', 'id' => (int) $row['id']);
+        if (!empty($row['recycled'])) {
+            return (is_array($held) && ($held['state'] === 'gone')) ? $held : array('state' => 'binned', 'id' => (int) $row['id']);
+        }
+
+        return array('state' => pg_short_link_destination_gone($row) ? 'gone' : 'redirect', 'id' => (int) $row['id']);
     }
 
-    if (!is_array($held) || ($held['state'] === 'binned')) {
+    if (!is_array($held) || ($held['state'] === 'binned') || ($held['state'] === 'gone')) {
         return array('state' => (string) $type, 'id' => 0);
     }
 
@@ -839,8 +857,8 @@ function pg_not_found_log_answer_take($held, $type, $row)
 
 /**
  * The names a live * pattern may still answer: those nothing answers yet and
- * those only a short link in the Recycle Bin holds, which the router passes
- * over to the patterns. Pure.
+ * those only a short link in the Recycle Bin or one whose page or file was
+ * deleted holds, which the router passes over to the patterns. Pure.
  *
  * @param string[] $names
  * @param array    $out   name => state so far
@@ -851,7 +869,7 @@ function pg_not_found_log_pattern_open($names, $out)
     $open = array();
 
     foreach ((array) $names as $name) {
-        if (!isset($out[$name]) || ($out[$name]['state'] === 'binned')) {
+        if (!isset($out[$name]) || in_array($out[$name]['state'], array('binned', 'gone'), true)) {
             $open[] = (string) $name;
         }
     }
