@@ -536,6 +536,37 @@ function ws_plan_day_state($cell)
 }
 
 /**
+ * What a day of the window means for a new assignment: 'leave' (the person
+ * is away: a hard stop), 'off' (the work lands on a day with no working
+ * hours), 'over' (above 100%) or '' (nothing to say). A holiday is not a
+ * working day, like a weekend: the work is spread past it, and only when the
+ * new work still lands on it is it told, as a day off. Pure.
+ *
+ * @param array $cell a cell of ws_plan_grid() with the new work in it
+ * @return string
+ */
+function ws_assignment_day_verdict($cell)
+{
+    $state = ws_plan_day_state($cell);
+
+    if ($state === 'away') {
+        return 'leave';
+    }
+
+    if ($state === 'holiday') {
+        foreach ((array) ($cell['tasks'] ?? array()) as $item) {
+            if (!empty($item['new'])) {
+                return 'off';
+            }
+        }
+
+        return '';
+    }
+
+    return (($state === 'off') || ($state === 'over')) ? $state : '';
+}
+
+/**
  * What handing a piece of work to these people would do to their days.
  *
  * @param array $viewer
@@ -600,16 +631,16 @@ function ws_assignment_check($viewer, $task, $user_ids)
         $free = 0;
 
         foreach ($grid[$user_id]['days'] ?? array() as $date => $cell) {
-            $state = ws_plan_day_state($cell);
+            $verdict = ws_assignment_day_verdict($cell);
 
-            if (($state === 'away') || ($state === 'holiday')) {
+            if ($verdict === 'leave') {
                 $leave[] = ws_day_label($date);
                 continue;
             }
 
-            if ($state === 'off') {
+            if ($verdict === 'off') {
                 $off[] = ws_day_label($date);
-            } elseif ($state === 'over') {
+            } elseif ($verdict === 'over') {
                 $over[] = ws_day_label($date) . ' ' . lang(array('string' => '{var:1}%', 'vars' => $cell['load']));
             }
 
