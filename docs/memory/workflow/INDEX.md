@@ -97,6 +97,7 @@
 - bug-hunt-areas-blog-writing.md: Bug hunt of the blog writing path (2026-12-02): Write a post, the blog form, posts with a cover, the templates' blog pages, the schema type; one fault fixed, what read clean
 - bug-hunt-areas-board-labels-subtasks.md: Hunt of Workspace board labels, Duplicate task, sub-tasks from a task's checklist, files and cover (plan workspace-board-depth BD4, BD5, BD7, BD8, BD9, PR #13476): what it fixed, what read clean
 - bug-hunt-areas-board-trello-import.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
+- bug-hunt-areas-booking-agenda.md: The second bug hunt of the booking agenda (2026-12-05, PR #13780): view_bookings.php, edit_booking.php, includes/fn/booking_agenda.php; what it fixed, what read clean, what was left
 - bug-hunt-areas-booking-settings.md: The bug hunt of Settings › Bookings (2026-12-05, PR #13667): services, staff, rules, weekly hours and exceptions in booking_settings.php; what it fixed, what read clean, what was left and why
 - bug-hunt-areas-booking-visitor.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
 - bug-hunt-areas-calendar-event-form.md: Bug hunt of the calendar event form (2026-12-05): two faults of the repeating event's room check fixed, what was read clean, the repeat count left as a bug issue
@@ -432,6 +433,7 @@
 - bug-hunt-areas-vat-number-checkout.md: Bug hunt of the EU VAT number at checkout (2026-12-04): VIES check, reverse charge, billing and express forms, the order's VAT columns; three faults fixed, one issue, what read clean
 - bug-hunt-areas-visitor-chat.md: Bug hunt of the site visitor chat (2026-12-01): the bubble and the panel's chat page with two browsers on a sandbox; the five faults fixed, what was read clean, what was left
 - bug-hunt-areas-visitor-figures.md: The bug hunt of the visitor figures module (2026-12-05): day windows, the day split, the days moved to the rows, around midnight clock changes and range edges; one fault fixed (#13633)
+- bug-hunt-areas-visitor-location.md: Bug hunt of the visitor location (IP to country) (2026-12-05, #13779): three faults fixed, the issue opened (#13781), what read clean
 - bug-hunt-areas-visitor-notifications.md: Bug hunt of visitor notifications (2026-12-01): the site worker, the Notify me block, the order button, the door and Send a notification; what was fixed, what read clean, the issue left
 - bug-hunt-areas-visitor-push.md: Bug hunt of visitor push notifications (2026-12-05, #13752): sign-up, renewal, the sender, read limits, the panel screen; four fixes, what read clean, what is left
 - bug-hunt-areas-visitor-retention.md: The bug hunt of visitor row retention (2026-12-05): the retention boundary, the daily summary's day, the pruning run and the rows it keeps; three faults fixed, one left for a bug issue

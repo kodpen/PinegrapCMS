@@ -74,7 +74,7 @@ description: Generated from the module field of the memory files: each includes/
 - `backup_cloud`: [[bug-hunt-areas-backup-restore-2]], [[connections-backup-accounts]]
 - `backup_restore`: [[bug-hunt-areas-backup-restore]], [[bug-hunt-areas-backup-restore-2]], [[restore-files-placement]], [[restore-newer-version-refused]]
 - `blog_form`: [[write-a-post-blog-form]]
-- `booking_agenda`: [[booking-agenda]], [[workspace-booking-record]], [[workspace-bookings]]
+- `booking_agenda`: [[booking-agenda]], [[bug-hunt-areas-booking-agenda]], [[workspace-booking-record]], [[workspace-bookings]]
 - `booking_deposit_pay`: [[booking-deposit-gateway-return]], [[booking-deposit-payment]]
 - `booking_deposits`: [[booking-deposit-late-payment]], [[booking-deposits]]
 - `booking_link_screen`: [[workspace-meeting-link-screen]]
