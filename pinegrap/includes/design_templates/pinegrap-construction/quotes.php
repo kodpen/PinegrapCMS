@@ -4,7 +4,8 @@
  *
  * Design template "Construction Firm", its quote requests: the quote
  * request with the free site visit asked in the same form, the request's
- * own page with its messages, My Quote Requests and the staff's list; the
+ * own page with its messages, the booking page for a site visit at a free
+ * time, My Quote Requests and the staff's list; the
  * privacy page the consent boxes link, the e-mails of the quote form and
  * the new message e-mail every thread of the site sends, and the widgets
  * that draw them. Included after parts.php and mail.php in the same scope;
@@ -19,6 +20,11 @@
  * comments), mailed to the client and to the firm. Plans and photos of the
  * site are kept in the template's private folder: the record's page links
  * them for whoever may read the record.
+ *
+ * A site visit can also be taken at once on the booking page (the booking
+ * widget's starter: the kind of visit, the engineer, the day and a free
+ * time), beside the quote request, which stays for a project that needs
+ * plans, photos or a word first.
  *
  * The service starts with what a link sends (?service=: the service's
  * title, as parts.php writes it on the service pages and the projects).
@@ -55,7 +61,7 @@ $sample_details = lang('A seventy-year-old two-storey stone house: we would like
 
 // The side column of the quote page: what happens next, then why the site
 // visit is free and the office hours.
-$quote_aside = function () use ($el, $heading, $para, $icon, $span, $check_list, $firm) {
+$quote_aside = function () use ($el, $heading, $para, $icon, $span, $link, $check_list, $firm) {
     $steps = array(
         lang('Your request opens its own page, and an account for you if you have none.'),
         lang('An engineer calls you within two working days to agree a day for the site visit.'),
@@ -67,6 +73,15 @@ $quote_aside = function () use ($el, $heading, $para, $icon, $span, $check_list,
         $items[] = $el('li', $n < count($steps) - 1 ? 'mb-2' : '', lang('Step'), array(), array('text' => $text));
     }
     return array(
+        // The way to take a free time at once (book_online).
+        $el('div', 'p-4 rounded-3 border mb-4', lang('Book a Site Visit Online'), array(
+            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                $icon('bi-lightning-charge', 'text-primary'),
+                $span(lang('Pick a free time now'), '', lang('Text')),
+            )),
+            $para(lang('Know what you want built? Choose a free time with an engineer and the site visit is booked as soon as you confirm.'), 'small text-body-secondary mb-3'),
+            $link(lang('Book a Site Visit Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+        )),
         $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('How It Works'), array(
             $heading('h2', lang('What happens next'), 'pcn-display h5 mb-3'),
             $el('ol', 'small text-body-secondary ps-3 mb-0', lang('List'), $items),
@@ -126,6 +141,50 @@ $quote_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+    ), false),
+);
+
+// Book online: the booking widget's starter (the kind of site visit, the
+// engineer, the day and the free time, the client's details) beside the
+// quote request, for a project that needs plans, photos or a word first.
+$quote_pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-a-site-visit'),
+    'folder'           => 'public',
+    'title'            => lang('Book a Site Visit Online'),
+    'meta_description' => lang('Book a free site visit online: pick a free time with an engineer, and it is booked as soon as you confirm.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a Site Visit Online'),
+            lang('Pick the kind of work and a free time; an engineer comes to your site, and the confirmation comes by e-mail.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card border-0 shadow-sm rounded-3', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-chat-square-text', 'text-primary'),
+                                $span(lang('Rather ask first?'), '', lang('Text')),
+                            )),
+                            $para(lang('Plans or photos to send, a larger project or a day that is not offered: request a quote and an engineer calls you to agree the visit.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Request a Quote'), '{{page:quote}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded-3 border', lang('Office Hours'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-clock', 'text-primary'),
+                                $span(lang('Office Hours'), '', lang('Text')),
+                            )),
+                            $para($firm['hours'], 'small text-body-secondary mb-1'),
+                            $para($firm['phone'], 'small fw-semibold mb-0'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array('id' => 'cn-book-online', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
     ), false),
 );
 
@@ -404,6 +463,14 @@ $quote_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $loop
 $quote_missing = lang('This quote request could not be found, or it is not yours to see.');
 
 $quote_widgets = array(
+
+    // A site visit at a free time: the booking widget's own starter layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
 
     // The quote request: the fields are the page's form. The service starts
     // with what a link sends (?service=). The Status is the firm's (office
