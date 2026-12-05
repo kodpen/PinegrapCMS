@@ -255,3 +255,14 @@ function test_workspace_canvas_one_tables_keep_to_the_key()
 	$reach = strpos($bind, 'ws_api_wtable_reachable(');
 	pg_assert_true(($reach !== false) && ($reach < strpos($bind, 'api_dry_run_stop(')), 'a table the key does not reach is not bound, in a dry run too');
 }
+
+// Claude's key changes a canvas only in the channel of a request it works on,
+// whichever part it changes (ws_api_claude_write_hold()).
+function test_workspace_canvas_one_writes_hold_claude()
+{
+	pg_assert_contains('ws_api_claude_write_hold($channel)', ws_test_canvas_one_body('ws_api_canvas_one_write_target'), 'every write of the canvas holds Claude to its request');
+
+	foreach (array('ws_api_canvases_tables_bind', 'ws_api_canvases_tables_unbind', 'ws_api_canvases_version_restore', 'ws_api_canvases_page_put', 'ws_api_canvases_drawing_put') as $name) {
+		pg_assert_contains('ws_api_canvas_one_write_target(', ws_test_canvas_one_body($name), $name . ' goes through the write target');
+	}
+}

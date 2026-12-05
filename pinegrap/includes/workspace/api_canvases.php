@@ -454,8 +454,10 @@ function ws_api_canvas_one_or_404($viewer, $id)
 
 /**
  * The canvas a write names: the message, its channel and the canvas, with
- * the channel checked for a write. The parts' own writers check who may
- * write them (ws_api_canvas_agent()).
+ * the channel checked for a write; Claude's key writes only in the channel
+ * of a request it works on, a table bound or a version put back as much as
+ * a part drawn. The parts' own writers check who may write them
+ * (ws_api_canvas_agent()).
  *
  * @param array $viewer
  * @param int   $id
@@ -469,6 +471,8 @@ function ws_api_canvas_one_write_target($viewer, $id)
     if (!ws_can_post_channel($viewer, $channel)) {
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
+
+    ws_api_claude_write_hold($channel);
 
     return $found + array('channel' => $channel);
 }
