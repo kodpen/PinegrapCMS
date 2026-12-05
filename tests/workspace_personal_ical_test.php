@@ -212,7 +212,7 @@ function test_workspace_personal_ical_payload_fits()
 
 	pg_assert_true(count($kept) < 2000, 'some are left out');
 	pg_assert_true(strlen(json_encode($kept)) <= WS_PERSONAL_ICAL_PAYLOAD_MAX, 'what is kept fits');
-	pg_assert_same(1790000000, $kept[0]['starts_at'], 'the first is kept');
+	pg_assert_same(1790000000, ws_personal_ical_trim($events, 1790000000)[0]['starts_at'], 'the one at this moment is kept');
 }
 
 // Lines of a calendar of the given VEVENT lines, read in Istanbul time.
@@ -511,4 +511,29 @@ function test_workspace_personal_ical_windows_zone()
 		$zone = ws_ical_zone($windows);
 		pg_assert_true($zone && in_array($zone->getName(), explode('|', $iana), true), $windows . ' maps to a zone PHP knows');
 	}
+}
+
+// A calendar too large for the column keeps the events nearest to now, not
+// the oldest of the 62 past days: today's and the coming days' stay.
+function test_workspace_personal_ical_trim_keeps_nearest()
+{
+	$now = 1796000000;
+	$events = array();
+
+	// Ten events a day from 62 days back to 366 ahead.
+	for ($i = -62 * 10; $i < 366 * 10; $i++) {
+		$at = $now + $i * 8640;
+		$events[] = array('title' => 'Meeting ' . $i, 'starts_at' => $at, 'ends_at' => $at + 1800, 'all_day' => false);
+	}
+
+	$kept = ws_personal_ical_trim($events, $now);
+	$starts = array_column($kept, 'starts_at');
+
+	pg_assert_true(strlen(json_encode($kept)) <= WS_PERSONAL_ICAL_PAYLOAD_MAX, 'what is kept fits');
+	pg_assert_true(in_array($now, $starts, true), 'the event at this moment is kept');
+	pg_assert_true(in_array($now + 86400 * 7, $starts, true), 'and the next week\'s');
+	pg_assert_true(!in_array($now - 86400 * 62, $starts, true), 'the oldest past day goes first');
+	$sorted = $starts;
+	sort($sorted);
+	pg_assert_same($sorted, $starts, 'what is kept stays sorted by start');
 }
