@@ -1317,9 +1317,11 @@ function pg_content_proposals_order($rows, $now)
  */
 function pg_content_proposals_local_picture($src)
 {
-    $src = trim((string) $src);
+    // A browser drops tabs and line breaks anywhere in an address and reads
+    // a backslash as a slash, so "/\host" and "/<tab>/host" name another host.
+    $src = trim(str_replace(array("\t", "\n", "\r"), '', (string) $src));
 
-    return ($src !== '') && (strpos($src, '//') !== 0) && !preg_match('~^[a-z][a-z0-9+.-]*:~i', $src);
+    return ($src !== '') && !preg_match('~^[/\\\\]{2}~', $src) && !preg_match('~^[a-z][a-z0-9+.-]*:~i', $src);
 }
 
 /* ---------------------------------------------------------------------------
