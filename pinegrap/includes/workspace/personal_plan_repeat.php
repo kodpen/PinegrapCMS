@@ -138,7 +138,16 @@ function ws_personal_plan_time($plan, $k)
         return ($days === 0) ? (int) $ts : (int) strtotime(date('Y-m-d H:i:s', (int) $ts) . ' +' . $days . ' days');
     };
 
-    return array('k' => (int) $k, 'day' => $day, 'starts_at' => $move($plan['starts_at']), 'ends_at' => $move($plan['ends_at']));
+    $starts_at = $move($plan['starts_at']);
+    $ends_at = $move($plan['ends_at']);
+
+    // A start inside the hour the clocks skip moves an hour on, past an end
+    // that does exist: such a time keeps the first time's length instead.
+    if ($ends_at <= $starts_at) {
+        $ends_at = $starts_at + max(0, (int) $plan['ends_at'] - (int) $plan['starts_at']);
+    }
+
+    return array('k' => (int) $k, 'day' => $day, 'starts_at' => $starts_at, 'ends_at' => $ends_at);
 }
 
 /**

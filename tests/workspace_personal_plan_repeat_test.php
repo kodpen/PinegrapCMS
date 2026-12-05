@@ -234,3 +234,21 @@ function test_workspace_personal_plan_repeat_last_day_on_a_clock_change()
 		pg_assert_same($rule['repeat_until'], $again['repeat_until'], 'a save without a change keeps the last time');
 	});
 }
+
+function test_workspace_personal_plan_repeat_time_in_the_skipped_hour()
+{
+	workspace_personal_plan_repeat_in_zone('Europe/Berlin', function () {
+		// Daily 02:30-03:00: on 28 March 2027 02:30 does not exist.
+		$plan = workspace_personal_plan_repeat_row(array(
+			'starts_at'        => strtotime('2027-03-27 02:30:00'),
+			'ends_at'          => strtotime('2027-03-27 03:00:00'),
+			'repeat_frequency' => 'daily',
+		));
+		$time = ws_personal_plan_time_on($plan, '2027-03-28');
+
+		pg_assert_true(is_array($time), 'the time on the clock change is found');
+		pg_assert_true($time['ends_at'] > $time['starts_at'], 'it ends after it starts');
+		pg_assert_same(1800, $time['ends_at'] - $time['starts_at'], 'and keeps its length');
+		pg_assert_same('03:00', date('H:i', ws_personal_plan_time($plan, 2)['ends_at']), 'the next day is back on its hours');
+	});
+}
