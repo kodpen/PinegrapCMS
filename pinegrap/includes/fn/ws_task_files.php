@@ -146,8 +146,8 @@ function ws_task_file_refs_map($task_ids)
 
 /**
  * How many files each task tags, for the paper clip of a card and a row: a
- * file deleted since it was tagged is left out, as ws_task_files_read()
- * leaves it out of the drawer's list.
+ * file deleted or put in the Recycle Bin since it was tagged is left out, as
+ * ws_task_files_read() leaves it out of the drawer's list.
  *
  * @param int[] $task_ids
  * @return array task id => count
@@ -163,13 +163,7 @@ function ws_task_files_count_map($task_ids)
         }
     }
 
-    $existing = array();
-
-    if (!empty($file_ids)) {
-        foreach ((array) db_items("SELECT id FROM files WHERE id IN (" . implode(',', $file_ids) . ")") as $row) {
-            $existing[] = (int) $row['id'];
-        }
-    }
+    $existing = array_keys(ws_task_files_alive(ws_task_files_rows($file_ids), ws_task_files_bin_folders()));
 
     return ws_task_files_count_existing($refs, $existing);
 }
@@ -205,6 +199,123 @@ function ws_task_files_count_existing($refs, $existing)
 }
 
 /**
+ * The files rows of these ids: id, size, folder.
+ *
+ * @param int[] $file_ids
+ * @return array[]
+ */
+function ws_task_files_rows($file_ids)
+{
+    $file_ids = array_values(array_unique(array_filter(array_map('intval', (array) $file_ids))));
+
+    if (empty($file_ids)) {
+        return array();
+    }
+
+    return (array) db_items("SELECT id, size, folder FROM files WHERE id IN (" . implode(',', $file_ids) . ")");
+}
+
+/**
+ * The Recycle Bin's folder and every folder inside it; none before the bin
+ * exists.
+ *
+ * @return int[]
+ */
+function ws_task_files_bin_folders()
+{
+    return function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', (array) pg_recycle_bin_folder_ids()) : array();
+}
+
+/**
+ * The files still the task's: a row that exists and does not sit in the
+ * Recycle Bin. A binned file keeps its row under a parked "pgbin_" name, so
+ * without this it stayed listed and stayed the cover; restored, it is back.
+ * Pure.
+ *
+ * @param array[] $rows        ws_task_files_rows()
+ * @param int[]   $bin_folders ws_task_files_bin_folders()
+ * @return array file id => size
+ */
+function ws_task_files_alive($rows, $bin_folders)
+{
+    $bin = array_flip(array_map('intval', (array) $bin_folders));
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        if (!isset($bin[(int) ($row['folder'] ?? 0)])) {
+            $out[(int) $row['id']] = (int) $row['size'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The name each file was sent with into a channel, the first message's,
+ * from rows in message order: the channel's message and its Files tab show
+ * that name, while the stored one may carry a "[1]" suffix. Pure.
+ *
+ * @param array[] $rows file_id, file_name
+ * @return array file id => name
+ */
+function ws_task_file_sent_names($rows)
+{
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $file_id = (int) ($row['file_id'] ?? 0);
+        $name = trim((string) ($row['file_name'] ?? ''));
+
+        if (($file_id > 0) && ($name !== '') && !isset($out[$file_id])) {
+            $out[$file_id] = $name;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * One task's files as the drawer lists them, in tag order. A file gone or
+ * binned is left out; a file the reader may open is named as it was sent,
+ * one the reader may not open keeps its plain label. Pure.
+ *
+ * @param int[] $file_ids   the task's file tags in order
+ * @param array $resolved   ws_refs_resolve() of the file tags
+ * @param array $alive      ws_task_files_alive()
+ * @param array $sent_names ws_task_file_sent_names()
+ * @return array[] id, name, url, thumb, picture, known, size
+ */
+function ws_task_files_list($file_ids, $resolved, $alive, $sent_names)
+{
+    $files = array();
+
+    foreach ((array) $file_ids as $file_id) {
+        $file_id = (int) $file_id;
+        $ref = $resolved['file:' . $file_id] ?? null;
+
+        if (!$ref || !empty($ref['gone']) || !isset($alive[$file_id])) {
+            continue;
+        }
+
+        $known = !empty($ref['known']) && ((string) $ref['url'] !== '');
+        $picture = $known && ws_task_file_is_picture($ref['label']);
+        $name = ($known && isset($sent_names[$file_id])) ? (string) $sent_names[$file_id] : (string) $ref['label'];
+
+        $files[] = array(
+            'id'      => $file_id,
+            'name'    => $name,
+            'url'     => $known ? (string) $ref['url'] : '',
+            'thumb'   => $picture ? ws_file_thumb_url($ref['url']) : '',
+            'picture' => $picture,
+            'known'   => $known,
+            'size'    => (int) $alive[$file_id],
+        );
+    }
+
+    return $files;
+}
+
+/**
  * The tasks' files as this reader sees them, and the first tagged product's
  * picture of each: one query per kind however many tasks.
  *
@@ -231,13 +342,13 @@ function ws_task_files_read($viewer, $refs)
     }
 
     $resolved = empty($tokens) ? array() : ws_refs_resolve($viewer, $tokens);
-    $sizes = array();
+    $alive = ws_task_files_alive(ws_task_files_rows($file_ids), ws_task_files_bin_folders());
+    $sent_names = array();
     $pictures = array();
 
-    if (!empty($file_ids)) {
-        foreach ((array) db_items("SELECT id, size FROM files WHERE id IN (" . implode(',', $file_ids) . ")") as $row) {
-            $sizes[(int) $row['id']] = (int) $row['size'];
-        }
+    if (!empty($alive)) {
+        $sent_names = ws_task_file_sent_names(db_items("SELECT file_id, file_name FROM ws_messages
+            WHERE file_id IN (" . implode(',', array_keys($alive)) . ") AND deleted_at = 0 ORDER BY id"));
     }
 
     // A product's main picture, as its own screen shows it.
@@ -252,30 +363,7 @@ function ws_task_files_read($viewer, $refs)
     $out = array();
 
     foreach ((array) $refs as $task_id => $task_refs) {
-        $files = array();
-
-        foreach ($task_refs['file'] as $file_id) {
-            $ref = $resolved['file:' . $file_id] ?? null;
-
-            // A file deleted since it was tagged is no file of the task.
-            if (!$ref || !empty($ref['gone']) || !isset($sizes[$file_id])) {
-                continue;
-            }
-
-            $known = !empty($ref['known']) && ((string) $ref['url'] !== '');
-            $picture = $known && ws_task_file_is_picture($ref['label']);
-
-            $files[] = array(
-                'id'      => (int) $file_id,
-                'name'    => (string) $ref['label'],
-                'url'     => $known ? (string) $ref['url'] : '',
-                'thumb'   => $picture ? ws_file_thumb_url($ref['url']) : '',
-                'picture' => $picture,
-                'known'   => $known,
-                'size'    => $sizes[$file_id],
-            );
-        }
-
+        $files = ws_task_files_list($task_refs['file'], $resolved, $alive, $sent_names);
         $product = $task_refs['product'][0] ?? 0;
 
         $out[$task_id] = array('files' => $files, 'product_url' => (string) ($pictures[$product] ?? ''));
