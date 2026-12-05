@@ -372,18 +372,37 @@ function pg_content_review_list_action_allowed($action, $role)
 }
 
 /**
- * The panel users who may be chosen as a person: enabled accounts of the
- * panel roles, by name. Whether one may edit a given item is checked when
- * it is written (pg_content_review_save()).
+ * The statement of the people offered, pure: enabled accounts of roles 0 to
+ * 2, and users (role 3) with edit rights to at least one folder. A site
+ * member is a role-3 account too, but one without folder rights can be the
+ * person of no item, and thousands of them pushed the panel users past the
+ * list's limit.
+ *
+ * @param bool $has_disabled whether user.user_disabled_at exists
+ * @return string
+ */
+function pg_content_review_list_people_sql($has_disabled)
+{
+    return "SELECT user_id, user_username FROM user
+        WHERE ((user_role < 3) OR ((user_role = 3) AND EXISTS (SELECT 1 FROM aclfolder
+            WHERE (aclfolder_user = user.user_id) AND (aclfolder_rights = '2'))))"
+        . ($has_disabled ? ' AND (user_disabled_at IS NULL OR user_disabled_at = 0)' : '')
+        . ' ORDER BY user_username LIMIT 1000';
+}
+
+/**
+ * The panel users who may be chosen as a person: enabled accounts that may
+ * edit pages or records (pg_content_review_list_people_sql()), by name.
+ * Whether one may edit a given item is checked when it is written
+ * (pg_content_review_save()).
  *
  * @return array user_id => name
  */
 function pg_content_review_list_people()
 {
-    $disabled = pg_user_has_disabled_at() ? ' AND (user_disabled_at IS NULL OR user_disabled_at = 0)' : '';
     $people = array();
 
-    foreach ((array) db_items('SELECT user_id, user_username FROM user WHERE user_role <= 3' . $disabled . ' ORDER BY user_username LIMIT 1000') as $row) {
+    foreach ((array) db_items(pg_content_review_list_people_sql(pg_user_has_disabled_at())) as $row) {
         $people[(int) $row['user_id']] = (string) $row['user_username'];
     }
 
