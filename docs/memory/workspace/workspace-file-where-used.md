@@ -14,7 +14,7 @@ description: The Workspace part of the file manager's "Where used" (ws_file_usag
 ## How is a message named?
 - The item's name is where it was written, by `ws_record_ref_where()` (refs.php, pure), as the record's Workspace drawer names it: a channel by its name; a direct message, whose `ws_channels` row has no name, by the other person (`ws_direct_other_id()` + `ws_person_name()`), else "Direct message". Read once per channel.
 - The writer is read by `sender_kind` (`ws_record_ref_sender()` with `ws_record_ref_senders()`): an application's, a guest's or an e-mail's message names its own row, not the team member with that user id.
-- Why: a file sent in a direct message was listed under an empty name, and the carrying messages named their writer by `sender_id` alone (issue #13594, PR #<PR>). The tagging ones got the same names in #13591.
+- Why: a file sent in a direct message was listed under an empty name, and the carrying messages named their writer by `sender_id` alone (issue #13594, PR #13634). The tagging ones got the same names in #13591.
 
 ## Where are the tests?
 - `tests/workspace_record_tags_test.php`: `ws_record_ref_where()`, `ws_record_ref_sender()`, and the source pin that `ws_file_usage()` names its carrying messages through them.
