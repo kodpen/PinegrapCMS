@@ -113,7 +113,7 @@ function test_design_template_collection_forms()
 		'pinegrap-architecture' => array('blog_new', 'job_new', 'project_new', 'staff_entry'),
 		'pinegrap-campsite'   => array('blog_new', 'place_entry', 'staff_entry', 'unit_new'),
 		'pinegrap-cityhall'   => array('blog_new', 'event_new', 'notice_new', 'place_entry', 'staff_entry'),
-		'pinegrap-library'    => array('blog_new', 'event_new', 'item_new', 'staff_entry'),
+		'pinegrap-library'    => array('blog_new', 'event_new', 'item_new', 'place_entry', 'staff_entry'),
 		'pinegrap-marina'     => array('blog_new', 'boat_new', 'event_new', 'staff_entry'),
 		'pinegrap-theatre'    => array('blog_new', 'performance_new', 'production_new', 'staff_entry'),
 		'pinegrap-restaurant' => array('blog_new', 'dish_new', 'event_new', 'place_entry', 'staff_entry'),

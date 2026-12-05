@@ -113,11 +113,12 @@ function test_library_events_pages_and_widgets()
 {
 	$d = _test_lbe_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('events', 'event', 'event_new', 'event_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
+	pg_assert_same(array('events', 'calendar', 'calendar_event', 'event', 'event_new', 'event_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
 		'email_booking_new', 'email_booking_received', 'email_reply'), array_keys($d['pages']));
 	pg_assert_same(array('event_form', 'events_list', 'home_events', 'event_booking_form', 'booking_detail', 'booking_messages',
-		'my_bookings_list', 'staff_bookings_list', 'email_booking_admin', 'email_booking_client', 'email_comment', 'event_detail'), array_keys($d['widgets']));
-	$folders = array('events' => 'public', 'event' => 'public', 'event_booking' => 'public', 'privacy' => 'public',
+		'my_bookings_list', 'staff_bookings_list', 'email_booking_admin', 'email_booking_client', 'email_comment', 'event_detail',
+		'library_calendar', 'library_calendar_event'), array_keys($d['widgets']));
+	$folders = array('events' => 'public', 'calendar' => 'public', 'calendar_event' => 'public', 'event' => 'public', 'event_booking' => 'public', 'privacy' => 'public',
 		'booking_view' => 'registration', 'my_bookings' => 'registration',
 		'event_new' => 'private', 'staff_bookings' => 'private', 'email_booking_new' => 'private', 'email_booking_received' => 'private', 'email_reply' => 'private');
 	foreach ($folders as $key => $folder) pg_assert_same($folder, $d['pages'][$key]['folder'], "$key is $folder");
