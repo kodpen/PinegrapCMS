@@ -3437,7 +3437,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.3.8',
+    'version'     => '1.4.0',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',
@@ -3445,6 +3445,8 @@ return array(
     // it: a bookshop front (pg_design_thumb_svg()).
     'thumb'       => 'bookshop',
     'requires'    => 'ecommerce',
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'commerce'),
     'description' => lang('A bookshop and stationery store: staff picks, bestsellers, events, a blog, the shop with filters, product, cart, checkout and account pages with an inbox, a staff area and a support center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
