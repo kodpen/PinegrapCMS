@@ -9043,12 +9043,14 @@ const StyleDesigner = (function () {
         doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1">' +
             '<script>' + _sdMotionShim(_sdMotionPaused()) + '<\/script>' +
+            _sdConsoleHookScript() +
             (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_fwInfo.css) + '">' : '') +
             '<link rel="stylesheet" id="sd-icons-css" crossorigin="anonymous" href="' + esc(_sdIconsUrl()) + '">' +
             '<style id="sd-canvas-css">' + _sdIframeCss() + '</style></head><body' +
             (_bodyCls.length ? ' class="' + _bodyCls.join(' ') + '"' : '') + '></body></html>');
         doc.close();
         canvasDoc = doc;
+        _sdConsoleAttach(doc.defaultView);
         _sdMirrorRebind();
         if (canvasZoom !== 1.0 && doc.documentElement) doc.documentElement.style.zoom = canvasZoom;
 
@@ -9504,6 +9506,7 @@ const StyleDesigner = (function () {
         _sdHoverWrap = null;
         _sdHovMarked = _sdPartHovMarked = null;
         old.parentNode.replaceChild(fresh, old);
+        _sdConsoleReloaded();
         _sdInitCanvasDoc();
         if (typeof window._sdSyncTheme === 'function') window._sdSyncTheme();
     }
@@ -11078,7 +11081,7 @@ const StyleDesigner = (function () {
 
     // The element whose visibility decides whether panel `name` is drawn.
     function _sdPanelHost(name) {
-        var id = { tree: 'sd-overview-tree-wrap', html: 'sd-html-tree', attrs: 'sd-bp-attrs', styles: 'sd-bp-styles' }[name];
+        var id = { tree: 'sd-overview-tree-wrap', html: 'sd-html-tree', attrs: 'sd-bp-attrs', styles: 'sd-bp-styles', console: 'sd-bp-console' }[name];
         return id ? document.getElementById(id) : null;
     }
 
@@ -11111,7 +11114,7 @@ const StyleDesigner = (function () {
 
     // Draws every stale panel that can be seen now.
     function _sdPanelsFlush() {
-        var paint = { tree: renderTree, html: renderHtmlTree, attrs: renderAttrsPanel, styles: renderStylesPanel };
+        var paint = { tree: renderTree, html: renderHtmlTree, attrs: renderAttrsPanel, styles: renderStylesPanel, console: _sdConsoleDrawList };
         Object.keys(_sdPanelStale).forEach(function (n) {
             if (paint[n] && !_sdPanelHidden(_sdPanelHost(n))) paint[n]();
         });
@@ -30668,6 +30671,9 @@ const StyleDesigner = (function () {
                             '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="html" aria-controls="sd-bp-quad-tl" aria-selected="false">' + esc(_sdT('HTML')) + '</button>' +
                             '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="attrs" aria-controls="sd-bp-quad-bl" aria-selected="false">' + esc(_sdT('Attributes')) + '</button>' +
                             '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="styles" aria-controls="sd-bp-styles" aria-selected="true">' + esc(_sdT('Styles')) + '</button>' +
+                            '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="console" aria-controls="sd-bp-console" aria-selected="false">' + esc(_sdT('Console')) +
+                                '<em class="sd-bp-count" id="sd-console-count" hidden></em>' +
+                            '</button>' +
                         '</div>' +
                         '<span class="sd-bp-quad-spacer"></span>' +
                         // The one way to shut the panel, at its right end;
@@ -30692,12 +30698,27 @@ const StyleDesigner = (function () {
                     '<div class="sd-bp-quad-body" id="sd-bp-styles">' +
                         _sdBpNoneHtml() +
                     '</div>' +
+                    // The Console tab: its filter and Clear, the canvas
+                    // page's messages (_sdConsoleDraw()).
+                    '<div class="sd-bp-tools sd-console-tools" id="sd-console-tools">' +
+                        '<div class="sd-console-filter" id="sd-console-filter" role="group" aria-label="' + esc(_sdT('Filter')) + '">' +
+                            '<button type="button" data-console-filter="all" aria-pressed="true">' + esc(_sdT('All')) + ' <em>0</em></button>' +
+                            '<button type="button" data-console-filter="error" aria-pressed="false">' + esc(_sdT('Errors')) + ' <em>0</em></button>' +
+                            '<button type="button" data-console-filter="warn" aria-pressed="false">' + esc(_sdT('Warnings')) + ' <em>0</em></button>' +
+                        '</div>' +
+                        '<span class="sd-bp-quad-spacer"></span>' +
+                        '<button type="button" class="sd-styles-tool sd-console-clear" id="sd-console-clear" title="' + esc(_sdT('Clear')) + '" aria-label="' + esc(_sdT('Clear')) + '">' +
+                            '<span class="bi bi-ban" aria-hidden="true"></span>' +
+                        '</button>' +
+                    '</div>' +
+                    '<div class="sd-bp-quad-body sd-console-list" id="sd-bp-console" role="log" aria-live="off"></div>' +
                 '</div>' +
             '</div>';
         canvas.appendChild(p);
 
         // The code view's switch and host live in the HTML column.
         _sdCodeInit();
+        _sdConsoleInit();
 
         // ── Open or closed ──
         // Closed, the panel is a thin strip naming its three columns and
@@ -30929,6 +30950,383 @@ const StyleDesigner = (function () {
         var fit = _sdBpFitCols(form, grid.clientWidth, w1, w2);
         if (fit[0] && fit[0] !== w1) grid.style.setProperty('--sd-bp-col-w-1', fit[0] + 'px');
         if (fit[1] && fit[1] !== w2) grid.style.setProperty('--sd-bp-col-w-2', fit[1] + 'px');
+    }
+
+    // ========================= CONSOLE (the canvas page's messages) =========================
+    // The Console tab lists what the page being designed writes to its
+    // console and its errors, never the editor's own: the canvas is a window
+    // of its own, so a hook written as the canvas document's first script
+    // (_sdConsoleHookScript(), _sdInitCanvasDoc()) wraps that window's
+    // console and listens on it. What it takes and why:
+    // docs/memory/designer/designer-canvas-console-capture.md.
+
+    // The rows the list keeps, the filter shown ('all', 'error', 'warn').
+    var _SD_CONSOLE_MAX = 500;
+    var _sdConsoleRows = [];
+    var _sdConsoleFilter = 'all';
+    var _sdConsoleRaf = 0;
+
+    // The text of one console call's arguments, as the browser's console
+    // writes it: a format string's %s %d %i %f %o %O %c are filled (a %c
+    // style is dropped), an Error is its name and message, an element its
+    // tag, an object or an array its JSON cut at 200 characters. Runs in
+    // the canvas window too (_sdConsoleHookScript()), so it reads nothing
+    // outside itself and tells an Error by its fields, not instanceof.
+    function _sdConsoleArgText(args) {
+        args = Array.prototype.slice.call(args || []);
+        function one(v) {
+            if (typeof v === 'string') return v;
+            if (v === null) return 'null';
+            if (typeof v === 'undefined') return 'undefined';
+            if (typeof v === 'function') return 'function ' + (v.name || '') + '()';
+            if (typeof v !== 'object') return String(v);
+            if (typeof v.message === 'string' && typeof v.name === 'string' && 'stack' in v) {
+                return v.name + (v.message ? ': ' + v.message : '');
+            }
+            if (v.nodeType === 1 && typeof v.tagName === 'string') {
+                var cls = typeof v.className === 'string' ? v.className.trim() : '';
+                return '<' + v.tagName.toLowerCase() + (v.id ? '#' + v.id : '') + (cls ? '.' + cls.split(/\s+/).join('.') : '') + '>';
+            }
+            var seen = [];
+            var json;
+            try {
+                json = JSON.stringify(v, function (k, x) {
+                    if (x && typeof x === 'object') {
+                        if (seen.indexOf(x) !== -1) return '[Circular]';
+                        seen.push(x);
+                    }
+                    return typeof x === 'function' ? 'function ' + (x.name || '') + '()' : x;
+                });
+            } catch (e) { json = undefined; }
+            if (typeof json !== 'string') json = Object.prototype.toString.call(v);
+            return json.length > 200 ? json.slice(0, 200) + '…' : json;
+        }
+        var out = [];
+        if (typeof args[0] === 'string' && args[0].indexOf('%') !== -1 && args.length > 1) {
+            var rest = args.slice(1);
+            var first = args[0].replace(/%([sdifoOc%])/g, function (m, c) {
+                if (c === '%') return '%';
+                if (!rest.length) return m;
+                var v = rest.shift();
+                if (c === 'c') return '';
+                if (c === 'd' || c === 'i') return String(parseInt(v, 10));
+                if (c === 'f') return String(parseFloat(v));
+                return one(v);
+            });
+            out.push(first);
+            args = rest;
+        } else if (args.length) {
+            out.push(one(args.shift()));
+        }
+        for (var i = 0; i < args.length; i++) out.push(one(args[i]));
+        return out.join(' ');
+    }
+
+    // The caller's file and line from a `new Error().stack` taken inside the
+    // hook: the first frame that is not the hook's own (its script is named
+    // pg-console-hook.js). Chrome writes "at fn (url:line:col)", Firefox and
+    // Safari "fn@url:line:col". Null when no frame has a place. Runs in the
+    // canvas window too, reading nothing outside itself.
+    function _sdConsoleStackFrame(stack) {
+        var lines = String(stack || '').split('\n');
+        for (var i = 0; i < lines.length; i++) {
+            var l = lines[i].trim();
+            if (!l || l.indexOf('pg-console-hook.js') !== -1) continue;
+            var m = /(\S+?):(\d+):\d+\)?$/.exec(l);
+            if (!m) continue;
+            var url = m[1].replace(/^\(/, '').replace(/^.*@/, '').replace(/^at\s+/, '');
+            return { url: url, line: parseInt(m[2], 10) || 0 };
+        }
+        return null;
+    }
+
+    // A row's place as it stands at the row's right end: the file's name
+    // without its folder, query or hash, and the line ("slider.js:42"). The
+    // canvas document itself has no file name, so its own lines read ":3";
+    // code run by eval ("<anonymous>") has no place.
+    function _sdConsolePlace(url, line) {
+        url = String(url || '');
+        if (/^<.*>$/.test(url)) return '';
+        var name = url;
+        if (/^(about:|data:|blob:)/i.test(url)) name = '';
+        else name = url.replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/^.*\//, '');
+        line = parseInt(line, 10) || 0;
+        if (!name && !line) return '';
+        return name + (line ? ':' + line : '');
+    }
+
+    // Adds one row to `rows`: the same message again (level, text and place
+    // as the last row's) counts on that row instead; a "Page loaded again"
+    // row ('reload') never repeats and is not the first row. The list keeps
+    // its last `max` rows. Returns `rows`.
+    function _sdConsoleAdd(rows, row, max) {
+        var last = rows.length ? rows[rows.length - 1] : null;
+        if (row.level === 'reload') {
+            if (!last || last.level === 'reload') return rows;
+        } else if (last && last.level === row.level && last.text === row.text && last.url === row.url && last.line === row.line) {
+            last.n = (last.n || 1) + 1;
+            return rows;
+        }
+        row.n = 1;
+        rows.push(row);
+        if (max > 0 && rows.length > max) rows.splice(0, rows.length - max);
+        return rows;
+    }
+
+    // The counts of the rows after the last "Page loaded again" row: all
+    // messages, errors, warnings, a repeated message counting each time.
+    function _sdConsoleCounts(rows) {
+        var c = { all: 0, error: 0, warn: 0 };
+        for (var i = rows.length - 1; i >= 0; i--) {
+            var r = rows[i];
+            if (r.level === 'reload') break;
+            var n = r.n || 1;
+            c.all += n;
+            if (r.level === 'error') c.error += n;
+            else if (r.level === 'warn') c.warn += n;
+        }
+        return c;
+    }
+
+    // The rows the filter shows: every row for 'all', the errors or the
+    // warnings for 'error' and 'warn'; "Page loaded again" rows stay, so
+    // the list still shows where the page was replaced.
+    function _sdConsoleShown(rows, filter) {
+        if (filter !== 'error' && filter !== 'warn') return rows.slice();
+        return rows.filter(function (r) { return r.level === filter || r.level === 'reload'; });
+    }
+
+    // The name a design's inline script runs under on the canvas
+    // (//# sourceURL=), so a row reads "slider.js:3": its file name with
+    // only letters, digits, dot, dash and underscore kept, or
+    // "inline-<n>.js" for a file without one.
+    function _sdConsoleSourceName(name, idx) {
+        var n = String(name || '').replace(/^.*[\\\/]/, '').replace(/[^\w.\-]+/g, '-').replace(/^[.\-]+/, '');
+        if (!n) n = 'inline-' + ((parseInt(idx, 10) || 0) + 1);
+        if (!/\.m?js$/i.test(n)) n += '.js';
+        return n;
+    }
+
+    // The hook itself, written into the canvas document as its first script
+    // (_sdConsoleHookScript()). `w` is the canvas window; the two helpers
+    // come in as arguments, as the function's own text is what the canvas
+    // runs. What it catches is posted to the editor's sink on the window
+    // (w.__pgConsoleSink, set by _sdConsoleAttach()) or queued until the
+    // sink is there. It can run again on a window document.open() kept: the
+    // console is wrapped once, the listeners are put back once.
+    function _sdConsoleHook(w, argText, stackFrame) {
+        var q = w.__pgConsoleQ || (w.__pgConsoleQ = []);
+        function send(e) {
+            if (typeof w.__pgConsoleSink === 'function') {
+                try { w.__pgConsoleSink(e); } catch (x) {}
+            } else if (q.length < 500) {
+                q.push(e);
+            }
+        }
+        var con = w.console;
+        if (con && !con.__pgHooked) {
+            con.__pgHooked = true;
+            ['log', 'info', 'warn', 'error'].forEach(function (lv) {
+                var orig = con[lv];
+                if (typeof orig !== 'function') return;
+                con[lv] = function () {
+                    try {
+                        var f = stackFrame(new Error().stack);
+                        send({ level: lv, text: argText(arguments), url: f ? f.url : '', line: f ? f.line : 0 });
+                    } catch (x) {}
+                    return orig.apply(this, arguments);
+                };
+            });
+        }
+        var old = w.__pgConsoleOn;
+        if (old) {
+            w.removeEventListener('error', old.error, true);
+            w.removeEventListener('unhandledrejection', old.rejection);
+            w.removeEventListener('securitypolicyviolation', old.policy);
+            if (old.observer) { try { old.observer.disconnect(); } catch (x) {} }
+        }
+        function status(url) {
+            try {
+                var list = w.performance.getEntriesByName(url);
+                var e = list[list.length - 1];
+                return e && e.responseStatus ? e.responseStatus : 0;
+            } catch (x) { return 0; }
+        }
+        var on = w.__pgConsoleOn = {
+            error: function (ev) {
+                var t = ev.target;
+                if (t && t !== w && t.nodeType === 1) {
+                    var url = t.currentSrc || t.src || t.href || '';
+                    if (url) send({ level: 'error', kind: 'load', text: '', url: String(url), line: 0, status: status(String(url)) });
+                    return;
+                }
+                var err = ev.error;
+                var f = err && err.stack ? stackFrame(err.stack) : null;
+                send({ level: 'error', text: String(ev.message || (err ? argText([err]) : 'Script error.')), url: ev.filename || (f ? f.url : ''), line: ev.lineno || (f ? f.line : 0) });
+            },
+            rejection: function (ev) {
+                var r = ev.reason;
+                var f = r && r.stack ? stackFrame(r.stack) : null;
+                send({ level: 'error', kind: 'rejection', text: argText([r]), url: f ? f.url : '', line: f ? f.line : 0 });
+            },
+            policy: function (ev) {
+                if (ev.disposition !== 'enforce') return;
+                send({ level: 'error', kind: 'policy', text: String(ev.effectiveDirective || ev.violatedDirective || ''), url: String(ev.blockedURI || ''), line: 0 });
+            },
+            observer: null
+        };
+        w.addEventListener('error', on.error, true);
+        w.addEventListener('unhandledrejection', on.rejection);
+        w.addEventListener('securitypolicyviolation', on.policy);
+        // A font a stylesheet names that fails to load fires no error on an
+        // element: its resource entry carries the status.
+        if (typeof w.PerformanceObserver === 'function') {
+            try {
+                on.observer = new w.PerformanceObserver(function (list) {
+                    list.getEntries().forEach(function (e) {
+                        if (e.initiatorType === 'css' && e.responseStatus >= 400 && /\.(woff2?|ttf|otf|eot)([?#]|$)/i.test(e.name)) {
+                            send({ level: 'error', kind: 'load', text: '', url: e.name, line: 0, status: e.responseStatus });
+                        }
+                    });
+                });
+                on.observer.observe({ type: 'resource', buffered: false });
+            } catch (x) { on.observer = null; }
+        }
+    }
+
+    // The hook as the canvas document's first script. Its own name keeps
+    // its frames out of a caller's place (_sdConsoleStackFrame()).
+    function _sdConsoleHookScript() {
+        return '<script>(' + String(_sdConsoleHook) + ')(window,' + String(_sdConsoleArgText) + ',' + String(_sdConsoleStackFrame) + ');\n//# sourceURL=pg-console-hook.js<\/script>';
+    }
+
+    // Takes what the hook of a fresh canvas window caught: the sink is set
+    // and what it queued before is listed.
+    function _sdConsoleAttach(win) {
+        if (!win) return;
+        try {
+            win.__pgConsoleSink = _sdConsoleTake;
+            var q = win.__pgConsoleQ;
+            if (q && q.length) q.splice(0, q.length).forEach(_sdConsoleTake);
+        } catch (e) {}
+    }
+
+    // One caught message from the canvas into the list. The words the page
+    // did not write itself (a file that failed to load, a refused promise,
+    // a blocked file) are the editor's.
+    function _sdConsoleTake(e) {
+        if (!e || typeof e !== 'object') return;
+        var level = e.level === 'error' || e.level === 'warn' || e.level === 'info' ? e.level : 'log';
+        var text = String(e.text == null ? '' : e.text);
+        if (e.kind === 'load') {
+            text = e.status ? _sdT('Failed to load resource: {var:1}', String(e.status)) : _sdT('Failed to load resource');
+        } else if (e.kind === 'rejection') {
+            text = _sdT('Uncaught (in promise): {var:1}', text);
+        } else if (e.kind === 'policy') {
+            text = _sdT('Blocked by the content security policy: {var:1}', text);
+        }
+        if (text.length > 4000) text = text.slice(0, 4000) + '…';
+        _sdConsoleAdd(_sdConsoleRows, { level: level, text: text, url: String(e.url || ''), line: parseInt(e.line, 10) || 0 }, _SD_CONSOLE_MAX);
+        _sdConsoleSoon();
+    }
+
+    // The canvas document is being replaced: the list keeps its rows and
+    // gets "Page loaded again"; the counts start again after it.
+    function _sdConsoleReloaded() {
+        var had = _sdConsoleRows.length;
+        _sdConsoleAdd(_sdConsoleRows, { level: 'reload', text: '', url: '', line: 0 }, _SD_CONSOLE_MAX);
+        if (_sdConsoleRows.length !== had) _sdConsoleSoon();
+    }
+
+    // The list and the counts are drawn once per frame, however many
+    // messages arrive in it.
+    function _sdConsoleSoon() {
+        if (_sdConsoleRaf) return;
+        _sdConsoleRaf = requestAnimationFrame(function () { _sdConsoleRaf = 0; _sdConsoleDraw(); });
+    }
+
+    // The count of errors on the tab, the filter's counts and, while the
+    // Console can be seen, the list. The list stays at its end unless the
+    // user scrolled up.
+    function _sdConsoleDraw() {
+        var c = _sdConsoleCounts(_sdConsoleRows);
+        var badge = document.getElementById('sd-console-count');
+        if (badge) {
+            badge.textContent = c.error > 99 ? '99+' : String(c.error);
+            badge.hidden = !c.error;
+            badge.title = _sdT('{var:1} errors', c.error);
+        }
+        var filter = document.getElementById('sd-console-filter');
+        if (filter) {
+            filter.querySelectorAll('[data-console-filter]').forEach(function (b) {
+                var f = b.getAttribute('data-console-filter');
+                var on = f === _sdConsoleFilter;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                var em = b.querySelector('em');
+                if (em) em.textContent = String(f === 'error' ? c.error : f === 'warn' ? c.warn : c.all);
+            });
+        }
+        _sdConsoleDrawList();
+    }
+
+    // The list, drawn only while it can be seen (_sdPanelDefer()).
+    function _sdConsoleDrawList() {
+        var list = document.getElementById('sd-bp-console');
+        if (!list || _sdPanelDefer('console')) return;
+        var atEnd = list._sdAtEnd !== false;
+        var rows = _sdConsoleShown(_sdConsoleRows, _sdConsoleFilter);
+        var hasMsg = rows.some(function (r) { return r.level !== 'reload'; });
+        if (!hasMsg && _sdConsoleFilter === 'all') {
+            list.innerHTML = '<div class="sd-bp-none sd-console-empty">' + esc(_sdT('No messages. What this page writes to the console, and its errors, appear here.')) + '</div>';
+            return;
+        }
+        var icons = { error: 'bi-x-circle-fill', warn: 'bi-exclamation-triangle-fill', info: 'bi-info-circle', log: 'bi-dot' };
+        var html = '';
+        rows.forEach(function (r) {
+            if (r.level === 'reload') {
+                html += '<div class="sd-console-row sd-console-reload" role="separator">' + esc(_sdT('Page loaded again')) + '</div>';
+                return;
+            }
+            var place = _sdConsolePlace(r.url, r.line);
+            html += '<div class="sd-console-row sd-console-' + r.level + '">' +
+                '<span class="bi ' + icons[r.level] + '" aria-hidden="true"></span>' +
+                '<span class="sd-console-msg">' + esc(r.text) + '</span>' +
+                (r.n > 1 ? '<span class="sd-console-rep" title="' + esc(_sdT('Repeated {var:1} times', r.n)) + '">' + esc(String(r.n)) + '</span>' : '') +
+                (place ? '<span class="sd-console-src" title="' + esc(r.url + (r.line ? ':' + r.line : '')) + '">' + esc(place) + '</span>' : '') +
+                '</div>';
+        });
+        list.innerHTML = html;
+        if (atEnd) list.scrollTop = list.scrollHeight;
+    }
+
+    // The Console's tools row: the filter and Clear. The list remembers
+    // whether it stands at its end, and stays there when the panel's size
+    // changes the rows' wrapping.
+    function _sdConsoleInit() {
+        var box = document.getElementById('sd-bp-console');
+        if (box) {
+            box.addEventListener('scroll', function () {
+                box._sdAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 8;
+            }, { passive: true });
+            if (typeof ResizeObserver === 'function') new ResizeObserver(function () {
+                if (box._sdAtEnd !== false) box.scrollTop = box.scrollHeight;
+            }).observe(box);
+        }
+        var filter = document.getElementById('sd-console-filter');
+        if (filter) filter.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('[data-console-filter]') : null;
+            if (!b) return;
+            _sdConsoleFilter = b.getAttribute('data-console-filter');
+            if (box) box._sdAtEnd = true;
+            _sdConsoleDraw();
+        });
+        var clear = document.getElementById('sd-console-clear');
+        if (clear) clear.addEventListener('click', function () {
+            _sdConsoleRows.length = 0;
+            _sdConsoleDraw();
+        });
+        _sdConsoleDraw();
     }
 
     // ========================= ATTRIBUTES PANEL (alt panel) =========================
@@ -34263,6 +34661,8 @@ const StyleDesigner = (function () {
                     scr.type = 'module';
                 }
                 scr.textContent = _sdSitePath(f.content);
+                // Named, so the Console's rows read "slider.js:3".
+                if (f.type !== 'json') scr.textContent += '\n//# sourceURL=' + _sdConsoleSourceName(f.name, idx);
                 canvasDoc.head.appendChild(scr);
             });
         }

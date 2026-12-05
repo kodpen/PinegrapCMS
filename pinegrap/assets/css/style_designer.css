@@ -3452,8 +3452,9 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     font-size: 11.5px;
     color: var(--sd-text-muted);
 }
-/* The third part's tabs, a small segmented control at the head's left.
-   With three parts its one tab is drawn as the head's name instead. */
+/* The third part's tabs, a small segmented control at the head's left:
+   with three parts "Styles" and "Console", HTML and Attributes join them as
+   the parts become tabs. Shut or docked the head shows its name instead. */
 .sd-bp-tabs {
     display: none; flex: none;
     height: 24px; padding: 2px; gap: 2px; margin-left: -.25rem;
@@ -3517,14 +3518,79 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-panel-bottom.sd-bp-n2[data-bp-tab="attrs"] .sd-bp-quad-bl,
 .sd-panel-bottom.sd-bp-n1[data-bp-tab="attrs"] .sd-bp-quad-bl,
 .sd-panel-bottom.sd-bp-n1[data-bp-tab="html"] .sd-bp-quad-tl { display: flex; }
-.sd-panel-bottom.sd-bp-n2:not([data-bp-tab="styles"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr),
-.sd-panel-bottom.sd-bp-n1:not([data-bp-tab="styles"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr) { display: none; }
+.sd-panel-bottom.sd-bp-n2:not([data-bp-tab="styles"]):not([data-bp-tab="console"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr),
+.sd-panel-bottom.sd-bp-n1:not([data-bp-tab="styles"]):not([data-bp-tab="console"]) .sd-bp-quad-tr > :not(.sd-bp-quad-hdr) { display: none; }
 /* Attributes as a tab has no tools: the tab names it, its form starts
    under the head. HTML as a tab keeps "Edit" in its tools row. */
 .sd-panel-bottom.sd-bp-n2 .sd-bp-quad-bl > .sd-bp-quad-hdr,
 .sd-panel-bottom.sd-bp-n1 .sd-bp-quad-bl > .sd-bp-quad-hdr { display: none; }
 .sd-panel-bottom.sd-bp-n1 .sd-bp-quad-tl > .sd-bp-quad-hdr { min-height: 32px; padding-left: .65rem; }
 .sd-panel-bottom.sd-bp-n1 .sd-bp-quad-tl .sd-bp-quad-name { display: none; }
+
+/* The Console tab (_sdConsoleDraw()): open, it takes the Styles' place in
+   the third part. With three parts the head shows the tabs "Styles",
+   "Console"; shut or docked it keeps its name and the Console is not shown. */
+.sd-panel-bottom:not(.collapsed):not(.sd-docked) .sd-bp-quad-tr .sd-bp-quad-name { display: none; }
+.sd-panel-bottom:not(.collapsed):not(.sd-docked) .sd-bp-tabs { display: inline-flex; }
+.sd-panel-bottom:not(.sd-bp-n1):not(.sd-bp-n2) .sd-bp-tab[data-bp-tab="html"],
+.sd-panel-bottom:not(.sd-bp-n1):not(.sd-bp-n2) .sd-bp-tab[data-bp-tab="attrs"] { display: none; }
+.sd-bp-tab .sd-bp-count {
+    margin-left: .3rem; padding: 0 4px; min-width: 14px;
+    border-radius: 7px; background: var(--sd-danger, #ff6b6b); color: #1a0606;
+    font-style: normal; font-size: 10px; font-weight: 750; line-height: 14px;
+    display: inline-block; text-align: center; vertical-align: 1px;
+}
+.sd-bp-tab .sd-bp-count[hidden] { display: none; }
+.sd-panel-bottom #sd-console-tools,
+.sd-panel-bottom #sd-bp-console,
+.sd-panel-bottom:not(.collapsed):not(.sd-docked)[data-bp-tab="console"] #sd-styles-tools,
+.sd-panel-bottom:not(.collapsed):not(.sd-docked)[data-bp-tab="console"] #sd-bp-styles { display: none; }
+.sd-panel-bottom:not(.collapsed):not(.sd-docked)[data-bp-tab="console"] #sd-console-tools { display: flex; }
+.sd-panel-bottom:not(.collapsed):not(.sd-docked)[data-bp-tab="console"] #sd-bp-console { display: block; }
+/* The filter: "All", "Errors", "Warnings", each with its count. */
+.sd-console-filter {
+    display: inline-flex; flex: none; gap: 2px;
+    height: 22px; padding: 2px;
+    border-radius: 7px; border: 1px solid var(--sd-panel-border);
+    background: #0f1115;
+}
+.sd-console-filter button {
+    height: 16px; padding: 0 .45rem;
+    border: 0; border-radius: 5px;
+    background: transparent; color: var(--sd-label);
+    font-family: inherit; font-size: 11px; font-weight: 600; line-height: 16px;
+    white-space: nowrap; cursor: pointer;
+}
+.sd-console-filter button:hover { color: var(--sd-text); }
+.sd-console-filter button.active { background: #2a2f37; color: var(--sd-text); }
+.sd-console-filter button:focus-visible { outline: 0; box-shadow: var(--sd-focus-ring); }
+.sd-console-filter em { font-style: normal; font-weight: 500; color: var(--sd-text-muted); }
+.sd-bp-tools .sd-console-clear { width: 24px; justify-content: center; padding: 0; }
+/* The rows: the level's icon, the message in the code face wrapping inside
+   the part, a count when it came again, the file and line at the right. */
+.sd-console-row {
+    display: flex; align-items: flex-start; gap: .5rem;
+    font: 400 11.5px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; color: #c9d1d9;
+    padding: 3px .6rem 3px .75rem;
+    border-bottom: 1px solid rgba(42, 49, 59, .6);
+}
+.sd-console-row > .bi { flex: none; width: 12px; margin-top: 2px; font-size: 11px; text-align: center; color: var(--sd-text-muted); }
+.sd-console-msg { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sd-console-src { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: var(--sd-text-muted); }
+.sd-console-rep {
+    flex: none; min-width: 15px; padding: 0 4px; margin-top: 1px;
+    border-radius: 8px; background: #2a2f37; color: var(--sd-label);
+    font: 700 10px/15px Inter, system-ui, sans-serif; text-align: center;
+}
+.sd-console-error { background: rgba(255, 107, 107, .08); color: #ffb3b3; }
+.sd-console-error > .bi { color: #ff6b6b; }
+.sd-console-warn { background: rgba(245, 181, 74, .07); color: #f3d9a4; }
+.sd-console-warn > .bi { color: #f5b54a; }
+.sd-console-reload {
+    justify-content: center; padding: 2px .6rem;
+    background: #15171b; color: var(--sd-text-muted);
+    font: 500 10.5px/1.5 Inter, system-ui, sans-serif;
+}
 .sd-bp-quad-spacer { flex: 1; }
 .sd-bp-quad-body {
     flex: 1; min-height: 0;
