@@ -332,3 +332,20 @@ function test_field_form_wide_layout()
 	pg_assert_contains("lang('Last Modified')", $edit, 'edit shows Last Modified');
 	pg_assert_contains('theme-danger" formnovalidate', $edit, 'an emptied box does not block Delete');
 }
+
+// liveform::output_field() escapes the value it is given, so the Name box
+// gets the stored name raw: an escaped one showed as "Customer&#039;s" and a
+// save stored the entities.
+function test_field_form_name_attributes_raw_value()
+{
+	$attributes = pg_field_form_name_attributes(array('id' => '12', 'name' => 'Customer\'s "VIP" note'));
+	pg_assert_same('Customer\'s "VIP" note', $attributes['value'], 'stored name given raw');
+	pg_assert_true(!isset($attributes['required']), 'a stored name is not marked required');
+
+	$attributes = pg_field_form_name_attributes(array('id' => '', 'name' => ''));
+	pg_assert_true(!isset($attributes['value']), 'a new field takes its sent-back name from the liveform');
+	pg_assert_same('required', $attributes['required'], 'a new field name is required');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+	pg_assert_true(strpos($source, "\$name_attributes['value'] = h(") === false, 'the cards do not escape the name before output_field()');
+}
