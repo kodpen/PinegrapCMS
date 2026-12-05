@@ -1,6 +1,6 @@
 ---
 name: staff-store-credit-card
-description: Store Credit card on Edit User: the answer printed on the card, typed values kept, Void asked after the reason check, the Voided state and its reason (#9008)
+description: Store Credit card on Edit User: the answer on the card, typed values kept, Void asked after the reason check, the Voided state in every language, Source and Last day
 module: store_credit_staff
 ---
 
@@ -12,8 +12,14 @@ module: store_credit_staff
 - On submit, so the browser has checked the required reason first: the form carries `data-pg-confirm` (with `data-pg-confirm-title` / `-ok`), asked by `window.pgConfirmForm()` in the panel dialog (`pgConfirm()`) from the same submit hook as `pgConfirmTicked()` (`assets/js/backend.src.js`). A button's `data-confirm-content` is asked on click, before that check, in the same panel dialog (`ui/confirm-button-panel-dialog.md`).
 
 ## How is a voided card told from a spent one?
-- `pg_credit_void()` writes the balance 0 and adds "Store credit voided on <Y-m-d>: <reason>" to the card's notes. `pg_credit_staff_cards()` reads it back as `void_reason` (`pg_credit_staff_void_reason()`, pure: the last such line, in English or the panel's language, `pg_credit_staff_void_lines()`); `pg_credit_staff_card_state()` then answers `voided` for a card with no balance left, before the expiry check. The row shows Voided and the reason under the badge.
+- `pg_credit_void()` writes the balance 0 and adds "Store credit voided on <Y-m-d>: <reason>" to the card's notes. `pg_credit_staff_cards()` reads it back as `void_reason` (`pg_credit_staff_void_reason()`, pure: the last such line).
+- The line is written in the panel's language of the moment of the void, so `pg_credit_staff_void_lines()` gives English and every language the panel offers. `pg_credit_staff_card_state()` then answers `voided` for a card with no balance left, before the expiry check. The row shows Voided and the reason under the badge.
 - Not the audit trail: privacy retention prunes it, the notes stay with the card. No column holds the void.
+- Symptom fixed (#13424): a card voided before the panel's language was changed read Used, without its reason, since only English and the current language were read.
+
+## What do the Source and Last day columns show?
+- Source: `pg_credit_staff_kind_label()`, one name per kind, Referral included (the gift card screen's Store Credit card uses it too). A referral reward read Gift card before #13424.
+- Last day: `pg_credit_staff_last_day()` (pure), the earlier of the day before `expires_at` and an `expiration_date` staff set on the gift card screen, as the checkout stops the card and as My Account shows it. Before #13424 it read only `expires_at`: Never for a card that date had closed.
 
 ## Tests?
-- `tests/store_credit_staff_test.php`: the Voided state, the reason in both languages, the refused field.
+- `tests/store_credit_staff_test.php`: the Voided state, the reason in every offered language, the refused field, the kind names, the last day.

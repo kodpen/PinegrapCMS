@@ -32,7 +32,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 define('PG_CONTENT_PROPOSALS_COMPARE_WIDTH', 600);
 
 /**
- * A value's words as Compare reads them: tags stripped and trimmed; an
+ * A value's words as Compare reads them: a script's or a style's text
+ * dropped (it is no word of the page), tags stripped, a line break or a
+ * block tag read as a space so the words beside it stay apart, runs of
+ * spaces read as one (as the page shows them), entities read as the
+ * characters they stand for (the line escapes them again), trimmed; an
  * array or object as JSON.
  *
  * @param mixed $value
@@ -41,7 +45,11 @@ define('PG_CONTENT_PROPOSALS_COMPARE_WIDTH', 600);
 function pg_content_proposals_compare_words($value)
 {
     if (is_scalar($value) || ($value === null)) {
-        return trim(strip_tags((string) $value));
+        $text = preg_replace('~<(script|style)\b[^>]*>.*?(?:</\1\s*>|$)~is', ' ', (string) $value) ?? (string) $value;
+        $text = preg_replace('~<(?:br|hr|/?(?:p|div|li|ul|ol|dl|dt|dd|h[1-6]|table|thead|tbody|tfoot|tr|td|th|caption|blockquote|pre|section|article|aside|header|footer|nav|figure|figcaption|address))\b[^>]*>~i', ' ', (string) $text);
+        $text = preg_replace('~[ \t\r\n\f]+~', ' ', strip_tags((string) $text));
+
+        return trim(html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     return (string) json_encode($value, JSON_UNESCAPED_UNICODE);

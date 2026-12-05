@@ -6,7 +6,7 @@ module: whatsapp_design
 
 ## What does the header take?
 - None, a text (at most 60, no variable) or a picture, video or document from Files: JPG/PNG up to 5 MB, MP4/3GP up to 16 MB, PDF up to 16 MB (Meta takes 100 MB; a sample is read into memory). `pg_whatsapp_design_header_formats()`.
-- The list is `pg_whatsapp_design_header_files()`: non-design files by name ending (files.type is cut at four characters), newest 200, never `pg_file_withheld()`. The chosen file is kept in samples `header_file` {id, name}; the stored HEADER has no example until it is sent.
+- The list is `pg_whatsapp_design_header_files()`: files of a Files folder by name ending, newest 200 (`whatsapp-template-header-files.md`). The chosen file is kept in samples `header_file` {id, name}; the stored HEADER has no example until it is sent.
 
 ## Which buttons?
 - Up to three (drawing): Link (`https://…`, a `{{1}}` only at its end with a sample, at most two), Phone call (`+` and 7–20 digits, one), Quick reply, Copy code (WA10: one, a sample code, needs the template's offer; `whatsapp-offer-codes.md`). Text at most 25. `pg_whatsapp_design_check_buttons()`.

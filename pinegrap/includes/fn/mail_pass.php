@@ -102,6 +102,16 @@ function pg_mail_pass_var_fallbacks($text, $vars = array())
 }
 
 /**
+ * A start tag with its attributes; a quoted value may hold a ">".
+ *
+ * @return string
+ */
+function pg_mail_pass_tag_pattern()
+{
+    return '/<[A-Za-z][^>"\']*(?:(?:"[^"]*"|\'[^\']*\')[^>"\']*)*>/';
+}
+
+/**
  * The pass. The design marks its own footer block with data-pg-mail-footer;
  * the caller then leaves the fixed campaign footer out.
  *
@@ -119,7 +129,11 @@ function pg_mail_pass($html, $vars = array())
     $html = (string) preg_replace('#<style\b[^>]*>.*?</style\s*>#is', '', $html);
     $html = (string) preg_replace('#<link\b[^>]*>#i', '', $html);
 
-    $html = pg_mail_pass_var_fallbacks($html, $vars);
+    // Only inside tags: the words of a paragraph or a code sample that read
+    // var(--x, y) are text, not a style, and stay as written.
+    $html = (string) preg_replace_callback(pg_mail_pass_tag_pattern(), function ($m) use ($vars) {
+        return pg_mail_pass_var_fallbacks($m[0], $vars);
+    }, $html);
 
     if (preg_match('#</head\s*>#i', $html)) {
         $html = (string) preg_replace('#</head\s*>#i', pg_mail_pass_head_style() . '</head>', $html, 1);
@@ -129,13 +143,30 @@ function pg_mail_pass($html, $vars = array())
         $html = '<!DOCTYPE html><html><head><meta charset="utf-8">' . pg_mail_pass_head_style() . '</head><body>' . $html . '</body></html>';
     }
 
-    // Blank lines the removals left.
-    $html = (string) preg_replace("/\n\s*\n+/", "\n", $html);
+    // Blank lines the removals left; a code block or text area keeps its
+    // own, where a line break is content.
+    $html = (string) preg_replace('#<(pre|textarea)\b[^>]*>.*?</\1\s*>(*SKIP)(*FAIL)|\n\s*\n+#is', "\n", $html);
     $bytes = strlen($html);
+
+    // The footer mark as an attribute of a tag: the same words in a
+    // sentence or in another attribute's value are no footer, and the
+    // campaign's own footer with its unsubscribe link must then stay.
+    $has_footer = false;
+
+    if (preg_match_all(pg_mail_pass_tag_pattern(), $html, $tags)) {
+        foreach ($tags[0] as $tag) {
+            $tag = (string) preg_replace('/"[^"]*"|\'[^\']*\'/', '""', $tag);
+
+            if (preg_match('#\sdata-pg-mail-footer[\s=/>]#i', $tag)) {
+                $has_footer = true;
+                break;
+            }
+        }
+    }
 
     return array(
         'html'       => $html,
-        'has_footer' => (bool) preg_match('/\sdata-pg-mail-footer[\s=>]/i', $html),
+        'has_footer' => $has_footer,
         'bytes'      => $bytes,
         'clipped'    => $bytes > pg_mail_pass_clip_bytes(),
     );
