@@ -89,3 +89,31 @@ function test_content_proposals_place_text()
 	pg_assert_same('', pg_content_proposals_place_text(array()));
 	pg_assert_contains("\$name === 'place'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/content_changes.php'), 'Compare shows the line');
 }
+
+// The save tidies some settings as it writes them (a comment label or a
+// notification address trimmed, meta tags normalized), so right after an
+// apply the page holds the tidied value, not the one the change carried.
+// Take back compares with what the apply left, kept in the change's steps;
+// before, it answered "saved again" with nobody having saved.
+function test_content_proposals_take_back_after_tidied_setting()
+{
+	$ops = pg_content_proposals_ops(null, null, array('pg_comments_label' => 'Comments'), array('pg_comments_label' => 'Reviews '));
+	$steps = pg_content_proposals_steps_after('{"lines":["fields: pg_comments_label"],"revision_no":4}', $ops,
+		array('pg_comments_label' => 'Reviews', 'page_title' => 'Not the change\'s'));
+
+	pg_assert_same(array('lines' => array('fields: pg_comments_label'), 'revision_no' => 4, 'after_fields' => array('pg_comments_label' => 'Reviews')),
+		json_decode($steps, true), 'only the settings the change wrote');
+
+	$row = array('status' => 'applied', 'applied_to' => 'page', 'before_tree' => '{}', 'decided_by' => 5, 'after_hash' => 'abc',
+		'ops' => (string) json_encode($ops), 'steps' => $steps);
+
+	pg_assert_same('', pg_content_proposals_revert_check($row, 5, 'abc', array('pg_comments_label' => 'Reviews')), 'as the apply left it');
+	pg_assert_same('saved', pg_content_proposals_revert_check($row, 5, 'abc', array('pg_comments_label' => 'Guestbook')), 'changed since');
+
+	// A change applied before the values were kept compares with its own.
+	$row['steps'] = '{"revision_no":4}';
+	pg_assert_same('', pg_content_proposals_revert_check($row, 5, 'abc', array('pg_comments_label' => 'Reviews ')), 'older change');
+
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+	pg_assert_contains('pg_content_proposals_steps_after(pg_content_proposals_steps_revision(', $module, 'Apply keeps what it left');
+}

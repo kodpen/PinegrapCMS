@@ -876,11 +876,13 @@ function pg_content_proposals_reason($reason)
  *
  * @param mixed $ops        the row's operations (decoded)
  * @param array $now_fields the page's settings now (pg_content_proposals_stored_fields())
+ * @param mixed $after      the settings as the apply left them (steps.after_fields), null when not kept
  * @return bool
  */
-function pg_content_proposals_revert_fields_kept($ops, $now_fields)
+function pg_content_proposals_revert_fields_kept($ops, $now_fields, $after = null)
 {
     $now_fields = is_array($now_fields) ? $now_fields : array();
+    $after = is_array($after) ? $after : array();
 
     foreach ((array) $ops as $op) {
         if (!is_array($op) || (($op['op'] ?? '') !== 'fields') || !isset($op['fields']) || !is_array($op['fields'])) {
@@ -889,6 +891,8 @@ function pg_content_proposals_revert_fields_kept($ops, $now_fields)
 
         foreach ($op['fields'] as $key => $value) {
             $now = array_key_exists($key, $now_fields) ? $now_fields[$key] : null;
+            // The value as the apply's save wrote it, which may be tidied.
+            $value = array_key_exists($key, $after) ? $after[$key] : $value;
 
             if (pg_content_proposals_field_value($now) !== pg_content_proposals_field_value($value)) {
                 return false;
@@ -924,7 +928,10 @@ function pg_content_proposals_revert_check($row, $user_id, $now_hash, $now_field
         return 'saved';
     }
 
-    if (($now_fields !== null) && !pg_content_proposals_revert_fields_kept(json_decode((string) ($row['ops'] ?? ''), true), $now_fields)) {
+    $steps = json_decode((string) ($row['steps'] ?? ''), true);
+    $after = (is_array($steps) && isset($steps['after_fields'])) ? $steps['after_fields'] : null;
+
+    if (($now_fields !== null) && !pg_content_proposals_revert_fields_kept(json_decode((string) ($row['ops'] ?? ''), true), $now_fields, $after)) {
         return 'saved';
     }
 
@@ -1156,6 +1163,38 @@ function pg_content_proposals_steps_revision($steps_json, $revision_no)
 }
 
 /**
+ * The change's steps with the settings it wrote as the apply's save left
+ * them (steps.after_fields): the save tidies some values (a trimmed label,
+ * normalized meta tags), and take back compares the page with these. Pure.
+ *
+ * @param string $steps_json
+ * @param mixed  $ops        the change's operations (decoded)
+ * @param array  $now_fields the page's settings after the apply
+ * @return string
+ */
+function pg_content_proposals_steps_after($steps_json, $ops, $now_fields)
+{
+    $steps = json_decode((string) $steps_json, true);
+    $steps = is_array($steps) ? $steps : array();
+    $now_fields = is_array($now_fields) ? $now_fields : array();
+    $after = array();
+
+    foreach ((array) $ops as $op) {
+        if (is_array($op) && (($op['op'] ?? '') === 'fields') && isset($op['fields']) && is_array($op['fields'])) {
+            foreach (array_keys($op['fields']) as $key) {
+                $after[$key] = array_key_exists($key, $now_fields) ? $now_fields[$key] : null;
+            }
+        }
+    }
+
+    if ($after) {
+        $steps['after_fields'] = $after;
+    }
+
+    return (string) json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
  * Applies an editor's waiting change to the page: the operations on the
  * page as it is now, the result through the content gate again, one save
  * as the designer (one revision). A change that no longer fits is marked
@@ -1223,7 +1262,10 @@ function pg_content_proposals_apply($user, $id)
     }
 
     db_q("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = ?, after_hash = ?, steps = ?, decided_by = ?, decided_at = ?, error = '' WHERE id = ?",
-        array($before, pg_content_proposals_stored_hash((int) $row['page_id']), pg_content_proposals_steps_revision((string) $row['steps'], pg_page_revision_written((int) $row['page_id'])), (int) $user['id'], time(), (int) $row['id']));
+        array($before, pg_content_proposals_stored_hash((int) $row['page_id']),
+            pg_content_proposals_steps_after(pg_content_proposals_steps_revision((string) $row['steps'], pg_page_revision_written((int) $row['page_id'])),
+                $ops, pg_content_proposals_stored_fields($page['style_id'], (int) $row['page_id'])),
+            (int) $user['id'], time(), (int) $row['id']));
     pg_content_proposals_bell_editor($row, 'applied');
     pg_content_proposals_request_close($row, (int) $user['id']);
 
