@@ -165,3 +165,21 @@ function test_store_credit_staff_kind_label_names_every_credit_kind()
 	$html = pg_credit_staff_gift_card_info_html(array('kind' => 'referral', 'reason' => '', 'expires_at' => 0), '#9');
 	pg_assert_contains(h(lang('Referral')), $html, 'the gift card screen names it too');
 }
+
+/**
+ * The customer's screen shows the day the card really stops: the checkout
+ * stops it at the earlier of expires_at and an expiration date staff set on
+ * the gift card screen; the column used to read "Never" (or a later day) for
+ * a card that date had already closed.
+ */
+function test_store_credit_staff_last_day_is_the_earlier_end()
+{
+	$end = mktime(0, 0, 0, 1, 1, 2027);
+
+	pg_assert_same('', pg_credit_staff_last_day(array('expires_at' => 0, 'expiration_date' => '0000-00-00')), 'never');
+	pg_assert_same('', pg_credit_staff_last_day(array('expires_at' => 0)), 'no date column');
+	pg_assert_same('2026-12-31', pg_credit_staff_last_day(array('expires_at' => $end, 'expiration_date' => '2026-12-31')), 'as issued');
+	pg_assert_same('2026-12-20', pg_credit_staff_last_day(array('expires_at' => 0, 'expiration_date' => '2026-12-20')), 'a date set on the gift card screen');
+	pg_assert_same('2026-12-20', pg_credit_staff_last_day(array('expires_at' => $end, 'expiration_date' => '2026-12-20')), 'moved earlier');
+	pg_assert_same('2026-12-31', pg_credit_staff_last_day(array('expires_at' => $end, 'expiration_date' => '2027-03-31')), 'a later date does not extend it');
+}

@@ -182,6 +182,27 @@ function pg_credit_staff_card_state(array $card, $now)
 }
 
 /**
+ * The last day a bound card can pay (pure): the earlier of the day before
+ * expires_at and an expiration_date staff set on the gift card screen, as
+ * the checkout stops the card at whichever comes first.
+ *
+ * @param array $card gift_cards row: expires_at, expiration_date
+ * @return string Y-m-d, '' for never
+ */
+function pg_credit_staff_last_day(array $card)
+{
+    $expires = (int) ($card['expires_at'] ?? 0);
+    $date = (string) ($card['expiration_date'] ?? '');
+    $last_day = ($expires > 0) ? pg_credit_expiration_date($expires) : '';
+
+    if (($date !== '') && ($date !== '0000-00-00') && (($last_day === '') || ($date < $last_day))) {
+        $last_day = $date;
+    }
+
+    return $last_day;
+}
+
+/**
  * The Store Credit card of the gift card screen's status column (pure):
  * whose credit a card bound to a customer is, where it came from, why and
  * its last day. Without it the screen called such a card "created manually"
@@ -500,7 +521,7 @@ function pg_credit_staff_panel_html($user_id, $send_to, $now, $liveform = null)
 
     foreach (pg_credit_staff_cards($user_id) as $card) {
         $state = pg_credit_staff_card_state($card, $now);
-        $expires = (int) $card['expires_at'];
+        $last_day = pg_credit_staff_last_day($card);
         $void_row = ($kept_action === 'void') && ($kept_card === (int) $card['id']);
         $void_reason = (($state === 'voided') && ((string) $card['void_reason'] !== ''))
             ? '<div class="small fg-secondary text-break">' . h((string) $card['void_reason']) . '</div>'
@@ -512,7 +533,7 @@ function pg_credit_staff_panel_html($user_id, $send_to, $now, $liveform = null)
                             <td>' . h(pg_credit_staff_kind_label($card['kind'])) . (((string) $card['reason'] !== '') ? '<div class="small fg-secondary text-break">' . h((string) $card['reason']) . '</div>' : '') . '</td>
                             <td class="text-end">' . $money($card['amount']) . '</td>
                             <td class="text-end fw-semibold">' . $money($card['balance']) . '</td>
-                            <td>' . (($expires > 0) ? h(pg_credit_expiration_date($expires)) : h(lang('Never'))) . '</td>
+                            <td>' . (($last_day !== '') ? h($last_day) : h(lang('Never'))) . '</td>
                             <td><span class="badge ' . $states[$state][1] . '">' . h($states[$state][0]) . '</span>' . $void_reason . '</td>
                             <td class="text-end">' . (($state === 'open') ? '
                                 <form method="post" action="edit_user.php" id="store_credit_void_' . (int) $card['id'] . '" class="d-flex gap-3 justify-content-end disable_shortcut" style="margin:0" data-pg-confirm="' . h(lang('The card\'s balance becomes 0 and the customer can no longer spend it.')) . '" data-pg-confirm-title="' . h(lang('Void')) . '" data-pg-confirm-ok="' . h(lang('Void')) . '">' . $keys . '
