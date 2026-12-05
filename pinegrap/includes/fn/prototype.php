@@ -239,15 +239,7 @@ function pg_proto_consent_refused($letters)
  */
 function pg_proto_split_language($item, $languages)
 {
-    $item = (string) $item;
-    $slash = strpos($item, '/');
-    $first = ($slash === false) ? $item : substr($item, 0, $slash);
-
-    if (($first === '') || !is_array($languages) || !array_key_exists($first, $languages)) {
-        return array('language' => '', 'item' => $item);
-    }
-
-    return array('language' => $first, 'item' => ($slash === false) ? '' : ltrim((string) substr($item, $slash + 1), '/'));
+    return pg_link_split_language($item, $languages);
 }
 
 /**
