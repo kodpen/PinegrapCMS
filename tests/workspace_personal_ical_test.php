@@ -571,3 +571,26 @@ function test_workspace_personal_ical_outlook_monthly_rules()
 	pg_assert_same(array('2026-10-15 10:00 -> 11:00 Review'),
 		$read('20261015', 'FREQ=MONTHLY;BYMONTHDAY=1,15'), 'a rule on other days than the start\'s still gives the first only');
 }
+
+// A rule with a long COUNT that began more than 500 periods ago still gives
+// its occurrences inside the window.
+function test_workspace_personal_ical_long_count_rule()
+{
+	$previous = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+	$text = implode("\r\n", array(
+		'BEGIN:VCALENDAR', 'VERSION:2.0',
+		'BEGIN:VEVENT', 'UID:c', 'SUMMARY:Pill',
+		'DTSTART;TZID=Europe/Istanbul:20250101T080000',
+		'DTEND;TZID=Europe/Istanbul:20250101T081000',
+		'RRULE:FREQ=DAILY;COUNT=1000',
+		'END:VEVENT', 'END:VCALENDAR',
+	));
+	$events = ws_personal_ical_events($text, strtotime('2026-09-14 00:00:00'), strtotime('2027-11-15 00:00:00'));
+
+	pg_assert_same('2026-09-14 08:00', isset($events[0]) ? date('Y-m-d H:i', $events[0]['starts_at']) : '', 'the window\'s first day');
+	pg_assert_same('2027-09-27 08:00', $events ? date('Y-m-d H:i', end($events)['starts_at']) : '', 'the thousandth occurrence is the last');
+	pg_assert_same(379, count($events), 'every occurrence in the window');
+
+	date_default_timezone_set($previous);
+}
