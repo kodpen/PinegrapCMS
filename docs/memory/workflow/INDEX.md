@@ -490,6 +490,7 @@
 - decisions-made-product-160.md: Decisions made, product part 160 (2026-12-04), forms: a form widget standing on several pages is held as one form by its form name; a form gets a "Waits for a reply" setting that starts by its fields
 - decisions-made-product-161.md: Decisions made, product part 161 (2026-12-04), designed forms: wider conditions and "Try the form" on the canvas, six new form fields, a summary of answers
 - decisions-made-product-162.md: Decisions made, product part 162 (2026-12-04): no year-long map; the open plans are finished before the launch, the Board plan keeps every step, the rest follows the launch
+- decisions-made-product-163.md: Decisions made, product part 163 (2026-12-05): no new phone layout for the panel for now; on a phone only the faults found are fixed, by the rules already decided
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
@@ -700,6 +701,7 @@
 - decisions-made-workspace-54.md: Decisions made, workspace part 54 (2026-12-04 on): the Workspace's parts go rounder; the phone's writing box keeps its tools under "+"; the conversation timeline stands upright
 - decisions-made-workspace-55.md: Decisions made, workspace part 55 (2026-12-04 on), plan workspace-board-depth: "Done" may hold several columns; team and channel labels together; archived Trello cards; the schema approved
 - decisions-made-workspace-56.md: Decisions made, workspace part 56 (2026-12-04): a table is added to a channel from one place as a channel's Data table, a document is a note, the rounder look takes every Workspace screen now
+- decisions-made-workspace-57.md: Decisions made, workspace part 57 (2026-12-05): the channel screen: no head card, the channel's colour in three tones, no bubble, a plain rail on a phone too, the catch-up pill
 - decisions-made-workspace-6.md: Decisions list, workspace part 6 (2026-11-01 on): calendar move writes a due date back; the pinned My Notes row opens the Workspace list; the list's top and the tour's place; flow draft card read-only
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
@@ -721,6 +723,7 @@
 - dev-machine-testing.md: Testing on dev.pinegrap.com (the owner's PC): what may be written, the shared sign-in and page lock, the shared checkout, asking for a page as a visitor, logs and the job's heartbeat, browser traps
 - dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again [decision: decisions-made-product-128.md]
 - docs-only-pr-checks.md: A pull request whose every changed file is under docs/ runs only the memory check and the branch guards in php-checks.yml; its jobs keep their names and end green [decision: decisions-made-workspace-49.md]
+- drawing-is-real.md: A drawing is made of the product's own parts, one to one, kept in the repo with every part told; a canvas of invented colours is never a drawing (owner, 2026-12-05) [decision: here]
 - git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files [decision: here]
 - github-rest-without-gh.md: GitHub from the owner's machine, where gh is not installed: the token from git credential fill, a REST helper, GraphQL for draft and ready, the ready label, reading CI, mergeable_state unstable
 - held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code [decision: here]
