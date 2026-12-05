@@ -1641,6 +1641,7 @@
     "{var:1} left on the disk": "{var:1} diskte kaldı",
     "{var:1} left out: {var:2}.": "{var:1} öğe dışarıda kaldı: {var:2}.",
     "{var:1} left the channel": "{var:1} kanaldan ayrıldı",
+    "{var:1} left the discussion": "{var:1} tartışmadan ayrıldı",
     "{var:1} left this channel: the access that brought them in has ended.": "{var:1} bu kanaldan çıktı: onu kanala ekleyen yetki sona erdi.",
     "{var:1} left without ordering": "{var:1} sipariş verilmeden bırakıldı",
     "{var:1} like": "{var:1} beğeni",

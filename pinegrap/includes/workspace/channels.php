@@ -848,11 +848,18 @@ function ws_channel_leave($viewer, $channel, $user_id = 0)
         }
     }
 
-    if ($channel['kind'] !== 'public') {
+    // A concluded discussion is kept as it was (threads.php): no line.
+    $thread = (($channel['kind'] === 'thread') && function_exists('ws_thread')) ? ws_thread($channel['id']) : null;
+    $concluded = $thread && ((int) $thread['closed_at'] > 0);
+
+    if (($channel['kind'] !== 'public') && !$concluded) {
         $vars = array('<@user:' . (int) $viewer['id'] . '>', '<@user:' . $user_id . '>');
+        $left = ($channel['kind'] === 'thread')
+            ? lang(array('string' => '{var:1} left the discussion', 'vars' => $vars))
+            : lang(array('string' => '{var:1} left the channel', 'vars' => $vars));
 
         ws_message_system($channel['id'], ($user_id === (int) $viewer['id'])
-            ? lang(array('string' => '{var:1} left the channel', 'vars' => $vars))
+            ? $left
             : lang(array('string' => '{var:2} was removed by {var:1}', 'vars' => $vars)));
     }
 

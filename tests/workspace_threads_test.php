@@ -64,3 +64,15 @@ function test_ws_threads_follow_change_refused_in_an_archived_channel()
 	pg_assert_true(strpos($present, '$parent_archived') !== false, 'the header knows the channel is archived');
 	pg_assert_same(false, ws_thread_follow_state('claude', '', true, true)['can_change'], 'a closed discussion offers no change');
 }
+
+// Leaving a discussion says so in the discussion's words, and a concluded
+// discussion, kept as it was, takes no line.
+function test_ws_threads_leave_line_names_the_discussion()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
+
+	$source = ws_threads_test_source('ws_channel_leave');
+
+	pg_assert_true(strpos($source, "'{var:1} left the discussion'") !== false, 'a person leaving a discussion is told as leaving the discussion');
+	pg_assert_true(strpos($source, "['closed_at']") !== false, 'a concluded discussion takes no line');
+}
