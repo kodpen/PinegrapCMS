@@ -220,6 +220,10 @@ function api_store_shipping_method_present($row, $zone_ids = array(), $excluded_
 		'end_of_day'        => api_store_cutoff($row['end_of_day']),
 		'carrier_title'     => isset($row['carrier_title']) ? (string)$row['carrier_title'] : '',
 		'carrier_tax_number' => isset($row['carrier_vkn']) ? (string)$row['carrier_vkn'] : '',
+		// A pickup at this stock location: no rate is charged and any
+		// address takes it (commerce/stock-locations-pickup.md); null ships
+		// to the address.
+		'pickup_location_id' => (isset($row['stock_location_id']) && ((int)$row['stock_location_id'] > 0)) ? (int)$row['stock_location_id'] : null,
 		'zone_ids'          => $zone_ids,
 		// Days nothing is in transit (holidays), Y-m-d.
 		'excluded_transit_dates' => $excluded_dates,
@@ -265,6 +269,7 @@ function api_store_shipping_method_schema() {
 		'end_of_day'        => 'string?',
 		'carrier_title'     => 'string',
 		'carrier_tax_number' => 'string',
+		'pickup_location_id' => 'integer?',
 		'zone_ids'          => 'integer[]',
 		'excluded_transit_dates' => 'string[]',
 		'updated_at'        => 'datetime?'
@@ -1398,6 +1403,17 @@ function api_store_shipping_method_columns($row, $params) {
 			$columns['available_on_' . $long . '_cutoff_time'] = isset($offered[$short]) ? $offered[$short] : '00:00:00';
 
 		}
+
+	}
+
+	// A pickup method (a stock location chosen on the screen) is never
+	// charged or hidden by the address: the screen's pickup columns are laid
+	// over whatever rates, live rate or address limits were sent.
+	$location_id = isset($row['stock_location_id']) ? (int)$row['stock_location_id'] : 0;
+
+	if ($location_id > 0) {
+
+		$columns = array_merge($columns, pg_stock_pickup_columns(array('stock_location_id' => $location_id), array(array('id' => $location_id))));
 
 	}
 
