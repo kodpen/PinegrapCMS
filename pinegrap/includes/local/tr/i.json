@@ -2063,6 +2063,7 @@
     "its certificate expired on {var:1}": "sertifikasının süresi {var:1} tarihinde dolmuş",
     "its certificate expired on {var:1} and is issued for {var:2}, not {var:3}": "sertifikasının süresi {var:1} tarihinde dolmuş ve sertifika {var:3} için değil, {var:2} için verilmiş",
     "its certificate is issued for {var:1}, not {var:2}": "sertifikası {var:2} için değil, {var:1} için verilmiş",
+    "its certificate is not valid before {var:1}": "sertifikası {var:1} tarihinden önce geçerli değil",
     "its certificate is signed by an issuer this server does not know": "sertifikası bu sunucunun tanımadığı bir yayıncı tarafından imzalanmış",
     "its own design": "kendi tasarımı",
     "its text": "metni",
