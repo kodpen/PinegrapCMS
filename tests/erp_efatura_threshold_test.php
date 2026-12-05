@@ -119,3 +119,14 @@ function test_erp_efatura_threshold_sale_in_base_currency()
 	// Before the currency columns every order is base, as it was.
 	pg_assert_false(strpos(erp_efatura_threshold_sale_sql('TRY', false), 'charged_rate') !== false);
 }
+
+// The gift card part of a sale is what the cards really gave
+// (applied_gift_cards.amount), never orders.gift_card_discount, which keeps
+// what was asked of a card whose redemption failed at checkout.
+function test_erp_efatura_threshold_sale_counts_redeemed_gift_cards()
+{
+	$sql = erp_efatura_threshold_sale_sql('TRY', true);
+
+	pg_assert_contains(pg_order_gift_card_redeemed_sql('orders.id'), $sql);
+	pg_assert_false(strpos($sql, 'gift_card_discount') !== false);
+}

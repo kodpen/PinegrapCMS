@@ -193,15 +193,17 @@ function erp_efatura_threshold_forget_status()
  */
 function erp_efatura_threshold_sale_sql($base, $ready)
 {
-    // gift_card_discount is UNSIGNED: added to a signed total as it is, a
-    // negative total makes the sum an out-of-range error under strict SQL.
-    return pg_order_base_sql_build('(orders.total + CAST(orders.gift_card_discount AS SIGNED))', $base, $ready, 'orders');
+    // The gift card part is what the cards really gave: gift_card_discount
+    // keeps what was asked of a card whose redemption failed at checkout.
+    // Cast to SIGNED: an unsigned term next to a negative total makes the sum
+    // an out-of-range error under strict SQL.
+    return pg_order_base_sql_build('(orders.total + CAST(' . pg_order_gift_card_redeemed_sql('orders.id') . ' AS SIGNED))', $base, $ready, 'orders');
 }
 
 /**
  * Gross sales of a calendar year, from the orders: complete and exported
  * ones (erp_order_billable_statuses()), in base units at each order's own
- * rate, the whole sale (total and the part a gift card paid). Sales
+ * rate, the whole sale (total and the part gift cards really paid). Sales
  * over the internet leave counter sales out and keep marketplace orders;
  * every sale keeps them all. Invoices written in the ERP without an order are
  * not sales of the shop and are not counted.
