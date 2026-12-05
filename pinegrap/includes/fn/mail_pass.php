@@ -102,6 +102,16 @@ function pg_mail_pass_var_fallbacks($text, $vars = array())
 }
 
 /**
+ * A start tag with its attributes; a quoted value may hold a ">".
+ *
+ * @return string
+ */
+function pg_mail_pass_tag_pattern()
+{
+    return '/<[A-Za-z][^>"\']*(?:(?:"[^"]*"|\'[^\']*\')[^>"\']*)*>/';
+}
+
+/**
  * The pass. The design marks its own footer block with data-pg-mail-footer;
  * the caller then leaves the fixed campaign footer out.
  *
@@ -119,7 +129,11 @@ function pg_mail_pass($html, $vars = array())
     $html = (string) preg_replace('#<style\b[^>]*>.*?</style\s*>#is', '', $html);
     $html = (string) preg_replace('#<link\b[^>]*>#i', '', $html);
 
-    $html = pg_mail_pass_var_fallbacks($html, $vars);
+    // Only inside tags: the words of a paragraph or a code sample that read
+    // var(--x, y) are text, not a style, and stay as written.
+    $html = (string) preg_replace_callback(pg_mail_pass_tag_pattern(), function ($m) use ($vars) {
+        return pg_mail_pass_var_fallbacks($m[0], $vars);
+    }, $html);
 
     if (preg_match('#</head\s*>#i', $html)) {
         $html = (string) preg_replace('#</head\s*>#i', pg_mail_pass_head_style() . '</head>', $html, 1);

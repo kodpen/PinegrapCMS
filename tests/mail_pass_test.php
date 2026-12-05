@@ -104,3 +104,15 @@ function test_mail_pass_writes_the_sites_colours()
 	pg_assert_same('#0d6efd', pg_mail_pass_var_fallbacks('var(--bs-primary,#0d6efd)', array('--bs-primary' => 'red;x:y')), 'a value that is no colour is never written');
 	pg_assert_same('#047857', pg_mail_pass_var_fallbacks('var(--a, var(--bs-primary, #0d6efd))', array('--bs-primary' => '#047857')), 'inside a nested var() too');
 }
+
+function test_mail_pass_leaves_var_in_text_alone()
+{
+	$html = '<body><p style="color:var(--bs-primary, #0d6efd)">Write color: var(--brand, #333) in your sheet.</p>'
+		. '<pre>a { color: var(--x, red); }</pre></body>';
+	$out = pg_mail_pass($html, array('--brand' => '#047857'));
+
+	pg_assert_contains('style="color:#0d6efd"', $out['html'], 'a style is written');
+	pg_assert_contains('Write color: var(--brand, #333) in your sheet.', $out['html'], 'the words of a paragraph stay');
+	pg_assert_contains('<pre>a { color: var(--x, red); }</pre>', $out['html'], 'a code sample stays');
+	pg_assert_contains('title="a &gt; b" style="color:#111"', pg_mail_pass('<p title="a &gt; b" style="color:var(--c, #111)">x</p>')['html'], 'an escaped sign in another attribute');
+}
