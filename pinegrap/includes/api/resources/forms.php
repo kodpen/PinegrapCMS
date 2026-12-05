@@ -127,7 +127,14 @@ function api_form_present($row, $fields = null, $facts = null) {
 		'submission_count' => isset($row['submission_count']) ? (int)$row['submission_count'] : 0,
 		'last_submission_at' => (isset($row['last_submission']) && (int)$row['last_submission'] > 0)
 			? api_time($row['last_submission'])
-			: null
+			: null,
+		// The form name and the page forms that share it (a form widget
+		// standing on several pages), with their submissions together.
+		'form_name'             => isset($row['form_name']) ? (string)$row['form_name'] : '',
+		'form_page_ids'         => isset($row['form_page_ids']) ? array_map('intval', $row['form_page_ids']) : array((int)$row['page_id']),
+		'form_submission_count' => isset($row['form_submission_count'])
+			? (int)$row['form_submission_count']
+			: (isset($row['submission_count']) ? (int)$row['submission_count'] : 0)
 	);
 
 	if ($fields !== null) {
@@ -841,18 +848,22 @@ function api_forms_list($params) {
 
 	}
 
-	$out = array();
-
-	foreach ($rows as $row) {
+	foreach ($rows as $index => $row) {
 
 		$key = (int)$row['page_id'];
 
 		if (isset($counts[$key])) {
 
-			$row['submission_count'] = $counts[$key]['submission_count'];
-			$row['last_submission']  = $counts[$key]['last_submission'];
+			$rows[$index]['submission_count'] = $counts[$key]['submission_count'];
+			$rows[$index]['last_submission']  = $counts[$key]['last_submission'];
 
 		}
+
+	}
+
+	$out = array();
+
+	foreach (api_form_rows_with_names($rows, $app['owner']) as $row) {
 
 		$out[] = api_form_present($row);
 
@@ -869,6 +880,125 @@ function api_forms_list($params) {
 	}
 
 	api_ok_list($out, $limit, $next_cursor);
+
+}
+
+// The page forms of one form name, keyed by the name as the form widget
+// matches it (trimmed, without case). A page without a form name is left out:
+// it is a form of its own. Pure.
+//
+// $rows: page_id, form_name, submission_count
+// Returns key => array('page_ids' => sorted ids, 'submission_count' => total)
+function api_form_name_groups($rows) {
+
+	$groups = array();
+
+	foreach ((array)$rows as $row) {
+
+		$name = trim((string)$row['form_name']);
+
+		if ($name === '') {
+
+			continue;
+
+		}
+
+		$key = mb_strtolower($name, 'UTF-8');
+
+		if (!isset($groups[$key])) {
+
+			$groups[$key] = array('page_ids' => array(), 'submission_count' => 0);
+
+		}
+
+		$groups[$key]['page_ids'][] = (int)$row['page_id'];
+		$groups[$key]['submission_count'] += isset($row['submission_count']) ? (int)$row['submission_count'] : 0;
+
+	}
+
+	foreach ($groups as $key => $group) {
+
+		sort($groups[$key]['page_ids']);
+
+	}
+
+	return $groups;
+
+}
+
+// Gives each form row its form name, the page forms within the caller's reach
+// that share it, and their submissions together (api_form_name_groups()).
+function api_form_rows_with_names($rows, $owner) {
+
+	if (empty($rows)) {
+
+		return $rows;
+
+	}
+
+	$ids = array();
+
+	foreach ($rows as $row) {
+
+		$ids[] = (int)$row['page_id'];
+
+	}
+
+	$names = array();
+
+	foreach (api_rows("SELECT page_id, form_name FROM custom_form_pages
+		WHERE page_id IN (" . implode(',', $ids) . ")") as $name_row) {
+
+		$names[(int)$name_row['page_id']] = trim((string)$name_row['form_name']);
+
+	}
+
+	$wanted = array();
+
+	foreach ($names as $name) {
+
+		if ($name !== '') {
+
+			$wanted[mb_strtolower($name, 'UTF-8')] = "'" . e($name) . "'";
+
+		}
+
+	}
+
+	$groups = array();
+
+	if (!empty($wanted)) {
+
+		$reach = api_form_owner_filter($owner, 'custom_form_pages.page_id');
+
+		$members = api_rows("SELECT custom_form_pages.page_id, custom_form_pages.form_name,
+				(SELECT COUNT(*) FROM forms WHERE forms.page_id = custom_form_pages.page_id) AS submission_count
+			FROM custom_form_pages
+			WHERE custom_form_pages.form_name IN (" . implode(',', $wanted) . ")
+				AND EXISTS (SELECT 1 FROM form_fields WHERE form_fields.page_id = custom_form_pages.page_id)"
+				. (($reach !== '') ? " AND " . $reach : ''));
+
+		$groups = api_form_name_groups($members);
+
+	}
+
+	foreach ($rows as $index => $row) {
+
+		$name = $names[(int)$row['page_id']] ?? '';
+		$key = mb_strtolower($name, 'UTF-8');
+
+		$rows[$index]['form_name'] = $name;
+
+		if (($name !== '') && isset($groups[$key]) && in_array((int)$row['page_id'], $groups[$key]['page_ids'], true)) {
+
+			$rows[$index]['form_page_ids'] = $groups[$key]['page_ids'];
+			$rows[$index]['form_submission_count'] = $groups[$key]['submission_count'];
+
+		}
+
+	}
+
+	return $rows;
 
 }
 
@@ -903,6 +1033,8 @@ function api_forms_get($params) {
 		$row['last_submission']  = $counts['last_submission'];
 
 	}
+
+	$row = api_form_rows_with_names(array($row), $app['owner'])[0];
 
 	$fields = api_form_fields_present($id);
 
@@ -3228,6 +3360,9 @@ function api_form_schema() {
 		'field_count'        => 'integer',
 		'submission_count'   => 'integer',
 		'last_submission_at' => 'datetime?',
+		'form_name'          => 'string',
+		'form_page_ids'      => 'integer[]',
+		'form_submission_count' => 'integer',
 		'fields'             => 'FormField[]',
 		'framework'          => 'string',
 		'is_collection'      => 'boolean',
