@@ -136,3 +136,17 @@ function test_workspace_labels_routes()
 
 	pg_assert_same('tasks:write', $routes['workspace.tasks.labels.set']['scope'], 'a task\'s labels are a task write');
 }
+
+function test_workspace_labels_kept_on_a_move()
+{
+	$labels = array(
+		array('id' => 3, 'channel_id' => 0),
+		array('id' => 8, 'channel_id' => 5),
+		array('id' => 9, 'channel_id' => 7),
+		array('id' => 4, 'channel_id' => null),
+	);
+
+	pg_assert_same(array(3, 9, 4), ws_task_labels_kept_in($labels, 7), 'the team\'s and the new channel\'s stay, the old channel\'s go');
+	pg_assert_same(array(3, 4), ws_task_labels_kept_in($labels, 0), 'a task taken out of every channel keeps the team\'s');
+	pg_assert_same(array(), ws_task_labels_kept_in(array(), 5), 'no label');
+}
