@@ -532,79 +532,146 @@ function ws_api_inbox_reload($since, $now, $keep)
 }
 
 /**
- * The lines of the owner's inbox that changed at or after a moment, oldest
- * first, after a line, each as it is now; a line taken away, or about
- * something the owner can no longer see, comes back as deleted. Lines the
- * application Claude works through may not hear of are passed over and the
- * page filled from the rows after them, so as many lines as limit means more
- * may follow - the rule the app pages a channel's changed messages by.
- * With a note, only the live rows about it are read; a mark of a line taken
- * away keeps no note, so those marks come as they do without one.
+ * The walk of one read of the changed lines, apart from the database: the
+ * live rows after since_id in growing steps, a bounded number of times, and
+ * the marks of lines taken away up to where that walk got, put together by
+ * id. The application Claude works through passes over the rows it may not
+ * hear of, so a read can stop at its bound with a short page, even an empty
+ * one, while rows remain; next_since_id says where the next read starts, 0
+ * when nothing more follows. A page is never longer than limit, and no line
+ * past next_since_id is on it, so following it reads every line once.
  *
- * @param array $viewer
- * @param int   $since    timestamp
- * @param int   $after_id
- * @param int   $limit
- * @param int   $note_id  0: every row
- * @return array[]
+ * @param int      $after_id     since_id of this read
+ * @param int      $limit
+ * @param callable $read_live    (after, chunk): read (rows read), last (the
+ *                               last row's id), kept (items with an id)
+ * @param callable $read_deleted (upto, 0: no bound): lines (id => line),
+ *                               upto (the last mark read when the read
+ *                               stopped at its bound, else 0)
+ * @param callable $present      (item): the line of a kept live row
+ * @return array lines, next_since_id
  */
-function ws_api_inbox_changed($viewer, $since, $after_id, $limit, $note_id = 0)
+function ws_api_inbox_changed_walk($after_id, $limit, $read_live, $read_deleted, $present)
 {
-    $notes_ready = ((int) $note_id < 1) || (function_exists('ws_notes_inbox_ready') && ws_notes_inbox_ready());
-
     $limit = max(1, min(WS_API_INBOX_MAX, (int) $limit));
     $after = max(0, (int) $after_id);
     $chunk = $limit;
     $kept = array();
-    $upto = 0;
+    $live_upto = 0;
 
     // The first read takes as many rows as the page holds. Rows passed over
     // are few - only Claude's, about a channel it may not be asked in - so a
     // read that meets them goes on in larger steps, a bounded number of
     // times, and a moment far back does not walk the whole inbox in one call.
+    // live_upto is where the live rows were read up to when more may follow:
+    // the page's last live line once it filled, the last row read at the
+    // bound.
     for ($round = 0; $round < 20; $round++) {
-        $rows = (array) db_items("SELECT * FROM ws_inbox WHERE " . ws_api_inbox_changed_where($viewer['id'], $since, $after, $note_id, $notes_ready) . "
-            ORDER BY id
-            LIMIT " . $chunk);
+        $read = $read_live($after, $chunk);
+        $kept = array_merge($kept, (array) $read['kept']);
 
-        $kept = array_merge($kept, ws_api_inbox_changed_rows($viewer, $rows));
-
-        if ((count($kept) >= $limit) || (count($rows) < $chunk)) {
-            $upto = 0;
+        if (count($kept) >= $limit) {
+            $live_upto = (int) $kept[$limit - 1]['id'];
             break;
         }
 
-        $last = end($rows);
-        $after = (int) $last['id'];
-        $upto = $after;
+        if ((int) $read['read'] < $chunk) {
+            $live_upto = 0;
+            break;
+        }
+
+        $after = (int) $read['last'];
+        $live_upto = $after;
         $chunk = WS_API_INBOX_MAX;
     }
 
     $lines = array();
 
     foreach (array_slice($kept, 0, $limit) as $item) {
-        $lines[(int) $item['row']['id']] = $item['gone'] ? ws_api_inbox_deleted_present($item['row']) : ws_api_inbox_present($viewer, $item['row']);
+        $lines[(int) $item['id']] = $present($item);
     }
 
     // The lines taken away go in among them by id, so since_id pages past
-    // both. Neither kind goes beyond the last row the other was read up to,
-    // when that read stopped short: the next page starts there. A row is
-    // either there or taken away; an id a server gave again after taking its
-    // row away is the line that is there.
-    $gone = ws_api_inbox_deleted($viewer, $since, (int) $after_id, $upto);
-    $lines += $gone['lines'];
+    // both. Neither kind goes beyond where the other was read up to: the
+    // next read starts at the lower of the two. A row is either there or
+    // taken away; an id a server gave again after taking its row away is
+    // the line that is there.
+    $gone = $read_deleted($live_upto);
+    $lines += (array) $gone['lines'];
 
-    ksort($lines);
+    $bounds = array_filter(array($live_upto, (int) $gone['upto']));
+    $upto = $bounds ? min($bounds) : 0;
 
-    if ($gone['upto'] > 0) {
+    if ($upto > 0) {
         foreach (array_keys($lines) as $id) {
-            if ($id > $gone['upto']) {
+            if ($id > $upto) {
                 unset($lines[$id]);
             }
         }
     }
 
-    return array_slice(array_values($lines), 0, $limit);
+    ksort($lines);
+
+    $next = 0;
+
+    if (count($lines) > $limit) {
+        $lines = array_slice($lines, 0, $limit, true);
+        $next = (int) max(array_keys($lines));
+    } elseif ($upto > 0) {
+        $next = $upto;
+    } elseif (count($lines) === $limit) {
+        $next = (int) max(array_keys($lines));
+    }
+
+    return array('lines' => array_values($lines), 'next_since_id' => $next);
+}
+
+/**
+ * The lines of the owner's inbox that changed at or after a moment, oldest
+ * first, after a line, each as it is now; a line taken away, or about
+ * something the owner can no longer see, comes back as deleted. Lines the
+ * application Claude works through may not hear of are passed over, so a
+ * page can be short while more follows: next_since_id says where the next
+ * read starts (ws_api_inbox_changed_walk()). With a note, only the live rows
+ * about it are read; a mark of a line taken away keeps no note, so those
+ * marks come as they do without one.
+ *
+ * @param array $viewer
+ * @param int   $since    timestamp
+ * @param int   $after_id
+ * @param int   $limit
+ * @param int   $note_id  0: every row
+ * @return array lines, next_since_id
+ */
+function ws_api_inbox_changed($viewer, $since, $after_id, $limit, $note_id = 0)
+{
+    $notes_ready = ((int) $note_id < 1) || (function_exists('ws_notes_inbox_ready') && ws_notes_inbox_ready());
+
+    $read_live = function ($after, $chunk) use ($viewer, $since, $note_id, $notes_ready) {
+        $rows = (array) db_items("SELECT * FROM ws_inbox WHERE " . ws_api_inbox_changed_where($viewer['id'], $since, $after, $note_id, $notes_ready) . "
+            ORDER BY id
+            LIMIT " . (int) $chunk);
+
+        $kept = array();
+
+        foreach (ws_api_inbox_changed_rows($viewer, $rows) as $item) {
+            $kept[] = array('id' => (int) $item['row']['id']) + $item;
+        }
+
+        $last = end($rows);
+
+        return array('read' => count($rows), 'last' => $last ? (int) $last['id'] : 0, 'kept' => $kept);
+    };
+
+    $read_deleted = function ($upto) use ($viewer, $since, $after_id) {
+        return ws_api_inbox_deleted($viewer, $since, (int) $after_id, $upto);
+    };
+
+    $present = function ($item) use ($viewer) {
+        return $item['gone'] ? ws_api_inbox_deleted_present($item['row']) : ws_api_inbox_present($viewer, $item['row']);
+    };
+
+    return ws_api_inbox_changed_walk($after_id, $limit, $read_live, $read_deleted, $present);
 }
 
 function ws_api_inbox_list($params)
@@ -617,8 +684,11 @@ function ws_api_inbox_list($params)
     if (isset($params['changed_since'])) {
         $since = (int) $params['changed_since'];
 
-        api_ok_list(ws_api_inbox_changed($viewer, $since, (int) ($params['since_id'] ?? 0), $limit, $note_id), $limit, null, null, array(
-            'reload' => ws_api_inbox_reload($since, time(), WS_INBOX_DELETED_KEEP),
+        $changed = ws_api_inbox_changed($viewer, $since, (int) ($params['since_id'] ?? 0), $limit, $note_id);
+
+        api_ok_list($changed['lines'], $limit, null, null, array(
+            'reload'        => ws_api_inbox_reload($since, time(), WS_INBOX_DELETED_KEEP),
+            'next_since_id' => $changed['next_since_id'],
         ));
     }
 
@@ -650,7 +720,7 @@ function ws_api_inbox_list($params)
         $next = api_cursor_encode($last['id'], $last['id']);
     }
 
-    api_ok_list(ws_api_inbox_present_rows($viewer, $rows), $limit, $next, null, array('reload' => false));
+    api_ok_list(ws_api_inbox_present_rows($viewer, $rows), $limit, $next, null, array('reload' => false, 'next_since_id' => 0));
 }
 
 function ws_api_inbox_get($params)

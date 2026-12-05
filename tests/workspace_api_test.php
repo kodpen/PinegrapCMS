@@ -1123,8 +1123,8 @@ function test_ws_api_inbox_list_takes_changed_since()
 }
 
 // The inbox's listing says beside the page whether the app must read it
-// again (reload), and the document describes that field next to data and
-// page; a listing that names nothing beside 'list' stays as it was.
+// again (reload) and where the next read of the changes starts
+// (next_since_id), and the document describes both next to data and page; a listing that names nothing beside 'list' stays as it was.
 function test_ws_api_inbox_list_declares_reload()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
@@ -1137,12 +1137,19 @@ function test_ws_api_inbox_list_declares_reload()
 		}
 	}
 
-	pg_assert_same(array('list' => 'WorkspaceInboxItem', 'reload' => 'boolean'), $list['returns']);
+	pg_assert_same(array('list' => 'WorkspaceInboxItem', 'reload' => 'boolean', 'next_since_id' => 'integer'), $list['returns']);
 
 	$schema = api_openapi_success_schema($list);
 
-	pg_assert_same(array('data', 'page', 'reload'), array_keys($schema['properties']));
+	pg_assert_same(array('data', 'page', 'reload', 'next_since_id'), array_keys($schema['properties']));
 	pg_assert_same('boolean', $schema['properties']['reload']['type']);
+	pg_assert_same('integer', $schema['properties']['next_since_id']['type']);
+
+	// The route and its tool tell the client to follow next_since_id, not
+	// to read a page of limit lines as the only sign that more follows.
+	pg_assert_contains('next_since_id', $list['description'], 'the tool says the rule');
+	pg_assert_contains('while next_since_id is over 0', $list['details'], 'the details say the rule');
+	pg_assert_false(strpos($list['details'], 'when as many lines as limit come back') !== false, 'the old sentence is gone');
 
 	$plain = api_openapi_success_schema(array('returns' => array('list' => 'WorkspaceInboxItem')));
 
