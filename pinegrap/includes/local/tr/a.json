@@ -6271,6 +6271,8 @@
     "All rules available to any offer.": "Teklifler için kullanılabilir tüm kurallar.",
     "All runs": "Tüm çalıştırmalar",
     "All sales ({var:1})": "Tüm satışlar ({var:1})",
+    "All sales in {var:3}: {var:1} of {var:2}": "{var:3} yılı tüm satışlar: {var:1} / {var:2}",
+    "All sales in {var:3}: {var:1} of {var:2}, e-Fatura from {var:4}": "{var:3} yılı tüm satışlar: {var:1} / {var:2}, e-Fatura başlangıcı {var:4}",
     "All sales: {var:1} of {var:2}": "Tüm satışlar: {var:1} / {var:2}",
     "All scanned items have been imported successfully.": "Taranan tüm öğeler başarıyla içe aktarıldı.",
     "All scenes as a PDF…": "Tüm sahneler PDF olarak…",
