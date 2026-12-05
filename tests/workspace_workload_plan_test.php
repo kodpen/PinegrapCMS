@@ -80,3 +80,44 @@ function test_workspace_workload_conflict_types()
 	pg_assert_same('capacity', ws_conflict_type(workspace_workload_plan_test_cell(array('minutes' => 600, 'load' => 125))), 'over the day');
 	pg_assert_same('', ws_conflict_type(workspace_workload_plan_test_cell(array('minutes' => 480, 'load' => 100))), 'a full day');
 }
+
+function workspace_workload_plan_test_event($kind, $from, $to, $overrides = array())
+{
+	return $overrides + array(
+		'id'            => 1,
+		'kind'          => $kind,
+		'scope'         => 'people',
+		'department_id' => 0,
+		'people'        => array(7),
+		'title'         => $kind,
+		'starts_at'     => strtotime($from . ' 00:00:00'),
+		'ends_at'       => strtotime($to . ' 23:59:59'),
+		'all_day'       => 1,
+	);
+}
+
+function test_workspace_workload_off_days_take_leave_and_holidays_only()
+{
+	$events = array(
+		workspace_workload_plan_test_event('leave', '2026-12-14', '2026-12-15'),
+		workspace_workload_plan_test_event('holiday', '2026-12-17', '2026-12-17', array('id' => 2, 'scope' => 'department', 'department_id' => 3, 'people' => array())),
+		workspace_workload_plan_test_event('holiday', '2026-12-18', '2026-12-18', array('id' => 3, 'scope' => 'department', 'department_id' => 9, 'people' => array())),
+		workspace_workload_plan_test_event('meeting', '2026-12-16', '2026-12-16', array('id' => 4)),
+		workspace_workload_plan_test_event('leave', '2026-12-10', '2026-12-30', array('id' => 5, 'people' => array(8))),
+	);
+
+	pg_assert_same(array('2026-12-14' => true, '2026-12-15' => true, '2026-12-17' => true),
+		ws_plan_off_days($events, 7, array(3), '2026-12-12', '2026-12-20'), 'own leave and own department holiday');
+	pg_assert_same(array('2026-12-15' => true), ws_plan_off_days($events, 7, array(3), '2026-12-15', '2026-12-16'), 'bounded by the range');
+}
+
+function test_workspace_workload_spread_skips_days_off_outside_the_view()
+{
+	// Fri 11 Dec to Tue 15 Dec; Mon 14 is a holiday. Seen through the week of
+	// 7 Dec, Monday is out of view and must still be left out of the share.
+	$off = array('2026-12-14' => true);
+
+	pg_assert_same(array('2026-12-11', '2026-12-15'), ws_task_spread(array('2026-12-11', '2026-12-15'), 31, $off), 'weekend and holiday left out');
+	pg_assert_same(array('2026-12-13'), ws_task_spread(array('2026-12-12', '2026-12-13'), 31, $off), 'no working day: the due day');
+	pg_assert_same(array('2026-12-14'), ws_task_spread(array('2026-12-14', '2026-12-14'), 31, $off), 'due on the holiday itself');
+}

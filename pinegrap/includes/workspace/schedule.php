@@ -263,6 +263,69 @@ function ws_task_window($task)
 }
 
 /**
+ * The days a person is away or has a holiday, within a range: the days a
+ * task's estimate is never spread over. Pure.
+ *
+ * @param array[] $events      ws_events_between() rows
+ * @param int     $user_id
+ * @param int[]   $departments the person's departments
+ * @param string  $from
+ * @param string  $to
+ * @return array date => true
+ */
+function ws_plan_off_days($events, $user_id, $departments, $from, $to)
+{
+    $off = array();
+
+    foreach ((array) $events as $event) {
+        if (!in_array((string) $event['kind'], array('leave', 'holiday'), true) || !ws_event_applies($event, $user_id, $departments)) {
+            continue;
+        }
+
+        $first = max((string) $from, date('Y-m-d', (int) $event['starts_at']));
+        $last = min((string) $to, date('Y-m-d', (int) $event['ends_at']));
+
+        if ($first > $last) {
+            continue;
+        }
+
+        foreach (ws_days($first, $last) as $date) {
+            if (ws_event_minutes_on($event, $date, 1) > 0) {
+                $off[$date] = true;
+            }
+        }
+    }
+
+    ksort($off);
+
+    return $off;
+}
+
+/**
+ * The days a task's estimate is spread over: the working days of its whole
+ * window that are not off, or its due day alone when there is none - the
+ * work still has to be done by then, so it lands there rather than
+ * disappearing. Pure.
+ *
+ * @param array $window [start, end] of ws_task_window()
+ * @param int   $mask   the person's working weekdays, Monday = bit 0
+ * @param array $off    date => true, ws_plan_off_days()
+ * @return string[]
+ */
+function ws_task_spread($window, $mask, $off)
+{
+    $days = array();
+
+    foreach (ws_days($window[0], $window[1]) as $date) {
+        if (ws_is_workday($date, $mask) && empty($off[$date])) {
+            $days[] = $date;
+        }
+    }
+
+    return empty($days) ? array($window[1]) : $days;
+}
+
+/**
  * The plan for a set of people over a range of days.
  *
  * For each person and day: the minutes planned (tasks and timed events), the
@@ -386,9 +449,28 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
         $unscheduled[(int) $row['user_id']] = (int) $row['n'];
     }
 
+    // Leave and holidays over every task's whole window, which may reach
+    // past the days in view.
+    $span_from = $from;
+    $span_to = $to;
+
+    foreach ($tasks_by_person as $person_tasks) {
+        foreach ($person_tasks as $task) {
+            $window = ws_task_window($task);
+
+            if ($window !== null) {
+                $span_from = min($span_from, $window[0]);
+                $span_to = max($span_to, $window[1]);
+            }
+        }
+    }
+
+    $span_events = (($span_from !== $from) || ($span_to !== $to)) ? ws_events_between($span_from, $span_to) : $events;
+
     foreach ($user_ids as $user_id) {
         $capacity = ws_capacity($user_id);
         $person_departments = $departments[$user_id] ?? array();
+        $off = ws_plan_off_days($span_events, $user_id, $person_departments, $span_from, $span_to);
         $cells = array();
 
         foreach ($days as $date) {
@@ -448,22 +530,9 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
             }
 
             // The working days of the task's whole window, not only the ones
-            // in view: a two-week task seen through one week is half on it.
-            $window_days = array();
-
-            foreach (ws_days($window[0], $window[1]) as $date) {
-                $leave = isset($cells[$date]) ? ($cells[$date]['leave'] || $cells[$date]['holiday']) : false;
-
-                if (ws_is_workday($date, $capacity['workdays']) && !$leave) {
-                    $window_days[] = $date;
-                }
-            }
-
-            // Due on a day off: the work still has to be done by then, so it
-            // lands on the due day rather than disappearing.
-            if (empty($window_days)) {
-                $window_days = array($window[1]);
-            }
+            // in view: a two-week task seen through one week is half on it,
+            // and leave or a holiday next week still takes its day out.
+            $window_days = ws_task_spread($window, $capacity['workdays'], $off);
 
             $total = ((int) $task['estimate_minutes'] > 0) ? (int) $task['estimate_minutes'] : (int) WS_DEFAULT_TASK_MINUTES;
             $share = (int) ceil($total / count($window_days));
