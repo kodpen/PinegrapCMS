@@ -28,7 +28,7 @@
 - page-clicks-script.md: The clicks and scroll depth script (pg_clicks.src.js, CM2 #9946): who gets it, how it names and folds an element, the depth, the one request it shares with the speed beacon, the consent check
 - page-clicks-switch.md: The Clicks and scrolling switch (CM3 #9913): the page_clicks settings text, its one reader and one saver in page_clicks.php, who may turn it on and from where [decision: here]
 - page-clicks.md: Clicks and scroll depth counter (page_click_daily, #9902): row kinds, the beacon in page_view.php and its gate, the fold, the 200-element bound, figures, 400-day sweep, the hunt of 10214 [decision: decisions-made-schema-23.md]
-- page-noindex-switch.md: What the per-page noindex/nofollow switch does in three places, which four screens write it, the sitemap query rule and the PHP/JS lockstep rule (2026.4.3). [decision: decisions-made-product.md]
+- page-noindex-switch.md: What the per-page noindex/nofollow switch does in three places, which four screens write it, the sitemap query rule and the PHP/JS lockstep rule (2026.4.3). [decision: decisions-made-product-167.md]
 - page-view-beacon.md: How a visit answered from the page file cache is still counted (PR #1402): the signed beacon in the stored copy, page_view.php, what it counts and what it cannot
 - page-vitals-beacon.md: Real-user LCP/INP/CLS beacon into page_vitals_hourly (11.0.149, #5040): which pages carry it, day-signed page id, rate limit, validation, buckets, upsert, 400-day sweep
 - page-vitals-figures.md: Page speed figures from page_vitals_hourly: the p75 estimate from buckets and sums, the figures of a row, site / pages / trend readers, the reports/vitals API route and MCP tool
@@ -37,7 +37,7 @@
 - record-landing-page.md: A visit that opened a public record (blog post, collection record) lands on the record's own address, and its views carry the same name; how the name is built and kept apart per record
 - record-pages-measured-today.md: How a record page (blog post, collection record) was measured on 2026-12-04, before plan record-pages-measured: reply counts, the landing page, the page lists, the SEO audit [decision: decisions-made-product-158.md, decisions-made-product-160.md]
 - robots-large-image-preview.md: The site switch that adds max-image-preview:large to every indexed page's robots meta (config.max_image_preview_large, 11.0.51, #2175): default, new installs, where it is written
-- robots-txt-disallow-rules.md: How noindex pages are written into robots.txt: anchored lines, which User-agent group, private folders, and the no-noindex byte-identical guarantee.
+- robots-txt-disallow-rules.md: How noindex pages are written into robots.txt: anchored lines, which User-agent group, private folders, and the no-noindex byte-identical guarantee. [decision: decisions-made-product-167.md]
 - search-console-download.md: Search Console daily download: the 97-day first window, the 3-day re-read, synced_to as the last day Google gave figures for, top lists grouped by row_key
 - search-console-screen-messages.md: Google Search Console screen and dashboard cards: when the tiles compare with the period before, and the messages its link, download and sitemap buttons leave
 - seo-impact-window-days.md: The SEO screens' recent-views column starts its window with pg_seo_impact_since(): calendar days, not 86400-second blocks, so a clock change does not move the first day.

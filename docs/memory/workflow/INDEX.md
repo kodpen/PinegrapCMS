@@ -562,6 +562,8 @@
 - decisions-made-product-164.md: Decisions made, product part 164 (2026-12-05): Import Tracking Numbers marks every line of an order it gives a tracking number shipped in full
 - decisions-made-product-165.md: Decisions made, product part 165 (2026-12-05): a person's erasure waits while the download link of their information answer still works and was not downloaded
 - decisions-made-product-166.md: Decisions made, product part 166 (2026-12-05): the Page Design Studio's bottom panel stays at the bottom, its parts follow its width, a Console tab with a line that runs JavaScript
+- decisions-made-product-167.md: Decisions made, product part 167 (2026-12-05): robots.txt never lists a noindex page; the tag and the X-Robots-Tag header keep it out of the results
+- decisions-made-product-168.md: Decisions made, product part 168 (2026-12-05): a calendar event repeats at most 999 times ("Up To"); a larger number is refused with a message, stored events stay
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
@@ -778,6 +780,7 @@
 - decisions-made-workspace-58.md: Decisions made, workspace part 58 (2026-12-05): a message deleted for everyone leaves its file in the task that tags it, and the delete confirmation says so
 - decisions-made-workspace-59.md: Decisions made, workspace part 59 (2026-12-05): the timeline's switch, shown wide and hidden on a phone at first; a conversation whole on the screen fills the rail with no window
 - decisions-made-workspace-6.md: Decisions list, workspace part 6 (2026-11-01 on): calendar move writes a due date back; the pinned My Notes row opens the Workspace list; the list's top and the tour's place; flow draft card read-only
+- decisions-made-workspace-60.md: Decisions made, workspace part 60 (2026-12-05): a browser in one guest room that opens another room's link is asked; the person opens the new one or stays, no link spent unasked
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
 - decisions-made-workspace-9.md: Decisions list, workspace part 9 (2026-11-08 on): agent channels by slash command, decisions apart; markable agent messages; memory by title; GitHub OAuth; SVG canvases; model assistant vs ai_access

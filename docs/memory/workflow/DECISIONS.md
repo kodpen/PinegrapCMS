@@ -368,6 +368,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-166.md: Was the Console tried before the plan? (owner, 2026-12-05, agent channel, answered in message 639)
 - decisions-made-product-166.md: What changes for a running site?
 - decisions-made-product-166.md: What are the architect's readings, not his words?
+- decisions-made-product-167.md: Where are the rules and the earlier parts?
+- decisions-made-product-167.md: Does robots.txt list the pages marked noindex? (owner, 2026-12-05, agent channel poll 51, message 641)
+- decisions-made-product-167.md: What does it change for running sites?
+- decisions-made-product-167.md: What are the architect's readings, not his words?
+- decisions-made-product-168.md: Where are the rules and the earlier parts?
+- decisions-made-product-168.md: How many times may a calendar event repeat? (owner, 2026-12-05, agent channel poll 52, message 646)
+- decisions-made-product-168.md: What does it change for running sites?
+- decisions-made-product-168.md: What are the architect's readings, not his words?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
@@ -1239,6 +1247,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-6.md: Why does the pinned My Notes row open the Workspace list? (#4889)
 - decisions-made-workspace-6.md: What stands at the top of the Workspace list, and where is the tour? (#6281)
 - decisions-made-workspace-6.md: May a flow be changed from its draft card in a channel? (#4967)
+- decisions-made-workspace-60.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-60.md: What happens when a browser in one guest room opens another room's link? (owner, 2026-12-05, agent channel poll 53, message 647)
+- decisions-made-workspace-60.md: What does it change for running sites?
+- decisions-made-workspace-60.md: What are the architect's readings, not his words?
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
