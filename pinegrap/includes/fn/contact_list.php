@@ -382,6 +382,35 @@ function pg_contact_list_sent_groups(array $request)
 }
 
 /**
+ * The list's session values after the advanced filters' toggle link
+ * (?advanced_filters=true|false): turned on from off, the boxes ticked the
+ * last time are dropped, so pg_contact_list_prepare() ticks them again from
+ * the group picked meanwhile. Kept, a group picked while the filters were
+ * off was lost the moment they opened and the list changed to the old
+ * boxes. Pure.
+ *
+ * @param array $state the list's session values
+ * @param mixed $value the request's advanced_filters, null when not sent
+ * @return array
+ */
+function pg_contact_list_advanced_toggle(array $state, $value)
+{
+    if ($value === null) {
+        return $state;
+    }
+
+    $on = ($value === 'true');
+
+    if ($on && empty($state['advanced_filters'])) {
+        unset($state['contact_groups']);
+    }
+
+    $state['advanced_filters'] = $on;
+
+    return $state;
+}
+
+/**
  * The checked groups the advanced filters open with: every group the user
  * may edit, and [None] above the user role, for [All], so opening the
  * filters leaves the list as it was (without [None] the contacts in no

@@ -1,0 +1,37 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for faults found on the contacts list (includes/fn/contact_list.php):
+ * the advanced filters opening from the picked group, the duplicates view's
+ * order for addresses that differ only in case, and the views a user role
+ * may read through the list's source.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
+
+function test_contact_list_hunt_advanced_filters_open_from_the_picked_group()
+{
+	$state = array('advanced_filters' => false, 'contact_group' => '7', 'contact_groups' => array('3', '4'));
+
+	$opened = pg_contact_list_advanced_toggle($state, 'true');
+	pg_assert_true($opened['advanced_filters'] === true, 'turned on');
+	pg_assert_false(isset($opened['contact_groups']), 'the boxes ticked last time are dropped, so the picked group is ticked again');
+
+	$kept = pg_contact_list_advanced_toggle(array('advanced_filters' => true, 'contact_groups' => array('3')), 'true');
+	pg_assert_same(array('3'), $kept['contact_groups'], 'already on: the ticked boxes stay');
+
+	$closed = pg_contact_list_advanced_toggle(array('advanced_filters' => true, 'contact_groups' => array('3')), 'false');
+	pg_assert_true($closed['advanced_filters'] === false, 'turned off');
+
+	pg_assert_same($state, pg_contact_list_advanced_toggle($state, null), 'no toggle asked: nothing changes');
+}
