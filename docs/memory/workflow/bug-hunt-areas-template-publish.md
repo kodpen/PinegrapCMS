@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-template-publish
-description: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; three fixes, one issue, what read clean
+description: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean
 ---
 
 ## Which area was it?
@@ -9,6 +9,7 @@ description: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, 
 ## What was fixed?
 - "Make this the site's design" moved to the Recycle Bin a page of the same name whose template tab the operator had closed: nothing replaced it. Only a clash whose tab is open counts now, in the ask too (`pg_design_template_clashes_for_tabs()`, the sheet posts the tabs with the preview).
 - A page it could not move (no folder access, an experiment's variant) stayed with no word in the result; it is listed now with the reason, as a warning (`pg_design_template_replace_items()`).
+- After it, the sheet's "On the site now" listed the pages as "anasayfa-2" though they were saved as "anasayfa": the result read the rows from before the renaming (`assets/js/pg_designer_publish.js`, seen on the sandbox).
 - A deleted design left behind a template folder that held only its drafts: a draft counts in the folder `page_drafts` sends it back to, and another design's draft keeps that folder (`pg_design_leftover_page_folders()`).
 
 ## What became an issue?
