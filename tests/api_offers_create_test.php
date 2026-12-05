@@ -119,6 +119,50 @@ function test_api_offer_payload_reads_conditions_into_editor_shape()
 	pg_assert_same(array('type' => 'new customer', 'days' => 14, 'mode' => 'registered'), $payload['conditions'][3]);
 }
 
+// A contact group condition goes in as GET /offers/{id} answers it and comes
+// out as the offer editor stores it, so a GET of the new offer answers it again.
+function test_api_offer_payload_reads_the_contact_group_condition()
+{
+	$sent = array('type' => 'contact_group', 'contact_group_id' => 8);
+	list($payload, $error) = api_offers_create_test_payload(array('code' => 'A', 'conditions' => array($sent)));
+	pg_assert_same('', $error);
+	pg_assert_same(array('type' => 'contact group', 'group_id' => 8), $payload['conditions'][0]);
+	pg_assert_same(array($sent), api_offer_conditions_out($payload['conditions'], array()), 'a GET answers what was sent');
+
+	foreach (array(null, 0, -3, 2.5, 'x', array(8)) as $bad) {
+		list($payload, $error, $field) = api_offers_create_test_payload(array('code' => 'A', 'conditions' => array(array('type' => 'contact_group', 'contact_group_id' => $bad))));
+		pg_assert_same('conditions', $field, 'refused: ' . json_encode($bad));
+		pg_assert_same(null, $payload);
+	}
+	list($payload, $error, $field) = api_offers_create_test_payload(array('code' => 'A', 'conditions' => array(array('type' => 'contact_group'))));
+	pg_assert_same('conditions', $field, 'a contact group condition names its group');
+	list($payload, $error, $field) = api_offers_create_test_payload(array('code' => 'A', 'conditions' => array(array('type' => 'contact_group', 'contact_group_id' => 8, 'group_ids' => array(1)))));
+	pg_assert_same('conditions', $field, 'a key of another type is refused');
+}
+
+// The route's conditions parameter, which the OpenAPI document and the MCP
+// tool are built from, names the contact group condition and its field.
+function test_api_offers_create_schema_names_the_contact_group()
+{
+	$route = api_offers_create_test_route('offers.create');
+	foreach ($route['params'] as $param) {
+		if ($param['name'] === 'conditions') {
+			pg_assert_same('integer', $param['of']['contact_group_id']);
+			pg_assert_true(strpos($param['description'], 'contact_group {contact_group_id}') !== false);
+			return;
+		}
+	}
+	pg_assert_true(false, 'conditions declared');
+}
+
+// A contact group that does not exist is refused before the editor runs,
+// like a missing product group.
+function test_api_offer_missing_refs_checks_the_contact_group()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/offers_create.php');
+	pg_assert_true(strpos($src, 'FROM contact_groups WHERE id =') !== false);
+}
+
 function test_api_offer_payload_refuses_what_the_editor_would_bend()
 {
 	$refused = array(
