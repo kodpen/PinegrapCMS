@@ -181,9 +181,27 @@ function erp_efatura_threshold_forget_status()
 }
 
 /**
+ * One order's sale as a SQL expression over the orders row, in base minor
+ * units: an order charged in another currency (a marketplace order, a
+ * market's cart) keeps its amounts in that currency and is taken at its own
+ * rate (pg_order_base_sql_build()). Pure.
+ *
+ * @param string $base   BASE_CURRENCY_CODE
+ * @param bool   $ready  pg_order_charged_ready()
+ *
+ * @return string  SQL
+ */
+function erp_efatura_threshold_sale_sql($base, $ready)
+{
+    // gift_card_discount is UNSIGNED: added to a signed total as it is, a
+    // negative total makes the sum an out-of-range error under strict SQL.
+    return pg_order_base_sql_build('(orders.total + CAST(orders.gift_card_discount AS SIGNED))', $base, $ready, 'orders');
+}
+
+/**
  * Gross sales of a calendar year, from the orders: complete and exported
- * ones (erp_order_billable_statuses()), in the base currency the order totals
- * are kept in, the whole sale (total and the part a gift card paid). Sales
+ * ones (erp_order_billable_statuses()), in base units at each order's own
+ * rate, the whole sale (total and the part a gift card paid). Sales
  * over the internet leave counter sales out and keep marketplace orders;
  * every sale keeps them all. Invoices written in the ERP without an order are
  * not sales of the shop and are not counted.
@@ -198,9 +216,7 @@ function erp_efatura_threshold_sales($year)
     $from = mktime(0, 0, 0, 1, 1, $year);
     $to = mktime(0, 0, 0, 1, 1, $year + 1);
 
-    // gift_card_discount is UNSIGNED: added to a signed total as it is, a
-    // negative total makes the sum an out-of-range error under strict SQL.
-    $sale = "(total + CAST(gift_card_discount AS SIGNED))";
+    $sale = erp_efatura_threshold_sale_sql(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_order_charged_ready());
 
     // A site whose orders have no type yet sells only on its own site.
     $web = pg_schema_has('orders', 'type') ? "CASE WHEN type <> 'local' THEN " . $sale . " ELSE 0 END" : $sale;
