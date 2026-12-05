@@ -1789,8 +1789,11 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 /* Dark mode inputs — Options + Appearance (Display & Sizing / Flexbox) + Spacing rows share one look.
    Scope list covers standard prop rows (.sd-prop-control), spacing toggle rows (.sd-sp-row) and their
    per-breakpoint children (.sd-sp-bp-item), so every select/input in the properties sidebar renders
-   with identical compact height, radius and chevron — matches the Width/Radius screenshot baseline. */
-.sd-prop-control select, .sd-prop-control input, .sd-prop-control textarea,
+   with identical compact height, radius and chevron — matches the Width/Radius screenshot baseline.
+   Checkboxes and radios are left out: a Bootstrap switch's input lies transparent over its track
+   and knob (.switch::before), so a field's ground and border would paint over both, and a .check
+   or .radio box would be squeezed into a padded pill. */
+.sd-prop-control select, .sd-prop-control input:not(:where([type=checkbox], [type=radio])), .sd-prop-control textarea,
 .sd-sp-row > select, .sd-sp-row > input, .sd-sp-bp-item > select, .sd-sp-bp-item > input,
 .sd-unit-field > input {
     font-size:12px; padding:.3rem .6rem; line-height:1.4; width:100%;
@@ -1822,11 +1825,27 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
 .sd-prop-control select:hover,
 .sd-sp-row > select:hover,
 .sd-sp-bp-item > select:hover { border-color: var(--sd-border-strong); }
-.sd-prop-control select:focus, .sd-prop-control input:focus, .sd-prop-control textarea:focus,
+.sd-prop-control select:focus, .sd-prop-control input:not(:where([type=checkbox], [type=radio])):focus, .sd-prop-control textarea:focus,
 .sd-sp-row > select:focus, .sd-sp-row > input:focus,
 .sd-sp-bp-item > select:focus, .sd-sp-bp-item > input:focus, .sd-unit-field > input:focus {
     border-color: var(--sd-accent); box-shadow: var(--sd-focus-ring);
 }
+/* A Bootstrap switch in the properties panel (the form field and form settings
+   panels) in the designer's own colours, like .sd-vb-switch: off a grey track
+   with a muted knob, on the strong accent with a white knob. */
+.sd-prop-control .switch {
+    background-color: var(--sd-input-border); border-color: var(--sd-input-border);
+    box-shadow: none;
+}
+.sd-prop-control .switch::before { background-color: var(--sd-text-muted); box-shadow: none; }
+.sd-prop-control .switch:has(> input:checked) {
+    background-color: var(--sd-accent-strong); border-color: var(--sd-accent-strong);
+}
+.sd-prop-control .switch:has(> input:checked)::before { background-color: var(--sd-on-accent); }
+.sd-prop-control .switch:focus-within { outline: 0; box-shadow: var(--sd-focus-ring); }
+/* A check, radio or switch row's label at the panel's 12 px, not the page's
+   body size (the calendar lists of the Calendar View widget). */
+.sd-prop-control .form-field > label { font-size: 12px; }
 /* An invalid value is not written: the field stays red, one line under
    the row says why (_sdFieldInvalid()). */
 .sd-prop-control .sd-invalid, .sd-sp-row > .sd-invalid, .sd-sp-bp-item > .sd-invalid,
@@ -3381,7 +3400,11 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     /* 3-column layout: HTML | resize | Attrs | resize | Styles
        Column widths driven by CSS vars so the JS resize handles can
        persist user-chosen widths between sessions. */
-    grid-template-columns: var(--sd-bp-col-w-1, 1fr) 5px var(--sd-bp-col-w-2, 1fr) 5px 1fr;
+    /* Styles never falls under 320 px, the width its head fits in (the drag
+       keeps the same room); stored pixel widths of the first two columns
+       give way first, so a narrower window or an opened side column takes
+       its room from them, not from Styles. */
+    grid-template-columns: minmax(0, var(--sd-bp-col-w-1, 1fr)) 5px minmax(0, var(--sd-bp-col-w-2, 1fr)) 5px minmax(320px, 1fr);
     grid-template-rows: 1fr;
     overflow: hidden;
     position: relative;
@@ -3416,6 +3439,13 @@ a.sd-vb-btn, a.sd-vb-btn:hover { text-decoration:none; }
     overflow: hidden;
 }
 .sd-bp-quad-hdr .sd-attrs-elem-badge { min-width: 0; }
+/* The closing chevron is the panel's only closing control: it sticks to the
+   head's right end over whatever the head cuts, so it is never cut itself. */
+.sd-bp-quad-hdr > .sd-bp-collapse {
+    position: sticky; right: 0;
+    margin-left: auto; align-self: stretch;
+    background: inherit;
+}
 /* Attributes and Styles with nothing selected: one line at the top. */
 .sd-bp-none {
     padding: .5rem .65rem;
