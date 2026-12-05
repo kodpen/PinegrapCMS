@@ -427,8 +427,8 @@ function pg_privacy_export_filename(array $person, $extension, $time = null)
  * The audit line of one download: the address it was made for as the label,
  * and in the after side the format, the person token (so the line can be
  * found by it once the address is gone), the ids and the sections that held
- * rows. The key is "person", not "person_token": a name ending in "token" is
- * masked by the trail.
+ * rows, and the Fediverse accounts it was found by. The key is "person", not
+ * "person_token": a name ending in "token" is masked by the trail.
  *
  * @param array  $document
  * @param string $format  json | pdf
@@ -440,8 +440,11 @@ function pg_privacy_export_audit_entry(array $document, $format)
     $emails = isset($person['emails']) ? (array) $person['emails'] : array();
     $user_ids = isset($person['user_ids']) ? (array) $person['user_ids'] : array();
     $contact_ids = isset($person['contact_ids']) ? (array) $person['contact_ids'] : array();
+    $actors = isset($person['actors']) ? array_values((array) $person['actors']) : array();
 
-    $label = $emails ? (string) reset($emails) : ($user_ids ? '#' . (int) reset($user_ids) : ($contact_ids ? '#' . (int) reset($contact_ids) : ''));
+    // A person found by a Fediverse account alone has no address or id:
+    // the account names them.
+    $label = $emails ? (string) reset($emails) : ($user_ids ? '#' . (int) reset($user_ids) : ($contact_ids ? '#' . (int) reset($contact_ids) : ($actors ? (string) reset($actors) : '')));
 
     $sections = array();
 
@@ -458,6 +461,7 @@ function pg_privacy_export_audit_entry(array $document, $format)
             'person'      => $emails ? pg_privacy_person_token(reset($emails)) : '',
             'user_ids'    => implode(',', array_map('intval', $user_ids)),
             'contact_ids' => implode(',', array_map('intval', $contact_ids)),
+            'actors'      => implode(' ', array_map('strval', $actors)),
             'sections'    => $sections,
         ),
     );
@@ -534,6 +538,10 @@ function pg_privacy_export_summary_html(array $document)
     $html .= '<h2>' . h(lang('Who this is about')) . '</h2><table>';
     $html .= _pg_privacy_export_summary_line(lang('Name'), implode(', ', $names));
     $html .= _pg_privacy_export_summary_line(lang('E-mail Address'), implode(', ', isset($person['emails']) ? (array) $person['emails'] : array()));
+
+    if (!empty($person['actors'])) {
+        $html .= _pg_privacy_export_summary_line(lang('Fediverse account'), implode(', ', (array) $person['actors']));
+    }
 
     $accounts = array();
 

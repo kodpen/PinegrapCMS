@@ -498,3 +498,26 @@ function test_privacy_export_checks_accounts_holding_the_address()
 	pg_assert_contains("pg_privacy_export_allowed(\$operator['role'] ?? 3, \$operator['id'] ?? 0, pg_privacy_export_check_users(\$found))", pg_test_function_source('pg_privacy_export_build'), 'the export checks them');
 	pg_assert_contains("pg_privacy_export_allowed(\$operator['role'] ?? 3, \$operator['id'] ?? 0, pg_privacy_export_check_users(\$found))", pg_test_function_source('pg_privacy_request_gather'), 'the gather checks them');
 }
+
+// An export found by a Fediverse account alone names that account in its
+// audit line and in the PDF summary: without it the line named nobody.
+function test_privacy_export_fediverse_names_the_account()
+{
+	$actor = 'https://mastodon.example/users/ali';
+	$document = pg_privacy_export_document(
+		array('actors' => array($actor)),
+		array('comments' => array('rows' => array(array('id' => '4', 'message' => 'Hi')))),
+		array('time' => 1760961600)
+	);
+
+	$entry = pg_privacy_export_audit_entry($document, 'json');
+
+	pg_assert_same($actor, $entry['label'], 'label');
+	pg_assert_same($actor, $entry['after']['actors'], 'the account in the after side');
+
+	$both = pg_privacy_export_audit_entry(pg_privacy_export_document(array('emails' => array('ali@example.com'), 'actors' => array($actor)), array(), array()), 'json');
+	pg_assert_same('ali@example.com', $both['label'], 'an address comes first');
+	pg_assert_same($actor, $both['after']['actors'], 'the account kept beside it');
+
+	pg_assert_contains(h($actor), pg_privacy_export_summary_html($document), 'the summary says whom it is about');
+}
