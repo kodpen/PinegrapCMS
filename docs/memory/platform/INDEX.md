@@ -40,8 +40,10 @@
 - cloud-file-picker-onedrive.md: OneDrive in Upload File's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup
 - cloud-file-picker.md: Upload File's cloud picker (#3238, #3261): Google, OneDrive and Dropbox pickers hand back only an id or link; the server downloads within the upload limit and stores through pg_file_store_upload() [decision: decisions-made-product-5.md]
 - cloudflare-dns-dialog.md: Cloudflare Tools Add/Edit DNS Record dialogs (#3628): hidden type groups are disabled so only the visible priority box is posted, MX priority is carried into Edit, Content is required where shown
+- cloudflare-image-vary-rule-plan.md: How Cloudflare Tools writes the WebP Cache Rule: create, add, update, none or failed from the entrypoint read; a rule added by hand and one set to Bypass cache
 - cloudflare-image-vary-rule.md: WebP at the own address through a CDN: Cloudflare Tools Cache Rule (Vary Accept), the token-free self-test that sets bit 8 only on cache hits, or picks private or original (#5536, #6144, #6667) [decision: decisions-made-product-21.md]
 - cloudflare-tools-failed-reads.md: Cloudflare Tools says why a Cloudflare read or action failed: unread zone switches disabled, firewall and analytics reasons, Cloudflare's text on every failed action
+- cloudflare-tools-read-dates.md: Which dates Cloudflare Tools asks for: the analytics day groups (UTC dates, N + 1 of them) and the audit log's exclusive before date
 - cloudflare-tools-token-refused.md: Cloudflare Tools stops calling Cloudflare once the API token itself is refused (HTTP 401 or a token-unknown code) and shows one reason with a link to Cloudflare's API Tokens page (#13082)
 - comment-attachment-upload-refusal.md: The comment form's attachment (add_comment.php) refuses a file PHP did not take in whole before the comment is written, and writes a files row only after a successful copy.
 - consent-anonymous-counts.md: The one cookie notice check of the anonymous counts (clicks and scroll depth, a pop-up's events): counted unless statistics were refused; why it is not pg_consent_allows() [decision: here]
@@ -166,7 +168,7 @@
 - license-check.md: The panel's licence check (license_check(), includes/fn/output.php): when it asks, the Kodpen API call (PR #4381, the only one since P9), the card, the key field
 - link-resolve-js-twin.md: The link resolver's browser twin (assets/js/pg_link_resolve.js, window.PGLinkResolve): what it mirrors, how parity is tested, what it cannot mirror
 - link-resolve-letter-case.md: The link resolver (SEO broken links, prototype viewer) matches page, file, short link, product, group and record names without letter case, as the router's database lookup does (#4976)
-- link-resolve-router-forms.md: Address forms the link resolver answers as the router does (#13373): other URI schemes, old /pages/ addresses, a short link stored form, the bare panel directory; what it does not model
+- link-resolve-router-forms.md: Address forms the link resolver answers as the router does (#13373, #13374): other schemes, old /pages/ addresses, short link stored form, panel directory, language directory
 - list-excel-export-limits.md: When Export to Excel sends the CSV instead (memory, 1,048,575 rows) and the text it cleans (UTF-8, 32,767 characters); the bug hunt of #10619
 - list-excel-export.md: Export to Excel beside a panel list's CSV export (OS1, #10483): the capture helper, column types, the toolbar action, which lists have it, what passes through
 - mail-domain-health.md: The "Sending domain" card of E-mail sending (SPF, DKIM, DMARC judged from DNS, the record to copy, 30-day bounce and complaint rates) and the mail_reputation operations alert
@@ -391,6 +393,8 @@
 - whatsapp-template-approval.md: WhatsApp template designer, second half (WA9, #9395): header from Files, buttons, Send for approval with the sample upload, a rejected template edited, test send with media
 - whatsapp-template-authentication.md: Why the WhatsApp template designer does not offer the Authentication type (#10356): Meta's fixed code shape, no sender of codes; saved ones still list and read
 - whatsapp-template-designer.md: WhatsApp template designer, first half (WA8, #9350): whatsapp_template.php, drafts in whatsapp_templates, the draft check, samples column, phone preview and its JS twin, Send myself a test [decision: here]
+- whatsapp-template-header-files.md: Which files the WhatsApp template designer offers for a picture, video or document header, and what happens to a header it does not make (LOCATION)
+- whatsapp-template-parameter-order.md: In which order the WhatsApp template designer lists a template's examples for review and the test send's parameters: positional by number, named as they appear
 - whatsapp-templates.md: WhatsApp templates (whatsapp_templates, step 11.0.197, WA3): read from Meta page by page, the refresh plan, the job every six hours and after a card save, the readers
 - whatsapp-webhook-events.md: whatsapp_webhook.php events (WA4, #9351): delivery states, template changes, a customer's message into whatsapp_inbox (11.0.198), its bell notice and customer-history line [decision: decisions-made-workspace-23.md]
 - windows-folder-is-writable.md: Ask pg_dir_writable(), never is_writable(), about a folder: PHP on Windows reads its read-only attribute (OneDrive, Explorer), which stops nothing; where it bit, how each check asks now

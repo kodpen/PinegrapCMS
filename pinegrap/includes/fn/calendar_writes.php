@@ -204,11 +204,14 @@ function pg_calendar_location_delete($location_id)
 
 /**
  * Whether a visitor may reserve the posted occurrence of an event. The number
- * is empty (the first occurrence) or digits. A recurring event that keeps
- * separate spots per occurrence takes only an occurrence it has (0 to its
- * repeat count) that was not removed from the calendar: any other number has
- * no remaining spots row, so it would offer the initial spots for a date that
- * does not take place. Shared spots and single events book the event itself.
+ * is empty (the first occurrence) or digits. A recurring event takes only an
+ * occurrence it has (0 to its repeat count) that was not removed from the
+ * calendar. With separate spots any other number has no remaining spots row,
+ * so it would offer the initial spots for a date that does not take place;
+ * with shared spots the line books number 0, but the posted number still
+ * dates the occurrence the "event has ended" check reads, so a number past
+ * the last occurrence reopened a series that was over. A single event books
+ * the event itself.
  *
  * @param mixed $recurrence_number the posted occurrence
  * @param mixed $recurrence        the event's recurrence flag
@@ -233,11 +236,11 @@ function pg_calendar_reserve_occurrence_ok($recurrence_number, $recurrence, $tot
         return false;
     }
 
-    if (((string) $recurrence !== '1') || ((int) $total <= 0) || ((string) $separate !== '1')) {
+    if ((string) $recurrence !== '1') {
         return true;
     }
 
-    if ((int) $recurrence_number > (int) $total) {
+    if ((int) $recurrence_number > max(0, (int) $total)) {
         return false;
     }
 

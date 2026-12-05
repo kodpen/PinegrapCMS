@@ -74,13 +74,30 @@ function test_reserve_calendar_event_occurrence_must_exist()
 	pg_assert_false(pg_calendar_reserve_occurrence_ok(array('1'), 1, 5, 1, array()), 'an array');
 }
 
-// Shared spots and single events book the event itself (number 0), whatever
-// occurrence the visitor opened.
+// Shared spots book the event itself (number 0), but the posted occurrence
+// still sets the date the "event has ended" check reads: a hand-typed number
+// past the last occurrence, or a removed one, dated a series that was over in
+// the future and took a paid reservation for it. A single event ignores the
+// number.
 function test_reserve_calendar_event_occurrence_shared_spots()
 {
-	pg_assert_true(pg_calendar_reserve_occurrence_ok('9', 1, 5, 0, array('9')), 'shared spots book the event');
+	pg_assert_true(pg_calendar_reserve_occurrence_ok('3', 1, 5, 0, array()), 'an occurrence of the series');
+	pg_assert_true(pg_calendar_reserve_occurrence_ok('5', 1, 5, 0, array()), 'the last occurrence');
+	pg_assert_false(pg_calendar_reserve_occurrence_ok('9', 1, 5, 0, array()), 'past the last occurrence');
+	pg_assert_false(pg_calendar_reserve_occurrence_ok('4', 1, 5, 0, array('4')), 'a removed occurrence');
 	pg_assert_true(pg_calendar_reserve_occurrence_ok('3', 0, 0, 1, array()), 'a single event');
+	pg_assert_true(pg_calendar_reserve_occurrence_ok('3', 0, 4, 0, array()), 'a single event with an old repeat count');
 	pg_assert_false(pg_calendar_reserve_occurrence_ok('x', 0, 0, 0, array()), 'text is refused anyway');
+}
+
+// A repeating event stored with no repeat count has its first occurrence
+// only; any other number dated an occurrence that is not on the calendar.
+function test_reserve_calendar_event_occurrence_no_repeat_count()
+{
+	pg_assert_true(pg_calendar_reserve_occurrence_ok('0', 1, 0, 1, array()), 'the first occurrence');
+	pg_assert_true(pg_calendar_reserve_occurrence_ok('', 1, 0, 0, array()), 'no number is the first occurrence');
+	pg_assert_false(pg_calendar_reserve_occurrence_ok('7', 1, 0, 1, array()), 'separate spots: no seventh occurrence');
+	pg_assert_false(pg_calendar_reserve_occurrence_ok('7', 1, 0, 0, array()), 'shared spots: no seventh occurrence');
 }
 
 function test_reserve_calendar_event_endpoint_checks_occurrence()

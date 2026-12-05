@@ -357,6 +357,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-163.md: Where are the rules and the earlier parts?
 - decisions-made-product-163.md: Does the panel get a new layout on a phone? (owner, 2026-12-05, agent channel poll 37, message 492)
 - decisions-made-product-163.md: What does a session do with it?
+- decisions-made-product-164.md: Where are the rules and the earlier parts?
+- decisions-made-product-164.md: Does Import Tracking Numbers mark the order's lines shipped? (owner, 2026-12-05, agent channel poll 44, message 528)
+- decisions-made-product-164.md: What are the architect's readings, not his words?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
@@ -1209,6 +1212,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-57.md: How does the timeline stand? (owner, 2026-12-05, agent channel poll 39)
 - decisions-made-workspace-57.md: How does the catch-up line look? (owner, 2026-12-05)
 - decisions-made-workspace-57.md: What does it change for running sites?
+- decisions-made-workspace-58.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-58.md: What does a delete for everyone do to a file a task also tags? (owner, 2026-12-05, agent channel poll 43, message 527)
+- decisions-made-workspace-58.md: What are the architect's readings, not his words?
+- decisions-made-workspace-59.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-59.md: Can a person hide the timeline? (owner, 2026-12-05, agent channel poll 45, message 529)
+- decisions-made-workspace-59.md: What does the rail draw when the whole conversation is on the screen? (owner, 2026-12-05, agent channel poll 46, message 542)
+- decisions-made-workspace-59.md: What are the architect's readings, not his words?
+- decisions-made-workspace-59.md: What does it change for running sites?
 - decisions-made-workspace-6.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-6.md: What does a change made in the person's own calendar do to the Workspace task? (#4490)
 - decisions-made-workspace-6.md: Why does the pinned My Notes row open the Workspace list? (#4889)
@@ -1940,6 +1951,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/bug-hunt-areas-audiences.md: Bug hunt of contact groups filled by rules (#6158 to #6418), named by the architect (2026-11-26, request 3055): what was read, the four faults fixed in #11789, what was found clean and what was asked
 - workflow/bug-hunt-areas-backend-sweep.md: The owner's whole-backend sweep of 2026-11-22: how every panel screen was loaded and read, what it found and fixed (#11051), what read clean
 - workflow/bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run
+- workflow/bug-hunt-areas-checkout-next-page.md: The bug hunt of the next page of a classic checkout step (2026-12-05): no fault found, what was read clean, what is no fault
 - workflow/bug-hunt-areas-click-scroll-map.md: The bug hunt of the click and scroll map (architect 2026-11-20, channel message 10776): the three faults fixed, what was read clean, what is no fault
 - workflow/bug-hunt-areas-delivery-tower.md: The delivery tower bug hunt (2026-11-26, #11800): rules, passes, desk, scorecard, chooser, API; two faults fixed, the hand-closed rule built, read clean, left
 - workflow/bug-hunt-areas-designer-activity.md: Bug hunt of the designer's History "Activity" tab and its audit lines (2026-11-26, PR #11762): three faults fixed, what was read clean
@@ -1992,7 +2004,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
 - workflow/coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
-- workflow/coordinators-running.md: Who gives out work since 2026-12-04, by kind of work, never by name: plan steps and bug issues with 15 workers, bug hunts apart with 8, areas kept apart, one queue limit
+- workflow/coordinators-running.md: Who gives out work since 2026-12-04, by kind of work, never by name: plan steps and bug issues with 15 workers, bug hunts apart with 8, a plan step before a hunt, one queue limit
 - workflow/design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest
 - workflow/design-work-session.md: Who draws a screen's sheet or drawing (owner 2026-11-30: the session the owner assigns, on Fable 5.2 or stronger); which sheets are drawn, what a designer sheet shows, the cost
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
@@ -2178,6 +2190,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-channel-composer.md: The channel's writing box in one row (C5 of workspace-channel-screen.md): no hint line, marks behind Aa; on a phone the field on top and the tools with Send under it, the keyboard rules
 - workspace/workspace-channel-decision-fold.md: A decision longer than about eight lines on a channel's Decisions tab is folded behind Show more / Show less (foldLong() in workspace.js, TD1)
 - workspace/workspace-channel-decisions-tab.md: The channel's Decisions tab draws each decision as a card of its own with a gap between them, not stacked like the conversation's messages
+- workspace/workspace-channel-drawing-rail.md: Boards 5 and 6 of the Workspace channel drawing (2026-12-05): the timeline's switch, shown wide and hidden on a phone at first, and a conversation whole on the screen filling the rail with no window
 - workspace/workspace-channel-drawing.md: Drawing of the Workspace channel on the real screen (2026-12-05): head, channel colour in three tones, no bubble, catch-up pill, tick box, plain upright rail; wide and phone
 - workspace/workspace-channel-files-tab.md: A channel's Files tab (drawFiles() in workspace.js): its groups, the gallery of 320 px copies 60 at a time, the server's pages of 200 files, the count on the tab, the file row
 - workspace/workspace-channel-head.md: The channel header in one line (C1 of workspace-channel-screen.md, tour #6281): name and tags, people, search, info, task, tour, menu; a phone keeps back, name, ⋯; the purpose in the info panel

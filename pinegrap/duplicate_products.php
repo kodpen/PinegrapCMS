@@ -1335,6 +1335,7 @@ if (!$_POST) {
         // rather than a variant generated from somebody's template.
         $query = "SELECT * FROM form_fields WHERE (product_id = ?) AND (form_type = 'product')";
         $result = db_q($query, array((string) $id)) or output_error(lang('Query failed.'));
+        $field_map = array();
         while ($row = mysqli_fetch_assoc($result)) {
             // insert row for field for new product
             $query = "INSERT INTO form_fields (
@@ -1421,46 +1422,12 @@ if (!$_POST) {
     
                     UNIX_TIMESTAMP())";
             $result_2 = db_q($query, array((string) $row['form_type'], (string) $new_product_id, (string) $row['name'], (string) $row['label'], (string) $row['type'], (string) $row['sort_order'], (string) $row['required'], (string) $row['information'], (string) $row['default_value'], (string) $row['use_folder_name_for_default_value'], (string) $row['size'], (string) $row['maxlength'], (string) $row['wysiwyg'], (string) $row['rows'], (string) $row['cols'], (string) $row['multiple'], (string) $row['spacing_above'], (string) $row['spacing_below'], (string) USER_ID)) or output_error(lang('Query failed.'));
-            $new_form_field_id = mysqli_insert_id(db::$con);
-            // get form field options
-            $query             = "SELECT * FROM form_field_options WHERE form_field_id = ?";
-            $result2 = db_q($query, array((string) $row['id'])) or output_error(lang('Query failed.'));
-            $form_field_options = array();
-            while ($row = mysqli_fetch_assoc($result2)) {
-                $form_field_options[] = $row;
-            }
-            foreach ($form_field_options as $form_field_option) {
-                // create form field option
-                $query = "INSERT INTO form_field_options (
-    
-                            product_id,
-    
-                            form_field_id,
-    
-                            label,
-    
-                            value,
-    
-                            default_selected,
-    
-                            sort_order)
-    
-                         VALUES (
-    
-                            ?,
-    
-                            ?,
-    
-                            ?,
-    
-                            ?,
-    
-                            ?,
-    
-                            ?)";
-                $result2 = db_q($query, array((string) $new_product_id, (string) $new_form_field_id, (string) $form_field_option['label'], (string) $form_field_option['value'], (string) $form_field_option['default_selected'], (string) $form_field_option['sort_order'])) or output_error(lang('Query failed.'));
-            }
+            $field_map[(int) $row['id']] = (int) mysqli_insert_id(db::$con);
         }
+        // Choices with their administrator addresses, upload folders and pick
+        // list targets, and the triggers that show a field on a choice, moved to
+        // the copy's field and option ids.
+        pg_cf_copy_field_choices(array_keys($field_map), $field_map, array('product_id' => (int) $new_product_id));
         // Get submit form fields, in order to duplicate them.
         $submit_form_fields = db_items("SELECT
     

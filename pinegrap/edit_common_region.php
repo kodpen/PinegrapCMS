@@ -204,13 +204,29 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
             exit();
         }
 
+        // Delete skips the browser's form check, so the posted name may be
+        // blank or edited: the log names the stored one.
+        $stored_name = (string) db_value("SELECT cregion_name FROM cregion WHERE cregion_id = '" . $id . "'");
+
         // The region and the users' access to it.
         pg_cregion_delete($id) or output_error('Query failed');
         
-        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('common region'), $_POST['name']) )), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('common region'), $stored_name) )), $_SESSION['sessionusername']);
         $notice = lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Common Region') ));
     } else {
         list($name, $content) = pg_common_region_form_values($_POST);
+
+        // A form opened while the region was common, saved after it became a
+        // designer region (its type changed on the list or on its own
+        // screen): this screen would write it with the posted type and its
+        // code through the rich text filter. Nothing is written; its own
+        // screen opens with a message.
+        if (!$component_id && (db_value("SELECT cregion_designer_type FROM cregion WHERE cregion_id = '" . $id . "'") === 'yes')) {
+            $liveform_designer = new liveform('edit_designer_region');
+            $liveform_designer->add_error(h(lang('This region was made a designer region after the screen was opened, so your changes were not saved. It is edited here.')));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_designer_region.php?id=' . $id);
+            exit();
+        }
 
         // A blank or too long name, or a rename onto a name another region
         // already has (the site reads only one row per name), is refused. The

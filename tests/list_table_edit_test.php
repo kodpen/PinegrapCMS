@@ -170,6 +170,14 @@ function test_page_quick_decide_follows_the_bulk_rules()
 	pg_assert_same(array('page_folder' => 9), $decided['decision']['columns'], 'a folder moves the page');
 	pg_assert_true($decided['decision']['stale'], 'a move marks the SEO score stale');
 
+	// A draft leaves the Drafts folder only through Publish in the Page
+	// Design Studio: the move is refused with the reason, nothing decided.
+	$decided = pg_page_quick_decide(array('is_draft' => 1) + $page, 'folder', '9', 2);
+	pg_assert_true(!$decided['ok'], 'a draft\'s folder is refused');
+	pg_assert_same(null, $decided['decision'], 'nothing is decided for the draft');
+	pg_assert_same(lang('A draft leaves the Drafts folder only when it is published in the Page Design Studio.'), $decided['message'], 'the refusal says why');
+	pg_assert_true(pg_page_quick_decide(array('is_draft' => 1) + $page, 'searchable', '1', 2)['ok'], 'a draft\'s other cells still change');
+
 	pg_assert_same(array('desktop' => 5), pg_page_quick_decide($page, 'style', '5', 2)['decision']['styles'], 'the desktop style on the desktop list');
 	pg_assert_same(array('mobile' => 5), pg_page_quick_decide($page, 'style', '5', 2, 'mobile')['decision']['styles'], 'the mobile style on the mobile list');
 	pg_assert_same(array('desktop' => 0), pg_page_quick_decide($page, 'style', '0', 2)['decision']['styles'], '0 goes back to the folder style');

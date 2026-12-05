@@ -634,6 +634,84 @@ function pg_cf_insert_copied_row($table, $row)
 }
 
 /**
+ * A form_field_options row as its copy: every column, $over on top, the
+ * field moved to the copy's field and a pick list target to the copy's field
+ * of that target (0 when the target is not copied). Pure.
+ *
+ * @param array $option    a SELECT * row
+ * @param array $field_map original field id => the copy's field id
+ * @param array $over      column => value (page_id or product_id)
+ * @return array
+ */
+function pg_cf_copied_option_row($option, $field_map, $over)
+{
+    $over = (array)$over;
+    $over['form_field_id'] = isset($field_map[(int)$option['form_field_id']]) ? $field_map[(int)$option['form_field_id']] : 0;
+    if (array_key_exists('target_form_field_id', (array)$option)) {
+        $target = (int)$option['target_form_field_id'];
+        $over['target_form_field_id'] = isset($field_map[$target]) ? $field_map[$target] : 0;
+    }
+    return pg_cf_copy_row($option, $over);
+}
+
+/**
+ * A target_options row (an option that shows another field) as its copy,
+ * pointing at the copy's field and option; array() when either is not
+ * copied, so the copy never reacts to a row of the original. Pure.
+ *
+ * @param array $trigger    a SELECT * row
+ * @param array $field_map  original field id => the copy's field id
+ * @param array $option_map original option id => the copy's option id
+ * @param array $over       column => value
+ * @return array
+ */
+function pg_cf_copied_trigger_row($trigger, $field_map, $option_map, $over)
+{
+    $field  = (int)$trigger['trigger_form_field_id'];
+    $option = (int)$trigger['trigger_option_id'];
+    if (!isset($field_map[$field]) || !isset($option_map[$option])) return array();
+    $over = (array)$over;
+    $over['trigger_form_field_id'] = $field_map[$field];
+    $over['trigger_option_id']     = $option_map[$option];
+    return pg_cf_copy_row($trigger, $over);
+}
+
+/**
+ * Copy the choices and show/hide triggers of copied form fields. The rows
+ * point at each other by id and every id changes in the copy, so the
+ * fields are copied first (by the caller, which builds $field_map), then
+ * the options, then the triggers through the option map. Used by a page
+ * copy, a variant set's form template and both product copies.
+ *
+ * @param int[] $copied_ids original ids of the fields whose choices are copied
+ * @param array $field_map  original field id => the copy's field id (may hold
+ *                          more fields than $copied_ids, for pick list targets)
+ * @param array $over       columns written on every copied row
+ * @return array original option id => the copy's option id
+ */
+function pg_cf_copy_field_choices($copied_ids, $field_map, $over)
+{
+    $ids = array();
+    foreach ((array)$copied_ids as $id) {
+        if (isset($field_map[(int)$id])) $ids[] = (int)$id;
+    }
+    $option_map = array();
+    if (!$ids) return $option_map;
+    $in = implode(',', $ids);
+
+    foreach ((array)db_items("SELECT * FROM form_field_options WHERE form_field_id IN ($in) ORDER BY form_field_id, sort_order, id") as $option) {
+        $id = pg_cf_insert_copied_row('form_field_options', pg_cf_copied_option_row($option, $field_map, $over));
+        if ($id > 0) $option_map[(int)$option['id']] = $id;
+    }
+
+    foreach ((array)db_items("SELECT * FROM target_options WHERE trigger_form_field_id IN ($in) ORDER BY id") as $trigger) {
+        pg_cf_insert_copied_row('target_options', pg_cf_copied_trigger_row($trigger, $field_map, $option_map, $over));
+    }
+
+    return $option_map;
+}
+
+/**
  * Copy a page's form fields to its duplicate (duplicate_page_f.php), with
  * every column: options with their administrator addresses, upload folders
  * and pick list targets, the targets' choices, quiz answers, RSS roles,
@@ -678,30 +756,7 @@ function pg_cf_copy_page_fields($from_page_id, $to_page_id, $user_id)
         $copied[] = (int)$row['id'];
     }
 
-    $option_map = array();
-    foreach ($copied as $old_id) {
-        foreach ((array)db_items("SELECT * FROM form_field_options WHERE form_field_id = '$old_id' ORDER BY sort_order, id") as $option) {
-            $over = array('page_id' => $to, 'form_field_id' => $field_map[$old_id]);
-            if (array_key_exists('target_form_field_id', $option)) {
-                $target = (int)$option['target_form_field_id'];
-                $over['target_form_field_id'] = isset($field_map[$target]) ? $field_map[$target] : 0;
-            }
-            $id = pg_cf_insert_copied_row('form_field_options', pg_cf_copy_row($option, $over));
-            if ($id > 0) $option_map[(int)$option['id']] = $id;
-        }
-    }
-
-    if ($copied) {
-        foreach ((array)db_items("SELECT * FROM target_options
-                                  WHERE trigger_form_field_id IN (" . implode(',', $copied) . ")") as $target) {
-            $option_id = (int)$target['trigger_option_id'];
-            if (!isset($option_map[$option_id])) continue;
-            pg_cf_insert_copied_row('target_options', pg_cf_copy_row($target, array(
-                'page_id'               => $to,
-                'trigger_form_field_id' => $field_map[(int)$target['trigger_form_field_id']],
-                'trigger_option_id'     => $option_map[$option_id])));
-        }
-    }
+    pg_cf_copy_field_choices($copied, $field_map, array('page_id' => $to));
 
     return count($copied);
 }

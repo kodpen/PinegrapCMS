@@ -224,6 +224,7 @@
     "Daylight": "Gün ışığı",
     "Days": "Günler",
     "Days ({var:1})": "Günler ({var:1})",
+    "Days I am usually free": "Genellikle boş olduğum günler",
     "Days Left": "Kalan Gün",
     "Days a parcel may take beyond the usual before it is stuck": "Gönderinin takıldı sayılmadan önce olağan sürenin ötesinde geçirebileceği gün",
     "Days after enrolment are a whole number from 0 to {var:1}.": "Kayıttan sonraki gün sayısı 0 ile {var:1} arasında bir tam sayıdır.",
