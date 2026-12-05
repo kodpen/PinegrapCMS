@@ -159,6 +159,7 @@ function test_ebay_orders_package_of_a_paid_order()
 	pg_assert_same('12-11111-22222', $package['remote_package_id']);
 	pg_assert_same('NOT_STARTED', $package['remote_status']);
 	pg_assert_same(pg_ebay_seconds('2026-11-26T09:15:00.000Z'), $package['placed_at'], 'the modification time, the feed\'s scale');
+	pg_assert_same(pg_ebay_seconds('2026-11-26T09:12:30.000Z'), $package['ordered_at'], 'the creation time dates the order');
 	pg_assert_same('EUR', $package['currency'], 'the order\'s own currency');
 	pg_assert_same(499, $package['shipping_cost']);
 

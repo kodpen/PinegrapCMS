@@ -289,3 +289,24 @@ function test_marketplace_orders_an_accepted_package_reads_picking()
 		pg_assert_contains('db(mp_sync_accepted_sql($map_id));', substr($source, $start, $end - $start), $name);
 	}
 }
+
+// An imported order is dated by when the buyer placed it, not by when the
+// package last changed: placed_at stays the pull cursor's modification time.
+function test_marketplace_orders_date_is_the_order_creation_time()
+{
+	$now = 1800000000;
+
+	pg_assert_same(1790000000, mp_order_date(array('placed_at' => 1790200000, 'ordered_at' => 1790000000), $now),
+		'a package shipped two days later keeps the day it was ordered');
+	pg_assert_same(1790200000, mp_order_date(array('placed_at' => 1790200000), $now),
+		'a feed without a creation time falls back to placed_at');
+	pg_assert_same(1790200000, mp_order_date(array('placed_at' => 1790200000, 'ordered_at' => 0), $now));
+	pg_assert_same(1790000000, mp_order_date(array('ordered_at' => 1790000000), $now),
+		'a creation time without placed_at is still used');
+	pg_assert_same($now, mp_order_date(array(), $now), 'no time at all is now');
+	pg_assert_same($now, mp_order_date(array('placed_at' => 0, 'ordered_at' => -5), $now));
+	pg_assert_same(1790200000, mp_order_date(array('placed_at' => 1790200000, 'ordered_at' => 1790300000), $now),
+		'a creation time after the last change is not believed');
+	pg_assert_same($now, mp_order_date(array('ordered_at' => $now + 3600), $now),
+		'a creation time in the future is not believed');
+}
