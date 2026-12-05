@@ -64,14 +64,33 @@ function pg_note_docx_name($title, $id, &$taken = array())
  */
 function pg_note_docx_bytes($viewer, $note, $refs = null)
 {
+    return pg_note_docx_read_back(function ($path) use ($viewer, $note, $refs) {
+        return pg_note_docx_file($viewer, $note, $refs, $path);
+    });
+}
+
+/**
+ * A note written as a Word file at a path, for the person who asks: what
+ * pg_note_docx_bytes() gives, left on the disk for a route to stream, so a
+ * note's large pictures are never held in memory.
+ *
+ * @param array      $viewer
+ * @param array      $note
+ * @param array|null $refs
+ * @param string     $path where the file is written
+ * @return bool false when the reader may not view the note or the file
+ *              could not be written
+ */
+function pg_note_docx_file($viewer, $note, $refs, $path)
+{
     // Only a row the route checked for this reader is written.
     if (!is_array($note) || !in_array((string) ($note['access'] ?? ''), array('view', 'edit', 'owner'), true)) {
-        return '';
+        return false;
     }
 
     // A note behind the person's closed notes lock stays closed (note_lock.php).
     if (function_exists('ws_note_lock_closed') && ws_note_lock_closed($viewer, $note)) {
-        return '';
+        return false;
     }
 
     $body = (string) ($note['body'] ?? '');
@@ -93,7 +112,31 @@ function pg_note_docx_bytes($viewer, $note, $refs = null)
         }
     }
 
-    return pg_note_docx_document(ws_note_title($viewer, $note), $text, $files);
+    return pg_note_docx_write(ws_note_title($viewer, $note), $text, $files, null, $path);
+}
+
+/**
+ * The bytes of a file a writer leaves at a path: written beside a reserved
+ * temporary name, which stays to the end (on Windows tempnam() can hand out
+ * a name just deleted, office_new.php), read and both removed.
+ *
+ * @param callable $write function (string $path): bool
+ * @return string '' when it could not be written
+ */
+function pg_note_docx_read_back($write)
+{
+    $reserved = tempnam(sys_get_temp_dir(), 'pg_note_docx_');
+
+    if ($reserved === false) {
+        return '';
+    }
+
+    $path = $reserved . '.docx';
+    $bytes = $write($path) ? (string) @file_get_contents($path) : '';
+    @unlink($path);
+    @unlink($reserved);
+
+    return $bytes;
 }
 
 /**
@@ -110,8 +153,29 @@ function pg_note_docx_bytes($viewer, $note, $refs = null)
  */
 function pg_note_docx_document($title, $text, $files = array(), $base = null)
 {
+    return pg_note_docx_read_back(function ($path) use ($title, $text, $files, $base) {
+        return pg_note_docx_write($title, $text, $files, $base, $path);
+    });
+}
+
+/**
+ * A title and a note's text, its tags written out already, written as a
+ * Word file at a path. Its pictures are packed from their own files when
+ * the archive is closed, never read whole into memory.
+ *
+ * @param string      $title
+ * @param string      $text
+ * @param array       $files stored file name => local path of the pictures
+ *                           that may go in
+ * @param string|null $base  where this site's files are served
+ *                           (ws_note_media_base() when null)
+ * @param string      $path  where the file is written
+ * @return bool false when the file could not be written
+ */
+function pg_note_docx_write($title, $text, $files, $base, $path)
+{
     if (!class_exists('ZipArchive')) {
-        return '';
+        return false;
     }
 
     if ($base === null) {
@@ -129,20 +193,13 @@ function pg_note_docx_document($title, $text, $files = array(), $base = null)
     $body = pg_note_docx_paragraph(pg_note_docx_runs($doc, (string) $title), 'Title')
         . pg_note_docx_body($doc, str_replace(array("\r\n", "\r"), "\n", (string) $text));
 
-    $reserved = tempnam(sys_get_temp_dir(), 'pg_note_docx_');
-
-    if ($reserved === false) {
-        return '';
+    if (pg_note_docx_package($doc, $title, $body, $path)) {
+        return true;
     }
 
-    // The archive goes beside the reserved file, which stays to the end: on
-    // Windows tempnam() can hand out a name just deleted (office_new.php).
-    $path = $reserved . '.docx';
-    $bytes = pg_note_docx_package($doc, $title, $body, $path) ? (string) @file_get_contents($path) : '';
     @unlink($path);
-    @unlink($reserved);
 
-    return $bytes;
+    return false;
 }
 
 /**
@@ -580,9 +637,11 @@ function pg_note_docx_picture(&$doc, $line)
 
     $name = ($media['label'] !== '') ? $media['label'] : $media['name'];
     $path = (string) ($doc['files'][$media['name']] ?? '');
-    $bytes = (($path !== '') && is_file($path) && (filesize($path) <= PG_NOTE_DOCX_PICTURE_MAX)) ? (string) @file_get_contents($path) : '';
-    $kind = ($bytes !== '') ? pg_office_docx_picture_sniff($bytes) : '';
-    $size = ($kind !== '') ? @getimagesizefromstring($bytes) : false;
+    // Only its first bytes and its size are read here; the archive packs the
+    // file itself when it is closed.
+    $head = (($path !== '') && is_file($path) && (filesize($path) <= PG_NOTE_DOCX_PICTURE_MAX)) ? (string) @file_get_contents($path, false, null, 0, 16) : '';
+    $kind = ($head !== '') ? pg_office_docx_picture_sniff($head) : '';
+    $size = ($kind !== '') ? @getimagesize($path) : false;
 
     if (($size === false) || ((int) $size[0] <= 0) || ((int) $size[1] <= 0)) {
         return pg_note_docx_paragraph(pg_note_docx_run($name));
@@ -590,7 +649,7 @@ function pg_note_docx_picture(&$doc, $line)
 
     $id = count($doc['pictures']) + 1;
     $part = 'media/image' . $id . '.' . (($kind === 'jpeg') ? 'jpeg' : $kind);
-    $doc['pictures'][$part] = $bytes;
+    $doc['pictures'][$part] = $path;
     $rel = pg_note_docx_rel($doc, 'image', $part);
     list($cx, $cy) = pg_office_docx_picture_extent((int) $size[0], (int) $size[1], PG_NOTE_DOCX_TEXT_WIDTH);
     $title = 'Picture ' . $id;
@@ -872,9 +931,10 @@ function pg_note_docx_package($doc, $title, $body, $path)
         . '<dcterms:created xsi:type="dcterms:W3CDTF">' . gmdate('Y-m-d\TH:i:s\Z') . '</dcterms:created>'
         . '</cp:coreProperties>');
 
-    // Pictures are compressed already: stored as they are.
-    foreach ($doc['pictures'] as $part => $bytes) {
-        $zip->addFromString('word/' . $part, $bytes);
+    // Pictures are compressed already: stored as they are, read from their
+    // files when the archive is closed.
+    foreach ($doc['pictures'] as $part => $source) {
+        $zip->addFile($source, 'word/' . $part);
 
         if (method_exists($zip, 'setCompressionName')) {
             $zip->setCompressionName('word/' . $part, ZipArchive::CM_STORE);

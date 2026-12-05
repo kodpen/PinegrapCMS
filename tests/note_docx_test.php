@@ -172,15 +172,18 @@ function test_note_docx_a_note_the_reader_may_not_view_gives_no_file()
 	pg_assert_same('', pg_note_docx_bytes($viewer, $row, array()), 'a row without the reader\'s access');
 	pg_assert_same('', pg_note_docx_bytes($viewer, $row + array('access' => ''), array()), 'no access');
 	pg_assert_same('', pg_note_docx_bytes($viewer, null, array()), 'no note');
+	pg_assert_false(pg_note_docx_file($viewer, $row, array(), sys_get_temp_dir() . '/pg_note_docx_none.docx'), 'no file written for a row without the reader\'s access');
+	pg_assert_false(is_file(sys_get_temp_dir() . '/pg_note_docx_none.docx'), 'and nothing left on the disk');
 
 	// The route reads the note for this reader, behind the person's lock,
 	// before the Word file is made.
 	$route = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_notes_export.php');
-	$word = strpos($route, 'pg_note_docx_bytes(');
+	$word = strpos($route, 'pg_note_docx_file(');
 
 	pg_assert_true($word !== false, 'the route makes the Word file');
 	pg_assert_true(strpos($route, "ws_note_for(\$viewer, (int) (\$_GET['note'] ?? 0), 'view')") < $word, 'after the view check');
 	pg_assert_true(strpos($route, 'ws_note_lock_closed($viewer, $note)') < $word, 'and the lock');
+	pg_assert_contains("'', \$docx_path);", $route, 'the file is streamed from the disk');
 }
 
 function test_note_docx_name_follows_the_markdown_rules()
@@ -231,4 +234,52 @@ function test_note_docx_numbered_sub_lists_start_again()
 		pg_assert_contains('<w:num w:numId="' . $num . '"><w:abstractNumId w:val="1"/>', $out['parts']['word/numbering.xml'], 'num ' . $num . ' is numbered');
 		pg_assert_true((bool) preg_match('#<w:num w:numId="' . $num . '">(?:(?!</w:num>).)*<w:lvlOverride w:ilvl="1"><w:startOverride w:val="1"/>#s', $out['parts']['word/numbering.xml']), 'num ' . $num . ' starts its second level from 1');
 	}
+}
+
+// A note's pictures go into the file from their own files, and the file is
+// written to a path the route streams: memory does not grow with them, so a
+// note with many large photos still downloads under a usual memory limit.
+function test_note_docx_pictures_are_not_held_in_memory()
+{
+	$png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+	$files = array();
+	$text = '';
+
+	for ($i = 0; $i < 4; $i++) {
+		$path = tempnam(sys_get_temp_dir(), 'pg_note_docx_mem_');
+		file_put_contents($path, $png . str_repeat(chr(65 + $i), 4 * 1048576));
+		$files['photo' . $i . '.png'] = $path;
+		$text .= '[Photo ' . $i . '](https://shop.test/photo' . $i . ".png)\n";
+	}
+
+	$out = tempnam(sys_get_temp_dir(), 'pg_note_docx_out_');
+	$reset = function_exists('memory_reset_peak_usage');
+
+	if ($reset) {
+		memory_reset_peak_usage();
+	}
+
+	$before = memory_get_usage();
+	$written = pg_note_docx_write('T', $text, $files, 'shop.test/', $out);
+	$grew = memory_get_peak_usage() - $before;
+
+	pg_assert_true($written, 'the file is written');
+
+	$zip = new ZipArchive();
+	pg_assert_true($zip->open($out) === true, 'as a Word package');
+	pg_assert_same(4, count(array_filter(array_map(array($zip, 'getNameIndex'), range(0, $zip->numFiles - 1)), function ($name) {
+		return strpos($name, 'word/media/') === 0;
+	})), 'with the four photos');
+	pg_assert_same(filesize($files['photo3.png']), strlen((string) $zip->getFromName('word/media/image4.png')), 'each photo whole');
+	$zip->close();
+
+	if ($reset) {
+		pg_assert_true($grew < 8 * 1048576, 'memory does not grow with 16 MB of photos: grew ' . $grew);
+	}
+
+	foreach ($files as $path) {
+		@unlink($path);
+	}
+
+	@unlink($out);
 }

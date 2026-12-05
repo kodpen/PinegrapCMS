@@ -11,6 +11,7 @@ module: note_docx
 
 ## What is written, and by what?
 - `includes/fn/note_docx.php`: `pg_note_docx_bytes($viewer, $note, $refs)` ('' for a row without the reader's access or behind the notes lock), `pg_note_docx_document($title, $text, $files, $base)` (no database), `pg_note_docx_name()`. No library (`platform/office-files-scope.md`).
+- `pg_note_docx_file()` / `pg_note_docx_write()` write the file at a path; the route streams it from there, and pictures are packed from their own files (`ZipArchive::addFile`). Before PR #13457 every picture was held in memory and read back: a note with 80 MB of photos peaked at 160 MB and the download failed on a 128 MB limit.
 - The text is read as the Markdown export reads it: tags written out by `ws_note_export_tokens()` for the reader (a record they may open as a link with the site's host, one they may not see by its generic name, a person as @name).
 - Parts: [Content_Types], core properties (the title), styles (Calibri 11, Title, heading 1-3, List Paragraph, Quote, Code in Consolas, Hyperlink, Table Grid), numbering, settings (compatibility mode 15), the main part on A4 with 2.5 cm margins, no head or foot.
 
