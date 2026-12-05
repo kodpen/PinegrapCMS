@@ -457,7 +457,8 @@ function test_stock_notify_withdraw_status()
 	);
 
 	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(3)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, '', 7, $rows), 'by account, whatever address it typed');
-	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(3)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'a@example.com', 7, $rows), 'signed in: the account, not the address typed');
+	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(1, 3)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'a@example.com', 7, $rows), 'signed in: the account and the address, the rows that answered already');
+	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(1)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'a@example.com', 8, $rows), 'signed in: a request made as a guest with the address');
 	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(1)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'a@example.com', 0, $rows), 'by address; the sent row stays');
 	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(1)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'A@Example.com', 0, $rows), 'an address in other letters');
 	pg_assert_same(array('status' => 'withdrawn', 'ids' => array(2)), pg_stock_notify_withdraw_status(true, 'product', 40, 0, 'b@example.com', 0, $rows), "someone else's address: only that address's row");
