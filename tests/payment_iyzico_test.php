@@ -795,6 +795,31 @@ function test_payment_iyzico_basket_drops_an_item_of_no_share()
 	pg_assert_same(array(), pg_payment_iyzico_basket($lines, 0));
 }
 
+// iyzico refuses a basket item without a name or a category. A product's
+// short description may be empty, and a line whose product was deleted has
+// neither the description nor the product's id: the line's SKU, then its
+// order item, stand in.
+function test_payment_iyzico_basket_item_always_has_a_name_and_an_id()
+{
+	$lines = array(
+		array('order_item_id' => '51', 'id' => '1', 'product_name' => 'LAMP-1', 'short_description' => '', 'price' => '1000', 'quantity' => '2'),
+		array('order_item_id' => '52', 'id' => null, 'product_name' => 'BULB-1', 'short_description' => null, 'price' => '500', 'quantity' => '1'),
+		array('order_item_id' => '53', 'id' => null, 'product_name' => '', 'short_description' => null, 'price' => '500', 'quantity' => '1'),
+		array('order_item_id' => '54', 'id' => '4', 'product_name' => 'PEN-1', 'short_description' => '  ', 'price' => '500', 'quantity' => '1'),
+	);
+
+	$items = pg_payment_iyzico_basket($lines, 3500);
+
+	pg_assert_same(array('2 Qty/Adet - LAMP-1', 'BULB-1', '53', 'PEN-1'), array_map(function ($item) { return $item->getName(); }, $items));
+	pg_assert_same(array('LAMP-1', 'BULB-1', '53', 'PEN-1'), array_map(function ($item) { return $item->getCategory1(); }, $items));
+	pg_assert_same(array('1', 'BULB-1', '53', '4'), array_map(function ($item) { return $item->getId(); }, $items));
+
+	// A line with its description keeps it.
+	$items = pg_payment_iyzico_basket(array(array('id' => '7', 'product_name' => 'CUP-1', 'short_description' => 'Cup', 'price' => '900', 'quantity' => '1')), 900);
+	pg_assert_same('Cup', $items[0]->getName());
+	pg_assert_same('Cup', $items[0]->getCategory1());
+}
+
 function test_payment_iyzico_threeds_start_keeps_the_row_the_return_reads()
 {
 	$http = payment_iyzico_test_http(array(

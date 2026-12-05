@@ -393,15 +393,31 @@ function pg_payment_iyzico_basket($lines, $amount, $today = '')
     foreach ($kept as $index => $pair) {
         list($line, $quantity) = $pair;
         $line_cents = $totals[$index];
-        $description = isset($line['short_description']) ? $line['short_description'] : '';
 
         if ($line_cents <= 0) {
             continue;
         }
 
+        // iyzico refuses an item without an id, a name or a category. A short
+        // description may be empty and a deleted product's line has neither
+        // it nor the product's id: the line's SKU, then its order item, stand in.
+        $first = function ($names) use ($line) {
+            foreach ($names as $name) {
+                $value = (isset($line[$name]) && is_scalar($line[$name])) ? trim((string) $line[$name]) : '';
+
+                if ($value !== '') {
+                    return $value;
+                }
+            }
+
+            return '';
+        };
+
+        $description = $first(array('short_description', 'product_name', 'order_item_id'));
+
         $item = new \Iyzipay\Model\BasketItem();
         // The product's id when the line has one.
-        $item->setId((string) (isset($line['id']) ? $line['id'] : (isset($line['product_name']) ? $line['product_name'] : '')));
+        $item->setId($first(array('id', 'product_name', 'order_item_id')));
         $item->setName(($quantity > 1 ? $quantity . ' Qty/Adet - ' : '') . $description);
         $item->setPrice(sprintf('%01.2lf', $line_cents / 100));
         $item->setItemType(!empty($line['shippable']) ? \Iyzipay\Model\BasketItemType::PHYSICAL : \Iyzipay\Model\BasketItemType::VIRTUAL);
