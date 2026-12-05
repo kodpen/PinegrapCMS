@@ -765,9 +765,33 @@ function api_calendar_event_rooms_or_fail($row, $times) {
 
 }
 
+// Whether the publishing fields a write sends would publish the event or
+// change when it leaves the published calendar. $row is the stored event, or
+// null for a new one, which starts unpublished with 45 days.
+function api_calendar_publish_fields_change($params, $row) {
+
+	if (isset($params['published']) && $params['published']) {
+
+		return true;
+
+	}
+
+	if (isset($params['unpublish_days'])) {
+
+		$stored = ($row === null) ? 45 : (int)$row['unpublish_days'];
+
+		return ((int)$params['unpublish_days'] !== $stored);
+
+	}
+
+	return false;
+
+}
+
 // The words and switches a write sends, as columns. Publishing is refused to
-// an owner who may not publish.
-function api_calendar_event_fields_in($params) {
+// an owner who may not publish; published=false and unpublish_days as stored
+// change nothing and pass, so an event can be sent back as GET answers it.
+function api_calendar_event_fields_in($params, $row = null) {
 
 	$set = array();
 
@@ -813,7 +837,7 @@ function api_calendar_event_fields_in($params) {
 
 	if (isset($params['published']) || isset($params['unpublish_days'])) {
 
-		if (!api_calendar_owner_publishes()) {
+		if (api_calendar_publish_fields_change($params, $row) && !api_calendar_owner_publishes()) {
 
 			api_calendar_publish_refused();
 
@@ -974,7 +998,7 @@ function api_calendar_events_update($params) {
 
 	$id = (int)$row['id'];
 
-	$set = api_calendar_event_fields_in($params);
+	$set = api_calendar_event_fields_in($params, $row);
 
 	$moved = false;
 

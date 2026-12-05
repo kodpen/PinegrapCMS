@@ -129,3 +129,18 @@ function test_api_calendars_ids_sent_back_keep_hidden_calendars()
 	pg_assert_same(9, api_calendar_ids_refused(array(1, 9), array(1, 2, 3), null, array(9)), 'a calendar that does not exist');
 	pg_assert_same(0, api_calendar_ids_refused(array(1, 3), array(1, 2, 3), null, array()), 'a manager opens every calendar');
 }
+
+// An owner without the publishing right is refused only what would publish
+// an event or change when it leaves the published calendar: published=false,
+// or unpublish_days as stored (45 on a new event), is what GET answers and a
+// client may send back.
+function test_api_calendars_publish_refused_only_for_a_change()
+{
+	pg_assert_same(false, api_calendar_publish_fields_change(array('published' => false), null), 'unpublished on create');
+	pg_assert_same(false, api_calendar_publish_fields_change(array('unpublish_days' => 45), null), 'the starting value on create');
+	pg_assert_same(true, api_calendar_publish_fields_change(array('published' => true), null), 'published on create');
+	pg_assert_same(true, api_calendar_publish_fields_change(array('unpublish_days' => 10), null), 'another value on create');
+	pg_assert_same(false, api_calendar_publish_fields_change(array('published' => false, 'unpublish_days' => 30), array('published' => '0', 'unpublish_days' => '30')), 'sent back as stored');
+	pg_assert_same(true, api_calendar_publish_fields_change(array('unpublish_days' => 0), array('published' => '0', 'unpublish_days' => '30')), 'a changed value');
+	pg_assert_same(false, api_calendar_publish_fields_change(array('name' => 'x'), array('published' => '0', 'unpublish_days' => '30')), 'nothing about publishing');
+}
