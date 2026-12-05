@@ -338,7 +338,14 @@ function ws_task_checklist_detail($viewer, $task, $can_edit)
 
         if (ws_can_read_channel($viewer, $channel)) {
             $checks = ws_checks_map(array($message['id']));
-            $author = ($message['sender_kind'] === 'user') ? ws_person_name($message['sender_id']) : ws_app_sender((int) $message['sender_id'])['name'];
+            if ($message['sender_kind'] === 'user') {
+                $author = ws_person_name($message['sender_id']);
+            } elseif (($message['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
+                // A list written by the guest of a room (guests.php).
+                $author = ws_guest_sender((int) $message['sender_id'])['name'];
+            } else {
+                $author = ws_app_sender((int) $message['sender_id'])['name'];
+            }
 
             $detail['message'] = array(
                 'id'      => (int) $message['id'],
@@ -346,7 +353,10 @@ function ws_task_checklist_detail($viewer, $task, $can_edit)
                 'author'  => $author,
                 'count'   => count(ws_checklist_items($message['body'])),
                 'url'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $message['id'],
-                'html'    => ws_checklist_only_html($viewer, $message['body'], $checks[(int) $message['id']] ?? array(), ws_can_post_channel($viewer, $channel) && ws_interact_ready()),
+                // Ticked where ws_check_check() lets it be: not in an earlier
+                // version of the conversation.
+                'html'    => ws_checklist_only_html($viewer, $message['body'], $checks[(int) $message['id']] ?? array(),
+                    ws_can_post_channel($viewer, $channel) && ws_interact_ready() && !(function_exists('ws_message_in_past') && ws_message_in_past($message))),
             );
         } else {
             // The count still includes it; the reader only cannot open it.
@@ -688,7 +698,7 @@ function ws_task_note($note_id)
 }
 
 /**
- * A task's notes, oldest first, as the drawer draws them.
+ * A task's notes, oldest first, as the drawer draws them: the newest 500.
  *
  * @param array $viewer
  * @param array $task
@@ -700,10 +710,12 @@ function ws_task_notes($viewer, $task)
         return array();
     }
 
-    $rows = (array) db_items("SELECT * FROM ws_task_notes
+    // The newest 500, turned oldest first: a note just written is always
+    // among them, however long the task has run.
+    $rows = array_reverse((array) db_items("SELECT * FROM ws_task_notes
         WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0
-        ORDER BY created_at, id
-        LIMIT 500");
+        ORDER BY created_at DESC, id DESC
+        LIMIT 500"));
 
     $tokens = array();
     $user_ids = array();
@@ -956,6 +968,13 @@ function ws_task_item_add($viewer, $task, $text)
         array_splice($lines, $last + 1, 0, array($item));
     } else {
         $body = rtrim(implode("\n", $lines));
+
+        // A block of code left open runs to the end of the text: it is closed
+        // first, or the item would be read as a line of code and never shown.
+        if ($code) {
+            $body .= "\n```";
+        }
+
         $lines = ($body === '') ? array($item) : array($body, '', $item);
     }
 
@@ -1163,10 +1182,23 @@ function ws_checklist_tasks_detach($message)
             continue;
         }
 
+        // As many whole items as the 8,000 characters hold: an item cut in
+        // the middle of its words would count as another item.
         $description = rtrim((string) $task['description']);
-        $description = mb_substr((($description !== '') ? $description . "\n\n" : '') . implode("\n", $lines), 0, 8000);
+        $joint = ($description !== '') ? "\n\n" : '';
 
-        db("UPDATE ws_tasks SET description = '" . e($description) . "', checklist_message_id = 0 WHERE id = '" . (int) $task_id . "'");
+        foreach ($lines as $line) {
+            if (mb_strlen($description) + mb_strlen($joint . $line) > 8000) {
+                break;
+            }
+
+            $description .= $joint . $line;
+            $joint = "\n";
+        }
+
+        // updated_at moves with the new words, so the task list's
+        // updated_since and an open screen see them.
+        db("UPDATE ws_tasks SET description = '" . e($description) . "', checklist_message_id = 0, updated_at = '" . time() . "' WHERE id = '" . (int) $task_id . "'");
         ws_task_progress_refresh($task_id);
     }
 }

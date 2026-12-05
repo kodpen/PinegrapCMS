@@ -6250,7 +6250,8 @@ function ws_api_task_notes_list($params)
     $out = array();
 
     if (ws_task_work_ready()) {
-        foreach ((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at, id LIMIT 500") as $row) {
+        // The newest 500, oldest first, as the drawer lists them (ws_task_notes()).
+        foreach (array_reverse((array) db_items("SELECT * FROM ws_task_notes WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0 ORDER BY created_at DESC, id DESC LIMIT 500")) as $row) {
             $out[] = ws_api_task_note_present($viewer, $row);
         }
     }
