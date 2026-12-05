@@ -207,7 +207,9 @@ function ws_canvas_edit_split_mode($op)
  *   remove   layer
  *   text     layer, text; color #rrggbb optional: a text layer's words
  *   box      layer; x, y, w, h, rot: move, resize or turn a layer
- *   svg      svg; background optional: the whole canvas anew
+ *   svg      svg; background optional: the whole canvas anew, or on a
+ *            canvas of two scenes or more the open scene alone, fitted
+ *            to its board and centred
  *
  *   style    layer; a text's, shape's or icon's look, any layer's opacity
  *   order    layer, to (front, back, above, below), target
