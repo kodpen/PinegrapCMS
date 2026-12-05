@@ -910,3 +910,22 @@ function test_record_files_filter_sql_closes_reference_equality()
 	// The kinds' types are those of pg_coll_kinds().
 	pg_assert_same(pg_coll_kinds()['reference'], pg_record_file_reference_types());
 }
+
+// "shown record rows" takes only reference_code compared with "is equal
+// to"; on any other field or operator pg_sw_form_list_filter_sql() counts
+// the filter invalid and the list shows nothing. The copy left it out like
+// an address value and opened the uploads of records no list shows.
+function test_record_files_filter_sql_closes_bad_shown_rows()
+{
+	$fields = _record_files_fields();
+	$rows = function ($field, $operator) {
+		return array(array('field' => $field, 'operator' => $operator, 'value' => '', 'dynamic_value' => 'shown record rows', 'dynamic_value_attribute' => 'items'));
+	};
+	pg_assert_true(pg_record_file_filter_sql($rows('status', 'is equal to'), $fields)['closed'], 'another field');
+	pg_assert_true(pg_record_file_filter_sql($rows('reference_code', 'contains'), $fields)['closed'], 'another operator');
+	pg_assert_true(pg_record_file_filter_sql($rows('Reference_Code', 'contains'), $fields)['closed'], 'without case');
+	$ok = pg_record_file_filter_sql($rows('reference_code', 'is equal to'), $fields);
+	pg_assert_false($ok['closed'], 'a list leaves the valid one out');
+	pg_assert_same('', $ok['where']);
+	pg_assert_true(pg_record_file_filter_sql($rows('reference_code', 'is equal to'), $fields, true)['closed'], 'a record view reads no address');
+}

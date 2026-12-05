@@ -392,6 +392,13 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
         $dynamic = (isset($filter['dynamic_value']) && is_scalar($filter['dynamic_value'])) ? (string)$filter['dynamic_value'] : '';
         if (!in_array($dynamic, $dynamic_values, true)) $dynamic = '';
 
+        // The shown record's rows take only reference_code compared with
+        // "is equal to"; any other such filter closes the list.
+        if ($dynamic === 'shown record rows' && $value === ''
+            && (mb_strtolower($field, 'UTF-8') !== 'reference_code' || $operator !== 'is equal to')) {
+            return $closed;
+        }
+
         // A value from the address (a parameter, the shown record or its
         // rows): a fixed value wins over it; without one a list leaves the
         // filter out and a record view shows nothing.
