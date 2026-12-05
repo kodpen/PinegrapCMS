@@ -2839,13 +2839,15 @@ const StyleDesigner = (function () {
             var tqList = function (cls, items, itemLabel, addLabel, min) {
                 var h = '';
                 items.forEach(function (t, i) {
-                    h += '<div class="input-group input-group-sm mb-1">' +
-                         '<input type="text" class="form-control ' + cls + '" data-i="' + i + '" maxlength="200" value="' + esc(t) + '"' +
+                    // The Options panel's row look (.sd-choice-btn).
+                    h += '<div class="d-flex align-items-center gap-1 mb-1">' +
+                         '<input type="text" class="form-control form-control-sm ' + cls + '" data-i="' + i + '" maxlength="200" value="' + esc(t) + '"' +
                             ' aria-label="' + esc(itemLabel) + ' ' + (i + 1) + '">' +
-                         '<button type="button" class="btn btn-outline-secondary ' + cls + '-del" data-i="' + i + '"' + (items.length <= min ? ' disabled' : '') +
-                            ' title="' + esc(_sdT('Remove')) + '" aria-label="' + esc(_sdT('Remove')) + '"><span class="bi bi-x-lg"></span></button></div>';
+                         (items.length <= min ? '' :
+                         '<button type="button" class="sd-choice-btn ' + cls + '-del" data-i="' + i + '"' +
+                            ' title="' + esc(_sdT('Remove')) + '" aria-label="' + esc(_sdT('Remove')) + '"><span class="bi bi-x-lg"></span></button>') + '</div>';
                 });
-                return h + '<button type="button" class="btn btn-sm btn-outline-primary ' + cls + '-add"><span class="bi bi-plus-lg me-1"></span>' + esc(addLabel) + '</button>';
+                return h + '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 ' + cls + '-add"><span class="bi bi-plus-lg me-1"></span>' + esc(addLabel) + '</button>';
             };
             html += row(_sdT('Rows'), tqList('sd-cf-tq-row',
                 _cfTableParts(tableAt.table).rows.map(function (tr) { var th = _cfTableRowHead(tr); return th ? _cfNodeText(th) : ''; }),
