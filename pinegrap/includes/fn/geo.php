@@ -24,22 +24,43 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Whether a feature reads the database: the language redirect when it looks
- * at the visitor's location, and the firewall's country restriction while
- * the firewall is on.
+ * at the visitor's location, the firewall's country restriction while the
+ * firewall is on, and an enabled market (includes/fn/markets_site.php), which
+ * prices a visitor by the country they are in.
  */
 function pg_geo_db_needed()
 {
-    if (defined('LANGUAGE_REDIRECT') && LANGUAGE_REDIRECT
-        && defined('LANGUAGE_REDIRECT_MODE') && (LANGUAGE_REDIRECT_MODE !== 'language')) {
+    $waf = function_exists('waf_setting');
+
+    return pg_geo_db_needed_by(
+        defined('LANGUAGE_REDIRECT') && LANGUAGE_REDIRECT,
+        defined('LANGUAGE_REDIRECT_MODE') ? (string) LANGUAGE_REDIRECT_MODE : 'both',
+        $waf ? waf_mode() : 'off',
+        $waf ? (string) waf_setting('waf_country_mode', 'off') : 'off',
+        function_exists('pg_markets_on') && pg_markets_on());
+}
+
+/**
+ * pg_geo_db_needed() from the settings it reads. Pure.
+ *
+ * @param bool   $redirect_on   the language redirect is on
+ * @param string $redirect_mode language | country | both
+ * @param string $waf_mode      off | monitor | block
+ * @param string $country_mode  off | allow | block
+ * @param bool   $markets_on    an enabled market prices the visitor
+ * @return bool
+ */
+function pg_geo_db_needed_by($redirect_on, $redirect_mode, $waf_mode, $country_mode, $markets_on)
+{
+    if ($redirect_on && ((string) $redirect_mode !== 'language')) {
         return true;
     }
 
-    if (function_exists('waf_setting') && (waf_mode() !== 'off')
-        && in_array((string) waf_setting('waf_country_mode', 'off'), array('allow', 'block'), true)) {
+    if (((string) $waf_mode !== 'off') && in_array((string) $country_mode, array('allow', 'block'), true)) {
         return true;
     }
 
-    return false;
+    return (bool) $markets_on;
 }
 
 /**
@@ -216,21 +237,48 @@ function pg_geo_db_refresh_for_screen($liveform, $forced, $wanted)
         return;
     }
 
-    $refresh = pg_geo_db_refresh($forced);
+    $message = pg_geo_db_refresh_message(pg_geo_db_refresh($forced));
 
-    if ($refresh['status'] === 'updated') {
-        $liveform->add_notice(lang(array(
-            'string' => 'The location database was downloaded ({var:1}).',
-            'vars'   => array($refresh['version']))));
-    } elseif ($refresh['status'] === 'fresh') {
-        $liveform->add_notice(lang('The location database is already the newest one.'));
-    } elseif ($refresh['status'] === 'busy') {
-        $liveform->add_notice(lang('The location database is being downloaded by another request. Look again in a minute.'));
+    // A notice joins the green "saved" toast; a failure is a warning, read
+    // at the top of the pane.
+    if ($message['kind'] === 'warning') {
+        $liveform->add_warning($message['text']);
     } else {
-        $liveform->add_notice(lang(array(
-            'string' => 'The location database could not be downloaded: {var:1}. The country Cloudflare sends is still used.',
-            'vars'   => array(($refresh['reason'] !== '') ? h($refresh['reason']) : lang('unknown error')))));
+        $liveform->add_notice($message['text']);
     }
+}
+
+/**
+ * What a settings screen says about a refresh: a notice when the database
+ * was downloaded, is current or another request is fetching it, a warning
+ * when the download failed.
+ *
+ * @param array $refresh pg_geo_db_refresh()
+ * @return array kind (notice | warning), text (HTML)
+ */
+function pg_geo_db_refresh_message(array $refresh)
+{
+    $status = (string) ($refresh['status'] ?? '');
+
+    if ($status === 'updated') {
+        return array('kind' => 'notice', 'text' => lang(array(
+            'string' => 'The location database was downloaded ({var:1}).',
+            'vars'   => array(h((string) ($refresh['version'] ?? ''))))));
+    }
+
+    if ($status === 'fresh') {
+        return array('kind' => 'notice', 'text' => lang('The location database is already the newest one.'));
+    }
+
+    if ($status === 'busy') {
+        return array('kind' => 'notice', 'text' => lang('The location database is being downloaded by another request. Look again in a minute.'));
+    }
+
+    $reason = (string) ($refresh['reason'] ?? '');
+
+    return array('kind' => 'warning', 'text' => lang(array(
+        'string' => 'The location database could not be downloaded: {var:1}. The country Cloudflare sends is still used.',
+        'vars'   => array(($reason !== '') ? h($reason) : lang('unknown error')))));
 }
 
 /**
@@ -550,6 +598,17 @@ function pg_geo_db_build($source, $dir, $version)
     }
 
     $close(false);
+
+    // A write cut short (a full disk) leaves a file shorter than its count;
+    // the database there is kept instead.
+    clearstatcache();
+
+    foreach ($names as $name) {
+        if (!pg_geo_db_file_complete($dir . '/' . $name)) {
+            $close(true);
+            return $fail(lang('The location database could not be written in full. Check the free disk space.'));
+        }
+    }
 
     $meta = array(
         'source'   => 'db-ip',

@@ -33,7 +33,7 @@ function test_message_values_system_are_escaped()
 		array('connections.php', '$liveform->add_notice(lang(array(\'string\' => \'{var:1} was disconnected.\', \'vars\' => h($account[\'label\']))));', 1),
 		array('connections.php', '$liveform->add_notice(lang(array(\'string\' => \'{var:1} works.\', \'vars\' => h($account[\'label\']))));', 1),
 		array('database_engine.php', '$liveform->add_error(h($engine_text));', 1),
-		array('includes/fn/geo.php', '\'vars\'   => array(($refresh[\'reason\'] !== \'\') ? h($refresh[\'reason\']) : lang(\'unknown error\')))));', 1),
+		array('includes/fn/geo.php', '\'vars\'   => array(($reason !== \'\') ? h($reason) : lang(\'unknown error\')))));', 1),
 		array('includes/settings/features.save.php', '\'vars\' => h($test_reason),', 1),
 		array('includes/settings/firewall.save.php', '$secure_mode_test_link = \'<a class="alert-link" href="https://\' . h(HOSTNAME_SETTING) . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . \'/test_secure_mode.php" target="_blank">\' . lang(\'Secure Mode test page\') . \'</a>\';', 1),
 		array('includes/settings/firewall.save.php', '\'vars\'   => array(h(implode(\', \', $waf_country_post_wrong))))));', 1),
