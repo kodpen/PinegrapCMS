@@ -281,6 +281,7 @@
     "Last written through a canvas you do not reach": "En son erişemediğiniz bir tuval üzerinden yazıldı",
     "Last written through {var:1}": "En son {var:1} üzerinden yazıldı",
     "Last year": "Geçen yıl",
+    "Last year's sales reached an e-Fatura threshold: the store must issue e-Fatura from the date shown. Ask your accountant and set up an e-document provider.": "Geçen yılın satışları bir e-Fatura eşiğine ulaştı: mağaza gösterilen tarihten itibaren e-Fatura kesmek zorunda. Mali müşavirinize danışın ve bir e-belge sağlayıcısı kurun.",
     "Last {var:1} days": "Son {var:1} gün",
     "Last {var:1} left": "Son {var:1} adet kaldı",
     "Last {var:1} of {var:2}": "Son {var:1} (toplam {var:2})",
