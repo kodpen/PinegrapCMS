@@ -284,3 +284,28 @@ function api_forms_record_view_test_source($name)
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
+
+// A fixed value wins over a dynamic value, as the record view's SQL reads it
+// (pg_sw_form_list_filter_sql()): a row with both, or with a dynamic value
+// the SQL does not know, compares the fixed value and is a fact of the
+// record; live_when describes it and visible checks it.
+function test_api_form_record_view_fixed_value_wins()
+{
+	$filters = array(
+		array('field' => 'status', 'operator' => 'is equal to', 'value' => 'Published', 'dynamic_value' => 'viewer'),
+		array('field' => 'section', 'operator' => 'is equal to', 'value' => 'News', 'dynamic_value' => 'url parameter', 'dynamic_value_attribute' => 'section'),
+		array('field' => 'publish_date', 'operator' => 'is less than or equal to', 'value' => '2030-01-01', 'dynamic_value' => 'current date'),
+		array('field' => 'kind', 'operator' => 'is not equal to', 'value' => 'Page', 'dynamic_value' => 'no such value'),
+	);
+
+	$live = api_form_live_when($filters);
+
+	pg_assert_same(array(
+		array('status', 'equal', 'Published', null),
+		array('section', 'equal', 'News', null),
+		array('publish_date', 'at_most', '2030-01-01', null),
+		array('kind', 'not_equal', 'Page', null),
+	), array_map(function ($c) { return array($c['field'], $c['is'], $c['value'], $c['days']); }, $live), 'the fixed values');
+
+	pg_assert_same(4, count(api_form_live_filters($filters, array(), true)), 'every row is checked');
+}
