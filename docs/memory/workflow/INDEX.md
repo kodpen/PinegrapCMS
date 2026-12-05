@@ -114,6 +114,7 @@
 - bug-hunt-areas-canvas-split.md: Bug hunt of the Workspace canvas SVG break apart (canvas_split.php, PR #13638, 2026-12-05): the six faults it fixed, the issue it opened, what read clean
 - bug-hunt-areas-canvas-video.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
 - bug-hunt-areas-captcha-providers.md: The bug hunt of the CAPTCHA providers (2026-12-01): three faults fixed on the Connections pages and the log, what was read clean
+- bug-hunt-areas-carrier-labels.md: Bug hunt of the carrier label driver layer (2026-12-05, #13787): two faults fixed (Aras delivery hour, label fetched again in PDF for a ZPL account), what read clean
 - bug-hunt-areas-carrier-pickup.md: Bug hunt of carrier pickup requests from the panel (2026-12-02, #12952): six faults fixed, what was read clean, the screens opened on a sandbox, what was left
 - bug-hunt-areas-carrier-webhook.md: Bug hunt of the shared carrier webhook (2026-12-05): no fault found, what was read clean, what was left and why
 - bug-hunt-areas-cart-quotes.md: The bug hunt of cart quotes (2026-12-02, #12837): four faults fixed on the link and the list, what was read clean, what was not run
@@ -222,6 +223,7 @@
 - bug-hunt-areas-geliver-driver.md: The Geliver label driver bug hunt (2026-12-05, #13699): four faults fixed, what was read clean against the public reference, what was left
 - bug-hunt-areas-german-panel.md: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed, issues #12772 (date pattern) and #12773 (sheet decimal comma), what read clean
 - bug-hunt-areas-gift-cards-store-credit.md: The bug hunt of gift cards and store credit (area 52, 2026-11-24): partial redemption, the cancelled credit refund's gift card part, the cancel refund line; what was read clean
+- bug-hunt-areas-google-analytics-card.md: The bug hunt in the Google Analytics card (2026-12-05, #13785): a failed reading now shown beside the kept figures, source shares of every session, a reading kept off a property chosen meanwhile
 - bug-hunt-areas-grid-move-mirror.md: The bug hunt of the designer's grid, move and mirror parts (#12021): the seven faults it fixed, the one it opened as an issue, what it read clean
 - bug-hunt-areas-health-gauge.md: Bug hunt of the dashboard's System Status gauge and check chips (2026-12-05): score band, readout, one chip per check and where it links; what was fixed and what read clean
 - bug-hunt-areas-help-centre.md: Bug hunt of the help centre (HC1–HC9, architect 2026-11-28): faults fixed, what was read clean, what was left [decision: here]
@@ -294,6 +296,7 @@
 - bug-hunt-areas-orders-cart-screens.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
 - bug-hunt-areas-oss-report.md: Bug hunt of area 78 (2026-12-04): the One-Stop Shop Report and the EU VAT rate change notice; two faults fixed in #13349, what read clean
 - bug-hunt-areas-overrides.md: Bug hunt of "Can change per place" (2026-11-28, PR #12241): the three faults fixed in style_designer_overrides.js and component_overrides.php, and what was read clean
+- bug-hunt-areas-page-custom-layout.md: Bug hunt of a page's custom layout (2026-12-05): includes/fn/layouts.php and render_layout(), generated while unmodified, edit and reset; what was fixed and what read clean
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
 - bug-hunt-areas-page-versions-publish.md: The bug hunt of page drafts, scheduled publishing and revisions (2026-11-24, hunt 35): the three faults fixed, the finding left as an issue, what was read clean
@@ -320,6 +323,7 @@
 - bug-hunt-areas-preview-as.md: Bug hunt in "Preview as" (2026-11-26): cart and checkout writes, the comments thread record, "Sold out" and Record, a late draw in "Check all cases"; read clean and left
 - bug-hunt-areas-price-history.md: The bug hunt of price history (2026-12-01, PR #12710): product_price_history rows from every price writer and the reference price the shop shows; what it fixed, what was read clean
 - bug-hunt-areas-price-rounding.md: The bug hunt of price rounding (area 17, 2026-11-24): money in checkout, cart, offers, tax, shipping, refunds, the payment request and the ERP; four faults fixed, what was read clean
+- bug-hunt-areas-privacy-export.md: Bug hunt of 2026-12-05 in the personal data export (privacy_export.php, privacy_download.php, includes/fn/privacy_export.php): three faults fixed, what read clean
 - bug-hunt-areas-privacy-new-tables.md: Bug hunt of erasure, export, inventory, merge and keep periods over the 2026.11.0 tables (area 11, #11381): three faults fixed, what was read clean
 - bug-hunt-areas-privacy-requests.md: Bug hunt of the Privacy centre's request side (#11779: proof link, public form, 30 days, Send, download link, API): four faults fixed, two asked, what was read clean
 - bug-hunt-areas-private-content-access.md: The bug hunt in private content access (area 26, #11408): pages, folders and files for members or groups; the faults fixed and what was read clean
@@ -349,6 +353,7 @@
 - bug-hunt-areas-record-write-on-page.md: Bug hunt of writing a record on its page (the Content tab, New post, Fields not on this page, 2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-redirects-urls.md: The bug hunt of redirects and URL handling (2026-11-24, hunt 22): the three faults fixed, the findings left for a decision, what was read clean
 - bug-hunt-areas-referral-programme.md: Bug hunt of the referral programme (2026-12-02): My Account part, link and arrival, take-back, referral sources and their routes; what was fixed, what read clean
+- bug-hunt-areas-referral-rewards.md: Bug hunt of the referral rewards (2026-12-05): the signed code, pg_referral_check(), the reward at completion, its take-back and restore; one fault fixed (#13786), what read clean
 - bug-hunt-areas-release-bundle.md: Bug hunt of publishing and taking back a release bundle (agent channel message 10241, area a, #10614): five faults fixed, what was read clean [decision: here]
 - bug-hunt-areas-rich-text-editor.md: Bug hunt of the panel's rich text editor after its update to CKEditor 4.22.1 (2026-12-01): three faults fixed, what was read and opened on a sandbox and found clean, what was not reached
 - bug-hunt-areas-rights-new-screens.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
