@@ -61,9 +61,9 @@ function pg_dashboard_widget_32($request, $user)
         );
     }
 
-    // A failed reading keeps the report before it: say so under its dates.
+    // A failed reading keeps the report before it: say so above its figures.
     $failed = (pg_ga_failure_text($state) !== '')
-        ? '<p class="fg-danger px-5 pb-3 mb-0" role="status" style="font-size:.6875rem">' . h(pg_ga_failure_text($state)) . '</p>'
+        ? '<p class="fg-danger px-5 pt-3 mb-0" role="status" style="font-size:.6875rem">' . h(pg_ga_failure_text($state)) . '</p>'
         : '';
 
     $against = h(lang('Against the 28 days before'));
@@ -144,7 +144,8 @@ function pg_dashboard_widget_32($request, $user)
 
     $output_data = '
     <div class="card-body p-0 d-flex flex-column lg:flex-row" style="overflow-x:hidden;overflow-y:auto">
-        <div class="flex-fill">
+        <div class="flex-fill" style="min-width:0">
+            ' . $failed . '
             <div class="d-flex flex-wrap align-items-end gap-5 px-5 pt-3 pb-3">
                 ' . $figures . '
             </div>
@@ -157,9 +158,9 @@ function pg_dashboard_widget_32($request, $user)
                 <tr><th scope="col">' . h(lang('Date')) . '</th><th scope="col">' . h(lang('Active Users')) . '</th></tr>
                 ' . $week_rows . '
             </table>
-            <div class="fg-secondary px-5 pb-3" style="font-size:.625rem">' . h(prepare_form_data_for_output($report['from'], 'date', false) . ' – ' . prepare_form_data_for_output($report['to'], 'date', false)) . '</div>' . $failed . '
+            <div class="fg-secondary px-5 pb-3" style="font-size:.625rem">' . h(prepare_form_data_for_output($report['from'], 'date', false) . ' – ' . prepare_form_data_for_output($report['to'], 'date', false)) . '</div>
         </div>
-        <div class="flex-fill pg-list">
+        <div class="flex-fill pg-list" style="min-width:0">
             ' . $list(lang('Top pages'), lang('Views'), $report['pages'], 'bi-file-earmark-text') . '
             ' . $list(lang('Top sources'), lang('Sessions'), $report['sources'], 'bi-signpost-split') . '
         </div>
