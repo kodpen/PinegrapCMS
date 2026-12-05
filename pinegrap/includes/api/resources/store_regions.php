@@ -333,7 +333,7 @@ function api_store_countries_delete($params) {
 
 	api_store_region_log('Country ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).', (string)$row['name']);
 
-	api_ok(array('id' => (int)$row['id'], 'deleted' => true, 'zone_changes' => pg_store_state_zone_changes_present($zone_changes)));
+	api_ok(array('id' => (int)$row['id'], 'deleted' => true));
 
 }
 

@@ -123,4 +123,10 @@ function test_state_zone_leave_wired()
 	pg_assert_contains('pg_store_state_zone_effect(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_state.php'), 'the Delete confirmation names the zones');
 	pg_assert_contains("'notice'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/state_list_edit.php'), 'the quick edit tells the move');
 	pg_assert_contains('zone_changes', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php'), 'the API answer carries the lists');
+
+	// Only the state routes answer with them; a country delete does not.
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php');
+	$start = strpos($api, "\nfunction api_store_countries_delete(");
+	$country_delete = substr($api, $start, strpos($api, "\nfunction ", $start + 1) - $start);
+	pg_assert_false(strpos($country_delete, 'zone_changes') !== false, 'the country delete answers without zone_changes');
 }
