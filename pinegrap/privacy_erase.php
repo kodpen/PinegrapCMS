@@ -105,18 +105,22 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                 ? lang('This is your own account. Ask another administrator to erase it.')
                 : lang('This person has a user account with a role as high as yours or higher. Ask an administrator to erase their data.')) . '</div>';
 
-} elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'request')) {
+} elseif (is_array($privacy_erase_result) && (($privacy_erase_result['status'] === 'request') || ($privacy_erase_result['status'] === 'link'))) {
 
     // An open request is answered or refused first; an erasure request is
-    // done from its Answer tab with "Erase and send". No Erase card here,
-    // the export stays.
+    // done from its Answer tab with "Erase and send". A live download link
+    // not yet used is waited for. No Erase card here, the export stays.
     $privacy_erase_hidden = '';
 
     foreach ($privacy_erase_input as $privacy_erase_key => $privacy_erase_value) {
         $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
     }
 
-    $privacy_erase_body = '
+    $privacy_erase_body = ($privacy_erase_result['status'] === 'link')
+        ? '
+            <div class="alert theme-warning">' . h(lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'))
+                . pg_privacy_request_link_links($privacy_erase_result['links'], time()) . '</div>'
+        : '
             <div class="alert theme-warning">' . h(lang('This person has an open privacy request. Answer or refuse it first, then erase.'))
                 . pg_privacy_request_open_links($privacy_erase_result['requests'], time()) . '</div>';
 

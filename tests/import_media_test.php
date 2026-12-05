@@ -103,3 +103,12 @@ function test_import_page_name()
 	pg_assert_same('hakkimizda', pg_import_page_name(array('title' => 'Hakkımızda', 'data' => array('slug' => ''))), 'title');
 	pg_assert_same('page', pg_import_page_name(array('title' => '', 'data' => array())), 'nothing');
 }
+
+// Undo keeps a page the pages screen's delete refuses (it took form
+// submissions after the import) and names it; it never counts it removed.
+function test_import_page_unwrite_answer()
+{
+	pg_assert_same(true, pg_import_page_unwrite_answer(array('status' => 'success', 'message' => ''), 'about'), 'deleted');
+	pg_assert_same(array('kept' => 'contact'), pg_import_page_unwrite_answer(array('status' => 'error', 'message' => 'Has submissions'), 'contact'), 'refused');
+	pg_assert_same(true, pg_import_page_unwrite_answer(null, 'gone'), 'no answer');
+}

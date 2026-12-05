@@ -113,6 +113,47 @@ function pg_booking_settings_policy_clean($input)
 }
 
 /**
+ * The four number boxes of Booking rules as posted. An empty box keeps the
+ * stored value; a minus sign, a decimal, text or a value out of the box's
+ * bounds is refused (the reader would turn it into the lowest value, so a
+ * cleared Booking horizon offered one day only). Pure.
+ *
+ * @param array $posted lead_minutes, horizon_days, hold_minutes, cancel_hours
+ * @param array $stored as pg_booking_policy()
+ * @return array values => key => int, bad => key => array(min, max)
+ */
+function pg_booking_settings_policy_numbers($posted, $stored)
+{
+    $bounds = array(
+        'lead_minutes' => array(0, 43200),
+        'horizon_days' => array(1, 730),
+        'hold_minutes' => array(2, 60),
+        'cancel_hours' => array(0, 720),
+    );
+
+    $posted = is_array($posted) ? $posted : array();
+    $stored = pg_booking_settings_policy_clean($stored);
+    $values = array();
+    $bad = array();
+
+    foreach ($bounds as $key => $range) {
+
+        $value = (isset($posted[$key]) && is_scalar($posted[$key])) ? trim((string) $posted[$key]) : '';
+
+        if ($value === '') {
+            $values[$key] = $stored[$key];
+        } elseif ((preg_match('/^\d+$/', $value) !== 1) || ((int) $value < $range[0]) || ((int) $value > $range[1])) {
+            $values[$key] = $stored[$key];
+            $bad[$key] = $range;
+        } else {
+            $values[$key] = (int) $value;
+        }
+    }
+
+    return array('values' => $values, 'bad' => $bad);
+}
+
+/**
  * The policies from their stored JSON text.
  *
  * @param string $json
@@ -420,28 +461,38 @@ function pg_booking_settings_new_member_hours($own, $workweek)
 
 /**
  * A staff member's line in their row: whether they take bookings, how many
- * of the known services they take, and the days of their weekly hours, a run
- * of three days or more as "Mon–Fri". Pure.
+ * of the known services they take, and the days of their weekly hours in
+ * the order the week starts on, a run of three days or more as "Mon–Fri" (in
+ * a week starting on Sunday, "Sun–Thu"). Pure.
  *
- * @param array $member a booking_staff row
- * @param int[] $known  the ids of the services
+ * @param array $member    a booking_staff row
+ * @param int[] $known     the ids of the services
+ * @param int   $first_day 0 (Sunday) or 1 (Monday), as the hours grid
  * @return string
  */
-function pg_booking_settings_staff_line($member, $known)
+function pg_booking_settings_staff_line($member, $known, $first_day = 1)
 {
     $short = array(1 => lang('Mon'), 2 => lang('Tue'), 3 => lang('Wed'), 4 => lang('Thu'), 5 => lang('Fri'), 6 => lang('Sat'), 7 => lang('Sun'));
     $count = count(pg_booking_settings_service_ids(pg_booking_json($member['service_ids'] ?? array()), array_map('intval', (array) $known)));
-    $days = array_keys(pg_booking_hours_clean($member['hours'] ?? array()));
+    $hours = pg_booking_hours_clean($member['hours'] ?? array());
     $runs = array();
+    $previous = null;
 
-    foreach ($days as $day) {
-        $last = count($runs) - 1;
+    // Runs follow the week's positions, so Sunday joins Monday in a week
+    // that starts on Sunday.
+    foreach (pg_booking_settings_week_days($first_day) as $position => $day) {
 
-        if (($last >= 0) && (end($runs[$last]) === $day - 1)) {
-            $runs[$last][] = $day;
+        if (!isset($hours[$day])) {
+            continue;
+        }
+
+        if (($previous !== null) && ($previous === $position - 1)) {
+            $runs[count($runs) - 1][] = $day;
         } else {
             $runs[] = array($day);
         }
+
+        $previous = $position;
     }
 
     $parts = array();
@@ -979,7 +1030,14 @@ function pg_booking_settings_messages($mail_actions, $sms_events, $reminder_hour
         'booking_cancelled'   => lang('when cancelled'),
     );
 
-    $sentence = function ($on) use ($phrases) {
+    // With Reminders left empty no reminder goes, whatever is switched on.
+    $reminding = count((array) $reminder_hours) > 0;
+
+    $sentence = function ($on) use ($phrases, $reminding) {
+        if (!$reminding) {
+            $on = array_values(array_diff($on, array('booking_reminder')));
+        }
+
         $parts = array_values(array_intersect_key($phrases, array_flip($on)));
 
         if (!$parts) {

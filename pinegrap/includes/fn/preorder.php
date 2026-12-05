@@ -259,6 +259,27 @@ function pg_preorder_tokens($product, $today)
 }
 
 /**
+ * pg_preorder_tokens() under the names a product page's bound elements read
+ * (data-pg-bind drops the leading underscores): the variant chooser's
+ * payload and the get_product answer carry them, so picking another variant
+ * draws that variant's note, or clears the one drawn.
+ *
+ * @param  array  $product
+ * @param  string $today
+ * @return array preorder, preorder_date, preorder_label
+ */
+function pg_preorder_variant_fields($product, $today)
+{
+    $fields = array();
+
+    foreach (pg_preorder_tokens($product, $today) as $token => $value) {
+        $fields[substr($token, 2)] = $value;
+    }
+
+    return $fields;
+}
+
+/**
  * The earliest day a requested arrival date may take for an order: the
  * latest running pre-order date among its products, or '' when none of them
  * is on pre-order.
@@ -283,13 +304,36 @@ function pg_preorder_earliest_arrival($products, $today)
 }
 
 /**
+ * The query of the pre-order products on an order's lines; with a recipient,
+ * only that recipient's lines: the shipping methods are asked for per
+ * recipient, and another recipient's pre-order does not bind their date.
+ *
+ * @param  int    $order_id
+ * @param  int    $ship_to_id 0 for every line.
+ * @param  string $active     pg_order_item_active_sql('order_items') or ''.
+ * @return string
+ */
+function pg_preorder_order_lines_sql($order_id, $ship_to_id, $active)
+{
+    $ship_to_id = (int) $ship_to_id;
+
+    return "SELECT products.preorder, products.preorder_date, products.inventory, products.inventory_quantity
+        FROM order_items
+        JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . (int) $order_id . "' AND products.preorder = 1"
+        . (($ship_to_id > 0) ? " AND order_items.ship_to_id = '" . $ship_to_id . "'" : '')
+        . $active;
+}
+
+/**
  * pg_preorder_earliest_arrival() for the products of an order's active
- * lines, read in one query.
+ * lines, read in one query; with a recipient, of that recipient's lines.
  *
  * @param  int $order_id
+ * @param  int $ship_to_id 0 for every line.
  * @return string YYYY-MM-DD or ''
  */
-function pg_preorder_order_earliest_arrival($order_id)
+function pg_preorder_order_earliest_arrival($order_id, $ship_to_id = 0)
 {
     $order_id = (int) $order_id;
 
@@ -299,11 +343,7 @@ function pg_preorder_order_earliest_arrival($order_id)
 
     $active = function_exists('pg_order_item_active_sql') ? pg_order_item_active_sql('order_items') : '';
 
-    $products = db_items(
-        "SELECT products.preorder, products.preorder_date, products.inventory, products.inventory_quantity
-        FROM order_items
-        JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id = '" . $order_id . "' AND products.preorder = 1" . $active);
+    $products = db_items(pg_preorder_order_lines_sql($order_id, $ship_to_id, $active));
 
     return pg_preorder_earliest_arrival(is_array($products) ? $products : array(), pg_preorder_today());
 }
@@ -377,4 +417,110 @@ function pg_preorder_end_hourly()
     db(pg_preorder_end_sql(pg_preorder_today(), PG_PREORDER_END_ROWS));
 
     return max(0, (int) mysqli_affected_rows(db::$con));
+}
+
+/**
+ * Whether the upgrade has added order_items.preorder_date (11.0.313), the
+ * pre-order ship date an order line was sold with.
+ *
+ * @return bool
+ */
+function pg_order_item_preorder_ready()
+{
+    return function_exists('pg_schema_has') && pg_schema_has('order_items', 'preorder_date');
+}
+
+/**
+ * The line's stored pre-order date for a SELECT on order_items (or its
+ * alias), with a comma in front, as line_preorder_date; NULL before the
+ * upgrade.
+ *
+ * @param  string $table The order_items table's name or alias in the query.
+ * @param  bool   $ready pg_order_item_preorder_ready()
+ * @return string
+ */
+function pg_preorder_line_select_sql($table, $ready)
+{
+    $table = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $table));
+
+    if (!$ready || ($table === '')) {
+        return ', NULL AS line_preorder_date';
+    }
+
+    return ', ' . $table . '.preorder_date AS line_preorder_date';
+}
+
+/**
+ * The date an order line stores when it is placed: the running pre-order's
+ * date of its product, read before the sale takes stock, or '' (NULL) when
+ * the product ships from stock.
+ *
+ * @param  array  $product preorder, preorder_date, inventory, inventory_quantity
+ * @param  string $today
+ * @return string YYYY-MM-DD or ''
+ */
+function pg_preorder_line_date($product, $today)
+{
+    return pg_preorder_active_date($product, $today);
+}
+
+/**
+ * The "Pre-order, ships from <date>" note of a placed order's line, else ''.
+ * Once the line can hold its date, the note is the line's own: a line sold
+ * from stock says nothing after its product goes on pre-order, and a line
+ * sold on pre-order keeps its note after the stock comes in; a line placed
+ * before the upgrade has no date and no note. Before the upgrade the note is
+ * decided from today's product as before. Plain text.
+ *
+ * @param  array  $row        line_preorder_date, and the product's preorder,
+ *                            preorder_date, inventory, inventory_quantity
+ * @param  string $today
+ * @param  bool   $line_ready pg_order_item_preorder_ready()
+ * @return string
+ */
+function pg_preorder_order_line_label($row, $today, $line_ready)
+{
+    if (!$line_ready) {
+        return pg_preorder_label($row, $today);
+    }
+
+    $date = pg_preorder_date_parse(isset($row['line_preorder_date']) ? (string) $row['line_preorder_date'] : '');
+
+    if (($date === false) || ($date === '')) {
+        return '';
+    }
+
+    return (string) lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($date))));
+}
+
+/**
+ * Stores the pre-order date on a line of an order being placed, when its
+ * product's pre-order runs now; called before the line takes stock. Nothing
+ * is written before the upgrade or for a line shipped from stock.
+ *
+ * @param  int    $order_item_id
+ * @param  int    $product_id
+ * @param  string $today
+ * @return string The stored date, or ''.
+ */
+function pg_preorder_line_store($order_item_id, $product_id, $today)
+{
+    $order_item_id = (int) $order_item_id;
+    $product_id = (int) $product_id;
+
+    if (($order_item_id <= 0) || ($product_id <= 0) || !pg_product_preorder_ready() || !pg_order_item_preorder_ready()) {
+        return '';
+    }
+
+    $product = db_item("SELECT preorder, preorder_date, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+
+    $date = is_array($product) ? pg_preorder_line_date($product, $today) : '';
+
+    if ($date === '') {
+        return '';
+    }
+
+    db_q("UPDATE order_items SET preorder_date = ? WHERE id = ?", array($date, (string) $order_item_id));
+
+    return $date;
 }

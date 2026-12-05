@@ -609,6 +609,50 @@ function erp_return_refusal($invoice)
 }
 
 /**
+ * Why a return cannot carry a date, or '' when it can: never before the
+ * invoice it gives back, since goods cannot come back before they were sold
+ * and the VAT it takes back would fall in a period before the sale. Pure.
+ *
+ * @param array  $invoice     The parent invoice (issue_date)
+ * @param string $issue_date  Y-m-d
+ * @return string  Translated reason, '' when the date is fine
+ */
+function erp_return_date_refusal($invoice, $issue_date)
+{
+    $invoice_date = (string) ($invoice['issue_date'] ?? '');
+
+    if (($invoice_date === '') || ($invoice_date === '0000-00-00') || ((string) $issue_date >= $invoice_date)) {
+        return '';
+    }
+
+    return lang(array('string' => 'A return cannot be dated before the invoice it gives back ({var:1}).',
+        'vars' => prepare_form_data_for_output($invoice_date, 'date', false)));
+}
+
+/**
+ * A foreign-currency return's value in the home currency. The return that
+ * gives back what was left of the invoice (everything at once included)
+ * takes what is left of the invoice's base value, so its returns cancel it
+ * to the kurus; each part converted on its own drifted a kurus from it, and
+ * the account kept that kurus in the home currency. Pure.
+ *
+ * @param int   $grand_total      The return's total, kurus of the invoice's currency
+ * @param float $exchange_rate    The invoice's rate
+ * @param array $invoice          grand_total, grand_total_base
+ * @param int   $returned_total   What earlier returns gave back, in the invoice's currency
+ * @param int   $returned_base    And in the home currency
+ * @return int  Kurus of the home currency
+ */
+function erp_return_grand_total_base($grand_total, $exchange_rate, $invoice, $returned_total, $returned_base)
+{
+    if (((int) $returned_total + (int) $grand_total) === (int) ($invoice['grand_total'] ?? 0)) {
+        return (int) ($invoice['grand_total_base'] ?? 0) - (int) $returned_base;
+    }
+
+    return erp_to_base((int) $grand_total, $exchange_rate);
+}
+
+/**
  * Raise a return against an invoice.
  *
  * Everything lands in one transaction: the number, the document, its lines, the
@@ -648,7 +692,7 @@ function erp_invoice_return($data)
     $issue_date = (string) ($data['issue_date'] ?? date('Y-m-d'));
     $issue_year = (int) substr($issue_date, 0, 4);
 
-    if (($refusal = erp_lock_refusal($issue_date)) !== '') {
+    if ((($refusal = erp_return_date_refusal($parent, $issue_date)) !== '') || (($refusal = erp_lock_refusal($issue_date)) !== '')) {
         return $fail($refusal);
     }
     $created_by = (int) ($data['created_by'] ?? 0);
@@ -715,9 +759,18 @@ function erp_invoice_return($data)
     // the invoice's base value to the kurus as well.
     $currency = strtoupper(trim((string) $parent['currency']));
     $exchange_rate = ($currency === erp_base_currency()) ? 1.0 : (float) $parent['exchange_rate'];
-    $grand_total_base = ($currency === erp_base_currency())
-        ? (int) $totals['grand_total']
-        : ($built['is_full'] ? (int) $parent['grand_total_base'] : erp_to_base((int) $totals['grand_total'], $exchange_rate));
+    $grand_total_base = (int) $totals['grand_total'];
+
+    if ($currency !== erp_base_currency()) {
+        // What earlier returns gave back, read under the lock above.
+        $earlier = db_item("SELECT COALESCE(SUM(grand_total), 0) AS total, COALESCE(SUM(grand_total_base), 0) AS base
+            FROM erp_invoices
+            WHERE parent_invoice_id = '" . $parent_id . "'
+              AND doc_type = 'return'
+              AND status <> 'cancelled'");
+        $grand_total_base = erp_return_grand_total_base((int) $totals['grand_total'], $exchange_rate, $parent,
+            (int) ($earlier['total'] ?? 0), (int) ($earlier['base'] ?? 0));
+    }
 
     $ok = erp_query("INSERT INTO erp_invoices SET
             direction = '" . escape($parent['direction']) . "',
@@ -733,7 +786,7 @@ function erp_invoice_return($data)
             issue_date = '" . escape($issue_date) . "',
             due_date = '" . escape($issue_date) . "',
             currency = '" . escape($currency) . "',
-            exchange_rate = '" . escape(number_format($exchange_rate, 6, '.', '')) . "',
+            exchange_rate = '" . escape(erp_rate_text($exchange_rate)) . "',
             exchange_rate_date = '" . escape((string) ($parent['exchange_rate_date'] ?? $issue_date)) . "',
             exchange_rate_source = '" . escape((string) ($parent['exchange_rate_source'] ?? '')) . "',
             subtotal = '" . (int) $totals['subtotal'] . "',

@@ -31,7 +31,14 @@
  *
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
- * (_pg_tpl_contact_groups()). There is no catalog.
+ * (_pg_tpl_contact_groups()). With the shop it also gets the Subscriptions
+ * group with a monthly and a yearly plan, sold on the Subscribe page
+ * (pinegrap-news/subscription.php).
+ *
+ * The article page carries the palette's Listen block, which reads the
+ * article aloud in the reader's browser; the newsletter page carries its
+ * Notify Me block, the visitor notifications Publish switches on
+ * ('features').
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -654,6 +661,65 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
             array('text' => lang('The main points of the article, written by the visitor\'s browser.')), $bind('__ai_summary'))),
     ), array_merge(array('_attrs' => array($attr('aria-label', lang('Summarize this article with AI')))), $show_when('has_ai_links')));
 };
+// The palette's Listen block (style_designer_blocks_listen.js): Listen,
+// Pause and Stop, which read the article around it aloud in the reader's
+// browser. The root stays hidden until pg_listen.js finds a voice for the
+// page's language (pg_listen_inject()); the script writes the labels in
+// that language. Its rule ships in User Styles ('listen-buttons').
+$listen = function () use ($el, $attr) {
+    $button = function ($name, $class, $icon_name, $label, $hidden) use ($el, $attr) {
+        $attrs = array($attr('type', 'button'), $attr('data-pg-listen-' . $name, ''));
+        if ($name === 'pause') $attrs[] = $attr('aria-pressed', 'false');
+        if ($hidden) $attrs[] = $attr('hidden', '');
+        return $el('button', $class, $label, array(
+            array('type' => 'content', 'props' => array('contentType' => 'icon', 'iconName' => $icon_name, 'cssClass' => '', 'fontSize' => '',
+                '_attrs' => array($attr('aria-hidden', 'true'))), 'children' => array()),
+            $el('span', '', lang('Label'), array(), array('text' => $label, '_attrs' => array($attr('data-pg-listen-text', '')))),
+        ), array('_attrs' => $attrs));
+    };
+    return $el('div', 'pg-listen mb-4', lang('Listen'), array(
+        $button('play', 'btn btn-primary', 'bi-play-fill', lang('Listen'), false),
+        $button('pause', 'btn btn-secondary', 'bi-pause-fill', lang('Pause'), true),
+        $button('stop', 'btn btn-secondary', 'bi-stop-fill', lang('Stop'), true),
+    ), array('_attrs' => array(
+        $attr('data-pg-listen', ''),
+        $attr('hidden', ''),
+        $attr('role', 'group'),
+        $attr('aria-label', lang('Read this article aloud')),
+    )));
+};
+// The palette's Notify Me block (style_designer_blocks_push.js): one
+// notification on this device when there is news, with Stop once they are
+// on. The section stays hidden until pg_site_push.js finds the browser
+// can take them and the site's Visitor notifications are on
+// (pg_site_push_block_inject()); its states are the block's own. The
+// newsroom's own words; the id is the footer's #notify.
+$notify_me = function () use ($el, $heading, $para, $icon, $attr, $container) {
+    $status = $attr('role', 'status');
+    $button = function ($text, $class, $mark) use ($el, $attr) {
+        return $el('button', $class, $text, array(), array('text' => $text, '_attrs' => array($attr('type', 'button'), $attr($mark, ''))));
+    };
+    return $el('section', 'py-5 bg-body-tertiary', lang('Notify Me'), array(
+        $container(array(
+            $el('div', 'col-lg-7 mx-auto text-center', lang('Notify Me Body'), array(
+                $icon('bi-bell', 'text-primary mb-3 fs-2 d-inline-block'),
+                $heading('h2', lang('Breaking news on this device'), 'fw-bold mb-2'),
+                $para(lang('One notification when a big story breaks. No account and no e-mail address; stop whenever you like.'), 'lead text-body-secondary mb-0'),
+                $el('div', 'mt-4', lang('Before Subscribing'), array(
+                    $button(lang('Notify Me'), 'btn btn-primary px-4', 'data-pg-push-on'),
+                ), array('_attrs' => array($attr('data-pg-push-ask', '')))),
+                $el('div', 'mt-4', lang('Notifications On'), array(
+                    $para(lang('Notifications are on.'), 'fw-semibold mb-2', array('_attrs' => array($status))),
+                    $button(lang('Stop'), 'btn btn-sm px-3 border border-secondary text-body-emphasis', 'data-pg-push-stop'),
+                ), array('_attrs' => array($attr('data-pg-push-done', ''), $attr('hidden', '')))),
+                $para(lang('Notifications are blocked for this site in your browser. Allow them in the settings of the browser, then reload the page.'), 'small text-body-secondary mt-4 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-blocked', ''), $status, $attr('hidden', '')))),
+                $para(lang('Notifications could not be turned on. Please try again.'), 'small text-danger-emphasis mt-3 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-failed', ''), $status, $attr('hidden', '')))),
+            )),
+        )),
+    ), array('id' => 'notify', '_attrs' => array($attr('data-pg-push', ''), $attr('hidden', ''))));
+};
 // The comments of a record page in their own band, in the reading column:
 // the page's Comments widget, which reads the record the page's view above
 // it shows.
@@ -1142,7 +1208,7 @@ $search_form = function ($id, $class) use ($el, $icon, $attr) {
         )),
     ), array('_attrs' => array($attr('action', '{{page:search}}'), $attr('method', 'get'), $attr('role', 'search'))));
 };
-$masthead = function () use ($el, $icon, $span, $attr, $search_form) {
+$masthead = function () use ($el, $icon, $span, $attr, $search_form, $shop) {
     return $el('header', 'pn-masthead bg-body border-bottom', lang('Masthead'), array(
         $el('div', 'container d-flex align-items-center gap-2 gap-lg-4 py-2 py-lg-3', lang('Masthead Container'), array(
             $el('button', 'btn d-lg-none p-2', lang('Menu Button'), array($icon('bi-list', 'fs-3')), array('_attrs' => array(
@@ -1159,10 +1225,12 @@ $masthead = function () use ($el, $icon, $span, $attr, $search_form) {
             $search_form('pn-q', 'd-none d-lg-flex ms-auto'),
             $el('a', 'btn d-lg-none p-2', lang('Search Link'), array($icon('bi-search', 'fs-4')), array(
                 'href' => '{{page:search}}', '_attrs' => array($attr('aria-label', lang('Search'))))),
+            // With the shop it sells the paid subscription, whose page
+            // also leads to the free newsletter; without it, the newsletter.
             $el('a', 'btn btn-primary d-none d-lg-inline-flex align-items-center gap-2', lang('Subscribe Button'), array(
-                $icon('bi-envelope-paper'),
+                $icon($shop ? 'bi-patch-check' : 'bi-envelope-paper'),
                 $span(lang('Subscribe'), '', lang('Link Text')),
-            ), array('href' => '{{page:newsletter}}')),
+            ), array('href' => $shop ? '{{page:subscribe}}' : '{{page:newsletter}}')),
         )),
     ));
 };
@@ -1172,7 +1240,7 @@ $masthead = function () use ($el, $icon, $span, $attr, $search_form) {
 // opens. The link to the page being served is marked on the server (smart
 // active state). The drawer sits here and not in the masthead: the sticky
 // masthead would put it under the drawer's backdrop.
-$sections_nav = function () use ($el, $link, $icon, $span, $attr, $sections, $nav_wide_only, $search_form, $sr_only) {
+$sections_nav = function () use ($el, $link, $icon, $span, $attr, $sections, $nav_wide_only, $search_form, $sr_only, $shop) {
     $items = array($el('li', 'nav-item', lang('Nav Item'), array(
         $el('a', 'pn-navlink nav-link text-reset', lang('Homepage'), array($icon('bi-house-door'), $sr_only(lang('Homepage'))), array('href' => '{{page:home}}')),
     )));
@@ -1188,13 +1256,15 @@ $sections_nav = function () use ($el, $link, $icon, $span, $attr, $sections, $na
     }
     $more_items = $more_sections;
     $more_items[] = $el('li', 'd-xl-none', lang('Divider'), array($el('hr', 'dropdown-divider', lang('Divider Line'))));
-    foreach (array(
+    $more_links = array(
         array(lang('Latest news'), '{{page:blog}}'),
         array(lang('Our writers'), '{{page:author}}'),
         array(lang('Newsletter'), '{{page:newsletter}}'),
         array(lang('Send a tip'), '{{page:tips}}'),
         array(lang('About Us'), '{{page:about}}'),
-    ) as $m) {
+    );
+    if ($shop) array_splice($more_links, 3, 0, array(array(lang('Subscribe'), '{{page:subscribe}}')));
+    foreach ($more_links as $m) {
         $more_items[] = $el('li', '', lang('Menu Item'), array($link($m[0], $m[1], 'dropdown-item')));
     }
     // The More button has no dropdown-toggle class: its caret would take
@@ -1223,13 +1293,15 @@ $sections_nav = function () use ($el, $link, $icon, $span, $attr, $sections, $na
     $drawer[] = $el('li', '', lang('Nav Item'), array($link(lang('Latest news'), '{{page:blog}}', 'pn-drawer')));
     $drawer[] = $el('li', '', lang('Nav Item'), array($link(lang('Our writers'), '{{page:author}}', 'pn-drawer')));
     $drawer_more = array();
-    foreach (array(
+    $drawer_links = array(
         array(lang('Newsletter'), '{{page:newsletter}}'),
         array(lang('Send a tip'), '{{page:tips}}'),
         array(lang('About Us'), '{{page:about}}'),
         array(lang('Contact us'), '{{page:contact}}'),
         array(lang('My Account'), '{{page:my_account}}'),
-    ) as $m) {
+    );
+    if ($shop) array_unshift($drawer_links, array(lang('Subscribe'), '{{page:subscribe}}'));
+    foreach ($drawer_links as $m) {
         $drawer_more[] = $el('li', '', lang('Nav Item'), array($link($m[0], $m[1], 'pn-drawer')));
     }
 
@@ -1314,7 +1386,7 @@ $breaking = function () use ($el, $icon, $span, $attr, $widget, $sr_only) {
 // The footer, on a dark band: the newsroom in a sentence and its channels,
 // the sections, the newsroom's pages, the reader's own pages and the legal
 // pages; under them the copyright.
-$footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $sections, $sr_only) {
+$footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $sections, $sr_only, $shop) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -1358,13 +1430,16 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $se
                     $link(lang('Write for us'), '{{page:about}}#write-for-us', $plain),
                     $link(lang('Contact us'), '{{page:contact}}', $plain),
                 )),
-                $column(lang('Your account'), 'col-6 col-md-3 col-lg-2', array(
-                    $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    $link(lang('My Articles'), '{{page:my_articles}}', $plain),
-                    $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
-                    $link(lang('RSS Feed'), '{{page:blog}}?rss=true', $plain),
-                    $link(lang('Search'), '{{page:search}}', $plain),
-                )),
+                $column(lang('Your account'), 'col-6 col-md-3 col-lg-2', array_merge(
+                    $shop ? array($link(lang('Subscribe'), '{{page:subscribe}}', $plain)) : array(),
+                    array(
+                        $link(lang('My Account'), '{{page:my_account}}', $plain),
+                        $link(lang('My Articles'), '{{page:my_articles}}', $plain),
+                        $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
+                        $link(lang('Notifications'), '{{page:newsletter}}#notify', $plain),
+                        $link(lang('RSS Feed'), '{{page:blog}}?rss=true', $plain),
+                        $link(lang('Search'), '{{page:search}}', $plain),
+                    ))),
                 $column(lang('Legal'), 'col-6 col-md-3 col-lg-2', array(
                     $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
                     $link(lang('Terms of Use'), '{{page:terms}}', $plain),
@@ -1675,6 +1750,7 @@ $pages[] = array(
                         $el('ul', 'list-unstyled mb-0', lang('Links'), array(
                             $el('li', 'mb-2', lang('List Item'), array($el('a', 'd-inline-flex align-items-center gap-2 link-body-emphasis', lang('Link'), array($icon('bi-rss'), $span(lang('RSS Feed'), '', lang('Link Text'))), array('href' => '{{page:blog}}?rss=true')))),
                             $el('li', 'mb-2', lang('List Item'), array($el('a', 'd-inline-flex align-items-center gap-2 link-body-emphasis', lang('Link'), array($icon('bi-envelope-paper'), $span(lang('Newsletter'), '', lang('Link Text'))), array('href' => '{{page:newsletter}}')))),
+                            $el('li', 'mb-2', lang('List Item'), array($el('a', 'd-inline-flex align-items-center gap-2 link-body-emphasis', lang('Link'), array($icon('bi-bell'), $span(lang('Notifications'), '', lang('Link Text'))), array('href' => '{{page:newsletter}}#notify')))),
                             $el('li', '', lang('List Item'), array($el('a', 'd-inline-flex align-items-center gap-2 link-body-emphasis', lang('Link'), array($icon('bi-people'), $span(lang('Our writers'), '', lang('Link Text'))), array('href' => '{{page:author}}')))),
                         )),
                     ), 'p-4 border bg-body'),
@@ -2022,6 +2098,7 @@ $pages[] = array(
                 ), '', '5'),
             ), '4', '', 'g-lg-5'),
         )),
+        $notify_me(),
     )),
 );
 
@@ -3707,6 +3784,7 @@ $widgets['blog_post'] = array(
                             $reading_time(),
                         )),
                     )),
+                    $listen(),
                     $el('figure', 'mb-4 pg-hide-if-empty', lang('Cover Image'), array(
                         $el('span', 'pg-field-value d-block', lang('Picture Frame'), array(
                             $image($photo('light-rail', 1200, 675), lang('New light-rail line opens nine stations across downtown'),
@@ -4244,6 +4322,12 @@ $widgets['email_comment'] = array(
 // are words a visitor may search for that the part does not say itself.
 // Parts inside a shared component or a widget belong to that, not to the
 // page, so only the page's own parts are listed here.
+// ── The paid subscription ──────────────────────────────────────────────
+// Its catalog, the Subscribe page and the shop's pages and widgets.
+$sub_part = include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-news/subscription.php';
+$pages = array_merge($pages, $sub_part['pages']);
+$widgets = array_merge($widgets, $sub_part['widgets']);
+
 $search_sections = array(
     'about' => array(
         '#mission'      => array('mission', lang('about us, mission, independent newsroom, who we are')),
@@ -4311,7 +4395,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.2.2',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',
@@ -4326,6 +4410,8 @@ return array(
     // look and palette.
     'look'        => 'modern-sharp',
     'palette'     => 'cobalt',
+    'palettes'    => array('royal', 'warm-mono', 'cobalt'),
+    'looks'       => array('modern-sharp', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -4355,9 +4441,15 @@ return array(
         ),
     ),
 
+    // Switched on at the first Publish: the article forms, the shop that
+    // sells the subscription and the visitor notifications of Notify Me.
+    'features'    => array('forms', 'commerce', 'site_push'),
+
     'pages'       => $pages,
 
     'widgets'     => $widgets,
+
+    'catalog'     => $sub_part['catalog'],
 
     'shared'      => array(
         'topbar'       => array('name' => lang('News Top Bar'), 'tree' => $topbar()),
@@ -4384,7 +4476,7 @@ return array(
     // in one User Styles entry, and its three fonts.
     'assets'      => array(
         'css'   => pg_design_template_user_styles(
-            array('news-ticker', 'pg-marquee-fade', 'pg-ratio-16x9', 'pg-thumb-100', 'pg-circle-40', 'pg-circle-60'),
+            array('news-ticker', 'pg-marquee-fade', 'pg-ratio-16x9', 'pg-thumb-100', 'pg-circle-40', 'pg-circle-60', 'listen-buttons'),
             $news_css),
         'fonts' => json_encode($news_fonts),
     ),

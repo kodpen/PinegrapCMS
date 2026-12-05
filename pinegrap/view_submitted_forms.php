@@ -468,10 +468,13 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // the conversation on the site. The dashboard's Reply row opens it with
     // 'recent' too, the last 24 hours, shown as a chip that takes it off.
     $list_state = $_SESSION['software']['forms']['view_submitted_forms'] ?? array();
+    // A list narrowed to content forms (the blog, a collection) holds no
+    // row waiting for a reply, so the filter is not offered there.
+    $content_only = pg_submitted_form_list_content_only($list_state);
     $answered_on = (pg_submitted_form_list_value($list_state, 'answered') === 'no');
-    $output_answered_filter = '<a class="pg-button pg-button-quiet pg-button-sm' . ($answered_on ? ' active' : '') . '" role="button" aria-pressed="' . ($answered_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions nobody has answered yet')) . '" href="view_submitted_forms.php?answered=' . ($answered_on ? 'any' : 'no') . '"><i class="bi bi-reply" aria-hidden="true"></i>' . h(lang('Not answered')) . '</a>';
+    $output_answered_filter = $content_only ? '' : '<a class="pg-button pg-button-quiet pg-button-sm' . ($answered_on ? ' active' : '') . '" role="button" aria-pressed="' . ($answered_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions nobody has answered yet')) . '" href="view_submitted_forms.php?answered=' . ($answered_on ? 'any' : 'no') . '"><i class="bi bi-reply" aria-hidden="true"></i>' . h(lang('Not answered')) . '</a>';
 
-    if (pg_submitted_form_list_value($list_state, 'recent') === '1') {
+    if (!$content_only && (pg_submitted_form_list_value($list_state, 'recent') === '1')) {
         $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h(lang('Last 24 hours')) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 
@@ -779,41 +782,44 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
-                <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-                            ' . $output_create_button . '
-                            ' . pg_place_map_list_tools($selected_custom_form_page_id) . '
-                            <form action="view_submitted_forms.php" method="get" class="disable_shortcut d-inline-block">
-                                ' . get_token_field() . '
-                                <div class=" btn-group btn-group-sm flex-wrap">
-                                    <a class="pg-button pg-button-ghost" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/import_submitted_forms.php"><span class="bi bi-box-arrow-in-right" aria-hidden="true"></span>' . lang(array('string'=>'Import') ) . '</a>
-                                    <button type="submit" name="submit_data" value="Export Forms" class="pg-button pg-button-ghost" onclick="return export_forms()"><span class="bi bi-file-earmark-arrow-down" aria-hidden="true"></span>' . lang(array('string'=>'Export') ) . '</button>
-                                    ' . pg_list_excel_button('pg-button pg-button-ghost', 'onclick="return export_forms()"') . '
-                                </div>
-                                ' . $output_delete_forms_button . '
-                            </form>
-                            <div class="pg-toolbar-grow"></div>
-                            <label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
-                                <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
-                                <input type="search" class="form-ghost" data-pg-list-search="view_submitted_forms" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
-                            </label>
-                            ' . pg_list_sort_menu('view_submitted_forms.php', $sort_columns, $sort_levels, $sort_default) . '
-                            <form id="advanced_filters_form" action="view_submitted_forms.php" method="get" class="search_form disable_shortcut">
-                                <input type="hidden" name="filter" value="' . h($filter) . '">
-                                <div class="input-group input-group-sm w-auto">
-                                    ' . $output_custom_form_selection . '
-                                </div>
-                            </form>
-                            ' . $output_unread_filter . '
-                            ' . $output_answered_filter . '
-                            ' . $output_unpaid_filter . '
-                            <a class="pg-icon-button' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>
-                            ' . pg_period_nav('view_submitted_forms.php', ($_SESSION['software']['forms']['view_submitted_forms'] ?? array()), array(
-                                'day'   => array($decrease_day, $current_day, $increase_day),
-                                'week'  => array($decrease_week, $current_week, $increase_week),
-                                'month' => array($decrease_month, $current_month, $increase_month),
-                                'year'  => array($decrease_year, $current_year, $increase_year),
-                            ), $output_date_range_time) . '
-                </nav>
+                ' . pg_screen_toolbar(array(
+                    'primary'   => $output_create_button,
+                    'secondary' => array(
+                        pg_place_map_list_tools($selected_custom_form_page_id),
+                        '<form action="view_submitted_forms.php" method="get" class="disable_shortcut d-inline-block">
+                            ' . get_token_field() . '
+                            <div class="btn-group btn-group-sm">
+                                <a class="pg-button pg-button-ghost" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/import_submitted_forms.php"><span class="bi bi-box-arrow-in-right" aria-hidden="true"></span>' . lang(array('string'=>'Import') ) . '</a>
+                                <button type="submit" name="submit_data" value="Export Forms" class="pg-button pg-button-ghost" onclick="return export_forms()"><span class="bi bi-file-earmark-arrow-down" aria-hidden="true"></span>' . lang(array('string'=>'Export') ) . '</button>
+                                ' . pg_list_excel_button('pg-button pg-button-ghost', 'onclick="return export_forms()"') . '
+                            </div>
+                            ' . $output_delete_forms_button . '
+                        </form>',
+                    ),
+                    'search'    => array(
+                        '<label class="form-control form-control-sm form-adorn rounded-pill pg-toolbar-search">
+                            <span class="form-adorn-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                            <input type="search" class="form-ghost" data-pg-list-search="view_submitted_forms" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '">
+                        </label>',
+                        pg_list_sort_menu('view_submitted_forms.php', $sort_columns, $sort_levels, $sort_default),
+                        '<form id="advanced_filters_form" action="view_submitted_forms.php" method="get" class="search_form disable_shortcut">
+                            <input type="hidden" name="filter" value="' . h($filter) . '">
+                            <div class="input-group input-group-sm w-auto">
+                                ' . $output_custom_form_selection . '
+                            </div>
+                        </form>',
+                        $output_unread_filter,
+                        $output_answered_filter,
+                        $output_unpaid_filter,
+                        '<a class="pg-icon-button' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>',
+                    ),
+                    'view'      => pg_period_nav('view_submitted_forms.php', ($_SESSION['software']['forms']['view_submitted_forms'] ?? array()), array(
+                        'day'   => array($decrease_day, $current_day, $increase_day),
+                        'week'  => array($decrease_week, $current_week, $increase_week),
+                        'month' => array($decrease_month, $current_month, $increase_month),
+                        'year'  => array($decrease_year, $current_year, $increase_year),
+                    ), $output_date_range_time),
+                ), array('class' => 'navigation')) . '
                 ' . $output_advanced_filters . '
                 <form name="form" action="delete_submitted_forms.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '

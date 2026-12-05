@@ -1,6 +1,6 @@
 ---
 name: api-campaign-profiles
-description: /campaigns/profiles CRUD (PR #6353): write path shared with the profile screens, owner-based access checks, partial updates, schedule time, refusals, user-role rows
+description: /campaigns/profiles CRUD (#6353): shared write path, owner access checks, profiles turned into flows (#13569), partial updates, schedule time, refusals, user-role rows
 module: email_campaign_profiles
 ---
 
@@ -12,7 +12,8 @@ module: email_campaign_profiles
 - The form's value rules through `pg_email_campaign_profile_values_problem()` (the import's check): 422.
 - `subject` and `from_name` must not be blank (the form requires them; the import does not check them).
 - Access from the API owner, not the session: `pg_email_campaign_profile_owner_access_problem($values, $user_id, $role)`. The item and page must exist (the screen's pickers guarantee it, a body does not). A user-role owner needs a calendar of the event in `users_calendars_xref`, edit access to the custom form's folder, its own followed profile, and a body page in a public/guest/registration folder or one it may edit. The panel's `pg_email_campaign_profile_access_problem()` still reads `USER_ID`/`USER_ROLE`, which the API never defines.
-- The ring rule (`pg_email_campaign_profile_closes_ring()`): 422.
+- A stored profile a flow was made of (`pg_profile_flow_converted()`, includes/fn/campaign_profile_switch.php) is never written over or deleted: 409 `campaign_profile_became_flow`, "This profile became a flow; change the flow instead." (`api_campaign_profile_converted_problem()`, pure), as the screens send it to its flow. Before (#13569), `enabled=true` on a converted head mailed every order twice, by the profile and its flow.
+- A "campaign sent" trigger goes through the form's `pg_email_campaign_profile_follow_problem()`: a followed profile a flow was made of ("…became a flow; add the e-mail to the flow instead.") or a ring is 422. Before, a profile following a converted one joined its chain, left My Campaign Profiles and was never sent.
 - A name another profile has: 409 `campaign_profile_name_taken`.
 - Commerce actions need `ECOMMERCE` and an owner of role < 3 or with the e-commerce right; booking actions need `pg_booking_ready()`, else 503 `service_unavailable`.
 

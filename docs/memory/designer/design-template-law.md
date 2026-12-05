@@ -4,7 +4,8 @@ description: Law Firm template (pinegrap-law): practice areas, lawyers, results,
 ---
 
 ## What does it ship?
-- Home, practice areas, six `area_<key>`, lawyers, results, fees, about, FAQ, careers; `consultation`, `consultation_view`, `my_consultations`, `staff_consultations`, `privacy`, `application`, `application_view`, `staff_applications`; the standard pages with the blog called Insights ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff_directory`, `staff`, `blog_new`, `staff_entry`; the e-mail pages. No shop and no catalog: a firm sells nothing online (only `address_book` carries `requires => ecommerce`).
+- Home, practice areas, six `area_<key>`, lawyers, results, fees, about, FAQ, careers; `consultation`, `consultation_view`, `my_consultations`, `staff_consultations`, `privacy`, `application`, `application_view`, `staff_applications`; the standard pages with the blog called Insights ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff_directory`, `staff`, `blog_new`, `staff_entry`, `place_entry` (offices map, [[design-template-law-offices-map]]); the e-mail pages.
+- No shop and no catalog: a firm sells nothing online (only `address_book` carries `requires => ecommerce`).
 - Shared: account_bar, notice, header, footer (with the not-legal-advice line), staff_bar, consult_band, email_header/footer. Order 68, icon `bi-bank`, look `corporate`, palette `midnight` (the e-mails' inline navy `#1e3a8a`). Contact group `newsletter` (Law Firm Newsletter). Built in #4964, #4978, #4991, #5011, #5052 and the assembly PR.
 
 ## Why a main file plus a folder?

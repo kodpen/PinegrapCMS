@@ -43,6 +43,12 @@
     var directionSelect = document.getElementById('direction');
     var currencySelect = document.getElementById('currency');
     var rateInput = document.getElementById('exchange_rate');
+    // A stored draft's box showing the rate it took from the history
+    // (erp_invoice_form_rate_auto()) follows the date like a box this
+    // script filled; a rate entered by hand carries no mark and stays.
+    if (rateInput && rateInput.parentNode.querySelector('[data-erp-rate-stored="1"]')) {
+        rateInput.setAttribute('data-erp-rate-auto', '1');
+    }
     var issueDateInput = document.getElementById('issue_date');
 
     var productsUrl = root.getAttribute('data-products-url');
@@ -79,6 +85,8 @@
         avgCost: root.getAttribute('data-text-avg-cost') || '',
         accountPrice: root.getAttribute('data-text-account-price') || '',
         accountDiscount: root.getAttribute('data-text-account-discount') || '',
+        accountPriceBase: root.getAttribute('data-text-account-price-base') || '',
+        listPriceBase: root.getAttribute('data-text-list-price-base') || '',
         percent: root.getAttribute('data-text-percent') || '{var:1}%'
     };
     // The panel language's decimal mark for figures shown, not for typed input.
@@ -858,11 +866,15 @@
         // shelf price; with no purchase yet the box is left to be typed. The
         // cost is kept in the base currency, so a bill in another currency
         // leaves the box to be typed too (the hint still shows the cost).
+        // The same holds for a sale: the list price and the account's own
+        // price are in the main currency, so a document in another currency
+        // leaves the box to be typed and the hint names the price.
+        var inBase = (currentCurrency() === baseCurrency);
         if (unitPrice && isPurchase()) {
-            unitPrice.value = (product.cost && product.cost.last > 0 && currentCurrency() === baseCurrency)
+            unitPrice.value = (product.cost && product.cost.last > 0 && inBase)
                 ? formatPrice(product.cost.last) : '';
         } else if (unitPrice) {
-            unitPrice.value = formatPrice(product.price);
+            unitPrice.value = inBase ? formatPrice(product.price) : '';
         }
 
         // Terms agreed with the account (includes/erp/price_lists.php): its
@@ -871,11 +883,18 @@
         var terms = (!isPurchase() && product.account_terms) ? product.account_terms : null;
         var termsText = '';
         if (terms && terms.price > 0 && unitPrice) {
-            unitPrice.value = formatPrice(terms.price);
-            termsText = fill(texts.accountPrice, formatPrice(product.price));
+            unitPrice.value = inBase ? formatPrice(terms.price) : '';
+            termsText = inBase
+                ? fill(texts.accountPrice, formatPrice(product.price))
+                : fill(texts.accountPriceBase, formatMoney(terms.price, baseCurrency));
         } else if (terms && terms.discount_rate > 0 && field(row, 'discount_rate')) {
             field(row, 'discount_rate').value = trimNumber(Number(terms.discount_rate).toFixed(3));
             termsText = fill(texts.accountDiscount, percentText(terms.discount_rate));
+        }
+        // In another currency the box was left empty: the hint gives the list
+        // price to convert from.
+        if (!isPurchase() && !inBase && unitPrice && !(terms && terms.price > 0) && texts.listPriceBase) {
+            termsText = fill(texts.listPriceBase, formatMoney(product.price, baseCurrency)) + (termsText ? ' \u00b7 ' + termsText : '');
         }
         if (taxRate && product.tax_rate !== null && product.tax_rate !== undefined) {
             taxRate.value = trimNumber(Number(product.tax_rate).toFixed(3));

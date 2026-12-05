@@ -45,6 +45,19 @@
  * (publish()'s fifth argument: key => reason), as a held row does.
  * The markup (#sdPublishSheet) and its texts (data-sdp-text, from lang())
  * are printed by includes/designer_screen.php.
+ * A design opened from a template and never saved: the sheet asks the
+ * server what Publish sets up on the site (designer/template_setup, the
+ * features the template needs that are off) and lists it above the pages;
+ * Publish selected runs it just before the save, and the result lists what
+ * was set up. The words come with the server's answer.
+ * On a site that has a home page or a page of a name the template brings,
+ * the server's answer also asks (`replace`): "Make this the site's design"
+ * or "Install beside it", and Publish waits for the choice. The first is
+ * run with the set-up: the server moves those pages to the Recycle Bin and
+ * answers the tabs' names, home tab and old => new addresses, which the
+ * editor applies (bridge.template.apply()) before the save. The bridge's
+ * template.tabs() and template.rows() are the never-saved tabs and the
+ * template's rows the server is told of.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -56,6 +69,50 @@ var PgDesignerPublish = (function () {
 
     function has(map, key) {
         return !!map && Object.prototype.hasOwnProperty.call(map, key);
+    }
+
+    function escapeRe(s) {
+        return String(s).replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
+    }
+
+    // The links of a page's tree or settings pointed at its pages' new
+    // addresses (map: old => new), as pg_design_template_relink() does on
+    // the server: an address that is a whole value or a quoted attribute
+    // value, with or without a query or a fragment, is replaced;
+    // "/iletisim-40" and an address in running text stay. Arrays and
+    // objects are changed in place; the value is returned.
+    function relink(value, map) {
+        var olds = Object.keys(map || {}).filter(function (o) { return o !== ''; });
+        if (!olds.length) return value;
+        var walk = function (v, depth) {
+            if (depth > 200) return v;
+            if (Array.isArray(v)) {
+                for (var i = 0; i < v.length; i++) v[i] = walk(v[i], depth + 1);
+                return v;
+            }
+            if (v && typeof v === 'object') {
+                Object.keys(v).forEach(function (k) { v[k] = walk(v[k], depth + 1); });
+                return v;
+            }
+            if (typeof v !== 'string' || v === '') return v;
+            olds.forEach(function (o) {
+                if (v.indexOf(o) === -1) return;
+                var re = new RegExp('(^|["\'])' + escapeRe(o) + '(?=$|["\'?#\\\\])', 'g');
+                var to = String(map[o]);
+                v = v.replace(re, function (m, lead) { return lead + to; });
+            });
+            return v;
+        };
+        return walk(value, 0);
+    }
+
+    // Whether Publish waits: the server has not answered what it sets up
+    // yet, or it asked how the design goes on the site and nothing is
+    // chosen.
+    function setupWaits(s) {
+        if (!s || s.ran) return false;
+        if (!s.answered) return true;
+        return !!(s.preview && s.preview.replace && s.preview.replace.ask && !s.choice);
     }
 
     // A row the sheet can check: not locked to this user, not held (an
@@ -214,6 +271,10 @@ var PgDesignerPublish = (function () {
     // The new versions published after the save: { todo, replace, done,
     // ask: key => why, reply, hold, rows }; null when none runs.
     var vrun = null;
+    // The template's set-up: { tpl, preview: answer or null, done: answer
+    // or null, ran }; null for a design not opened from a template or
+    // saved already.
+    var setup = null;
 
     function blockedKeys() {
         var out = {};
@@ -500,7 +561,10 @@ var PgDesignerPublish = (function () {
         var rows = current;
         var p = plan(rows, Object.keys(checked), anyway, checkState());
         var go = root.querySelector('[data-sdp-act="publish"]');
-        if (go) go.disabled = !p.save || p.missing || p.waiting || !!vrun;
+        var waits = setupWaits(setup);
+        if (go) go.disabled = !p.save || p.missing || p.waiting || !!vrun || waits;
+        var miss = root.querySelector('[data-sdp-replace-missing]');
+        if (miss) miss.classList.toggle('d-none', !(setup && setup.answered && !setup.choice));
         var all = root.querySelector('[data-sdp-act="all"]');
         if (all) all.disabled = !!vrun;
         var busyN = Object.keys(pending).length;
@@ -530,6 +594,216 @@ var PgDesignerPublish = (function () {
             var nvText = nv.querySelector('[data-sdp-version-label]');
             if (nvText && nvLabel) nvText.textContent = nvLabel;
         }
+    }
+
+    // The template a never-saved design was opened from, '' otherwise.
+    function setupTemplate() {
+        var d = (typeof sdDesign !== 'undefined' && sdDesign) ? sdDesign : null;
+        if (d && parseInt(d.styleId, 10) > 0) return '';
+        var inp = document.querySelector('#style_designer_form [name="style_template"]');
+        var id = inp ? String(inp.value || '') : '';
+        if (!id && d && d.template && typeof d.template.id === 'string') id = d.template.id;
+        return id;
+    }
+
+    function setupPost(run) {
+        var d = (typeof sdDesign !== 'undefined' && sdDesign) ? sdDesign : null;
+        var tok = (typeof software_token !== 'undefined' && software_token) ? software_token : '';
+        if (!tok) {
+            var t = document.querySelector('#style_designer_form input[name="token"]');
+            tok = t ? t.value : '';
+        }
+        var url = (d && d.apiUrl) ? d.apiUrl
+            : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
+        var body = { action: 'designer', sub_action: 'template_setup', template: setup.tpl, run: run ? 1 : 0, token: tok };
+        // The open tabs go with the preview too: a page of the same name
+        // whose template tab was closed is not asked about.
+        if (bridge && bridge.template) body.tabs = bridge.template.tabs();
+        if (run && setup.choice === 'replace' && bridge && bridge.template) {
+            body.replace = 1;
+            body.rows = bridge.template.rows();
+        }
+        return fetch(url, { method: 'POST', body: JSON.stringify(body), credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (a) { return (a && a.status === 'success' && Array.isArray(a.items)) ? a : null; }, function () { return null; });
+    }
+
+    // The set-up's block: its heading, one line an item, a note. In the
+    // pick view above the pages, in the result view above where they went.
+    function setupEl(ans, where) {
+        if (!ans || !ans.items.length) return null;
+        var box = document.createElement('div');
+        box.className = 'pb-2 sd-publish-setup';
+        box.setAttribute('data-sdp-setup', where);
+        var head = document.createElement('div');
+        head.className = 'small fw-semibold px-5 pt-4 pb-2';
+        head.textContent = String(ans.heading || '');
+        box.appendChild(head);
+        var list = document.createElement('ul');
+        list.className = 'list-group list-group-flush';
+        ans.items.forEach(function (it) {
+            var li = document.createElement('li');
+            li.className = 'list-group-item bg-transparent d-flex align-items-center gap-3';
+            li.setAttribute('data-setup', String(it.setup || '') + ':' + String(it.key || ''));
+            var ic = document.createElement('span');
+            // A switch turned on, a booking service made: the server names it.
+            var icon = /^bi-[a-z0-9-]+$/.test(String(it.icon || '')) ? String(it.icon) : 'bi-toggle-on';
+            // A page that could not be moved is a warning, the rest done.
+            ic.className = 'bi ' + icon + (it.tone === 'warning' ? ' fg-warning' : ' fg-success') + ' flex-shrink-0';
+            ic.setAttribute('aria-hidden', 'true');
+            var name = document.createElement('span');
+            name.className = 'flex-grow-1 text-truncate';
+            name.textContent = String(it.label || '');
+            var line = document.createElement('span');
+            line.className = 'small fg-secondary text-nowrap';
+            line.textContent = String(it.line || '');
+            li.appendChild(ic);
+            if (it.tone === 'warning') {
+                // A reason is a sentence: it goes under the name and wraps.
+                var col = document.createElement('div');
+                col.className = 'flex-grow-1 min-w-0';
+                name.className = 'd-block text-truncate';
+                line.className = 'd-block small fg-secondary';
+                col.appendChild(name);
+                if (line.textContent) col.appendChild(line);
+                li.appendChild(col);
+            } else {
+                li.appendChild(name);
+                if (line.textContent) li.appendChild(line);
+            }
+            list.appendChild(li);
+        });
+        box.appendChild(list);
+        if (ans.note) {
+            var note = document.createElement('p');
+            note.className = 'small fg-secondary px-5 pt-2 mb-0';
+            note.textContent = String(ans.note);
+            box.appendChild(note);
+        }
+        return box;
+    }
+
+    // The ask on a site that has pages: two choice cards (the Design
+    // examples' Choice cards), the pages of the same name, the home page
+    // that stops being one.
+    function replaceEl(rp) {
+        if (!rp || !rp.ask || !Array.isArray(rp.choices)) return null;
+        var box = document.createElement('div');
+        box.className = 'pb-2 sd-publish-replace';
+        box.setAttribute('data-sdp-replace', '');
+        var head = document.createElement('div');
+        head.className = 'small fw-semibold px-5 pt-4 pb-2';
+        head.id = 'sdp-replace-head';
+        head.textContent = String(rp.heading || '');
+        box.appendChild(head);
+        var fs = document.createElement('fieldset');
+        fs.className = 'px-5';
+        var lg = document.createElement('legend');
+        lg.className = 'visually-hidden';
+        lg.textContent = String(rp.legend || '');
+        fs.appendChild(lg);
+        var group = document.createElement('div');
+        group.className = 'pg-start pg-start-choice';
+        rp.choices.forEach(function (c) {
+            var value = String(c.value || '');
+            var id = 'sdp_replace_' + value.replace(/[^a-z]/g, '');
+            var card = document.createElement('div');
+            card.className = 'form-field form-field-card';
+            var inp = document.createElement('input');
+            inp.className = 'radio';
+            inp.type = 'radio';
+            inp.name = 'sdp_replace';
+            inp.value = value;
+            inp.id = id;
+            inp.setAttribute('aria-describedby', id + '_help');
+            inp.checked = !!setup && setup.choice === value;
+            inp.addEventListener('change', function () {
+                if (!setup || !inp.checked) return;
+                setup.choice = value;
+                sync();
+            });
+            var lab = document.createElement('label');
+            lab.className = 'pg-start-head';
+            lab.setAttribute('for', id);
+            var tile = document.createElement('span');
+            tile.className = 'pg-icon-tile pg-tone-' + (value === 'replace' ? 'blue' : 'gray');
+            tile.setAttribute('aria-hidden', 'true');
+            var ic = document.createElement('i');
+            ic.className = 'bi ' + (/^bi-[a-z0-9-]+$/.test(String(c.icon || '')) ? String(c.icon) : 'bi-circle');
+            tile.appendChild(ic);
+            var strong = document.createElement('strong');
+            strong.textContent = String(c.title || '');
+            var mark = document.createElement('span');
+            mark.className = 'pg-start-mark';
+            mark.setAttribute('aria-hidden', 'true');
+            var mi = document.createElement('i');
+            mi.className = 'bi bi-check';
+            mark.appendChild(mi);
+            lab.appendChild(tile);
+            lab.appendChild(strong);
+            lab.appendChild(mark);
+            var help = document.createElement('div');
+            help.className = 'form-text';
+            help.id = id + '_help';
+            help.textContent = String(c.text || '');
+            card.appendChild(inp);
+            card.appendChild(lab);
+            card.appendChild(help);
+            group.appendChild(card);
+        });
+        fs.appendChild(group);
+        [rp.line, rp.home_line].forEach(function (t) {
+            if (!t) return;
+            var p = document.createElement('p');
+            p.className = 'small fg-secondary pt-2 mb-0 text-break';
+            p.textContent = String(t);
+            fs.appendChild(p);
+        });
+        var miss = document.createElement('p');
+        miss.className = 'small fg-warning pt-2 mb-0';
+        miss.setAttribute('data-sdp-replace-missing', '');
+        miss.setAttribute('aria-live', 'polite');
+        miss.textContent = String(rp.missing || '');
+        miss.classList.toggle('d-none', !!(setup && setup.choice));
+        fs.appendChild(miss);
+        box.appendChild(fs);
+        return box;
+    }
+
+    function drawSetup() {
+        var root = el();
+        var list = root ? root.querySelector('[data-sdp-list]') : null;
+        if (!list) return;
+        ['[data-sdp-setup="pick"]', '[data-sdp-replace]'].forEach(function (sel) {
+            var old = root.querySelector(sel);
+            if (old) old.parentNode.removeChild(old);
+        });
+        var live = setup && !setup.ran;
+        var r = live ? replaceEl(setup.preview && setup.preview.replace) : null;
+        if (r) list.parentNode.insertBefore(r, list);
+        var b = live ? setupEl(setup.preview, 'pick') : null;
+        if (b) list.parentNode.insertBefore(b, list);
+    }
+
+    // Publish selected: the set-up first, then the save, whatever it
+    // answered (a failed set-up must not keep the pages off the site).
+    function setupThen(fn) {
+        if (!setup || setup.ran) { fn(); return; }
+        setup.ran = true;
+        drawSetup();
+        setupPost(true).then(function (ans) {
+            setup.done = ans;
+            // "Make this the site's design": the tabs take the names and the
+            // home page the server answered before they are saved.
+            var rp = ans && ans.replace;
+            if (rp && bridge && bridge.template && typeof bridge.template.apply === 'function') {
+                try { bridge.template.apply(rp); } catch (e) { if (window.console) console.error('[pg-publish]', e); }
+                // The result lists the pages under the names they are saved with.
+                current = bridge.rows() || current;
+            }
+            fn();
+        });
     }
 
     function draw() {
@@ -609,6 +883,8 @@ var PgDesignerPublish = (function () {
         var res = el() ? el().querySelector('[data-sdp-result]') : null;
         if (!res) return;
         res.textContent = '';
+        var sb = setup ? setupEl(setup.done, 'done') : null;
+        if (sb) res.appendChild(sb);
         ['live', 'draft', 'kept'].forEach(function (k) {
             if (!out[k].length) return;
             var head = document.createElement('div');
@@ -652,7 +928,7 @@ var PgDesignerPublish = (function () {
                 draw();
             } else if (act === 'publish') {
                 var p = plan(rows, Object.keys(checked), anyway, checkState());
-                if (!p.save || p.missing || p.waiting || saving) return;
+                if (!p.save || p.missing || p.waiting || saving || setupWaits(setup)) return;
                 // The sheet stays open: the button shows the save, then the
                 // sheet lists where the pages went. A save that did not run
                 // (its reason is shown by the editor) gives the pick back.
@@ -663,18 +939,20 @@ var PgDesignerPublish = (function () {
                         // The versions go after the save is over: the
                         // editor takes the reply in first (baselines).
                         var vs = saved(p.versions, reply.pages);
-                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: rows };
+                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: current };
                         setTimeout(versionsNext, 0);
                         return !!(root && root.open);
                     }
                     busy(false);
                     if (!reply) return false;
-                    drawResult(outcome(rows, reply.pages, p.hold));
+                    // The rows as read after the set-up: "Make this the
+                    // site's design" may have renamed the tabs.
+                    drawResult(outcome(current, reply.pages, p.hold));
                     view(true);
                     return !!(root && root.open);
                 };
                 busy(true);
-                bridge.publish(p.publish, p.hold, report, p.reasons, p.checks);
+                setupThen(function () { bridge.publish(p.publish, p.hold, report, p.reasons, p.checks); });
             } else if (act === 'done') {
                 closeThen(function () {});
             } else if (act === 'page-draft') {
@@ -706,6 +984,21 @@ var PgDesignerPublish = (function () {
         openKey = b.reopen ? String(b.reopen) : '';
         defaults(current).forEach(function (k) { checked[k] = true; });
         if (openKey) checked[openKey] = true;
+        // What Publish sets up for the template: asked once a design, kept
+        // until it runs.
+        var tpl = setupTemplate();
+        if (!tpl) setup = null;
+        else if (!setup || setup.tpl !== tpl) {
+            setup = { tpl: tpl, preview: null, done: null, ran: false, answered: false, choice: '' };
+            var mine = setup;
+            setupPost(false).then(function (ans) {
+                if (setup !== mine) return;
+                mine.preview = ans;
+                mine.answered = true;
+                if (!saving) { drawSetup(); sync(); }
+            });
+        }
+        drawSetup();
         bind(root);
         ask(Object.keys(checked));
         draw();
@@ -734,5 +1027,6 @@ var PgDesignerPublish = (function () {
         return Promise.resolve();
     }
 
-    return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, open: open, close: close, update: update };
+    return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits,
+             open: open, close: close, update: update };
 })();

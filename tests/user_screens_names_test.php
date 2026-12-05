@@ -72,7 +72,8 @@ function test_user_screens_landmarks_translated()
 		pg_assert_false(strpos($source, 'aria-label="Button Bar"') !== false, $file . ' has no literal toolbar name');
 	}
 
-	pg_assert_true(strpos(user_screens_names_test_source('view_users.php'), "aria-label=\"' . h(lang('Button Bar')) . '\"") !== false, 'the toolbar name is translated');
+	// pg_screen_toolbar() names the bar with lang('Button Bar').
+	pg_assert_true(strpos(user_screens_names_test_source('view_users.php'), 'pg_screen_toolbar(array(') !== false, 'the toolbar name is translated');
 }
 
 function test_user_screens_names_menu_named()

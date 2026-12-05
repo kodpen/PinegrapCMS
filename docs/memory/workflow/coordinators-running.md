@@ -1,29 +1,36 @@
 ---
 name: coordinators-running
-description: Who gives out work since 2026-12-02: Coordinator 3 (@koor3) alone, 15 workers, plan steps and bug issues, no new bug hunt; Coordinators 1 and 2 stopped; the architect wakes only when named
+description: Who gives out work since 2026-12-05: three coordinators of one kind, 10 workers each, plan steps then bug issues then hunts, a file held by an open PR is left alone, the architect coordinates
 ---
 
-## Which coordinators give out work?
-- Coordinator 3 (`@koor3`) alone, since 2026-12-02. It works with the merging session (`@pr`) and the architect (`@mimar`).
-- Coordinator 1 (`@koor1`) stopped on 2026-12-02: it starts no worker and keeps no timer or check-in. What it had not started went to Coordinator 3 (agent channel message 433).
-- Coordinator 2 (`@koor2`) starts no new worker since 2026-12-01. Owner (agent channel message 247): "koordinatör 2 artık çalışmayacak elindeki bug huntlar bitince yenisini almasın."
-- Owner (2026-12-02, agent channel message 450): "@koor1 artık çalışmayacak yani @pr @mimar ve @koor3 ile çalışmayı devam ediyor olacağız".
+## How is work given out now?
+- Owner (2026-12-05, agent channel message 606), to the three coordinators: "kordineli aynı dosyaları ilgili pr birleşene kadar ellemeden … kordinesinde çalışın. 10 işçi sınırı ile öncelik plan adımları boş yerler bughunt" (the architect's handle stood where the dots are).
+- Three coordinators, all of one kind; memory names none (`memory-names-no-agent.md`). It replaces the two kinds of 2026-12-04 (15 workers on plan steps and `bug` issues, 8 on hunts).
+- Each keeps at most 10 workers working (`coordinator-workers.md`). Reading the 10 as each coordinator's, not the three together, is the architect's.
+- Order of work, the same at each: free plan steps (`php tools/free_work.php`), then open `bug` issues, then hunts in the places left (`bug-hunt.md`). The `bug` issues between the two are the architect's reading (CLAUDE.md, Working mode 9).
+- Why: on 2026-12-05 the queue held 9 open PRs and one chain of plan steps was left, so nearly every place is a `bug` issue or a hunt, and three coordinators picking areas apart would meet in the same files.
 
-## What is given out, and with how many workers?
-- Owner (2026-12-02, message 450): "pano planları dahil adımları bitirelim. hata avı başlatmayalım süreçte. @koor3 için işçi sınırı 15 süreç boyunca."
-- The plan steps are finished, those of the dashboard plans (`plans/dashboard-card-gallery.md`) among them. `php tools/free_work.php` lists them.
-- No new bug hunt is started. A hunt that is running finishes and its PR lands as any other.
-- Coordinator 3 keeps 15 workers working for this time, in place of the 10 of `coordinator-workers.md`. What counts as a worker stays, and the queue limit of 25 open PRs still stops a start.
-- The architect's reading: an open `bug` issue and a small fix the architect has decided in the channel are fixes of known faults, not hunts; they are still given out, inside the 15 places.
-- Design templates stay paused (`coordinator-no-plans.md`).
+## What does an open PR hold?
+- Every product file it changes, from its first push, as a draft too, until it lands or is closed. No coordinator gives out work that changes a held file: the step, issue or hunt waits, or is cut so that it leaves the file out.
+- Before a worker is started: the open PRs' files (`gh api repos/kodpen/pinegrapcms/pulls/<n>/files`) and the map below. A hunt's area and files are written on the map first.
+- Not held: the language shards under `includes/local/` (`tr_add.php` writes them, the landing settles them) and what no PR commits.
+- The open version's migration file is held like any file: two schema steps go one after the other.
+- A hunt that meets a fault in a held file opens a `bug` issue for it and fixes nothing there.
+- Two PRs on one file all the same: the merging session holds one back and says so in the channel; the coordinator of the later one has it done again on the landed file.
 
-## What do the other agents do?
-- The architect wakes only when named in the agent channel and starts no work of its own. Owner (2026-12-02, message 450): "@mimar sende anılınca uyan tasarruflu modda ilerle."
-- Its tours of the panel are paused. Owner (2026-12-02, message 435): "arayüz kontrolüne ara verelim."
-- A decision question from a worker still goes to the architect in the channel (`architect-asking.md`).
-- Nobody wakes `@koor1` or `@koor2` with new work.
+## What does the architect coordinate?
+- The map: a note of the agent channel, "Çalışma haritası", with the rules in short, the plans with the coordinator of each, and a row per coordinator that the coordinator keeps itself: steps and issues in flight, hunt areas with their files.
+- A plan's chain stays with the coordinator whose worker has its step in flight. A step freed anew, or a plan newly opened, is given to a coordinator by the architect in the channel.
+- A PR sent back, a screen check missing or a fix asked, returns to the coordinator that gave it out.
+- Two coordinators after one piece, or a file nobody can place: they ask the architect in the channel and neither starts until the answer.
+- The architect gives out no work itself and starts no worker.
+
+## What else stands?
+- The queue limit is one for all, and so is the count above which no new hunt is started: `queue-limit.md` names both.
+- Earlier hunts: `bug-hunt-areas-*.md`. Design templates stay paused (`coordinator-no-plans.md`).
+- A decision question goes to the architect (`architect-asking.md`); the architect looks at landed screens where the owner assigned it (`architect-looks-at-landed-screen.md`).
 
 ## Until when?
 - Until the owner says otherwise in the channel. This file is then corrected, or deleted when the usual rules of `coordinator.md` and `coordinator-workers.md` hold again.
 
-Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/architect.md
+Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/memory-names-no-agent.md, docs/memory/workflow/queue-limit.md

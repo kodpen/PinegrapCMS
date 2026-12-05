@@ -114,7 +114,7 @@ function erp_cash_post($movement)
             '" . escape($movement['direction'] ?? 'in') . "',
             '" . $amount . "',
             '" . escape($currency) . "',
-            '" . escape((string) $exchange_rate) . "',
+            '" . escape(erp_rate_text($exchange_rate)) . "',
             '" . escape($movement['exchange_rate_date'] ?? ($movement['doc_date'] ?? date('Y-m-d'))) . "',
             '" . escape($movement['exchange_rate_source'] ?? '') . "',
             '" . $amount_base . "',
@@ -208,6 +208,87 @@ function erp_till_kind_refusal($stored_kind, $kind, $balance)
     }
 
     return lang('A till below zero cannot be made a cash till.');
+}
+
+/**
+ * Why a till cannot be set to passive, or ''.
+ *
+ * A passive till is left out of the Cash and Bank total, the cash forecast
+ * and every till picker, so money still in it dropped out of every summary
+ * while it was still there. It is emptied with a transfer first; a till
+ * already passive, or one staying active, is saved as it is.
+ *
+ * @param int|string $stored_active  is_active as stored now
+ * @param int|string $active         is_active asked for ('0' or '1')
+ * @param int        $balance        minor units: the opening figure to be
+ *                                   saved plus every movement
+ * @return string
+ */
+function erp_till_passive_refusal($stored_active, $active, $balance)
+{
+    if (((int) $stored_active !== 1) || ((string) $active !== '0') || ((int) $balance === 0)) {
+        return '';
+    }
+
+    return lang('This till still holds money. Move it to another till with a transfer before setting this one to passive.');
+}
+
+/**
+ * The rate a transfer between two foreign-currency tills is written at: the
+ * day's recorded rate, the one sent only when none is recorded, and 0 when
+ * there is neither, so the caller refuses rather than writing one to one.
+ *
+ * @param array|false|null $known  erp_fx_rate_for() result
+ * @param mixed            $sent   a rate the caller was given
+ * @return float
+ */
+function erp_transfer_rate_pick($known, $sent)
+{
+    if (is_array($known) && ((float) ($known['rate'] ?? 0) > 0)) {
+        return (float) $known['rate'];
+    }
+
+    return ((float) $sent > 0) ? (float) $sent : 0.0;
+}
+
+/**
+ * Why a receipt's rate cannot be written, or '': a rate the rate column
+ * cannot store, or an amount whose base figure at that rate is no longer a
+ * true integer (a mistyped rate wrote a base figure nobody can read back).
+ *
+ * @param int   $amount         minor units in the receipt's currency
+ * @param float $exchange_rate  base units per unit
+ * @return string
+ */
+function erp_receipt_rate_refusal($amount, $exchange_rate)
+{
+    if (($refusal = erp_exchange_rate_refusal($exchange_rate)) !== '') {
+        return $refusal;
+    }
+
+    if (!erp_base_amount_fits($amount, $exchange_rate)) {
+        return lang('The amount is too large in the home currency.');
+    }
+
+    return '';
+}
+
+/**
+ * The box a receipt's rate refusal belongs on: 'exchange_rate' for a rate
+ * the column cannot store, 'amount' for a base figure past the bound, ''
+ * when erp_receipt_rate_refusal() has nothing to say.
+ *
+ * @param int   $amount         minor units in the receipt's currency
+ * @param float $exchange_rate  base units per unit
+ * @return string
+ */
+function erp_receipt_rate_refusal_field($amount, $exchange_rate)
+{
+    if (erp_exchange_rate_refusal($exchange_rate) !== '') {
+        return 'exchange_rate';
+    }
+
+    return erp_base_amount_fits($amount, $exchange_rate) ? '' : 'amount';
 }
 
 /**
@@ -400,6 +481,9 @@ function erp_post_receipt_check($data)
     if ($exchange_rate <= 0) {
         return lang('Enter an exchange rate greater than zero.');
     }
+    if (($refusal = erp_receipt_rate_refusal($amount, $exchange_rate)) !== '') {
+        return $refusal;
+    }
 
     // A till holds one currency; its balance is a plain sum of its movements.
     // Only checked while the feature is on: before it, every till was written
@@ -581,11 +665,14 @@ function erp_post_receipt($data)
 
     if ($invoice_id > 0) {
 
+        // Read again inside the transaction, with the row locked: two
+        // receipts at once (two tabs, the invoice screen and a bank line, an
+        // API retry) both read the same open amount without it, each closed
+        // all of it, and the invoice read as paid twice over. The second
+        // waits here for the first to commit and sees what it allocated.
         $invoice = db_item("SELECT id, account_id, direction, doc_type, currency, full_number, grand_total, grand_total_base, paid_total, status
-            FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+            FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
 
-        // Read again inside the transaction: the invoice may have been
-        // closed since erp_post_receipt_check() looked.
         if (($refusal = erp_receipt_invoice_refusal($invoice, $account_id, $currency, $is_collection)) !== '') {
             erp_tx_rollback();
             return $fail($refusal);
@@ -712,8 +799,23 @@ function erp_post_transfer($data)
         }
 
         if ($currency !== erp_base_currency()) {
-            $known = erp_fx_rate_for($currency, (string) ($data['doc_date'] ?? date('Y-m-d')));
-            $exchange_rate = is_array($known) ? (float) $known['rate'] : (float) ($data['exchange_rate'] ?? 1);
+            $exchange_rate = erp_transfer_rate_pick(erp_fx_rate_for($currency, (string) ($data['doc_date'] ?? date('Y-m-d'))), $data['exchange_rate'] ?? 0);
+
+            // Without a rate the base figures came out one to one: a transfer
+            // of 1,000 USD counted as 1,000 in the store's currency.
+            if ($exchange_rate <= 0) {
+                return $fail(lang(array(
+                    'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates, then record the transfer.',
+                    'vars' => array($currency, prepare_form_data_for_output((string) ($data['doc_date'] ?? date('Y-m-d')), 'date')),
+                )));
+            }
+
+            // A rate sent by the API stands in when none is recorded: one the
+            // rate column cannot store, or a base figure past the integer
+            // range, is refused before either row is written.
+            if (($refusal = erp_receipt_rate_refusal($amount, $exchange_rate)) !== '') {
+                return $fail($refusal);
+            }
         }
     }
 

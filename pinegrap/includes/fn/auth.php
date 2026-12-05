@@ -697,24 +697,7 @@ function pg_member_register($form, $opts = array())
     require_once(PG_FUNCTIONS_DIR . '/connect_user_to_order.php');
     connect_user_to_order();
 
-    if (REGISTRATION_EMAIL_ADDRESS) {
-        // Staff read the software language and follow the link from their
-        // mailbox: build the notice outside the page's language and point
-        // its link at the site's own host, never the sign-up's Host header.
-        list($subject, $body) = pg_staff_lang(function () {
-            return array(
-                lang('Registration Confirmation'),
-                get_registration_confirmation_screen(HOSTNAME_SETTING));
-        });
-
-        email(array(
-            'to'                 => REGISTRATION_EMAIL_ADDRESS,
-            'from_name'          => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject'            => $subject,
-            'format'             => 'html',
-            'body'               => $body));
-    }
+    pg_member_registration_notice();
 
     $form->remove();
 
@@ -722,6 +705,37 @@ function pg_member_register($form, $opts = array())
     $out['user_id']    = $new_user_id;
     $out['contact_id'] = $contact_id;
     return $out;
+}
+
+/**
+ * Tells the Registration e-mail address (Site Settings, Security) that a
+ * member account was opened: the sign-up form and an account opened by a
+ * provider sign-in (signin.php). The notice names the account signed in in
+ * this session, so it is sent after pg_session_sign_in(). Nothing when no
+ * address is set.
+ */
+function pg_member_registration_notice()
+{
+    if (!defined('REGISTRATION_EMAIL_ADDRESS') || !REGISTRATION_EMAIL_ADDRESS) {
+        return;
+    }
+
+    // Staff read the software language and follow the link from their
+    // mailbox: build the notice outside the page's language and point its
+    // link at the site's own host, never the sign-up's Host header.
+    list($subject, $body) = pg_staff_lang(function () {
+        return array(
+            lang('Registration Confirmation'),
+            get_registration_confirmation_screen(HOSTNAME_SETTING));
+    });
+
+    email(array(
+        'to'                 => REGISTRATION_EMAIL_ADDRESS,
+        'from_name'          => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'subject'            => $subject,
+        'format'             => 'html',
+        'body'               => $body));
 }
 
 // Activate a membership from the 'membership_entrance' liveform: the checks
@@ -2032,6 +2046,38 @@ function pg_user_id_is_disabled($user_id)
     }
 
     return (int) db_value("SELECT user_disabled_at FROM user WHERE user_id = '" . (int) $user_id . "'") > 0;
+}
+
+// May this user row run a manager tool from its session: a manager or above
+// whose account is not disabled? The scripts that sign nobody in (the audit
+// buttons, the search index run, the Search and audits JSON calls) read the
+// session's account again with pg_session_manager_row(), because the session
+// outlives a disabled account until the next validate_user(). Pure.
+function pg_user_row_runs_manager_tools($row)
+{
+    if (!is_array($row) || !isset($row['user_role']) || pg_user_is_disabled($row)) {
+        return false;
+    }
+
+    return (int) $row['user_role'] < 3;
+}
+
+// The role and, once the column exists, the disabled stamp of a session's
+// account, for pg_user_row_runs_manager_tools(). Null for no or an unknown id.
+function pg_session_manager_row($user_id)
+{
+    $user_id = (int) $user_id;
+
+    if ($user_id <= 0) {
+        return null;
+    }
+
+    $row = db_item(
+        "SELECT user_role" . (pg_user_has_disabled_at() ? ', user_disabled_at' : '') . "
+        FROM user
+        WHERE user_id = '" . $user_id . "'");
+
+    return is_array($row) ? $row : null;
 }
 
 // A WHERE fragment that keeps disabled accounts out of a credential lookup

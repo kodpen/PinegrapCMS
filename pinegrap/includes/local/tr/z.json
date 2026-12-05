@@ -63,6 +63,7 @@
     "Zoo (Park Map)": "Hayvanat Bahçesi (Park Haritası)",
     "Zoo (Today's Schedule)": "Hayvanat Bahçesi (Bugünün Programı)",
     "Zoo Account Bar": "Hayvanat Bahçesi Hesap Çubuğu",
+    "Zoo Calendar": "Hayvanat Bahçesi Takvimi",
     "Zoo Director": "Hayvanat Bahçesi Müdürü",
     "Zoo E-mail Footer": "Hayvanat Bahçesi E-posta Alt Bilgisi",
     "Zoo E-mail Header": "Hayvanat Bahçesi E-posta Üst Bilgisi",
@@ -92,10 +93,12 @@
     "Zoom out": "Uzaklaştır",
     "Zoom out (-, or Ctrl and the wheel)": "Uzaklaştır (- ya da Ctrl ile tekerlek)",
     "Zoom the canvas in / out": "Canvas yakınlaştır / uzaklaştır",
+    "Zoom the text to twice its size without losing anything": "Metni hiçbir şey kaybetmeden iki katına büyütün",
     "Zoom with the mouse wheel": "Fare tekerleğiyle zoom",
     "Zooming": "Yakınlaşma",
     "zone": "bölge",
     "zone_ids names a zone that does not exist (GET /store/zones).": "zone_ids var olmayan bir bölgeyi gösteriyor (GET /store/zones).",
     "zoo ticket, day ticket, entry, aquarium, family": "hayvanat bahçesi bileti, günlük bilet, giriş, akvaryum, aile",
+    "zoo-calendar": "hayvanat-bahcesi-takvimi",
     "zoom, telephoto, periscope, concert": "yakınlaştırma, telefoto, periskop, konser"
 }

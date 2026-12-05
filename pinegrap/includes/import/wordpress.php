@@ -132,7 +132,8 @@ function pg_import_wp_shortcodes($html)
 /**
  * The classic editor's text as HTML: blocks apart by a blank line become
  * paragraphs and a single line break a <br>, as WordPress shows them. Text
- * the block editor wrote (it holds <p> already) stays as it is. Pure.
+ * the block editor wrote (it holds <p> or the editor's <!-- wp: --> block
+ * marks, which WordPress never gives paragraphs) stays as it is. Pure.
  *
  * @param string $html
  * @return string
@@ -141,7 +142,7 @@ function pg_import_wp_autop($html)
 {
     $html = trim(str_replace(array("\r\n", "\r"), "\n", (string) $html));
 
-    if (($html === '') || (preg_match('/<p[\s>]/i', $html) === 1)) {
+    if (($html === '') || (preg_match('/<p[\s>]/i', $html) === 1) || (strpos($html, '<!-- wp:') !== false)) {
         return $html;
     }
 

@@ -200,6 +200,23 @@ $ds_css = implode("\n", array(
 return array(
     'name'        => lang('Driving School'),
     'version'     => '1.1.4',
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Driving lesson'), 'minutes' => 60, 'price' => 5000),
+            array('name' => lang('Test preparation lesson'), 'minutes' => 90, 'price' => 7500),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '20:00')),
+            2 => array(array('08:00', '20:00')),
+            3 => array(array('08:00', '20:00')),
+            4 => array(array('08:00', '20:00')),
+            5 => array(array('08:00', '20:00')),
+            6 => array(array('08:00', '20:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 111,
     'icon'        => 'bi-car-front',
@@ -212,6 +229,8 @@ return array(
     // and palette.
     'look'        => 'bold',
     'palette'     => 'amber',
+    'palettes'    => array('royal', 'berry', 'amber'),
+    'looks'       => array('bold', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

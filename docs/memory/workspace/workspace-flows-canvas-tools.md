@@ -22,6 +22,7 @@ description: The flow canvas's tools (FE2): the add rail with group icons and th
 
 ## What is known not to fit yet?
 - Fit (the canvas core, `pg_graph_canvas.js`) keeps 48 px clear of the edges and knows neither the rail nor the strip: a box may be fitted under them.
+- It does know the side card: the adapter's `covered(rect)` gives the pixels a card takes from the viewport's right, and `fit()` centres the boxes in what is left (a cover leaving under 240 px is ignored). Before, a run opened with its waiting box fitted under the run's card (screen hunt #13120).
 - `freePlace()` steps down by whole grid steps (80 + 32 px), so a box added where another stands stays on the grid (a 72 px box made the step 104 px).
 
 ## Where is it tested and shown?

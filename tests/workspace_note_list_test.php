@@ -190,8 +190,9 @@ function test_workspace_note_list_row_is_a_list_row()
 
 	$rule = substr($css, $at, (int) strpos($css, '}', (int) $at) - $at);
 
-	pg_assert_contains('var(--pg-tint-select)', $rule, 'tinted with the select strength');
-	pg_assert_contains('box-shadow: inset 3px 0 0 var(--pg-accent);', $rule, 'the 3 px accent edge');
+	pg_assert_contains('background: var(--pg-thumb);', $rule, 'the raised fill');
+	pg_assert_contains('border-radius: var(--pg-radius-chip);', $rule, 'rounded, no square edge');
+	pg_assert_contains('box-shadow: inset 3px 0 0 var(--pg-accent), var(--pg-thumb-shadow);', $rule, 'the 3 px accent line');
 	pg_assert_false(strpos($css, '.ws-nb-item.active') !== false, 'no rule for the old filled box');
 	pg_assert_same(1, substr_count($css, "\n.pg-list-row {"), 'one definition of the list row');
 }
@@ -281,4 +282,149 @@ function workspace_note_list_test_rule($css, $selector)
 	$at = $found ? (int) $match[0][1] : 0;
 
 	return substr($css, $at, (int) strpos($css, '}', $at) - $at);
+}
+
+// The list's redraw (every 30 s, a return to the tab, a save) keeps the
+// keyboard focus: a row by its note, a control in a row or folder by its
+// place there, a fold button by what it folds; nothing outside the list.
+function test_workspace_note_list_focus_kept_on_redraw()
+{
+	$result = workspace_note_list_test_node('
+		var focused = null;
+
+		function make(attrs, kids) {
+			var made = {
+				attrs: attrs || {},
+				children: kids || [],
+				parentNode: null,
+				getAttribute: function (key) { return (this.attrs[key] === undefined) ? null : String(this.attrs[key]); },
+				focus: function (opts) { focused = this; this.opts = opts; },
+				all: function () {
+					var out = [];
+					this.children.forEach(function (kid) { out = out.concat([kid], kid.all()); });
+					return out;
+				},
+				querySelectorAll: function () { return this.all().filter(function (kid) { return kid.attrs.tab; }); },
+				querySelector: function (selector) {
+					var match = /^\[([a-z-]+)="([^"]*)"\]$/.exec(selector);
+
+					return this.all().filter(function (kid) { return kid.getAttribute(match[1]) === match[2]; })[0] || null;
+				}
+			};
+
+			made.children.forEach(function (kid) { kid.parentNode = made; });
+
+			return made;
+		}
+
+		function draw() {
+			var more = make({ tab: 1, name: "more" });
+			var row = make({ tab: 1, "data-note-id": 7, name: "row" }, [make({}, [more])]);
+			var toggle = make({ tab: 1, "aria-controls": "ws-nb-group-3", "data-group-id": 3, name: "toggle" });
+			var shared = make({ "data-group-id": 9 }, [make({ tab: 1, name: "a" }), make({ tab: 1, name: "b" })]);
+
+			return { list: make({}, [make({}, [toggle, row]), shared]), row: row, more: more, toggle: toggle, shared: shared };
+		}
+
+		var first = draw();
+		var spots = {
+			row: L.focusSpot(first.list, first.row),
+			more: L.focusSpot(first.list, first.more),
+			toggle: L.focusSpot(first.list, first.toggle),
+			inFolder: L.focusSpot(first.list, first.shared.children[1]),
+			outside: L.focusSpot(first.list, make({ "data-note-id": 7 })),
+			list: L.focusSpot(first.list, first.list),
+			none: L.focusSpot(first.list, null)
+		};
+		var again = draw();
+		var back = {};
+
+		["row", "more", "toggle", "inFolder"].forEach(function (key) {
+			focused = null;
+			L.focusBack(again.list, spots[key]);
+			back[key] = focused ? focused.attrs.name : null;
+		});
+
+		var gone = L.focusBack(make({}, []), spots.row);
+		var lost = { selector: spots.more.selector, index: 5 };
+
+		focused = null;
+		L.focusBack(again.list, lost);
+
+		return {
+			spots: spots,
+			back: back,
+			gone: gone,
+			lostControl: focused ? focused.attrs.name : null,
+			noScroll: again.row.opts
+		};
+	');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('selector' => '[data-note-id="7"]', 'index' => -1), $result['spots']['row'], 'a row by its note');
+	pg_assert_same(array('selector' => '[data-note-id="7"]', 'index' => 0), $result['spots']['more'], 'the ⋯ of a row by its place in the row');
+	pg_assert_same(array('selector' => '[aria-controls="ws-nb-group-3"]', 'index' => -1), $result['spots']['toggle'], 'a fold button by what it folds');
+	pg_assert_same(array('selector' => '[data-group-id="9"]', 'index' => 1), $result['spots']['inFolder'], 'a control in a shared folder by its place there');
+	pg_assert_same(null, $result['spots']['outside'], 'the focus outside the list: nothing kept');
+	pg_assert_same(null, $result['spots']['list'], 'the list itself: nothing kept');
+	pg_assert_same(null, $result['spots']['none'], 'no focus: nothing kept');
+	pg_assert_same(array('row' => 'row', 'more' => 'more', 'toggle' => 'toggle', 'inFolder' => 'b'), $result['back'], 'the focus back on the same place in the list drawn anew');
+	pg_assert_same(null, $result['gone'], 'the note gone from the list: nothing focused');
+	pg_assert_same('row', $result['lostControl'], 'the control gone: the row itself');
+	pg_assert_same(array('preventScroll' => true), $result['noScroll'], 'the list keeps its own scroll place');
+}
+
+// startNotes() in workspace.js: a failed save keeps the note open with its
+// words (no other note, New note, My highlights, Import or lock pane takes
+// its place), deleting another note leaves the open note's save waiting,
+// a ?note= that is refused falls back to the screen's own opening, and
+// every row carries its note for the focus kept on a redraw.
+function test_workspace_note_list_screen_keeps_words_link_focus()
+{
+	$main = workspace_note_list_test_source('assets/js/workspace.js');
+	$start = strpos($main, 'function startNotes(root)');
+
+	pg_assert_true($start !== false, 'startNotes() is there');
+
+	$notes = substr($main, (int) $start, (int) strpos($main, 'function viewBack(', (int) $start) - (int) $start);
+
+	pg_assert_contains("return !(current && dirty && editable());", $notes, 'leaving waits for the words to be saved');
+	pg_assert_contains("return (fresh ? Promise.resolve(true) : savedToLeave()).then(function (ok) {", $notes, 'another note opens only once the open one is saved');
+	pg_assert_contains("myHighlights.addEventListener('click', function () { savedToLeave().then(function (ok) { if (ok) { openHighlights(); } }); });", $notes);
+	pg_assert_contains("action: function () { savedToLeave().then(function (ok) { if (ok) { openImport(); } }); } });", $notes);
+	pg_assert_same(4, substr_count($notes, 'savedToLeave().then('), 'New note, My highlights, Import and the lock pane wait for the save');
+	pg_assert_false(strpos($notes, 'save().then(openHighlights)') !== false, 'no My highlights over unsaved words');
+	pg_assert_contains("if (current && current.id === note.id) {\n                    clearTimeout(saveTimer);", $notes, 'only the deleted note\'s own save is stopped');
+	pg_assert_contains("openNote(wanted).then(function (opened) {\n                    if (!opened && !current) {\n                        remember(0);\n                        openFirst();", $notes, 'a refused ?note= opens as with no address');
+	pg_assert_contains("item.dataset.noteId = String(note.id);", $notes, 'every row carries its note');
+	pg_assert_contains("var focusAt = window.PGWsNoteList.focusSpot(list, document.activeElement);", $notes, 'the focus is read before the list is emptied');
+	pg_assert_contains("window.PGWsNoteList.focusBack(list, focusAt);", $notes, 'and put back after the redraw');
+}
+
+// Board L4 of the rounder look: My notes' bar is the list bar of L1 under
+// 576 px (the round filled New note, the search, "⋯" holding My
+// highlights and Lock), no "new" in the bar while the empty card holds
+// it, the screen in the .pg-round scope, and on a phone an open note
+// takes the screen without the bar.
+function test_workspace_notes_bar_rounder_look()
+{
+	$main = workspace_note_list_test_source('assets/js/workspace.js');
+	$lock = workspace_note_list_test_source('assets/js/workspace_note_lock.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains("var frame = el('div', 'ws-bar-frame pg-round');", $main);
+	pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar ws-bar-list');", $main);
+	pg_assert_contains("var layout = el('div', 'ws-nb pg-round');", $main);
+	pg_assert_contains("button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('notes_new'))", $main, 'the round New note, named');
+	pg_assert_contains("lockButton.classList.add('d-none', 'sm:d-inline-flex');", $main, 'Lock goes into "⋯" on a phone');
+	pg_assert_contains("items.push({ icon: 'bi-lock', label: t('nlock_lock'), action: function () { lockButton.wsAnchor = barMore; lockButton.click(); } });", $main);
+	pg_assert_contains('node.wsAnchor', $lock, 'the lock menu opens under "⋯"');
+	pg_assert_contains("button('pg-icon-button ws-nb-bar-more ws-more', '', 'bi-three-dots', t('more'))", $main);
+	pg_assert_contains('newNote.hidden = on;', $main, 'no New note in the bar of an empty screen');
+	pg_assert_contains("fill: true, onClick: function () { startNew(); }", $main, 'the empty card\'s New note is filled');
+	pg_assert_contains("#ws-root.ws-nb-open > .ws-bar-frame:not(.ws-bar-none) {\n    display: none;", $css, 'an open note on a phone has no bar over it');
+	pg_assert_false(strpos($main, "barLabel(window.PGWsNoteLock.button(") !== false, 'no icon-only Lock on a phone');
 }

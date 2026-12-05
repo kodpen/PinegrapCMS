@@ -193,6 +193,33 @@ function api_fault_answering($mark = false) {
 
 }
 
+// The cross-origin headers among those the request collected: the allowed
+// origin and its Vary, with the headers a script may read. The rest (rate
+// limit, Retry-After, Location) belonged to the answer the fault replaced.
+function api_fault_cors_headers($extra) {
+
+	$headers = array();
+
+	foreach ((array)$extra as $name => $value) {
+
+		if ((stripos((string)$name, 'Access-Control-') === 0) || (strcasecmp((string)$name, 'Vary') === 0)) {
+
+			$headers[$name] = $value;
+
+		}
+
+	}
+
+	if (empty($headers) || !function_exists('api_with_exposed_headers')) {
+
+		return $headers;
+
+	}
+
+	return api_with_exposed_headers($headers);
+
+}
+
 // Writes the fault's answer without api_send(): what the shared code or PHP
 // printed is dropped, the status and headers set when they still can be, then
 // the request is logged. Written once per request.
@@ -229,6 +256,19 @@ function api_fault_write() {
 		header('X-Request-Id: ' . $request_id);
 
 		header('Cache-Control: no-store');
+
+		// A listed browser origin reads this answer as it reads every other
+		// one (includes/api/cors.php); without these a page sees only a
+		// network error and never the request id.
+		if (function_exists('api_extra_headers')) {
+
+			foreach (api_fault_cors_headers(api_extra_headers()) as $name => $value) {
+
+				header($name . ': ' . $value);
+
+			}
+
+		}
 
 		echo (string)pg_json_encode_answer($body);
 

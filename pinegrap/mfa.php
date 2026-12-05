@@ -506,7 +506,7 @@ if (($mode === 'setup') && !empty($pending['codes'])) {
                 <button type="submit" name="pg_mfa_action" value="sms_send" class="btn btn-outline theme-secondary w-100" formnovalidate="formnovalidate"><i class="bi bi-chat-dots me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Send a code by SMS to {var:1}', 'vars' => array(pg_sms_code_masked($sms_number))))) . '</button>
             </form>';
 
-        if (pg_sms_signin_sent($user_id)) {
+        if (pg_sms_signin_sent($user_id, $sms_number)) {
             $sms_block .= '<form name="mfa_sms_verify" action="' . $form_action . '" method="post" autocomplete="off" class="mb-5">
                 ' . $hidden . '
                 <div class="mb-3">

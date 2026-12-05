@@ -428,6 +428,20 @@ function pg_picker_values($raw, $value)
 }
 
 /**
+ * The key a stored value is matched to its row with: an id as a whole
+ * number, a name in lower case, since files.name is compared without case
+ * (a hand-typed "Logo.PNG" reads the row "logo.png"). Pure.
+ *
+ * @param mixed  $value
+ * @param string $kind_value 'id' or 'name'
+ * @return int|string
+ */
+function pg_picker_value_key($value, $kind_value)
+{
+    return ($kind_value === 'id') ? (int) $value : strtolower((string) $value);
+}
+
+/**
  * Whether a user may use a folder in a picker: never the Recycle Bin or a
  * folder inside it, and for a role 3 user only a folder they may edit. Pure.
  *
@@ -492,15 +506,13 @@ function pg_picker_kind_types($kind)
  */
 function pg_picker_files_where($kind, $public_where, $bin_ids, $folders, $folder = null)
 {
-    $where = array("(name != '')", '(attachment = 0)');
+    // Files without a folder belong to other modules: an ERP document's
+    // kept PDF (erp/archive.php) is in no File Manager folder, and
+    // get_file.php serves it only with the ERP right.
+    $where = array("(name != '')", '(attachment = 0)', '(folder > 0)');
 
     if (empty($kind['design'])) {
         $where[] = '(design = 0)';
-    }
-
-    // Files without a folder belong to other modules (ERP documents).
-    if (!empty($kind['channel'])) {
-        $where[] = '(folder > 0)';
     }
 
     $types = array();
@@ -1467,7 +1479,7 @@ function pg_picker_resolve_answer($request, $user)
         $public = !empty($kind['public']) ? pg_public_folder_ids() : array();
 
         foreach ((is_array($rows) ? $rows : array()) as $row) {
-            $key = ($kind['value'] === 'id') ? (int) $row['id'] : (string) $row['name'];
+            $key = pg_picker_value_key(($kind['value'] === 'id') ? $row['id'] : $row['name'], $kind['value']);
 
             if (!isset($found[$key])) {
                 $row['offline'] = !empty($kind['public']) && !in_array((int) $row['folder'], $public, true);
@@ -1477,7 +1489,7 @@ function pg_picker_resolve_answer($request, $user)
     }
 
     foreach ($request['values'] as $value) {
-        $row = $found[$value] ?? null;
+        $row = $found[($kind['source'] === 'pages') ? $value : pg_picker_value_key($value, $kind['value'])] ?? null;
         $folder = ($row === null) ? 0 : (int) (($kind['source'] === 'pages') ? $row['page_folder'] : $row['folder']);
         $binned = ($row !== null) && in_array($folder, array_map('intval', $bin_ids), true);
         $visible = ($row !== null) && (($granted === null) || in_array(pg_picker_value_folder($folder, $binned, $row['original_parent_id'] ?? null), $granted, true));

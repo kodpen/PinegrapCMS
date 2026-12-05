@@ -217,6 +217,29 @@ function ws_guest_link_url($token)
 }
 
 /**
+ * Why a guest's link cannot be made as chosen, '' when it can: a one-time
+ * link always can, a timed one only for a time the forms offer and no
+ * longer than WS_GUEST_LONGEST. Asked before anything is written, so a
+ * wrong choice leaves no room behind and opens no ended one. Pure but for
+ * lang().
+ *
+ * @param string $mode      once | timed
+ * @param int    $duration  seconds, for a timed link
+ * @param array  $durations pg_short_link_durations()
+ * @return string
+ */
+function ws_guest_link_choice_error($mode, $duration, $durations)
+{
+    $duration = (int) $duration;
+
+    if (($mode === 'timed') && (!isset($durations[$duration]) || ($duration > WS_GUEST_LONGEST))) {
+        return lang('Choose how long the link is valid.');
+    }
+
+    return '';
+}
+
+/**
  * Gives the guest a new way in. The links given before that are still open
  * are closed: one guest, one link.
  *
@@ -238,9 +261,10 @@ function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
 
     $mode = ($mode === 'timed') ? 'timed' : 'once';
     $duration = (int) $duration;
+    $refusal = ws_guest_link_choice_error($mode, $duration, pg_short_link_durations());
 
-    if (($mode === 'timed') && (!isset(pg_short_link_durations()[$duration]) || ($duration > WS_GUEST_LONGEST))) {
-        return $fail(lang('Choose how long the link is valid.'));
+    if ($refusal !== '') {
+        return $fail($refusal);
     }
 
     $now = time();
@@ -312,6 +336,13 @@ function ws_guest_start($viewer, $data)
         return $fail(lang('Write the name of the guest.'), 'guest_name');
     }
 
+    // The link's choice before the room is made: a refused one leaves no room.
+    $refusal = ws_guest_link_choice_error((string) ($data['mode'] ?? 'once'), (int) ($data['duration'] ?? 0), pg_short_link_durations());
+
+    if ($refusal !== '') {
+        return $fail($refusal, 'duration');
+    }
+
     // A name of its own among the open channels.
     $base = ws_channel_clean_name(lang('Guest') . ' · ' . $name . (($topic !== '') ? ' · ' . $topic : ''));
     $room = $base;
@@ -380,6 +411,13 @@ function ws_guest_relink($viewer, $channel, $mode, $duration)
 
     if (!$guest || !ws_can_host_guests($viewer) || !ws_channel_membership($channel['id'], $viewer['id'])) {
         return array('ok' => false, 'error' => lang('Only staff in this room can give its guest a link.'), 'url' => '');
+    }
+
+    // A refused choice opens no ended room.
+    $refusal = ws_guest_link_choice_error((string) $mode, (int) $duration, pg_short_link_durations());
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'url' => '');
     }
 
     if ((int) $guest['ended_at'] > 0) {
@@ -651,6 +689,13 @@ function ws_channel_share_change($viewer, $channel, $guest_id, $what, $mode = 'o
     if ($what === 'relink') {
         if ((int) $channel['archived_at'] > 0) {
             return array('ok' => false, 'error' => lang('This channel is archived. It can be read but not written in.'), 'url' => '');
+        }
+
+        // A refused choice opens no ended share.
+        $refusal = ws_guest_link_choice_error((string) $mode, (int) $duration, pg_short_link_durations());
+
+        if ($refusal !== '') {
+            return array('ok' => false, 'error' => $refusal, 'url' => '');
         }
 
         if ((int) $guest['ended_at'] > 0) {
@@ -963,6 +1008,23 @@ function ws_guest_cookie($secret, $expires = 0)
 }
 
 /**
+ * Is the cookie of this session sent again, to run WS_GUEST_IDLE from now?
+ * A session from a one-time link has no end of its own and lasts while it is
+ * used; its cookie, set at the claim, would end WS_GUEST_IDLE after it
+ * however often the guest came back. Renewed when the session's seen time is
+ * written (once a minute at most); a timed link's cookie runs to the link's
+ * end. Pure.
+ *
+ * @param array $session ws_guest_sessions row: expires_at, last_seen_at
+ * @param int   $now
+ * @return bool
+ */
+function ws_guest_cookie_renewed($session, $now)
+{
+    return ((int) ($session['expires_at'] ?? 0) === 0) && ((int) ($session['last_seen_at'] ?? 0) < ((int) $now - 60));
+}
+
+/**
  * The first three parts of the guest's address (IPv4), or the first four
  * groups (IPv6): enough to tell two places apart, not a person.
  *
@@ -1055,6 +1117,10 @@ function ws_guest_context($fresh = false)
     if ((int) $session['last_seen_at'] < ($now - 60)) {
         db("UPDATE ws_guest_sessions SET last_seen_at = '" . $now . "' WHERE id = '" . (int) $session['id'] . "'");
         db("UPDATE ws_guests SET last_seen_at = '" . $now . "' WHERE id = '" . (int) $guest['id'] . "'");
+
+        if (ws_guest_cookie_renewed($session, $now) && !headers_sent()) {
+            ws_guest_cookie($secret, 0);
+        }
     }
 
     return $context = array('session' => $session, 'guest' => $guest, 'channel' => $channel);
@@ -1076,8 +1142,14 @@ function ws_guest_clean_text($text)
     $text = preg_replace('/<[@#!][a-z_]*:?\d*>/i', '', $text);
     $text = str_replace(array('<', '>'), array('‹', '›'), $text);
 
-    // Titled blocks, code fences and commands are not a guest's either.
-    $text = preg_replace('/^\s*(:::|```|\/)/mu', '', $text);
+    // Titled blocks, code fences and commands are not a guest's either. Taken
+    // until none is left: one pass left "```" of "``````" behind.
+    do {
+        $before = $text;
+        $text = preg_replace('/^\s*(:::|```|\/)/mu', '', $text);
+    } while (is_string($text) && ($text !== $before));
+
+    $text = (string) $text;
 
     return trim(mb_substr($text, 0, WS_GUEST_MESSAGE_MAX));
 }
@@ -1358,6 +1430,33 @@ function ws_guest_file_reached($row, $channel_id, $floor, $agent_apps, $mcp_answ
     }
 
     return in_array(ws_guest_line_sender($row, $agent_apps, $mcp_answer), array('person', 'agent'), true);
+}
+
+/**
+ * Whether the message a line answers is quoted to the guest: a message,
+ * decision or note the guest page lists, in the guest's room, after its
+ * clear floor, not deleted. What came before a clear is the team's, so an
+ * answer to it (a guest's parent_id is any id they send) quotes nothing.
+ * Pure.
+ *
+ * @param array|null|false $row        id, channel_id, deleted_at, sender_kind, sender_id, kind
+ * @param int              $channel_id the guest's room
+ * @param int              $floor      ws_guest_room_floor()
+ * @param int[]            $agent_apps ws_guest_agent_apps() keys
+ * @param bool             $mcp_answer the message is an MCP agent's answer
+ * @return bool
+ */
+function ws_guest_quote_reached($row, $channel_id, $floor, $agent_apps, $mcp_answer = false)
+{
+    if (!is_array($row) || ((int) ($row['deleted_at'] ?? 0) !== 0) || !in_array((string) ($row['kind'] ?? ''), array('message', 'decision', 'note'), true)) {
+        return false;
+    }
+
+    if (((int) $channel_id <= 0) || ((int) ($row['channel_id'] ?? 0) !== (int) $channel_id) || !ws_guest_message_in_reach((int) ($row['id'] ?? 0), $floor)) {
+        return false;
+    }
+
+    return ws_guest_line_sender($row, $agent_apps, $mcp_answer) !== '';
 }
 
 /**
@@ -1655,13 +1754,12 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
         );
 
         if ((int) $row['parent_id'] > 0) {
-            $quoted = db_item("SELECT id, sender_kind, sender_id, body, deleted_at, kind FROM ws_messages
+            $quoted = db_item("SELECT id, channel_id, sender_kind, sender_id, body, deleted_at, kind FROM ws_messages
                 WHERE id = '" . (int) $row['parent_id'] . "' AND channel_id = '" . $channel_id . "'");
 
             $quoted_mcp = is_array($quoted) && function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map(array((int) $quoted['id'])) : array();
-            $quoted_line = is_array($quoted) ? ws_guest_line_sender($quoted, array_keys($agent_apps), !empty($quoted_mcp)) : '';
 
-            if (is_array($quoted) && ((int) $quoted['deleted_at'] === 0) && in_array($quoted['kind'], array('message', 'decision', 'note'), true) && ($quoted_line !== '')) {
+            if (ws_guest_quote_reached($quoted, $channel_id, $floor, array_keys($agent_apps), !empty($quoted_mcp))) {
                 $quoted_body = (string) $quoted['body'];
 
                 if (!empty($quoted_mcp)) {
@@ -1852,6 +1950,30 @@ function ws_guest_person_line($message_id)
 }
 
 /**
+ * Whether a poll takes the guest's vote: its question a message of the
+ * guest's room, after its clear floor, not deleted (a deleted question takes
+ * no vote, as in the panel and the API: ws_poll_vote_check()). Pure.
+ *
+ * @param array|null $poll       channel_id, message_id
+ * @param array|null $message    the poll's message: id, channel_id, deleted_at
+ * @param int        $channel_id the guest's room
+ * @param int        $floor      ws_guest_room_floor()
+ * @return bool
+ */
+function ws_guest_poll_reached($poll, $message, $channel_id, $floor)
+{
+    if (!is_array($poll) || !is_array($message) || ((int) $channel_id <= 0)) {
+        return false;
+    }
+
+    return ((int) ($poll['channel_id'] ?? 0) === (int) $channel_id)
+        && ((int) ($message['id'] ?? 0) === (int) ($poll['message_id'] ?? 0))
+        && ((int) ($message['channel_id'] ?? 0) === (int) $channel_id)
+        && ((int) ($message['deleted_at'] ?? 0) === 0)
+        && ws_guest_message_in_reach((int) $message['id'], $floor);
+}
+
+/**
  * The guest's vote in a poll of their room, replacing the one before; an
  * empty choice takes it back.
  *
@@ -1864,9 +1986,9 @@ function ws_guest_person_line($message_id)
 function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '')
 {
     $poll = function_exists('ws_poll') ? ws_poll((int) $poll_id) : null;
+    $message = $poll ? db_item("SELECT id, channel_id, deleted_at FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'") : null;
 
-    if (!$poll || ((int) $poll['channel_id'] !== (int) $context['channel']['id']) || !ws_guest_votes_ready()
-        || !ws_guest_message_in_reach($poll['message_id'], ws_guest_room_floor($context['channel']['id']))) {
+    if (!ws_guest_votes_ready() || !ws_guest_poll_reached($poll, is_array($message) ? $message : null, (int) $context['channel']['id'], ws_guest_room_floor($context['channel']['id']))) {
         return array('ok' => false, 'error' => lang('Invalid request.'));
     }
 
@@ -2071,8 +2193,10 @@ function ws_guest_send($context, $text, $parent_id = 0)
     $guest = $context['guest'];
     $parent_id = (int) $parent_id;
 
+    // Only a message of the current conversation: one from before a clear
+    // is never quoted back to the guest.
     if (($parent_id > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "' AND deleted_at = 0 AND kind = 'message'
+        WHERE id = '" . $parent_id . "' AND " . ws_guest_message_reach_sql($channel['id'], ws_guest_room_floor($channel['id'])) . " AND kind = 'message'
         AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps()))) === 0)) {
         $parent_id = 0;
     }
@@ -2193,11 +2317,36 @@ function ws_guests_js_config($viewer)
  */
 function ws_guest_signature($context)
 {
+    $channel_id = (int) $context['channel']['id'];
     $row = db_item("SELECT MAX(id) AS last_id, COUNT(*) AS total,
             MAX(GREATEST(edited_at, deleted_at, touched_at, marked_at)) AS changed
-        FROM ws_messages WHERE channel_id = '" . (int) $context['channel']['id'] . "'");
+        FROM ws_messages WHERE channel_id = '" . $channel_id . "'");
 
-    return is_array($row) ? ((int) $row['last_id'] . '.' . (int) $row['total'] . '.' . (int) $row['changed']) : '';
+    // A task card's state, title and due date change in ws_tasks and touch
+    // no message: the sum of its tasks' times grows with every change.
+    $tasks = function_exists('ws_task') ? (int) db_value("SELECT SUM(t.updated_at) FROM ws_messages m
+        INNER JOIN ws_tasks t ON t.id = m.task_id
+        WHERE m.channel_id = '" . $channel_id . "' AND m.kind = 'task' AND m.task_id > 0 AND m.deleted_at = 0
+        AND m.id > '" . ws_guest_room_floor($channel_id) . "'") : 0;
+
+    return ws_guest_signature_mark(is_array($row) ? $row : null, $tasks);
+}
+
+/**
+ * The mark ws_guest_signature() answers: the room's messages and, after a
+ * dot, its task cards' times when it has any. Pure.
+ *
+ * @param array|null $row   last_id, total, changed
+ * @param int        $tasks the sum of the task cards' updated_at
+ * @return string
+ */
+function ws_guest_signature_mark($row, $tasks)
+{
+    if (!is_array($row)) {
+        return '';
+    }
+
+    return (int) ($row['last_id'] ?? 0) . '.' . (int) ($row['total'] ?? 0) . '.' . (int) ($row['changed'] ?? 0) . (((int) $tasks > 0) ? '.' . (int) $tasks : '');
 }
 
 /**

@@ -824,6 +824,10 @@ function erp_api_invoices_return($params)
         api_fail(422, 'period_locked', $refusal, 'issue_date');
     }
 
+    if (($refusal = erp_return_date_refusal($invoice, $issue_date)) !== '') {
+        api_fail_validation($refusal, 'issue_date');
+    }
+
     api_dry_run_stop('created', 'erp_invoice_return', array(
         'invoice_id' => (int) $invoice['id'],
         'issue_date' => $issue_date,

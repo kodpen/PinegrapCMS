@@ -758,7 +758,8 @@ function pg_zone_form_delete_confirm($products, $methods, $stranded_products, $s
  * (get_valid_zones_for_destination(), get_tax_rate_for_address()), so a
  * zone with no country matches no address, whatever states it keeps: its
  * methods are never offered, a tax zone charges no tax. A state delete
- * leaves every country, so it empties none.
+ * drops a country only from a zone that names no other state of it
+ * (pg_store_state_zone_changes()); Edit State names those zones itself.
  *
  * @param string $kind 'state' or 'country'
  * @param int    $id   the state's or the country's id

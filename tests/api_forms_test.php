@@ -814,6 +814,24 @@ function test_api_forms_upload_file_refusal()
 	}
 }
 
+// An image field takes only a picture, also when the file was filed for
+// another upload field that shares its upload folder: the screen's image
+// check (pg_coll_check_field()) reads only a screen's upload.
+function test_api_forms_upload_file_refusal_image_field()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+
+	$image = array('id' => 4, 'name' => 'cover', 'type' => 'file upload', 'upload_folder_id' => 8, 'kind' => 'image');
+	$other = array('id' => 5, 'name' => 'cv', 'type' => 'file upload', 'upload_folder_id' => 8, 'kind' => '');
+	$editor = api_forms_test_owner(3, true);
+	$pdf = api_forms_test_file(array('name' => 'brochure.pdf'));
+
+	pg_assert_true(api_form_upload_file_refusal($pdf, $image, $editor, 0) !== '', 'a PDF on an image field');
+	pg_assert_true(api_form_upload_file_refusal(api_forms_test_file(array('name' => 'cover.PDF')), $image, $editor, 0) !== '', 'whatever the case of its extension');
+	pg_assert_same('', api_form_upload_file_refusal(api_forms_test_file(), $image, $editor, 0), 'a picture on an image field');
+	pg_assert_same('', api_form_upload_file_refusal($pdf, $other, $editor, 0), 'a PDF on any other upload field');
+}
+
 // What a file for an upload field may be: an image field takes pictures,
 // any other upload field what POST /files takes.
 function test_api_forms_upload_field_types()
@@ -978,4 +996,37 @@ function test_api_forms_update_holds_required_fields()
 
 	$update = api_forms_test_function_source('api_form_submission_update');
 	pg_assert_true(strpos($update, 'api_form_update_required_refusal(') < strpos($update, 'api_dry_run_stop('), 'checked before the rehearsal stops');
+}
+
+// The values an update's address check reads: the Title and slug fields, as
+// sent or else as stored; null when the update sends neither, so a record
+// whose address does not change is not checked.
+function test_api_forms_update_address_values()
+{
+	$fields = array(
+		array('id' => 1, 'name' => 'title', 'type' => 'text box', 'rss_field' => 'title'),
+		array('id' => 2, 'name' => 'slug', 'type' => 'text box', 'rss_field' => ''),
+		array('id' => 3, 'name' => 'body', 'type' => 'text area', 'rss_field' => 'description'),
+	);
+	$kinds = array(2 => array('kind' => 'slug'));
+	$stored = array(1 => 'Old title', 2 => 'old-slug', 3 => 'Text');
+
+	pg_assert_same(null, api_form_update_address_values($fields, $kinds, array(3 => 'New text'), $stored), 'neither sent');
+	pg_assert_same(array(1 => 'New title', 2 => 'old-slug'), api_form_update_address_values($fields, $kinds, array(1 => 'New title'), $stored), 'the title sent, the slug stored');
+	pg_assert_same(array(1 => 'Old title', 2 => ''), api_form_update_address_values($fields, $kinds, array(2 => ''), $stored), 'the slug emptied');
+	pg_assert_same(array(1 => 'New title', 2 => ''), api_form_update_address_values($fields, $kinds, array(1 => 'New title'), array()), 'nothing stored');
+}
+
+// The update refuses a Title whose address name another record of the form
+// uses, with the Edit Submitted Form screen's own check, before a rehearsal
+// stops: the create refuses it the same way.
+function test_api_forms_update_checks_the_address_name()
+{
+	$update = api_forms_test_function_source('api_form_submission_update');
+	pg_assert_contains('api_form_update_address_refusal(', $update, 'the update checks the address');
+	pg_assert_true(strpos($update, 'api_form_update_address_refusal(') < strpos($update, 'api_dry_run_stop('), 'in a rehearsal too');
+
+	$check = api_forms_test_function_source('api_form_update_address_refusal');
+	pg_assert_contains('pg_submitted_form_check_field(', $check, 'the screen\'s check');
+	pg_assert_contains('(int)$row[\'id\']', $check, 'the record itself is not counted');
 }

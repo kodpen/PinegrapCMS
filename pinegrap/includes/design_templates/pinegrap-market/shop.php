@@ -5,8 +5,9 @@
  * Design template "Marketplace", its shop: the catalog (the Marketplace
  * group, a group per category and, under Shops, a group per maker; every
  * product sits in its category and in its maker's shop), the shop page,
- * the product, cart, checkout and order pages, the order receipt e-mail
- * and the cart link of the account bar. Included after parts.php and
+ * the product page with its reviews, the cart, checkout, order and
+ * Favourites pages, the order receipt e-mail and the cart link of the
+ * account bar. Included after parts.php and
  * mail.php in the same scope; returns array('pages' => ..., 'widgets' =>
  * ..., 'catalog' => ...).
  *
@@ -173,10 +174,22 @@ $shop_page = function ($key, $name, $title, $main) use ($page) {
     );
 };
 
-// A product: its page, then where it comes from and what the order brings.
-// The maker is named in the product's own description.
+// A section that fades in as it comes into view.
+$shop_fade = array('_fx' => array('effect' => 'fade', 'trigger' => 'view'));
+
+// A product: its page, its reviews, then where it comes from and what the
+// order brings. The maker is named in the product's own description. Only a
+// customer who bought the product writes a review (includes/fn/reviews.php),
+// with stars; the market is told of each one.
 $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), array(
     $widget('product_detail'),
+    $el('section', 'py-5 border-top', lang('Reviews'), array(
+        $container(array(
+            $row(array(
+                $col(array($widget('product_reviews')), '', '8'),
+            ), '', 'center'),
+        )),
+    ), array_merge(array('id' => 'reviews'), $shop_fade)),
     $el('section', 'py-5 border-top bg-body-tertiary', lang('With Every Order'), array(
         $container(array(
             $promise_row(),
@@ -186,10 +199,19 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
             )),
         )),
     )),
-)), array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, its maker, options and price.')));
+)), array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, its maker, options, price and reviews.'),
+    'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+                        'notify_email' => '{{site_email}}')));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), array($widget('cart')));
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), array($widget('checkout')));
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), array($widget('order_view')));
+
+// Favourites: the pieces saved with the hearts of the shop and the product
+// page. Every visitor can open it: one who is not signed in keeps a list in
+// this browser until they sign in, and the footer's link is their way in.
+$shop_pages[] = $shop_page('favourites', lang('favourites'), lang('Favourites'), array(
+    $el('section', '', lang('Favourites'), array($widget('wishlist')), $shop_fade),
+));
 
 // The order receipt, sent to the billing address when an order is placed.
 $shop_pages[] = array_merge($mail_settings, array(
@@ -262,6 +284,51 @@ $shop_widgets = array(
             'catalog_listing_page_id' => '{{tab:shop}}',
             'catalog_root_label'      => lang('Shop'),
             'not_found_message'       => lang('Product not found.'),
+        ),
+        'tree'     => 'starter',
+    ),
+    // A product's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the market's answer sits under
+    // the review it answers. The market's own thread, so every word says
+    // review like the page's comments label.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Customer reviews'),
+            'empty'     => lang('No reviews yet. Bought this piece? Tell others what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
+    ),
+    // The visitor's saved pieces, on the Favourites page.
+    'wishlist' => array(
+        'page'     => 'favourites',
+        'requires' => 'ecommerce',
+        'slug'     => lang('favourites'),
+        'config'   => array(
+            'regionType'    => 'wishlist',
+            'max_results'   => 100,
+            'login_page_id' => '{{tab:login}}',
+            'shop_page_id'  => '{{tab:shop}}',
         ),
         'tree'     => 'starter',
     ),

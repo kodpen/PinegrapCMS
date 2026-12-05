@@ -1006,6 +1006,9 @@ function pg_privacy_erase_tables()
         'form_signatures'              => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The names a record had before (a title can name the person).
         'form_old_address'             => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The SEO audit of the person's records: their scores, findings and
+        // the links on and to them (_pg_privacy_erase_apply_seo_record()).
+        'seo_record'                   => array('find' => array('submitted_form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The person's applications go with their submissions, each with the
         // reviews given on it. A juror who is erased keeps their reviews on
         // others' entries, without name, address or a working link
@@ -1256,6 +1259,7 @@ function pg_privacy_erase_labels()
         'form_data'                    => lang('Form answers'),
         'form_signatures'              => lang('Signatures'),
         'form_old_address'             => lang('Earlier record addresses'),
+        'seo_record'                   => lang('SEO audit of records'),
         'application_reviews'          => lang('Reviews of applications'),
         'application_entries'          => lang('Applications'),
         'application_reviewers'        => lang('Application reviewers'),
@@ -2021,16 +2025,20 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *
  * A person with an open privacy request is not erased: the request is
  * answered or refused first (status 'request', with the requests found); an
- * erasure request erases through its own answer, the one let through.
+ * erasure request erases through its own answer, the one let through. Nor
+ * is a person whose information answer's download link still works and has
+ * not been downloaded (status 'link', with those requests): the erasure
+ * would delete the file the person was just sent.
  *
  * @param array $input        any of email, user_id, contact_id
  * @param array $operator     role, id
  * @param bool  $apply        false for the dry run
  * @param int   $let_through  the id of the request that asks for this
  *                            erasure, 0 for none
- * @return array  status (empty | refused | self | request | not_found | ok),
- *                found, tables (see pg_privacy_erase_run()), requests (the
- *                open ones that hold the erasure)
+ * @return array  status (empty | refused | self | request | link |
+ *                not_found | ok), found, tables (see pg_privacy_erase_run()),
+ *                requests (the open ones that hold the erasure), links (see
+ *                pg_privacy_erase_live_links())
  */
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
@@ -2068,6 +2076,16 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         return $result;
     }
 
+    // The copy of their data the person was just sent waits to be taken:
+    // erasing now would withdraw its link.
+    $result['links'] = pg_privacy_erase_live_links($scope);
+
+    if ($result['links']) {
+        $result['status'] = 'link';
+
+        return $result;
+    }
+
     $result['tables'] = pg_privacy_erase_run($scope, false);
 
     if (!$result['tables']) {
@@ -2085,10 +2103,12 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
  * The statement reading a person's open privacy requests: proven (a request
  * whose address is not proven yet holds nothing back, as anybody can type an
  * address into the site's form), found as the erase entry finds the
- * person's requests, less the one a caller lets through. Pure.
+ * person's requests, less the one a caller lets through. Only an erasure
+ * request is let through, and the person's other erasure requests do not
+ * hold it: "Erase and send" answers them with it. Pure.
  *
  * @param array $scope   see pg_privacy_erase_scope()
- * @param int   $except  a request id, 0 for none
+ * @param int   $except  an erasure request's id, 0 for none
  * @return string  '' when the scope has nothing to match
  */
 function pg_privacy_erase_open_requests_query(array $scope, $except = 0)
@@ -2100,8 +2120,47 @@ function pg_privacy_erase_open_requests_query(array $scope, $except = 0)
     }
 
     return "SELECT id, kind, status, received_at, due_at FROM privacy_requests WHERE (" . $where . ") AND (status = 'open') AND (received_at > 0)"
-        . (((int) $except > 0) ? " AND (id <> '" . (int) $except . "')" : '')
+        . (((int) $except > 0) ? " AND (id <> '" . (int) $except . "') AND (kind <> 'erasure')" : '')
         . " ORDER BY due_at ASC, id ASC LIMIT 50";
+}
+
+/**
+ * The statement reading the person's other open, proven erasure requests,
+ * answered and closed with the erasure request let through. Pure.
+ *
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param int   $except  the erasure request answered
+ * @return string  '' when none is let through or the scope has nothing to
+ *                 match
+ */
+function pg_privacy_erase_sibling_erasures_query(array $scope, $except)
+{
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+
+    if (($where === '') || ((int) $except <= 0)) {
+        return '';
+    }
+
+    return "SELECT * FROM privacy_requests WHERE (" . $where . ") AND (kind = 'erasure') AND (status = 'open') AND (received_at > 0) AND (id <> '" . (int) $except . "') ORDER BY id ASC LIMIT 50";
+}
+
+/**
+ * The person's other open erasure requests, whole rows: read before the
+ * erasure, which anonymises them.
+ *
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param int   $except  the erasure request answered
+ * @return array  rows of privacy_requests
+ */
+function pg_privacy_erase_sibling_erasures(array $scope, $except)
+{
+    if (!pg_schema_has('privacy_requests', 'received_at')) {
+        return array();
+    }
+
+    $sql = pg_privacy_erase_sibling_erasures_query($scope, $except);
+
+    return ($sql === '') ? array() : db_items($sql);
 }
 
 /**
@@ -2121,6 +2180,84 @@ function pg_privacy_erase_open_requests(array $scope, $except = 0)
     $sql = pg_privacy_erase_open_requests_query($scope, $except);
 
     return ($sql === '') ? array() : db_items($sql);
+}
+
+/**
+ * The statement reading a person's answered information requests, found as
+ * the erase entry finds the person's requests: the ones whose download link
+ * may still be live. Pure.
+ *
+ * @param array $scope  see pg_privacy_erase_scope()
+ * @return string  '' when the scope has nothing to match
+ */
+function pg_privacy_erase_link_requests_query(array $scope)
+{
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+
+    if ($where === '') {
+        return '';
+    }
+
+    return "SELECT id, kind, received_at, due_at FROM privacy_requests WHERE (" . $where . ") AND (kind = 'information') AND (status = 'answered') ORDER BY id ASC LIMIT 50";
+}
+
+/**
+ * Whether a request's download link holds an erasure: it still works and
+ * nothing was downloaded through it. Ended, withdrawn or downloaded frees
+ * the erasure. Pure.
+ *
+ * @param array $state  pg_privacy_link_state()
+ * @return bool
+ */
+function pg_privacy_erase_link_holds(array $state)
+{
+    return (($state['state'] ?? '') === 'active') && ((int) ($state['downloaded_at'] ?? 0) === 0);
+}
+
+/**
+ * A person's answered information requests whose link holds an erasure:
+ * what holds an erasure, "Erase and send" and the passive contacts rule.
+ * Downloaded is what the request's drawer reads (the audit lines since the
+ * last link).
+ *
+ * @param array    $scope  see pg_privacy_erase_scope()
+ * @param int|null $now
+ * @return array  rows: id, kind, received_at, due_at, expires_at
+ */
+function pg_privacy_erase_live_links(array $scope, $now = null)
+{
+    if (!pg_schema_has('privacy_requests', 'received_at')) {
+        return array();
+    }
+
+    $sql = pg_privacy_erase_link_requests_query($scope);
+
+    if ($sql === '') {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
+    $now = ($now === null) ? time() : (int) $now;
+    $rows = array();
+
+    foreach (db_items($sql) as $row) {
+        $expires_at = pg_privacy_link_expires_at((int) $row['id']);
+
+        // No live file: no audit lines to read.
+        if (($expires_at === null) || ($expires_at <= $now)) {
+            continue;
+        }
+
+        $state = pg_privacy_link_state(pg_privacy_request_history((int) $row['id']), $expires_at, $now);
+
+        if (pg_privacy_erase_link_holds($state)) {
+            $row['expires_at'] = $state['expires_at'];
+            $rows[] = $row;
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -2239,6 +2376,17 @@ function _pg_privacy_erase_apply_bookings($where, array $fields, array $scope, $
     db("UPDATE bookings SET status = 'cancelled', slot_at = NULL, hold_until = 0, updated_at = '" . $now . "' WHERE (" . $where . ") AND " . pg_booking_erase_cancel_where($now));
 
     _pg_privacy_erase_write('bookings', $where, $fields, $name);
+}
+
+/**
+ * A record's SEO rows are spread over three tables, seo_issue and seo_link
+ * by kind and id: they go with its scores, as when the record is deleted.
+ */
+function _pg_privacy_erase_apply_seo_record($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+    pg_seo_record_delete(isset($scope['form_ids']) ? (array) $scope['form_ids'] : array());
 }
 
 /**

@@ -31,8 +31,16 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the hotel sends the newsletter to it by hand.
  * With the shop on it also gets the Gift Vouchers group and its products
- * ('catalog', _pg_tpl_catalog()); only the shop pages need the shop, and
- * the shared parts never link them.
+ * ('catalog', _pg_tpl_catalog()): two gift cards whose code the recipient
+ * gets by e-mail, the spa day, the dinner and the two nights. Only the shop
+ * pages need the shop; the footer links the vouchers page while the shop is
+ * on. A voucher's page carries its reviews with stars, written by the
+ * guests who bought it.
+ *
+ * The getting-here page shows the hotel's places (the Hotel Places
+ * collection) as cards with a search box, on a map once the Maps feature
+ * is on. Publish switches on what the template needs ('features'): the
+ * forms, the shop and the map.
  *
  * A room is a record of the Rooms form, a collection: the staff add one on
  * the new room page and the lists show it at once, filtered by the address
@@ -196,11 +204,15 @@ $hotel_css = implode("\n", array(
 
 return array(
     'name'        => lang('Hotel'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // booking request, event enquiry and contact pages are, the shop the
+    // gift cards are sold in, and the map of the getting-here page.
+    'features'    => array('forms', 'commerce', 'maps'),
     'framework'   => 'bootstrap5',
     'order'       => 76,
     'icon'        => 'bi-buildings',
-    'description' => lang('A hotel by the sea: the rooms with a page each and filters by kind and view, the rates and board plans, offers, dining, the spa, weddings and meetings, booking requests and event enquiries the guest follows from their account, gift vouchers with the shop on, the Hotel Journal, a newsletter, an inbox, a staff area and a guest help that searches the whole site.'),
+    'description' => lang('A hotel by the sea: the rooms with a page each and filters by kind and view, the rates and board plans, offers, dining, the spa, weddings and meetings, booking requests and event enquiries the guest follows from their account, gift cards and vouchers with their reviews when the shop is on, the hotel on a map, the Hotel Journal, a newsletter, an inbox, a staff area and a guest help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -209,6 +221,8 @@ return array(
     // look and palette.
     'look'        => 'elegant',
     'palette'     => 'cocoa',
+    'palettes'    => array('clay-sky', 'plum', 'cocoa'),
+    'looks'       => array('elegant', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -217,6 +231,7 @@ return array(
         lang('Booking requests by room, board plan and offer, with their own page, status and the reception\'s answers.'),
         lang('Weddings and meetings with the event spaces and an enquiry followed from the account.'),
         lang('Gift vouchers with the shop on, the Hotel Journal, a newsletter, an inbox, a staff area and a guest help.'),
+        lang('Gift cards sent by e-mail with their code, guest reviews with stars on each voucher, and the hotel on a map on the getting-here page.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -252,10 +267,11 @@ return array(
         'email_footer' => array('name' => lang('Hotel E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: the Hotel blocks' pg-hotel- rules and its
-    // pht- rules in one User Styles entry, and its two fonts.
+    // The template's own look: the Hotel blocks' pg-hotel- rules, the Map
+    // of places block's rules (the cards' grid, the picture) and its pht-
+    // rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('hotel-room', 'hotel-stay'), $hotel_css),
+        'css'   => pg_design_template_user_styles(array('hotel-room', 'hotel-stay', 'locations-map'), $hotel_css),
         'fonts' => json_encode($hotel_fonts),
     ),
 );

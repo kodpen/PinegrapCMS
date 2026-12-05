@@ -95,6 +95,23 @@ function test_campaign_profile_switch_twice()
 	pg_assert_contains('became flow #40', implode("\n", pg_profile_flow_report_lines($plan, $profiles, array())));
 }
 
+// The flow the switch made keeps the profile: a start box pasted into
+// another flow later copies profile_id, and that copy is not the profile's flow.
+function test_campaign_profile_switch_first_flow_kept()
+{
+	$draft = function ($profile_id) {
+		return json_encode(array('v' => 1, 'nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'order.shipped', 'profile_id' => $profile_id, 'switched_at' => 1234)))));
+	};
+	$rows = array(
+		array('id' => 55, 'draft' => $draft(1)),
+		array('id' => 40, 'draft' => $draft(1)),
+		array('id' => 41, 'draft' => $draft(2)),
+		array('id' => 42, 'draft' => json_encode(array('v' => 1, 'nodes' => array()))),
+	);
+
+	pg_assert_same(array(1 => 40, 2 => 41), pg_profile_flow_switched_rows($rows));
+}
+
 // A follower goes off once no campaign above it waits; outside a switched
 // chain nothing is touched.
 function test_campaign_profile_switch_followers_done()
@@ -346,4 +363,35 @@ function test_campaign_profile_switch_quiet_after_thirty_days()
 	pg_assert_contains('<a href="workspace_flows.php?flow=70">Shipped</a>', $quiet, 'the flows made, linked');
 	pg_assert_contains('<a href="edit_email_campaign_profile.php?id=4">“Left cart”</a>', $quiet, 'the profiles left, linked');
 	pg_assert_contains('!empty($profile_flows_quiet) ? $profile_flows_html', file_get_contents(PG_FUNCTIONS_DIR . '/messages_automatic.php'), 'drawn under the list');
+}
+
+// Two general-job ticks side by side (the job is not locked against itself)
+// both read no flow for a chain and both switched it: a second flow, live
+// until its head update found the head off, and a second bell line. A tick
+// switches only while it holds the conversion's lock, and reads the state
+// again once it holds it.
+function test_campaign_profile_switch_tick_locked()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+	$claim = strpos($tick, 'pg_cron_claim(PG_PROFILE_FLOW_SWITCH_LOCK');
+
+	pg_assert_true($claim !== false, 'the tick claims the lock');
+	pg_assert_true($claim < strpos($tick, 'pg_profile_flow_dry_run('), 'before it plans a chain');
+	pg_assert_true(strpos($tick, 'pg_profile_flow_switch_state()', $claim) !== false, 'the state read again under the lock');
+	pg_assert_true(substr_count($tick, 'pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK)') >= 2, 'given back on both ways out');
+}
+
+// Inside the window the profile's campaign is found by the address or by the
+// contact: a profile writes to the order's contact's address, which may not
+// be the billing address the event's person reads; before, such an order
+// caught at the switch was mailed by the profile and by the flow.
+function test_campaign_profile_switch_mailed_person_sql()
+{
+	pg_assert_same("(r.email_address = 'ayse@example.org' OR r.contact_id = '12')", pg_profile_flow_event_person_sql('ayse@example.org', 12));
+	pg_assert_same("(r.email_address = 'ayse@example.org')", pg_profile_flow_event_person_sql('ayse@example.org', 0), 'no contact');
+	pg_assert_same("(r.contact_id = '12')", pg_profile_flow_event_person_sql('', 12), 'no address');
+	pg_assert_same('', pg_profile_flow_event_person_sql('', 0), 'nobody: nothing to find');
+	pg_assert_same("(r.email_address = 'o\\'neil@example.org')", pg_profile_flow_event_person_sql("o'neil@example.org", 0), 'escaped');
 }

@@ -56,7 +56,10 @@ function test_sportsclub_assembly_template_offered()
 	pg_assert_same(113, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_same(array('kit', 'season_tickets', 'memberships'), array_keys($tpl['catalog']['groups']), 'the catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'raised with the calendar, the trial booking and the reviews');
+	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets'), $tpl['features'], 'Publish switches these on');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature is a known switch');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'members'), array_keys($tpl['folders']));
 	pg_assert_same('membership', $tpl['folders']['members']['access'], 'a membership opens the members folder');
 	pg_assert_same('bold', $tpl['look']);
@@ -195,7 +198,7 @@ function test_sportsclub_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-sportsclub');
 	_tpl_threads_check_no_fixed_block('pinegrap-sportsclub', array(
 		'registration_messages' => 'comments', 'trial_messages' => 'comments', 'conversation_replies' => 'comments',
-		'email_comment' => 'comments', 'post_comments' => 'comments',
+		'email_comment' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'registration_view' => lang('Message'), 'trial_view' => lang('Message'),
 		'conversation' => lang('reply'));

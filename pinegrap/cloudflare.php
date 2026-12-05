@@ -49,7 +49,15 @@ $CF_API_BASE   = 'https://api.cloudflare.com/client/v4/';
 // (sent with no User-Agent, a request looks like an anonymous client to the
 // receiving server's firewall and gets rejected), verifies the certificate
 // with pg_curl_tls() and goes through PROXY_ADDRESS when one is set.
+// Once Cloudflare has refused the token itself (cf_token_refusal()), the
+// later calls of the request are not sent: each would be refused the same
+// way, and a dozen refused calls per page view run the site into
+// Cloudflare's rate limit.
 function cf_request($method, $path, $body = null, $apiBase = '', $token = '') {
+    $refusal = cf_token_refusal();
+    if ($refusal !== null) {
+        return $refusal;
+    }
     $url = rtrim($apiBase, '/') . '/' . ltrim($path, '/');
     $answer = pg_curl_run($method, $url, [
         'body'    => ($body !== null) ? json_encode($body) : null,
@@ -60,14 +68,18 @@ function cf_request($method, $path, $body = null, $apiBase = '', $token = '') {
         'timeout' => 20,
         'connect_timeout' => 20
     ]);
-    return [
+    return cf_token_refusal([
         'status' => $answer['status'],
         'json'   => json_decode($answer['body'], true)
-    ];
+    ]);
 }
 
 // cf_graphql: GraphQL helper, sent like cf_request().
 function cf_graphql($body, $token) {
+    $refusal = cf_token_refusal();
+    if ($refusal !== null) {
+        return $refusal;
+    }
     $answer = pg_curl_run('POST', 'https://api.cloudflare.com/client/v4/graphql', [
         'body'    => json_encode($body),
         'headers' => [
@@ -77,10 +89,24 @@ function cf_graphql($body, $token) {
         'timeout' => 20,
         'connect_timeout' => 20
     ]);
-    return [
+    return cf_token_refusal([
         'status' => $answer['status'],
         'json'   => json_decode($answer['body'], true)
-    ];
+    ]);
+}
+
+// cf_token_refusal: called with an answer, keeps the first one in which
+// Cloudflare refused the token (pg_cloudflare_token_rejected()) and gives the
+// answer back; called without, returns the kept refusal or null.
+function cf_token_refusal($answer = null) {
+    static $refusal = null;
+    if ($answer === null) {
+        return $refusal;
+    }
+    if (($refusal === null) && pg_cloudflare_token_rejected($answer)) {
+        $refusal = $answer;
+    }
+    return $answer;
 }
 
 // cf_record_label: a DNS record as the Site Log names it, its type and name,
@@ -159,9 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $resp = cf_request('POST', "zones/{$CF_ZONE_ID}/dns_records", $payload, $CF_API_BASE, $CF_API_TOKEN);
         if ($resp['status'] !== 200 || empty($resp['json']['success'])) {
             $msg = lang('Add record failed');
-            if (!empty($resp['json']['errors'][0]['message'])) {
-                $msg .= ': ' . h($resp['json']['errors'][0]['message']);
-            }
+            $msg .= ': ' . h(pg_cloudflare_answer_reason($resp));
             $liveform->mark_error('error', $msg);
         } else {
             $liveform->add_notice(lang('Record added successfully.'));
@@ -181,9 +205,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $resp = cf_request('PUT', "zones/{$CF_ZONE_ID}/dns_records/" . $record_id, $payload, $CF_API_BASE, $CF_API_TOKEN);
         if ($resp['status'] !== 200 || empty($resp['json']['success'])) {
             $msg = lang('Edit record failed');
-            if (!empty($resp['json']['errors'][0]['message'])) {
-                $msg .= ': ' . h($resp['json']['errors'][0]['message']);
-            }
+            $msg .= ': ' . h(pg_cloudflare_answer_reason($resp));
             $liveform->mark_error('error', $msg);
         } else {
             $liveform->add_notice(lang('Record updated successfully.'));
@@ -260,9 +282,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $resp = cf_request('PATCH', "zones/{$CF_ZONE_ID}/settings/rocket_loader", ['value' => $value], $CF_API_BASE, $CF_API_TOKEN);
         if ($resp['status'] !== 200 || empty($resp['json']['success'])) {
             $msg = lang('Rocket Loader toggle failed (feature may be deprecated)');
-            if (!empty($resp['json']['errors'][0]['message'])) {
-                $msg .= ': ' . h($resp['json']['errors'][0]['message']);
-            }
+            $msg .= ': ' . h(pg_cloudflare_answer_reason($resp));
             $liveform->mark_error('error', $msg);
         } else {
             $liveform->add_notice(lang(array('string' => 'Rocket Loader updated to {var:1}.', 'vars' => pg_cloudflare_setting_value_label($value))));
@@ -392,7 +412,7 @@ if (!($resp_dns['status'] === 200 && !empty($resp_dns['json']['success']))) {
     if ($resp_dns['status'] === 403 && (stripos($err, 'Authentication') !== false || stripos($err, 'permission') !== false)) {
         $permission_errors[] = lang('This token does not have the required permission for DNS Management (Zone.DNS.Edit).');
     } else {
-        $permission_errors[] = lang(array('string' => 'DNS records request failed: {var:1}', 'vars' => h($err)));
+        $permission_errors[] = lang(array('string' => 'DNS records request failed: {var:1}', 'vars' => h(pg_cloudflare_answer_reason($resp_dns))));
     }
 }
 
@@ -425,6 +445,13 @@ $always_https = $setting_values['always_use_https'];
 $brotli       = $setting_values['brotli'];
 $rocket       = $setting_values['rocket_loader'];
 
+// A refused token is one reason, not one per read: the reads after the
+// first refusal were not sent (cf_request()).
+if (cf_token_refusal() !== null) {
+    $permission_errors = array(h(pg_cloudflare_answer_reason(cf_token_refusal()))
+        . ' <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">' . lang('Open API Tokens on Cloudflare') . '</a>');
+}
+
 // Without this a token lacking the DNS permission produced an empty record
 // table and no explanation; the reasons are shown with the other form errors.
 // The zone-setting reads above add theirs the same way.
@@ -451,7 +478,9 @@ if (defined('CLOUDFLARE_ACCOUNT_ID') && !empty(CLOUDFLARE_ACCOUNT_ID)) {
             ? $resp_zone['json']['result']['account']['id'] 
             : '';
     }
-    if (empty($CF_ACCOUNT_ID)) {
+    if (cf_token_refusal() !== null) {
+        $audit_error = h(pg_cloudflare_answer_reason(cf_token_refusal()));
+    } elseif (empty($CF_ACCOUNT_ID)) {
         $audit_error = lang('CLOUDFLARE_ACCOUNT_ID could not be determined. Define it in your config or ensure token has Zone:Read permission.');
     }
 }
@@ -469,16 +498,14 @@ if (!empty($CF_ACCOUNT_ID)) {
         }
     }
 
-    $audit_url = "accounts/{$CF_ACCOUNT_ID}/logs/audit?since={$audit_since}&before={$audit_before}&per_page=50";
+    $audit_url = "accounts/{$CF_ACCOUNT_ID}/logs/audit?since={$audit_since}&before=" . pg_cloudflare_audit_before($audit_before) . "&per_page=50";
     $resp_audit = cf_request('GET', $audit_url, null, $CF_API_BASE, $CF_API_TOKEN);
 
     if ($resp_audit['status'] === 200 && !empty($resp_audit['json']['success'])) {
         $audit_logs = isset($resp_audit['json']['result']) ? $resp_audit['json']['result'] : array();
     } else {
         $audit_error = lang(array('string' => 'Audit Logs API error (HTTP {var:1})', 'vars' => $resp_audit['status']));
-        if (!empty($resp_audit['json']['errors'][0]['message'])) {
-            $audit_error .= ': ' . h($resp_audit['json']['errors'][0]['message']);
-        }
+        $audit_error .= ': ' . h(pg_cloudflare_answer_reason($resp_audit));
     }
 }
 
@@ -824,7 +851,8 @@ if (pg_image_delivery_ready()) {
 
 $analytics = cf_read_analytics($CF_API_TOKEN, $CF_ZONE_ID, $days, $start_date, $end_date);
 $analytics_reasons = array_unique(array_filter(array($analytics['error'], $analytics['uniques_error'])));
-$analytics_note = $analytics_reasons
+// A refused token is already said above the cards.
+$analytics_note = ($analytics_reasons && (cf_token_refusal() === null))
     ? '<p class="fg-danger small">' . h(lang(array('string' => 'Analytics could not be read: {var:1}', 'vars' => implode(' ', $analytics_reasons)))) . '</p>'
     : '';
 

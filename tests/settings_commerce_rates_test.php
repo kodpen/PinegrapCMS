@@ -60,7 +60,7 @@ function test_settings_commerce_rates_save_uses_the_readers()
 	pg_assert_contains("ecommerce_reward_program_points = '\" . pg_parse_reward_goal(post_value('ecommerce_reward_program_points')) . \"'", $source);
 
 	$seo = settings_commerce_rates_test_source('includes/settings/seo.save.php');
-	pg_assert_contains('pg_parse_amount($merchant_shipping_rate_input)', $seo, 'the shipping rate reads a grouped amount');
+	pg_assert_contains("pg_merchant_shipping_rate_minor(post_value('merchant_shipping_rate'))", $seo, 'the shipping rate reads a grouped amount (pg_parse_amount() in pg_merchant_shipping_rate_minor())');
 }
 
 function test_settings_commerce_rates_percent_boxes_open_a_decimal_keyboard()

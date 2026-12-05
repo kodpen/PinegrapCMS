@@ -878,7 +878,21 @@ function pg_product_insights_change_note($change)
 }
 
 /**
- * A chart bucket's name: a day, a month or a year. Pure.
+ * A date as the panel's short dates write it: the site's date order, the
+ * language's punctuation and short month names (pg_date_pattern(),
+ * pg_short_month_names(); lang('May') is the long "Mayıs").
+ *
+ * @param int  $time
+ * @param bool $year with the year
+ * @return string
+ */
+function pg_product_insights_date($time, $year)
+{
+    return strtr(date(pg_date_pattern('plain', null, (bool) $year), (int) $time), pg_short_month_names());
+}
+
+/**
+ * A chart bucket's name: a day, a month or a year.
  *
  * @param int    $start the bucket's first second
  * @param string $unit  day, month or year
@@ -893,10 +907,10 @@ function pg_product_insights_bucket_name($start, $unit)
     }
 
     if ($unit === 'month') {
-        return lang(date('M', $start)) . ' ' . date('Y', $start);
+        return strtr(date('M', $start), pg_short_month_names()) . ' ' . date('Y', $start);
     }
 
-    return date('j', $start) . ' ' . lang(date('M', $start));
+    return pg_product_insights_date($start, false);
 }
 
 /**
@@ -944,10 +958,18 @@ function pg_product_insights_figure_cells($data, $symbol, $now)
             $states[(string) ($figures['margin_state'] ?? '')] ?? '');
     }
 
+    // Last sale: how long ago, the date under it. Past a month the value is
+    // the date itself (get_relative_time()), so the note is left out; both
+    // read the site's time zone, as the periods do.
     $last = (int) $figures['last_sale'];
-    $cells .= ($last > 0)
-        ? pg_figure_grid_cell(lang('Last sale'), h(get_relative_time(array('timestamp' => $last, 'format' => 'plain_text'))), date('j', $last) . ' ' . lang(date('M', $last)) . ' ' . date('Y', $last))
-        : pg_figure_grid_cell(lang('Last sale'), '—', lang('Never sold'));
+
+    if ($last > 0) {
+        $ago = get_relative_time(array('timestamp' => $last, 'format' => 'plain_text', 'type' => 'date'));
+        $date = pg_product_insights_date($last, true);
+        $cells .= pg_figure_grid_cell(lang('Last sale'), h($ago), ($date !== $ago) ? $date : '');
+    } else {
+        $cells .= pg_figure_grid_cell(lang('Last sale'), '—', lang('Never sold'));
+    }
 
     return $cells;
 }
@@ -1039,14 +1061,15 @@ function pg_product_insights_interest_html($data, $carts_url)
  * interest", and the foot. Pure.
  *
  * @param array  $data   pg_product_insights_figures()
- * @param string $sku    products.name, for the links to All Orders
+ * @param int    $product_id the product, for the links to All Orders (its
+ *                           product filter, never the Product Name search)
  * @param string $symbol the store's currency symbol as stored (HTML)
  * @param int    $now
  * @return string
  */
-function pg_product_insights_card_html($data, $sku, $symbol, $now)
+function pg_product_insights_card_html($data, $product_id, $symbol, $now)
 {
-    $orders = 'view_orders.php?reset=true&product_name=' . rawurlencode((string) $sku);
+    $orders = 'view_orders.php?reset=true&product_id=' . (int) $product_id;
 
     if (!empty($data['no_sales'])) {
         $views = $data['figures']['views'];

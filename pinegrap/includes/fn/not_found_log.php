@@ -711,9 +711,12 @@ function pg_not_found_log_where($filters)
  * (pg_short_link_keys()): name => array('state' => 'redirect' (a short link
  * has it, so the router answers before any 404), 'binned' (a short link in
  * the Recycle Bin holds the name, so no new one can take it, and the address
- * still answers 404), 'page' or 'file' (one has the name now), 'pattern' (a
- * live short link with a * matches it, pg_short_link_match_in()), 'id' =>
- * the short link's id or 0; 'reserved': the first part is a language
+ * still answers 404 when no page, file or pattern does), 'gone' (a live
+ * short link has it but its page or file was deleted, so the router drops it
+ * and the address answers 404 when no page, file or pattern does; the link
+ * is the one to edit), 'page' or 'file'
+ * (one has the name now), 'pattern' (a live short link with a * matches it,
+ * pg_short_link_match_in()), 'id' => the short link's id or 0; 'reserved': the first part is a language
  * directory, so no short link can take the name). A name nothing answers is
  * left out. A pattern is
  * asked last, as the router asks it: an exact link made for a name a pattern
@@ -752,7 +755,14 @@ function pg_not_found_log_answers($names)
     foreach (array_chunk($names, 200) as $chunk) {
         $in = "'" . implode("', '", array_map('e', $chunk)) . "'";
         $found = array(
-            'short_link' => db_items("SELECT id, name" . ($recycled ? ", recycled" : "") . " FROM short_links WHERE name IN ($in) AND destination_type <> 'workspace_guest'"),
+            // The destination's page and file names, joined as router.php
+            // reads them, tell a link whose page or file was deleted.
+            'short_link' => db_items("SELECT short_links.id, short_links.name" . ($recycled ? ", short_links.recycled" : "") . ",
+                    short_links.destination_type, page.page_name, files.name AS file_name
+                FROM short_links
+                LEFT JOIN page ON short_links.page_id = page.page_id
+                LEFT JOIN files ON short_links.file_id = files.id
+                WHERE short_links.name IN ($in) AND short_links.destination_type <> 'workspace_guest'"),
             'page'       => db_items("SELECT page_name AS name FROM page WHERE page_name IN ($in)"),
             'file'       => db_items("SELECT name FROM files WHERE name IN ($in)"),
         );
@@ -768,22 +778,13 @@ function pg_not_found_log_answers($names)
                 }
 
                 foreach ($by_key[$key] as $logged) {
-                    if ($type === 'short_link') {
-                        // A live link wins over one in the bin of the same name.
-                        if (isset($out[$logged]) && ($out[$logged]['state'] === 'redirect')) {
-                            continue;
-                        }
-
-                        $out[$logged] = array('state' => !empty($row['recycled']) ? 'binned' : 'redirect', 'id' => (int) $row['id']);
-                    } elseif (!isset($out[$logged])) {
-                        $out[$logged] = array('state' => $type, 'id' => 0);
-                    }
+                    $out[$logged] = pg_not_found_log_answer_take(isset($out[$logged]) ? $out[$logged] : null, $type, $row);
                 }
             }
         }
     }
 
-    $open = array_values(array_diff($names, array_keys($out)));
+    $open = pg_not_found_log_pattern_open($names, $out);
 
     if (!$open) {
         return $out;
@@ -791,12 +792,18 @@ function pg_not_found_log_answers($names)
 
     // The live patterns, as pg_short_link_not_found() reads them: not in the
     // Recycle Bin, not expired, at most PG_SHORT_LINK_PATTERN_LIMIT.
-    $live = $recycled ? " AND recycled = '0'" : "";
-    $unexpired = pg_short_link_modes_ready() ? " AND (expires_at = '0' OR expires_at > '" . time() . "')" : "";
+    // The destination's page and file names, joined as the router's pattern
+    // pass reads them, tell a pattern that has no address to send to.
+    $live = $recycled ? " AND short_links.recycled = '0'" : "";
+    $unexpired = pg_short_link_modes_ready() ? " AND (short_links.expires_at = '0' OR short_links.expires_at > '" . time() . "')" : "";
     $patterns = pg_short_link_redirects_ready()
-        ? db_items("SELECT id, name FROM short_links
-            WHERE is_pattern = '1' AND destination_type <> 'workspace_guest'" . $live . $unexpired . "
-            ORDER BY id
+        ? db_items("SELECT short_links.id, short_links.name, short_links.destination_type,
+                short_links.page_id, short_links.file_id, page.page_name, files.name AS file_name
+            FROM short_links
+            LEFT JOIN page ON short_links.page_id = page.page_id
+            LEFT JOIN files ON short_links.file_id = files.id
+            WHERE short_links.is_pattern = '1' AND short_links.destination_type <> 'workspace_guest'" . $live . $unexpired . "
+            ORDER BY short_links.id
             LIMIT " . PG_SHORT_LINK_PATTERN_LIMIT)
         : array();
 
@@ -810,11 +817,90 @@ function pg_not_found_log_answers($names)
         $match = pg_short_link_match_in($name, $index, false);
 
         if ($match !== null) {
-            $out[$name] = array('state' => 'pattern', 'id' => (int) $match['link']['id']);
+            $out[$name] = pg_not_found_log_pattern_take($match['link']);
         }
     }
 
     return $out;
+}
+
+/**
+ * The state of a logged name the first matching * pattern takes
+ * (pg_not_found_log_answers()): 'pattern' when it sends the visitor on, or
+ * 'gone' with 'pattern' => true when its page or file was deleted or sits in
+ * the Recycle Bin. pg_short_link_location() has no address for such a link,
+ * so pg_short_link_not_found() gives up at that first match and the address
+ * keeps answering 404; the link is the one to edit. Pure.
+ *
+ * @param array $link id, destination_type, page_id, page_name, file_id, file_name
+ * @return array
+ */
+function pg_not_found_log_pattern_take($link)
+{
+    if (pg_short_link_destination_gone($link) || (pg_short_link_binned_original($link) !== '')) {
+        return array('state' => 'gone', 'id' => (int) $link['id'], 'pattern' => true);
+    }
+
+    return array('state' => 'pattern', 'id' => (int) $link['id']);
+}
+
+/**
+ * The state a logged name takes when a short link, page or file row of the
+ * same key is found (pg_not_found_log_answers()), the short links read
+ * first. A live link wins over one in the Recycle Bin of the same name and
+ * answers before a page. A binned link does not answer: router.php goes on
+ * to the page lookup, so a page or file with the name replaces it. Nor does
+ * a live link whose page or file was deleted (gone): the router drops it
+ * (pg_short_link_destination_gone()) and goes on the same way; it is still
+ * the link to edit, so it wins over a binned one. Pure.
+ *
+ * @param array|null $held what the name has so far
+ * @param string     $type short_link, page or file
+ * @param array      $row  the row found (id, recycled, destination_type,
+ *                         page_name and file_name for a short link)
+ * @return array
+ */
+function pg_not_found_log_answer_take($held, $type, $row)
+{
+    if ($type === 'short_link') {
+        if (is_array($held) && ($held['state'] === 'redirect')) {
+            return $held;
+        }
+
+        if (!empty($row['recycled'])) {
+            return (is_array($held) && ($held['state'] === 'gone')) ? $held : array('state' => 'binned', 'id' => (int) $row['id']);
+        }
+
+        return array('state' => pg_short_link_destination_gone($row) ? 'gone' : 'redirect', 'id' => (int) $row['id']);
+    }
+
+    if (!is_array($held) || ($held['state'] === 'binned') || ($held['state'] === 'gone')) {
+        return array('state' => (string) $type, 'id' => 0);
+    }
+
+    return $held;
+}
+
+/**
+ * The names a live * pattern may still answer: those nothing answers yet and
+ * those only a short link in the Recycle Bin or one whose page or file was
+ * deleted holds, which the router passes over to the patterns. Pure.
+ *
+ * @param string[] $names
+ * @param array    $out   name => state so far
+ * @return string[]
+ */
+function pg_not_found_log_pattern_open($names, $out)
+{
+    $open = array();
+
+    foreach ((array) $names as $name) {
+        if (!isset($out[$name]) || in_array($out[$name]['state'], array('binned', 'gone'), true)) {
+            $open[] = (string) $name;
+        }
+    }
+
+    return $open;
 }
 
 /**

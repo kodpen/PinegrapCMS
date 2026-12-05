@@ -5,7 +5,7 @@ module: booking_settings
 ---
 
 ## How is a staff member shown and edited?
-- One list row each (their letters `pg-initials`, name, `pg_booking_settings_staff_line()`: "Takes bookings · 3 services · Mon–Fri", or "Takes no bookings"; a run of three days or more is "Mon–Fri", fewer are listed; no hours: "No weekly hours"), Edit. The row keeps the hidden `booking_staff[<id>][seen]` in the pane.
+- One list row each (their letters `pg-initials`, name, `pg_booking_settings_staff_line()`: "Takes bookings · 3 services · Mon–Fri", or "Takes no bookings"; a run of three days or more is "Mon–Fri", fewer are listed; no hours: "No weekly hours"). The days follow the grid's week order (`pg_list_period_week_first_day()`): in a week starting on Sunday, Sunday to Thursday is "Sun–Thu", not "Mon–Thu, Sun" (bug hunt 2026-12-04), Edit. The row keeps the hidden `booking_staff[<id>][seen]` in the pane.
 - Edit opens `pgset-booking-member-<id>` (`pg_booking_settings_member_drawer()`): Takes bookings, Bookable services, Weekly hours with "Copy the first day to every day", Days off and special hours with "Add a row", the time zone line and "Holidays are kept in Team and working hours" (link `#settings/workspace_team/pgset-ws-calendar`). Every box carries `form=` and posts under its old name. Before #11089 every member was an open fieldset in the pane.
 - Copy the first day and Add a row (it clones the drawer's `<template>` row and calls `pgFields.init(row)`) are one delegated listener bound once (`window.pgBookingSettingsBound`). A stored day with several ranges shows its first, a weekday with more than two its first two.
 - Under 576 px both tables (`.pg-booking-hours`) become blocks: the day across, the four boxes two by two under their labels; nothing scrolls sideways.

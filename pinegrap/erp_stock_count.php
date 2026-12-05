@@ -97,6 +97,16 @@ if ($_POST) {
 
         log_activity(lang(array('string' => 'erp stock count ({var:1}) was applied: {var:2} of {var:3} product(s) changed', 'vars' => array((string) $count['title'], $applied['changed'], $applied['lines']))), $_SESSION['sessionusername']);
         $liveform->add_notice(h(lang(array('string' => 'The count was applied: the stock of {var:1} of {var:2} product(s) changed.', 'vars' => array($applied['changed'], $applied['lines'])))));
+
+        if ($applied['skipped'] > 0) {
+            $liveform->add_warning(h(lang(array('string' => '{var:1} product(s) on the count were left as they are: they no longer track stock or are bundles now.', 'vars' => $applied['skipped']))));
+        }
+
+        $above = erp_stock_count_above_notice($applied['above']);
+
+        if ($above !== '') {
+            $liveform->add_warning(h($above));
+        }
         go($self);
     }
 
@@ -116,24 +126,38 @@ $statuses = erp_stock_count_statuses();
 $status = $statuses[(string) $count['status']] ?? array((string) $count['status'], 'secondary');
 $applied = ((string) $count['status'] === 'applied');
 $items = erp_stock_count_items($count_id);
+$bundles = pg_bundle_ids_among(array_column($items, 'product_id'));
 
 $output_rows = '';
 $total_diff = 0;
+$unkept = 0;
 
 foreach ($items as $item) {
     $name = (trim((string) $item['product_name']) !== '') ? (string) $item['product_name'] : (string) $item['product_sku'];
     $system = $applied ? (int) $item['system_before'] : (int) $item['inventory_quantity'];
-    $diff = (int) $item['counted'] - $system;
+    // A product that stopped tracking stock or became a bundle while the
+    // count was open is not applied: it has no difference to set.
+    $skip = erp_stock_count_line_skip((string) $item['inventory'] === '1', isset($bundles[(int) $item['product_id']]));
+    // The difference is what the apply changes (or changed): the count
+    // moved by what was sold or received since the line was counted.
+    $scan_stock = erp_stock_count_line_scan_stock($item);
+    $diff = ($skip === '') ? erp_stock_count_target((int) $item['counted'], $scan_stock, $system) - $system : 0;
     $total_diff += abs($diff);
+    $note = '';
+
+    if ($open && ($skip === '')) {
+        $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system);
+        $unkept += ($scan_stock === null) ? 1 : 0;
+    }
 
     $output_rows .= '
         <tr>
             <td class="text-wrap text-break" style="max-width:14rem">' . h($name) . ((trim((string) $item['product_sku']) !== '' && trim((string) $item['product_sku']) !== trim($name)) ? '<div class="pg-text-2 font-monospace">' . h((string) $item['product_sku']) . '</div>' : '') . '</td>
-            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . '</td>
+            <td class="text-end" data-sort="' . $system . '">' . h(erp_quantity_text($system)) . (($skip !== '') ? '<div class="pg-text-2 fg-warning">' . h(erp_stock_count_line_skip_text($skip)) . '</div>' : '') . (($note !== '') ? '<div class="pg-text-2 fg-secondary">' . h($note) . '</div>' : '') . '</td>
             <td style="width:6rem" data-sort="' . (int) $item['counted'] . '">' . ($open
                 ? '<input type="text" class="form-control form-control-sm text-end" name="counted[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" inputmode="numeric" maxlength="7" aria-label="' . h(lang('Counted')) . '" />'
                 : '<span class="d-block text-end">' . h(erp_quantity_text((int) $item['counted'])) . '</span>') . '</td>
-            <td class="text-end fw-semibold ' . (($diff < 0) ? 'fg-danger' : (($diff > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $diff . '">' . (($diff > 0) ? '+' : '') . h(erp_quantity_text($diff)) . '</td>
+            <td class="text-end fw-semibold ' . (($diff < 0) ? 'fg-danger' : (($diff > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $diff . '">' . (($skip !== '') ? '&ndash;' : (($diff > 0) ? '+' : '') . h(erp_quantity_text($diff))) . '</td>
         </tr>';
 }
 
@@ -160,11 +184,11 @@ pg_page_shell([
     'icon' => 'erp',
     'heading' => h((string) $count['title']) . ' <span class="badge theme-' . h($status[1]) . ' ms-1 align-middle fs-md">' . h($status[0]) . '</span>',
     'heading_description' => $applied
-        ? lang('Applied: the stock of the products below was set to what was counted. The stock column is what the store had before.')
+        ? lang('Applied: the stock of the products below was set to what was counted, keeping what was sold or received after each product was counted. The stock column is what the store had before.')
         : (((string) $count['status'] === 'cancelled')
             ? lang('This count was cancelled; no stock was changed.')
             : ($open
-                ? lang('Scan each piece, or type a code and a quantity. The stock column is what the store has now; applying sets it to what was counted.')
+                ? lang('Scan each piece, or type a code and a quantity. The stock column is what the store has now; applying sets it to what was counted, keeping what was sold or received after each product was counted.')
                 : lang('This count is open; you can view it but not change it. The stock column is what the store has now.'))),
     'cancel' => array('enable' => 'true', 'url' => 'erp_stock_counts.php'),
     'breadcrumb' => array(
@@ -270,7 +294,8 @@ pg_page_shell([
                 <div class="container">
                     <div class="btn-group flex-wrap justify-content-center">
                         <button type="submit" form="erp_stock_count_lines" name="erp_action" value="save" class="btn my-1 btn-outline theme-secondary"' . (empty($items) ? ' disabled' : '') . '><i class="bi bi-save me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save the counts') . '</span></button>
-                        <button type="submit" form="erp_stock_count_lines" name="erp_action" value="apply" class="btn my-1 btn-solid theme-success"' . (empty($items) ? ' disabled' : '') . ' data-confirm-content="' . h(lang('Set the stock of every product on the count to what was counted? What it had before is kept on the count.')) . '"><i class="bi bi-check2-all me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Apply the count') . '</span></button>
+                        <button type="submit" form="erp_stock_count_lines" name="erp_action" value="apply" class="btn my-1 btn-solid theme-success"' . (empty($items) ? ' disabled' : '') . ' data-confirm-content="' . h(lang('Set the stock of every product on the count to what was counted, keeping what was sold or received after each product was counted? What it had before is kept on the count.')
+                            . (($unkept > 0) ? ' ' . lang(array('string' => '{var:1} line(s) were counted before the stock at the scan was kept: they are set to the counted figure.', 'vars' => $unkept)) : '')) . '"><i class="bi bi-check2-all me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Apply the count') . '</span></button>
                     </div>
                 </div>
             </nav>

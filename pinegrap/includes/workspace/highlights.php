@@ -271,6 +271,15 @@ function ws_highlight_make_check($args)
         return $refuse(lang('You cannot highlight for everyone here.'), 'scope');
     }
 
+    $same = $args['same'] ?? null;
+
+    // His "all" row where he may no longer react is read-only, as its
+    // removal is (ws_highlight_can_remove()): made "me" it would leave
+    // everyone's screen.
+    if (is_array($same) && (ws_highlight_scope($same['scope'] ?? '') === 'all') && ($scope !== 'all') && empty($args['can_react'])) {
+        return $refuse(lang('You cannot remove this highlight.'), 'scope');
+    }
+
     $length = mb_strlen($quote, 'UTF-8');
 
     if ($length < 1) {
@@ -284,8 +293,6 @@ function ws_highlight_make_check($args)
     if (($occurrence < 0) || (ws_highlight_find((string) ($args['plain'] ?? ''), $quote, $occurrence) === null)) {
         return $refuse(lang('That text is no longer in the message.'), 'quote');
     }
-
-    $same = $args['same'] ?? null;
 
     if (!is_array($same)) {
         $counts = (array) ($args['counts'] ?? array());
@@ -390,7 +397,7 @@ function ws_highlight_stamps($before, $after)
  * @param array   $people    user id => name, tone
  * @param array   $rights    message id => can_react, writer, may_delete
  * @return array message id => [ id, quote, occurrence, scope, note, user_id,
- *               name, tone, mine, can_remove ]
+ *               name, tone, mine, can_remove, can_note ]
  */
 function ws_highlights_map_rows($rows, $viewer_id, $people, $rights)
 {
@@ -418,6 +425,7 @@ function ws_highlights_map_rows($rows, $viewer_id, $people, $rights)
             'tone'       => (int) ($person['tone'] ?? 0),
             'mine'       => $mine,
             'can_remove' => ws_highlight_can_remove($viewer_id, array('scope' => $scope) + $row, (array) ($rights[$message_id] ?? array())),
+            'can_note'   => ws_highlight_can_note($viewer_id, array('scope' => $scope) + $row, !empty($rights[$message_id]['can_react'])),
         );
     }
 
@@ -749,6 +757,29 @@ function ws_highlights_map($message_ids, $viewer)
 }
 
 /**
+ * The counts of My highlights' filters, of the rows its list can show: on
+ * channels the person still reads. Pure.
+ *
+ * @param array[]  $rows     channel_id, scope, n (one per channel and scope)
+ * @param callable $readable channel id => whether he reads it
+ * @return array every, all, me
+ */
+function ws_highlights_mine_counts($rows, $readable)
+{
+    $counts = array('every' => 0, 'all' => 0, 'me' => 0);
+
+    foreach ((array) $rows as $row) {
+        if ($readable((int) $row['channel_id'])) {
+            $counts[ws_highlight_scope($row['scope'] ?? '')] += (int) $row['n'];
+        }
+    }
+
+    $counts['every'] = $counts['all'] + $counts['me'];
+
+    return $counts;
+}
+
+/**
  * The person's own highlights for My highlights, newest first, a page at a
  * time, only on messages he can still read; with the count of each filter.
  *
@@ -766,15 +797,23 @@ function ws_highlights_mine($viewer, $filter = '', $after = 0)
     }
 
     $user_id = (int) $viewer['id'];
-    $counts = $empty['counts'];
+    $channels = array();
 
-    foreach ((array) db_items("SELECT h.scope, COUNT(*) AS n FROM ws_highlights h
+    // Whether he reads a channel, read once for the counts and the rows.
+    $readable = function ($channel_id) use ($viewer, &$channels) {
+        $channel_id = (int) $channel_id;
+
+        if (!isset($channels[$channel_id])) {
+            $channel = ws_channel($channel_id);
+            $channels[$channel_id] = (is_array($channel) && ws_can_read_channel($viewer, $channel)) ? $channel : false;
+        }
+
+        return $channels[$channel_id] !== false;
+    };
+
+    $counts = ws_highlights_mine_counts((array) db_items("SELECT h.channel_id, h.scope, COUNT(*) AS n FROM ws_highlights h
         INNER JOIN ws_messages m ON m.id = h.message_id AND m.deleted_at = 0
-        WHERE h.user_id = '" . $user_id . "' GROUP BY h.scope") as $row) {
-        $counts[ws_highlight_scope($row['scope'])] += (int) $row['n'];
-    }
-
-    $counts['every'] = $counts['all'] + $counts['me'];
+        WHERE h.user_id = '" . $user_id . "' GROUP BY h.channel_id, h.scope"), $readable);
 
     $where = "h.user_id = '" . $user_id . "' AND m.deleted_at = 0";
 
@@ -783,7 +822,6 @@ function ws_highlights_mine($viewer, $filter = '', $after = 0)
     }
 
     $out = array();
-    $channels = array();
     $cursor = max(0, (int) $after);
     $more = false;
 
@@ -805,12 +843,7 @@ function ws_highlights_mine($viewer, $filter = '', $after = 0)
 
             $channel_id = (int) $row['channel_id'];
 
-            if (!isset($channels[$channel_id])) {
-                $channel = ws_channel($channel_id);
-                $channels[$channel_id] = (is_array($channel) && ws_can_read_channel($viewer, $channel)) ? $channel : false;
-            }
-
-            if ($channels[$channel_id] === false) {
+            if (!$readable($channel_id)) {
                 continue;
             }
 

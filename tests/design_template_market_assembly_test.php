@@ -51,7 +51,10 @@ function test_market_assembly_template_offered()
 	pg_assert_same('bi-shop', $tpl['icon']);
 	pg_assert_same(77, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'raised for the reviews, Favourites and Google reviews');
+	pg_assert_same(array('commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the shop and the forms');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('organic', $tpl['look']);
 	pg_assert_same('sunset', $tpl['palette'], 'the palette the e-mails\' orange is made for');
@@ -184,9 +187,9 @@ function test_market_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-market');
 	_tpl_threads_check_no_fixed_block('pinegrap-market', array(
 		'application_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'help_messages' => 'comments', 'post_comments' => 'comments', 'seller_reviews' => 'comments',
+		'help_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments', 'seller_reviews' => 'comments',
 	));
-	$labels = array('blog_post' => lang('Comment'), 'seller' => lang('Review'), 'application_view' => lang('Message'),
+	$labels = array('blog_post' => lang('Comment'), 'seller' => lang('Review'), 'product' => lang('Review'), 'application_view' => lang('Message'),
 		'help_view' => lang('Message'), 'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
@@ -194,6 +197,7 @@ function test_market_assembly_comment_threads()
 		pg_assert_true($c['login'] && $c['auto_publish'], $key . ': signed in, published at once');
 	}
 	pg_assert_true(!empty(_tpl_threads_page($tpl, 'seller')['comments']['rating']), 'a maker\'s reviews carry stars');
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a product\'s reviews carry stars');
 	// The shared drawing check's sample thread goes two answers deep; a
 	// maker's reviews take one (the maker's answer), so they are checked
 	// for their settings only.
@@ -207,6 +211,25 @@ function test_market_assembly_comment_threads()
 	pg_assert_same('public', $tpl['widgets']['seller_detail']['config']['access_control'], 'a maker\'s page is public');
 	_tpl_threads_check_email_card('pinegrap-market', 'email_comment', 'email_reply',
 		array('blog_post', 'seller', 'application_view', 'help_view', 'conversation'));
+}
+
+// The market's Google reviews follow the promises on the home page and show
+// only once Google Reviews is set up; they stand without the shop.
+function test_market_assembly_google_reviews()
+{
+	_tpl_threads_check_google_reviews('pinegrap-market', 'google_reviews', 'home', lang('Promises'));
+	$tpl = _tpl_threads_tpl('pinegrap-market');
+	pg_assert_true(empty($tpl['widgets']['google_reviews']['requires']), 'also without the shop');
+}
+
+// With the shop on, My Account links Favourites (a guest's way is the
+// footer's link).
+function test_market_assembly_favourites_links()
+{
+	$tpl = _test_mk_asm_tpl();
+	$account = json_encode($tpl['widgets']['my_account']['tree']);
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($account, '"__my_account_wishlist_url"') !== false, 'My Account links Favourites with the shop on');
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos(json_encode($tpl['shared']['footer']['tree']), '{{page:favourites}}') !== false, 'and the footer');
 }
 
 // The samples are parts.php's $sellers and $market_products; the assembly

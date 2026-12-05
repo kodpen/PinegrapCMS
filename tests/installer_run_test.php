@@ -87,3 +87,11 @@ function test_installer_backup_version_from_dump()
 
 	pg_assert_same('2021.3', pg_install_backup_version(PG_FUNCTIONS_DIR . '/data/backups/english_default/sql.sql'), 'the starter dump has one');
 }
+
+function test_installer_run_percent_in_the_language_order()
+{
+	// English reads "42%"; Turkish puts the sign first ("%42") through its
+	// translation, never through the markup.
+	pg_assert_same('42%', pg_install_ui_percent(42), 'the sign after the number in English');
+	pg_assert_contains('<span class="pg-text-meta" id="pg_run_percent">0%</span>', pg_install_ui_run(), 'the run starts at 0%');
+}

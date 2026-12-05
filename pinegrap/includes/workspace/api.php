@@ -56,6 +56,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail_drafts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_saved_replies.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_stages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_note_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agents.php');
@@ -161,6 +163,8 @@ function ws_webhook_events()
         'workspace.task.assigned'       => 'People were added to an existing workspace task (added lists them)',
         'workspace.task.status_changed' => 'A workspace task moved to another status (previous_status says from where)',
         'workspace.task.completed'      => 'A workspace task was marked done',
+        'workspace.task.column_changed' => 'A workspace task moved to another column of its channel\'s board (previous_stage_id says from where); a column of another status changes the status too',
+        'workspace.task.labels_changed' => 'The labels of a workspace task changed: labels holds the label ids it carries now, added and removed the ids put on and taken off (read the labels with GET /workspace/labels?channel_id=)',
         'workspace.message.created'     => 'A message was written in a public workspace channel. Private channels are never announced',
         'workspace.message.transcribed' => 'A voice message in a public workspace channel was transcribed: the message (id, channel_id, sender_id or app_id), its file (file_id, file_name, duration_ms) and the machine text (transcript, language, provider, model). Private channels and discussions are never announced',
         'workspace.task.note_added'     => 'A note was added to a workspace task (text is null for a task of a private channel)',
@@ -206,6 +210,8 @@ function ws_webhook_event_scopes()
         'workspace.task.assigned'                => 'tasks:read',
         'workspace.task.status_changed'          => 'tasks:read',
         'workspace.task.completed'               => 'tasks:read',
+        'workspace.task.column_changed'          => 'tasks:read',
+        'workspace.task.labels_changed'          => 'tasks:read',
         'workspace.message.created'              => 'workspace:read',
         'workspace.message.transcribed'          => 'workspace:read',
         'workspace.task.note_added'              => 'tasks:read',
@@ -256,6 +262,8 @@ function ws_openapi_objects()
         'WorkspaceTaskDetail' => 'ws_api_task_detail_schema',
         'WorkspaceTaskLinks'  => 'ws_api_task_links_schema',
         'WorkspaceTaskLink'   => 'ws_api_task_link_schema',
+        'WorkspaceLabel'      => 'ws_api_label_schema',
+        'WorkspaceBoardColumn' => 'ws_api_stage_schema',
         'WorkspaceRecurrence' => 'ws_api_recurrence_schema',
         'WorkspaceDepartment' => 'ws_api_department_schema',
         'WorkspaceRefs'       => 'ws_api_refs_schema',
@@ -360,6 +368,7 @@ function ws_openapi_objects()
         'WorkspaceMessageThread'    => 'ws_api_message_thread_schema',
         'WorkspaceMessageNoteCard'  => 'ws_api_message_note_card_schema',
         'WorkspaceMessageNoteGroupCard' => 'ws_api_message_note_group_card_schema',
+        'WorkspaceMessageTableCard' => 'ws_api_message_table_card_schema',
         'WorkspaceMessageCheck'     => 'ws_api_message_check_schema',
         'WorkspaceCheckin'          => 'ws_api_checkin_schema',
         'WorkspaceCheckinAnswer'    => 'ws_api_checkin_answer_schema',
@@ -2136,7 +2145,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceTaskDetail',
             'summary'     => 'One task',
             'description' => 'created_by_app is the application that created the task (id and name; name is null once it is deleted), null when a person did. delegate is the assistant the task was handed to (ai or claude; the people on it stay responsible), assistant_working the one on a run on it now, and waiting_changes how many changes the assistants proposed on it wait to be applied or set aside. links draws the tasks it waits for (blocked_by) and those waiting for it (blocks) with their number, status and open mark.',
-            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet.',
+            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items. stage is the column of its channel\'s board it stands in (id, name, status, tone; see GET /workspace/channels/{id}/columns), null when the channel made no column of its own; POST /workspace/tasks/{id}/column moves it.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2173,6 +2182,24 @@ function ws_api_routes()
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'item', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The checklist item, counted from 0 in the order of the message.'),
+            ),
+        ),
+
+        array(
+            'id'          => 'workspace.tasks.item_task',
+            'method'      => 'POST',
+            'path'        => '/workspace/tasks/{id}/item-task',
+            'scope'       => 'tasks:write',
+            'handler'     => 'ws_api_tasks_item_task',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceTask',
+            'status'      => 201,
+            'summary'     => 'Make one item of a task\'s own checklist a sub-task',
+            'description' => 'Makes one item of the task\'s own checklist ("- [ ] " lines of its description) a sub-task in the same channel, as "Make a task" beside the item in the task drawer does. Its words are read as /task reads them; a task given to nobody is the caller\'s own. The new task\'s parent is the task; the item is ticked while the sub-task is done and takes no tick of its own. For whoever may change the task. Refused (422): an item of a sub-task (one level only), an item already made a task, an item that gives no title, a leave clash.',
+            'details'     => 'The sub-task\'s description is the item as written, which ties the item to it: changing the item\'s words or the sub-task\'s description unties them. GET /workspace/tasks/{id} lists a task\'s sub-tasks in children; every task carries its parent. A dry run makes the same checks and gives the title, channel and people.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'item', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The checklist item, counted from 0 in the order of the description.'),
             ),
         ),
 
@@ -3362,5 +3389,5 @@ function ws_api_routes()
     // live call, read only (api_calls.php), and a note written in a channel
     // (api_channel_notes.php), and an agent channel's share links
     // (api_share_links.php).
-    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
+    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
 }

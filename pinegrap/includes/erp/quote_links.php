@@ -11,7 +11,7 @@
  * is shown once, on the quote screen or in the e-mail it goes out in.
  *
  * One live link per quote: issuing a new one revokes the earlier ones. A
- * link runs to the end of the quote's valid_until day at issue, and every
+ * link runs to the end of the quote's valid_until day as it stands, and every
  * open of the page asks the quote again (erp_quote_state(),
  * erp_quote_status_refusal()), so an expired, invoiced, cancelled or
  * rejected quote is never accepted through an old link. Acceptance keeps
@@ -86,12 +86,27 @@ function erp_quote_link_expires_at($valid_until)
 }
 
 /**
+ * The last second a quote's guest links accept it: the end of its valid
+ * until day as it stands now, 0 for a quote without a date. A date moved on
+ * after a link was made (an edit, or Open again, which gives an expired
+ * quote a new run) moves the link with it; the row's expires_at keeps the
+ * date at issue as a record. Pure but for the zone.
+ *
+ * @param array $quote  From erp_quote()
+ * @return int
+ */
+function erp_quote_link_runs_until(array $quote)
+{
+    return erp_quote_link_expires_at((string) ($quote['valid_until'] ?? ''));
+}
+
+/**
  * Where a link stands now, against the quote as it is now.
  *
  *   revoked   a newer link replaced it, or staff took it back
  *   used      the customer accepted through it, and the quote still
  *             stands accepted or invoiced
- *   expired   past expires_at
+ *   expired   past the end of the quote's valid until day
  *   accepted  the quote was accepted another way
  *   closed    the quote is expired, invoiced, cancelled or rejected, or
  *             it was signed once and opened again (one signature per
@@ -119,7 +134,7 @@ function erp_quote_link_state(array $link, array $quote, $now)
         return in_array(erp_quote_state($quote), array('accepted', 'invoiced'), true) ? 'used' : 'closed';
     }
 
-    $expires = (int) ($link['expires_at'] ?? 0);
+    $expires = erp_quote_link_runs_until($quote);
 
     if (($expires > 0) && ((int) $now > $expires)) {
         return 'expired';

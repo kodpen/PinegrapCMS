@@ -1,0 +1,368 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The flow box "Complete with an assistant" on screen: the work card of a
+ * job in a Workspace channel (includes/workspace/assist_card.php,
+ * assets/js/workspace_assist.js), the job record in a flow's run view
+ * (assistRecord() in assets/js/workspace_flow.js), the box's Permissions
+ * tab (assets/js/workspace_flow_assist_perm.js) and its Limits and approval
+ * tab (assets/js/workspace_flow_assist_limits.js). A source of
+ * backend.min.css (includes/asset_lists/css/backend.txt).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+@layer custom {
+
+  /* The work card: look A's inner card holding a head with the state's
+     pill, a line, rows of .pg-card-inner-row and a foot. A long title is
+     cut with its whole text in the tooltip; in a narrow column a row's
+     link and buttons go under its title. */
+  .ws-assist-card {
+    container: ws-assist / inline-size;
+    max-width: 36rem;
+    margin-top: .25rem;
+    overflow: hidden;
+  }
+  .ws-assist-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px 0;
+  }
+  .ws-assist-mark {
+    flex: none;
+    color: var(--pg-tone-violet);
+  }
+  .ws-assist-title,
+  .ws-assist-row-title {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: var(--pg-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ws-assist-title {
+    flex: 1 1 auto;
+  }
+  .ws-assist-pill {
+    flex: none;
+  }
+  .ws-assist-progress {
+    height: .4rem;
+    margin: 10px 16px 0;
+  }
+  .ws-assist-line {
+    margin: 8px 16px 12px;
+  }
+  .ws-assist-rows {
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+  .ws-assist-row-text {
+    display: flex;
+    flex: 1 1 8rem;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ws-assist-row-side {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .ws-assist-question {
+    margin: 10px 16px 0;
+    padding: 10px 12px;
+    border-radius: var(--pg-radius-card);
+    box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  }
+  .ws-assist-question-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ws-assist-question-text,
+  .ws-assist-choices {
+    margin: 6px 0 0;
+    overflow-wrap: break-word;
+  }
+  .ws-assist-stats {
+    margin: 10px 16px 0;
+  }
+  .ws-assist-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px 12px;
+  }
+  .ws-assist-note {
+    flex: 1 1 12rem;
+  }
+  .ws-assist-time {
+    margin-left: auto;
+  }
+  .ws-assist-others {
+    margin: -4px 16px 12px;
+  }
+  @container ws-assist (max-width: 26rem) {
+    .ws-assist-card .ws-assist-row {
+      flex-wrap: wrap;
+    }
+    .ws-assist-card .ws-assist-row-side {
+      flex-basis: 100%;
+      justify-content: flex-start;
+      padding-left: 38px;
+    }
+  }
+
+  /* The job record of an assistant box in the run view (assistRecord() in
+     workspace_flow.js): look A's inner card with a head (tile, the run's
+     time and version over the assistant, the state's pill), the figure grid
+     three across, the log a row a line in an area of its own that scrolls,
+     and a foot. A line's tone colours its tile and its sentence: a refusal
+     rose, a question violet, a proposal amber, an applied change teal. */
+  .wsf-assist-record {
+    margin: var(--ws-space-3) 0;
+    overflow: hidden;
+  }
+  .wsf-assist-record-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 14px;
+  }
+  .wsf-assist-record-words {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    min-width: 0;
+  }
+  /* In a narrow panel the pill goes under the words, in line with them. */
+  .wsf-assist-record-head > .pg-pill {
+    margin-left: 38px;
+  }
+  .wsf-assist-record-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wsf-assist-record-kicker {
+    font-size: var(--pg-text-meta);
+    font-weight: var(--pg-weight-strong);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--pg-fg-3);
+  }
+  .wsf-assist-record-title {
+    font-weight: var(--pg-weight-strong);
+  }
+  .wsf-assist-record .wsf-assist-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wsf-assist-figures > .pg-figure-grid-cell.pg-figure-grid-cell {
+    padding: 8px 12px;
+    border-right: 1px solid var(--pg-border-color-translucent);
+  }
+  .wsf-assist-figures > .pg-figure-grid-cell.pg-figure-grid-cell:nth-child(3n) {
+    border-right: 0;
+  }
+  .wsf-assist-figures > .pg-figure-grid-cell > .pg-figure-value.pg-figure-value {
+    margin: 0;
+  }
+  .wsf-assist-record-empty {
+    margin: 12px 14px;
+  }
+  .wsf-assist-log {
+    max-height: 24rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .wsf-assist-log:focus-visible {
+    outline: 2px solid var(--pg-accent);
+    outline-offset: -2px;
+  }
+  .wsf-assist-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 14px;
+    font-size: var(--pg-text-2);
+  }
+  .wsf-assist-line + .wsf-assist-line {
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+  .wsf-assist-line-time {
+    flex: none;
+    padding-top: 2px;
+    font-family: var(--pg-font-mono);
+    font-size: var(--pg-text-meta);
+    color: var(--pg-fg-3);
+  }
+  .wsf-assist-line > .wsf-assist-line-tile {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .wsf-assist-line-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .wsf-assist-line[class*="pg-tone-"] > .wsf-assist-line-text {
+    color: color-mix(in srgb, var(--pg-tone) 80%, var(--pg-fg-emphasis));
+  }
+  .wsf-assist-line-tokens {
+    flex: none;
+    padding-top: 2px;
+  }
+  /* From 768 px the panel of a box with a record is wider, so a line of the
+     log reads on one or two lines. */
+  @media (min-width: 768px) {
+    .wsf-app .wsf-side:has(> .wsf-run-step .wsf-assist-record) {
+      width: 420px;
+    }
+  }
+  .wsf-assist-record-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px 12px;
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+
+  /* The Permissions tab: a row for each area, its label and help line at
+     the left, its level as a segmented choice at the right; in a narrow
+     panel the choice goes under the words. */
+  .wsf-assist-areas {
+    container: wsf-assist-areas / inline-size;
+    border-top: 1px solid var(--pg-border-color);
+  }
+
+  .wsf-assist-area {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .625rem 0;
+    border-bottom: 1px solid var(--pg-border-color);
+  }
+
+  .wsf-assist-area-words { min-width: 0; }
+
+  .wsf-assist-area-name { font-weight: var(--pg-weight-strong); }
+
+  .wsf-assist-area-help {
+    color: var(--pg-text-meta);
+    font-size: .8125rem;
+  }
+
+  .wsf-assist-area > .pg-seg { flex: none; }
+
+  /* Four levels stand under the area's name in the side panel. */
+  @container wsf-assist-areas (max-width: 28rem) {
+    .wsf-assist-area {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+
+  /* "Changes that cannot be undone": the switch, its help, the tier pill. */
+  .wsf-assist-tier3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+  }
+
+  .wsf-assist-tier3 > .ws-plan-switch { min-width: 0; }
+
+  .wsf-assist-tier3 > .pg-pill { flex: none; }
+
+  /* A chip's second word ("site", a record's kind) in the meta tone. */
+  .wsf-assist-chip-meta {
+    margin-inline-start: .375rem;
+    color: var(--pg-text-meta);
+    font-weight: 400;
+  }
+
+  /* Narrow: a form chip checked; the "Do not touch" search's results. */
+  .wsf-assist-narrow { padding: .875rem; }
+
+  .wsf-assist-narrow .pg-button[aria-pressed="true"] {
+    border-color: var(--pg-primary-border-subtle);
+    background: var(--pg-primary-bg-subtle);
+  }
+
+  .wsf-assist-never-found:not(:empty) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: .25rem;
+  }
+
+  .wsf-assist-never-item {
+    justify-content: flex-start;
+    max-width: 100%;
+  }
+
+  .wsf-assist-never-item > .text-truncate { min-width: 0; }
+
+  /* The Limits and approval tab: a group's heading with its quiet words,
+     the limits two by two (one under the other in a narrow panel), the day
+     chips of the hours on one row, from and to side by side. */
+  .wsf-assist-group { container: wsf-assist-group / inline-size; }
+
+  .wsf-assist-group-head {
+    margin-bottom: .5rem;
+    font-weight: var(--pg-weight-strong);
+  }
+
+  .wsf-assist-limits {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+  }
+
+  @container wsf-assist-group (max-width: 16rem) {
+    .wsf-assist-limits { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .wsf-assist-limit { min-width: 0; }
+
+  .wsf-assist-limit-wide { grid-column: 1 / -1; }
+
+  .wsf-assist-limit + .wsf-assist-switch,
+  .wsf-assist-switch + .wsf-assist-switch { margin-top: .5rem; }
+
+  .wsf-assist-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .wsf-assist-days > .pg-button { padding-inline: 0; }
+
+  .wsf-assist-days > .pg-button[aria-pressed="true"] {
+    border-color: var(--pg-primary-border-subtle);
+    background: var(--pg-primary-bg-subtle);
+  }
+
+  .wsf-assist-hours {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .5rem;
+  }
+
+  .wsf-assist-hours > .pg-input { flex: 1 1 0; min-width: 0; }
+}

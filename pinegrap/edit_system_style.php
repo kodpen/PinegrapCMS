@@ -189,9 +189,22 @@ if (!$_POST) {
         if ($del_folders > 0) {
             $del_message .= ' ' . lang(array('string' => '{var:1} folder(s) use it as their default design; that setting will be cleared.', 'vars' => $del_folders));
         }
+        // What its template made goes with it (pg_design_leftovers_plan()).
+        if (pg_recycle_style_ready()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_leftovers.php');
+            $del_parts = pg_design_leftovers_plan(array($style_id));
+            $del_parts = $del_parts[$style_id];
+            if ($del_parts['folder_count'] > 0) {
+                $del_message .= ' ' . lang(array('string' => 'The {var:1} component(s) and {var:2} folder(s) its template made will go with it; whatever another design or page uses stays.',
+                                                 'vars'   => array(count($del_parts['components']), (int)$del_parts['folder_count'])));
+            } elseif ($del_parts['components']) {
+                $del_message .= ' ' . lang(array('string' => 'The {var:1} component(s) its template made will go with it; whatever another design or page uses stays.',
+                                                 'vars'   => count($del_parts['components'])));
+            }
+        }
         // An item of the design's menu: the divider shares its <li>, so
         // whatever hides the item hides the divider with it.
-        $delete_button = '<li class="sd-design-menu-del"><hr class="menu-divider"><button type="button" id="sd-delete-style" class="menu-item sd-menu-item-danger" data-confirm-content="' . h($del_message) . '"><span class="bi bi-trash me-3" aria-hidden="true"></span>' . lang('Delete') . '</button></li>';
+        $delete_button = '<li class="sd-design-menu-del"><hr class="menu-divider"><button type="button" id="sd-delete-style" class="menu-item sd-menu-item-danger no-submit" data-confirm-content="' . h($del_message) . '"><span class="bi bi-trash me-3" aria-hidden="true"></span>' . lang('Delete') . '</button></li>';
     }
 
     $active = isset($_GET['page']) ? (int)$_GET['page'] : 0;

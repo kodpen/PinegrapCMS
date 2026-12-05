@@ -273,14 +273,11 @@ function api_customers_list($params) {
 
 	}
 
-	if (isset($params['search']) && $params['search'] !== '') {
+	$search = api_customer_search_sql(isset($params['search']) ? $params['search'] : '', pg_list_search_turkish_charset());
 
-		$search = escape(escape_like($params['search']));
+	if ($search !== '') {
 
-		$where[] = "(contacts.first_name LIKE '%" . $search . "%'
-			OR contacts.last_name LIKE '%" . $search . "%'
-			OR contacts.email_address LIKE '%" . $search . "%'
-			OR contacts.member_id LIKE '%" . $search . "%')";
+		$where[] = $search;
 
 	}
 
@@ -346,6 +343,30 @@ function api_customers_list($params) {
 	}
 
 	api_ok_list($out, $limit, $next_cursor, $total);
+
+}
+
+// The ?search= condition, '' for no word: as the contact list searches, every
+// word (pg_list_search_terms()) has to be in the name, the e-mail address or
+// the member number, so a full name finds its contact; with $turkish (the
+// connection charset, pg_list_search_turkish_charset()) I and ı match as one
+// letter. Pure.
+function api_customer_search_sql($search, $turkish) {
+
+	$condition = pg_list_search_where(
+		pg_list_search_terms($search),
+		array('contacts.first_name', 'contacts.last_name', 'contacts.email_address', 'contacts.member_id'),
+		array(),
+		(string)$turkish
+	);
+
+	if ($condition['sql'] === '') {
+
+		return '';
+
+	}
+
+	return (string)pg_db_bind($condition['sql'], $condition['params'], 'escape');
 
 }
 
@@ -942,13 +963,61 @@ function api_customer_set_clauses($params, $lead_source_current = '') {
 	// Consent, and only when the caller says so. It is stored as the person's
 	// own flag rather than as a subscription to a group, because a group is a
 	// decision an operator makes in front of the record.
-	if (isset($params['opt_in'])) {
+	$opt_in = api_customer_opt_in_sent($params);
 
-		$set[] = "opt_in = '" . ((int)$params['opt_in'] === 1 ? '1' : '0') . "'";
+	if ($opt_in !== null) {
+
+		$set[] = "opt_in = '" . $opt_in . "'";
 
 	}
 
 	return $set;
+
+}
+
+// The opt-in flag a write stores, '1' or '0', or null when opt_in was not
+// sent. Pure.
+function api_customer_opt_in_sent($params) {
+
+	if (!isset($params['opt_in'])) {
+
+		return null;
+
+	}
+
+	return ((int)$params['opt_in'] === 1) ? '1' : '0';
+
+}
+
+// Gives the other contacts of the address the opt-in status just written to
+// one of them, as the contact screens do (pg_contact_form_sync_opt_in()): the
+// campaigns read the flag per record, so an opt-out left on one record only
+// would still be mailed through another. Nothing without an address or an
+// opt-in sent ($opt_in null).
+function api_customer_sync_opt_in($contact_id, $email, $opt_in) {
+
+	$email = trim((string)$email);
+
+	if (($email === '') || ($opt_in === null)) {
+
+		return;
+
+	}
+
+	$audit_before = pg_audit_fetch_by('contacts', 'email_address', $email);
+
+	unset($audit_before[(int)$contact_id]);
+
+	if (empty($audit_before)) {
+
+		return;
+
+	}
+
+	api_exec("UPDATE contacts SET opt_in = '" . (($opt_in === '1') ? '1' : '0') . "'
+		WHERE (email_address = '" . escape($email) . "') AND (id <> '" . (int)$contact_id . "')");
+
+	pg_audit_record_many('update', 'contacts', $audit_before);
 
 }
 
@@ -992,6 +1061,8 @@ function api_customers_create($params) {
 	$id = (int)api_insert_id();
 
 	pg_audit_record('create', 'contacts', $id);
+
+	api_customer_sync_opt_in($id, isset($params['email']) ? $params['email'] : '', api_customer_opt_in_sent($params));
 
 	if ($group !== null) {
 
@@ -1107,6 +1178,8 @@ function api_customers_update($params) {
 	api_exec("UPDATE contacts SET " . implode(', ', $set) . " WHERE id = '" . $id . "' LIMIT 1");
 
 	pg_audit_record('update', 'contacts', $id, $audit_before);
+
+	api_customer_sync_opt_in($id, api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1"), api_customer_opt_in_sent($params));
 
 	log_activity(lang(array(
 		'string' => 'Customer ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',

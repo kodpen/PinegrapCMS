@@ -156,3 +156,28 @@ function test_office_xlsx_format_kind()
 		pg_assert_same($kind, pg_office_xlsx_format_kind($code), $code);
 	}
 }
+
+// A Japanese Excel keeps each text's reading (rPh) beside it: the cell shows
+// the text alone, in a shared string as in an inline string.
+function test_office_xlsx_reader_phonetic_reading_left_out()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$book = office_xlsx_reader_test_book(
+		'<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="inlineStr"><is><t>東京</t><rPh sb="0" eb="2"><t>トウキョウ</t></rPh></is></c></row>',
+		'<si><t>漢字</t><rPh sb="0" eb="2"><t>カンジ</t></rPh><phoneticPr fontId="1"/></si>'
+		. '<si><r><t>山</t></r><r><t>田</t></r><rPh sb="0" eb="1"><t>ヤマ</t></rPh><rPh sb="1" eb="2"><t>ダ</t></rPh></si>'
+	);
+
+	pg_assert_true($book['ok'], 'read: ' . ($book['error'] ?? ''));
+	pg_assert_same(array('漢字', '山田', '東京'), $book['sheets'][0]['rows'][0]['cells'], 'the text without its reading');
+
+	$path = office_test_package(array('xl/sharedStrings.xml' => '<?xml version="1.0"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>漢字</t><rPh sb="0" eb="2"><t>カンジ</t></rPh></si></sst>'));
+	$strings = pg_office_xlsx_strings($path, 'xl/sharedStrings.xml', false);
+	unlink($path);
+
+	pg_assert_same(array('漢字'), $strings, 'the importers\' unlimited read too');
+}

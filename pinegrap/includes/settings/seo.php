@@ -211,6 +211,11 @@ $pg_settings_scripts[] = '
             } else {
                 textarea.value = updated;
             }
+            // The rule is the operator\'s change: the Site Settings dialog
+            // enables Save for it (pgSettingsAdopt()).
+            if (window.pgSettingsAdopt) {
+                window.pgSettingsAdopt([textarea]);
+            }
             // The fold says the field\'s line count (pg_seo_settings_code_state()):
             // it follows the text just written.
             var state = fold ? fold.querySelector(".pg-sub-fold-state") : null;

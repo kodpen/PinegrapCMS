@@ -976,6 +976,12 @@ function erp_expense_save_check($data, $id = 0)
             return $fail(lang('Enter an exchange rate greater than zero.'), 'exchange_rate');
         }
 
+        // A rate past what the rate column keeps was cut or refused by the
+        // database while the base figures used the typed one.
+        if (($refusal = erp_exchange_rate_refusal($exchange_rate)) !== '') {
+            return $fail($refusal, 'exchange_rate');
+        }
+
         $figures = erp_expense_figures(
             (int) ($data['amount'] ?? 0),
             !empty($data['includes_tax']),
@@ -985,6 +991,12 @@ function erp_expense_save_check($data, $id = 0)
 
         if ($figures['error'] !== '') {
             return $fail($figures['error'], $figures['field']);
+        }
+
+        // erp_to_base() of a total past the integer range gave a random
+        // figure (PHP 8.3) or a warning (PHP 8.5).
+        if (($currency !== $base) && !erp_base_amount_fits($figures['total'], $exchange_rate)) {
+            return $fail(lang('The total is too large in the home currency.'), 'exchange_rate');
         }
 
         // The base figures add up the way the document ones do: the total
@@ -997,7 +1009,7 @@ function erp_expense_save_check($data, $id = 0)
         $columns += array(
             'expense_date' => $expense_date,
             'currency' => $currency,
-            'exchange_rate' => number_format($exchange_rate, 6, '.', ''),
+            'exchange_rate' => erp_rate_text($exchange_rate),
             'exchange_rate_date' => preg_match($date_pattern, (string) ($data['exchange_rate_date'] ?? '')) ? (string) $data['exchange_rate_date'] : $expense_date,
             'exchange_rate_source' => ($currency === $base) ? 'base' : mb_substr((string) ($data['exchange_rate_source'] ?? 'manual'), 0, 32),
             'net_amount' => $figures['net'],

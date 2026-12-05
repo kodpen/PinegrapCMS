@@ -370,3 +370,59 @@ function test_api_users_write_dry_run_and_events()
 	$payload = api_user_event_payload(9, array('username' => 'ada', 'email' => 'a@example.com', 'role' => 3, 'password_hint' => 'x'));
 	pg_assert_same(array('id', 'username', 'email', 'role'), array_keys($payload), 'no secret in the payload');
 }
+
+// The "Packing only" right is not an API field, but pg_user_update() writes
+// manage_packing from the fields whenever the store is on: the row an update
+// loads names the column, and the stored value is carried over, or every
+// update through the API took the right away.
+function test_api_users_write_keeps_the_packing_right()
+{
+	$optional = api_user_optional_columns(array());
+
+	pg_assert_true(in_array('manage_packing', api_user_write_columns($optional, true), true), 'the column is read once it exists');
+	pg_assert_false(in_array('manage_packing', api_user_write_columns($optional, false), true), 'never named before the upgrade');
+	pg_assert_false(in_array('manage_erp', api_user_write_columns($optional, true), true), 'an ERP column only behind its probe');
+	pg_assert_true(in_array('user_password_hint', api_user_write_columns($optional, false), true));
+
+	$fields = api_user_fields_from_row(api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'manage_packing' => '1')));
+	pg_assert_same('1', $fields['manage_packing'] ?? null, 'a stored right is written back');
+
+	$fields = api_user_fields_from_row(api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'manage_packing' => '0')));
+	pg_assert_same('0', $fields['manage_packing'] ?? null, 'and so is a right not held');
+}
+
+// A customer record has one account at most (pg_user_form_contact_problem()):
+// the create refuses one already linked, as the Create User screen does.
+function test_api_users_create_refuses_a_customer_already_linked()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
+	pg_assert_same('', api_user_customer_problem(12, array('found' => true, 'username' => null)), 'a free customer');
+	pg_assert_same('customer_missing', api_user_customer_problem(12, array('found' => false, 'username' => null)));
+	pg_assert_same('customer_taken', api_user_customer_problem(12, array('found' => true, 'username' => 'ayse')), 'linked to another account');
+}
+
+// The start page is looked up only when the request sends one: a stored page
+// deleted since must not refuse an update that only switches the account
+// off or changes its address.
+function test_api_users_write_checks_the_start_page_only_when_sent()
+{
+	$fields = api_user_fields_from_row(api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'user_home' => '44')));
+
+	pg_assert_same(0, api_user_start_page_to_check($fields, array('id' => 17, 'disabled' => true)), 'the stored page is not looked up');
+	pg_assert_same(9, api_user_start_page_to_check(array('home_page' => '9'), array('start_page_id' => 9)), 'a sent page is');
+	pg_assert_same(0, api_user_start_page_to_check(array('home_page' => '0'), array('start_page_id' => '')), 'a cleared page needs no lookup');
+}
+
+// The update takes disabled (the Account enabled switch), so the User shows
+// it too: an HR or SSO sync reads back whether an account is switched off.
+function test_api_users_present_whether_the_account_is_disabled()
+{
+	pg_assert_true(array_key_exists('disabled', api_user_schema()), 'declared on the User');
+	pg_assert_true(strpos(api_users_select_sql(api_user_optional_columns(array())), 'user_disabled_at') === false, 'never named before the upgrade');
+	pg_assert_contains('user.user_disabled_at', api_users_select_sql(api_user_optional_columns(array('disabled' => true))));
+
+	pg_assert_same(true, api_user_present(api_users_test_row(array('user_disabled_at' => '1801213200')), null)['disabled']);
+	pg_assert_same(false, api_user_present(api_users_test_row(array('user_disabled_at' => '0')), null)['disabled']);
+	pg_assert_same(false, api_user_present(api_users_test_row(), null)['disabled'], 'a row read before the column existed is enabled');
+}

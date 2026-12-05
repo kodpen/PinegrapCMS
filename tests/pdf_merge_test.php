@@ -228,3 +228,57 @@ function test_pdf_merge_keeps_an_object_stream_ending_in_a_line_byte()
 		pg_assert_same(1, count(pdf_merge_test_pages($merged)), 'its page kept');
 	}
 }
+
+// An incremental update may write a changed object into a new object
+// stream: that later copy replaces the plain one the file began with.
+function test_pdf_merge_takes_the_later_copy_from_an_object_stream()
+{
+	$stream = gzcompress("3 0 << /Type /Page /Parent 2 0 R /MediaBox [0 0 500 500] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\n");
+	$update = "6 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length " . strlen($stream) . " >>\nstream\n" . $stream . "\nendstream\nendobj\n"
+		. "7 0 obj\n<< /Type /XRef /Size 8 /Root 1 0 R /W [1 4 2] /Length 0 >>\nstream\n\nendstream\nendobj\nstartxref\n0\n%%EOF\n";
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array(pdf_merge_test_one() . $update)));
+
+	pg_assert_same(1, count($pages), 'one page');
+	pg_assert_same(1, preg_match('#/MediaBox \[0 0 500 500\]#', $pages[0]), 'the updated size');
+
+	// A plain copy written after the object stream still wins.
+	$later = "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 600] /Contents 4 0 R >>\nendobj\n";
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array(pdf_merge_test_one() . $update . $later)));
+
+	pg_assert_same(1, preg_match('#/MediaBox \[0 0 600 600\]#', $pages[0]), 'the last copy');
+}
+
+// A nested value ends at its own closing bracket: a hex string just before
+// ">>" and brackets inside a literal string do not end it.
+function test_pdf_merge_reads_nested_values_around_strings()
+{
+	pg_assert_same('<</Properties<</MC0<</Metadata<feff0041>>>>>>>', pg_pdf_value('<</Resources<</Properties<</MC0<</Metadata<feff0041>>>>>>>/MediaBox[0 0 9 9]>>', 'Resources'), 'hex string before the end');
+	pg_assert_same('<< /Properties << /P0 << /Name (Price >> [TL\\)) >> >> >>', pg_pdf_value('<< /Resources << /Properties << /P0 << /Name (Price >> [TL\\)) >> >> >> >>', 'Resources'), 'brackets in a literal string');
+	pg_assert_same('[3 0 R (a]b) 4 0 R]', pg_pdf_value('<< /Kids [3 0 R (a]b) 4 0 R] >>', 'Kids'), 'a bracket in a string in an array');
+	pg_assert_same('[(a(b)c) 1]', pg_pdf_value('<< /X [(a(b)c) 1] >>', 'X'), 'balanced parentheses in a string');
+
+	$pdf = pdf_merge_test_document(array(
+		1 => "<< /Type /Catalog /Pages 2 0 R >>",
+		2 => "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 9 9] /Resources <</Properties<</MC0<</Metadata<feff0041>>>>>>> >>",
+		3 => "<< /Type /Page /Parent 2 0 R >>",
+	), 1);
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array($pdf)));
+
+	pg_assert_same(1, substr_count($pages[0], '<</Properties<</MC0<</Metadata<feff0041>>>>>>>'), 'the inherited resources copied whole');
+}
+
+// Inherited values are written onto the page as they stand: a backslash
+// or a dollar sign in them is not read as a replacement pattern.
+function test_pdf_merge_copies_inherited_values_literally()
+{
+	$resources = '<< /Properties << /P0 << /Name (Price \\\\1 $0 \\0) >> >> >>';
+	$pdf = pdf_merge_test_document(array(
+		1 => "<< /Type /Catalog /Pages 2 0 R >>",
+		2 => "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 9 9] /Resources " . $resources . " >>",
+		3 => "<< /Type /Page /Parent 2 0 R >>",
+	), 1);
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array($pdf)));
+
+	pg_assert_same(1, substr_count($pages[0], '/Resources ' . $resources), 'the inherited resources unchanged');
+	pg_assert_same(0, strpos($pages[0], '<< /Parent '), 'the page starts with its parent');
+}

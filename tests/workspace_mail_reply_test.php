@@ -32,7 +32,10 @@ function test_workspace_mail_reply_subject()
 	pg_assert_same('RE: Order 15 [#T7]', ws_mail_reply_subject('RE: Order 15', 7), 'already an answer');
 	pg_assert_same('Ynt: Sipariş [#T7]', ws_mail_reply_subject('Ynt: Sipariş', 7), 'a Turkish mail program\'s answer');
 	pg_assert_same('Re: Order 15 [#T7]', ws_mail_reply_subject('Re: Order 15 [#T7]', 7), 'the tag is not added twice');
-	pg_assert_same('Re: Order [#T3] [#T7]', ws_mail_reply_subject('Order [#T3]', 7), 'another conversation\'s tag is not ours');
+	pg_assert_same('Re: Order [#T7]', ws_mail_reply_subject('Order [#T3]', 7), 'another conversation\'s tag is removed');
+	pg_assert_same('Re: Broken mug [#T9]', ws_mail_reply_subject('Re: [#T4] Broken mug', 9), 'a foreign tag in front gives way to ours');
+	pg_assert_same(9, ws_mail_subject_tag(ws_mail_reply_subject('Re: [#T4] Broken mug [#T9]', 9)), 'the first tag of an answer is the conversation\'s own');
+	pg_assert_same(1, preg_match_all('/\[#T[0-9]+\]/', ws_mail_reply_subject('Order [#T[#T3]4]', 7)), 'a tag nested in another leaves no tag behind');
 	pg_assert_same('Re: [#T7]', ws_mail_reply_subject('', 7), 'no subject');
 	pg_assert_true(mb_strlen(ws_mail_reply_subject(str_repeat('ş', 300), 7)) <= 255, 'fits the column');
 	pg_assert_same(7, ws_mail_subject_tag(ws_mail_reply_subject(str_repeat('ş', 255), 7)), 'a subject as long as the column keeps the tag');
@@ -223,7 +226,7 @@ function test_workspace_mail_reply_reaches_the_screen()
 	pg_assert_contains("'mail_reply'  => (\$mail && !\$deleted && function_exists('ws_mail_reply_offer') && !(function_exists('ws_mail_item_is_phone')", $messages, 'the payload offers it, not on a WhatsApp card');
 	pg_assert_contains("case 'ws_mail_reply':", $actions, 'the action');
 	pg_assert_contains('$result = ws_mail_send($viewer, array(\'conversation_id\' => $conversation_id,', $actions, 'checked and sent by the server, through the queue');
-	pg_assert_contains('window.PGWsMail.node(message, self, featureHelpers())', $screen, 'drawn under the card');
+	pg_assert_contains('window.PGWsMail.node(message, self, featureHelpers(), mailCard)', $screen, 'drawn as the card\'s foot');
 	pg_assert_contains('(message.mail_reply || message.mail_resend || message.whatsapp_reply || message.sms_reply) && window.PGWsMail', $screen, 'and under an answer that could not leave, and under a WhatsApp card');
 	pg_assert_contains("h.api('ws_mail_reply_form', { conversation_id: message.mail_reply })", $script, 'whom it goes to, asked first');
 	pg_assert_contains("var post = { conversation_id: conversation, cc: cc.field.value, bcc: bcc.field.value, text: body.value() };", $script);

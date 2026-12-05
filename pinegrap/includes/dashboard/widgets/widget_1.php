@@ -69,13 +69,13 @@ function pg_dashboard_widget_1($request, $user)
         // that lands on "Access denied".
         $sm_can_open = (defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE);
 
-        $sm_url = function ($country_name, $state, $from) use ($sm_can_open, $sales_map) {
+        $sm_url = function ($country_name, $state, $from, $country_code) use ($sm_can_open, $sales_map) {
 
             if (!$sm_can_open) {
                 return '';
             }
 
-            return pg_sales_map_orders_url($country_name, $state, $from, $sales_map['first']);
+            return pg_sales_map_orders_url($country_name, $state, $from, $sales_map['first'], $country_code);
         };
 
         $sm_money = function ($cents) {
@@ -251,7 +251,7 @@ function pg_dashboard_widget_1($request, $user)
 
                     $sm_rows .= pg_widget_row(array(
                         'href'  => h($sm_url(
-                            $sm_region['country_name'], $sm_region['state'], $sm_period['from'])),
+                            $sm_region['country_name'], $sm_region['state'], $sm_period['from'], $sm_region['country'])),
                         'badge' => $sm_rank,
                         'name'  => h($sm_region['name']),
                         'aside' => $sm_money($sm_region['total']),
@@ -332,7 +332,8 @@ function pg_dashboard_widget_1($request, $user)
                         'u' => $sm_url(
                             $sm_is_world ? $sm_entry['name'] : $sm_entry['country_name'],
                             $sm_is_world ? '' : $sm_entry['state'],
-                            $sm_period['from']),
+                            $sm_period['from'],
+                            $sm_is_world ? $sm_entry['code'] : $sm_entry['country']),
                         'p' => '<b>' . $sm_place . '</b>'
                             . '<span>' . $sm_money($sm_entry['total']) . ' &middot; '
                             . $sm_orders($sm_entry['count']) . '</span>'

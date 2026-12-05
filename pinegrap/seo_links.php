@@ -66,14 +66,15 @@ function pg_seo_link_severities()
 // The resolution itself is pure and lives in includes/fn/link_resolve.php
 // with its name maps (pg_seo_link_maps(), pg_seo_form_address_names()). The
 // maps are read only once an href turns out to be an address of this site,
-// and the form names only for a form list address, as before.
+// and the form names only for a form list address, as before. A language
+// directory (/en/about) is cut off first, as router.php does.
 function pg_seo_resolve_link($href)
 {
     $parsed = pg_link_parse($href, pg_link_resolve_env());
 
     $result = ($parsed['result'] !== null)
         ? $parsed['result']
-        : pg_link_resolve_item($parsed['item'], pg_seo_link_maps(), 'pg_seo_form_address_names');
+        : pg_link_resolve_site_item($parsed['item'], pg_seo_link_maps(), pg_tr_prefix_map(), 'pg_seo_form_address_names');
 
     return array('type' => $result['type'], 'id' => $result['id']);
 }
@@ -219,9 +220,30 @@ function pg_seo_build_link_graph()
 
     // Adjacency, page to page only; self links count neither way
     // (pg_seo_link_graph_edges()).
-    $edges = pg_seo_link_graph_edges(db_items("SELECT from_type, from_id, to_id FROM seo_link WHERE to_type = 'page' AND to_id > 0"));
+    //
+    // Both reads below compare CONCAT(type) rather than the column, so that
+    // they scan the table in order instead of following idx_to or idx_from:
+    // most rows match, and a lookup per row took 43 seconds where the scan
+    // took half a second (1.4 million rows, 10,000 records).
+    $edges = pg_seo_link_graph_edges(db_items(
+        "SELECT from_type, from_id, to_id
+        FROM seo_link
+        WHERE (CONCAT(to_type) = 'page') AND (to_id > 0) AND (CONCAT(from_type) <> 'record')"));
     $outgoing = $edges['outgoing'];
     $incoming = $edges['incoming'];
+
+    // A record's links are incoming links of the pages they reach and never a
+    // step of the click path (a record is reached through its list), as a
+    // product's. Counted in SQL: every record repeats its page's menu, so
+    // its rows run to a hundred times the records and would not fit in memory.
+    foreach (db_items(
+        "SELECT to_id, COUNT(*) AS links
+        FROM seo_link
+        WHERE (CONCAT(from_type) = 'record') AND (CONCAT(to_type) = 'page') AND (to_id > 0)
+        GROUP BY to_id") as $row
+    ) {
+        $incoming[(int) $row['to_id']] = (isset($incoming[(int) $row['to_id']]) ? $incoming[(int) $row['to_id']] : 0) + (int) $row['links'];
+    }
 
     // Breadth-first from the home page. Anything the walk never reaches has
     // no click path at all, which is a stronger statement than being deep.

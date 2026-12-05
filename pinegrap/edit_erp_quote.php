@@ -64,7 +64,7 @@ if ($_POST) {
     if ($action === 'save') {
         $liveform->add_fields_to_session();
         $valid_typed = trim((string) $liveform->get_field_value('due_date'));
-        $read = erp_invoice_form_read($liveform, $user);
+        $read = erp_invoice_form_read($liveform, $user, $quote);
 
         if (!$read['success']) {
             $liveform->mark_error($read['field'], $read['error']);
@@ -137,6 +137,13 @@ if ($_POST) {
         }
 
         $png = pg_signature_png_from_data_url((string) ($_POST['signature'] ?? ''));
+
+        // An empty pad posts nothing: say to draw, not that a drawing could
+        // not be read.
+        if ((string) ($_POST['signature'] ?? '') === '') {
+            $liveform->mark_error('_error', h(lang('Draw the signature in the box before signing.')));
+            $go_card('signature');
+        }
 
         if ($png === false) {
             $liveform->mark_error('_error', h(lang('The signature could not be read. Sign again.')));
@@ -332,7 +339,7 @@ if ($editable) {
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
-                ' . erp_invoice_form_cards($liveform, array('quote' => true, 'keep_account_id' => (int) $quote['account_id'], 'valid_days' => ERP_QUOTE_VALID_DAYS, 'lines' => erp_invoice_form_lines($liveform, erp_quote_editor_rows($quote)))) . '
+                ' . erp_invoice_form_cards($liveform, array('quote' => true, 'keep_account_id' => (int) $quote['account_id'], 'stored' => $quote, 'valid_days' => ERP_QUOTE_VALID_DAYS, 'lines' => erp_invoice_form_lines($liveform, erp_quote_editor_rows($quote)))) . '
                 ' . pg_save_bar('
                     <button type="submit" data-pg-save-shortcut class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>', array('group' => '')) . '
             </form>
@@ -563,10 +570,17 @@ if (!$readonly && erp_quote_links_ready()) {
     }
 
     if ($live_link !== null) {
-        $guest_body .= '<p class="mb-5">' . h(lang(array('string' => 'A guest link starting with {var:1} works until {var:2}.', 'vars' => array(
-            (string) $live_link['token_hint'] . '…',
-            ((int) $live_link['expires_at'] > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $live_link['expires_at']), 'date and time', false) : '—',
-        )))) . (((string) ($live_link['created_by_name'] ?? '') !== '') ? ' <span class="fg-secondary small">' . h(lang(array('string' => 'Made by {var:1}', 'vars' => (string) $live_link['created_by_name']))) . '</span>' : '') . '</p>';
+        // What the customer meets with the link now: a quote signed, expired,
+        // cancelled, rejected or invoiced since the link was made is not
+        // accepted through it, however long its date runs.
+        $runs_until = erp_quote_link_runs_until($quote);
+        $link_open = erp_quote_link_state($live_link, array_merge($quote, array('signed' => ($signature !== null) ? 1 : 0)), time()) === 'open';
+        $guest_body .= '<p class="mb-5">' . h($link_open
+            ? lang(array('string' => 'A guest link starting with {var:1} works until {var:2}.', 'vars' => array(
+                (string) $live_link['token_hint'] . '…',
+                ($runs_until > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', $runs_until), 'date and time', false) : '—',
+            )))
+            : lang(array('string' => 'A guest link starting with {var:1} is still out, but it does not accept the quote as it stands now.', 'vars' => (string) $live_link['token_hint'] . '…'))) . (((string) ($live_link['created_by_name'] ?? '') !== '') ? ' <span class="fg-secondary small">' . h(lang(array('string' => 'Made by {var:1}', 'vars' => (string) $live_link['created_by_name']))) . '</span>' : '') . '</p>';
     }
 
     $guest_buttons = '';

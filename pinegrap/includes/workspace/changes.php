@@ -1496,7 +1496,7 @@ function ws_change_variant_set_labels($rows)
 
     if ($attribute_ids) {
         foreach ((array) db_items("SELECT id, name, label FROM product_attributes WHERE id IN (" . implode(',', $attribute_ids) . ")") as $item) {
-            $out['attributes'][(int) $item['id']] = ((string) $item['label'] !== '') ? (string) $item['label'] : (string) $item['name'];
+            $out['attributes'][(int) $item['id']] = pg_product_attribute_title($item['label'], $item['name']);
         }
     }
 
@@ -2938,11 +2938,13 @@ function ws_changes_store($request, $message_id, $rows)
     $now = time();
     $task_id = (int) ($request['task_id'] ?? 0);
     $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
+    // A proposal of an assistant's job is marked with it (assist_jobs.php).
+    $job_id = (int) ($request['assist_job_id'] ?? 0);
 
     foreach ($rows as $row) {
         $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
-        db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at)
+        db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
             VALUES (
                 '" . (int) $request['id'] . "',
                 '" . (int) $request['channel_id'] . "',
@@ -2955,7 +2957,7 @@ function ws_changes_store($request, $message_id, $rows)
                 '" . e(json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
                 '" . e($row['reason']) . "',
                 " . (($snapshot !== null) ? "'" . e($snapshot) . "'" : 'NULL') . ",
-                '" . $now . "')");
+                '" . $now . "'" . (($job_id > 0) ? ", '" . $job_id . "'" : '') . ")");
     }
 }
 
@@ -3415,9 +3417,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $pending = ($row['status'] === 'pending');
         $record_html = '';
 
-        // Applied at once within the tier the channel allows the agent
-        // (agent_tiers.php): a member who may change the record may undo it.
-        $by_agent = ((string) ($row['applied_by_kind'] ?? 'user') === 'app');
+        // Applied at once within the tier the channel allows the agent, or
+        // by an assistant's job (agent_tiers.php): a member who may change
+        // the record may undo it.
+        $by_agent = in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true);
         $can_undo = $by_agent && !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time())
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
 
@@ -3687,13 +3690,17 @@ function ws_change_apply_record_check($viewer, $change)
  *
  * @param array $viewer
  * @param int   $change_id
- * @param bool  $by_app   applied at once within the tier the channel allows
- *                        the agent that proposed it (agent_tiers.php): kept
- *                        as applied by the agent, so a member may undo it
+ * @param bool|string $by_app applied at once, kept so a member may undo it:
+ *                            true (or 'app') within the tier the channel
+ *                            allows the agent that proposed it
+ *                            (agent_tiers.php), 'assist' by an assistant's
+ *                            job as its box allows (assist_jobs.php)
  * @return array ok, error, stale, decision_id
  */
 function ws_change_apply($viewer, $change_id, $by_app = false)
 {
+    $by_kind = ($by_app === 'assist') ? 'assist' : ($by_app ? 'app' : '');
+
     $fail = function ($error, $stale = false) {
         return array('ok' => false, 'error' => $error, 'stale' => $stale, 'decision_id' => 0);
     };
@@ -3726,6 +3733,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
         ws_message_touch($change['message_id']);
+        ws_change_told_job($change);
     };
 
     if ($mcp) {
@@ -3776,6 +3784,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
+        ws_change_told_job($change);
 
         return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
     }
@@ -3789,10 +3798,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     // Undo is offered only for what it can put back (a saved canvas is not:
     // the file is binned in Files instead).
-    if ($by_app) {
-        $body .= ' ' . ((ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null)
+    $undoable = ($by_kind !== '') && (ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null);
+
+    if ($by_kind === 'app') {
+        $body .= ' ' . ($undoable
             ? lang(array('string' => 'Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.', 'vars' => ws_change_proposer($change)))
             : lang(array('string' => 'Applied at once within the tier this channel allows {var:1}.', 'vars' => ws_change_proposer($change))));
+    } elseif ($by_kind === 'assist') {
+        $body .= ' ' . ($undoable
+            ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
+            : lang('Applied at once as the job\'s permissions allow.'));
     }
 
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
@@ -3808,12 +3823,26 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     }
 
     db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "', decision_message_id = '" . $decision_id . "',
-            decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . ($by_app ? ", applied_by_kind = 'app'" : '') . "
+            decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . (($by_kind !== '') ? ", applied_by_kind = '" . $by_kind . "'" : '') . "
         WHERE id = '" . (int) $change['id'] . "'");
 
     ws_message_touch($change['message_id']);
+    ws_change_told_job($change);
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id);
+}
+
+/**
+ * Tells the assistant's job a proposal of it came from that it was decided,
+ * went stale or failed (assist_jobs.php); nothing for any other proposal.
+ *
+ * @param array $change ws_ai_changes row
+ */
+function ws_change_told_job($change)
+{
+    if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_job_changed')) {
+        ws_assist_job_changed($change);
+    }
 }
 
 /**
@@ -4114,7 +4143,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
  */
 function ws_change_stuck_sql($now, $limit)
 {
-    return "SELECT id, message_id FROM ws_ai_changes
+    return "SELECT * FROM ws_ai_changes
         WHERE status = 'applying' AND action <> 'bulk'
             AND IF(decided_at > 0, decided_at, created_at) < '" . ((int) $now - WS_CHANGE_APPLYING_TIMEOUT) . "'
         ORDER BY id LIMIT " . max(1, (int) $limit);
@@ -4156,6 +4185,7 @@ function ws_change_sweep_stuck($limit = 20)
         if (mysqli_affected_rows(db::$con) === 1) {
             $marked++;
             ws_message_touch($row['message_id']);
+            ws_change_told_job($row);
         }
     }
 
@@ -4242,6 +4272,7 @@ function ws_change_dismiss($viewer, $change_id)
     }
 
     ws_message_touch($change['message_id']);
+    ws_change_told_job($change);
 
     return array('ok' => true, 'error' => '');
 }

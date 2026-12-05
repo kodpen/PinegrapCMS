@@ -5,10 +5,10 @@ description: The visitor report routes under visitors:read (traffic, top-content
 
 ## Which routes are there?
 - All `GET`, scope `visitors:read`, handlers in `includes/api/resources/visitors.php`, window from `api_visitors_window($params, 400)` (from/to as datetimes, the last thirty days by default, at most 400 days).
-- `reports/traffic` (hourly rollup), `reports/top-content` (content rollup), `reports/visitors` (`pg_visitor_breakdown()`, `by=channel` included), `reports/ai-visibility`, `reports/vitals`.
+- `reports/traffic` (hourly rollup), `reports/top-content` (content rollup; records ranked among the pages with `title`, `record_id`, `form_name`, the drawing page left out, `visitors/visitor-record-rows.md`), `reports/visitors` (`pg_visitor_breakdown()`, `by=channel` included), `reports/ai-visibility`, `reports/vitals`.
 - `reports/search` (`SearchReport`): totals, every day, top `queries` and `pages` (`limit`, default 25) from `seo_search_daily` through `pg_gsc_totals()`, `pg_gsc_daily()`, `pg_gsc_top()`. `latest_day` is the last day Google has figures for; the asked window is answered as asked, later days are zeros.
 - `reports/page-clicks` (`PageClicksReport`, `includes/api/resources/page_clicks.php`, CM3 #9913): the figures of the Clicks and scrolling section through `includes/fn/page_clicks.php`. Without `page_id`, `pages` (views, `half_tenth`, `top` element) up to `limit` (default 50, at most 200); with it, `page` (`reach` per tenth 0-10, `elements`, `other`) and 404 for no such page; `device` filters. Labels and addresses are visitors' text. 503 before the update.
-- `reports/pages` (`PagesReport`): `pg_visitor_pages()` (`includes/fn/visitor_pages.php`, the Visitors overview's pages section), sorted by `clicks`, `visits` or `score`, `limit` default 50, `total` before the limit, `summary_days`/`summary_to` of the visit figures.
+- `reports/pages` (`PagesReport`): `pg_visitor_pages()` (`includes/fn/visitor_pages.php`, the Visitors overview's pages section), sorted by `clicks`, `visits` or `score`, `limit` default 50, `total` before the limit, `summary_days`/`summary_to` of the visit figures; a record address carries `title`, `record_id`, `form_name` (null otherwise).
 
 ## What does linked false mean?
 - The site is not linked to Search Console, or the `seo_search_daily` table is not there yet. `reports/search` answers 200 with zero totals and empty lists, `reports/pages` with every Google field null. Never 503: the Google side is optional, the visit side still answers.

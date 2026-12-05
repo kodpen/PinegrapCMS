@@ -363,7 +363,7 @@ function kinds(items) { return items.map(function (item) { return item[0]; }).jo
 var starts = PALETTE.filter(function (item) { return paletteGroupOf(item[0]) === 'start'; });
 var out = {};
 out.records = shape(paletteGroups(PALETTE, '')).filter(function (line) { return /^(records|system):/.test(line); });
-out.open = ['start', 'message', 'people', 'logic', 'records', 'system', 'end', 'values'].map(function (group) { return paletteGroupOpen(group, ''); });
+out.open = ['start', 'message', 'people', 'assist', 'logic', 'records', 'system', 'end', 'values'].map(function (group) { return paletteGroupOpen(group, ''); });
 out.openSearched = paletteGroupOpen('system', 'web');
 state.paletteFolded = { message: true, logic: false, records: true, system: true, values: true };
 out.openChosen = [paletteGroupOpen('message', ''), paletteGroupOpen('logic', ''), paletteGroupOpen('records', '')];
@@ -417,9 +417,9 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('start', 'message', 'people', 'logic', 'records', 'system', 'end', 'values'), $result['order'], 'groups in the order a flow is built');
+	pg_assert_same(array('start', 'message', 'people', 'assist', 'logic', 'records', 'system', 'end', 'values'), $result['order'], 'groups in the order a flow is built');
 	pg_assert_same(array('records:change,row_add,row_set,row_get,rows_get,record_get,list_records,contact_group', 'system:webhook,web_check,start_flow,mcp,ai,agent'), $result['records'], 'the boxes on records and table rows have a group of their own, out of System');
-	pg_assert_same(array(true, true, true, false, false, false, true, false), $result['open'], 'at first Message and People are open, Logic, Records and tables, System and Values folded');
+	pg_assert_same(array(true, true, true, false, false, false, false, true, false), $result['open'], 'at first Message and People are open, Assistant, Logic, Records and tables, System and Values folded');
 	pg_assert_same(true, $result['openSearched'], 'a search unfolds the groups');
 	pg_assert_same(array(false, true, false), $result['openChosen'], 'a group stays as the person folded it');
 	pg_assert_same(true, $result['rowsNoStart'], 'no start box yet: every start kind is a row');
@@ -433,7 +433,7 @@ JS
 	pg_assert_same(array('start:manual'), $result['words'], 'every word searched for');
 	pg_assert_same(0, $result['none'], 'nothing found: no group');
 	pg_assert_same(array(array('end:end'), array('end:end'), array('people:task'), array('people:task')), $result['turkish'], 'Turkish I, İ, ı and i fold alike in the box search');
-	pg_assert_same(array('first:start', 'steps:message,people,logic,records,system', 'last:end', 'aside:values'), $result['stages'], 'first, steps, last, then the boxes outside the order');
+	pg_assert_same(array('first:start', 'steps:message,people,assist,logic,records,system', 'last:end', 'aside:values'), $result['stages'], 'first, steps, last, then the boxes outside the order');
 	pg_assert_same(array('first:start'), $result['stagesFound'], 'a section with nothing found is left out');
 	pg_assert_same('fl_stage_first_hint', $result['hint'], 'no start box yet: which boxes start a flow');
 	pg_assert_same('', $result['noStart'], 'and no line naming a start');
@@ -491,8 +491,8 @@ JS
 		return;
 	}
 
-	pg_assert_same(array('message', 'people', 'logic', 'records', 'system', 'values'), $result['all'], 'six groups on the rail, in the palette\'s order, no start and no end');
-	pg_assert_same(array(true, true, true, true, true, true), $result['icons'], 'each group\'s icon is a box of that group');
+	pg_assert_same(array('message', 'people', 'assist', 'logic', 'records', 'system', 'values'), $result['all'], 'seven groups on the rail, in the palette\'s order, no start and no end');
+	pg_assert_same(array(true, true, true, true, true, true, true), $result['icons'], 'each group\'s icon is a box of that group');
 	pg_assert_same(array('message', 'people', 'values'), $result['member'], 'a group with no box offered has no button');
 	pg_assert_same(array(true, false, false, true, false), $result['unfolded'], 'the group opened from the rail unfolds, the others as at first');
 	pg_assert_same(array(false, true, true), $result['kept'], 'a group the person folded stays folded');
@@ -952,6 +952,10 @@ function test_workspace_flows_canvas_every_text_is_read()
 	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_flag.js');
 	// The quick setup's dialog.
 	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_quick.js');
+	// The assistant box's Permissions tab.
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_perm.js');
+	// Its Limits and approval tab.
+	$channels .= (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_limits.js');
 
 	preg_match_all("/'(fl_[a-z_]+)'\\s*=>/", ws_flows_canvas_test_strings_source(), $handed);
 
@@ -2452,6 +2456,7 @@ function ws_flows_canvas_test_groups()
 		'values' => array('#e58fd0', array('constants', 'value')),
 		'logic' => array('#e9b44c', array('condition', 'split', 'delay', 'end', 'for_each', 'for_each_end')),
 		'people' => array('#b49cff', array('task', 'task_open', 'checkin', 'approval', 'task_digest', 'lead')),
+		'assist' => array('#d29cff', array('assist')),
 		'message' => array('#6ea8ff', array('post', 'email', 'sms', 'whatsapp', 'notify', 'report')),
 		'system' => array('#45c4d6', array('web_check', 'webhook', 'change', 'start_flow', 'start_action', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'list_records', 'contact_group', 'ai', 'agent'))
 	);
@@ -2697,7 +2702,8 @@ console.log(JSON.stringify({
     open: dataRowSlots(1, 4, 4),
     some: dataRowSlots(1, 4, 2),
     fits: dataRowSlots(0, 2, 2),
-    many: dataRowSlots(2, 6, 1)
+    many: dataRowSlots(2, 6, 1),
+    sixteen: dataRowSlots(0, 16, 16)
 }));
 JS
 	);
@@ -2715,7 +2721,9 @@ JS
 	pg_assert_true(($some[0] >= 44) && ($some[1] >= 44), 'values in use keep room for their label: ' . implode(', ', $some));
 	pg_assert_same(array($result['out'], $result['out']), array_column($result['fits']['out'], 'width'), 'a row that fits keeps every label');
 
-	foreach (array('open', 'some', 'many') as $name) {
+	pg_assert_same(16, count($result['sixteen']['out']), 'sixteen open values, a slot each');
+
+	foreach (array('open', 'some', 'many', 'sixteen') as $name) {
 		$all = array_merge($result[$name]['field'], $result[$name]['out']);
 
 		foreach ($all as $index => $slot) {
@@ -3280,6 +3288,19 @@ function test_workspace_flows_canvas_outline_draws_the_open_form_only()
 	pg_assert_true(substr_count($outline, 'nodeForm(node)') === 1, 'no other form is drawn');
 	pg_assert_contains("label.setAttribute('aria-expanded'", $outline, 'the heading says whether the box is open');
 	pg_assert_contains('drawOutline();', $select, 'selecting another box opens its form');
+}
+
+// A List view entry of a box with a problem is outlined red as its canvas
+// card is: the entries are drawn after drawCanvas() marked the problems, so
+// the outline marks its own once its list is in place.
+function test_workspace_flows_canvas_outline_marks_problem_boxes()
+{
+	$outline = ws_flows_canvas_test_function('drawOutline');
+	$appended = strpos($outline, 'ui.outlineBox.appendChild(list);');
+	$marked = strrpos($outline, 'markProblems();');
+
+	pg_assert_true($appended !== false, 'the outline appends its list');
+	pg_assert_true(($marked !== false) && ($marked > $appended), 'the outline marks the problem boxes after its list is in place');
 }
 
 // The run notice's address (workspace_flows.php?flow=…&run=…) opens the
@@ -4569,4 +4590,101 @@ JS
 
 	pg_assert_true(isset($strings['fl_run_ask_plain'], $strings['fl_run_customer_help_plain']), 'the plain texts are handed over');
 	pg_assert_false(strpos($strings['fl_run_ask_plain'], 'task') !== false, 'the plain question names no task');
+}
+
+// A box's settings drawn outside the canvas (Quick setup's step, through
+// boxForm()) read the editor's lists: the task boxes' Priority list had no
+// choice there, the priorities being left out of formBoot().
+function test_workspace_flows_canvas_form_outside_keeps_the_priorities()
+{
+	$result = ws_flows_canvas_test_node(array('formBoot'), <<<'JS'
+window.PGWsKit = { cfg: {}, t: function (key) { return key; }, el: function () {} };
+var BOOT = { people: [{ id: 1, name: 'Ada' }], channels: [], departments: [], priorities: { low: 'Low', normal: 'Normal' }, me: { id: 1, name: 'Ada' } };
+var mounted = formBoot();
+var given = formBoot({ priorities: { high: 'High' } });
+console.log(JSON.stringify({ mounted: mounted.BOOT.priorities, me: mounted.BOOT.me, given: given.BOOT.priorities, people: mounted.BOOT.people.length }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('low' => 'Low', 'normal' => 'Normal'), $result['mounted'] ?? null, 'the editor\'s priorities reach a form outside the canvas');
+	pg_assert_same(array('id' => 1, 'name' => 'Ada'), $result['me'] ?? null, 'and the person using it');
+	pg_assert_same(array('high' => 'High'), $result['given'] ?? null, 'priorities given win');
+	pg_assert_same(1, $result['people'], 'the people still reach it');
+}
+
+// The job record of an assistant box in the run shown, drawn from the run's
+// assist list for the box's pass: the head with the run's time and version,
+// the six figures, a row a line with its time, tile, sentence, details and
+// tokens, the work card's link; a job that never started says why in place
+// of the log; another kind, or another pass, draws nothing. A run read
+// again whose records moved on counts as changed, so it is drawn again.
+function test_workspace_flows_canvas_run_draws_the_job_record()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'stepOf', 'assistRecord', 'applyRun', 'runOpen', 'stopPoll'),
+		<<<'JS'
+function rememberRun() {}
+var CFG = {};
+var FL = {};
+var drawn = 0;
+function drawRunViews() { drawn++; }
+function nameOf(node) { return node.id; }
+function stepWord(status) { return status; }
+function runWord(status) { return status; }
+var figures = ['looked', 'skipped', 'applied', 'rejected', 'tokens', 'duration'].map(function (key) { return { key: key, label: key, value: '1' }; });
+var record = { job_id: 9, state: 'done', pill: { label: '5 changes applied', tone: 'teal' }, title: 'Pinegrap AI', figures: figures, empty: '', card_url: 'workspace.php?channel=2&message=70', lines: [
+    { time: '09:00:02', kind: 'started', icon: 'bi-stars', tone: 'violet', text: 'Job started', detail: 'Pinegrap AI · One job', tokens: 0, tokens_text: '0' },
+    { time: '09:01:44', kind: 'refused', icon: 'bi-shield-x', tone: 'rose', text: 'Outside its permission', detail: 'not done', tokens: 0, tokens_text: '0' },
+    { time: '09:02:30', kind: 'folded', icon: 'bi-arrows-collapse', tone: '', text: '21 records read or skipped, folded', detail: '', tokens: 1240, tokens_text: '1,240' }
+] };
+state = { graph: { nodes: [{ id: 'assist_1', kind: 'assist' }, { id: 'post_1', kind: 'post' }], edges: [] }, poll: {}, run: { id: 4, status: 'running', started_at: 'Dec 3, 09:00', version: 4, steps: [
+    { node_id: 'assist_1', pass: 0, status: 'done' }, { node_id: 'post_1', pass: 0, status: 'done' }
+], assist: [{ node_id: 'assist_1', pass: 0, record: record }] } };
+var card = assistRecord(nodeById('assist_1'), stepOf('assist_1'));
+var lines = card.children.filter(function (child) { return child.className === 'wsf-assist-log'; })[0];
+var never = JSON.parse(JSON.stringify(record));
+never.figures = []; never.lines = []; never.empty = 'This run started no job.'; never.pill = null; never.card_url = '';
+state.run.assist = [{ node_id: 'assist_1', pass: 0, record: never }];
+var empty = assistRecord(nodeById('assist_1'), stepOf('assist_1'));
+var otherPass = assistRecord(nodeById('assist_1'), { node_id: 'assist_1', pass: 2 });
+var before = state.run;
+var moved = JSON.parse(JSON.stringify(before));
+moved.assist[0].record.empty = 'The job has not started yet.';
+var changed = applyRun(moved);
+console.log(JSON.stringify({
+    text: textOf(card),
+    classes: card.children.map(function (child) { return child.className; }),
+    rows: lines.children.map(function (row) { return [row.className, row.children[0].tag, row.children[1].className, row.children.length]; }),
+    role: [lines.attrs.role, lines.tabIndex],
+    tokens: lines.children[2].children[3].attrs['aria-label'],
+    link: card.children[3].children[0].href,
+    empty: [textOf(empty), empty.children.map(function (child) { return child.className; })],
+    none: [assistRecord(nodeById('post_1'), stepOf('post_1')), otherPass],
+    changed: [changed, drawn]
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('fl_assist_record_head Dec 3, 09:00 4 Pinegrap AI 5 changes applied 1 looked 1 skipped 1 applied 1 rejected 1 tokens 1 duration '
+		. '09:00:02 Job started · Pinegrap AI · One job 09:01:44 Outside its permission · not done 09:02:30 21 records read or skipped, folded 1,240 fl_assist_record_card', $result['text']);
+	pg_assert_same(array('wsf-assist-record-head', 'pg-figure-grid wsf-assist-figures', 'wsf-assist-log', 'wsf-assist-record-foot'), array_slice($result['classes'], 0, 4));
+	pg_assert_same(array(
+		array('wsf-assist-line pg-tone-violet wsf-assist-started', 'time', 'pg-icon-tile wsf-assist-line-tile pg-tone-violet', 3),
+		array('wsf-assist-line pg-tone-rose wsf-assist-refused', 'time', 'pg-icon-tile wsf-assist-line-tile pg-tone-rose', 3),
+		array('wsf-assist-line wsf-assist-folded', 'time', 'pg-icon-tile wsf-assist-line-tile', 4),
+	), $result['rows'], 'a row a line, its tone on the row and the tile; tokens only where it cost some');
+	pg_assert_same(array('list', 0), $result['role'], 'the log scrolls in its own area, reachable by Tab');
+	pg_assert_same('fl_assist_record_tokens 1,240', $result['tokens']);
+	pg_assert_same('workspace.php?channel=2&message=70', $result['link']);
+	pg_assert_same(array('fl_assist_record_head Dec 3, 09:00 4 Pinegrap AI This run started no job.', array('wsf-assist-record-head', 'pg-text-2 wsf-assist-record-empty')), $result['empty']);
+	pg_assert_same(array(null, null), $result['none'], 'another kind or another pass draws nothing');
+	pg_assert_same(array(true, 1), $result['changed'], 'a record that moved on is drawn again');
 }

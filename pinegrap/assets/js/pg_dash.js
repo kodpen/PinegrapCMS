@@ -242,8 +242,8 @@
         };
     };
 
-    // Horizontal bars under a small heading: text, the figure, and a bar
-    // as long as its share of the largest row.
+    // Horizontal bars under a small heading: text, the figure (with an
+    // optional quiet tag), and a bar as long as its share of the largest row.
     pgDash.rows = function (title, rows) {
         var box = el("div", "pg-dash-rows");
         if (!rows || !rows.length) {
@@ -264,7 +264,13 @@
             }
             text.title = row.text;
             item.appendChild(text);
-            item.appendChild(el("span", "pg-dash-row-note", row.note));
+            var note = el("span", "pg-dash-row-note", row.note);
+            // A quiet tag before the figure, as the Form submissions card's
+            // "Content" on the blog form and a collection.
+            if (row.tag) {
+                note.insertBefore(el("span", "pg-dash-row-tag", row.tag), note.firstChild);
+            }
+            item.appendChild(note);
             var bar = el("span", "pg-dash-row-bar");
             bar.style.setProperty("--share", most > 0 ? String((row.value || 0) / most) : "0");
             item.appendChild(bar);
@@ -774,6 +780,14 @@
 
     pgDash.partsNow = partsNow;
 
+    // Whether a part read at "at" (when its request was sent) is still
+    // fresh at "now" for a part read every "every" seconds, so a timed
+    // refresh skips it. A refresh as long as "every" always reads it: the
+    // second of grace takes in a timer firing a little early. Pure.
+    pgDash.partFresh = function (at, every, now) {
+        return !!at && ((now - at) < ((every * 1000) - 1000));
+    };
+
     // The last answer of each part read: card id => key => {at, data}.
     var partsRead = {};
 
@@ -785,6 +799,7 @@
         }
 
         var kept = {};
+        var sent = Date.now();
         var asked = entries.map(function (entry) {
             var parts = partsNow(entry);
             var meta = config.cards[entry.id] || {};
@@ -793,7 +808,7 @@
             if (timed) {
                 (meta.parts || []).forEach(function (part) {
                     var last = (partsRead[entry.id] || {})[part.key];
-                    if (parts[part.key] && last && ((Date.now() - last.at) < part.every * 1000)) {
+                    if (parts[part.key] && last && pgDash.partFresh(last.at, part.every, sent)) {
                         parts[part.key] = 0;
                         kept[entry.id].push(part.key);
                     }
@@ -823,7 +838,10 @@
                         data[part.key] = read[part.key].data;
                     }
                 } else if (data[part.key] !== undefined) {
-                    read[part.key] = {at: Date.now(), data: data[part.key]};
+                    // Stamped when asked, not when answered: stamped on
+                    // the answer, a part read every 60 seconds on a
+                    // 60-second refresh was skipped every other time.
+                    read[part.key] = {at: sent, data: data[part.key]};
                 }
 
                 // A card carrying a part is drawn by its renderer.

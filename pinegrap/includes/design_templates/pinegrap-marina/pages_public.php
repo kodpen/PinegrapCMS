@@ -489,6 +489,63 @@ $public_pages[] = array(
 list($map_lat, $map_lon) = array_map('trim', explode(',', $harbour['coordinates']));
 $map_url = 'https://www.openstreetmap.org/?' . $query(array('mlat' => $map_lat, 'mlon' => $map_lon)) . '#map=15/' . $map_lat . '/' . $map_lon;
 
+// Every place of the harbour on one map, after the ways to come by land:
+// the "Map of places" block of the palette (Locations: Map of Places) drawn
+// with its own structure, classes and data attributes. assets/js/pg_map.js
+// fills it on the site from the page's form list (the Harbour Places
+// collection, harbour_places in standard.php): a card per place with its
+// address, hours, phone and directions, and a map once Site Settings ›
+// Features › Maps is on; until then the still picture leaves and the cards
+// take the row. The sample card is the canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 170C60 150 110 190 170 175S290 120 400 140V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<path d="M110 260C130 210 170 190 220 186M250 70H330V96" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M150 62c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"/>'
+    . '<path d="M290 104c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"/>'
+    . '<path d="M210 120c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="150" cy="78" r="5"/><circle cx="290" cy="120" r="5"/><circle cx="210" cy="136" r="5"/></g></svg>';
+$map_sample = $places['office'];
+$map_block = $el('div', '', lang('Map of Places'), array(
+    $el('div', 'mb-4', lang('Search'), array(
+        $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+            array('_attrs' => array($attr('for', 'mn-map-q')))),
+        $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+            $attr('type', 'search'), $attr('id', 'mn-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+        ))),
+    )),
+    $row(array(
+        $col(array(
+            $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+            ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+        ), '', '7'),
+        $col(array(
+            $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+            ))),
+            $el('ul', 'pg-map-list', lang('Places'), array(
+                $el('li', 'pg-map-card', lang('Place'), array(
+                    $heading('h3', $map_sample['title'], 'h6 mb-1'),
+                    $para($map_sample['address'], 'mb-1'),
+                    $para($map_sample['hours'], 'mb-1 text-body-secondary small'),
+                    $link($harbour['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+                        $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+                    )),
+                ), array('_attrs' => array($attr('data-pg-map-sample', '')))),
+            ), array('_attrs' => array($attr('data-pg-map-list', '')))),
+        ), '', '5'),
+    ), '4'),
+), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+$harbour_map = $el('section', 'py-5', lang('Harbour Map'), array(
+    $container(array(
+        $fx($section_header(lang('Ashore'), lang('The harbour on the map')), array('effect' => 'fade', 'trigger' => 'view')),
+        $map_block,
+        $widget('harbour_places'),
+    )),
+), $searchable('mn-harbour-map', lang('map, harbour office, fuel dock, boatyard, car park, where is, directions')));
+
 $public_pages[] = array(
     'key'              => 'arriving',
     'name'             => lang('arriving'),
@@ -501,7 +558,10 @@ $public_pages[] = array(
         // band, the map under its tiles; then the pontoons and the pilotage.
         $arrival_band('mn-arriving', lang('vhf, radio, channel, coordinates, gps, chart, harbour office'), array(
             $el('p', 'd-flex align-items-start gap-2 small mt-4 mb-3', lang('Office Hours'), array($icon('bi-clock', 'text-primary'), $span($harbour['hours'], '', lang('Text')))),
-            $link(lang('Open in maps'), $map_url, 'btn btn-outline-primary rounded-pill px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                $link(lang('Open in maps'), $map_url, 'btn btn-outline-primary rounded-pill px-4', array($attr('rel', 'noopener')), array('target' => '_blank')),
+                $link(lang('The harbour on the map'), '#mn-harbour-map', 'btn btn-link px-2'),
+            )),
         )),
         $pontoon_plan('mn-arriving-pontoons', lang('Find your pontoon'),
             lang('Four pontoons behind the breakwater, from small day boats to yachts of thirty metres.'),
@@ -513,6 +573,7 @@ $public_pages[] = array(
         $feature_section('mn-directions', lang('Directions'),
             $section_header(lang('By land'), lang('How to get here'), $harbour['address'], '{{page:contact}}'),
             $directions, '4', lang('address, car, parking, airport, transfer, bus, taxi'), 'py-5 bg-body-tertiary'),
+        $harbour_map,
     )),
 );
 

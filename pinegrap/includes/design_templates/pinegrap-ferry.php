@@ -222,6 +222,8 @@ return array(
     // ('assets'), so it holds under any look and palette.
     'look'        => 'minimal',
     'palette'     => 'ocean',
+    'palettes'    => array('deep-teal', 'nordic', 'ocean'),
+    'looks'       => array('minimal', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

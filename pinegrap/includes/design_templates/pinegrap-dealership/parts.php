@@ -574,6 +574,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $b
                     $heading('h2', lang('For Buyers'), 'h6 text-uppercase small fw-bold mb-3'),
                     $list(array(
                         $link(lang('Book a Test Drive'), '{{page:test_drive}}', $plain),
+                        $link(lang('Book Online'), '{{page:book_online}}', $plain),
                         $link(lang('Value My Car'), '{{page:tradein}}', $plain),
                         $link(lang('Apply for Finance'), '{{page:finance_apply}}', $plain),
                         $link(lang('My Test Drives'), '{{page:my_test_drives}}', $plain),
@@ -1016,6 +1017,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_tradeins', lang('Trade-ins')),
                 $item('staff_finance', lang('Finance Requests')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Showroom to the Map')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

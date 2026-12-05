@@ -48,14 +48,14 @@ function ws_wtable_starters()
                 array('name' => lang('Company'), 'type' => 'text', 'options' => array()),
                 array('name' => lang('E-mail'), 'type' => 'text', 'options' => array()),
                 array('name' => lang('Phone'), 'type' => 'text', 'options' => array()),
-                array('name' => lang('Stage'), 'type' => 'status', 'options' => $status(array(lang('Lead'), lang('Contacted'), lang('Proposal'), lang('Won'), lang('Lost')))),
+                array('name' => lang('Stage'), 'type' => 'status', 'options' => $status(array(lang('New lead'), lang('Contacted'), lang('Proposal sent'), lang('Won'), lang('Lost')))),
                 array('name' => lang('Value'), 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => '')),
                 array('name' => lang('Owner'), 'type' => 'person', 'options' => array()),
                 array('name' => lang('Next step'), 'type' => 'date', 'options' => array('time' => false)),
             ),
             'rows'        => array(
-                array('Ada Yılmaz', 'Yılmaz Tekstil', 'ada@example.com', '', lang('Lead'), '1500', 'me', array('days' => 2)),
-                array('Can Demir', 'Demir Yapı', 'can@example.com', '', lang('Proposal'), '8200', 'me', array('days' => 5)),
+                array('Ada Yılmaz', 'Yılmaz Tekstil', 'ada@example.com', '', lang('New lead'), '1500', 'me', array('days' => 2)),
+                array('Can Demir', 'Demir Yapı', 'can@example.com', '', lang('Proposal sent'), '8200', 'me', array('days' => 5)),
             ),
         ),
         'checklist' => array(
@@ -103,9 +103,10 @@ function ws_wtable_starter_value($value, $me, $today)
  * @param string $name    the table's name ('' for the starter's)
  * @param string $description ('' for the starter's)
  * @param bool   $samples add the sample rows
- * @return array ok, error, table_id
+ * @param int    $channel_id the channel the table belongs to, 0 for the person's own
+ * @return array ok, error, field, status, table_id
  */
-function ws_wtable_starter_create($viewer, $key, $name, $description, $samples)
+function ws_wtable_starter_create($viewer, $key, $name, $description, $samples, $channel_id = 0)
 {
     $starter = ws_wtable_starters()[(string) $key] ?? null;
 
@@ -115,10 +116,10 @@ function ws_wtable_starter_create($viewer, $key, $name, $description, $samples)
 
     $name = (trim((string) $name) !== '') ? (string) $name : $starter['name'];
     $description = (trim((string) $description) !== '') ? (string) $description : $starter['description'];
-    $made = ws_wtable_create($viewer, array('name' => $name, 'description' => $description));
+    $made = ws_wtable_create($viewer, array('name' => $name, 'description' => $description, 'channel_id' => max(0, (int) $channel_id)));
 
     if (!$made['ok']) {
-        return array('ok' => false, 'error' => $made['error'], 'table_id' => 0);
+        return array('ok' => false, 'error' => $made['error'], 'field' => (string) ($made['field'] ?? ''), 'status' => (int) ($made['status'] ?? 422), 'table_id' => 0);
     }
 
     $table = ws_wtable((int) $made['table_id']);

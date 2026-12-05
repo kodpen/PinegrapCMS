@@ -24,7 +24,7 @@ description: WordPress WXR reader of the import framework: streaming walk, what 
 ## How are dates, shortcodes and paragraphs read?
 - `pg_import_wp_time()`: the GMT date when it is a date (drafts carry 0000-00-00), else the local date in the given zone, unknown zone as UTC.
 - `pg_import_wp_shortcodes()`, a fixed list: caption keeps what it wraps, embed becomes a link to its address (only http and https), gallery is removed (its pictures are the attachments); every other shortcode stays as text.
-- `pg_import_wp_autop()`: classic editor text (no `<p>`) gets paragraphs and line breaks as WordPress shows it; block editor HTML stays as it is. The writer still passes the body through `pg_sanitize_rich_text()`.
+- `pg_import_wp_autop()`: classic editor text (no `<p>` and no `<!-- wp:` block mark) gets paragraphs and line breaks as WordPress shows it; block editor HTML stays as it is, also with no paragraph block (#13340). The writer still passes the body through `pg_sanitize_rich_text()`.
 
 ## How does the cursor resume?
 - The cursor is the number of items read plus the comments of the last item not yet handed out. Within one request the reader stays open; a later request opens the file again and skips that many items.

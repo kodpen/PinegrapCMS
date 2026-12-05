@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Car Dealership", the pages every template carries:
- * contact and the inbox (a message becomes a conversation), the newsletter,
+ * contact with the showrooms on a map (the Showroom Places list under the
+ * Map of places block) and the inbox (a message becomes a conversation), the newsletter,
  * the blog as "Showroom News" and its post page, the help center that
  * searches the whole site, the error page, the message and newsletter
  * e-mails, the home page's newest posts, the band at the foot of the
@@ -26,6 +27,55 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 $standard_pages = array();
+
+// The map of the dealer's showrooms on the contact page: the "Map of
+// places" block of the palette (Locations: Map of Places) drawn with its
+// own structure, classes and data attributes. assets/js/pg_map.js fills it
+// on the site from the page's form list (the Showroom Places collection,
+// showroom_places below): a card per showroom with its address, hours,
+// phone and directions, and a map once Site Settings › Features › Maps is
+// on; until then the still picture leaves and the cards take the row. The
+// sample card is the canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 0H140C120 80 150 170 110 260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<path d="M150 0C135 90 165 170 125 260M230 0V260M0 90H400M150 180H400" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<rect x="260" y="110" width="80" height="50" rx="8" fill="currentColor" fill-opacity=".08"/>'
+    . '<g fill="currentColor"><path d="M230 92c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="230" cy="112" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $dealer) {
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', lang('Our Showroom'), 'h6 mb-1'),
+        $para($dealer['address'], 'mb-1'),
+        $para(lang('Mon–Fri 09:00–19:00, Sat 10:00–16:00, Sun showroom only 11:00–15:00'), 'mb-1 text-body-secondary small'),
+        $link($dealer['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'dl-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+                $attr('type', 'search'), $attr('id', 'dl-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
 
 // Contact: a message to the dealer; the staff are told, the sender gets a
 // reply. A test drive, a trade-in valuation or a finance request goes to
@@ -81,9 +131,13 @@ $standard_pages[] = array(
                                 $icon('bi-telephone', 'text-primary'),
                                 $link($dealer['phone'], 'tel:' . str_replace(' ', '', $dealer['phone']), 'link-body-emphasis text-decoration-none'),
                             )),
-                            $el('p', 'd-flex align-items-center gap-2 mb-4', lang('Email'), array(
+                            $el('p', 'd-flex align-items-center gap-2 mb-2', lang('Email'), array(
                                 $icon('bi-envelope', 'text-primary'),
                                 $link($dealer['email'], 'mailto:' . $dealer['email'], 'link-body-emphasis text-decoration-none'),
+                            )),
+                            $el('p', 'd-flex align-items-center gap-2 mb-4', lang('Directions'), array(
+                                $icon('bi-signpost', 'text-primary'),
+                                $link(lang('How to get here'), '#getting-here', 'link-body-emphasis'),
                             )),
                             $heading('h3', lang('Opening hours'), 'h6 fw-semibold mb-2'),
                             $hours(),
@@ -99,6 +153,15 @@ $standard_pages[] = array(
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
+            )),
+        )),
+        // Where the showroom is: the showrooms on the map with the way there
+        // (the search marks this section 'Getting Here').
+        $el('section', 'py-5 border-top', lang('Getting Here'), array(
+            $container(array(
+                $section_header(lang('Find us'), lang('How to get here')),
+                $map_block(),
+                $widget('showroom_places'),
             )),
         )),
     )),
@@ -338,6 +401,37 @@ $standard_pages[] = array_merge($mail_settings, array(
 // ── Widgets ─────────────────────────────────────────────────────────────
 
 $standard_widgets = array(
+
+    // The dealer's showrooms under the map, with the way to each: the form
+    // list the map block reads its places from (places.php takes the page's
+    // first form list), public, every showroom on one page.
+    'showroom_places' => array(
+        'page'   => 'contact',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-3 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', lang('Our Showroom'), 'h6 fw-semibold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span(lang('On the coast road, with customer parking in front of the showroom and the workshop entrance at the back.'), 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
 
     // The newsletter's own form, on its page: the address and the consent.
     'newsletter_form' => array(

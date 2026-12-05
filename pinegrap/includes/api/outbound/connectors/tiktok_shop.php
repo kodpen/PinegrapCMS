@@ -1513,6 +1513,26 @@ function mp_tiktok_shop_ship_package($account, $package, $tracking_url, $call = 
 
 	}
 
+	// Shipped already: a Ship Package whose answer was lost got through, or
+	// the seller shipped it in Seller Center. TikTok refuses a second one,
+	// and that refusal would stand on a package that left.
+	$shipped_as = pg_tiktok_shop_package_shipped($data);
+
+	if ($shipped_as !== null) {
+
+		if (strcasecmp($shipped_as, $number) === 0) {
+
+			return mp_ok(array('shipped' => true, 'remote_status' => 'AWAITING_COLLECTION'));
+
+		}
+
+		return mp_error(lang(array(
+			'string' => 'TikTok Shop has this package shipped already with tracking number {var:1}.',
+			'vars'   => array(($shipped_as !== '') ? $shipped_as : lang('none'))
+		)));
+
+	}
+
 	$option = pg_tiktok_shop_text($data, 'delivery_option_id');
 
 	if ($option === '') {

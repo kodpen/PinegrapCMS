@@ -6,7 +6,10 @@ description: GET /seo/not-found (seo.not_found, scope seo:read): the 404 log ove
 ## What does GET /seo/not-found answer?
 - The rows of the 404 log (`platform/not-found-log.md`) inside its 90 days, as `SeoNotFound` (`api_seo_not_found_present()` / `api_seo_not_found_schema()`, `includes/api/resources/seo.php`): `id`, `path`, `url`, `hits`, `crawler_hits`, `referrer` (null when none), `answered_by`, `first_seen`, `last_seen`.
 - `path` is a short link name as it is stored (no language prefix, no query string), so it is the `name` for `POST /short-links` (`pages:write`) with a destination and `redirect_code` 301. `url` is `URL_SCHEME . HOSTNAME_SETTING . PATH` plus the encoded path, built once per call.
-- `answered_by` (`api_seo_not_found_answered_by()` over `pg_not_found_log_answers()`): `short_link`, `short_link_pattern` (a live `*` link matches it; an exact link would take the address from the pattern), `page`, `file`, null while nothing answers; `recycled_short_link`: still a 404, but a binned link holds the name (restore it; a new one gets 409 `name_taken`). A client works through the null rows.
+- `answered_by` (`api_seo_not_found_answered_by()` over `pg_not_found_log_answers()`): `short_link`, `short_link_pattern` (a live `*` link matches it; an exact link would take the address from the pattern), `page`, `file`, null while nothing answers.
+- `recycled_short_link`: still a 404, but a binned link holds the name and no page, file or pattern answers (restore it; a new one gets 409 `name_taken`).
+- `broken_short_link`: still a 404, a live short link has the name but its page or file was deleted (`pg_short_link_destination_gone()`, the router drops it); the client gives that link a new destination (`PATCH /short-links/{id}`). Before #13379 it read `short_link` and a client skipped the row.
+- `language_directory`: the first part is a language directory, no short link can have the name (a row logged before the log skipped such names; before #13371 it read null and a client tried POST /short-links in vain). A client works through the null rows.
 - A site before the 11.0.30 step answers an empty list, not an error.
 
 ## Who may read it?

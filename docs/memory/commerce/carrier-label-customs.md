@@ -5,7 +5,7 @@ module: product_customs
 ---
 
 ## Which routes are declared?
-- `pg_label_customs_needed($from, $to)`: every route that crosses a border except one inside the EU customs union (`pg_label_customs_eu_countries()`, EU27); domestic and a missing country need none (the driver refuses the missing country itself). US and GB routes are declared.
+- `pg_label_customs_needed($from, $to)`: every route that crosses a border except one inside the EU customs territory (`pg_label_customs_eu_countries()`: EU27 and Monaco, inside with France by the Union Customs Code; before #13356 FR→MC was refused by Sendcloud); domestic and a missing country need none (the driver refuses the missing country itself). US and GB routes are declared.
 - Nothing changes on a running site until the shop declares customs: `pg_label_customs_in_use($goods, $account)` is true once a default HS code, default origin or signer is filled, or a line's product has `hs_code`/`origin_country`. Until then the shipment goes as before (no declaration), as #3408 asked.
 
 ## What is the shop-defaults block?
@@ -21,6 +21,6 @@ module: product_customs
 - Unverified (no live call): whether Shippo wants `eel_pfc` for exports from the US (not sent; Shippo's refusal is shown), the description length limit, and inline creation's exact answer. Tests: `tests/label_customs_test.php`, `tests/carrier_label_shippo_test.php` with `tests/fixtures/shippo/customs_declaration.json`.
 
 ## What is still open?
-- The products external API fields (`hs_code`, `origin_country`) follow once #3298 (holding `includes/api/schema.php`) merges. Sendcloud (C3 #3474): `carrier-label-sendcloud-customs.md`; a line carries `sku` (`products.name`) since then.
+- The products external API fields (`hs_code`, `origin_country`) follow once #3298 (holding `includes/api/schema.php`) merges. Sendcloud (C3 #3474): `carrier-label-sendcloud-customs.md`; a line carries `sku` (`products.name`) since then, cut to 100 characters, not bytes (a byte cut broke Sendcloud's JSON body).
 
 Related: commerce/product-customs-fields.md, commerce/carrier-label-shippo.md, workflow/decisions-made-product-7.md

@@ -1,0 +1,13 @@
+/* The timeline's switch is the look's small icon button. With the rail shown it is the third button at the rail's foot, pressed (aria-pressed), so it takes the icon button's own pressed fill. */
+/* With the rail hidden the conversation draws its scrollbar again. */
+.ws-center.ws-rail-off .ws-ctl.ws-ctl-rail { display: none; }
+.ws-center.ws-rail-off .ws-pane-row > .ws-pane { scrollbar-width: thin; }
+/* Then the switch stands alone at the conversation's bottom right corner, above the writing box, as the jump to the newest message does; the jump steps aside from it. */
+.ws-ctl-toggle-float { position: absolute; right: 1.25rem; bottom: calc(100% + .5rem); z-index: 4; border-radius: var(--pg-radius-round); background: var(--pg-quiet); }
+.ws-center.ws-rail-off .ws-jump-end { right: calc(1.25rem + var(--pg-icon-button-size-sm) + .5rem); }
+@media (max-width: 991.98px) {
+  /* On a phone the switch is finger-size and stands at that corner in both states; the rail ends above it. */
+  .ws-ctl-toggle-float { right: .25rem; width: var(--pg-icon-button-touch); height: var(--pg-icon-button-touch); border-radius: var(--pg-radius-round); }
+  .ws-ctl.ws-ctl-rail { padding-bottom: calc(var(--pg-icon-button-touch) + .75rem); }
+  .ws-center .ws-jump-end, .ws-center.ws-has-rail .ws-jump-end, .ws-center.ws-rail-off .ws-jump-end { right: calc(var(--pg-icon-button-touch) + .75rem); }
+}

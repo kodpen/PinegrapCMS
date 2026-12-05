@@ -547,17 +547,66 @@ function test_signin_block_refuses()
 function test_signin_block_list_source_lets_staff_through()
 {
 	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
-	$check = strpos($cb, "pg_signin_block_refuses(pg_email_blocked(\$email), \$identity['connect_user'], pg_signin_reached_role(\$identity))");
+	$check = strpos($cb, "pg_signin_block_refuses(\$blocked_address !== '', \$identity['connect_user'], (\$reached !== null) ? \$reached['role'] : null)");
 	$connect = strpos($cb, 'pg_signin_connect_finish($identity);');
 	$match = strpos($cb, '$user_id = pg_signin_match_user($identity);');
 	pg_assert_true($check !== false && $connect !== false && $match !== false && $check < $connect && $check < $match, 'the block list is decided before a Connect finishes or an identity is tied');
 
 	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/signin.php');
-	$start = strpos($fn, 'function pg_signin_reached_role(');
+	$start = strpos($fn, 'function pg_signin_reached_account(');
 	$end = ($start === false) ? false : strpos($fn, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($fn, $start, $end - $start);
 	pg_assert_true(strpos($body, 'pg_signin_address_user($identity)') !== false, 'an untied account is found by its address');
 	pg_assert_same(0, preg_match('/pg_signin_identity_add\(|pg_signin_identity_touch\(|pg_signin_match_user\(/', $body), 'nothing is tied or touched');
+}
+
+// A member whose stored address is on the list is refused even when the
+// provider account connected to it reports another address: the list stops
+// every sign-in of such a member, as the password and the remembered device
+// do. Before, only the address the provider reported was asked.
+function test_signin_block_addresses()
+{
+	pg_assert_same(array('jane@example.com'), pg_signin_block_addresses('jane@example.com', ''), 'no account reached');
+	pg_assert_same(array('jane@example.com'), pg_signin_block_addresses('jane@example.com', 'Jane@Example.com'), 'the same address once');
+	pg_assert_same(array('jane@gmail.com', 'jane@example.com'), pg_signin_block_addresses('jane@gmail.com', 'jane@example.com'), 'a connected account with another address');
+	pg_assert_same(array('jane@example.com'), pg_signin_block_addresses('', 'jane@example.com'), 'the provider reported no address');
+	pg_assert_same(array(), pg_signin_block_addresses('', ''), 'nothing to ask');
+
+	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	pg_assert_true(strpos($cb, '$blocked_address = pg_signin_blocked_address($email, ($identity[\'connect_user\'] > 0 || $reached === null) ? \'\' : $reached[\'email\']);') !== false,
+		'the callback asks the stored address of the account it reaches, not for a Connect');
+}
+
+// An account opened by a provider sign-in tells the Registration e-mail
+// address as a sign-up through the form does; before, the operator who asked
+// to hear of every new member never heard of these. The notice reads the
+// signed-in account, so it is sent once the session is signed in.
+function test_signin_new_account_tells_registration_address()
+{
+	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$opened = strpos($cb, '$opened = true;');
+	$sign_in = strpos($cb, 'pg_session_sign_in($user_id, $username);');
+	$notice = strpos($cb, "if (\$opened) {\n    pg_member_registration_notice();");
+	pg_assert_true($opened !== false && $sign_in !== false && $notice !== false && $opened < $sign_in && $sign_in < $notice,
+		'the notice goes after the new account is signed in');
+
+	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	$start = strpos($fn, 'function pg_member_register(');
+	$end = ($start === false) ? false : strpos($fn, "\n}\n", $start);
+	$body = ($end === false) ? '' : substr($fn, $start, $end - $start);
+	pg_assert_true(strpos($body, 'pg_member_registration_notice();') !== false, 'the form sign-up sends the same notice');
+}
+
+// The disabled-account refusal names no empty address: a provider that
+// reported none got "You signed in to Microsoft as , but ...".
+function test_signin_disabled_refusal_without_address()
+{
+	$cb = (string) file_get_contents(PG_FUNCTIONS_DIR . '/signin.php');
+	$start = strpos($cb, 'if (!$user_id && pg_signin_reaches_disabled($identity)) {');
+	$end = ($start === false) ? false : strpos($cb, "\n}\n", $start);
+	$body = ($end === false) ? '' : substr($cb, $start, $end - $start);
+	pg_assert_true(strpos($body, "pg_signin_fail((\$email !== '')") !== false, 'the address is named only when there is one');
+	pg_assert_true(strpos($body, 'the account on this site it is connected to cannot sign in') !== false, 'else the account is');
 }
 
 // The forgot password form takes one address: email[]=x reached e() as an

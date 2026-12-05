@@ -44,6 +44,17 @@ function test_label_customs_needed()
 	pg_assert_false(pg_label_customs_needed('', 'DE'), 'no country: the driver refuses it itself');
 }
 
+// Monaco is inside the EU customs territory (with France): a parcel between
+// it and an EU country carries no declaration, one to the US does.
+function test_label_customs_needed_monaco()
+{
+	pg_assert_false(pg_label_customs_needed('FR', 'MC'), 'France to Monaco');
+	pg_assert_false(pg_label_customs_needed('MC', 'DE'), 'Monaco to Germany');
+	pg_assert_true(pg_label_customs_needed('MC', 'US'), 'Monaco to the US');
+	pg_assert_true(pg_label_customs_needed('MC', 'CH'), 'Monaco to Switzerland');
+	pg_assert_same('', pg_label_sendcloud_route_error('FR', 'MC'), 'Sendcloud sends France to Monaco with no customs block');
+}
+
 // The product's values first, the shop defaults second; prices stay whole
 // minor units, rounded rather than cut.
 function test_label_customs_lines_product_values_first()
@@ -108,6 +119,28 @@ function test_label_customs_lines_multibyte_names()
 	pg_assert_same('Çay bardağı şeffaf', $built['lines'][0]['name']);
 	pg_assert_same(100, mb_strlen($built['lines'][1]['name'], 'UTF-8'));
 	pg_assert_true(mb_check_encoding($built['lines'][1]['name'], 'UTF-8'), 'no character cut in half');
+}
+
+// products.name holds 100 characters, not bytes: a product code with Turkish
+// letters is kept whole, so the carrier request can still be encoded.
+function test_label_customs_lines_multibyte_sku()
+{
+	$sku = 'Ş' . str_repeat('ç', 99);
+	$built = pg_label_customs_lines(array(
+		label_customs_test_goods(array('sku' => $sku, 'hs_code' => '7013.37', 'origin_country' => 'TR')),
+		label_customs_test_goods(array('sku' => str_repeat('A', 99) . 'ğ', 'hs_code' => '7013.37', 'origin_country' => 'TR')),
+	), array());
+
+	pg_assert_true($built['ok']);
+	pg_assert_same($sku, $built['lines'][0]['sku'], 'a 100-character code is not cut');
+	pg_assert_same(str_repeat('A', 99) . 'ğ', $built['lines'][1]['sku'], 'the last letter is not cut in half');
+	pg_assert_true(json_encode($built['lines']) !== false, 'the lines can be sent as JSON');
+
+	$longer = pg_label_customs_lines(array(
+		label_customs_test_goods(array('sku' => str_repeat('ğ', 120), 'hs_code' => '7013.37', 'origin_country' => 'TR')),
+	), array());
+
+	pg_assert_same(str_repeat('ğ', 100), $longer['lines'][0]['sku'], 'cut to 100 characters');
 }
 
 // A line with no weight shares what the parcel weighs beyond the lines

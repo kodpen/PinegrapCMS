@@ -7,10 +7,13 @@
  * today's dome shows, the next telescope nights, the moon phases and the
  * News; the dome shows by date from today on, filtered by audience, with a
  * page each; the telescope nights by date with their status, called by the
- * staff on the day; tonight's sky, the visit, tickets, memberships, the
+ * staff on the day; the sky calendar by the month with an event page to
+ * book a place; tonight's sky, the visit, tickets, memberships, the
  * observatory and the questions; school and group visit requests the
  * teacher follows from their account, with the status and the
- * planetarium's answers; tickets and memberships sold when the shop is on;
+ * planetarium's answers; tickets and memberships sold when the shop is on,
+ * with reviews and stars on each product's page; the visitors' reviews on
+ * Google on the home page;
  * a contact page whose messages become conversations, the News with its
  * post page, a newsletter, the sign-in and account pages, a staff area
  * (the visit requests, the new dome show, telescope night, News and staff
@@ -35,7 +38,8 @@
  * and Memberships groups with their products ('catalog', _pg_tpl_catalog()).
  * Only the shop pages need the shop; the shared parts and the public pages
  * never link them, and the tickets and memberships pages say the prices as
- * words.
+ * words. Publish switches on what the template needs ('features'): the
+ * forms, the shop, Calendars and Tickets.
  *
  * A dome show and a telescope night are records of collection forms: the
  * staff add one on the new show or new night page and the lists show it at
@@ -224,11 +228,13 @@ $planetarium_css = implode("\n", array(
 
 return array(
     'name'        => lang('Planetarium'),
-    'version'     => '1.0.3',
+    'version'     => '1.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 145,
     'icon'        => 'bi-stars',
-    'description' => lang('A planetarium with a public observatory: tonight\'s sky, dome shows by date and audience with a page each, telescope nights with the staff\'s call on the day, the visit, tickets and memberships as words and as products with the shop on, school visit requests the teacher follows from their account, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'description' => lang('A planetarium with a public observatory: tonight\'s sky, dome shows by date and audience with a page each, telescope nights with the staff\'s call on the day, a sky calendar of events with places to book, the visit, tickets and memberships as words and as products with the shop on with product reviews, the visitors\' Google reviews, school visit requests the teacher follows from their account, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -236,6 +242,8 @@ return array(
     // look and palette.
     'look'        => 'minimal',
     'palette'     => 'midnight',
+    'palettes'    => array('plum', 'royal', 'midnight'),
+    'looks'       => array('minimal', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -244,6 +252,7 @@ return array(
         lang('Dome shows and telescope nights by date with a page each, kept by the staff from a form; a night\'s status is the staff\'s call.'),
         lang('School visit requests with their own page, status and the planetarium\'s answers; tickets and memberships sold with the shop on.'),
         lang('The observatory, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+        lang('A sky calendar of talks, star parties and sky watches whose places come as tickets with a code, memberships that run for a year once paid, product reviews with stars and the visitors\' reviews on Google.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

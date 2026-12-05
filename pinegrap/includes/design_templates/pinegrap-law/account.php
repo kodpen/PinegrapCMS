@@ -247,6 +247,29 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));
 
+// The firm's offices, the contact page's map (its Offices list): the
+// coordinates come from the two number fields, the rest from the fields'
+// names (name, address, hours, phone). The firm's own office is written in
+// when the form is made, so the map does not open empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-an-office'), lang('Add an Office'),
+    lang('Each office is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Offices'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The office is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => array(array(
+            'name'         => lang('Head Office'),
+            'address'      => lang('Sample Street 1, 34000 Istanbul, Türkiye'),
+            'hours'        => lang('Mon–Fri 09:00–18:00, Sat by appointment'),
+            'phone'        => '+90 555 000 00 00',
+            'latitude'     => '41.0438',
+            'longitude'    => '29.0094',
+            'getting_here' => lang('Visitor parking in the building\'s garage; the metro station is five minutes away. Ask at reception for the firm.'),
+        )),
+    ));
+
 // ── Account e-mails ─────────────────────────────────────────────────────
 
 // The welcome after a sign-up and the password reset link. Their Account
@@ -592,6 +615,30 @@ $account_widgets = array(
                 $col(array($field('lw-staff-phone', lang('Phone'), $input('lw-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('lw-staff-bio', lang('A few words'), $textarea('lw-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // An office of the firm: its name, address, hours and phone as the
+    // map's cards show them, its latitude and longitude for the marker, and
+    // the way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('lw-place-name', lang('Name'), $input('lw-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('lw-place-phone', lang('Phone'), $input('lw-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('lw-place-address', lang('Address'), $input('lw-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('lw-place-hours', lang('Office hours'), $input('lw-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('lw-place-lat', lang('Latitude'), $input('lw-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('lw-place-lng', lang('Longitude'), $input('lw-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('lw-place-way', lang('How to get here'), $textarea('lw-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

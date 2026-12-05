@@ -1,6 +1,6 @@
 ---
 name: design-template-courses
-description: Online Courses template (pinegrap-courses): courses as products granting a private folder, lessons as pages, membership library, enrolment and assignments, what is not built, pco- look, tests.
+description: Online Courses template (pinegrap-courses): courses as products granting a private folder, lessons as pages, the course blocks, membership library, enrolment and assignments, pco- look, tests.
 ---
 
 ## What does it ship?
@@ -19,8 +19,11 @@ description: Online Courses template (pinegrap-courses): courses as products gra
 - A record's view page reads any record of its form, so one course's student could open another's lessons; a page is guarded by its folder. Each course's first lesson is a free preview in `public`.
 - Lesson questions: one Comments widget per lesson (`questions_<lesson>`). Assignments: a form (course, file, notes) with `submitter_only` view, staff feedback in the Comments widget, an office-use status (Submitted, Needs revision, Passed), My Assignments and the staff list.
 
+## Where are the course blocks?
+- Since 1.2.0 (TR3): [[design-template-courses-blocks]].
+
 ## What is deliberately not built?
-- Progress, scored quizzes, certificates, drip release and a list of only the bought courses (My Courses lists all; the folder decides which classroom opens): new behaviour.
+- Scored quizzes, certificates and drip release on the template's pages: the operator turns them on per course on the Courses screen.
 
 ## What is the pco- look?
 - `pco-brand` (header name), `pco-eyebrow` (section header line), `pco-hero` (home's first section), `pco-lift` (course and instructor cards); two fonts (Nunito headings, Inter body) in `assets`. Form field ids share the prefix (`pco-enrol-…`), so the class check reads `cssClass` only.

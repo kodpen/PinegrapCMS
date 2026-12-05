@@ -1,0 +1,165 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a task's files and cover (includes/fn/ws_task_files.php): which
+ * file is a picture, the cover a card shows from the stored choice, and
+ * what a "Use as cover" press stores.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_task_files.php');
+
+function ws_task_files_test_file($id, $picture = true, $known = true)
+{
+	return array('id' => $id, 'url' => '/f/' . $id . ($picture ? '.jpg' : '.pdf'), 'picture' => $picture, 'known' => $known);
+}
+
+function test_ws_task_file_is_picture_by_its_name()
+{
+	pg_assert_true(ws_task_file_is_picture('Photo.JPG'), 'upper-case jpg');
+	pg_assert_true(ws_task_file_is_picture('a.b.webp'), 'webp');
+	pg_assert_false(ws_task_file_is_picture('logo.svg'), 'a vector is handed out as bytes');
+	pg_assert_false(ws_task_file_is_picture('offer.pdf'), 'pdf');
+	pg_assert_false(ws_task_file_is_picture('jpg'), 'no extension');
+}
+
+function test_ws_task_cover_choice_takes_the_chosen_picture()
+{
+	$files = array(ws_task_files_test_file(4), ws_task_files_test_file(9));
+	$cover = ws_task_cover_choice(9, $files, '/product.jpg');
+
+	pg_assert_same(9, $cover['file_id'], 'the chosen one');
+	pg_assert_true($cover['chosen'], 'marked as chosen');
+}
+
+function test_ws_task_cover_choice_falls_back_to_the_first_picture()
+{
+	$files = array(ws_task_files_test_file(3, false), ws_task_files_test_file(4, true, false), ws_task_files_test_file(7));
+
+	pg_assert_same(7, ws_task_cover_choice(0, $files)['file_id'], 'first picture the reader may open');
+	pg_assert_same(7, ws_task_cover_choice(12, $files)['file_id'], 'a chosen file no longer tagged');
+	pg_assert_same(7, ws_task_cover_choice(3, $files)['file_id'], 'a chosen file that is no picture');
+	pg_assert_false(ws_task_cover_choice(12, $files)['chosen'], 'not chosen');
+}
+
+function test_ws_task_cover_choice_takes_a_product_picture_last()
+{
+	$cover = ws_task_cover_choice(0, array(ws_task_files_test_file(3, false)), '/product.jpg');
+
+	pg_assert_same(0, $cover['file_id'], 'no file');
+	pg_assert_same('/product.jpg', $cover['url'], 'the product picture');
+	pg_assert_same(null, ws_task_cover_choice(0, array(), ''), 'nothing to show');
+}
+
+function test_ws_task_cover_choice_shows_none_when_taken_off()
+{
+	pg_assert_same(null, ws_task_cover_choice(-1, array(ws_task_files_test_file(4)), '/product.jpg'), '-1 is no cover');
+}
+
+function test_ws_task_cover_pressed_toggles_the_cover_shown()
+{
+	pg_assert_same(9, ws_task_cover_pressed(9, 4), 'another picture');
+	pg_assert_same(-1, ws_task_cover_pressed(4, 4), 'the cover shown is taken off');
+	pg_assert_same(9, ws_task_cover_pressed(9, 0), 'no cover shown');
+}
+
+function test_ws_task_files_thumbs_puts_the_copy_in_the_url()
+{
+	$files = ws_task_files_thumbs(array(
+		array('id' => 1, 'url' => '/a.png', 'thumb' => '/a.png?w=320'),
+		array('id' => 2, 'url' => '/b.pdf', 'thumb' => ''),
+	));
+
+	pg_assert_same('/a.png?w=320', $files[0]['url'], 'a picture');
+	pg_assert_same('/b.pdf', $files[1]['url'], 'not a picture');
+}
+
+function test_ws_task_files_count_leaves_out_a_deleted_file()
+{
+	$refs = array(
+		5 => array('file' => array(1, 2, 3, 4, 6), 'product' => array()),
+		8 => array('file' => array(9), 'product' => array(2)),
+		11 => array('file' => array(), 'product' => array(3)),
+	);
+	$counts = ws_task_files_count_existing($refs, array(1, 2, 3, 6, 7));
+
+	pg_assert_same(4, $counts[5], 'the file deleted for good is not counted');
+	pg_assert_false(isset($counts[8]), 'a task whose only file is gone has no clip');
+	pg_assert_false(isset($counts[11]), 'a product is no file');
+}
+
+
+function test_ws_task_files_alive_leaves_out_a_binned_file()
+{
+	$rows = array(
+		array('id' => 4, 'size' => 100, 'folder' => 2),
+		array('id' => 7, 'size' => 200, 'folder' => 30),
+		array('id' => 9, 'size' => 300, 'folder' => 31),
+	);
+
+	pg_assert_same(array(4 => 100), ws_task_files_alive($rows, array(30, 31)), 'a file in the bin or in a folder inside it is left out');
+	pg_assert_same(array(4 => 100, 7 => 200, 9 => 300), ws_task_files_alive($rows, array()), 'restored, or no bin: every file');
+}
+
+function test_ws_task_files_list_and_cover_leave_out_a_binned_cover()
+{
+	$resolved = array(
+		'file:7' => array('label' => 'pgbin_7_landscape-photo[1].jpg', 'url' => '/pgbin_7_landscape-photo[1].jpg', 'known' => true),
+		'file:9' => array('label' => 'shelf[1].png', 'url' => '/shelf[1].png', 'known' => true),
+	);
+	$rows = array(
+		array('id' => 7, 'size' => 500, 'folder' => 30),
+		array('id' => 9, 'size' => 600, 'folder' => 2),
+	);
+	$files = ws_task_files_list(array(7, 9), $resolved, ws_task_files_alive($rows, array(30)), array());
+
+	pg_assert_same(array(9), array_column($files, 'id'), 'the binned file is no file of the task');
+
+	$cover = ws_task_cover_choice(7, $files);
+
+	pg_assert_same(9, $cover['file_id'], 'the binned cover falls back to the first remaining picture');
+	pg_assert_false($cover['chosen'], 'not the chosen one');
+
+	$restored = ws_task_files_list(array(7, 9), $resolved, ws_task_files_alive($rows, array()), array());
+
+	pg_assert_same(7, ws_task_cover_choice(7, $restored)['file_id'], 'restored, it is the cover again');
+}
+
+function test_ws_task_files_list_names_a_file_as_it_was_sent()
+{
+	$resolved = array(
+		'file:9' => array('label' => 'shelf[1].png', 'url' => '/shelf[1].png', 'known' => true),
+		'file:5' => array('label' => 'offer.pdf', 'url' => '/offer.pdf', 'known' => true),
+		'file:6' => array('label' => 'File', 'url' => '', 'known' => false),
+	);
+	$sent = ws_task_file_sent_names(array(
+		array('file_id' => 9, 'file_name' => 'shelf.png'),
+		array('file_id' => 9, 'file_name' => 'shelf again.png'),
+		array('file_id' => 6, 'file_name' => 'secret.pdf'),
+	));
+	$files = ws_task_files_list(array(9, 5, 6), $resolved, array(9 => 1, 5 => 2, 6 => 3), $sent);
+
+	pg_assert_same('shelf.png', $files[0]['name'], 'the name the file was first sent with');
+	pg_assert_same('/shelf[1].png', $files[0]['url'], 'the address stays the stored name');
+	pg_assert_true($files[0]['picture'], 'still a picture');
+	pg_assert_same('offer.pdf', $files[1]['name'], 'never sent: the stored name');
+	pg_assert_same('File', $files[2]['name'], 'a file the reader may not open keeps its plain label');
+}
+
+function test_ws_task_files_kept_line_names_the_tasks_that_keep_the_file()
+{
+	pg_assert_same('', ws_task_files_kept_line(array(), 0), 'no task tags the file');
+	pg_assert_same('The task T-12 keeps this file.', ws_task_files_kept_line(array('T-12'), 0), 'one task');
+	pg_assert_same('The tasks T-12, T-40 keep this file.', ws_task_files_kept_line(array('T-12', 'T-40', 'T-12'), 0), 'two tasks, each once');
+	pg_assert_same('A task keeps this file.', ws_task_files_kept_line(array(), 2), 'only tasks the deleter may not see: unnamed');
+	pg_assert_same('The task T-12 keeps this file.', ws_task_files_kept_line(array('T-12'), 1), 'a task the deleter may not see is not named');
+}

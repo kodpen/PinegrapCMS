@@ -18,10 +18,16 @@
  * Read by pg_design_templates() (includes/fn/designer.php).
  *
  * Opening the template gives the site the catalog the pages list ('catalog':
- * a bookshop group with four categories and their products, the pictures
- * from includes/design_templates/pinegrap-bookshop/) and the newsletter's
+ * a bookshop group with four categories and their products, and a Gift
+ * Cards group of gift card products sent by e-mail with their code, the
+ * pictures from includes/design_templates/pinegrap-bookshop/) and the newsletter's
  * contact group ('contact_groups'), each made once and found again by its
  * name the next time (_pg_tpl_catalog(), _pg_tpl_contact_groups()).
+ *
+ * The home page carries the bookshop's reviews on Google (the Google Reviews
+ * widget), which show once Google Reviews is set up under Site Settings and
+ * Google returns reviews; until then the section draws nothing. Publish
+ * switches on what the template needs ('features'): the forms and the shop.
  *
  * Three pages own a form: the newsletter (its page, and the band at the foot
  * of the other pages that shows the same form), the contact page and the
@@ -188,7 +194,7 @@ $categories = array(
     'pens'      => array('title' => lang('Pens & Art'), 'icon' => 'bi-palette', 'tint' => 'bg-body-tertiary',
                          'text' => lang('Fountain pens, pencils, brushes and paints for every kind of hand.')),
     'cards'     => array('title' => lang('Cards & Gifts'), 'icon' => 'bi-gift', 'tint' => 'bg-success-subtle',
-                         'text' => lang('Cards, gift cards, wrapping and small things for the desk.')),
+                         'text' => lang('Greeting cards, wrapping and small things for the desk.')),
 );
 $category_url = function ($key) {
     return '{{page:shop}}/{{product_group_path:' . $key . '}}';
@@ -387,6 +393,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $c
     };
     $shop_links = array();
     foreach ($categories as $key => $c) $shop_links[] = $link($c['title'], $category_url($key), $plain);
+    $shop_links[] = $link(lang('Gift Cards'), $category_url('gift_cards'), $plain);
     $shop_links[] = $link(lang('Everything in the shop'), '{{page:shop}}', $plain);
     $social = function ($name, $label) use ($el, $icon, $attr) {
         return $el('a', 'link-body-emphasis fs-5', $label, array($icon($name)), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));
@@ -456,12 +463,12 @@ $gift_band = function () use ($el, $heading, $para, $link, $icon, $container, $r
                         $icon('bi-gift', 'fs-1 lh-1'),
                         $el('div', '', lang('Words'), array(
                             $heading('h2', lang('Not sure what to give? Give a gift card.'), 'h3 fw-bold mb-2'),
-                            $para(lang('Gift cards from $10, sent by e-mail or in an envelope from our counter, spent on anything in the shop.'), 'mb-0'),
+                            $para(lang('A gift card sent by e-mail with its code on the day you choose, to spend on anything in the shop, online or at the counter.'), 'mb-0'),
                         )),
                     )),
                 ), '', '8'),
                 $col(array(
-                    $link(lang('Choose a gift card'), $category_url('cards'), 'btn btn-secondary btn-lg px-4'),
+                    $link(lang('Choose a gift card'), $category_url('gift_cards'), 'btn btn-secondary btn-lg px-4'),
                 ), '', '4', '', '12', 'text-lg-end'),
             ), '4', '', 'align-items-center'),
         )),
@@ -1122,6 +1129,11 @@ $pages[] = array(
             )),
         )),
 
+        // The bookshop's reviews on Google: the section is the widget's own,
+        // so nothing is drawn until Google Reviews is set up and Google
+        // returns reviews.
+        $el('div', '', lang('Google Reviews'), array($widget('google_reviews'))),
+
         // The blog's three newest posts.
         $el('section', 'py-5', lang('From the Blog'), array(
             $container(array(
@@ -1138,6 +1150,7 @@ $chips = array();
 foreach ($categories as $key => $c) {
     $chips[] = $el('li', '', lang('List Item'), array($link($c['title'], $category_url($key), 'btn btn-sm btn-outline-secondary rounded-pill')));
 }
+$chips[] = $el('li', '', lang('List Item'), array($link(lang('Gift Cards'), $category_url('gift_cards'), 'btn btn-sm btn-outline-secondary rounded-pill')));
 $pages[] = array(
     'key'              => 'shop',
     'requires'         => 'ecommerce',
@@ -1950,7 +1963,7 @@ $pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(11, lang('Can you order a book you do not have?'), lang('Yes. Write the title from the contact page or ask at the counter; most books arrive within three days, and we tell you when yours is here.'), lang('special order, order a book, out of stock, not on the shelf'), 'bk-help-faq'),
                             $faq(12, lang('How do I reserve a seat at an event?'), lang('Press Reserve a seat beside the event on the events page, or write to us with the event and how many seats you need. Seats are free.'), lang('events, reservation, seat, reading night, workshop'), 'bk-help-faq'),
-                            $faq(13, lang('Do you sell gift cards?'), lang('Yes. A gift card can be used for anything in the shop, at the counter or online, and comes in an envelope ready to give.'), lang('gift card, voucher, present'), 'bk-help-faq'),
+                            $faq(13, lang('Do you sell gift cards?'), lang('Yes. A gift card is sent by e-mail with its code on the day you choose, and can be used for anything in the shop, online or at the counter.'), lang('gift card, voucher, present'), 'bk-help-faq'),
                             $faq(14, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'bk-help-faq'),
                         ), array('id' => 'bk-help-faq')),
                     ), '', '9'),
@@ -2463,6 +2476,70 @@ $widgets = array(
             $captcha(),
             $submit(lang('Join the club')),
             $loop(array()),
+        )),
+    ),
+
+    // The bookshop's rating and newest reviews on Google, a section of the
+    // home page after the events. The widget draws nothing until a Places
+    // key and the bookshop's Place ID are saved, and this layout shows only
+    // while Google returns reviews. Google asks for each review's author and
+    // its link, and for "Google Maps" beside what is shown without a map.
+    'google_reviews' => array(
+        'page'   => 'home',
+        'slug'   => lang('google-reviews'),
+        'config' => array('regionType' => 'google_reviews'),
+        'tree'   => $widget_root(array(
+            $el('section', 'py-5 border-bottom', lang('Google Reviews'), array(
+                $container(array(
+                    $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-2 pb-3 mb-4 border-bottom', lang('Section Header'), array(
+                        $el('div', '', lang('Section Title'), array(
+                            $para(lang('What readers say'), 'small text-uppercase fw-semibold text-primary mb-1'),
+                            $heading('h2', lang('Reviews on Google'), 'h3 fw-bold mb-0'),
+                        )),
+                        $el('p', 'd-flex align-items-center gap-2 mb-0', lang('Rating'), array(
+                            $icon('bi-star-fill', 'text-primary'),
+                            $span('4.9', 'fs-5 fw-bold', lang('Average Rating'), $bind('__place_rating')),
+                            $el('span', 'small text-body-secondary', lang('Number of ratings'), array(
+                                $span('120', '', lang('Number'), $bind('__place_review_count')),
+                                $span(' ' . lang('ratings'), '', lang('Label')),
+                            )),
+                        )),
+                    )),
+                    $row(array($loop(array($col(array(
+                        $el('article', 'card h-100 border-0 shadow-sm', lang('Review'), array(
+                            $el('div', 'card-body d-flex flex-column', lang('Card Body'), array(
+                                $el('p', 'small mb-2', lang('Review rating'), array(
+                                    $icon('bi-star-fill', 'text-primary'),
+                                    $span('5', 'ms-1 fw-semibold', lang('Rating'), $bind('__review_rating')),
+                                    $span('/5', 'text-body-secondary', lang('Out of')),
+                                )),
+                                $el('p', 'fst-italic mb-4', lang('Review text'), array(), array('text' => lang('Review text'),
+                                    '_bindings' => array('text' => '__review_text', 'eo_visible_if' => 'review_has_text'))),
+                                $el('div', 'd-flex align-items-center gap-2 mt-auto', lang('Author'), array(
+                                    $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '40', 'height' => '40',
+                                        '_attrs' => array($attr('referrerpolicy', 'no-referrer')),
+                                        '_bindings' => array('src' => '__review_author_photo', 'eo_visible_if' => 'review_has_photo'))),
+                                    $el('div', 'small', lang('Name and time'), array(
+                                        $link(lang('Author name'), '#', 'd-block fw-semibold link-body-emphasis text-decoration-none', array(),
+                                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_author_url', 'text' => '__review_author_name'))),
+                                        $span(lang('2 weeks ago'), 'text-body-secondary', lang('When'), $bind('__review_relative_time')),
+                                    )),
+                                )),
+                                $el('p', 'small mt-3 mb-0', lang('More Link'), array(
+                                    $link(lang('Read on Google Maps'), '#', 'link-primary link-offset-2', array(),
+                                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_url'))),
+                                )),
+                            )),
+                        )),
+                    ), '6', '4')))), '4'),
+                    $el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 small', lang('Attribution'), array(
+                        $link(lang('See all reviews on Google Maps'), '#', 'fw-semibold link-primary text-decoration-none', array(),
+                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__place_maps_url'))),
+                        $span('Google Maps', 'text-body-secondary notranslate', lang('Google attribution'),
+                            array('_attrs' => array($attr('translate', 'no')), '_bindings' => array('text' => '__google_attribution'))),
+                    )),
+                )),
+            ), $show_when('has_reviews')),
         )),
     ),
 
@@ -3292,6 +3369,26 @@ $product = function ($sku, $image, $title, $description, $usd, $try, $flags = ar
         'price'       => array('USD' => $usd, 'EUR' => $usd, 'GBP' => $usd, 'TRY' => $try),
     ), $flags);
 };
+// The gift cards: a gift card product ('gift_card') sends the recipient an
+// e-mail with its code when the order completes; ^^amount^^ is the bare
+// figure, so the e-mail writes the currency sign itself, as a character, not
+// the entity the setting may hold (&#8378;): the e-mail is plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the bookshop'), $card_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for the bookshop.'), $card_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout of our online shop, or show it at the counter.'),
+    )),
+);
+$gift_cards = array(
+    $product('PGK-5001', 'bk-cards-gift.jpg', lang('Bookshop Gift Card'), lang('A gift card for anything in the shop, sent by e-mail with its code on the day you choose.'), 25, 900,
+        array('gift_card' => $card_email, 'new' => true, 'keywords' => lang('gift card, gift, voucher, present, books'))),
+    $product('PGK-5002', 'bk-cards-gift.jpg', lang('Book Lover\'s Gift Card'), lang('A larger gift card for a reader\'s birthday, sent by e-mail with its code on the day you choose.'), 50, 1800,
+        array('gift_card' => $card_email, 'featured' => true, 'keywords' => lang('gift card, gift, voucher, present, birthday, reader'))),
+);
 $catalog = array(
     'folder'  => 'pinegrap_bookshop_catalog',
     // The Details tab of every product page.
@@ -3350,10 +3447,17 @@ $catalog = array(
             'products' => array(
                 $product('PGK-4001', 'bk-cards-postcard.jpg', lang('Illustrated Postcards'), lang('A set of ten postcards drawn by local illustrators.'), 6, 219),
                 $product('PGK-4002', 'bk-cards-envelope-paper.jpg', lang('Letterpress Card Set'), lang('Five hand-pressed cards on cotton paper, with envelopes.'), 14, 499, array('featured' => true)),
-                $product('PGK-4003', 'bk-cards-gift.jpg', lang('Gift Card'), lang('A gift card for anything in the shop, in an envelope ready to give.'), 25, 900, array('new' => true)),
                 $product('PGK-4004', 'bk-cards-scissors.jpg', lang('Gift Wrap Kit'), lang('Kraft paper, cotton ribbon, tags and a small pair of scissors.'), 12, 429),
                 $product('PGK-4005', 'bk-cards-paperclip.jpg', lang('Brass Paper Clips'), lang('A tin of brass paper clips, for letters, receipts and pages to come back to.'), 6, 199),
             ),
+        ),
+        // Not one of the menu's categories: the gift card band and the
+        // footer's shop links show it.
+        'gift_cards' => array(
+            'parent' => 'bookshop', 'sort_order' => 5,
+            'title' => lang('Gift Cards'), 'description' => lang('Gift cards for the bookshop, sent by e-mail with their code.'),
+            'image' => 'bk-cards-gift.jpg',
+            'products' => $gift_cards,
         ),
     ),
 );
@@ -3437,7 +3541,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.3.8',
+    'version'     => '1.4.0',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',
@@ -3445,18 +3549,23 @@ return array(
     // it: a bookshop front (pg_design_thumb_svg()).
     'thumb'       => 'bookshop',
     'requires'    => 'ecommerce',
-    'description' => lang('A bookshop and stationery store: staff picks, bestsellers, events, a blog, the shop with filters, product, cart, checkout and account pages with an inbox, a staff area and a support center that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'commerce'),
+    'description' => lang('A bookshop and stationery store: staff picks, bestsellers, events, Google reviews, gift cards, a blog, the shop with filters, product, cart, checkout and account pages with an inbox, a staff area and a support center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor.
     'look'        => 'corporate',
     'palette'     => 'forest',
+    'palettes'    => array('pine', 'ink-sand', 'forest'),
+    'looks'       => array('corporate', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('A catalog to start from: books, notebooks, pens and cards, with pictures.'),
         lang('An events page and a book club whose sign-up form welcomes each new member by e-mail.'),
+        lang('Gift cards on sale, sent by e-mail with their code, and the bookshop\'s Google reviews on the home page once Google Reviews is set up.'),
         lang('A blog with sample posts, an inbox for the conversations with customers and a staff area come ready.'),
         lang('A newsletter form on the pages: every address joins one contact group, ready for e-mail campaigns.'),
     ),

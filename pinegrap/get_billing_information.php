@@ -301,11 +301,10 @@ function get_billing_information($properties) {
             $form->assign_field_value('update_contact', '1');
         }
 
-        if ($order['tax_exempt'] == 1) {
-            $form->assign_field_value('tax_exempt', '1');
-        } else {
-            $form->assign_field_value('tax_exempt', '');
-        }
+        // Ticked only by the customer's own choice, never by a reverse charge
+        // VIES confirmed (pg_tax_exempt_box_start()).
+        $order['vat_id'] = pg_vat_order_id($order_id);
+        $form->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
 
         // If a custom billing form is enabled and this visitor has an order,
         // then prefill those fields.

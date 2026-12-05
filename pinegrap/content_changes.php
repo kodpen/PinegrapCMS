@@ -104,6 +104,16 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
             $lines .= pg_content_proposals_compare_line(lang('Note'), $op['was'], $op['note']);
         } elseif ($name === 'area') {
             $lines .= pg_content_proposals_compare_line(lang('Editable area'), lang('As on the site'), lang('Rewritten by the editor'));
+        } elseif ($name === 'place') {
+            // A place without values of its own shows the component as it is.
+            $place = array();
+
+            foreach (array('was', 'place') as $side) {
+                $text = pg_content_proposals_place_text($op[$side] ?? array());
+                $place[$side] = ($text !== '') ? $text : lang('As the shared component');
+            }
+
+            $lines .= pg_content_proposals_compare_line(lang('This place of a shared component'), $place['was'], $place['place']);
         } elseif ($name === 'tree') {
             $lines .= pg_content_proposals_compare_line(lang('Page'), lang('As on the site'), lang('Rewritten by the editor'));
         } elseif ($name === 'fields') {

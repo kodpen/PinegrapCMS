@@ -170,3 +170,45 @@ function test_record_edit_preview_save_keeps_later_changes()
 	pg_assert_contains('if (R.edits[fid] === R.sent[fid]) delete R.edits[fid];', $saved);
 	pg_assert_false(strpos($saved, 'R.edits = {}; R.bad = {}; R.theirs = {}; R.conflicts = []; R.mode = \'\';') !== false, 'a saved answer no longer drops every change');
 }
+
+// "Fields not on this page": every field without a frame, in the form's
+// order, each change counted by the foot bar and saved with the rest; under
+// 900 px a sheet the foot bar's "Fields" opens; an empty frame shows its
+// placeholder.
+function test_record_edit_preview_side_panel()
+{
+	$part = record_edit_preview_source('assets/js/style_designer_recordedit.js');
+
+	$off = record_edit_preview_cut($part, 'offPage');
+	pg_assert_contains('(R.spots || []).forEach(function (s) { on[s.fid] = 1; });', $off, 'a field with a frame, its alternative text included, is on the page');
+	pg_assert_contains('return fields().filter(', $off, 'in the read\'s order, the form\'s');
+
+	$control = record_edit_preview_cut($part, 'controlHtml');
+
+	foreach (array("c === 'picture'", "c === 'check'", "c === 'reference'", "c === 'choice'", "c === 'rich'", "c === 'date'", "c === 'number'", "c === 'address'") as $kind) {
+		pg_assert_contains($kind, $control, 'a control for ' . $kind);
+	}
+
+	pg_assert_contains('change(fid, v, null);', record_edit_preview_cut($part, 'sideInput'), 'a panel change is one of the changes the foot bar counts and saves');
+	pg_assert_contains('sideMark(fid);', record_edit_preview_cut($part, 'change'));
+	pg_assert_contains("data-re-act=\"sheet\"", record_edit_preview_cut($part, 'footHtml'), 'the foot bar\'s "Fields"');
+	pg_assert_contains('narrow() && !!R.read', record_edit_preview_cut($part, 'foot'), 'the bar stays under 900 px to open the panel');
+	pg_assert_contains('var NARROW = 900;', $part);
+	pg_assert_contains("_sdT('Fields not on this page')", $part);
+	pg_assert_contains("_sdT('Write the {var:1}', [label])", record_edit_preview_cut($part, 'placeholder'));
+	pg_assert_contains("s.el.classList.toggle('pg-re-empty', none);", record_edit_preview_cut($part, 'empty'));
+}
+
+// A row of the "Content" tab or a record made by "New post" names its
+// record: when the Preview draws another one (the record page's view
+// filters leave it out), "Edit content here" stays off for the one drawn.
+function test_record_edit_preview_want_names_the_record()
+{
+	$core = str_replace("\r\n", "\n", record_edit_preview_source('assets/js/style_designer.src.js'));
+	pg_assert_contains("_sdRecEdit.want = { node: '', record: parseInt(id, 10) || 0 };", $core, 'openRecord() names the record it opens');
+
+	$read = record_edit_preview_cut(record_edit_preview_source('assets/js/style_designer_recordedit.js'), 'read');
+	pg_assert_contains('var want = K._sdRecEditWant(false);', $read);
+	pg_assert_contains('if (want && !(want.record && want.record !== id)) {', $read, 'another record drawn: the switch stays off');
+	pg_assert_contains('if (R.read && !R.read.waits) setOn(true);', $read);
+}

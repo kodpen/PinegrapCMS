@@ -15,7 +15,8 @@ description: Ad Region widget (ad_region, #1836): the classic <ad> region in the
 - Flags `has_ads`, `no_ads`, `has_several_ads`.
 
 ## How does it turn?
-- The starter is a Bootstrap carousel; the server adds `active` to the first row's element when it is a `carousel-item` (`pg_aw_mark_first_active()`). `pg_aw_rotation()` gives `__ad_ride`, `__ad_interval` (ms, at least 1000) and `__ad_wrap` (false for a slideshow that is not continuous), written into `data-bs-*` as `{{token}}` attribute values ([[widget-attr-bindings]]). Controls show with `has_several_ads`.
+- The starter is a Bootstrap carousel; the server adds `active` to the first row's element when it is a `carousel-item` (`pg_aw_mark_first_active()`).
+- `pg_aw_rotation()` gives `__ad_ride`, `__ad_interval` (ms: the region's seconds, five seconds for a blank Interval stored as 0 by `pg_ad_region_interval_seconds()`, shared with the classic region, [[ad-region-interval-default]]; it once turned every second) and `__ad_wrap` (false for a slideshow that is not continuous), written into `data-bs-*` as `{{token}}` attribute values ([[widget-attr-bindings]]). Controls show with `has_several_ads`.
 
 ## Edit chips?
 - On the front end, for a manager or a user granted the region, each ad carries a chip to `edit_ad.php`.

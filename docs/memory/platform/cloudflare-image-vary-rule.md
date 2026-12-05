@@ -9,8 +9,7 @@ module: cloudflare_tools, image_vary_check
 - Cloudflare's Vary in Cache Rules works on every plan (2026); before it only Vary for Images (Pro+) existed.
 
 ## How is it written?
-- `pg_cloudflare_image_vary_plan()` reads the entrypoint GET: 404 → `create` (PUT the entrypoint with the rule), our ref missing → `add` (POST `rulesets/<id>/rules`, appended last, so it wins over earlier rules), ref found but not current (`pg_cloudflare_image_vary_rule_current()`: expression, action, enabled, Accept normalize with image/webp) → `update` (PATCH the rule), current → `none`, read failed → `failed`. Ids are taken only as 32 hex.
-- A failed read or write shows Cloudflare's reason; the card's "Add the rule by hand" steps open by themselves when the read failed (token without Zone › Cache Rules › Edit).
+- `pg_cloudflare_image_vary_plan()` decides create, add, update, none or failed: `cloudflare-image-vary-rule-plan.md`.
 
 ## What does the self-test do?
 - `includes/fn/image_vary_check.php`, needs no Cloudflare token. `pg_image_vary_check()`: the newest public (public folder, not attachment, not withheld) jpg/png whose WebP derivative is made here first, fetched four times at `https://HOSTNAME_SETTING/<name>?pg_vary_check=<16 hex>` (answered public): Accept with WebP, without, with, without.
@@ -24,4 +23,4 @@ module: cloudflare_tools, image_vary_check
 
 Pinned by `tests/cloudflare_image_vary_test.php` and `tests/image_negotiation_test.php`.
 
-Related: image-same-address.md, image-same-address-switches.md, cloudflare-tools-failed-reads.md
+Related: cloudflare-image-vary-rule-plan.md, image-same-address.md, image-same-address-switches.md, cloudflare-tools-failed-reads.md

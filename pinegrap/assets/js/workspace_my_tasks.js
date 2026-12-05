@@ -170,8 +170,29 @@
             head.appendChild(noticeDot(h, h.t('mt_notices', notice), 'ws-mt-dot'));
         }
 
+        // The channel's own column, named apart from its status, as a quiet
+        // chip (channel_stages.php).
+        if (task.stage_chip) {
+            var stage = h.el('span', 'ws-stage-chip');
+
+            stage.appendChild(h.el('span', 'ws-cb-dot ws-cb-tone-' + (task.stage_tone || 'gray')));
+            stage.appendChild(h.el('span', 'ws-stage-chip-name', task.stage_chip));
+            stage.title = task.stage_chip;
+            meta.appendChild(stage);
+        }
+
         if (task.due_date) {
             meta.appendChild(h.el('span', 'ws-mt-due' + (late ? ' is-late' : ''), task.due_label));
+        }
+
+        // The files it tags: a paper clip and the count, no picture.
+        if (task.files_count) {
+            var clip = h.el('span', 'ws-mt-files');
+
+            clip.appendChild(h.icon('bi-paperclip'));
+            clip.appendChild(document.createTextNode(String(task.files_count)));
+            clip.title = h.t('files_count', task.files_count);
+            meta.appendChild(clip);
         }
 
         if ((task.priority === 'urgent') || (task.priority === 'high')) {
@@ -196,6 +217,11 @@
             channel.appendChild(h.icon('bi-robot'));
             channel.appendChild(document.createTextNode('#' + task.agent_channel_name));
             sub.appendChild(channel);
+        }
+
+        // A sub-task: the parent's number (subtasks.php).
+        if (task.parent) {
+            sub.appendChild(h.el('span', 'ws-mt-sub-part', h.t('tr_part_of', task.parent.number)));
         }
 
         if (task.made_by_label) {

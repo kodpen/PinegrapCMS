@@ -94,7 +94,7 @@ function test_workspace_erp_start_events_new_events_are_announced()
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/inbox.php');
 
-	$check = pg_test_function_source('erp_overdue_check');
+	$check = pg_test_function_source('erp_overdue_send');
 	$stamp = strpos($check, "SET overdue_notified_at = ");
 	$told = strpos($check, "erp_event_invoice((int) \$row['id'], 'erp.invoice.overdue'");
 	pg_assert_true(($stamp !== false) && ($told > $stamp), 'after the first-listing stamp');

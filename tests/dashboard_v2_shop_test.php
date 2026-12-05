@@ -190,9 +190,59 @@ function test_dashboard_v2_shop_salesmap_data_without_a_home_map()
 
 	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
 
-	pg_assert_same('', $data['map_url']);
+	pg_assert_same('/m/world-countries.svg', $data['map_url'], 'the world map instead');
+	pg_assert_same('world', $data['map']);
+	pg_assert_same(lang('Sales by country, last 30 days'), $data['map_label']);
+	pg_assert_same(array('DE' => 4), (array) $data['shades']);
 	pg_assert_same(array('Germany'), array_column($data['rows'], 'text'), 'countries instead');
 	pg_assert_same(lang('Countries'), $data['rows_title']);
+}
+
+// A store without a home map shades each country that sold on the world
+// map; a sale with no known country stays in the rows and moves no step.
+function test_dashboard_v2_shop_salesmap_data_shades_the_world()
+{
+	$collect = array(
+		'status' => 'ok', 'home' => 'US', 'home_name' => 'United States', 'home_map' => '',
+		'periods' => array('d30' => array(
+			'total' => 160000, 'count' => 16,
+			'countries' => array(
+				'US' => array('code' => 'US', 'name' => 'United States', 'total' => 90000, 'count' => 9),
+				'?' => array('code' => '', 'name' => lang('Unknown'), 'total' => 40000, 'count' => 4),
+				'DE' => array('code' => 'DE', 'name' => 'Germany', 'total' => 20000, 'count' => 2),
+				'NL' => array('code' => 'NL', 'name' => 'Netherlands', 'total' => 10000, 'count' => 1),
+			),
+			'regions' => array(),
+		)),
+	);
+
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+	$shades = (array) $data['shades'];
+
+	pg_assert_same(array('US', 'DE', 'NL'), array_keys($shades), 'every country with a code, none for the unknown');
+	pg_assert_true($shades['US'] > $shades['DE'] && $shades['DE'] > $shades['NL'], 'the bigger country is the darker step');
+	pg_assert_same(array('US', 'DE', 'NL'), array_column($data['places'], 'id'), 'the countries name themselves, by sales');
+	pg_assert_same(pg_geo_country_label('Germany', 'DE') . "\n" . pg_dashboard_v2_money(20000) . ' · ' . lang(array('string' => '{var:1} order{suffix:1}', 'vars' => '2', 'suffix' => 's')), $data['places'][1]['text']);
+	pg_assert_same(4, count($data['rows']), 'the unknown keeps its row');
+}
+
+// No country that sold has a code: nothing to draw, the rows alone.
+function test_dashboard_v2_shop_salesmap_data_world_without_a_country()
+{
+	$collect = array(
+		'status' => 'ok', 'home' => '', 'home_name' => '', 'home_map' => '',
+		'periods' => array('d30' => array(
+			'total' => 10000, 'count' => 1,
+			'countries' => array('?' => array('code' => '', 'name' => lang('Unknown'), 'total' => 10000, 'count' => 1)),
+			'regions' => array(),
+		)),
+	);
+
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same('', $data['map_url']);
+	pg_assert_same('', $data['map']);
+	pg_assert_same(array(), $data['places']);
 }
 
 function test_dashboard_v2_shop_salesmap_data_empty()
@@ -257,6 +307,7 @@ function test_dashboard_v2_shop_salesmap_data_links_the_orders()
 	pg_assert_same('view_orders.php', (string) parse_url($url, PHP_URL_PATH));
 	pg_assert_same('Turkey', $query['billing_country']);
 	pg_assert_same('Istanbul', $query['billing_state']);
+	pg_assert_same('TR', $query['billing_country_code'] ?? null, 'a province opens its own country exactly');
 	pg_assert_same(date('Y', 1790000000), $query['start_year']);
 	pg_assert_same('any', $query['type']);
 	pg_assert_same($url, $data['rows'][0]['url'], 'the row opens the same orders');
@@ -267,10 +318,133 @@ function test_dashboard_v2_shop_salesmap_data_links_the_orders()
 	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
 	parse_str((string) parse_url($data['rows'][1]['url'], PHP_URL_QUERY), $query);
 
-	pg_assert_same(array(), $data['places'], 'no map, no places');
+	pg_assert_same(array('TR', 'DE'), array_column($data['places'], 'id'), 'the world map names the countries');
+	pg_assert_same($data['rows'][1]['url'], $data['places'][1]['url'], 'a country opens the same orders as its row');
 	pg_assert_same(pg_geo_country_label('Germany', 'DE'), $data['rows'][1]['text'], 'a country row in the panel language');
 	pg_assert_same('Germany', $query['billing_country'], 'a country row opens its country by the stored name');
+	pg_assert_same('DE', $query['billing_country_code'] ?? null, 'and by its code, so the list matches that one country');
 	pg_assert_false(isset($query['billing_state']));
+}
+
+// A home region of no known province ("Unknown", orders without a state)
+// opens nothing: with no state to filter on, its link listed every order
+// of the country, not the ones the row counted.
+function test_dashboard_v2_shop_salesmap_unknown_region_opens_nothing()
+{
+	$collect = pg_test_dashboard_v2_salesmap_collect();
+	$collect['periods']['d30']['regions']['TR|'] = array('code' => '', 'name' => lang('Unknown'), 'state' => '', 'country' => 'TR', 'country_name' => 'Turkey',
+		'total' => 5000, 'count' => 1, 'cities' => array());
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
+	$rows = array_column($data['rows'], null, 'text');
+
+	pg_assert_true(isset($rows[lang('Unknown')]), 'the unknown keeps its row');
+	pg_assert_false(isset($rows[lang('Unknown')]['url']), 'and opens nothing');
+	pg_assert_true(isset($rows['Ankara']['url']), 'a province still opens its orders');
+}
+
+// EH is Western Sahara, as the shipped countries table names it: under
+// "Western Samoa" an order to Western Sahara went to "Unknown" and one
+// typed "Western Samoa" shaded Western Sahara instead of Samoa.
+function test_dashboard_v2_shop_sales_map_western_sahara_and_samoa()
+{
+	pg_assert_same('Western Sahara', pg_sales_map_iso_countries()['EH']);
+	pg_assert_same('EH', pg_sales_map_iso_code('Western Sahara'));
+	pg_assert_same('WS', pg_sales_map_iso_code('Western Samoa'), 'Samoa\'s former name');
+}
+
+// The home map's steps rank only the provinces it draws, as the world map
+// ranks only countries with a code: a big "Unknown" region (orders without
+// a state) pushed the only province that sold down to a pale step.
+function test_dashboard_v2_shop_salesmap_steps_rank_drawn_regions_only()
+{
+	$collect = pg_test_dashboard_v2_salesmap_collect();
+	$collect['periods']['d30']['regions'] = array(
+		'TR|' => array('code' => '', 'name' => lang('Unknown'), 'state' => '', 'country' => 'TR', 'country_name' => 'Turkey', 'total' => 60000, 'count' => 6, 'cities' => array()),
+		'TR|TR-34' => array('code' => 'TR-34', 'name' => 'İstanbul', 'state' => 'Istanbul', 'country' => 'TR', 'country_name' => 'Turkey', 'total' => 10000, 'count' => 1, 'cities' => array()),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same(array('TR-34' => 4), (array) $data['shades'], 'the one province drawn is the darkest step');
+	pg_assert_same(2, count($data['rows']), 'the unknown keeps its row');
+}
+
+// A province whose orders came to nothing (a full discount) still sold:
+// its tip counts its orders and it opens them, as its row does, instead of
+// reading "No sales". It takes no step, as the steps rank revenue.
+function test_dashboard_v2_shop_salesmap_free_orders_are_not_no_sales()
+{
+	$collect = pg_test_dashboard_v2_salesmap_collect();
+	$collect['periods']['d30']['regions']['TR|TR-06']['total'] = 0;
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
+	$places = array_column($data['places'], null, 'id');
+
+	pg_assert_same("Ankara\n" . pg_dashboard_v2_money(0) . ' · ' . lang(array('string' => '{var:1} order{suffix:1}', 'vars' => '1', 'suffix' => '')), $places['TR-06']['text']);
+	pg_assert_same($data['rows'][1]['url'], $places['TR-06']['url'], 'it opens the same orders as its row');
+	pg_assert_false(isset(((array) $data['shades'])['TR-06']), 'no step without revenue');
+}
+
+// A country the store's countries table does not list is collected under
+// its code alone (an imported order to Germany on a store listing only its
+// own country); its row and tip name the country, not "DE".
+function test_dashboard_v2_shop_salesmap_world_names_a_country_missing_from_the_table()
+{
+	$collect = array(
+		'status' => 'ok', 'home' => 'US', 'home_name' => 'United States', 'home_map' => '',
+		'periods' => array('d30' => array(
+			'total' => 30000, 'count' => 3,
+			'countries' => array(
+				'US' => array('code' => 'US', 'name' => 'United States', 'total' => 20000, 'count' => 2),
+				'DE' => array('code' => 'DE', 'name' => 'DE', 'total' => 10000, 'count' => 1),
+			),
+			'regions' => array(),
+		)),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
+	$name = pg_geo_country_label('', 'DE');
+
+	pg_assert_true($name !== 'DE', 'the code has a name');
+	pg_assert_same($name, $data['rows'][1]['text'], 'the row names the country');
+	pg_assert_same($name, explode("\n", $data['places'][1]['text'])[0], 'so does its tip');
+	parse_str((string) parse_url($data['rows'][1]['url'], PHP_URL_QUERY), $query);
+	pg_assert_same('DE', $query['billing_country_code'] ?? null, 'the link still opens that country');
+}
+
+// A two-letter value no country has ("EU" from a marketplace, a typo) is
+// kept as its own row but is no country of the world map: it took the
+// darkest step from the countries drawn, and alone it drew an empty map.
+function test_dashboard_v2_shop_salesmap_world_skips_codes_of_no_country()
+{
+	$collect = array(
+		'status' => 'ok', 'home' => 'US', 'home_name' => 'United States', 'home_map' => '',
+		'periods' => array('d30' => array(
+			'total' => 310000, 'count' => 6,
+			'countries' => array(
+				'EU' => array('code' => 'EU', 'name' => 'EU', 'total' => 200000, 'count' => 3),
+				'US' => array('code' => 'US', 'name' => 'United States', 'total' => 90000, 'count' => 2),
+				'DE' => array('code' => 'DE', 'name' => 'Germany', 'total' => 20000, 'count' => 1),
+			),
+			'regions' => array(),
+		)),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same(array('US' => 4, 'DE' => 2), (array) $data['shades'], 'only countries are ranked');
+	pg_assert_same(3, count($data['rows']), 'EU keeps its row');
+
+	unset($collect['periods']['d30']['countries']['US'], $collect['periods']['d30']['countries']['DE']);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same('', $data['map_url'], 'no empty world map');
+	pg_assert_same(array(), $data['places']);
+}
+
+// Greece is EL in EU VAT and customs data: an imported order carrying it is
+// Greece, not a country of its own beside GR.
+function test_dashboard_v2_shop_sales_map_greece_el()
+{
+	pg_assert_same('GR', pg_sales_map_iso_code('EL'));
+	pg_assert_same('GR', pg_sales_map_iso_code('el'));
+	pg_assert_same('GB', pg_sales_map_iso_code('UK'), 'the United Kingdom\'s UK as before');
 }
 
 // The cards read the widgets' own queries: one definition of an order, an
@@ -346,6 +520,10 @@ function test_dashboard_v2_sales_map_region_opens_a_fresh_list()
 
 	pg_assert_same('true', $query['reset'] ?? null, 'the list starts fresh');
 	pg_assert_same(array('complete_or_exported', 'any', 'Turkey', 'İzmir'), array($query['status'], $query['type'], $query['billing_country'], $query['billing_state']));
+	pg_assert_false(isset($query['billing_country_code']), 'no code given, none sent');
+
+	parse_str((string) parse_url(pg_sales_map_orders_url('Niger', '', 0, 0, 'NE'), PHP_URL_QUERY), $query);
+	pg_assert_same(array('Niger', 'NE'), array($query['billing_country'], $query['billing_country_code']), 'the name for the field, the code for the exact match');
 }
 
 // The days the card counts, and the report counting the same first day:
@@ -392,6 +570,9 @@ function test_dashboard_v2_shop_stock_tiles()
 
 	pg_assert_same(lang('Stock'), $stock['title']);
 	pg_assert_same(3, count($stock['tiles']));
+	// The count is every product whose stock is tracked, those at zero
+	// too: "Products with stock" read 4 beside "Out of Stock 2".
+	pg_assert_same(lang('Products tracked'), $stock['tiles'][0]['label'], 'tracked products, not products in stock');
 	pg_assert_same(pg_format_number(248, 0), $stock['tiles'][0]['text']);
 	pg_assert_same(lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number(9986, 0), 'suffix' => 's')), $stock['tiles'][0]['note']);
 	pg_assert_same(pg_dashboard_v2_money(128450000), $stock['tiles'][1]['text'], 'the value in money, as text');

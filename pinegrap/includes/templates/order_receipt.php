@@ -842,6 +842,9 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php if ($tax_exempt): ?>
 	<?=h(lang('Tax-Exempt'))?><br>
 	<?php endif ?>
+	<?php if (!empty($vat_note)): ?>
+	<?=h($vat_note)?><br>
+	<?php endif ?>
 	<?php
 		// If there is a custom billing form,
 		
@@ -895,7 +898,10 @@ if (!defined('PG_INIT_LOADED')) {
 <dl class="dl-horizontal">
 	<dt><?=h(lang('Payment Method'))?></dt>
 	<dd><?=h($payment_method_label)?></dd>
-	<?php if ($payment_method == 'Credit/Debit Card'): ?>
+	<?php if (!empty($paid_with)): ?>
+	<dt><?=h(lang('Paid with'))?></dt>
+	<dd><?=h($paid_with)?></dd>
+	<?php elseif ($payment_method == 'Credit/Debit Card'): ?>
 	<dt><?=h(lang('Card Type'))?></dt>
 	<dd><?=h($card_type)?></dd>
 	<dt><?=h(lang('Card Number'))?></dt>

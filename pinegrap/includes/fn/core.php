@@ -1300,6 +1300,16 @@ function pg_csv_formula_unguard($value)
     return $value;
 }
 
+// The escape character of fputcsv() and fgetcsv() for a panel export and its
+// read back by Export to Excel: none from PHP 7.4 (exact RFC 4180, a quote
+// is always doubled), a backslash before, where none is not taken. With a
+// backslash, a quote right after one (JSON's \") was left undoubled and the
+// cell broke in a spreadsheet.
+function pg_csv_escape_char()
+{
+    return (PHP_VERSION_ID >= 70400) ? '' : '\\';
+}
+
 // Prepares an untrusted value for a double-quoted CSV cell: the formula guard
 // plus doubled embedded quotes. Returns the cell body only; the caller adds
 // the surrounding quotes.

@@ -9,8 +9,9 @@
  * visit page, about and the questions; custom cake orders and wholesale
  * enquiries the visitor follows from their account, with the status and
  * the bakery's answers; baking classes with a page each and a place
- * request; bread, pastries, cakes, gift boxes and class places sold in a
- * pickup shop when the shop is on; a contact page whose messages become
+ * request, and the workshop calendar with a page per date; bread,
+ * pastries, cakes, gift boxes and class places sold in a pickup shop when
+ * the shop is on, each product with its reviews; a contact page whose messages become
  * conversations, the Journal with its post page, a newsletter, the sign-in
  * and account pages, a staff area (the new class, Journal and staff
  * directory forms, the cake orders, the class place requests and the
@@ -205,11 +206,11 @@ $bakery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bakery'),
-    'version'     => '1.1.4',
+    'version'     => '1.2.0',
     'framework'   => 'bootstrap5',
     'order'       => 139,
     'icon'        => 'bi-cake2',
-    'description' => lang('An artisan bakery and patisserie: the daily bake with its prices, celebration cakes with their sizes and flavours, ordering ahead and collecting, custom cake orders and wholesale enquiries the visitor follows from their account, baking classes with a page each and a place request, bread, pastries, cakes, gift boxes and class places in a pickup shop when it is on, the Journal, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    'description' => lang('An artisan bakery and patisserie: the daily bake with its prices, celebration cakes with their sizes and flavours, ordering ahead and collecting, custom cake orders and wholesale enquiries the visitor follows from their account, baking classes with a page each, a place request and a workshop calendar, bread, pastries, cakes, gift boxes and class places in a pickup shop when it is on with reviews under every product, the Journal, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -218,14 +219,22 @@ return array(
     // and palette.
     'look'        => 'organic',
     'palette'     => 'coral',
+    'palettes'    => array('terracotta', 'rosewood', 'coral'),
+    'looks'       => array('organic', 'pill'),
+
+    // What Publish switches on when it is off: the calendars (the workshop
+    // dates), the shop (its pages and the product reviews) and the designed
+    // forms (the classes, the cake orders, the place requests and the
+    // wholesale enquiries).
+    'features'    => array('calendars', 'commerce', 'forms'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('The daily bake by kind with its prices, celebration cakes with their sizes, sponges and fillings, and how ordering ahead and collecting work.'),
         lang('Custom cake orders and wholesale enquiries with their own page, status and the bakery\'s answers.'),
-        lang('Baking classes with a page each and a place request, and sample classes the staff replace from a form.'),
-        lang('With the shop on, bread, pastries, cakes, gift boxes and class places collected on the day the customer chooses.'),
+        lang('Baking classes with a page each and a place request, sample classes the staff replace from a form, and a workshop calendar with a page per date.'),
+        lang('With the shop on, bread, pastries, cakes, gift boxes and class places collected on the day the customer chooses, with reviews and stars under every product.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

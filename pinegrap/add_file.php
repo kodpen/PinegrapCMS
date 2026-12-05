@@ -139,6 +139,9 @@ if (!$_POST) {
 
         $cloud_config = array(
             'pick'  => array(),
+            // Where the screen goes once the file is stored: send_to checked
+            // here (a path on this site), never read raw in the browser.
+            'done'  => pg_send_to_url('view_folders.php?view=files'),
             'texts' => array(
                 'downloading' => lang('Downloading the file to the server…'),
                 'failed'      => lang('Sorry, the file could not be added. Please try again.'),

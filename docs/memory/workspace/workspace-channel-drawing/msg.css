@@ -1,0 +1,7 @@
+/* A message's words stand on the conversation's surface, as before the bubble: no fill, no padding, no shape of its own. */
+.ws-pane-messages .ws-msg-body.ws-msg-bubble { width: auto; max-width: none; padding: 0; border-radius: 0; background: none; }
+.ws-pane-messages .ws-msg-bubble code { background: var(--pg-bg-2); }
+/* Choosing messages: the tick box has a place of its own, left of the avatar. */
+.ws-pane-selecting .ws-msg.ws-msg-choosable { padding-left: 2rem; }
+/* On a following message, which has no name line, the tick box stands level with its one line of text. */
+.ws-pane-selecting .ws-msg-follow.ws-msg-choosable::before { top: .2rem; }

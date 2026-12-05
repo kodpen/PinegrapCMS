@@ -291,6 +291,18 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_stock_returned();          // 11.0.299
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
+	upgrade_2026_11_0_ws_assist_jobs();          // 11.0.302
+	upgrade_2026_11_0_ws_channel_stages();       // 11.0.303
+	upgrade_2026_11_0_ws_task_labels();          // 11.0.309
+	upgrade_2026_11_0_ws_task_cover();           // 11.0.310
+	upgrade_2026_11_0_ws_task_parent();          // 11.0.306
+	upgrade_2026_11_0_seo_record();              // 11.0.311
+	upgrade_2026_11_0_form_awaits_reply();       // 11.0.312
+	upgrade_2026_11_0_order_item_preorder();     // 11.0.313
+	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
+	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
+	upgrade_2026_11_0_erp_rate_decimals();       // 11.0.316
+	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
 
 }
 
@@ -1292,6 +1304,19 @@ function upgrade_2026_11_0_erp_invoice_public_link() {
 	install_add_column('erp_invoices', 'public_token_hash', "CHAR(64) NOT NULL DEFAULT ''");
 
 	install_note('ERP: an issued invoice can have a public address for its PDF, which marketplace orders (Trendyol, n11) receive on their own when Site Settings, Ecommerce, ERP invoices marketplace orders. Nothing changes while that switch is off.');
+
+}
+
+// The store's stock at each stock count line's last scan or correction
+// (includes/erp/stock_counts.php): applying a count keeps the sales and
+// purchases booked after the scan instead of undoing them. NULL, not 0, on
+// the lines already stored: a stock of 0 at the scan differs from none kept,
+// and a line with none kept sets the counted figure as before.
+function upgrade_2026_11_0_erp_stock_count_scan_stock() {
+
+	install_add_column('erp_stock_count_items', 'scan_stock', "INT NULL DEFAULT NULL");
+
+	install_note('ERP: applying a stock count keeps the sales and purchases made after each product was counted; lines counted before this update still set the counted figure.');
 
 }
 
@@ -10261,5 +10286,402 @@ function upgrade_2026_11_0_zones_whole_country() {
 		install_skipped(lang('Commerce: no zone to tell about a whole country, or already told'));
 
 	}
+
+}
+
+// 11.0.311 - The SEO audit takes records (includes/fn/seo_record.php): a blog
+// post or a collection record shown on its record page is audited as a page
+// of its own, at its own address.
+//
+// seo_issue.entity_type, seo_link.from_type and seo_link.to_type get the kind
+// 'record' (a submitted form's id). Each enum is widened from the shape it has,
+// so a value another step added is kept and a column that already has
+// 'record' is left alone. seo_record holds a record's scores: forms holds every
+// submission, contact forms included, so the columns page has live in a side
+// table, one row per audited record, with the record page it was audited on.
+// The rows go with their record (pg_seo_record_delete()). Nothing reads them
+// before the audit pass writes them.
+function upgrade_2026_11_0_seo_record() {
+
+	foreach (array(array('seo_issue', 'entity_type', "NOT NULL"), array('seo_link', 'from_type', "NOT NULL"), array('seo_link', 'to_type', "NOT NULL")) as $column) {
+
+		$info = install_column_info($column[0], $column[1]);
+
+		if (!is_array($info) || !preg_match('/^enum\((.*)\)$/i', (string) $info['Type'], $type)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $column[0] . '.' . $column[1])));
+
+			continue;
+
+		}
+
+		if (preg_match("/(^|,)'record'(,|$)/", $type[1])) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $column[0] . '.' . $column[1] . ' record')));
+
+			continue;
+
+		}
+
+		install_modify_column($column[0], $column[1], "ENUM(" . $type[1] . ",'record') " . $column[2]);
+
+	}
+
+	install_create_table('seo_record', "CREATE TABLE seo_record (
+		submitted_form_id     INT UNSIGNED NOT NULL,
+		page_id               INT UNSIGNED NOT NULL DEFAULT 0,
+		seo_score             TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		seo_flags             INT UNSIGNED NOT NULL DEFAULT 0,
+		seo_checked_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		seo_meta_score        TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		seo_struct_score      TINYINT UNSIGNED DEFAULT NULL,
+		seo_struct_current    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		seo_struct_checked_at INT UNSIGNED NOT NULL DEFAULT 0,
+		seo_link_score        TINYINT UNSIGNED DEFAULT NULL,
+		seo_speed_score       TINYINT UNSIGNED DEFAULT NULL,
+		PRIMARY KEY (submitted_form_id),
+		KEY idx_seo_score (seo_score)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_add_index('seo_record', 'idx_seo_score', "INDEX idx_seo_score (seo_score)");
+
+	install_note('SEO: blog posts and collection records get a place for their own SEO score and findings; they are audited as pages of their own from a later update.');
+
+}
+
+
+
+// 11.0.302 - The "Complete with an assistant" box of the Workspace flows
+// (includes/workspace/assist_jobs.php). ws_assist_jobs keeps one row per run
+// of a box: the run, flow step and node it belongs to, the work card's
+// channel and message, the assistant, its settings for this run (JSON), its
+// log (JSON lines), its counts and times. ws_assist_items keeps one row per
+// record a job looks at or touches; idx_record finds a record's last look by
+// the same box. ws_ai_requests.assist_job_id and ws_ai_changes.assist_job_id
+// tie an assistant's request and a change it proposes to their job; existing
+// rows get 0, which is no job. Statuses are VARCHAR rather than ENUM, as in
+// the flow tables, so a state added later never turns into '' on a server
+// that has not run its step. Each table and column is added only when
+// missing, so a second run changes nothing.
+function upgrade_2026_11_0_ws_assist_jobs() {
+
+	install_create_table('ws_assist_jobs', "CREATE TABLE ws_assist_jobs (
+		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		flow_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		run_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		step_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		node_id       VARCHAR(32) NOT NULL DEFAULT '',
+		channel_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		message_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		actor_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		assistant     VARCHAR(16) NOT NULL DEFAULT '',
+		mode          VARCHAR(8) NOT NULL DEFAULT 'single',
+		status        VARCHAR(16) NOT NULL DEFAULT 'queued',
+		outcome       VARCHAR(16) NOT NULL DEFAULT '',
+		trial         TINYINT(1) NOT NULL DEFAULT 0,
+		error         VARCHAR(255) NOT NULL DEFAULT '',
+		config        MEDIUMTEXT NULL,
+		log           MEDIUMTEXT NULL,
+		summary       TEXT NULL,
+		looked        SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		skipped       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		proposed      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		applied       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		rejected      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		questions     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		left_over     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		tokens_in     INT UNSIGNED NOT NULL DEFAULT 0,
+		tokens_out    INT UNSIGNED NOT NULL DEFAULT 0,
+		cursor_from   INT UNSIGNED NOT NULL DEFAULT 0,
+		cursor_to     INT UNSIGNED NOT NULL DEFAULT 0,
+		decide_until  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		started_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		finished_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_step (step_id),
+		KEY idx_box (flow_id, node_id, id),
+		KEY idx_status (status, updated_at),
+		KEY idx_message (message_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('ws_assist_items', "CREATE TABLE ws_assist_items (
+		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		job_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		flow_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		node_id       VARCHAR(32) NOT NULL DEFAULT '',
+		position      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		record_type   VARCHAR(20) NOT NULL DEFAULT '',
+		record_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		title         VARCHAR(255) NOT NULL DEFAULT '',
+		status        VARCHAR(16) NOT NULL DEFAULT 'queued',
+		content_hash  CHAR(40) NOT NULL DEFAULT '',
+		request_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		note          VARCHAR(500) NOT NULL DEFAULT '',
+		question      TEXT NULL,
+		answer        VARCHAR(500) NOT NULL DEFAULT '',
+		tokens        INT UNSIGNED NOT NULL DEFAULT 0,
+		started_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		finished_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_job (job_id, position),
+		KEY idx_record (flow_id, node_id, record_type, record_id, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	foreach (array('ws_ai_requests', 'ws_ai_changes') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped($table . ' does not exist, skipped');
+
+			continue;
+
+		}
+
+		install_add_column($table, 'assist_job_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+		install_add_index($table, 'idx_assist_job', "INDEX idx_assist_job (assist_job_id)");
+
+	}
+
+	install_note('Workspace: the tables that will keep the jobs of the "Complete with an assistant" flow box and the records each job looks at are added. Nothing changes in the Workspace with this update.');
+
+}
+
+// 11.0.303 - A channel's own board columns (includes/workspace/
+// channel_stages.php). ws_channel_stages keeps one row per column of a
+// channel's board: its name, the task status it stands for, its place, its
+// tone and its work limit (0 none). A channel that made no column has no rows
+// and its board draws the five statuses. ws_tasks.stage_id is the column a
+// task stands in; existing rows get 0, which reads as the first column of the
+// task's status. The status is VARCHAR rather than ENUM, as in the flow
+// tables. Each table and column is added only when missing, so a second run
+// changes nothing.
+function upgrade_2026_11_0_ws_channel_stages() {
+
+	install_create_table('ws_channel_stages', "CREATE TABLE ws_channel_stages (
+		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		channel_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name        VARCHAR(60) NOT NULL DEFAULT '',
+		status      VARCHAR(12) NOT NULL DEFAULT 'todo',
+		position    SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		tone        VARCHAR(12) NOT NULL DEFAULT 'gray',
+		work_limit  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		created_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_channel (channel_id, position)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_add_column('ws_tasks', 'stage_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Workspace channels can keep board columns of their own, each tied to a task status.');
+}
+
+// Task labels (11.0.309; includes/workspace/labels.php). ws_labels holds the
+// labels a task may carry: channel_id 0 is a label of the whole team, any
+// other a channel's own; tone is one of the look's eight tones; an archived
+// label (archived_at > 0) stays on its tasks and leaves the pickers.
+// ws_task_labels ties a task to its labels; idx_label finds a label's tasks.
+// Both stay empty until somebody makes a label.
+function upgrade_2026_11_0_ws_task_labels() {
+
+	install_create_table('ws_labels', "CREATE TABLE ws_labels (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		channel_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(40) NOT NULL DEFAULT '',
+		tone         VARCHAR(12) NOT NULL DEFAULT '',
+		position     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		archived_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_by   INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_channel (channel_id, position)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('ws_task_labels', "CREATE TABLE ws_task_labels (
+		task_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		label_id     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (task_id, label_id),
+		KEY idx_label (label_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note('Workspace: the tables for task labels are added: names in a colour that the team, or one channel, puts on its tasks. They stay empty until somebody makes a label.');
+
+}
+
+/**
+ * A task's cover on the Board: the tagged picture chosen in the task
+ * drawer's "Files" (its file id), 0 for the first tagged picture by itself,
+ * -1 for no cover at all.
+ */
+function upgrade_2026_11_0_ws_task_cover() {
+
+	install_add_column('ws_tasks', 'cover_file_id', "INT NOT NULL DEFAULT 0");
+
+	install_note('Workspace: tasks get a place for their cover picture; a task shows the first picture it tags until another one is chosen.');
+
+}
+
+// 11.0.306 - Sub-tasks: an item of a task's own checklist made into a task
+// records the task it came from (includes/workspace/subtasks.php).
+// ws_tasks.parent_task_id: the parent task, 0 for none; idx_parent reads a
+// task's sub-tasks. Column approved by the owner; no backfill, as no task had
+// a parent before this step.
+function upgrade_2026_11_0_ws_task_parent() {
+
+	if (!install_table_exists('ws_tasks')) {
+
+		install_skipped('ws_tasks does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_tasks', 'parent_task_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('ws_tasks', 'idx_parent', "INDEX idx_parent (parent_task_id)");
+
+	install_note('Workspace: an item of a task\'s own checklist can be made a task of its own, a sub-task; the item then follows that task. Nothing changes in existing tasks.');
+
+}
+
+// 11.0.312 - Whether a form waits for a reply (includes/fn/custom_form.php,
+// pg_cf_awaits_reply_value()). custom_form_pages.awaits_reply: 1 the form's
+// submissions wait for a reply, 0 they do not, 2 not chosen, when the form's
+// fields decide (a form with a text area waits). The default is 2, so no row
+// is rewritten and every form, old or new, starts by that rule. Column
+// approved by the owner.
+function upgrade_2026_11_0_form_awaits_reply() {
+
+	if (!install_table_exists('custom_form_pages')) {
+
+		install_skipped('custom_form_pages does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('custom_form_pages', 'awaits_reply', "TINYINT NOT NULL DEFAULT 2");
+
+	install_note('Forms: each form gets a place for whether its submissions wait for a reply. Nothing changes yet; every form keeps counting as it does today.');
+
+}
+
+// 11.0.313 - The pre-order ship date an order line was sold with
+// (includes/fn/preorder.php, pg_preorder_line_store()):
+// order_items.preorder_date. Checkout writes the product's running
+// pre-order date on the line when the order is placed; the order page and
+// the receipts read the note from it instead of from today's product. NULL is
+// "not sold on pre-order"; lines placed before the step stay NULL (no
+// backfill). Column approved by the owner.
+function upgrade_2026_11_0_order_item_preorder() {
+
+	install_add_column('order_items', 'preorder_date', "DATE NULL DEFAULT NULL");
+
+	install_note('Orders: each order line now keeps the pre-order date it was sold with, so the order page and receipts keep their pre-order note; earlier orders show none.');
+
+}
+
+// 11.0.314 - A channel's Data table gets a card in the conversation
+// (includes/workspace/wtable_card.php). ws_wtables.card_message_id: the
+// message that carries the table's card, 0 none (a table made from the Data
+// list, or one whose card message was deleted). No row is rewritten: every
+// existing table starts without a card. Column approved by the owner.
+function upgrade_2026_11_0_ws_wtable_card() {
+
+	if (!install_table_exists('ws_wtables')) {
+
+		install_skipped('ws_wtables does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_wtables', 'card_message_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Workspace: a channel\'s data table can show a card in the conversation. Existing tables keep working as they do.');
+
+}
+
+// 11.0.315 - A change an assistant's job writes itself
+// (includes/workspace/assist_jobs.php, assist_site.php).
+// ws_ai_changes.applied_by_kind gains 'assist' beside 'user' and 'app'. The
+// enum is widened from what is there, never narrowed, so a value a later
+// release added is kept; existing rows keep their value.
+function upgrade_2026_11_0_ws_assist_applied_kind() {
+
+	$kind = install_column_info('ws_ai_changes', 'applied_by_kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped('ws_ai_changes.applied_by_kind does not exist, skipped');
+
+	} elseif (stripos((string) $kind['Type'], "'assist'") === false) {
+
+		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $kind['Type'], $matches);
+		$values = array();
+
+		foreach ($matches[1] as $value) {
+			$values[] = "'" . $value . "'";
+		}
+
+		$values[] = "'assist'";
+
+		$default = ((string) $kind['Default'] !== '') ? (string) $kind['Default'] : 'user';
+
+		install_modify_column('ws_ai_changes', 'applied_by_kind', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
+
+	}
+
+	install_note('Workspace: the journal of record changes can tell a change an assistant\'s job in a flow wrote. Existing changes keep their value.');
+
+}
+
+// 11.0.316 - ERP exchange rates keep eight decimals (includes/erp/money.php,
+// erp_rate_text()). The exchange_rate column of the six tables that carry a
+// document's or a ledger row's rate goes from DECIMAL(15,6) to DECIMAL(18,8),
+// the scale of currency_rates.rate and orders.charged_rate, so a weak currency
+// against a strong home currency (IDR in USD, 0.00006130) is no longer cut to
+// 0.000061. Stored rows keep the six decimals they were saved with; nothing
+// is rewritten. A column that is already DECIMAL(18,8) is skipped, so a rerun
+// copies no table. A precision change copies the table where the server
+// cannot change it in place, so the step pauses before a table once the
+// pass's budget is spent.
+function upgrade_2026_11_0_erp_rate_decimals() {
+
+	$tables = array('erp_invoices', 'erp_quotes', 'erp_purchase_orders', 'erp_expenses', 'erp_account_transactions', 'erp_cash_transactions');
+
+	foreach ($tables as $table) {
+
+		$column = install_column_info($table, 'exchange_rate');
+
+		if (!is_array($column)) {
+
+			install_skipped($table . '.exchange_rate does not exist, skipped');
+
+			continue;
+
+		}
+
+		if (strtolower(str_replace(' ', '', (string) $column['Type'])) === 'decimal(18,8)') {
+
+			install_skipped($table . '.exchange_rate already keeps eight decimals');
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'ERP: exchange rates are being widened; {var:1} follows in the next pass', 'vars' => $table)));
+
+		}
+
+		install_modify_column($table, 'exchange_rate', "DECIMAL(18,8) NOT NULL DEFAULT 1.00000000");
+
+	}
+
+	install_note('ERP: exchange rates keep eight decimals. Rates saved before keep the six decimals they were saved with.');
 
 }

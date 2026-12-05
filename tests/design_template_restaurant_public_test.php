@@ -108,10 +108,10 @@ function test_restaurant_public_links_name_template_pages()
 
 // The home places the favourite dishes, the next events, the Google
 // reviews and the journal's posts, the widgets the menu and the standard
-// parts define; this part defines none.
+// parts define; this part defines only the getting-here page's places.
 function test_restaurant_public_home_widgets()
 {
-	pg_assert_same(array(), _test_rtp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('restaurant_places'), array_keys(_test_rtp_load()['part']['widgets']), 'only the places list of its own');
 	$widgets = array();
 	foreach (_test_rtp_pages() as $key => $p) {
 		$nodes = array();
@@ -120,7 +120,8 @@ function test_restaurant_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_dishes', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_dishes', 'home_events', 'google_reviews', 'home_posts'), 'location' => array('restaurant_places')),
+		$widgets, 'the home places widgets, the getting-here page its places');
 }
 
 // The tasting page offers every tasting menu to reserve once, in the

@@ -18,14 +18,20 @@
  * by pg_design_templates() (includes/fn/designer.php).
  *
  * Opening the template gives the site the catalog the pages list ('catalog':
- * a Boutique group with four categories and their products, the pictures
- * from includes/design_templates/pinegrap-boutique/) and the newsletter's
+ * a Boutique group with four categories and their products, and a Gift
+ * Cards group of gift card products sent by e-mail with their code, the
+ * pictures from includes/design_templates/pinegrap-boutique/) and the newsletter's
  * contact group ('contact_groups'), each made once and found again by its
  * name the next time (_pg_tpl_catalog(), _pg_tpl_contact_groups()). The new
  * arrivals are placed in the Boutique group itself as well as in their
  * category: a listing that does not drill down shows only the products of
  * its own group, so one listing of the Boutique group is the "New in"
  * strip across every category.
+ *
+ * The home page carries the boutique's reviews on Google (the Google Reviews
+ * widget), which show once Google Reviews is set up under Site Settings and
+ * Google returns reviews; until then the section draws nothing. Publish
+ * switches on what the template needs ('features'): the forms and the shop.
  *
  * The newsletter is one form: the newsletter page owns it (its fields, its
  * contact group, its welcome e-mail) and the band at the foot of the other
@@ -338,6 +344,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $container
     };
     $shop_links = array();
     foreach ($categories as $key => $c) $shop_links[] = $link($c['title'], $category_url($key), $plain);
+    $shop_links[] = $link(lang('Gift Cards'), $category_url('gift_cards'), $plain);
     $shop_links[] = $link(lang('Shop all'), '{{page:shop}}', $plain);
     $social = function ($name, $label) use ($el, $icon, $attr) {
         return $el('a', 'd-inline-flex p-2 lh-1 border rounded-circle link-body-emphasis', lang('Social Link'), array($icon($name, '')),
@@ -1070,6 +1077,11 @@ $pages[] = array(
             )),
         )),
 
+        // The boutique's reviews on Google: the section is the widget's own,
+        // so nothing is drawn until Google Reviews is set up and Google
+        // returns reviews.
+        $el('div', '', lang('Google Reviews'), array($widget('google_reviews'))),
+
         // The journal's three newest entries.
         $el('section', 'py-5 border-top', lang('From the Journal'), array(
             $container(array(
@@ -1210,11 +1222,13 @@ $pages[] = array(
     )),
 );
 
-// The gift guide: three ideas in tabs, each listing a category.
+// The gift guide: four ideas in tabs, each listing a category; the last
+// one the gift cards.
 $gift_tabs = array(
     array('jewellery', 'gift_jewellery', lang('Something that sparkles'), lang('For birthdays and anniversaries: a piece of jewellery is worn long after the day itself.'), lang('See all jewellery')),
     array('eyewear', 'gift_eyewear', lang('Everyday classics'), lang('A watch or a pair of sunglasses, chosen to go with everything they already own.'), lang('See all eyewear & watches')),
     array('gifts', 'gift_gifts', lang('Little treats'), lang('Thank-yous, host gifts and small surprises, all under $60 and wrapped for free.'), lang('See all gifts')),
+    array('gift_cards', 'gift_cards', lang('A gift card'), lang('When only they can choose: a card sent by e-mail with its code, on the day you pick, to spend on anything in the boutique.'), lang('See all gift cards')),
 );
 $tab_buttons = array();
 $tab_panes = array();
@@ -1252,7 +1266,7 @@ $pages[] = array(
     'title'            => lang('Gift Guide'),
     'meta_description' => lang('Gift ideas from the boutique, wrapped for free and sent the next working day.'),
     'tree'             => $page(array(
-        $page_header(lang('Gift Guide'), lang('Gifts they will keep'), lang('Three ideas to start from. Every order is wrapped by hand, with a card if you like.')),
+        $page_header(lang('Gift Guide'), lang('Gifts they will keep'), lang('Four ideas to start from. Every order is wrapped by hand, with a card if you like, and a gift card arrives by e-mail.')),
         $el('section', 'py-5', lang('Gift Ideas'), array(
             $container(array(
                 $el('ul', 'nav nav-underline justify-content-center gap-4 mb-4 mb-lg-5', lang('Tabs'), $tab_buttons, array('_attrs' => array($attr('role', 'tablist')))),
@@ -2098,11 +2112,72 @@ $widgets = array(
     'home_bags'      => $listing('home', 'bags', $card_editorial, 2),
     'home_eyewear'   => $listing('home', 'eyewear', $card_collage, 2, '', '3'),
 
-    // The lookbook's pieces and the gift guide's three tabs.
+    // The lookbook's pieces and the gift guide's four tabs.
     'lookbook_products' => $listing('lookbook', 'boutique', $card_minimal, 4),
     'gift_jewellery'    => $listing('gift_guide', 'jewellery', $card_gift, 4),
     'gift_eyewear'      => $listing('gift_guide', 'eyewear', $card_gift, 4),
     'gift_gifts'        => $listing('gift_guide', 'gifts', $card_gift, 4),
+    'gift_cards'        => $listing('gift_guide', 'gift_cards', $card_gift, 4),
+
+    // The boutique's rating and newest reviews on Google, a section of the
+    // home page. The widget draws nothing until a Places key and the
+    // boutique's Place ID are saved, and this layout shows only while Google
+    // returns reviews. Google asks for each review's author and its link,
+    // and for "Google Maps" beside what is shown without a map.
+    'google_reviews' => array(
+        'page'   => 'home',
+        'slug'   => lang('google-reviews'),
+        'config' => array('regionType' => 'google_reviews'),
+        'tree'   => $widget_root(array(
+            $el('section', 'py-5 border-top', lang('Google Reviews'), array(
+                $container(array(
+                    $el('div', 'text-center mb-4 mb-lg-5', lang('Section Header'), array(
+                        $para(lang('Kind words'), 'small text-uppercase text-body-secondary mb-2'),
+                        $heading('h2', lang('Reviews on Google'), 'display-6 mb-3'),
+                        $el('p', 'd-flex flex-wrap justify-content-center align-items-center gap-2 mb-0', lang('Rating'), array(
+                            $icon('bi-star-fill', 'text-primary'),
+                            $span('4.9', 'fs-5', lang('Average Rating'), $bind('__place_rating')),
+                            $el('span', 'small text-body-secondary', lang('Number of ratings'), array(
+                                $span('120', '', lang('Number'), $bind('__place_review_count')),
+                                $span(' ' . lang('ratings'), '', lang('Label')),
+                            )),
+                        )),
+                    )),
+                    $row(array($loop(array($col(array(
+                        $el('article', 'd-flex flex-column h-100 p-4 bg-body-tertiary', lang('Review'), array(
+                            $el('p', 'small mb-3', lang('Review rating'), array(
+                                $icon('bi-star-fill', 'text-primary'),
+                                $span('5', 'ms-1', lang('Rating'), $bind('__review_rating')),
+                                $span('/5', 'text-body-secondary', lang('Out of')),
+                            )),
+                            $el('p', 'mb-4', lang('Review text'), array(), array('text' => lang('Review text'),
+                                '_bindings' => array('text' => '__review_text', 'eo_visible_if' => 'review_has_text'))),
+                            $el('div', 'd-flex align-items-center gap-2 mt-auto', lang('Author'), array(
+                                $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '40', 'height' => '40',
+                                    '_attrs' => array($attr('referrerpolicy', 'no-referrer')),
+                                    '_bindings' => array('src' => '__review_author_photo', 'eo_visible_if' => 'review_has_photo'))),
+                                $el('div', 'small', lang('Name and time'), array(
+                                    $link(lang('Author name'), '#', 'd-block link-body-emphasis text-decoration-none', array(),
+                                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_author_url', 'text' => '__review_author_name'))),
+                                    $span(lang('2 weeks ago'), 'text-body-secondary', lang('When'), $bind('__review_relative_time')),
+                                )),
+                            )),
+                            $el('p', 'small mt-3 mb-0', lang('More Link'), array(
+                                $link(lang('Read on Google Maps'), '#', 'link-body-emphasis link-offset-2', array(),
+                                    array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_url'))),
+                            )),
+                        )),
+                    ), '6', '4')))), '4'),
+                    $el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 small', lang('Attribution'), array(
+                        $link(lang('See all reviews on Google Maps'), '#', 'link-body-emphasis link-offset-2', array(),
+                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__place_maps_url'))),
+                        $span('Google Maps', 'text-body-secondary notranslate', lang('Google attribution'),
+                            array('_attrs' => array($attr('translate', 'no')), '_bindings' => array('text' => '__google_attribution'))),
+                    )),
+                )),
+            ), $show_when('has_reviews')),
+        )),
+    ),
 
     // The shop: the boutique's categories open in place; the filters
     // (price, in stock, the products' attributes) sit in the side panel.
@@ -3071,6 +3146,26 @@ $gifts = array(
     $product('PGB-4004', 'bq-gifts-cup-hot.jpg', lang('Porcelain Cup & Saucer'), lang('Fine white porcelain with a gilded rim, for slow mornings.'), 42, 1599),
     $product('PGB-4005', 'bq-gifts-postcard.jpg', lang('Illustrated Postcards'), lang('Twelve postcards of city streets, printed on thick recycled card.'), 16, 599),
 );
+// The gift cards: a gift card product ('gift_card') sends the recipient an
+// e-mail with its code when the order completes; ^^amount^^ is the bare
+// figure, so the e-mail writes the currency sign itself, as a character, not
+// the entity the setting may hold (&#8378;): the e-mail is plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the boutique'), $card_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for the boutique.'), $card_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout of our online shop, or show it when you pay in the boutique.'),
+    )),
+);
+$gift_cards = array(
+    $product('PGB-5001', 'bq-gifts-gift-card.jpg', lang('Boutique Gift Card'), lang('A gift card for anything in the boutique, sent by e-mail with its code on the day you choose.'), 50, 2000,
+        array('gift_card' => $card_email, 'keywords' => lang('gift card, gift, voucher, present, boutique'))),
+    $product('PGB-5002', 'bq-gifts-gift-card.jpg', lang('Celebration Gift Card'), lang('A larger gift card for a birthday or an anniversary, sent by e-mail with its code on the day you choose.'), 100, 4000,
+        array('gift_card' => $card_email, 'featured' => true, 'keywords' => lang('gift card, gift, voucher, present, birthday, anniversary'))),
+);
 // The new arrivals of every category, in the Boutique group itself too.
 $new_in = array();
 foreach (array($jewellery, $bags, $eyewear, $gifts) as $list) {
@@ -3116,6 +3211,14 @@ $catalog = array(
             'title' => $categories['gifts']['title'], 'description' => $categories['gifts']['text'],
             'image' => 'bq-category-gifts.jpg',
             'products' => $gifts,
+        ),
+        // Not one of the menu's categories: the gift guide's last tab and the
+        // footer's shop links show it.
+        'gift_cards' => array(
+            'parent' => 'boutique', 'sort_order' => 5,
+            'title' => lang('Gift Cards'), 'description' => lang('Gift cards for the boutique, sent by e-mail with their code.'),
+            'image' => 'bq-gifts-gift-card.jpg',
+            'products' => $gift_cards,
         ),
     ),
 );
@@ -3194,7 +3297,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.2.8',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',
@@ -3202,18 +3305,23 @@ return array(
     // it: an editorial shop front (pg_design_thumb_svg()).
     'thumb'       => 'boutique',
     'requires'    => 'ecommerce',
-    'description' => lang('A boutique: an editorial home page, a lookbook, a gift guide, a journal, the shop with filters, product, cart, checkout and account pages with an inbox, a staff area and a support center that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'commerce'),
+    'description' => lang('A boutique: an editorial home page with its Google reviews, a lookbook, a gift guide with gift cards, a journal, the shop with filters, product, cart, checkout and account pages with an inbox, a staff area and a support center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor.
     'look'        => 'elegant',
     'palette'     => 'burgundy',
+    'palettes'    => array('rosewood', 'plum', 'burgundy'),
+    'looks'       => array('elegant', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('A catalog to start from: jewellery, bags, eyewear & watches and gifts, with pictures.'),
         lang('A lookbook and a gift guide in tabs, both showing products from the catalog.'),
+        lang('Gift cards on sale, sent by e-mail with their code, and the boutique\'s Google reviews on the home page once Google Reviews is set up.'),
         lang('A journal with sample entries, an inbox for the conversations with customers and a staff area come ready.'),
         lang('A newsletter form on the pages: every address joins one contact group, ready for e-mail campaigns.'),
     ),

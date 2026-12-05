@@ -283,20 +283,14 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             $greeting_map_recent += $greeting_map_count;
             $greeting_map_earlier += $greeting_map_before;
 
-            if ($greeting_map_count < 1) {
+            // The window this was counted over is carried along so the link
+            // under the sentence covers the same days the sentence is about.
+            $greeting_map_place = ($greeting_map_count < 1) ? null
+                : pg_dashboard_brief_map_place($greeting_map_row, $greeting_map_count, $greeting_map_month);
+
+            if ($greeting_map_place === null) {
                 continue;
             }
-
-            $greeting_map_place = array(
-                'name'    => pg_sales_map_label(
-                    pg_sales_map_country_code($greeting_map_row['billing_country'], $greeting_map_row['billing_state']),
-                    $greeting_map_row['billing_state']),
-                'state'   => trim((string) $greeting_map_row['billing_state']),
-                'country' => trim((string) $greeting_map_row['billing_country']),
-                'count'   => $greeting_map_count,
-                // The window this was counted over, carried along so the link under
-                // the sentence covers the same days the sentence is about.
-                'from'    => $greeting_map_month);
 
             if (($greeting_map_lead === null) || ($greeting_map_count > $greeting_map_lead['count'])) {
                 $greeting_map_lead = $greeting_map_place;
@@ -803,9 +797,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // reader this is a reading, not advice, and it is already in the pool below.
     if (($sig['map_new'] !== null) && (defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE)) {
 
-        $greeting_map_link = $greeting_link(
-            pg_sales_map_orders_url('', $sig['map_new']['state'], $sig['map_new']['from'], 0),
-            $sig['map_new']['name']);
+        $greeting_map_link = $greeting_link($sig['map_new']['url'], $sig['map_new']['name']);
 
         $greeting_options[] = array('tier' => 2, 'topic' => 'map', 'text' => lang(array(
             'string' => '{var:1} ordered for the first time this month, and that order is worth a look.',
@@ -1000,12 +992,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
         $greeting_forms_count = (int) $sig['forms_week'];
 
-        // The list keeps its range, form and search in the session; the link
-        // sets the week that was counted and clears the other two.
-        $greeting_forms_link = $greeting_link(pg_dashboard_list_url('view_submitted_forms.php', array(
-                'advanced_filters' => 'false',
-                'custom_form'      => '[All]',
-                'query'            => ''), $greeting_week_start, $greeting_now), lang(array(
+        $greeting_forms_link = $greeting_link(pg_dashboard_brief_forms_url($greeting_week_start, $greeting_now), lang(array(
             'string' => '{var:1} form{suffix:1}',
             'vars'   => pg_format_number($greeting_forms_count, 0),
             'suffix' => array(($greeting_forms_count == 1) ? '' : 's'))));
@@ -1421,23 +1408,12 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     $traffic_up   = $has_traffic && ($sig['hits_today'] > ($sig['hits_before'] * 1.15));
     $traffic_down = $has_traffic && ($sig['hits_today'] < ($sig['hits_before'] * 0.85));
     $orders_up    = $has_orders && ($sig['orders_today'] > $sig['orders_before']);
-    $orders_flat  = $has_orders && ($sig['orders_today'] <= $sig['orders_before']);
     $perf_slower  = $has_perf && ($sig['perf_today'] > ($sig['perf_before'] * 1.15));
 
-    if ($traffic_up && $orders_up) {
-        $greeting_smart[] = array('topic' => 'orders',
-            'text' => lang('Traffic is up on yesterday and orders have moved up with it.'));
-    }
-
-    if ($traffic_up && $orders_flat) {
-        $greeting_smart[] = array('topic' => 'orders',
-            'text' => lang('More visits than yesterday, and the same orders as yesterday.'));
-    }
-
-    if ($traffic_down && $orders_up) {
-        $greeting_smart[] = array('topic' => 'orders',
-            'text' => lang('Fewer visits than yesterday and more orders, so the people arriving are the right ones.'));
-    }
+    $greeting_smart = array_merge($greeting_smart, pg_dashboard_brief_traffic_order_reads(
+        $traffic_up, $traffic_down,
+        $has_orders ? $sig['orders_today'] : null,
+        $has_orders ? $sig['orders_before'] : null));
 
     if ($traffic_up && $perf_slower) {
         $greeting_smart[] = array('topic' => 'perf',
@@ -1902,6 +1878,114 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         'next'     => ($sig['ws'] !== null) ? pg_dashboard_brief_next($sig['ws']['events_next'], time()) : '',
         'ws'       => $sig['ws'],
     );
+}
+
+/**
+ * The forms list on the forms the brief counted: every form, complete and
+ * submitted between $start and $now. The list keeps its range, form, search,
+ * date type and its Unread, Not answered, payment and last-24-hours filters
+ * in the session, so each is set here; one left there hid counted forms. The
+ * same filters as the new dashboard's figures (pg_dashboard_v2_counted_list_url()).
+ * Pure.
+ *
+ * @param int $start
+ * @param int $now
+ * @return string
+ */
+function pg_dashboard_brief_forms_url($start, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
+    return pg_dashboard_list_url('view_submitted_forms.php', array(
+        'advanced_filters' => 'false',
+        'custom_form'      => '[All]',
+        'query'            => '',
+        'date_type'        => 'submitted',
+        'unread'           => '0',
+        'payment'          => 'any',
+        'answered'         => 'any',
+        'recent'           => '0',
+    ), (int) $start, (int) $now);
+}
+
+/**
+ * One row of the brief's sales-map pass as a place a sentence can name, with
+ * the link to the orders it counted. A row without a state has no place to
+ * name (pg_sales_map_label() calls it "Unknown") and no text to filter the
+ * orders list on, so it is left out of the leader and the newcomer; its
+ * orders still count in the totals. The link carries the country as the
+ * Sales Map card's does, so a state name two countries share opens only the
+ * one counted.
+ *
+ * @param array $row   billing_country and billing_state of the grouped row
+ * @param int   $count orders counted for it in the week
+ * @param int   $from  start of the window the link opens
+ * @return array|null name, state, country, count, from, url; null without a state
+ */
+function pg_dashboard_brief_map_place($row, $count, $from)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    $state = trim((string) ($row['billing_state'] ?? ''));
+    $country = trim((string) ($row['billing_country'] ?? ''));
+
+    if ($state === '') {
+        return null;
+    }
+
+    $code = pg_sales_map_country_code($country, $state);
+
+    return array(
+        'name'    => pg_sales_map_label($code, $state),
+        'state'   => $state,
+        'country' => $country,
+        'count'   => (int) $count,
+        'from'    => (int) $from,
+        'url'     => pg_sales_map_orders_url($country, $state, (int) $from, 0, $code),
+    );
+}
+
+/**
+ * The readings that hold today's visits against today's orders, each against
+ * the day before. A day with more visits says of its orders only what is
+ * true: the same orders only when they are the same, fewer when they fell.
+ * Pure but for lang().
+ *
+ * @param bool     $traffic_up    visits well above yesterday's
+ * @param bool     $traffic_down  visits well below yesterday's
+ * @param int|null $orders_today  orders in the last day, null when not counted
+ * @param int|null $orders_before orders in the day before it
+ * @return array rows of topic ('orders') and text (plain, not escaped)
+ */
+function pg_dashboard_brief_traffic_order_reads($traffic_up, $traffic_down, $orders_today, $orders_before)
+{
+    if (($orders_today === null) || ($orders_before === null)) {
+        return array();
+    }
+
+    $today = (int) $orders_today;
+    $before = (int) $orders_before;
+    $reads = array();
+
+    if ($traffic_up && ($today > $before)) {
+        $reads[] = lang('Traffic is up on yesterday and orders have moved up with it.');
+    } elseif ($traffic_up && ($today === $before)) {
+        $reads[] = lang('More visits than yesterday, and the same orders as yesterday.');
+    } elseif ($traffic_up) {
+        $reads[] = lang('More visits than yesterday, though fewer orders than yesterday.');
+    }
+
+    if ($traffic_down && ($today > $before)) {
+        $reads[] = lang('Fewer visits than yesterday and more orders, so the people arriving are the right ones.');
+    }
+
+    $rows = array();
+
+    foreach ($reads as $text) {
+        $rows[] = array('topic' => 'orders', 'text' => $text);
+    }
+
+    return $rows;
 }
 
 /**

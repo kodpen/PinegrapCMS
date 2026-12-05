@@ -190,3 +190,70 @@ function test_office_sheet_sizes_strings()
 
 	pg_assert_true(strpos($source, '!sizeOps[step.op]') !== false, 'a size is no change that brings the recalculation note');
 }
+
+// A width or height typed into the size field is kept as the save takes it:
+// rounded to two decimals, above 0 and up to the limit; a value that rounds
+// to 0 is refused there, as the save would refuse every change with it.
+function test_office_sheet_sizes_typed()
+{
+	$result = office_sheet_sizes_test_node(<<<'JS'
+var S = window.pgOfficeView.sheetSizes;
+console.log(JSON.stringify({
+	plain: S.typed('12.5', 255),
+	comma: S.typed('12,345', 255),
+	tiny: S.typed('0.004', 255),
+	least: S.typed('0.005', 255),
+	zero: S.typed('0', 255),
+	over: S.typed('256', 255),
+	top: S.typed('255.004', 255),
+	empty: S.typed(' ', 255),
+	word: S.typed('wide', 255)
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(12.5, $result['plain'], 'a width is kept as typed');
+	pg_assert_same(12.35, $result['comma'], 'a decimal comma is read, the size rounded to two decimals');
+	pg_assert_same(null, $result['tiny'], 'a size that rounds to 0 is refused, not sent as 0');
+	pg_assert_same(0.01, $result['least'], 'the least size kept is 0.01');
+	pg_assert_same(null, $result['zero'], '0 is refused');
+	pg_assert_same(null, $result['over'], 'a size past the limit is refused');
+	pg_assert_same(255, $result['top'], 'a size that rounds to the limit is kept');
+	pg_assert_same(null, $result['empty'], 'an empty field is refused');
+	pg_assert_same(null, $result['word'], 'a word is refused');
+}
+
+// A workbook whose windows are locked (the reader's sizes.locked) is not
+// offered Freeze top row, also after other sizes changed the sheet in the
+// list: the save would refuse it, and every change with it.
+function test_office_sheet_sizes_windows_locked()
+{
+	$result = office_sheet_sizes_test_node(<<<'JS'
+var S = window.pgOfficeView.sheetSizes;
+var sheets = [
+	{ name: 'One', rows: [{ n: 1, cells: ['a'] }], sizes: { widths: [], width: null, height: null, frozen: 0, locked: true }, edit: { ok: true } },
+	{ name: 'Two', rows: [{ n: 1, cells: ['b'] }], sizes: { widths: [], width: null, height: null, frozen: 0 }, edit: { ok: true } },
+	{ name: 'Three', rows: [] }
+];
+var list = [];
+L.size(list, 0, 'width', 1, 12);
+L.size(list, 1, 'width', 1, 12);
+var book = L.book(sheets, list);
+console.log(JSON.stringify({
+	sent: sheets.map(S.freezable),
+	listed: book.sheets.map(S.freezable)
+}));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, true, true), $result['sent'], 'Freeze top row left out only on the locked workbook\'s sheet');
+	pg_assert_same(array(false, true, true), $result['listed'], 'the lock kept when a width changes the sheet in the list');
+}

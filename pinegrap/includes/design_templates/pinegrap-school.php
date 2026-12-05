@@ -8,24 +8,32 @@
  * after-school clubs, summer school) with its ages, group size and hours,
  * a day at school, the approach, the campus, the teachers, the about page,
  * the fees as words and the questions; the school's events with a page
- * per event, filtered by programme; an admission application the parent
+ * per event, filtered by programme, and the school calendar with a page
+ * per date; home learning, a short course a family follows at home with
+ * its progress; an admission application the parent
  * follows from their account, with the status and the school office's
  * answers, and a school visit request; a contact page whose messages
  * become conversations, News (the blog) with its post page, a newsletter,
  * the sign-in and account pages, a staff area (the new event form, the
  * admission applications, the visit requests, the blog and staff
  * directory forms), a help center that searches the whole site and the
- * e-mails. Built on Bootstrap 5. Read by pg_design_templates()
+ * e-mails, and an accessibility statement. Built on Bootstrap 5. Read by pg_design_templates()
  * (includes/fn/designer.php).
  *
  * The pages are built in includes/design_templates/pinegrap-school/ (not
  * read as templates of their own): parts.php holds the node builders, the
  * school's data and the parts every page repeats; mail.php the e-mail
- * builders; pages_public.php, events.php, admissions.php, standard.php and
- * account.php the pages and widgets. Each is included here in this one
+ * builders; pages_public.php, events.php, admissions.php, standard.php,
+ * learning.php and account.php the pages and widgets. Each is included here in this one
  * scope, in that order, and uses the variables the files before it set.
  * parts.php keeps the sample data in $programmes, $events, $staff and
  * $classes, so no part's return is kept under those names.
+ *
+ * Publish switches on the designed forms, the calendars and the courses
+ * ('features'). The calendar's dates are events of the site's calendars
+ * (Calendars in the control panel); the home learning pages carry the
+ * palette's course blocks, which show once the course is set up on the
+ * Courses screen with the learning folder, and stay hidden until then.
  *
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
@@ -75,12 +83,13 @@ $public_part    = include $school_dir . '/pages_public.php';
 $event_part     = include $school_dir . '/events.php';
 $admission_part = include $school_dir . '/admissions.php';
 $standard_part  = include $school_dir . '/standard.php';
+$learning_part  = include $school_dir . '/learning.php';
 $account_part   = include $school_dir . '/account.php';
 
 // The pages in the order the editor lists them: the visitor's pages, the
-// events, the admissions, the standard pages, the account and staff pages,
-// the e-mails last of each part.
-$school_parts = array($public_part, $event_part, $admission_part, $standard_part, $account_part);
+// events, the admissions, the standard pages, the home learning, the
+// account and staff pages, the e-mails last of each part.
+$school_parts = array($public_part, $event_part, $admission_part, $standard_part, $learning_part, $account_part);
 $pages   = array();
 $widgets = array();
 foreach ($school_parts as $part) {
@@ -201,11 +210,15 @@ $school_css = implode("\n", array(
 
 return array(
     'name'        => lang('Private School'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the designed
+    // forms (events, applications, visits), the calendars (the school
+    // calendar's term dates and days) and the courses (home learning).
+    'features'    => array('forms', 'calendars', 'courses'),
     'framework'   => 'bootstrap5',
     'order'       => 93,
     'icon'        => 'bi-backpack',
-    'description' => lang('A private school or kindergarten: programmes from nursery to after-school clubs with a page each, a day at school, the approach, the campus and the teachers, school events with a page each, admission applications the parent follows from their account, school visit requests, fees as words, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A private school or kindergarten: programmes from nursery to after-school clubs with a page each, a day at school, the approach, the campus and the teachers, school events with a page each, the school calendar, home learning with each child\'s progress, admission applications the parent follows from their account, school visit requests, fees as words, News, a newsletter, an inbox, a staff area, an accessibility statement and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -214,14 +227,16 @@ return array(
     // Styles ('assets'), so it holds under any look and palette.
     'look'        => 'playful',
     'palette'     => 'sunset',
+    'palettes'    => array('clay-sky', 'pine', 'sunset'),
+    'looks'       => array('playful', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('Programmes from nursery to summer school with a page each: ages, group size, hours and what a day holds.'),
         lang('A day at school, the approach, the campus, the teachers, the fees as words and the questions.'),
-        lang('School events as a collection: a page per event, a filter by programme, and sample events the staff replace from a form.'),
-        lang('Admission applications and school visit requests followed from the parent\'s account, with the status and the school office\'s answers; News, a newsletter, an inbox, a staff area and a help center.'),
+        lang('School events as a collection with a page per event and a filter by programme, and the school calendar with the term dates, holidays and closed days.'),
+        lang('Admission applications and school visit requests followed from the parent\'s account, with the status and the school office\'s answers; home learning with each lesson marked done, News, a newsletter, an inbox, a staff area and an accessibility statement.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -230,6 +245,9 @@ return array(
         'public'       => array('name' => 'public', 'parent' => 'root', 'access' => 'public'),
         'registration' => array('name' => 'registration', 'parent' => 'root', 'access' => 'registration'),
         'private'      => array('name' => 'private', 'parent' => 'root', 'access' => 'private'),
+        // The home learning course's classroom and lessons: the school
+        // grants it to a family's account (learning.php).
+        'learning'     => array('name' => 'learning', 'parent' => 'root', 'access' => 'private'),
     ),
 
     'contact_groups' => array(

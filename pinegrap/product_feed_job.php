@@ -42,6 +42,13 @@ if (function_exists('pg_merchant_refresh_issues')) {
 // the feed is not; nothing while no account row exists.
 if (function_exists('pg_merchant_map_refresh') && (defined('ECOMMERCE') && (ECOMMERCE === true))) {
     pg_merchant_map_refresh();
+
+    // Products pushed before are sent again with today's values: an offer
+    // that ended changes no product row, and the pushed sale price would
+    // otherwise stay over the feed's.
+    if (function_exists('pg_merchant_requeue_pushed')) {
+        pg_merchant_requeue_pushed();
+    }
 }
 
 if (function_exists('pg_cron_ran')) {

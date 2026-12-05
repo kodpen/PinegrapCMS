@@ -111,7 +111,7 @@ var document = {
     },
     dispatch: function (name, event) { (document_listeners[name] || []).slice().forEach(function (callback) { callback(event || {}); }); }
 };
-var window = {innerWidth: 1000, innerHeight: 800};
+var window = {innerWidth: 1000, innerHeight: 800, location: {href: 'https://example.test/home', origin: 'https://example.test'}};
 var software_device_type = 'desktop';
 function lang(text) { return text; }
 var marks = [];
@@ -165,7 +165,7 @@ out = {waiting: waiting, opened: opened, marks: marks, counted: counted};
 JS;
 
 	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
-		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog'), $code);
+		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog', 'popup_frame_url'), $code);
 
 		if ($out === null) {
 			continue;
@@ -189,7 +189,7 @@ out = {plain: plain, marks: marks, counted: counted, preview: document.body.chil
 JS;
 
 	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
-		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog'), $code);
+		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog', 'popup_frame_url'), $code);
 
 		if ($out === null) {
 			continue;
@@ -218,4 +218,68 @@ function test_the_rows_printed_into_the_inline_script_hold_no_markup()
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
 	pg_assert_same(2, substr_count($page, "auto_dialogs: ' . pg_auto_dialogs_script_json("), 'the page and the preview print the rows through it');
 	pg_assert_same(0, substr_count($page, "auto_dialogs: ' . encode_json("), 'never through encode_json()');
+}
+
+function test_escape_closes_a_bar_or_corner_popup()
+{
+	// A bar or corner pop-up opens with show(), which the browser does not
+	// close on Escape as it does a centred (showModal()) one: a keyboard
+	// visitor had no key to close it. Its own keydown handler closes it,
+	// and it is remembered and counted as closed.
+	$code = <<<'JS'
+software.show_auto_dialog({id: 5, url: '/news', place: 'bottom', content: 'url'}, false, memory);
+var dialog = document.body.children[0];
+var prevented = false;
+dialog.dispatch('keydown', {key: 'Enter', preventDefault: function () {}});
+var after_enter = dialog.open;
+dialog.dispatch('keydown', {key: 'Escape', preventDefault: function () { prevented = true; }});
+out = {after_enter: after_enter, open: dialog.open, prevented: prevented, marks: marks, counted: counted};
+JS;
+
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog', 'popup_frame_url'), $code);
+
+		if ($out === null) {
+			continue;
+		}
+
+		pg_assert_same('plain', $out['after_enter'], $script . ': another key leaves it open');
+		pg_assert_same(false, $out['open'], $script . ': Escape closes a bottom bar');
+		pg_assert_same(true, $out['prevented'], $script . ': and the key goes no further');
+		pg_assert_same(array('5s', '5c'), $out['marks'], $script . ': remembered as closed');
+		pg_assert_same(array('shown', 'closed'), $out['counted'], $script . ': and counted');
+	}
+}
+
+function test_a_framed_page_of_this_site_carries_the_popup_marker()
+{
+	// get_page.php counts no visit or page view for a draw that carries
+	// pg_popup=1 in a frame (pg_request_is_popup_frame()); another site's
+	// address is framed unchanged.
+	$code = <<<'JS'
+out = {
+    path: software.popup_frame_url('/offer'),
+    query: software.popup_frame_url('/offer?a=1#top'),
+    full: software.popup_frame_url('https://example.test/news'),
+    other: software.popup_frame_url('https://other.test/news'),
+    framed: null
+};
+software.show_auto_dialog({id: 9, url: '/offer', place: 'centre', content: 'url'}, true, memory);
+var frame = document.body.children[0] ? document.body.children[0].children[1] : null;
+out.framed = frame ? frame.src : null;
+JS;
+
+	foreach (array('frontend.src.js', 'frontend.min.js') as $script) {
+		$out = auto_dialog_script_test_run($script, array('open_dialog', 'show_auto_dialog', 'popup_frame_url'), $code);
+
+		if ($out === null) {
+			continue;
+		}
+
+		pg_assert_same('https://example.test/offer?pg_popup=1', $out['path'], $script);
+		pg_assert_same('https://example.test/offer?a=1&pg_popup=1#top', $out['query'], $script);
+		pg_assert_same('https://example.test/news?pg_popup=1', $out['full'], $script);
+		pg_assert_same('https://other.test/news', $out['other'], $script . ': another site is unchanged');
+		pg_assert_same('https://example.test/offer?pg_popup=1', $out['framed'], $script . ': the frame gets it');
+	}
 }

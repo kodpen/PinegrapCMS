@@ -1102,8 +1102,22 @@
     // and holder. Under an answer that could not leave: Send again only. A
     // WhatsApp conversation's card: Reply by WhatsApp while the customer's
     // 24 hours are open, the status and holder.
-    function node(message, view, h) {
-        var row = h.el('div', 'ws-mail-reply mt-1');
+    //
+    // Given the card itself, the controls are its foot in the rounder look:
+    // the status and holder as two pill selects, then the actions as pill
+    // buttons, the card's Open e-mail link first. A narrow card (a phone)
+    // puts them on two lines, Open and Reply of equal width, Forward in the
+    // "⋯" menu; a wide card holds all on one line, Forward among the
+    // buttons (the stylesheet's ws-mail-card container).
+    function node(message, view, h, card) {
+        var row = h.el('div', card ? 'ws-mail-foot-actions' : 'ws-mail-reply mt-1');
+        var open = card ? card.querySelector('.ws-mail-card-open') : null;
+        var link = open ? open.querySelector('a') : null;
+
+        if (link) {
+            row.appendChild(link);
+            open.parentNode.removeChild(open);
+        }
 
         // After the 24 hours the drawer offers the approved templates.
         if (message.whatsapp_reply) {
@@ -1144,24 +1158,89 @@
 
         // Forward as e-mail: the New e-mail form filled with this mail.
         if (message.mail_reply && message.mail_forward && h.cfg.mail_forward) {
-            var pass = lookButton(h, 'pg-button pg-button-quiet pg-button-sm ms-2', h.t('mail_fwd'), 'bi-envelope-arrow-up');
+            var sendOn = function (event) {
+                if (event) {
+                    event.stopPropagation();
+                }
 
-            pass.addEventListener('click', function (event) {
-                event.stopPropagation();
                 forward(h, { kind: 'mail', ids: [message.mail_forward] }, { sent: function () { view.sync(); } });
-            });
+            };
+            var pass = lookButton(h, 'pg-button pg-button-quiet pg-button-sm ' + (card ? 'ws-mail-foot-wide' : 'ms-2'), h.t('mail_fwd'), 'bi-envelope-arrow-up');
+
+            pass.addEventListener('click', sendOn);
             row.appendChild(pass);
+
+            if (card) {
+                row.appendChild(moreMenu(h, [{ icon: 'bi-envelope-arrow-up', label: h.t('mail_fwd'), action: function () { sendOn(null); } }]));
+            }
         }
 
         if (message.mail_resend) {
             row.appendChild(resend(message, view, h));
         }
 
-        if (message.mail_state) {
-            state(row, message, view, h);
+        if (!card) {
+            if (message.mail_state) {
+                state(row, message, view, h);
+            }
+
+            return row;
         }
 
-        return row;
+        var foot = h.el('div', 'ws-mail-foot pg-round');
+
+        shortWords(link, h.t('mail_open_short'));
+        shortWords(row.querySelector('.pg-button:not(a)'), message.mail_reply ? h.t('mail_reply_short') : '');
+
+        if (message.mail_state) {
+            var states = h.el('div', 'ws-mail-foot-state');
+
+            state(states, message, view, h, false, true);
+            foot.appendChild(states);
+        }
+
+        if (row.firstChild) {
+            foot.appendChild(row);
+        }
+
+        return foot;
+    }
+
+    // A narrow card shows a button's short words ("Open it", "Reply") so
+    // two stand whole side by side at 375 px; its full label stays its name.
+    function shortWords(button, words) {
+        var label = button ? button.lastChild : null;
+
+        if (!words || !label || label.nodeType !== 3) {
+            return;
+        }
+
+        var long = document.createElement('span');
+        var short = document.createElement('span');
+
+        long.className = 'ws-mail-foot-long';
+        long.textContent = label.nodeValue;
+        short.className = 'ws-mail-foot-short';
+        short.textContent = words;
+        short.setAttribute('aria-hidden', 'true');
+        button.setAttribute('aria-label', label.nodeValue);
+        button.title = label.nodeValue;
+        button.replaceChild(long, label);
+        button.appendChild(short);
+    }
+
+    // The card foot's "⋯": what a narrow card leaves off its line.
+    function moreMenu(h, items) {
+        var more = h.menuButton(h.button('pg-icon-button pg-icon-button-sm ws-mail-foot-more', '', 'bi-three-dots', h.t('tr_more_actions')));
+
+        more.addEventListener('click', function (event) {
+            var place = more.getBoundingClientRect();
+
+            event.stopPropagation();
+            h.menu(Math.max(8, place.right - 220), place.bottom + 4, items);
+        });
+
+        return more;
     }
 
     // Send again, under a mail that could not leave: pressed once, the
@@ -1188,9 +1267,15 @@
     // The conversation's status and holder, changed at once. A channel's
     // card draws them low (py-0); the E-mails screen's pane (roomy) keeps
     // the full height of its buttons, or on a phone they were 23 px high.
-    function state(row, message, view, h, roomy) {
+    // A card's foot (bare) lays the selects out by its own rules.
+    function state(row, message, view, h, roomy, bare) {
         var t = h.t;
         var tight = roomy ? ['d-inline-block', 'w-auto', 'ms-2'] : ['d-inline-block', 'w-auto', 'ms-2', 'py-0'];
+
+        if (bare) {
+            tight = ['ws-mail-foot-select'];
+        }
+
         var current = message.mail_state;
         var change = function (data, control) {
             data.conversation_id = message.mail_reply || message.whatsapp_reply || message.sms_reply;

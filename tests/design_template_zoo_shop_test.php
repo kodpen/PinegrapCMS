@@ -44,7 +44,7 @@ function _test_zoos_load()
 	$out = array('shop' => $shop, 'pages' => $pages, 'before' => $before, 'after' => $data(),
 		'tickets' => $tickets, 'ticket_prices' => $ticket_prices,
 		'memberships' => $memberships, 'membership_prices' => $membership_prices,
-		'animals' => $animals, 'adoption_levels' => $adoption_levels, 'adoption_prices' => $adoption_prices, 'money' => $money);
+		'animals' => $animals, 'adoption_levels' => $adoption_levels, 'adoption_prices' => $adoption_prices, 'zoo_gifts' => $zoo_gifts, 'money' => $money);
 	return $out;
 }
 
@@ -55,14 +55,15 @@ function test_zoo_shop_catalog_follows_the_data()
 	$catalog = $d['shop']['catalog'];
 	pg_assert_same('pinegrap_zoo_catalog', $catalog['folder']);
 	pg_assert_same(3, count($catalog['details']), 'the Details tab');
-	pg_assert_same(array('tickets', 'memberships', 'adoptions'), array_keys($catalog['groups']), 'three groups');
-	$want = array('tickets' => array(), 'memberships' => array(), 'adoptions' => array());
+	pg_assert_same(array('tickets', 'memberships', 'adoptions', 'gifts'), array_keys($catalog['groups']), 'four groups');
+	$want = array('tickets' => array(), 'memberships' => array(), 'adoptions' => array(), 'gifts' => array());
 	foreach ($d['tickets'] as $key => $t) $want['tickets']['ZOO-TICKET-' . strtoupper($key)] = $d['ticket_prices'][$key];
 	foreach ($d['memberships'] as $key => $m) $want['memberships']['ZOO-MEMBER-' . strtoupper($key)] = $d['membership_prices'][$key];
 	foreach ($d['animals'] as $akey => $a) {
 		if (!$a['adopt']) continue;
 		foreach ($d['adoption_levels'] as $lkey => $l) $want['adoptions']['ZOO-ADOPT-' . strtoupper($akey . '-' . $lkey)] = $d['adoption_prices'][$lkey];
 	}
+	foreach ($d['zoo_gifts'] as $key => $g) $want['gifts']['ZOO-DONATE-' . strtoupper($key)] = $g['price'];
 	pg_assert_true(count($want['adoptions']) >= 9, 'three levels of at least three animals');
 	$skus = array();
 	foreach ($want as $g => $expect) {
@@ -72,12 +73,20 @@ function test_zoo_shop_catalog_follows_the_data()
 		$got = array();
 		$featured = 0;
 		foreach ($group['products'] as $p) {
-			pg_assert_true((bool)preg_match('/^ZOO-(TICKET|MEMBER|ADOPT)-[A-Z0-9-]+$/', $p['sku']), $p['sku'] . ': a SKU of letters, digits and hyphens');
+			pg_assert_true((bool)preg_match('/^ZOO-(TICKET|MEMBER|ADOPT|DONATE)-[A-Z0-9-]+$/', $p['sku']), $p['sku'] . ': a SKU of letters, digits and hyphens');
 			pg_assert_false(isset($skus[$p['sku']]), $p['sku'] . ': no SKU twice');
 			$skus[$p['sku']] = true;
 			$got[$p['sku']] = $p['price'];
 			pg_assert_true($p['title'] !== '' && $p['description'] !== '' && $p['keywords'] !== '', $p['sku'] . ': title, description and keywords');
-			pg_assert_same(false, $p['shippable'], $p['sku'] . ': nothing is shipped');
+			if ($g === 'gifts') {
+				pg_assert_true(!empty($p['donation']), $p['sku'] . ': a gift of the amount the visitor types');
+				pg_assert_same(array('selection_type' => 'donation', 'taxable' => '0', 'shippable' => '0'), _pg_tpl_product_kind($p), $p['sku'] . ': neither taxed nor shipped');
+			} else {
+				pg_assert_same(false, $p['shippable'], $p['sku'] . ': nothing is shipped');
+			}
+			// A membership renews the buyer's membership of the site for a
+			// year; no other product grants one.
+			pg_assert_same($g === 'memberships' ? array('membership_renewal' => 365) : array(), _pg_tpl_product_access($p, array()), $p['sku'] . ': the membership it grants');
 			if (!empty($p['featured'])) $featured++;
 		}
 		pg_assert_same($expect, $got, "$g: a product per item in the data's order, at its prices");
@@ -105,7 +114,7 @@ function test_zoo_shop_parts_need_the_shop()
 	pg_assert_same('private', $d['pages']['email_order']['folder'], 'the receipt is private');
 	foreach (array('cart', 'checkout', 'order') as $key) pg_assert_true($d['pages'][$key]['noindex'], "$key is not indexed");
 	pg_assert_false($d['pages']['product']['noindex'], 'product pages are indexed');
-	foreach (array('buy_tickets', 'adopt_shop') as $key) {
+	foreach (array('buy_tickets', 'adopt_shop', 'donate') as $key) {
 		pg_assert_false(isset($d['pages'][$key]['noindex']), "$key is indexed");
 		pg_assert_true(mb_strlen($d['pages'][$key]['meta_description'], 'UTF-8') <= 160, "$key: meta description fits a result line");
 	}
@@ -115,7 +124,7 @@ function test_zoo_shop_widgets_point_at_each_other()
 {
 	$d = _test_zoos_load();
 	$w = $d['shop']['widgets'];
-	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'adoption_catalog', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
+	pg_assert_same(array('ticket_catalog', 'membership_catalog', 'adoption_catalog', 'gift_catalog', 'product_reviews', 'cart_link', 'product_detail', 'cart', 'checkout', 'order_view', 'email_order'), array_keys($w));
 	$placed = array();
 	foreach ($d['pages'] as $p) {
 		preg_match_all('/"templateWidget":"([a-z_]+)"/', json_encode($p['tree']), $m);
@@ -132,6 +141,7 @@ function test_zoo_shop_widgets_point_at_each_other()
 		'ticket_catalog'     => array('tickets', $d['ticket_prices']['family']),
 		'membership_catalog' => array('memberships', $d['membership_prices']['family']),
 		'adoption_catalog'   => array('adoptions', $d['adoption_prices']['keeper']),
+		'gift_catalog'       => array('gifts', $d['zoo_gifts']['field']['price']),
 	);
 	foreach ($listings as $wk => list($group, $price)) {
 		$c = $w[$wk]['config'];
@@ -179,12 +189,14 @@ function test_zoo_shop_links_ids_and_classes()
 			}
 			$id = (string)($n['props']['id'] ?? '');
 			if ($id === '') continue;
+			// The comment form's own field ids are the comments widget's.
+			if ($key === 'widget product_reviews' && strpos($id, 'comment_') === 0) continue;
 			pg_assert_true(strpos($id, 'zoo-') === 0, "$key: id $id is the template's");
 			pg_assert_false(isset($ids[$id]), "id $id once");
 			$ids[$id] = true;
 		}
 	}
-	foreach (array('buy_tickets', 'adopt_shop') as $key) {
+	foreach (array('buy_tickets', 'adopt_shop', 'donate') as $key) {
 		$nodes = array();
 		_test_zoo_nodes($d['pages'][$key]['tree'], $nodes);
 		$levels = array();
@@ -196,8 +208,9 @@ function test_zoo_shop_links_ids_and_classes()
 		pg_assert_same(range(1, max($set)), $set, "$key: no heading level skipped");
 	}
 	// No year or month in the pages' words (an old page a year later); the
-	// catalog's prices are figures, not years.
-	$json = json_encode(array($d['pages'], $d['shop']['widgets']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	// catalog's prices are figures, not years; the review stars' SVG
+	// namespace is no date.
+	$json = str_replace('http://www.w3.org/2000/svg', '', json_encode(array($d['pages'], $d['shop']['widgets']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 	pg_assert_false((bool)preg_match('/\b(19|20)[0-9]{2}\b/', $json), 'no year in the shop');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $json), 'no month in the shop');
 }
@@ -218,4 +231,31 @@ function test_zoo_shop_turkish_words()
 		if (preg_match('/\bMemberships?\b/', $key)) pg_assert_true(mb_stripos($tr, 'üyeli', 0, 'UTF-8') !== false, "'$key' says üyelik");
 		if (preg_match('/\badoptions?\b/i', $key)) pg_assert_true(mb_stripos($tr, 'sahiplen', 0, 'UTF-8') !== false, "'$key' says sahiplenme");
 	}
+}
+
+// A product's reviews: stars, signed-in customers, published at once, the
+// zoo told of each one; the widget under the product in a fading section.
+// The gift page lists the gifts and fades in.
+function test_zoo_shop_reviews_and_gifts()
+{
+	$d = _test_zoos_load();
+	$product = $d['pages']['product'];
+	$c = $product['comments'];
+	pg_assert_same(lang('Review'), $c['label']);
+	pg_assert_true($c['rating'] && $c['login'] && $c['auto_publish'] && $c['allow_new'], 'stars, signed in, published at once');
+	pg_assert_same('{{site_email}}', $c['notify_email'], 'the zoo is told of each review');
+	pg_assert_false(isset($product['email_page']), 'a page naming the comment e-mail shows no product');
+	$tree = json_encode($product['tree']);
+	pg_assert_true(strpos($tree, '"templateWidget":"product_detail"') < strpos($tree, '"templateWidget":"product_reviews"'), 'the reviews under the product');
+	pg_assert_contains('"id":"zoo-reviews"', $tree, 'the reviews\' anchor');
+	pg_assert_contains('"effect":"fade","trigger":"view"', $tree, 'the reviews fade in');
+	$w = $d['shop']['widgets']['product_reviews'];
+	pg_assert_same('comments', $w['config']['regionType']);
+	pg_assert_same('newest', $w['config']['order']);
+	pg_assert_contains('"comment_has_rating"', json_encode($w['tree']), 'each review shows its stars');
+	pg_assert_contains('"comment_rating_input"', json_encode($w['tree']), 'the form asks for stars');
+	$donate = json_encode($d['pages']['donate']['tree']);
+	pg_assert_contains('"templateWidget":"gift_catalog"', $donate, 'the gift page lists the gifts');
+	pg_assert_contains('"effect":"fade","trigger":"view"', $donate, 'the gift page fades in');
+	pg_assert_contains('{{page:adopt_shop}}', $donate, 'the gift page offers an adoption');
 }

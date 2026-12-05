@@ -212,7 +212,10 @@ function pg_office_open($path, &$error, $marker = '[Content_Types].xml')
         return null;
     }
 
-    if (!is_file($path)) {
+    // 22 bytes is the shortest zip (its end record alone). A shorter file is
+    // no package; an empty one would open as an empty archive, which libzip
+    // deletes from the disk when it is closed.
+    if (!is_file($path) || ((int) @filesize($path) < 22)) {
         $error = lang('The file could not be read.');
 
         return null;
@@ -508,7 +511,8 @@ function pg_office_xlsx_sheets($zip, &$refused = null)
  * whole element as a tree in libxml's memory, which memory_limit does not
  * count: one string or row a few kilobytes long on disk can unpack to
  * millions of nodes. The reader is left on the element's last node; text past
- * $limit bytes is passed over, not kept.
+ * $limit bytes is passed over, not kept. A phonetic run (rPh, the reading a
+ * Japanese Excel keeps beside a text) is left out, as Excel shows the cell.
  *
  * @param XMLReader $reader on an element
  * @param int       $limit  the most bytes kept
@@ -527,7 +531,23 @@ function pg_office_reader_text($reader, $limit, &$over = null)
     $depth = $reader->depth;
     $kinds = array(XMLReader::TEXT, XMLReader::CDATA, XMLReader::WHITESPACE, XMLReader::SIGNIFICANT_WHITESPACE);
 
+    // The depth of the phonetic run being passed over, or -1.
+    $skip = -1;
+
     while ($reader->read() && ($reader->depth > $depth)) {
+        if ($skip >= 0) {
+            if ($reader->depth > $skip) {
+                continue;
+            }
+
+            $skip = -1;
+        }
+
+        if (($reader->nodeType === XMLReader::ELEMENT) && ($reader->localName === 'rPh') && !$reader->isEmptyElement) {
+            $skip = $reader->depth;
+            continue;
+        }
+
         if ($over || !in_array($reader->nodeType, $kinds, true)) {
             continue;
         }
@@ -1537,6 +1557,9 @@ function pg_office_xlsx_read($path, $edit = false)
     // A password to modify closes the whole workbook, whatever its sheets.
     $reserved = $edit && !$signed && pg_office_xlsx_write_reserved($workbook_xml);
     $styles = $edit ? pg_office_xlsx_style_kinds($zip) : array();
+    // Locked windows keep every sheet's panes as they are: the grid leaves
+    // Freeze top row out, which the save refuses (size_windows).
+    $windows_locked = function_exists('pg_office_size_windows_locked') && pg_office_size_windows_locked($workbook_xml);
 
     foreach ($sheets as $sheet) {
         $cut = false;
@@ -1558,6 +1581,10 @@ function pg_office_xlsx_read($path, $edit = false)
 
         if ($sizes !== null) {
             $entry['sizes'] = pg_office_size_out($sizes);
+
+            if ($windows_locked) {
+                $entry['sizes']['locked'] = true;
+            }
         }
 
         if ($edit) {
@@ -3853,6 +3880,7 @@ function pg_office_view_strings()
         'slide_previous'    => lang('Previous slide'),
         'slide_next'        => lang('Next slide'),
         'slide_failed'      => lang('This slide could not be drawn.'),
+        'slides_changed'    => lang('This presentation was changed after it was opened. Open it again to see the new version.'),
         'slides_present'    => lang('Present'),
         'slides_present_close' => lang('Close the presentation'),
         'slides_edit_canvas' => lang('Edit in Artifact Canvas'),

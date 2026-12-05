@@ -1583,12 +1583,15 @@ function ws_command_run_assign($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
-    $people = array();
+    $named = ws_command_assign_people($rest_text, ws_team_members());
+    $people = $named['ids'];
 
-    foreach (ws_tokens($rest_text) as $token) {
-        if ($token['type'] === 'user') {
-            $people[] = $token['id'];
-        }
+    // A username nobody, or more than one person, has is not guessed.
+    if (!empty($named['unknown'])) {
+        return array('type' => 'error', 'error' => lang(array(
+            'string' => 'Nobody in the team has the username {var:1} alone: pick the person from the @ list.',
+            'vars'   => '@' . implode(', @', $named['unknown']),
+        )));
     }
 
     if (empty($people)) {
@@ -1601,14 +1604,63 @@ function ws_command_run_assign($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => $result['error']);
     }
 
-    ws_message_system($channel['id'], lang(array(
-        'string' => '{var:1} gave {var:2} to {var:3}',
-        'vars'   => array('<@user:' . (int) $viewer['id'] . '>', '<#task:' . $task_id . '>', implode(', ', array_map(function ($id) {
-            return '<@user:' . (int) $id . '>';
-        }, $people))),
-    )), $task_id);
+    $line = ws_command_assign_line($viewer['id'], $task_id, $result['added'] ?? array());
+
+    // Everybody named was on the task already: nothing changed, nothing is
+    // posted.
+    if ($line === '') {
+        return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Everybody you named is already on {var:1}.', 'vars' => ws_task_number($task_id)))));
+    }
+
+    ws_message_system($channel['id'], $line, $task_id);
 
     return array('type' => 'done');
+}
+
+/**
+ * The people /assign is given after the task: those picked from the @ list
+ * (a tag) and those whose username was typed after @, read as /task reads
+ * them (ws_command_typed_assignees()). Pure.
+ *
+ * @param string  $text the line after the task
+ * @param array[] $team briefs with id and username (ws_team_members())
+ * @return array ids (in the order named, once each), unknown (names typed
+ *               that nobody, or several people, have)
+ */
+function ws_command_assign_people($text, $team)
+{
+    $parsed = ws_command_typed_assignees(ws_command_parse_task($text), $team);
+
+    return array(
+        'ids'     => array_values(array_unique(array_map('intval', $parsed['assignees']))),
+        'unknown' => array_values(array_merge($parsed['typed_unknown'], $parsed['typed_ambiguous'])),
+    );
+}
+
+/**
+ * The line /assign posts: the writer gave the task to the people added
+ * now, never to those who were on it already; '' when nobody was added.
+ * Pure.
+ *
+ * @param int   $viewer_id
+ * @param int   $task_id
+ * @param int[] $added ws_task_update()'s added
+ * @return string
+ */
+function ws_command_assign_line($viewer_id, $task_id, $added)
+{
+    $added = array_values(array_unique(array_map('intval', (array) $added)));
+
+    if (empty($added)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1} gave {var:2} to {var:3}',
+        'vars'   => array('<@user:' . (int) $viewer_id . '>', '<#task:' . (int) $task_id . '>', implode(', ', array_map(function ($id) {
+            return '<@user:' . $id . '>';
+        }, $added))),
+    ));
 }
 
 /**
@@ -1625,6 +1677,14 @@ function ws_command_run_done($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
+    $answer = ws_command_done_answer($task, $channel['id']);
+
+    // A task already done is left as it is: ws_task_set_status() changes
+    // nothing, so no "completed" line is posted a second time.
+    if ($answer === 'already') {
+        return array('type' => 'ephemeral', 'html' => h(lang(array('string' => '{var:1} is already done.', 'vars' => ws_task_number($task_id)))));
+    }
+
     $result = ws_task_set_status($viewer, $task, 'done');
 
     if (!$result['ok']) {
@@ -1633,7 +1693,7 @@ function ws_command_run_done($viewer, $channel, $rest)
 
     // The completion line goes to the task's own channel; a task from
     // another channel, or from none, is still said here.
-    if ((int) $task['channel_id'] !== (int) $channel['id']) {
+    if ($answer === 'line') {
         ws_message_system($channel['id'], lang(array(
             'string' => '{var:1} completed {var:2}',
             'vars'   => array('<@user:' . (int) $viewer['id'] . '>', '<#task:' . $task_id . '>'),
@@ -1641,6 +1701,25 @@ function ws_command_run_done($viewer, $channel, $rest)
     }
 
     return array('type' => 'done');
+}
+
+/**
+ * What /done says in the channel it is typed in: nothing more for a task
+ * already done, the "completed" line for a task of another channel or of
+ * none, nothing for a task of this channel (ws_task_set_status() posts its
+ * line there). Pure.
+ *
+ * @param array $task       ws_tasks row (status, channel_id)
+ * @param int   $channel_id the channel the command is typed in
+ * @return string already | line | none
+ */
+function ws_command_done_answer($task, $channel_id)
+{
+    if ((string) ($task['status'] ?? '') === 'done') {
+        return 'already';
+    }
+
+    return ((int) ($task['channel_id'] ?? 0) !== (int) $channel_id) ? 'line' : 'none';
 }
 
 /**
@@ -1657,20 +1736,7 @@ function ws_command_run_postpone($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
-    $new_due = '';
-
-    foreach (preg_split('/\s+/u', $rest_text) as $word) {
-        $new_due = ws_parse_date_word($word, (ws_task_date_value($task['due_date']) !== '') ? $task['due_date'] : date('Y-m-d'));
-
-        if (($new_due !== '') && (strpos($word, '+') !== 0)) {
-            // An absolute day is read from today, not from the old due date.
-            $new_due = ws_parse_date_word($word, date('Y-m-d'));
-        }
-
-        if ($new_due !== '') {
-            break;
-        }
-    }
+    $new_due = ws_command_postpone_due($rest_text, ws_task_date_value($task['due_date']), date('Y-m-d'));
 
     if ($new_due === '') {
         return array('type' => 'error', 'error' => lang('Say when: a day, a date or +2d.'));
@@ -1696,6 +1762,42 @@ function ws_command_run_postpone($viewer, $channel, $rest)
     )), $task_id);
 
     return array('type' => 'done');
+}
+
+/**
+ * The new due date /postpone reads: the first day in the text, "+2d" from
+ * the old due date (from today without one), any other day word from
+ * today, and "next week" (gelecek / önümüzdeki hafta) as seven days on, as
+ * /task reads it. Pure.
+ *
+ * @param string $text  the line after the task
+ * @param string $due   the task's due date as Y-m-d, '' for none
+ * @param string $today Y-m-d
+ * @return string Y-m-d, or '' when no day was read
+ */
+function ws_command_postpone_due($text, $due, $today)
+{
+    $words = array_values(array_filter(preg_split('/\s+/u', trim((string) $text)), 'strlen'));
+    $count = count($words);
+
+    for ($i = 0; $i < $count; $i++) {
+        $word = $words[$i];
+        $next = ($i + 1 < $count) ? ws_command_fold(rtrim($words[$i + 1], '.,;')) : '';
+
+        if (in_array(ws_command_fold($word), array('next', 'gelecek', 'onumuzdeki'), true) && in_array($next, array('week', 'hafta'), true)) {
+            return ws_parse_date_word('haftaya', $today);
+        }
+
+        // A relative day moves the old due date; an absolute one is read
+        // from today.
+        $new_due = ws_parse_date_word($word, ((strpos($word, '+') === 0) && ((string) $due !== '')) ? (string) $due : $today);
+
+        if ($new_due !== '') {
+            return $new_due;
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -3826,10 +3928,19 @@ function ws_command_timer($viewer, $text)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
+    $running = ws_task_time_ready() ? ws_task_time_running($viewer['id']) : null;
     $result = ws_task_time_start($viewer, $task);
 
     if (!$result['ok']) {
         return array('type' => 'error', 'error' => $result['error']);
+    }
+
+    // ws_task_time_start() keeps a timer already running on this task.
+    if (ws_command_timer_runs_on($running, $task['id'])) {
+        return array('type' => 'ephemeral', 'html' => h(lang(array(
+            'string' => 'Your timer runs on {var:1}: {var:2} so far.',
+            'vars'   => array(ws_task_number($task['id']), ws_task_time_label(ws_task_time_elapsed($running['started_at'], time()))),
+        ))));
     }
 
     $said = lang(array('string' => 'Timer started on {var:1}.', 'vars' => ws_task_number($task['id']) . ' “' . $task['title'] . '”'));
@@ -3839,6 +3950,19 @@ function ws_command_timer($viewer, $text)
     }
 
     return array('type' => 'ephemeral', 'html' => h($said));
+}
+
+/**
+ * Whether the writer's running timer is on this task, so /timer on it
+ * starts nothing. Pure.
+ *
+ * @param array|null $running ws_task_time row (task_id), null when none runs
+ * @param int        $task_id
+ * @return bool
+ */
+function ws_command_timer_runs_on($running, $task_id)
+{
+    return is_array($running) && ((int) $task_id > 0) && ((int) ($running['task_id'] ?? 0) === (int) $task_id);
 }
 
 /**
@@ -3875,6 +3999,12 @@ function ws_command_timer_suggest($viewer, $text)
 
     if (!$task || !ws_can_see_task($viewer, $task)) {
         $out['warnings'][] = lang('That task could not be found.');
+
+        return $out;
+    }
+
+    if (ws_command_timer_runs_on($running, $task['id'])) {
+        $out['line'] = lang(array('string' => 'Your timer runs on {var:1}: {var:2} so far.', 'vars' => array(ws_task_number($task['id']), ws_task_time_label(ws_task_time_elapsed($running['started_at'], time())))));
 
         return $out;
     }

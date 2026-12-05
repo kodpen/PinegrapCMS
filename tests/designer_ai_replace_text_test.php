@@ -215,3 +215,69 @@ function test_designer_ai_replace_text_route_refusal()
 	pg_assert_true(is_array($hint), 'a hint');
 	pg_assert_contains('design_pages_get', $hint['hint'], 'names the page read');
 }
+
+// A sentence with values ({var:N} where each child element is drawn) keeps
+// its markers: they are the places of the elements, not words.
+function test_designer_ai_replace_text_keeps_sentence_markers()
+{
+	$tree = pg_design_ai_tree(array(
+		'type'     => 'root',
+		'_id'      => 'sd_1',
+		'props'    => array(),
+		'children' => array(
+			array(
+				'type'     => 'semantic',
+				'_id'      => 'sd_2',
+				'props'    => array('tag' => 'p', 'text' => 'Pay {var:1} in 1 go'),
+				'children' => array(
+					array('type' => 'semantic', '_id' => 'sd_3', 'props' => array('tag' => 'b', 'text' => '10 TL'), 'children' => array()),
+				),
+			),
+		),
+	));
+
+	$one = pg_design_ai_apply_ops($tree, array(array('op' => 'replace_text', 'find' => '1', 'replace' => 'one')));
+
+	pg_assert_same(true, $one['ok'], 'ok');
+	pg_assert_same('Pay {var:1} in one go', _designer_ai_replace_text_node($one['tree'], 'sd_2'), 'the marker kept');
+	pg_assert_same('one0 TL', _designer_ai_replace_text_node($one['tree'], 'sd_3'), 'the value\'s own words');
+
+	$var = pg_design_ai_apply_ops($tree, array(array('op' => 'replace_text', 'find' => 'var', 'replace' => 'v', 'node' => 'sd_2')));
+
+	pg_assert_same(false, $var['ok'], 'a marker is no match');
+	pg_assert_same('design_text_not_found', $var['code'], 'not found');
+}
+
+// Words broken over lines or with two spaces read as one space on the page:
+// a typed space finds them, as it finds a no-break space.
+function test_designer_ai_replace_text_space_finds_any_white_space()
+{
+	$tree = pg_design_ai_tree(array(
+		'type'     => 'root',
+		'_id'      => 'sd_1',
+		'props'    => array(),
+		'children' => array(
+			array('type' => 'content', '_id' => 'sd_2', 'props' => array('contentType' => 'paragraph', 'text' => "Our team\n  meets&nbsp; on Monday."), 'children' => array()),
+		),
+	));
+
+	$result = pg_design_ai_apply_ops($tree, array(array('op' => 'replace_text', 'find' => 'team meets on', 'replace' => 'crew meets on')));
+
+	pg_assert_same(true, $result['ok'], 'found');
+	pg_assert_same('Our crew meets on Monday.', _designer_ai_replace_text_node($result['tree'], 'sd_2'), 'replaced');
+
+	$double = pg_design_ai_apply_ops($tree, array(array('op' => 'replace_text', 'find' => 'team  meets', 'replace' => 'crew meets', 'match_case' => false)));
+
+	pg_assert_same(true, $double['ok'], 'two typed spaces, any case');
+}
+
+// Words found that already read as asked change nothing: that is said, not
+// "not on the page", which would send the agent to read the page again.
+function test_designer_ai_replace_text_words_already_so()
+{
+	$result = pg_design_ai_apply_ops(_designer_ai_replace_text_tree(), array(array('op' => 'replace_text', 'find' => 'monday', 'replace' => 'Monday', 'match_case' => false)));
+
+	pg_assert_same(false, $result['ok'], 'nothing to change');
+	pg_assert_same('design_op_invalid', $result['code'], 'not design_text_not_found');
+	pg_assert_contains('already', $result['error'], 'says the words already read so');
+}

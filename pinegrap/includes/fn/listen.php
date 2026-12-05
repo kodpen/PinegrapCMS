@@ -44,7 +44,7 @@ function pg_listen_on_page($content)
 }
 
 /**
- * The buttons' labels in the page's language, by their English key;
+ * The buttons' labels and the group's name in the page's language, by their English key;
  * pg_listen.js falls back to the key.
  *
  * @return array
@@ -56,7 +56,23 @@ function pg_listen_labels()
         'Pause'  => lang('Pause'),
         'Resume' => lang('Resume'),
         'Stop'   => lang('Stop'),
+        // The group's name: the block saves it in the editor's language.
+        'Read this article aloud' => lang('Read this article aloud'),
     );
+}
+
+/**
+ * The labels as a JSON object to print inside a <script>: "<", ">", "&"
+ * and quotes as \u escapes, so a translation holding "</script>" or "<!--"
+ * cannot end or bend the script; letters stay as they are.
+ *
+ * @param array $labels by English key
+ * @return string
+ */
+function pg_listen_labels_json($labels)
+{
+    $json = json_encode((array) $labels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+    return ($json === false) ? '{}' : $json;
 }
 
 /**
@@ -79,7 +95,7 @@ function pg_listen_inject($content, $src = null)
         $src = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_listen.js?v='
              . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_listen.js');
     }
-    $file = '<script>window.pgListenLabels = ' . encode_json(pg_listen_labels()) . ';</script>' . "\n"
+    $file = '<script>window.pgListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';</script>' . "\n"
           . '<script src="' . h($src) . '" defer></script>' . "\n";
 
     // The last </body>: an earlier one can belong to markup the page shows

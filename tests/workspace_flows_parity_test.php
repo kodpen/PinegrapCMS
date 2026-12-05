@@ -2314,6 +2314,8 @@ function workspace_flows_parity_table()
 			array(array('application.scored', 'application.decided'), 3, 'event trigger box: an application programme entry scored or decided (once the programme tables exist), about its submission for the forms right, narrowed to one form'),
 			array(array('ticket.checked_in'), 3, 'event trigger box: a ticket checked in at the door (once the tickets table exists), about its calendar event for the calendars right'),
 			array(array('workspace.task.completed', 'workspace.task.status_changed', 'workspace.task.overdue', 'workspace.approval.decided', 'workspace.guest.message', 'workspace.mail.received'), 3, 'event trigger box: Workspace events, each checked against what the creator reads (ws_events_creator_sees())'),
+			array(array('workspace.task.subtasks_completed'), 3, 'event trigger box: the last open sub-task of a task closed (once the parent column exists), about the parent task, checked against what the creator reads (ws_events_creator_sees())'),
+			array(array('workspace.task.column_changed'), 3, 'event trigger box: a task put in another column of its channel\'s board (once the columns table exists), about the task, checked against what the creator reads (ws_events_creator_sees())'),
 			array(array('workspace.flow.run.failed'), 3, 'event trigger box: a run of another flow fails (with flows only), checked against the runs the creator reads; never the flow that failed (ws_events_own_failure())'),
 		),
 		'event_filters' => array(
@@ -2325,6 +2327,7 @@ function workspace_flows_parity_table()
 			array(array('group'), 3, 'event trigger box: which contact group a contact joins (its id kept as the status)'),
 			array(array('problem_kind'), 3, 'event trigger box: the kind of a parcel\'s delivery problem (kept as the status)'),
 			array(array('rhythm_stage'), 3, 'event trigger box: the customer\'s rhythm stage (kept as the status)'),
+			array(array('stage'), 3, 'event trigger box: the column of the chosen channel\'s board a task comes to, its id kept as the status; the values are each channel\'s own (ws_events_channel_stages())'),
 			array(array('channel'), 3, 'event trigger box: a Workspace event in one channel'),
 		),
 		'event_filter_values' => array(
@@ -2398,6 +2401,7 @@ function workspace_flows_parity_table()
 			array(array('email.sender', 'email.fields', 'email.data'), 3, 'email box as a campaign (flow_mail_campaign.php): its own From, Reply-to and BCC, ^^fields^^ from the start values and the contact, the run\'s record for a page\'s PHP'),
 			array(workspace_flows_parity_prefixed('notify', 'user_ids text'), 3, 'notify box: people, text'),
 			array(workspace_flows_parity_prefixed('task', 'title description priority channel_id assignees due_in'), 3, 'task box: title, text, priority, channel, people, due in days'),
+			array(array('task.stage_id'), 3, 'task box: the column of the channel\'s board the task opens in, with its status (ws_task_stage_new_fields())'),
 			array(workspace_flows_parity_prefixed('task_digest', 'mode channel_id only user_ids subject intro'), 3, 'task e-mail box: mine or a channel\'s, which tasks, people (default the assignees or members), subject, intro'),
 			array(workspace_flows_parity_prefixed('task_digest', 'missed ai'), 3, 'task e-mail box: what was missed, with an AI recap only in a background run (WS_RECAP_MAIL_AI_BUDGET)'),
 			array(workspace_flows_parity_prefixed('webhook', 'url format text'), 3, 'webhook box: address, format, text'),
@@ -2506,6 +2510,8 @@ function workspace_flows_parity_table()
 			array(array('ws_events_process() in includes/workspace/scheduled.php ws_scheduled_run', 'ws_events_start((int) $row[\'id\']) in includes/workspace/watch.php ws_events_process'), 3, 'event trigger box: the events kept (pg_event_record(), ws_event()) taken in on each run, each starting the actions that wait on it'),
 			array(array('ws_scheduled_joined(ws_channel($channel[\'id\'])) in includes/workspace/channels.php ws_channel_add_members', 'ws_scheduled_joined($channel) in includes/workspace/channels.php ws_channel_join'), 3, 'join trigger box: people added to a channel, or joining one'),
 			array(array('ws_event(\'workspace.task.completed\') in includes/workspace/tasks.php ws_task_set_status', 'ws_event(\'workspace.task.status_changed\') in includes/workspace/tasks.php ws_task_set_status', 'ws_event(\'workspace.task.overdue\') in includes/workspace/reminders.php ws_task_overdue_run', 'ws_event(\'workspace.approval.decided\') in includes/workspace/approvals.php ws_approval_settle', 'ws_event(\'workspace.guest.message\') in includes/workspace/guests.php ws_guest_send', 'ws_event(\'workspace.mail.received\') in includes/workspace/mail.php ws_mail_ingest', 'ws_event(\'workspace.mail.received\') in includes/workspace/mail_phone.php ws_mail_phone_received_event'), 3, 'event trigger box: the Workspace\'s own events, kept where they happen'),
+			array(array('ws_event(\'workspace.task.column_changed\') in includes/workspace/channel_stages.php ws_task_stage_announce'), 3, 'event trigger box: a task put in another column of its channel\'s board, kept where the column changes; its start filter "comes to the column" narrows it to one column'),
+			array(array('ws_event(\'workspace.task.subtasks_completed\') in includes/workspace/subtasks.php ws_subtask_status_changed'), 3, 'event trigger box: the last open sub-task closed, kept where its status changes'),
 			array(array('ws_event(\'workspace.flow.run.failed\') in includes/workspace/flow_run_events.php ws_flow_run_keep_failed'), 3, 'event trigger box: a failed run, kept beside its webhook by the request whose end UPDATE took the row'),
 			array(array('ws_event($event) in includes/workspace/wtable_shares.php ws_wtable_row_announce'), 3, 'row trigger box: a workflow table\'s row added, changed or deleted, kept where the store writes it, quiet during an import'),
 			array(array('ws_event(\'workspace.flow.mentioned\') in includes/workspace/flow_mention.php ws_flow_mention_after_send'), 3, 'mention trigger box: a person\'s message naming the flow in the box\'s channel, kept after the composer\'s send only, once a minute a person'),

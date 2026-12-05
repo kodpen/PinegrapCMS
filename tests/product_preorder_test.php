@@ -199,7 +199,7 @@ function test_product_preorder_readers()
 		'includes/fn/widgets_catalog.php'      => 'pg_preorder_tokens($p,',
 		'includes/fn/widgets_cart.php'         => "\$row_values['__item_preorder_label'] = h(pg_preorder_label(",
 		'includes/fn/widgets.php'              => "'__item_preorder_label'    => h(\$item['preorder_label'])",
-		'get_order_receipt_in_plain_text.php'  => '$preorder_label = pg_preorder_label($order_item,',
+		'get_order_receipt_in_plain_text.php'  => '$preorder_label = pg_preorder_order_line_label($order_item,',
 		'includes/api/resources/products.php'  => "'preorder_date'     => api_product_preorder_date(\$row)",
 	);
 
@@ -211,4 +211,40 @@ function test_product_preorder_readers()
 
 	pg_assert_contains("pg_preorder_arrival_problem(\$arrival_date, \$preorder_from)", product_preorder_test_source('shipping.php'));
 	pg_assert_contains('pg_preorder_end_hourly();', product_preorder_test_source('job.php'));
+}
+
+// The variant chooser's payload and the get_product answer carry the same
+// three values as the page's tokens, under the names the bound elements
+// read (data-pg-bind drops the leading underscores), so picking another
+// variant redraws its own pre-order note.
+function test_product_preorder_variant_fields()
+{
+	$today = '2026-12-04';
+	$row = array('preorder' => '1', 'preorder_date' => '2027-01-15', 'inventory' => '1', 'inventory_quantity' => '0');
+	$fields = pg_preorder_variant_fields($row, $today);
+
+	pg_assert_same(array('preorder', 'preorder_date', 'preorder_label'), array_keys($fields));
+	pg_assert_same('1', $fields['preorder']);
+	pg_assert_same(pg_preorder_label($row, $today), $fields['preorder_label']);
+
+	// A variant in stock sends the empty note, which clears the one drawn.
+	$row['inventory_quantity'] = '4';
+	pg_assert_same(array('preorder' => '0', 'preorder_date' => '', 'preorder_label' => ''), pg_preorder_variant_fields($row, $today));
+
+	$catalog = product_preorder_test_source('includes/fn/widgets_catalog.php');
+	pg_assert_contains('+ pg_preorder_variant_fields(', $catalog, 'the variant payload carries the note');
+	pg_assert_contains('pg_preorder_variant_fields(', product_preorder_test_source('includes/panel/commerce.php'), 'get_product carries the note');
+}
+
+// The arrival date bound reads the lines of the recipient whose methods are
+// asked for: another recipient's pre-order does not hold back a gift sent
+// from stock.
+function test_product_preorder_order_lines_sql()
+{
+	$sql = pg_preorder_order_lines_sql(12, 7, '');
+
+	pg_assert_contains("order_items.order_id = '12'", $sql);
+	pg_assert_contains("order_items.ship_to_id = '7'", $sql);
+	pg_assert_true(strpos(pg_preorder_order_lines_sql(12, 0, '')  , 'ship_to_id') === false, 'no recipient: every line');
+	pg_assert_contains("pg_preorder_order_earliest_arrival(\$order_id, \$ship_to_id)", product_preorder_test_source('shipping.php'));
 }

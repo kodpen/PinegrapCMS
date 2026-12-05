@@ -135,5 +135,29 @@ function test_search_audits_log_since()
 	pg_assert_same(999000, pg_search_audits_log_since(1000000, array('last_started' => 999000)), 'last finished pass');
 	pg_assert_same(999000, pg_search_audits_log_since(1000000, array('after' => 4, 'started' => 999500, 'last_started' => 999000)), 'a pass going keeps the last one');
 	pg_assert_same(999500, pg_search_audits_log_since(1000000, array('after' => 4, 'started' => 999500)), 'first pass going');
+	// pg_a11y_run() writes last_started 0 while no pass has finished yet.
+	pg_assert_same(999500, pg_search_audits_log_since(1000000, array('after' => 4, 'started' => 999500, 'last_started' => 0)), 'first pass going, as the cursor stores it');
 	pg_assert_same(1000000 - 8 * 86400, pg_search_audits_log_since(1000000, array('last_started' => 1)), 'never older than eight days');
+}
+
+// The JSON gate lets a manager or above through, and never an account that
+// was disabled while its session was still open.
+function test_search_audits_gate_allows()
+{
+	pg_assert_same(true, pg_search_audits_gate_allows(array('user_role' => '0')), 'administrator');
+	pg_assert_same(true, pg_search_audits_gate_allows(array('user_role' => '2', 'user_disabled_at' => '0')), 'manager');
+	pg_assert_same(false, pg_search_audits_gate_allows(array('user_role' => '3')), 'user');
+	pg_assert_same(false, pg_search_audits_gate_allows(null), 'deleted account');
+	pg_assert_same(false, pg_search_audits_gate_allows(array('user_role' => '0', 'user_disabled_at' => '1764000000')), 'disabled administrator');
+}
+
+// Run now on the HTML structure marks every audited kind for a new pass,
+// public records (seo_record) too once the table exists: else a record kept
+// its old audit for up to a week after Run now said everything was checked.
+function test_search_audits_structure_run_marks_records()
+{
+	$tables = array('page' => array('type' => 'page', 'timestamp' => 'page_timestamp'));
+
+	pg_assert_same(array('page', 'seo_record'), pg_search_audits_structure_tables($tables, true), 'records once the table exists');
+	pg_assert_same(array('page'), pg_search_audits_structure_tables($tables, false), 'before the upgrade step');
 }

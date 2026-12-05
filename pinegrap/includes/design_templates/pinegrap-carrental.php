@@ -8,9 +8,9 @@
  * levels) with the featured cars, the desks, the deals, what renters say
  * and the journal; the fleet by class,
  * gearbox and fuel with a page for each car, shown "or similar"; the
- * pick-up desks, the extras, the deals, the rental terms, the about page
- * and the questions; a booking request the renter follows from their
- * account, with the status and the desk's answers and price; business and
+ * pick-up desks with every desk on a map, the extras, the deals, the
+ * rental terms, the about page and the questions; a booking request the
+ * renter follows from their account, with the status and the desk's answers and price; business and
  * long-term rental enquiries the same way; a contact page whose messages
  * become conversations, the Road Trip Journal (the blog) with its post
  * page, a newsletter, the sign-in and account pages, a staff area (the new
@@ -44,6 +44,10 @@
  * panel; the messages under it are the page's comments, mailed to the
  * renter and to the company. The template keeps no live availability and
  * calculates no price.
+ *
+ * The locations page shows the desks (the Rental Desks collection) as
+ * cards with a search box, on a map once the Maps feature is on. Publish switches on what
+ * the template needs ('features'): the forms and the map.
  *
  * The parts of the pages the site search points a result at (the desks,
  * the extras, the deals, the terms, the questions, the contact details)
@@ -152,11 +156,15 @@ $carrental_css = implode("\n", array(
 
 return array(
     'name'        => lang('Car Rental'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // booking, business and contact pages are, and the map of the locations
+    // page.
+    'features'    => array('forms', 'maps'),
     'framework'   => 'bootstrap5',
     'order'       => 131,
     'icon'        => 'bi-key',
-    'description' => lang('A car rental company: the fleet by class, gearbox and fuel with a page for each car, pick-up desks, extras, deals and rental terms, booking requests and business rental enquiries the renter follows from their account, a blog, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A car rental company: the fleet by class, gearbox and fuel with a page for each car, pick-up desks on a map, extras, deals and rental terms, booking requests and business rental enquiries the renter follows from their account, a blog, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -165,6 +173,8 @@ return array(
     // ('assets'), so it holds under any look and palette.
     'look'        => 'modern-soft',
     'palette'     => 'amber',
+    'palettes'    => array('nordic', 'royal', 'amber'),
+    'looks'       => array('modern-soft', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -173,6 +183,7 @@ return array(
         lang('Booking requests with pick-up and return desks, dates, extras and deals, followed from the account with the desk\'s answers and price.'),
         lang('Business and long-term rental enquiries with their own page, status and offers.'),
         lang('Pick-up desks, extras, deals and rental terms, a blog, a newsletter, an inbox, a staff area and a help center.'),
+        lang('Every pick-up desk on a map on the locations page, with its hours and the way there.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -208,10 +219,11 @@ return array(
 
     // The template's own look: the rules of the Car Rental blocks its home
     // and extras pages are drawn on (the hero, the class line-up, the cover
-    // levels and the sample quote) and its pcr- rules in one User Styles
-    // entry, and its two fonts.
+    // levels and the sample quote), the Map of places block's rules (the
+    // cards' grid, the picture) and its pcr- rules in one User Styles entry,
+    // and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('carrental-hero', 'carrental-lineup', 'carrental-cover', 'carrental-quote'), $carrental_css),
+        'css'   => pg_design_template_user_styles(array('carrental-hero', 'carrental-lineup', 'carrental-cover', 'carrental-quote', 'locations-map'), $carrental_css),
         'fonts' => json_encode($carrental_fonts),
     ),
 );

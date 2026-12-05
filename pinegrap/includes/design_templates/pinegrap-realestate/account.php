@@ -5,7 +5,8 @@
  * Design template "Real Estate Agency", the account and staff part:
  * signing in, up and out, My Account and its pages, the staff directory,
  * the staff area (the newest viewing and valuation requests, the Market
- * News form with its first articles, the directory's form), the account
+ * News form with its first articles, the directory's form, the form of
+ * the offices on the contact page's map with the agency's office), the account
  * e-mails, and the widgets that draw them (the account bar's login region
  * and My Account included). Included after parts.php, mail.php and
  * requests.php in the same scope (the staff area's lists draw
@@ -207,7 +208,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: the blog and the staff directory.
+// The staff's forms: the blog, the staff directory and the offices on the
+// contact page's map.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -254,6 +256,29 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+// The agency's offices, the contact page's map (its Office Places list):
+// the coordinates come from the two number fields, the rest from the
+// fields' names (name, address, hours, phone). The office is written in
+// when the form is made, so the map does not open empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-an-office-to-the-map'), lang('Add an Office to the Map'),
+    lang('Each office is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Office Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The office is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => array(array(
+            'name'         => lang('Our Office'),
+            'address'      => lang('Sample Street 1, 34000 Istanbul, Türkiye'),
+            'hours'        => lang('Mon–Fri 09:00–19:00, Sat 10:00–16:00, Sun viewings by appointment'),
+            'phone'        => '+90 555 000 00 00',
+            'latitude'     => '41.0422',
+            'longitude'    => '29.0067',
+            'getting_here' => lang('On the seafront road, two minutes from the ferry pier; visitor parking behind the building.'),
+        )),
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -610,6 +635,30 @@ $account_widgets = array(
     ),
 
     // The directory signed-in clients see.
+    // An office of the agency: its name, address, hours and phone as the
+    // map's cards show them, its latitude and longitude for the marker, and
+    // the way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('re-place-name', lang('Name'), $input('re-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('re-place-phone', lang('Phone'), $input('re-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('re-place-address', lang('Address'), $input('re-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('re-place-hours', lang('Office hours'), $input('re-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('re-place-lat', lang('Latitude'), $input('re-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('re-place-lng', lang('Longitude'), $input('re-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('re-place-way', lang('How to get here'), $textarea('re-place-way', 'getting_here', 2, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
     'staff_directory' => array(
         'page'   => 'staff_directory',
         'slug'   => lang('form-list'),

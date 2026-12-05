@@ -15,6 +15,7 @@ description: Trendyol Invoiced status push: "Mark invoiced" form on the Imported
 - `mp_invoiced_offer($row, $stage)` (`includes/api/outbound/orders.php`): `imported`, with an order, `mp_order_stage()` `open`, `remote_status` not `Invoiced`; plus `mp_can(…, 'mark_invoiced')` and the pull capability. The folded "Mark invoiced" form sits under "Send invoice link" (`mp_settings_invoiced_form()`, action `mark_invoiced`).
 
 ## What happens on submit?
+- The number is checked first (`mp_invoiced_number_problem()` in `orders.php`: empty, then the connector's `invoice_number_problem` capability, Trendyol's `mp_trendyol_invoice_number_problem()`). A refused number shows its sentence and sends nothing: no accept, no Invoiced (#13299; before, a `Created` package was accepted and then the number refused).
 - A package still `Created` and not approved is accepted first (`approve_lines`), written `remote_status = 'Picking', approved = 1` as the label request does; a refused accept stops there.
 - Success: `remote_status = 'Invoiced', approved = 1`, an activity-log line with the invoice number, a notice. No schema: the next order read overwrites `remote_status` with theirs. `invoice_sent` is not used: it means the link was accepted.
 - A refusal is a screen warning only, never `last_error` (that would drop the package from the own-carrier shipping pass, which takes `Created`, `Picking` and `Invoiced`).

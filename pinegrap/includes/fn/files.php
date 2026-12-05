@@ -818,7 +818,7 @@ function pg_clean_up_place_listed($place, $list = null)
  * the directory guard and the records nothing writes again as the same file.
  * hash_reference.json is this installation's own integrity baseline;
  * erp_packages holds the ZIPs the accountant's link reads; csp_reports.json,
- * php_errors.log, shield_pending.log, waf_ban_notice.log and
+ * js_errors.json, php_errors.log, shield_pending.log, waf_ban_notice.log and
  * ai_write_usage.json are logs, queues and today's AI counter; server_config
  * holds the copies of web.config / .htaccess the server rules repair keeps
  * before it rewrites them (pg_server_config_backup()).
@@ -829,7 +829,7 @@ function pg_clean_up_temp_keep()
 {
     return array(
         '.', '..', '.htaccess', 'hash_reference.json',
-        'erp_packages', 'csp_reports.json', 'php_errors.log',
+        'erp_packages', 'csp_reports.json', 'js_errors.json', 'php_errors.log',
         'shield_pending.log', 'waf_ban_notice.log', 'ai_write_usage.json',
         'server_config',
     );

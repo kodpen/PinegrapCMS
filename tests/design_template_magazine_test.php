@@ -502,7 +502,7 @@ function test_magazine_template_loads()
 	pg_assert_same(80, $tpl['order'], 'order');
 	pg_assert_same('bi-journal-richtext', $tpl['icon'], 'icon');
 	pg_assert_same('magazine', $tpl['thumb'], 'thumb');
-	pg_assert_same(array('look' => 'editorial', 'palette' => 'sage'), pg_design_template_theme($tpl), 'a built-in look and palette');
+	pg_assert_same(array('look' => 'editorial', 'palette' => 'warm-mono'), pg_design_template_theme($tpl), 'a built-in look and the first suggested palette');
 	pg_assert_true(function_exists('_pg_design_thumb_magazine'), 'the thumbnail is drawn by its own function');
 	pg_assert_same(4, count($tpl['highlights']), 'four highlights');
 
@@ -515,7 +515,7 @@ function test_magazine_template_loads()
 	}
 	pg_assert_same(array('pinegrap-magazine'), array_keys($orders, 80, true), 'order 80 is the magazine\'s alone');
 	pg_assert_true(isset(pg_design_templates()['pinegrap-magazine']), 'the template is listed');
-	pg_assert_same(47, count($tpl['pages']), '47 pages');
+	pg_assert_same(53, count($tpl['pages']), '53 pages');
 }
 
 // -- 2. placeholders -----------------------------------------------------------
@@ -1149,7 +1149,7 @@ function test_magazine_email_pages()
 	$keys = array_keys(pg_design_template_email_pages($tpl));
 	sort($keys);
 	$want = array('email_account_welcome', 'email_article_new', 'email_article_received', 'email_desk_message', 'email_message_received',
-		'email_new_message', 'email_password_reset', 'email_reply', 'email_welcome');
+		'email_new_message', 'email_order', 'email_password_reset', 'email_reply', 'email_welcome');
 	pg_assert_same($want, $keys, 'the e-mail pages');
 	foreach ($want as $key) {
 		pg_assert_same('private', $pages[$key]['folder'], $key . ' folder');
@@ -1228,7 +1228,7 @@ function test_magazine_preview_html()
 	$preview = array_keys(pg_design_template_preview_pages($tpl));
 	sort($preview);
 	$want = array('about', 'accessibility', 'author', 'blog', 'contact', 'culture', 'design_home', 'food', 'home', 'ideas', 'issues',
-		'newsletter', 'privacy', 'search', 'terms', 'travel', 'wellbeing', 'write_for_us');
+		'newsletter', 'privacy', 'search', 'subscribe', 'terms', 'travel', 'wellbeing', 'write_for_us');
 	pg_assert_same($want, $preview, 'the preview pages');
 
 	foreach ($want as $key) {
@@ -1371,7 +1371,7 @@ function test_magazine_css()
 				$outlined = true;
 			}
 			if (in_array($c, $block_classes, true)) {
-				pg_assert_true(in_array($c, array('pg-snap', 'pg-snap-item', 'pg-circle-60', 'pg-circle-160'), true), 'only the shipped block rules: ' . $c);
+				pg_assert_true(in_array($c, array('pg-snap', 'pg-snap-item', 'pg-circle-60', 'pg-circle-160', 'pg-listen'), true), 'only the shipped block rules: ' . $c);
 			}
 		}
 		if ($outlined) {

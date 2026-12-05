@@ -24,3 +24,26 @@ function test_list_table_phone_label_grows_its_row()
 	pg_assert_contains("  .pg-list-table-grid > tbody > tr > td::before {\n    content: attr(data-pg-label);\n    float: left;\n    width: var(--pg-list-table-label);\n    margin: 2px 0 0 calc(-1 * (var(--pg-list-table-label) + 0.75rem));", $css, 'the label floats in the cell\'s label column, so a second line grows the row');
 	pg_assert_false(strpos($css, "  .pg-list-table-grid > tbody > tr > td::before {\n    content: attr(data-pg-label);\n    position: absolute;") !== false, 'the label is no longer out of the flow');
 }
+
+// A value the wide list keeps on one line (.text-nowrap on the cell, an
+// unlayered utility) wraps on the phone card instead of being cut at its
+// right edge: long style and page names were.
+function test_list_table_phone_card_value_wraps()
+{
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$phone = strpos($css, '@media (max-width: 767.98px) {', strpos($css, '.pg-list-table-grid > tbody > tr > td.pg-list-table-card-more {'));
+	$rule = strpos($css, "  .pg-list-table-grid > tbody > tr > td.text-nowrap {\n    white-space: normal !important;\n  }");
+
+	pg_assert_true(($phone !== false) && ($rule !== false) && ($rule > $phone), 'a nowrap cell wraps inside the phone card block');
+}
+
+// The Planning board's bar has no search to give way: on a phone it wraps
+// rather than push "Filter" past the screen's edge.
+function test_list_table_phone_board_bar_wraps()
+{
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
+	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
+
+	pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar ws-bar-wraps');", $js, 'the board marks its bar');
+	pg_assert_contains("  .pg-toolbar.ws-bar.ws-bar-wraps {\n    flex-wrap: wrap;\n    row-gap: 8px;\n  }", $css, 'a marked bar wraps on a phone');
+}

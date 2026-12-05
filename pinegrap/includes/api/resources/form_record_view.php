@@ -46,6 +46,14 @@ function api_form_live_operators() {
 
 }
 
+// The dynamic values a stored filter row may name, as
+// pg_sw_form_list_filter_sql() knows them.
+function api_form_dynamic_values() {
+
+	return array('current date', 'current date and time', 'current time', 'days ago', 'viewer', 'viewers email address', 'url parameter', 'shown record', 'shown record rows');
+
+}
+
 // The conditions a record needs to show, from a view's (or the lists')
 // filters, as data and in words: {field, is, value, days, text}. A filter
 // against now (current date, date and time, or time, with "is less than
@@ -72,7 +80,16 @@ function api_form_live_when($filters) {
 		$field    = (string)$filter['field'];
 		$operator = isset($filter['operator']) ? (string)$filter['operator'] : '';
 		$value    = isset($filter['value']) && is_scalar($filter['value']) ? (string)$filter['value'] : '';
-		$dynamic  = isset($filter['dynamic_value']) ? (string)$filter['dynamic_value'] : '';
+		$dynamic  = isset($filter['dynamic_value']) && is_scalar($filter['dynamic_value']) ? (string)$filter['dynamic_value'] : '';
+
+		// As pg_sw_form_list_filter_sql() reads a row: a fixed value wins
+		// over every dynamic value, and a dynamic value it does not know is
+		// none, so the row compares the fixed value.
+		if (($value !== '') || !in_array($dynamic, api_form_dynamic_values(), true)) {
+
+			$dynamic = '';
+
+		}
 
 		if (!isset($operators[$operator])) {
 
@@ -247,8 +264,8 @@ function api_form_px($value) {
 
 }
 
-// The width a node states in pixels: its width, else its max-width; null when
-// neither is in pixels. Pure.
+// The width a node states in pixels: its width, capped by its max-width,
+// else its max-width; null when neither is in pixels. Pure.
 function api_form_node_px_width($props) {
 
 	if (!is_array($props)) {
@@ -257,19 +274,17 @@ function api_form_node_px_width($props) {
 
 	}
 
-	foreach (array('width', 'maxWidth') as $name) {
+	$width = isset($props['width']) ? api_form_px($props['width']) : null;
 
-		$px = isset($props[$name]) ? api_form_px($props[$name]) : null;
+	$max = isset($props['maxWidth']) ? api_form_px($props['maxWidth']) : null;
 
-		if ($px !== null) {
+	if (($width !== null) && ($max !== null)) {
 
-			return $px;
-
-		}
+		return min($width, $max);
 
 	}
 
-	return null;
+	return ($width !== null) ? $width : $max;
 
 }
 
@@ -500,7 +515,9 @@ function api_form_frame_parts($parts, $roles, $rich, $live_when) {
 
 		}
 
-		if (($role === 'body') && ($body_width === null)) {
+		// The body field's own part gives the width, whatever role the
+		// form gives that field.
+		if (($body !== null) && ($part['field'] === $body) && ($body_width === null)) {
 
 			$body_width = $part['px_width'];
 
@@ -694,7 +711,8 @@ function api_form_live_filters($view_filters, $lists, $has_view) {
 
 // The frame of one form, kept for the request: everything GET
 // /forms/{id}/record-view answers, plus the filters a record must pass
-// (live_filters) and whether any public page shows the records (shown).
+// (live_filters), the designed view's own filters (view_filters) and whether
+// any public page shows the records (shown).
 function api_form_frame($form_page_id) {
 
 	static $frames = array();
@@ -723,6 +741,7 @@ function api_form_frame($form_page_id) {
 		'live_when' => array(),
 		'lists'     => array_map(function ($list) { return array('name' => $list['page_name'], 'url' => $list['url']); }, $lists),
 		'live_filters' => array(),
+		'view_filters' => array(),
 		'shown'     => ($record_page !== null) || !empty($lists)
 	);
 
@@ -739,6 +758,8 @@ function api_form_frame($form_page_id) {
 	}
 
 	$view_filters = ($view !== null) ? pg_sw_record_view_filters($view['cfg']) : array();
+
+	$frame['view_filters'] = $view_filters;
 
 	$frame['live_filters'] = api_form_live_filters($view_filters, $lists, $view !== null);
 
@@ -842,7 +863,18 @@ function api_form_visible_ids($form_page_id, $ids) {
 
 	}
 
-	$clause = pg_sw_record_filter_clause((int)$form_page_id, $frame['live_filters'], ($frame['page'] !== null) ? (int)$frame['page']['id'] : 0, true);
+	$detail_page_id = ($frame['page'] !== null) ? (int)$frame['page']['id'] : 0;
+
+	// The designed view's own filters, every row, with its strict rule: one
+	// that closes the view (an operator outside the list, a value from the
+	// address, a field the form lacks) shows no record on the page.
+	if (!empty($frame['view_filters']) && pg_sw_record_filter_clause((int)$form_page_id, $frame['view_filters'], $detail_page_id, true)['closed']) {
+
+		return array();
+
+	}
+
+	$clause = pg_sw_record_filter_clause((int)$form_page_id, $frame['live_filters'], $detail_page_id, true);
 
 	if ($clause['closed']) {
 

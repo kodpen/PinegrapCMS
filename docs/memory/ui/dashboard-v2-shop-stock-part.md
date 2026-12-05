@@ -10,7 +10,7 @@ description: The Stock part of the new dashboard's Ecommerce Summary card (DP2):
 - The figures are now, whatever the card's period. A part off reads nothing: the answer has no `stock`.
 
 ## What does the card draw?
-- The pure `pg_dashboard_v2_shop_stock($summary, $can_list)` (`cards/shop.php`) gives the kicker and three tiles: "Products with stock" with "N pieces" under it, "Stock Value" with "At the current selling price", "Out of Stock" with "Not selling" (rose, value too) or "All in stock" (quiet at zero).
+- The pure `pg_dashboard_v2_shop_stock($summary, $can_list)` (`cards/shop.php`) gives the kicker and three tiles: "Products tracked" ("Stok takipli ürün": every product whose stock is tracked, those at zero too; it read "Products with stock 4" beside "Out of Stock 2" until #13151) with "N pieces" under it, "Stock Value" with "At the current selling price", "Out of Stock" with "Not selling" (rose, value too) or "All in stock" (quiet at zero).
 - `pgDash.renderers.shop` draws them after the best sellers with `pgDash.tiles()` in `.pg-dash-shop-stock`: three in a row; on an S card or a one-column dashboard (under 38rem) three rows, label left and figure right.
 - "Out of Stock" links to `view_products.php?filter=out_of_stock_products` for the `shop` gate, the reader the Operations Desk card gives that link. `pgDash.tiles()` draws any tile with a `url` as a link with an arrow after its label.
 

@@ -3747,6 +3747,7 @@ function _eo_prefill_billing_fields($lf, $order_id, $ghost)
          FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"
     );
     if (!is_array($order)) $order = array();
+    $order['vat_id'] = pg_vat_order_id($order_id);
 
     // Pull contact row when logged in & not ghosting. `contacts` schema uses
     // `business_*` for address fields — they map to billing_* here.
@@ -3852,7 +3853,8 @@ function _eo_prefill_billing_boxes($lf, $order)
     $order = is_array($order) ? $order : array();
     $lf->assign_field_value('opt_in', !empty($order['opt_in']) ? '1' : '');
     $lf->assign_field_value('opt_in_sms', '1');
-    $lf->assign_field_value('tax_exempt', !empty($order['tax_exempt']) ? '1' : '');
+    // Never ticked by a reverse charge VIES confirmed (pg_tax_exempt_box_start()).
+    $lf->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
     $session_pref = isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null;
     $lf->assign_field_value('update_contact', ($session_pref === false) ? '' : '1');
 }
@@ -4519,6 +4521,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_surcharge_units = (defined('ECOMMERCE_SURCHARGE_PERCENTAGE') && (float)ECOMMERCE_SURCHARGE_PERCENTAGE > 0)
         ? (int)pg_decimal_units(ECOMMERCE_SURCHARGE_PERCENTAGE, 3)
         : 0;
+    // The cart currency's smallest unit in hundredths: the surcharge is taken
+    // in whole units of a currency without decimals, as submit_order() takes it.
+    $_eo_money_step = function_exists('pg_market_cart_step') ? max(1, (int) pg_market_cart_step()) : 1;
 
     // Inline script. Idempotent — multiple express_order widgets on the
     // same page register only one global init via window.__pgEoInit.
@@ -4533,6 +4538,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var SHIP_CHARGED = {$_eo_ship_charged};
     var TOTAL_SHOWN  = {$_eo_total_shown};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
+    var MONEY_STEP = {$_eo_money_step};
     var form = document.getElementById(FORM_ID);
     if (!form) return;
     // The posted total without the card surcharge, as drawn: read before
@@ -5058,7 +5064,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             base = Math.max(0, POSTED_TOTAL + shipCents - SHIP_CHARGED);
             cents = base;
             if (SURCHARGE_UNITS > 0 && TOTAL_SHOWN > POSTED_TOTAL) {
-                cents += Math.round(base * SURCHARGE_UNITS / 100000);
+                cents += Math.round(base * SURCHARGE_UNITS / 100000 / MONEY_STEP) * MONEY_STEP;
             }
         }
         totalSpan.textContent = formatCost(cents / 100 * moneyRate());

@@ -395,6 +395,11 @@ function ws_wtable_row_restore_write($viewer, $table, $bin)
 
     $links = ws_wtable_bin_links_decode($bin['links'] ?? null);
     ws_ref_source_write('wtable_row', array($restored => $links['refs']));
+    // Its card in the channel draws it again (wtable_card.php).
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch($table_id);
+    }
+
     ws_wtable_row_announce('restored', $table, $restored, (int) $viewer['id']);
 
     return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200,
@@ -515,7 +520,14 @@ function ws_wtable_bin_put($table, $actor_id)
     db("UPDATE ws_wtables SET deleted_at = '" . time() . "', deleted_by = '" . (int) $actor_id . "'
         WHERE id = '" . (int) $table['id'] . "' AND deleted_at = 0");
 
-    return ((int) mysqli_affected_rows(db::$con) === 1);
+    $binned = ((int) mysqli_affected_rows(db::$con) === 1);
+
+    // Its card in the channel shows it in the bin (wtable_card.php).
+    if ($binned && function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch((int) $table['id']);
+    }
+
+    return $binned;
 }
 
 /**
@@ -565,6 +577,11 @@ function ws_wtable_restore($viewer, $table)
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return ws_wtable_refusal('not_found', '', 404);
+    }
+
+    // Its card in the channel shows the table again (wtable_card.php).
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch((int) $table['id']);
     }
 
     return $check;

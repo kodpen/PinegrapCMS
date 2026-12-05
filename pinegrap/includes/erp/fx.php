@@ -165,6 +165,96 @@ function erp_fx_rate_for($currency, $date)
 }
 
 /**
+ * Whether a document's rate source names the recorded history (a feed),
+ * not a rate somebody gave: by hand, through the API, from an e-document or
+ * an order.
+ *
+ * @param string $source
+ * @return bool
+ */
+function erp_fx_rate_source_recorded($source)
+{
+    $source = (string) $source;
+
+    return ($source !== '') && !in_array($source, array('manual', 'api', 'document', 'order', 'base'), true);
+}
+
+/**
+ * The rate a saved foreign-currency form takes.
+ *
+ * An empty box takes the recorded rate of the date. A typed figure is the
+ * operator's, unless it is the recorded rate itself. On a document opened
+ * again for editing ($kept, its stored rate and source), a figure that is
+ * still the rate it took from the history is the rate box showing what is
+ * stored, not one somebody typed: it follows the date, so a document moved
+ * to another day takes that day's rate instead of keeping the old one as a
+ * rate entered by hand.
+ *
+ * @param float       $typed     The box, read with erp_fx_rate_in(); 0 when empty
+ * @param array|false $recorded  erp_fx_rate_for() of the currency and date
+ * @param string      $date      The document's date, Y-m-d
+ * @param array       $kept      The stored document's 'rate' and 'source'; empty for a new one
+ * @return array  'rate' (float, 0 when missing), 'rate_date', 'source', 'missing' (bool)
+ */
+function erp_fx_rate_pick($typed, $recorded, $date, $kept = array())
+{
+    $typed = (float) $typed;
+    $recorded = is_array($recorded) ? $recorded : false;
+
+    if (($typed > 0) && ($recorded !== false) && !empty($kept)
+        && erp_fx_rate_source_recorded($kept['source'] ?? '')
+        && erp_rate_same($kept['rate'] ?? 0, $typed)) {
+        $typed = 0.0;
+    }
+
+    if ($typed > 0) {
+        if (($recorded !== false) && erp_rate_same($recorded['rate'], $typed)) {
+            return array('rate' => $typed, 'rate_date' => (string) $recorded['rate_date'], 'source' => (string) $recorded['source'], 'missing' => false);
+        }
+
+        return array('rate' => $typed, 'rate_date' => (string) $date, 'source' => 'manual', 'missing' => false);
+    }
+
+    if ($recorded !== false) {
+        return array('rate' => (float) $recorded['rate'], 'rate_date' => (string) $recorded['rate_date'], 'source' => (string) $recorded['source'], 'missing' => false);
+    }
+
+    return array('rate' => 0.0, 'rate_date' => (string) $date, 'source' => '', 'missing' => true);
+}
+
+/**
+ * Where a document's rate came from, in words for a screen; empty for the
+ * home currency or an unknown source.
+ *
+ * @param string $source  exchange_rate_source
+ * @return string
+ */
+function erp_fx_rate_source_label($source)
+{
+    $source = strtolower(trim((string) $source));
+
+    switch ($source) {
+        case 'manual':
+            return lang('Entered by hand');
+        case 'api':
+            return lang('Sent through the API');
+        case 'document':
+            return lang('From the e-document');
+        case 'order':
+            return lang('Rate of the order');
+        case 'frankfurter':
+            return 'Frankfurter (ECB)';
+        case 'hexarate':
+            return 'HexaRate';
+        case 'base':
+        case '':
+            return '';
+    }
+
+    return $source;
+}
+
+/**
  * Read a rate typed by an operator.
  *
  * Both decimal separators are accepted; anything that is not a digit or a
@@ -219,8 +309,7 @@ function erp_fx_rate_text($rate)
  */
 function erp_fx_rate_out($rate)
 {
-    $text = number_format((float) $rate, 6, '.', '');
-    $text = rtrim($text, '0');
+    $text = rtrim(erp_rate_text($rate), '0');
 
     if ((strlen($text) - strpos($text, '.') - 1) < 4) {
         $text = number_format((float) $rate, 4, '.', '');

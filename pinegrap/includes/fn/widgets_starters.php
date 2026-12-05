@@ -717,6 +717,7 @@ function _pg_st_op_billing($class)
         _pg_st_op_billing_line(lang('Custom field 2'), lang('Custom field 2 label'), '__custom_field_2_label', lang('Custom field 2'), '__custom_field_2', 'has_custom_field_2'),
         _pg_st_op_billing_line(lang('PO Number'), lang('PO Number') . ':', '', lang('PO Number'), '__po_number', 'has_po_number'),
         _pg_st_op_note('small mb-0', lang('Tax-exempt'), lang('Tax-exempt'), 'is_tax_exempt'),
+        _pg_st_op_note('small mb-0', lang('Reverse Charge Note'), lang('Reverse charge note'), 'has_vat_note', '__vat_note'),
         _pg_st_el('div', 'mt-2', lang('Custom Billing Form'), array(
             _pg_st_value('p', 'fw-semibold small mb-1', lang('Heading'), lang('Custom billing form title'), '__billing_form_title'),
             _pg_st_el('div', 'small', lang('Custom Billing Form Answers'), array(), array('_bindings' => array('section' => 'billing_form'))),

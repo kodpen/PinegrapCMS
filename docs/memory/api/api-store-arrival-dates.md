@@ -15,6 +15,7 @@ description: /store/arrival-dates over the external API: shape, partial update, 
 - Saving one as `default` takes the switch off every other one (`pg_store_arrival_date_save()`).
 
 ## What happens to the shipping cut-offs?
+- A sent item's `shipping_method_id` must be a whole number and its `date_and_time` YYYY-MM-DDTHH:MM (a space and seconds are taken), else 422: "5.0" beside 5 was stored as a second row and the site's day order was read per site (PR #13575).
 - Sent: `shipping_cutoffs` replaces them all. An item the screen would drop (`pg_arrival_date_form_cutoff()`: a method used twice, a date and time outside start 00:00:00 to end 23:59:59) or a method that does not exist is 422, never dropped in silence.
 - Not sent: a create has none; an update keeps the stored ones, but checks them against the new dates (`api_store_arrival_date_stored_cutoff_items()`), so moving the dates past one is 422 asking for `shipping_cutoffs`. The screen re-posts them on every save and would drop that row.
 

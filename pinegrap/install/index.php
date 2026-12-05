@@ -2011,6 +2011,47 @@ if (($install_locked == true) && (isset($_POST['install_action'])) && (in_array(
 
 }
 
+// A continuation the lock turned away runs in the screen's hidden frame, where the lock
+// screen would be read as a cut request and posted again for ever. The request before it may
+// have finished the installation (its session lock held this one back until then): the
+// result says so. Otherwise the way on is signing in on the installation screen, which goes
+// on from where it stopped.
+if (pg_restore_continuation_refused($_POST, $install_locked) == true) {
+
+	$install_cut_progress = ((isset($_POST['progress_id'])) && (is_string($_POST['progress_id'])) && (preg_match('/^[a-f0-9]{8,32}$/', $_POST['progress_id']) == 1))
+		? (string) @file_get_contents(dirname(__FILE__) . '/../data/temp/install_progress_' . $_POST['progress_id'] . '.json')
+		: '';
+
+	$install_cut_progress_done = pg_install_progress_done($install_cut_progress);
+
+	start_install_stream();
+
+	if ($install_cut_progress_done == true) {
+
+		@file_put_contents($install_progress_file, $install_cut_progress, LOCK_EX);
+
+		print '
+		<div id="pg_stream_result">' . pg_install_ui_cut_done() . '</div>
+		<script>pg_install_stream_complete();</script>' . get_footer();
+
+		exit();
+
+	}
+
+	print '
+	<div id="pg_stream_result">
+		' . pg_install_ui_fault(
+			lang('This installation can no longer be continued from this window.'),
+			'<div class="small mt-1">' . h(lang('Your session expired or the installation waited too long. What was done is kept: sign in on the installation screen as an administrator, and it goes on from where it stopped.')) . '</div>',
+			'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/" target="_top"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Sign in')) . '</a>'
+		) . '
+	</div>
+	<script>pg_install_stream_complete();</script>' . get_footer();
+
+	exit();
+
+}
+
 // if the install screen is locked, then handle the unlock form and output the authentication
 // screen.  This function never returns.
 if ($install_locked == true) {
@@ -3000,6 +3041,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		var pg_install_seen_steps = {};
 
+		// A share of the run in the order of the language ("42%", "%42"): pg_install_ui_percent().
+		function pg_install_percent(percent) {
+			return ' . json_encode(pg_install_ui_percent('{n}')) . '.replace("{n}", percent);
+		}
+
 		var pg_install_poll_timer = null;
 
 		// The id of the restore whose next step is posted as soon as the frame has loaded, and
@@ -3021,7 +3067,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			console_element.appendChild(pg_install_run_row(seconds, label, detail, state));
 			console_element.scrollTop = console_element.scrollHeight;
 			document.getElementById("pg_run_bar").style.width = percent + "%";
-			document.getElementById("pg_run_percent").textContent = "%" + percent;
+			document.getElementById("pg_run_percent").textContent = pg_install_percent(percent);
 			document.getElementById("pg_run_now").textContent = label;
 		}
 
@@ -3066,7 +3112,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_finished = true;
 			if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
 			document.getElementById("pg_run_bar").style.width = "100%";
-			document.getElementById("pg_run_percent").textContent = "%100";
+			document.getElementById("pg_run_percent").textContent = pg_install_percent(100);
 			document.getElementById("pg_run_now").textContent = title;
 		}
 
@@ -3335,7 +3381,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#pg_run_console").empty();
 			$("#pg_run_result").empty();
 			$("#pg_run_bar").css("width", "0");
-			$("#pg_run_percent").text("%0");
+			$("#pg_run_percent").text(pg_install_percent(0));
 			$("#pg_run_now").text("' . escape_javascript(lang('Please Wait')) . '");
 			$("#pg_run_area").removeClass("d-none");
 			$("#pg_upgrade_actions").addClass("d-none");
@@ -3522,10 +3568,18 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// that continues.
 		var pg_install_cut_point = null;
 
+		var pg_install_cut_done_html = ' . json_encode(pg_install_ui_cut_done()) . ';
+
 		// The server that cut the request may need a moment before it answers again: the
 		// progress file is asked a few times, two seconds apart, before the cut is judged.
 		function pg_install_poll_after_cut(tries) {
 			pg_install_poll(function(answer) {
+				// The server finished the run all the same: its end came from the progress file,
+				// without the result of the answer, which is drawn here with the way on.
+				if ((answer) && (answer.done === true) && (!answer.error) && ($("#pg_run_result").children().length === 0)) {
+					pg_install_stream_complete(pg_install_cut_done_html);
+					return;
+				}
 				if (pg_install_finished !== false) { return; }
 				if ((!answer) && (tries > 1)) {
 					setTimeout(function() { pg_install_poll_after_cut(tries - 1); }, 2000);
@@ -4265,7 +4319,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$("#pg_run_console").empty();
 				$("#pg_run_result").empty();
 				$("#pg_run_bar").css("width", "0");
-				$("#pg_run_percent").text("%0");
+				$("#pg_run_percent").text(pg_install_percent(0));
 				$("#progress_id").val(pg_install_make_id());
 				pg_install_poll_timer = setInterval(pg_install_poll, 700);
 				$("#install_form").attr("target", "pg_install_frame");
@@ -4989,12 +5043,66 @@ else {
 		start_install_stream();
 
 		// One restore per database at a time: a second window would drop the tables the first
-		// one is loading.  The lock goes with the connection when the request ends.
-		if (pg_restore_lock($liveform->get_field_value('db_database')) == false) {
+		// one is loading.  The lock goes with the connection when the request ends.  A request
+		// that continues the installation waits for it: the request before it, cut off for the
+		// browser by the web server, may still be at work, since PHP goes on with it.
+		$install_restore_lock_step = pg_restore_continuation_step($install_restore_continues, pg_restore_lock($liveform->get_field_value('db_database'), ($install_restore_continues == true) ? pg_restore_continuation_wait() : 0), true);
+
+		// Still at work: the steps written so far stay on the screen, which posts once more.
+		if ($install_restore_lock_step === 'again') {
+
+			$install_log = (isset($install_restore['log'])) ? (array) $install_restore['log'] : array();
+
+			$install_expected_steps = (isset($install_restore['expected'])) ? (int) $install_restore['expected'] : $install_expected_steps;
+
+			write_install_progress_file(false);
+
+			print '
+			<div id="pg_stream_continue" data-restore-id="' . h($install_restore['id']) . '"></div>
+			<script>pg_install_stream_continue(' . json_encode($install_restore['id']) . ');</script>' . get_footer();
+
+			exit();
+
+		}
+
+		if ($install_restore_lock_step === 'busy') {
 
 			$liveform->mark_error('', lang('Another window is restoring a backup into this database right now. Wait for it to finish, then try again.'));
 
 			return_to_form();
+
+		}
+
+		// What the state says now, under the lock: the request before this one may have moved
+		// it on while this one waited, or ended the installation and forgotten it.
+		if ($install_restore_continues == true) {
+
+			$install_restore = pg_restore_state_read();
+
+			$install_restore_lock_step = pg_restore_continuation_step(true, true, pg_restore_matches($install_restore, $install_restore_id, $install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host')));
+
+		}
+
+		// Never a new installation over the one the request before ended: the screen says so and
+		// leads to the control panel, or to the installation screen when it stopped.
+		if ($install_restore_lock_step === 'ended') {
+
+			write_install_progress_file(true);
+
+			unset($_SESSION['software']['install']['continue_id']);
+
+			print '
+			<div id="pg_stream_result">
+				' . pg_install_ui_fault(
+					lang('The request before this one ended the installation while this one waited.'),
+					'<div class="small mt-1">' . h(lang('If it finished, the site is in place and you can sign in to the control panel. If it stopped, open the installation screen again to see where it stands.')) . '</div>',
+					'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>'
+						. '<a class="pg-button pg-button-quiet" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Installation')) . '</a>'
+				) . '
+			</div>
+			<script>pg_install_stream_complete();</script>' . get_footer();
+
+			exit();
 
 		}
 
@@ -6037,7 +6145,7 @@ else {
 		$install_note_waits = pg_install_owed_note_waits($install_restore['owed'], is_file(pg_install_owed_design_note_path()), time());
 
 		// Another door running the last steps right now keeps the state until it is done.
-		if (($install_owed_result['busy'] == false) && (count($install_owed_result['pending']) == 0) && ($install_note_waits == false)) {
+		if (($install_owed_result['busy'] == false) && ($install_owed_result['gone'] == false) && (count($install_owed_result['pending']) == 0) && ($install_note_waits == false)) {
 
 			pg_restore_state_clear();
 
@@ -6303,7 +6411,7 @@ function start_install_stream() {
 			<div class="pg-install-run">
 				<div class="pg-install-run-now">
 					<span class="pg-install-run-text" id="pg_stream_now" role="status">' . h(lang('Please Wait')) . '</span>
-					<span class="pg-text-meta" id="pg_stream_percent">%0</span>
+					<span class="pg-text-meta" id="pg_stream_percent">' . h(pg_install_ui_percent(0)) . '</span>
 				</div>
 				<div class="progress pg-install-run-bar" aria-hidden="true"><div class="progress-bar" id="pg_stream_bar" style="width:0;"></div></div>
 				<ul class="pg-install-check-list pg-install-run-list" id="pg_stream_console" aria-label="' . h(lang('Installation steps')) . '"></ul>
@@ -6354,7 +6462,7 @@ function start_install_stream() {
 			console_element.appendChild(line);
 			console_element.scrollTop = console_element.scrollHeight;
 			document.getElementById("pg_stream_bar").style.width = percent + "%";
-			document.getElementById("pg_stream_percent").textContent = "%" + percent;
+			document.getElementById("pg_stream_percent").textContent = ' . json_encode(pg_install_ui_percent('{n}')) . '.replace("{n}", percent);
 			document.getElementById("pg_stream_now").textContent = label;
 		}
 		// A restore is loaded a step per request: the host screen posts the form again with
@@ -6373,7 +6481,7 @@ function start_install_stream() {
 			var host = pg_install_host();
 			if (host) { host.pg_install_stream_done(title); return; }
 			document.getElementById("pg_stream_bar").style.width = "100%";
-			document.getElementById("pg_stream_percent").textContent = "%100";
+			document.getElementById("pg_stream_percent").textContent = ' . json_encode(pg_install_ui_percent(100)) . ';
 			document.getElementById("pg_stream_now").textContent = "";
 			document.getElementById("pg_stream_title").textContent = title;
 			document.getElementById("pg_stream_text").classList.add("d-none");
@@ -8681,6 +8789,8 @@ function get_tables() {
 		'ws_templates',
 		'ws_task_time',
 		'ws_task_links',
+		'ws_labels',
+		'ws_task_labels',
 		'ws_approvals',
 		'ws_approval_people',
 		'ws_approval_guests',
@@ -8701,6 +8811,9 @@ function get_tables() {
 		'ws_flow_runs',
 		'ws_flow_run_steps',
 		'ws_flow_shares',
+		'ws_assist_jobs',
+		'ws_assist_items',
+		'ws_channel_stages',
 		'ws_wtables',
 		'ws_wtable_columns',
 		'ws_wtable_rows',
@@ -8727,6 +8840,7 @@ function get_tables() {
 		'recycle_bin',
 		'seo_issue',
 		'seo_link',
+		'seo_record',
 		'seo_search_daily',
 		'visitor_stats_hourly',
 		'visitor_content_hourly',

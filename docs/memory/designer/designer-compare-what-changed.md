@@ -14,6 +14,7 @@ description: Compare's "What changed" column joined to the pictures (CL3, #11707
 ## What is the list?
 - A 300 px column right of the pictures: "What changed", the count of rows, then `PgCompareChanges.rows()` with the window's `_sdT()` texts. A row: icon by kind (`PgCompareLook.icon()`), the sentence, in grey "in {place}". `new`, `same` and `unreadable` show their sentence in its place; it is drawn once the two trees are read, before the pictures.
 - A chosen row: the handle goes to 0 for an added element, 100 for a removed one (`handleFor(sideOf(row))`); the pictures carrying its place get a blue outline with the sentence as its tag; the two pictures are shifted (`translate`) so the element stands at the same height (`align()`), and the scroll box goes there.
+- The open row chosen again closes; focus and the outline's tag: `designer-compare-row-focus.md`.
 - A text row opens into "Before" / "Now" (six lines at most). A row of several elements opens into their names (`nameOf()`: "Text “Full”"); a name outlines its element only.
 - Elements are found by the change's `key` on `data-pg-node` (the compare render), else by id; a doubled id's key `d#2` is the second element carrying `d` (`PgCompareLook.nodeOf()`). One not found outlines nothing; the row stays. Outlines are redrawn on every layout, scrolled only when chosen.
 

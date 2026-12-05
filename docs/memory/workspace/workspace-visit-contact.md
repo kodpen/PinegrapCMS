@@ -24,9 +24,9 @@ description: A customer visit on the Work Calendar names its contact (ws_events.
 - `pg_contact_holders()` row `ws_events` (merge `move`, erase `find`): a merge re-points visits; the erasure finds them by the person's contacts and sets `contact_id` 0 (`pg_privacy_erase_tables()`, label "Customer visits"). The visit stays on the team's plan; its title and note are not touched.
 
 ## How does the API carry it? (#3796)
-- `contact_id` (int, min 0) on `workspace.plan_items.create`/`.update` (and their MCP tools): `ws_api_plan_item_input()` passes it only when sent; 0 clears. A refusal on field `contact_id` is 422 (`ws_api_plan_item_refused_field()`), not 403. A dry run echoes `contact_id`.
+- `contact_id` (int, min 0) on `workspace.plan_items.create`/`.update` (and their MCP tools): `ws_api_plan_item_input()` passes it only when sent; 0 clears. A refusal on field `contact_id` is 422 (`ws_api_plan_item_refused_field()`), not 403. A dry run echoes `contact_id` when the request sent it; a customer the item keeps is echoed only where the key may name it, else `contact_id: null` (#13599).
 - `WorkspacePlanItem.contact` (`WorkspacePlanItemContact?`): `{id, label, hidden}`, null for a non-visit, no contact or a deleted one. Named only with `customers:read` and a contact the owner may open (as the customer summary); else `{id: null, label: null, hidden: true}` (`ws_api_plan_item_contact_names()`).
 - List and my-day look up a page's contacts in one query (`ws_api_plan_item_contacts()`), handed to `ws_api_plan_item_present()`; a single item looks up its own.
-- Not checked live: no running site or database; the step, form, card and API never ran against a database or in a browser.
+- Not checked live: no site or database at hand.
 
 Related: docs/memory/workflow/decisions-made-product-11.md, docs/memory/workspace/workspace-customer-card.md, docs/memory/workspace/workspace-customer-history.md, docs/memory/core/contact-holders.md

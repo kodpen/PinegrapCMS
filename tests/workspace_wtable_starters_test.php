@@ -20,6 +20,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_starters.php');
+require_once(__DIR__ . '/helpers/language_map.php');
 
 function test_workspace_wtable_starters_columns()
 {
@@ -70,4 +71,40 @@ function test_workspace_wtable_starters_rows()
 			}
 		}
 	}
+}
+
+// The contact pipeline's stages name sales steps on a Turkish panel: no
+// stage key may be one another screen gives another sense, as 'Lead' (the
+// lead paragraph text style) and 'Proposal' (a change proposal) were.
+function test_workspace_wtable_starters_contact_stages_turkish()
+{
+	$starter = ws_wtable_starters()['contacts'];
+	$stages = array();
+
+	foreach ($starter['columns'] as $column) {
+		if ($column['type'] === 'status') {
+			foreach ($column['options']['choices'] as $choice) {
+				$stages[] = $choice['label'];
+			}
+		}
+	}
+
+	pg_assert_same(array('New lead', 'Contacted', 'Proposal sent', 'Won', 'Lost'), $stages);
+
+	$map = pg_test_language_map('tr');
+	$turkish = array();
+
+	foreach ($stages as $stage) {
+		pg_assert_true(isset($map[$stage]), $stage . ' has Turkish');
+		$turkish[] = isset($map[$stage]) ? $map[$stage] : '';
+	}
+
+	pg_assert_same(array('Yeni aday', 'İletişime geçildi', 'Teklif gönderildi', 'Kazanıldı', 'Kaybedildi'), $turkish);
+
+	// The sample rows use the same stage texts.
+	pg_assert_same('New lead', $starter['rows'][0][4]);
+	pg_assert_same('Proposal sent', $starter['rows'][1][4]);
+
+	// The text style keeps its own key and wording.
+	pg_assert_same('Giriş Paragrafı', $map['Lead']);
 }

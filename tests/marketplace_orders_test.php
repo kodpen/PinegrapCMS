@@ -224,3 +224,89 @@ function test_marketplace_orders_cancel_returns_stock_only_for_its_own_cancellat
 	pg_assert_false(mp_order_cancel_returns_stock('not_found'));
 	pg_assert_false(mp_order_cancel_returns_stock(''));
 }
+
+// A failed acceptance is kept on the map row only when the marketplace
+// refused it. One worth repeating (their outage, a rate limit) leaves the
+// row as it was: last_error takes a package out of the acceptance pass and
+// the own-carrier shipment report for good.
+function test_marketplace_orders_only_a_refusal_is_kept_on_the_row()
+{
+	pg_assert_true(mp_sync_refusal_kept(mp_error('That order is already being prepared.')));
+	pg_assert_false(mp_sync_refusal_kept(mp_error('Trendyol is not answering.', true)), 'a failure worth repeating');
+	pg_assert_false(mp_sync_refusal_kept(mp_ok()), 'an acceptance');
+	pg_assert_true(mp_sync_refusal_kept(array('ok' => false, 'error' => 'x')), 'no retry flag is a refusal');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+	$start = strpos($source, 'function mp_sync_approve(');
+	$end = strpos($source, "\nfunction ", $start + 10);
+	$body = substr($source, $start, $end - $start);
+
+	pg_assert_contains('if (!mp_sync_refusal_kept($result)) {', $body, 'the auto-accept asks before it writes the error');
+}
+
+// A marketplace's parcel number is announced shipped (order.shipped and the
+// ERP's "when shipped" invoice) only once the package has shipped. Trendyol
+// hands its cargo number with a package still Created: recorded then, it is
+// announced on the first poll that sees the package shipped, while the
+// address has no ship date yet, and never again.
+function test_marketplace_orders_parcel_is_announced_once_shipped()
+{
+	pg_assert_false(mp_order_tracking_announced('open', true, '0000-00-00'), 'a number handed with a Created package');
+	pg_assert_false(mp_order_tracking_announced('cancelled', true, '0000-00-00'));
+	pg_assert_true(mp_order_tracking_announced('shipped', true, '0000-00-00'), 'a new number of a shipped package');
+	pg_assert_true(mp_order_tracking_announced('delivered', true, '0000-00-00'));
+	pg_assert_true(mp_order_tracking_announced('shipped', true, '2026-12-01'), 'a second number later');
+	pg_assert_true(mp_order_tracking_announced('shipped', false, '0000-00-00'), 'recorded while open, shipped now');
+	pg_assert_true(mp_order_tracking_announced('delivered', false, ''), 'no date read');
+	pg_assert_false(mp_order_tracking_announced('shipped', false, '2026-12-01'), 'already announced');
+	pg_assert_false(mp_order_tracking_announced('shipped', false, null), 'no address to keep the date on');
+	pg_assert_true(mp_order_tracking_announced('shipped', true, null));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+
+	pg_assert_contains('mp_order_apply_tracking($order_id, $package, $account, $stage);', $source);
+}
+
+// An accepted package reads Picking on its map row at once, whichever pass
+// accepted it: the automatic acceptance left it Created until the next pull,
+// so the invoice the ERP issued for it in the same pass never pushed
+// Invoiced (mp_invoice_push_plan() asks for Picking). A status the row moved
+// to meanwhile is kept.
+function test_marketplace_orders_an_accepted_package_reads_picking()
+{
+	$sql = mp_sync_accepted_sql(42);
+
+	pg_assert_contains("remote_status = IF(remote_status = 'Created', 'Picking', remote_status)", $sql);
+	pg_assert_contains('approved = 1', $sql);
+	pg_assert_contains("WHERE id = '42'", $sql);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+
+	foreach (array('function mp_sync_approve(', 'function mp_sync_ship_pending(') as $name) {
+		$start = strpos($source, $name);
+		$end = strpos($source, "\nfunction ", $start + 10);
+
+		pg_assert_contains('db(mp_sync_accepted_sql($map_id));', substr($source, $start, $end - $start), $name);
+	}
+}
+
+// An imported order is dated by when the buyer placed it, not by when the
+// package last changed: placed_at stays the pull cursor's modification time.
+function test_marketplace_orders_date_is_the_order_creation_time()
+{
+	$now = 1800000000;
+
+	pg_assert_same(1790000000, mp_order_date(array('placed_at' => 1790200000, 'ordered_at' => 1790000000), $now),
+		'a package shipped two days later keeps the day it was ordered');
+	pg_assert_same(1790200000, mp_order_date(array('placed_at' => 1790200000), $now),
+		'a feed without a creation time falls back to placed_at');
+	pg_assert_same(1790200000, mp_order_date(array('placed_at' => 1790200000, 'ordered_at' => 0), $now));
+	pg_assert_same(1790000000, mp_order_date(array('ordered_at' => 1790000000), $now),
+		'a creation time without placed_at is still used');
+	pg_assert_same($now, mp_order_date(array(), $now), 'no time at all is now');
+	pg_assert_same($now, mp_order_date(array('placed_at' => 0, 'ordered_at' => -5), $now));
+	pg_assert_same(1790200000, mp_order_date(array('placed_at' => 1790200000, 'ordered_at' => 1790300000), $now),
+		'a creation time after the last change is not believed');
+	pg_assert_same($now, mp_order_date(array('ordered_at' => $now + 3600), $now),
+		'a creation time in the future is not believed');
+}

@@ -369,6 +369,82 @@ function erp_waybill_lines_build($lines_in)
 }
 
 /**
+ * Why an order gets no delivery note, or '' when it does: only a finished
+ * sale ships, the statuses the invoice writer bills (complete, exported). A
+ * cancelled order or a cart never checked out has nothing that left the door.
+ * The order screen's documents card already said so; the writer did not, so
+ * New Delivery Note with ?order_id=, the API, or a form opened before the
+ * order was cancelled numbered a note that could never be invoiced.
+ *
+ * @param string $status  orders.status
+ * @return string
+ */
+function erp_waybill_order_refusal($status)
+{
+    $status = (string) $status;
+
+    if (in_array($status, erp_order_billable_statuses(), true)) {
+        return '';
+    }
+
+    return ($status === 'cancelled')
+        ? lang('A cancelled order gets no delivery note.')
+        : lang('The order has not been completed yet; the delivery note is written once it is.');
+}
+
+/**
+ * A Turkish carrier VKN/TCKN or driver TCKN as digits, judged as typed. Pure.
+ *
+ * The digits are counted before anything is cut: before, the number was cut
+ * to eleven digits first, so a mistyped twelve-digit number passed the check
+ * and was saved as a valid-looking one.
+ *
+ * @param string $raw      What was typed; spaces and other marks are dropped
+ * @param int[]  $lengths  The digit counts that are accepted
+ * @return string|null  The digits, '' when nothing was typed, null when the
+ *                      count is not one of $lengths
+ */
+function erp_waybill_id_digits($raw, $lengths)
+{
+    $digits = preg_replace('/\D/', '', (string) $raw);
+
+    if ($digits === '') {
+        return '';
+    }
+
+    return in_array(strlen($digits), (array) $lengths, true) ? $digits : null;
+}
+
+/**
+ * Why a delivery note cannot be cancelled, or '' when it can. Pure.
+ *
+ * An invoiced note is not cancelled: the invoice is reversed instead. A note
+ * whose invoice is still a draft is cancelled once the draft is deleted (the
+ * delete unlinks it); before, it was told to cancel or return an invoice that
+ * was never issued.
+ *
+ * @param array $waybill  Row from erp_waybill()
+ * @return string
+ */
+function erp_waybill_cancel_refusal($waybill)
+{
+    if ((string) ($waybill['status'] ?? '') === 'cancelled') {
+        return lang('This delivery note is already cancelled.');
+    }
+
+    $state = erp_waybill_invoice_state($waybill);
+
+    if ($state === 'draft') {
+        return lang('This delivery note has a draft invoice. Delete the draft first, then cancel the note.');
+    }
+    if ($state !== 'none') {
+        return lang('This delivery note has been invoiced. Cancel or return the invoice instead.');
+    }
+
+    return '';
+}
+
+/**
  * Read and check the header of a delivery note.
  *
  * @param array $data  account_id, order_id, issue_date (Y-m-d), ship_date
@@ -437,13 +513,13 @@ function erp_waybill_header_build($data, $account_required = true)
     // both); elsewhere what was written - a carrier's tax id, a driver's
     // licence - within the column.
     if (erp_account_country('') === 'TR') {
-        $carrier_vkn = substr(preg_replace('/\D/', '', (string) ($data['carrier_vkn'] ?? '')), 0, 11);
-        if (($carrier_vkn !== '') && !in_array(strlen($carrier_vkn), array(10, 11), true)) {
+        $carrier_vkn = erp_waybill_id_digits((string) ($data['carrier_vkn'] ?? ''), array(10, 11));
+        if ($carrier_vkn === null) {
             return $fail(lang('The carrier tax number has to be 10 or 11 digits.'), 'carrier_vkn');
         }
 
-        $driver_tckn = substr(preg_replace('/\D/', '', (string) ($data['driver_tckn'] ?? '')), 0, 11);
-        if (($driver_tckn !== '') && (strlen($driver_tckn) !== 11)) {
+        $driver_tckn = erp_waybill_id_digits((string) ($data['driver_tckn'] ?? ''), array(11));
+        if ($driver_tckn === null) {
             return $fail(lang('The driver ID number has to be 11 digits.'), 'driver_tckn');
         }
     } else {
@@ -551,6 +627,17 @@ function erp_waybill_create($data)
 
     if (($header['order_id'] > 0) && erp_waybills_for_order($header['order_id'])) {
         return $fail(lang('This order already has a delivery note. Cancel it first to write another.'));
+    }
+
+    // Only a finished sale ships, checked here and not only where the form
+    // is opened: a form opened before the order was cancelled still posts.
+    if ($header['order_id'] > 0) {
+        $order_status = db_value("SELECT status FROM orders WHERE id = '" . (int) $header['order_id'] . "' LIMIT 1");
+        $order_refusal = is_string($order_status) ? erp_waybill_order_refusal($order_status) : lang('Order not found.');
+
+        if ($order_refusal !== '') {
+            return $fail($order_refusal);
+        }
     }
 
     // A named invoice is checked again on save, not only when the form was
@@ -922,6 +1009,11 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
         return $fail(lang('Order not found.'));
     }
 
+    $order_refusal = erp_waybill_order_refusal((string) $order['status']);
+    if ($order_refusal !== '') {
+        return $fail($order_refusal);
+    }
+
     $items = (array) db_items("SELECT order_items.product_id, order_items.product_name, order_items.quantity,
             products.short_description
         FROM order_items
@@ -1052,11 +1144,9 @@ function erp_waybill_cancel($waybill_id)
     if (!is_array($waybill)) {
         return array('success' => false, 'error' => lang('The delivery note could not be found.'));
     }
-    if ((string) $waybill['status'] === 'cancelled') {
-        return array('success' => false, 'error' => lang('This delivery note is already cancelled.'));
-    }
-    if (erp_waybill_invoice_state($waybill) !== 'none') {
-        return array('success' => false, 'error' => lang('This delivery note has been invoiced. Cancel or return the invoice instead.'));
+    $refusal = erp_waybill_cancel_refusal($waybill);
+    if ($refusal !== '') {
+        return array('success' => false, 'error' => $refusal);
     }
 
     if (erp_query("UPDATE erp_waybills SET status = 'cancelled', updated_at = '" . time() . "' WHERE id = '" . (int) $waybill['id'] . "'") === false) {

@@ -165,3 +165,77 @@ function test_photo_shop_turkish_words()
 		if (preg_match('/\b[Pp]ackages?\b/', $key)) pg_assert_true(mb_stripos($tr, 'paket', 0, 'UTF-8') !== false, "'$key' says paket");
 	}
 }
+
+// The gift vouchers are gift card products: the recipient's e-mail carries
+// the code; the deposits are plain products.
+function test_photo_shop_vouchers_are_gift_cards()
+{
+	$d = _test_phs_load();
+	$voucher_skus = array();
+	foreach ($d['vouchers'] as $v) $voucher_skus[] = $v['sku'];
+	$cards = 0;
+	foreach ($d['shop']['catalog']['groups']['sessions']['products'] as $p) {
+		$is_voucher = in_array($p['sku'], $voucher_skus, true);
+		pg_assert_same($is_voucher, isset($p['gift_card']), $p['sku'] . ($is_voucher ? ' is a gift card' : ' is no gift card'));
+		if (!$is_voucher) continue;
+		$cards++;
+		pg_assert_contains('^^amount^^', $p['gift_card']['subject'], $p['sku'] . ': the amount in the subject');
+		pg_assert_contains('^^code^^', $p['gift_card']['body'], $p['sku'] . ': the code in the e-mail');
+		pg_assert_false(strpos($p['gift_card']['body'], '&#') !== false, $p['sku'] . ': a plain-text e-mail, no entity');
+		$cols = _pg_tpl_gift_card_columns($p);
+		pg_assert_same('1', $cols['gift_card'], $p['sku'] . ': Gift Card on');
+	}
+	pg_assert_same(count($d['vouchers']), $cards, 'every voucher');
+}
+
+function _test_phs_nodes($node, &$out)
+{
+	if (!is_array($node)) return;
+	if (isset($node['props'])) $out[] = $node;
+	if (!empty($node['children']) && is_array($node['children'])) {
+		foreach ($node['children'] as $child) _test_phs_nodes($child, $out);
+	}
+}
+
+// A product's reviews: stars from a signed-in client who bought it, right
+// under the product, in a section that fades in.
+function test_photo_shop_product_reviews()
+{
+	$d = _test_phs_load();
+	$product = _test_phs_page('product');
+	$c = $product['comments'];
+	pg_assert_same(lang('Review'), $c['label'], 'labelled Review');
+	pg_assert_true($c['rating'] && $c['login'] && $c['allow_new'] && $c['auto_publish'], 'stars, signed in, open, published at once');
+	pg_assert_false(isset($c['email_page']), 'no comment e-mail page: a product page shows a product');
+	pg_assert_same('{{site_email}}', $c['notify_email'], 'the studio is told');
+	pg_assert_false($product['noindex'], 'the product page is indexed');
+
+	$order = array();
+	$section = null;
+	foreach ($product['tree']['children'] as $top) {
+		if (($top['props']['tag'] ?? '') !== 'main') continue;
+		foreach ($top['children'] as $n) {
+			$nodes = array();
+			_test_phs_nodes($n, $nodes);
+			foreach ($nodes as $m) {
+				if (isset($m['props']['templateWidget'])) $order[] = $m['props']['templateWidget'];
+				if (($m['props']['templateWidget'] ?? '') === 'product_reviews') $section = $n;
+			}
+		}
+	}
+	pg_assert_same(array('product_detail', 'product_reviews'), $order, 'the reviews right under the product');
+	pg_assert_same('reviews', $section['props']['id'], 'their section is #reviews');
+	pg_assert_same('fade', $section['props']['_fx']['effect'], 'and fades in');
+
+	$w = $d['shop']['widgets']['product_reviews'];
+	pg_assert_same('product', $w['page']);
+	pg_assert_same('ecommerce', $w['requires']);
+	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10),
+		pg_comments_widget_options($w['config']), 'newest first, one answer deep');
+	$json = json_encode($w['tree'], JSON_UNESCAPED_UNICODE);
+	foreach (array('Client reviews', 'Review this product', 'Submit review', 'Stop new reviews') as $words) {
+		pg_assert_contains(json_encode(lang($words), JSON_UNESCAPED_UNICODE), $json, "says '$words'");
+	}
+	pg_assert_contains('"comment_rating_input"', $json, 'the stars to give');
+	pg_assert_contains('"comment_has_rating"', $json, 'and the stars given');
+}

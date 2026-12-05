@@ -53,8 +53,9 @@ function pg_variant_set_copy_columns($row)
 /**
  * Which fields of a product copy were generated from the copied template.
  *
- * Field names are unique within one form, so a copy's field is matched to the
- * original's field by name; each copy field is used once.
+ * A copy's field is matched to the original's field by name, in form order;
+ * each copy field is used once. A name is not always unique: a template field
+ * can share it with a field added to a variant by hand.
  *
  * @param array $original_fields the original product's rows: id, name, template_field_id
  * @param array $copy_fields     the copy's rows: id, name
@@ -75,15 +76,22 @@ function pg_variant_set_copy_field_links($original_fields, $copy_fields, $templa
         $free[(string) $field['name']][] = (int) $field['id'];
     }
 
+    // Every original field takes its copy in turn, linked or not: a
+    // hand-added field skipped without taking one would hand its copy to a
+    // generated field of the same name further down the form.
     foreach ((array) $original_fields as $field) {
         $template_id = (int) $field['template_field_id'];
         $name = (string) $field['name'];
 
-        if (!isset($template_map[$template_id]) || empty($free[$name])) {
+        if (empty($free[$name])) {
             continue;
         }
 
-        $links[array_shift($free[$name])] = (int) $template_map[$template_id];
+        $copy_id = array_shift($free[$name]);
+
+        if (isset($template_map[$template_id])) {
+            $links[$copy_id] = (int) $template_map[$template_id];
+        }
     }
 
     return $links;

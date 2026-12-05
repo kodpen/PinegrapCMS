@@ -264,13 +264,25 @@ function pg_tour_shell_steps()
             'title' => lang('The menu, on a small screen'),
             'text' => lang('There is no room for the menu beside the screen here, so it waits behind Show menu, the button at the top left, and slides in over the top -- as it has just done. Everything the software can do is in it: pages and files, the store, visitors and reports. Hide menu, the same button, or tapping anywhere else puts it away again.')),
 
+        // Below 768 px the bar draws no screen name: the name is a line
+        // under it (pg_header_phone_name()), so a phone gets its own words.
         array(
             'at' => 'bar',
+            'when' => 'not_phone',
             'target' => '#header',
             'placement' => 'bottom',
             'padding' => 2,
             'title' => lang('The bar across the top'),
             'text' => lang('The name of the screen you are on sits at the left of it, and the things that belong to you at the right: search, the site settings, notifications and My Menu. It stays where it is while the screen underneath scrolls.')),
+
+        array(
+            'at' => 'bar_phone',
+            'when' => 'phone',
+            'target' => '#header',
+            'placement' => 'bottom',
+            'padding' => 2,
+            'title' => lang('The bar across the top'),
+            'text' => lang('The things that belong to you sit at the right of it: search, the site settings, notifications and My Menu. The name of the screen you are on is the line just under it. The bar stays where it is while the screen underneath scrolls.')),
 
         array(
             // Wide screens carry the search as a field in the middle of the
@@ -361,6 +373,11 @@ function pg_tour_shell_head($toolbar = false)
                 return (window.matchMedia) ? window.matchMedia("(max-width: 1023.98px)").matches : (window.innerWidth < 1024);
             }
 
+            // The width below which the top bar draws no screen name.
+            function phone() {
+                return (window.matchMedia) ? window.matchMedia("(max-width: 767.98px)").matches : (window.innerWidth < 768);
+            }
+
             function drawer() { return document.getElementById("menu_mode_toggle"); }
 
             function drawerOpen() {
@@ -372,6 +389,8 @@ function pg_tour_shell_head($toolbar = false)
 
                 if (step.when === "wide") { step.skipIf = narrow; }
                 if (step.when === "narrow") { step.skipIf = function () { return !narrow(); }; }
+                if (step.when === "phone") { step.skipIf = function () { return !phone(); }; }
+                if (step.when === "not_phone") { step.skipIf = phone; }
 
                 if (step.at !== "menu_drawer") { return; }
 

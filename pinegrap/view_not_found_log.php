@@ -173,13 +173,24 @@ foreach ($rows as $row) {
         // does): no new 404 comes, and an exact link would take it from the
         // pattern.
         $output_state = ' <span class="badge rounded-pill badge-subtle theme-secondary border">' . h(($answer['state'] === 'pattern') ? lang('Wildcard') : lang('Short link')) . '</span>';
-        $output_create = '<a class="m-1 btn-data-control btn btn-outline theme-primary border-2" href="edit_short_link.php?id=' . (int) $answer['id'] . h('&send_to=' . urlencode($log_url)) . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>';
     } elseif ($answer['state'] === 'reserved') {
         $output_state = '<div class="small fg-secondary">' . h(lang('This address starts with a language directory, so a short link cannot have this name.')) . '</div>';
+    } elseif ($answer['state'] === 'gone') {
+        // The router drops a link whose page or file was deleted, so the
+        // address still answers 404 until the link gets a destination.
+        $output_state = '<div class="small fg-secondary">' . h(!empty($answer['pattern'])
+            ? lang('A wildcard short link matches this address, but its page or file was deleted: give it a new destination.')
+            : lang('A short link has this name, but its page or file was deleted: give it a new destination.')) . '</div>';
     } elseif ($answer['state'] === 'binned') {
         $output_state = '<div class="small fg-secondary">' . h(lang('A short link in the Recycle Bin has this name: restore it, or delete it for good, in the File Manager.')) . '</div>';
     } else {
         $output_state = ' <span class="badge rounded-pill badge-subtle theme-secondary border">' . h(($answer['state'] === 'page') ? lang('A page answers now') : lang('A file answers now')) . '</span>';
+    }
+
+    // A short link the operator edits: one that answers the address, or one
+    // whose page or file was deleted.
+    if (($answer !== null) && in_array($answer['state'], array('redirect', 'pattern', 'gone'), true)) {
+        $output_create = '<a class="m-1 btn-data-control btn btn-outline theme-primary border-2" href="edit_short_link.php?id=' . (int) $answer['id'] . h('&send_to=' . urlencode($log_url)) . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>';
     }
 
     $hits = (int) $row['hit_count'];

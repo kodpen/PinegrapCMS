@@ -555,6 +555,23 @@ function pg_cf_form_is_orphaned($page_id)
 }
 
 /**
+ * The tables whose rows of a form are keyed by its page and move with it
+ * when an orphaned form is adopted by another page. A renamed record's old
+ * address names (form_old_address) are looked up by page and joined to
+ * forms on page_id, so they move too, or the old addresses stop answering.
+ * Pure.
+ *
+ * @param bool $old_address_ready whether form_old_address exists yet
+ * @return string[]
+ */
+function pg_cf_adopt_tables($old_address_ready)
+{
+    $tables = array('custom_form_pages', 'form_fields', 'form_field_options', 'target_options', 'forms');
+    if ($old_address_ready) $tables[] = 'form_old_address';
+    return $tables;
+}
+
+/**
  * Move an orphaned form onto a page that now renders it.
  *
  * Everything moves together - the settings row, the fields, their options and
@@ -585,11 +602,10 @@ function pg_cf_adopt_form($from_page_id, $to_page_id, $user)
     if (db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '$to'") > 0) {
         db("DELETE FROM custom_form_pages WHERE page_id = '$to'");
     }
-    db("UPDATE custom_form_pages   SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE form_fields         SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE form_field_options  SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE target_options      SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE forms               SET page_id = '$to' WHERE page_id = '$from'");
+    $old_address = function_exists('pg_record_old_address_ready') && pg_record_old_address_ready();
+    foreach (pg_cf_adopt_tables($old_address) as $table) {
+        db("UPDATE $table SET page_id = '$to' WHERE page_id = '$from'");
+    }
     pg_cf_ensure_form_page($to, $name);
 
     log_activity(lang(array(
@@ -631,6 +647,84 @@ function pg_cf_insert_copied_row($table, $row)
     }
     db("INSERT INTO `" . $table . "` (" . implode(', ', $cols) . ") VALUES (" . implode(', ', $vals) . ")");
     return (int)mysqli_insert_id(db::$con);
+}
+
+/**
+ * A form_field_options row as its copy: every column, $over on top, the
+ * field moved to the copy's field and a pick list target to the copy's field
+ * of that target (0 when the target is not copied). Pure.
+ *
+ * @param array $option    a SELECT * row
+ * @param array $field_map original field id => the copy's field id
+ * @param array $over      column => value (page_id or product_id)
+ * @return array
+ */
+function pg_cf_copied_option_row($option, $field_map, $over)
+{
+    $over = (array)$over;
+    $over['form_field_id'] = isset($field_map[(int)$option['form_field_id']]) ? $field_map[(int)$option['form_field_id']] : 0;
+    if (array_key_exists('target_form_field_id', (array)$option)) {
+        $target = (int)$option['target_form_field_id'];
+        $over['target_form_field_id'] = isset($field_map[$target]) ? $field_map[$target] : 0;
+    }
+    return pg_cf_copy_row($option, $over);
+}
+
+/**
+ * A target_options row (an option that shows another field) as its copy,
+ * pointing at the copy's field and option; array() when either is not
+ * copied, so the copy never reacts to a row of the original. Pure.
+ *
+ * @param array $trigger    a SELECT * row
+ * @param array $field_map  original field id => the copy's field id
+ * @param array $option_map original option id => the copy's option id
+ * @param array $over       column => value
+ * @return array
+ */
+function pg_cf_copied_trigger_row($trigger, $field_map, $option_map, $over)
+{
+    $field  = (int)$trigger['trigger_form_field_id'];
+    $option = (int)$trigger['trigger_option_id'];
+    if (!isset($field_map[$field]) || !isset($option_map[$option])) return array();
+    $over = (array)$over;
+    $over['trigger_form_field_id'] = $field_map[$field];
+    $over['trigger_option_id']     = $option_map[$option];
+    return pg_cf_copy_row($trigger, $over);
+}
+
+/**
+ * Copy the choices and show/hide triggers of copied form fields. The rows
+ * point at each other by id and every id changes in the copy, so the
+ * fields are copied first (by the caller, which builds $field_map), then
+ * the options, then the triggers through the option map. Used by a page
+ * copy, a variant set's form template and both product copies.
+ *
+ * @param int[] $copied_ids original ids of the fields whose choices are copied
+ * @param array $field_map  original field id => the copy's field id (may hold
+ *                          more fields than $copied_ids, for pick list targets)
+ * @param array $over       columns written on every copied row
+ * @return array original option id => the copy's option id
+ */
+function pg_cf_copy_field_choices($copied_ids, $field_map, $over)
+{
+    $ids = array();
+    foreach ((array)$copied_ids as $id) {
+        if (isset($field_map[(int)$id])) $ids[] = (int)$id;
+    }
+    $option_map = array();
+    if (!$ids) return $option_map;
+    $in = implode(',', $ids);
+
+    foreach ((array)db_items("SELECT * FROM form_field_options WHERE form_field_id IN ($in) ORDER BY form_field_id, sort_order, id") as $option) {
+        $id = pg_cf_insert_copied_row('form_field_options', pg_cf_copied_option_row($option, $field_map, $over));
+        if ($id > 0) $option_map[(int)$option['id']] = $id;
+    }
+
+    foreach ((array)db_items("SELECT * FROM target_options WHERE trigger_form_field_id IN ($in) ORDER BY id") as $trigger) {
+        pg_cf_insert_copied_row('target_options', pg_cf_copied_trigger_row($trigger, $field_map, $option_map, $over));
+    }
+
+    return $option_map;
 }
 
 /**
@@ -678,30 +772,7 @@ function pg_cf_copy_page_fields($from_page_id, $to_page_id, $user_id)
         $copied[] = (int)$row['id'];
     }
 
-    $option_map = array();
-    foreach ($copied as $old_id) {
-        foreach ((array)db_items("SELECT * FROM form_field_options WHERE form_field_id = '$old_id' ORDER BY sort_order, id") as $option) {
-            $over = array('page_id' => $to, 'form_field_id' => $field_map[$old_id]);
-            if (array_key_exists('target_form_field_id', $option)) {
-                $target = (int)$option['target_form_field_id'];
-                $over['target_form_field_id'] = isset($field_map[$target]) ? $field_map[$target] : 0;
-            }
-            $id = pg_cf_insert_copied_row('form_field_options', pg_cf_copy_row($option, $over));
-            if ($id > 0) $option_map[(int)$option['id']] = $id;
-        }
-    }
-
-    if ($copied) {
-        foreach ((array)db_items("SELECT * FROM target_options
-                                  WHERE trigger_form_field_id IN (" . implode(',', $copied) . ")") as $target) {
-            $option_id = (int)$target['trigger_option_id'];
-            if (!isset($option_map[$option_id])) continue;
-            pg_cf_insert_copied_row('target_options', pg_cf_copy_row($target, array(
-                'page_id'               => $to,
-                'trigger_form_field_id' => $field_map[(int)$target['trigger_form_field_id']],
-                'trigger_option_id'     => $option_map[$option_id])));
-        }
-    }
+    pg_cf_copy_field_choices($copied, $field_map, array('page_id' => $to));
 
     return count($copied);
 }
@@ -954,6 +1025,49 @@ function pg_cf_option_trigger_text($option_row)
     return $name . '=' . implode(',', $values);
 }
 
+/**
+ * The name a form is given when another form already holds it: "[2]", "[3]"
+ * and on after the first 90 characters, while a page outside $share_with
+ * holds it. $names_by_page is page_id => form_name of the forms that may
+ * clash. The pages of one form widget share one name; every other form is
+ * numbered. Pure; pg_cf_free_form_name() reads the names.
+ */
+function pg_cf_number_form_name($form_name, $names_by_page, $share_with = array())
+{
+    $form_name = trim((string)$form_name);
+    if ($form_name === '') $form_name = 'Form';
+    $share = array();
+    foreach ((array)$share_with as $pid) $share[(int)$pid] = true;
+    $held = array();
+    foreach ((array)$names_by_page as $pid => $name) {
+        if (isset($share[(int)$pid])) continue;
+        $held[mb_strtolower(trim((string)$name), 'UTF-8')] = true;
+    }
+    $base = mb_substr($form_name, 0, 90);
+    $try  = $base;
+    for ($n = 2; $n < 100; $n++) {
+        if (!isset($held[mb_strtolower($try, 'UTF-8')])) break;
+        $try = $base . '[' . $n . ']';
+    }
+    return $try;
+}
+
+/**
+ * pg_cf_number_form_name() over the forms whose name starts like this one.
+ */
+function pg_cf_free_form_name($form_name, $share_with = array())
+{
+    $form_name = trim((string)$form_name);
+    if ($form_name === '') $form_name = 'Form';
+    $like  = addcslashes(mb_substr($form_name, 0, 90), '\\%_');
+    $names = array();
+    foreach ((array)db_items("SELECT page_id, form_name FROM custom_form_pages
+                              WHERE form_name LIKE '" . e($like) . "%'") as $row) {
+        $names[(int)$row['page_id']] = (string)$row['form_name'];
+    }
+    return pg_cf_number_form_name($form_name, $names, $share_with);
+}
+
 // Make sure `custom_form_pages` has a row for this page, and that the form is
 // enabled - custom_form.php refuses a submission when it is not, and a form
 // the operator just drew is a form they want to receive.
@@ -963,7 +1077,7 @@ function pg_cf_option_trigger_text($option_row)
 // and a NOT NULL column with no default would otherwise fail the INSERT under
 // strict mode. Only the three columns we actually mean are given values; the
 // rest get a type-appropriate empty so the row can exist.
-function pg_cf_ensure_form_page($page_id, $form_name)
+function pg_cf_ensure_form_page($page_id, $form_name, $share_with = array())
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return false;
@@ -979,15 +1093,9 @@ function pg_cf_ensure_form_page($page_id, $form_name)
     // number duplicates the same way), and the name is what an operator picks
     // the form by on every other screen. Two forms called "İletişim" is a
     // support call waiting to happen.
-    $form_name = trim($form_name);
-    if ($form_name === '') $form_name = 'Form';
-    $base = mb_substr($form_name, 0, 90);
-    $try  = $base;
-    for ($n = 2; $n < 100; $n++) {
-        if (!db_value("SELECT id FROM custom_form_pages WHERE form_name = '" . e($try) . "' LIMIT 1")) break;
-        $try = $base . '[' . $n . ']';
-    }
-    $form_name = $try;
+    // The pages of one form widget ($share_with) may hold one name: they are
+    // one form in the lists (pg_cf_number_form_name()).
+    $form_name = pg_cf_free_form_name($form_name, $share_with);
 
     $cols = db_items("SHOW COLUMNS FROM custom_form_pages");
     if (!is_array($cols) || empty($cols)) return false;
@@ -1246,6 +1354,36 @@ function pg_cf_legacy_settings_errors($settings, $page_exists)
 }
 
 /**
+ * Whether custom_form_pages carries awaits_reply (2026.11.0, 11.0.312).
+ * Files land before the upgrade runs, so the column is probed before it is
+ * written.
+ */
+function pg_cf_awaits_reply_ready()
+{
+    return pg_schema_has('custom_form_pages', 'awaits_reply');
+}
+
+/**
+ * A form's "waits for a reply" choice as custom_form_pages.awaits_reply
+ * stores it: 1 its submissions wait for a reply, 0 they do not, 2 not
+ * chosen (the form's fields decide). true / false and '1' / '0' are the
+ * two choices; anything else is not chosen. Pure.
+ *
+ * @param mixed $value
+ * @return int 0, 1 or 2
+ */
+function pg_cf_awaits_reply_value($value)
+{
+    if ($value === true) return 1;
+    if ($value === false) return 0;
+    if (is_int($value) || (is_string($value) && preg_match('/^[0-9]+$/', trim($value)))) {
+        $value = (int)$value;
+        if ($value === 1 || $value === 0) return $value;
+    }
+    return 2;
+}
+
+/**
  * Settings the editor owns for a page's own form.
  *
  * Only keys the widget actually carries are written, and the e-mail bodies are
@@ -1335,6 +1473,11 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
     }
     if (array_key_exists('double_opt_in', $settings) && pg_fs_ready()) {
         $set['double_opt_in'] = !empty($settings['double_opt_in']) ? '1' : '0';
+    }
+    // A template's form may say whether it waits for a reply; a form that
+    // says nothing keeps what it holds.
+    if (array_key_exists('awaits_reply', $settings) && pg_cf_awaits_reply_ready()) {
+        $set['awaits_reply'] = (string)pg_cf_awaits_reply_value($settings['awaits_reply']);
     }
     if (array_key_exists('confirmation_message', $settings)) {
         $msg = trim((string)$settings['confirmation_message']);
@@ -1439,7 +1582,8 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     if ($form_name === '') {
         $form_name = (string)db_value("SELECT page_name FROM page WHERE page_id = '$page_id' LIMIT 1");
     }
-    if (!pg_cf_ensure_form_page($page_id, $form_name)) return $result;
+    $share_with = (isset($settings['__share_with']) && is_array($settings['__share_with'])) ? $settings['__share_with'] : array();
+    if (!pg_cf_ensure_form_page($page_id, $form_name, $share_with)) return $result;
 
     // Guard rail, on the server where it counts: a form that belongs to a
     // LIVE page of its own is only rendered here, never rewritten from here.
@@ -2395,11 +2539,12 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             if (isset($cf_rules['min_date']) && $input_type === 'date') {
                 $set_attr($tree['props']['_attrs'], 'min', pg_cf_rules_today());
             }
-            $cf_other = pg_cf_rule_other_field($cf_rules, $map);
-            if ($cf_other !== null && empty($row['required']) && $input_type !== 'checkbox' && !$cf_rich) {
-                $set_attr($tree['props']['_attrs'], 'data-pg-required-when', (string)(int)$cf_other['id']);
-                $set_attr($tree['props']['_attrs'], 'data-pg-required-answers',
-                    json_encode($cf_rules['required_when']['answers'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            // A rule in the first shape keeps the first attributes; a rule
+            // of conditions is one JSON attribute (pg_cf_rule_attrs()).
+            if (isset($cf_rules['required_when']) && empty($row['required']) && $input_type !== 'checkbox' && !$cf_rich) {
+                foreach (pg_cf_rule_attrs($cf_rules['required_when'], $map, 'data-pg-required') as $cf_attr => $cf_val) {
+                    $set_attr($tree['props']['_attrs'], $cf_attr, $cf_val);
+                }
             }
             // A field shown only for some answers of another: every control
             // of it (each box of a group too) names that field's control and
@@ -2407,11 +2552,11 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             // row and disable its controls at load and on every change. A
             // required field carries it too: while hidden it is not required
             // (custom_form.php drops its value and skips its checks).
-            $cf_shown = pg_cf_rule_other_field($cf_rules, $map, 'shown_when');
-            if ($cf_shown !== null && (int)$cf_shown['id'] !== $field_id) {
-                $set_attr($tree['props']['_attrs'], 'data-pg-shown-when', (string)(int)$cf_shown['id']);
-                $set_attr($tree['props']['_attrs'], 'data-pg-shown-answers',
-                    json_encode($cf_rules['shown_when']['answers'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            // A condition naming the field itself asks nothing.
+            if (isset($cf_rules['shown_when'])) {
+                foreach (pg_cf_rule_attrs($cf_rules['shown_when'], $map, 'data-pg-shown', (string)$field_id) as $cf_attr => $cf_val) {
+                    $set_attr($tree['props']['_attrs'], $cf_attr, $cf_val);
+                }
             }
 
             // A field's kind draws its control: a number field takes decimal
@@ -2564,6 +2709,10 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 $tree['props']['_pg_cf_empty'] = true;   // parent prunes it below
             }
         }
+
+        // A star rating's row takes its shape from the stored kind; read
+        // while its radios still carry the names they were drawn with.
+        pg_cf_rating_draw($tree, $map);
 
         foreach ($tree['children'] as &$child) {
             pg_cf_apply_field_bindings($child, $map, $lf, $cf_folder_id, $staff, $url_values);
@@ -2793,8 +2942,8 @@ function pg_cf_validation_script()
     // not in the document yet at that point, so the binding waits for
     // DOMContentLoaded and then takes every .pg-cf-form on the page (custom
     // forms and the member widgets' forms alike).
-    return '<script>(function(){'
-         . 'var M=' . $messages . ';'
+    return '<script>' . pg_cf_rules_script_source() . '(function(){'
+         . 'var M=' . $messages . ',R=window.PgFormRules;'
          . 'var bind=function(){var f=document.querySelectorAll(".pg-cf-form");'
          . 'Array.prototype.forEach.call(f,function(form){'
          . 'if(form.getAttribute("data-pg-validated"))return;form.setAttribute("data-pg-validated","1");'
@@ -2869,57 +3018,76 @@ function pg_cf_validation_script()
          . 'if(!img){img=document.createElement("img");img.className="img-thumbnail d-block mt-2";img.alt="";'
          . 'img.style.maxHeight="12rem";input.insertAdjacentElement("afterend",img);}'
          . 'url=URL.createObjectURL(file);img.src=url;img.hidden=false;});});'
-         // A field shown only for some answers of another
-         // (data-pg-shown-when names that field's control, posted as its id
-         // or id[]): while none of them is chosen its row is hidden and its
-         // controls disabled, so they are neither checked nor posted. The
-         // row is the largest box around the control holding no control of
-         // another field, up to the form or a step. Worked out from "all
-         // shown" on every change and at load (a cached page never keeps a
-         // stale branch): a hidden field answers nothing, so a field it
-         // shows is hidden too. Bound before the rule below, which then
-         // reads a hidden field as no answer. Only a control this switch
-         // disabled is enabled again.
-         . 'var norm=function(v){return String(v).trim().toLowerCase();};'
+         // A rule's answers: the values of the controls posted as a
+         // field's id (or id[]) that skip() leaves, ticked or chosen ones
+         // only, by field for PgFormRules.ruleHolds(). A rule is the
+         // control's -rule attribute, or the first shape: -when (the other
+         // field's id) and -answers.
+         . 'var valsOf=function(id,skip){var vals=[];Array.prototype.forEach.call(form.elements,function(o){'
+         . 'if((o.name!==id&&o.name!==id+"[]")||skip(o))return;if((o.type==="radio"||o.type==="checkbox")&&!o.checked)return;'
+         . 'if(o.tagName==="SELECT"){Array.prototype.forEach.call(o.options,function(p){if(p.selected)vals.push(p.value);});}else{vals.push(o.value);}});return vals;};'
+         . 'var answersOf=function(r,skip){var m={};R.conds(r).conds.forEach(function(k){var id=String(k.field);m[id.trim().toLowerCase()]=valsOf(id,skip);});return m;};'
+         . 'var ruleOf=function(c,p){var r=null;try{r=c.hasAttribute(p+"-rule")?JSON.parse(c.getAttribute(p+"-rule"))'
+         . ':{field:c.getAttribute(p+"-when"),answers:JSON.parse(c.getAttribute(p+"-answers")||"[]")};}catch(x){}return r;};'
+         // A field shown only when its rule holds: while it does not, its
+         // row is hidden and its controls disabled, so they are neither
+         // checked nor posted. The row is the largest box around the
+         // control holding no control of another field, up to the form or
+         // a step. Worked out from "all shown" on every change and at load
+         // (a cached page never keeps a stale branch): a hidden field
+         // answers nothing, so a field it shows is hidden too. Bound before
+         // the rule below, which then reads a hidden field as no answer.
+         // Only a control this switch disabled is enabled again.
          . 'var shown={},names=[];'
-         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-shown-when]"),function(c){'
+         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-shown-when],[data-pg-shown-rule]"),function(c){'
          . 'if(!c.name)return;var r=shown[c.name];'
-         . 'if(!r){r=shown[c.name]={on:c.getAttribute("data-pg-shown-when"),answers:[],rows:[]};names.push(c.name);'
-         . 'try{r.answers=JSON.parse(c.getAttribute("data-pg-shown-answers")||"[]").map(norm);}catch(x){}}'
+         . 'if(!r){r=shown[c.name]={rule:ruleOf(c,"data-pg-shown"),rows:[]};names.push(c.name);}'
          . 'var row=c,p=c.parentElement;'
          . 'while(p&&p!==form&&!(p.tagName==="FIELDSET"&&p.hasAttribute("data-pg-step"))){'
          . 'if(Array.prototype.some.call(p.querySelectorAll("input,select,textarea"),function(o){return o.name&&o.name!==c.name;}))break;'
          . 'row=p;p=p.parentElement;}'
          . 'if(r.rows.indexOf(row)===-1)r.rows.push(row);});'
-         . 'if(names.length){var syncShown=function(){var off={},more=true;'
-         . 'var holds=function(r){var on=false;Array.prototype.forEach.call(form.elements,function(o){'
-         . 'if((o.name!==r.on&&o.name!==r.on+"[]")||off[o.name])return;if((o.type==="radio"||o.type==="checkbox")&&!o.checked)return;'
-         . 'var vals=(o.tagName==="SELECT")?Array.prototype.filter.call(o.options,function(p){return p.selected;}).map(function(p){return p.value;}):[o.value];'
-         . 'vals.forEach(function(v){if(r.answers.indexOf(norm(v))!==-1)on=true;});});return on;};'
-         . 'while(more){more=false;names.forEach(function(n){if(!off[n]&&!holds(shown[n])){off[n]=true;more=true;}});}'
+         . 'if(names.length){var syncShown=function(){var off={},more=true,skip=function(o){return !!off[o.name];};'
+         . 'while(more){more=false;names.forEach(function(n){var r=shown[n].rule;'
+         . 'if(!off[n]&&R.ruleHolds(r,answersOf(r,skip))===false){off[n]=true;more=true;}});}'
          . 'names.forEach(function(n){var h=!!off[n];shown[n].rows.forEach(function(row){row.hidden=h;});'
          . 'Array.prototype.forEach.call(form.elements,function(o){if(o.name!==n)return;'
          . 'if(h){if(!o.disabled){o.disabled=true;o.setAttribute("data-pg-shown-off","");}}'
          . 'else if(o.hasAttribute("data-pg-shown-off")){o.disabled=false;o.removeAttribute("data-pg-shown-off");}});});};'
          . 'form.addEventListener("change",syncShown);form.addEventListener("input",syncShown);syncShown();}'
-         // A field required only for some answers of another
-         // (data-pg-required-when names that field's control, posted as its
-         // id or id[]) is required while one of them is chosen, compared
-         // without case or surrounding spaces as the server compares them.
-         // A disabled control (hidden by the switch above) is no answer.
-         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-required-when]"),function(c){'
-         . 'var id=c.getAttribute("data-pg-required-when"),answers=[];'
-         . 'try{answers=JSON.parse(c.getAttribute("data-pg-required-answers")||"[]").map(norm);}catch(x){}'
-         . 'var sync=function(){var on=false;Array.prototype.forEach.call(form.elements,function(o){'
-         . 'if((o.name!==id&&o.name!==id+"[]")||o.disabled)return;if((o.type==="radio"||o.type==="checkbox")&&!o.checked)return;'
-         . 'var vals=(o.tagName==="SELECT")?Array.prototype.filter.call(o.options,function(p){return p.selected;}).map(function(p){return p.value;}):[o.value];'
-         . 'vals.forEach(function(v){if(answers.indexOf(norm(v))!==-1)on=true;});});c.required=on;};'
+         // A field required only while its rule holds. A disabled control
+         // (hidden by the switch above) is no answer.
+         . 'Array.prototype.forEach.call(form.querySelectorAll("[data-pg-required-when],[data-pg-required-rule]"),function(c){'
+         . 'var r=ruleOf(c,"data-pg-required"),skip=function(o){return o.disabled;};'
+         . 'var sync=function(){c.required=R.ruleHolds(r,answersOf(r,skip))===true;};'
          . 'form.addEventListener("change",sync);form.addEventListener("input",sync);sync();});'
          // After the rules above, so a field shown or required by this
          // change is read as it now is.
          . 'var again=function(){check(null,true);};form.addEventListener("input",again);form.addEventListener("change",again);});};'
          . 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",bind);}else{bind();}'
          . '})();</script>';
+}
+
+/**
+ * The rule verdict's JavaScript twin (assets/js/pg_form_rules.js) as
+ * pg_cf_validation_script() carries it inline: without its comments and
+ * indentation. It defines window.PgFormRules.
+ *
+ * @return string
+ */
+function pg_cf_rules_script_source()
+{
+    static $js = null;
+    if ($js !== null) return $js;
+    $src = (string)@file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_form_rules.js');
+    $src = preg_replace('#/\*.*?\*/#s', '', $src);
+    $lines = array();
+    foreach (preg_split('/\r\n|\r|\n/', $src) as $line) {
+        $line = trim($line);
+        if ($line !== '' && strpos($line, '//') !== 0) $lines[] = $line;
+    }
+    $js = implode("\n", $lines) . "\n";
+    return $js;
 }
 
 /**
@@ -2945,9 +3113,14 @@ function pg_cf_validation_messages()
 /**
  * A field's visitor rules (form_fields.rules) in their one shape: an array
  * with `min_date` => 'today' (a date control only), and `required_when`
- * and/or `shown_when`, each array('field' => <other field's name>,
- * 'answers' => array(...)). Anything else is dropped; no rule is an empty
- * array.
+ * and/or `shown_when`. Anything else is dropped; no rule is an empty array.
+ *
+ * A rule is array('join' => 'all'|'any', 'conds' => array(...)) with one to
+ * three conditions array('field' => <other field's name>, 'op' => one of
+ * pg_cf_rule_ops(), 'answers' => array(...)): `filled` keeps no answer,
+ * `gt` and `lt` keep one. A rule in the first shape, array('field' =>
+ * ..., 'answers' => array(...)), is read as one `is` condition and kept in
+ * that shape, so a stored rule is never rewritten.
  *
  * The other field is named the way the design names it, never by its row id
  * (a re-sync may renumber it), and is looked up when the form is checked.
@@ -2968,25 +3141,272 @@ function pg_cf_rules_clean($rules, $type = '')
     if (isset($rules['min_date']) && $rules['min_date'] === 'today' && ($type === '' || $type === 'date')) {
         $out['min_date'] = 'today';
     }
-    // `required_when` and `shown_when` share one shape: another field's
-    // name and the answers of it the rule holds for.
+    // `required_when` and `shown_when` share one shape.
     foreach (array('required_when', 'shown_when') as $kind) {
         if (!isset($rules[$kind]) || !is_array($rules[$kind])) continue;
-        $rw    = $rules[$kind];
-        $field = pg_cf_clean_field_name((isset($rw['field']) && is_scalar($rw['field'])) ? (string)$rw['field'] : '');
-        $given = isset($rw['answers']) ? $rw['answers'] : array();
-        if (is_string($given)) $given = preg_split('/\r\n|\r|\n/', $given);
-        $answers = array();
-        foreach ((array)$given as $a) {
-            if (!is_scalar($a)) continue;
-            $a = mb_substr(trim((string)$a), 0, 255);
-            if ($a !== '' && !in_array($a, $answers, true)) $answers[] = $a;
-        }
-        if ($field !== '' && !empty($answers)) {
-            $out[$kind] = array('field' => $field, 'answers' => $answers);
-        }
+        $rule = pg_cf_rule_clean($rules[$kind]);
+        if ($rule !== null) $out[$kind] = $rule;
+    }
+    // What the control stands for (pg_cf_kind_clean()): a star rating.
+    if (isset($rules['kind'])) {
+        $field_kind = pg_cf_kind_clean($rules['kind'], $type);
+        if ($field_kind !== null) $out['kind'] = $field_kind;
     }
     return $out;
+}
+
+// The tests a rule's condition may make: the other field's answer is one of
+// the answers, is none of them, is given at all, is greater or less than the
+// one answer (numbers as numbers, dates as dates).
+function pg_cf_rule_ops()
+{
+    return array('is', 'is_not', 'filled', 'gt', 'lt');
+}
+
+// The most conditions one rule holds.
+function pg_cf_rule_max_conds()
+{
+    return 3;
+}
+
+/**
+ * One `required_when` or `shown_when` rule cleaned (pg_cf_rules_clean()),
+ * null when nothing of it is left. A rule without `conds` is the first
+ * shape and stays in it.
+ *
+ * @param array $rule
+ * @return array|null
+ */
+function pg_cf_rule_clean($rule)
+{
+    if (!array_key_exists('conds', $rule)) {
+        $cond = pg_cf_rule_cond_clean(array(
+            'field'   => isset($rule['field']) ? $rule['field'] : '',
+            'op'      => 'is',
+            'answers' => isset($rule['answers']) ? $rule['answers'] : array(),
+        ));
+        return ($cond === null) ? null : array('field' => $cond['field'], 'answers' => $cond['answers']);
+    }
+    $conds = array();
+    foreach ((is_array($rule['conds']) ? $rule['conds'] : array()) as $c) {
+        if (count($conds) >= pg_cf_rule_max_conds()) break;
+        $c = is_array($c) ? pg_cf_rule_cond_clean($c) : null;
+        if ($c !== null) $conds[] = $c;
+    }
+    if (empty($conds)) return null;
+    return array('join' => (isset($rule['join']) && $rule['join'] === 'any') ? 'any' : 'all', 'conds' => $conds);
+}
+
+// One condition cleaned: the field's name, a known test (`is` when none is
+// given), the answers trimmed, one per line, no repeats. Null without a
+// field, or without the answer its test needs.
+function pg_cf_rule_cond_clean($c)
+{
+    $field = pg_cf_clean_field_name((isset($c['field']) && is_scalar($c['field'])) ? (string)$c['field'] : '');
+    $op    = (isset($c['op']) && is_string($c['op']) && $c['op'] !== '') ? $c['op'] : 'is';
+    if ($field === '' || !in_array($op, pg_cf_rule_ops(), true)) return null;
+    $given = isset($c['answers']) ? $c['answers'] : array();
+    if (is_string($given)) $given = preg_split('/\r\n|\r|\n/', $given);
+    $answers = array();
+    foreach ((array)$given as $a) {
+        if (!is_scalar($a)) continue;
+        $a = mb_substr(trim((string)$a), 0, 255);
+        if ($a !== '' && !in_array($a, $answers, true)) $answers[] = $a;
+    }
+    if ($op === 'filled') {
+        $answers = array();
+    } elseif (empty($answers)) {
+        return null;
+    } elseif ($op === 'gt' || $op === 'lt') {
+        $answers = array($answers[0]);
+    }
+    return array('field' => $field, 'op' => $op, 'answers' => $answers);
+}
+
+/**
+ * A cleaned rule of either shape as array('join' => ..., 'conds' => ...);
+ * the first shape is one `is` condition.
+ *
+ * @param array $rule
+ * @return array
+ */
+function pg_cf_rule_conds($rule)
+{
+    if (!is_array($rule)) return array('join' => 'all', 'conds' => array());
+    if (isset($rule['conds']) && is_array($rule['conds'])) {
+        return array('join' => (isset($rule['join']) && $rule['join'] === 'any') ? 'any' : 'all', 'conds' => $rule['conds']);
+    }
+    if (!isset($rule['field'])) return array('join' => 'all', 'conds' => array());
+    return array('join' => 'all', 'conds' => array(array(
+        'field' => $rule['field'], 'op' => 'is', 'answers' => isset($rule['answers']) ? $rule['answers'] : array(),
+    )));
+}
+
+// A rule's key for a field: its name trimmed and without case.
+function pg_cf_rule_key($name)
+{
+    return mb_strtolower(trim((string)$name), 'UTF-8');
+}
+
+// A value's texts, trimmed: a list for a box group or a multiple pick list.
+function pg_cf_rule_texts($value)
+{
+    $out = array();
+    foreach ((is_array($value) ? $value : array($value)) as $v) {
+        if (is_string($v) || is_int($v) || is_float($v)) $out[] = trim((string)$v);
+    }
+    return $out;
+}
+
+// -1, 0 or 1 for two numbers (a decimal comma too), two ISO dates (with a
+// time or without) or two times of day (HH:MM, seconds optional, as a time
+// control posts them), null for anything else.
+function pg_cf_rule_compare($a, $b)
+{
+    $num  = '/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/';
+    $day  = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/';
+    $time = '/^\d{2}:\d{2}(?::\d{2})?$/';
+    if (preg_match($num, $a) && preg_match($num, $b)) {
+        $x = (float)str_replace(',', '.', $a);
+        $y = (float)str_replace(',', '.', $b);
+        return ($x < $y) ? -1 : (($x > $y) ? 1 : 0);
+    }
+    if ((preg_match($day, $a) && preg_match($day, $b)) || (preg_match($time, $a) && preg_match($time, $b))) {
+        $c = strcmp(str_replace('T', ' ', $a), str_replace('T', ' ', $b));
+        return ($c < 0) ? -1 : (($c > 0) ? 1 : 0);
+    }
+    return null;
+}
+
+// Whether one condition holds for the value of its field.
+function pg_cf_rule_cond_holds($cond, $value)
+{
+    $vals    = pg_cf_rule_texts($value);
+    $answers = pg_cf_rule_texts(isset($cond['answers']) ? $cond['answers'] : array());
+    $op      = isset($cond['op']) ? (string)$cond['op'] : 'is';
+    if ($op === 'filled') {
+        foreach ($vals as $v) if ($v !== '') return true;
+        return false;
+    }
+    if ($op === 'gt' || $op === 'lt') {
+        if (empty($answers)) return false;
+        foreach ($vals as $v) {
+            if (pg_cf_rule_compare($v, $answers[0]) === (($op === 'gt') ? 1 : -1)) return true;
+        }
+        return false;
+    }
+    $is = pg_cf_rule_answers_match($answers, $vals);
+    return ($op === 'is_not') ? !$is : $is;
+}
+
+/**
+ * Whether a rule (either shape) holds: true or false, null when no
+ * condition names a field given in $values (the rule asks nothing). $values
+ * are the answers of the fields by pg_cf_rule_key() of their name; a field
+ * with no entry, or a null one, is gone and its condition asks nothing.
+ * The JavaScript twin is PgFormRules.ruleHolds() (assets/js/pg_form_rules.js),
+ * both read tests/fixtures/form_rules/vectors.json. Pure.
+ *
+ * @param array $rule
+ * @param array $values
+ * @return bool|null
+ */
+function pg_cf_rule_holds($rule, $values)
+{
+    $r = pg_cf_rule_conds($rule);
+    $seen = 0;
+    $any = false;
+    $all = true;
+    foreach ($r['conds'] as $c) {
+        if (!is_array($c)) continue;
+        $k = pg_cf_rule_key(isset($c['field']) ? $c['field'] : '');
+        if (!isset($values[$k])) continue;
+        $h = pg_cf_rule_cond_holds($c, $values[$k]);
+        $seen++;
+        $any = $any || $h;
+        $all = $all && $h;
+    }
+    if ($seen === 0) return null;
+    return ($r['join'] === 'any') ? $any : $all;
+}
+
+/**
+ * The field rows a rule's conditions name, in order, each null when that
+ * field is gone; a condition naming $self_id (the rule's own field) is
+ * gone too when $self_id is given.
+ *
+ * @param array       $rule
+ * @param array       $fields  field rows, each with `id` and `name`
+ * @param string|null $self_id
+ * @return array
+ */
+function pg_cf_rule_field_rows($rule, $fields, $self_id = null)
+{
+    $rows = array();
+    foreach (pg_cf_rule_conds($rule)['conds'] as $c) {
+        $row = pg_cf_rule_other_field(array('r' => array('field' => isset($c['field']) ? $c['field'] : '')), $fields, 'r');
+        if ($row !== null && $self_id !== null && (string)$row['id'] === (string)$self_id) $row = null;
+        $rows[] = $row;
+    }
+    return $rows;
+}
+
+/**
+ * The answers a rule asks for, as pg_cf_rule_verdict() takes them:
+ * array('by_field' => <pg_cf_rule_key() of a field's name => its value>),
+ * read with $value_of($row) for each field the rule names that is there;
+ * null when none is.
+ *
+ * @param array       $rule
+ * @param array       $fields
+ * @param callable    $value_of
+ * @param string|null $self_id see pg_cf_rule_field_rows()
+ * @return array|null
+ */
+function pg_cf_rule_answers($rule, $fields, $value_of, $self_id = null)
+{
+    $by = array();
+    $conds = pg_cf_rule_conds($rule)['conds'];
+    foreach (pg_cf_rule_field_rows($rule, $fields, $self_id) as $i => $row) {
+        if ($row === null) continue;
+        $v = call_user_func($value_of, $row);
+        $by[pg_cf_rule_key($conds[$i]['field'])] = ($v === null) ? '' : $v;
+    }
+    return empty($by) ? null : array('by_field' => $by);
+}
+
+/**
+ * The attributes that carry a rule to the browser (pg_cf_validation_script()),
+ * $prefix being `data-pg-shown` or `data-pg-required`. A rule in the first
+ * shape keeps the first attributes: `-when` = the other field's id (its
+ * posted name, `id` or `id[]`) and `-answers` (JSON). A rule of conditions
+ * gets `-rule`, the rule as JSON with each field's id for its name and the
+ * conditions on gone fields left out. Empty when no field it names is there.
+ *
+ * @param array       $rule
+ * @param array       $fields
+ * @param string      $prefix
+ * @param string|null $self_id see pg_cf_rule_field_rows()
+ * @return array<string, string>
+ */
+function pg_cf_rule_attrs($rule, $fields, $prefix, $self_id = null)
+{
+    $json  = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+    $rows  = pg_cf_rule_field_rows($rule, $fields, $self_id);
+    if (!isset($rule['conds'])) {
+        if (empty($rows) || $rows[0] === null) return array();
+        return array(
+            $prefix . '-when'    => (string)(int)$rows[0]['id'],
+            $prefix . '-answers' => json_encode(array_values((array)$rule['answers']), $json),
+        );
+    }
+    $conds = array();
+    foreach (pg_cf_rule_conds($rule)['conds'] as $i => $c) {
+        if ($rows[$i] === null) continue;
+        $conds[] = array('field' => (string)(int)$rows[$i]['id'], 'op' => $c['op'], 'answers' => array_values((array)$c['answers']));
+    }
+    if (empty($conds)) return array();
+    return array($prefix . '-rule' => json_encode(array('join' => $rule['join'], 'conds' => $conds), $json));
 }
 
 // The form_fields.rules value for a field: its cleaned rules as JSON, or null
@@ -3074,23 +3494,24 @@ function pg_cf_rule_answers_match($answers, $value)
  * Which visitor rule a field's value breaks: '' (none), 'hidden',
  * 'min_date' or 'required'.
  *
- * $shown is the value of the field `shown_when` names, null when that field
- * does not exist (or is not given): a field whose `shown_when` answers it
- * does not hold is 'hidden', on submit and on save for later alike; it is
- * neither required nor kept (custom_form.php, pg_cf_shown_when_hidden()).
+ * $shown answers the fields `shown_when` names: array('by_field' => ...)
+ * from pg_cf_rule_answers(), or the one named field's value (a rule of one
+ * condition); null when none of them exists (or nothing is given). A field
+ * whose `shown_when` does not hold is 'hidden', on submit and on save for
+ * later alike; it is neither required nor kept (custom_form.php,
+ * pg_cf_shown_when_hidden()).
  *
  * $value is the field's value, an ISO date (Y-m-d) for a date field, or an
- * array for a box group. $other is the value of the field `required_when`
- * names, null when that field does not exist. A date before $today is
- * refused whenever it is given; an empty value is the required check's
- * business, and a value that is no ISO date the type check's. `required_when`
- * holds only for a submission ($submit), as a field's own `required` does.
+ * array for a box group. $other answers the fields `required_when` names,
+ * as $shown does. A date before $today is refused whenever it is given; an
+ * empty value is the required check's business, and a value that is no ISO
+ * date the type check's. `required_when` holds only for a submission
+ * ($submit), as a field's own `required` does.
  */
 function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = null)
 {
     $rules = is_array($rules) ? $rules : array();
-    if ($shown !== null && isset($rules['shown_when']['answers'])
-        && !pg_cf_rule_answers_match($rules['shown_when']['answers'], $shown)) {
+    if (isset($rules['shown_when']) && pg_cf_rule_verdict_holds($rules['shown_when'], $shown) === false) {
         return 'hidden';
     }
     $empty = is_array($value)
@@ -3103,11 +3524,27 @@ function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = nu
         return 'min_date';
     }
 
-    if ($submit && $empty && $other !== null && isset($rules['required_when']['answers'])
-        && pg_cf_rule_answers_match($rules['required_when']['answers'], $other)) {
+    if ($submit && $empty && isset($rules['required_when'])
+        && pg_cf_rule_verdict_holds($rules['required_when'], $other) === true) {
         return 'required';
     }
     return '';
+}
+
+// pg_cf_rule_holds() for the answers pg_cf_rule_verdict() is given: the
+// `by_field` list, or one value for every field the rule names; null
+// answers nothing.
+function pg_cf_rule_verdict_holds($rule, $given)
+{
+    if ($given === null) return null;
+    if (is_array($given) && array_key_exists('by_field', $given)) {
+        return pg_cf_rule_holds($rule, (array)$given['by_field']);
+    }
+    $by = array();
+    foreach (pg_cf_rule_conds($rule)['conds'] as $c) {
+        $by[pg_cf_rule_key(isset($c['field']) ? $c['field'] : '')] = $given;
+    }
+    return pg_cf_rule_holds($rule, $by);
 }
 
 /**
@@ -3115,10 +3552,11 @@ function pg_cf_rule_verdict($rules, $value, $other, $today, $submit, $shown = nu
  *
  * $fields are the form's field rows (`id`, `name`, `type`, `rules`), $values
  * the posted values by field id (a list for a box group). A field is hidden
- * when the field its rule names exists and its answer is not one of the
- * rule's; a hidden field answers nothing, so a field shown by it is hidden
- * as well. Worked out from "all shown" and only ever hiding more, so two
- * fields that show each other cannot flip back and forth. Pure.
+ * when its rule does not hold for the answers of the fields it names that
+ * are there (a gone field, or the field itself, asks nothing); a hidden
+ * field answers nothing, so a field shown by it is hidden as well. Worked
+ * out from "all shown" and only ever hiding more, so two fields that show
+ * each other cannot flip back and forth. Pure.
  */
 function pg_cf_shown_when_hidden($fields, $values)
 {
@@ -3130,17 +3568,18 @@ function pg_cf_shown_when_hidden($fields, $values)
     }
 
     $hidden = array();
+    $value_of = function ($row) use (&$hidden, $values) {
+        $oid = (string)$row['id'];
+        return (isset($hidden[$oid]) || !isset($values[$oid])) ? '' : $values[$oid];
+    };
     do {
         $changed = false;
         foreach ($rules as $i => $r) {
             $id = (string)$fields[$i]['id'];
             if (isset($hidden[$id])) continue;
-            $other = pg_cf_rule_other_field($r, $fields, 'shown_when');
-            // A rule that names its own field is not drawn in the browser
-            // (pg_cf_apply_field_bindings()), so the field is always shown.
-            if ($other === null || (string)$other['id'] === $id) continue;
-            $oid   = (string)$other['id'];
-            $shown = (isset($hidden[$oid]) || !isset($values[$oid])) ? '' : $values[$oid];
+            // A condition that names its own field is not drawn in the
+            // browser (pg_cf_rule_attrs()), so it asks nothing here either.
+            $shown = pg_cf_rule_answers($r['shown_when'], $fields, $value_of, $id);
             if (pg_cf_rule_verdict($r, '', null, '', false, $shown) === 'hidden') {
                 $hidden[$id] = true;
                 $changed = true;
@@ -3182,8 +3621,11 @@ function pg_cf_check_rules($liveform, $field, $fields, $submit)
     if ((string)$field['type'] === 'date' && is_string($value) && trim($value) !== '') {
         $value = prepare_form_data_for_input($value, 'date');
     }
-    $other_row = pg_cf_rule_other_field($rules, $fields);
-    $other     = ($other_row !== null) ? pg_cf_rule_value($liveform, $other_row) : null;
+    $other = isset($rules['required_when'])
+        ? pg_cf_rule_answers($rules['required_when'], $fields, function ($row) use ($liveform) {
+            return pg_cf_rule_value($liveform, $row);
+        })
+        : null;
 
     $verdict = pg_cf_rule_verdict($rules, $value, $other, pg_cf_rules_today(), $submit);
     if ($verdict === '') return;
@@ -3817,7 +4259,97 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
         if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $walk($c, $legend);
     };
     $walk($widget_tree, '');
+    // A star rating's answers are its numbers, whatever the markup holds.
+    foreach ($out as $key => $control) {
+        $out[$key] = pg_cf_kind_options($control);
+    }
     return $out;
+}
+
+/**
+ * The pages a form widget's controls carry a row on (`_cf.ids` keys), in
+ * id order. A widget in "new form" mode standing on several pages makes one
+ * form on each. Pure.
+ */
+function pg_cf_widget_tree_page_ids($tree)
+{
+    $ids  = array();
+    $walk = function ($n) use (&$walk, &$ids) {
+        if (!is_array($n)) return;
+        if (isset($n['props']['_cf']['ids']) && is_array($n['props']['_cf']['ids'])) {
+            foreach ($n['props']['_cf']['ids'] as $pid => $fid) {
+                if ((int)$pid > 0) $ids[(int)$pid] = true;
+            }
+        }
+        if (!empty($n['children']) && is_array($n['children'])) foreach ($n['children'] as $c) $walk($c);
+    };
+    $walk($tree);
+    $ids = array_keys($ids);
+    sort($ids);
+    return $ids;
+}
+
+/**
+ * The name a form widget was saved with ("Form name" typed while it stands
+ * on several pages), cut to the column; '' when it never was, and each page
+ * then keeps the name it has. Pure.
+ */
+function pg_cf_widget_form_name($config)
+{
+    if (!is_array($config) || !isset($config['form_name'])) return '';
+    return mb_substr(trim((string)$config['form_name']), 0, 100);
+}
+
+/**
+ * Keep "Form name", typed on a widget that stands on several pages, on the
+ * widget itself, so every page it stands on takes it at the save
+ * (`form_name` in its config). A blank name is never kept. Returns $widgets
+ * with the config as written.
+ */
+function _pg_cf_widget_keep_name($widgets, $page_id, $form_name)
+{
+    $form_name = mb_substr(trim((string)$form_name), 0, 100);
+    if ($form_name === '') return $widgets;
+    foreach ($widgets as $i => $w) {
+        $pages = pg_cf_widget_tree_page_ids($w['tree']);
+        if (!in_array((int)$page_id, $pages, true)) $pages[] = (int)$page_id;
+        if (count($pages) < 2) continue;
+        $cfg = is_array($w['config']) ? $w['config'] : array();
+        if (pg_cf_widget_form_name($cfg) !== $form_name) {
+            $cfg['form_name'] = $form_name;
+            db("UPDATE shared_components
+                SET system_region_config = '" . e(json_encode($cfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
+                    updated_at = " . time() . "
+                WHERE id = '" . (int)$w['id'] . "' LIMIT 1");
+            $widgets[$i]['config'] = $cfg;
+        }
+        break;
+    }
+    return $widgets;
+}
+
+/**
+ * The shared name of the first form widget on the page saved with one, and
+ * the pages that may hold it: this page and the widget's other pages that
+ * still place it. array('name' => '', 'pages' => array()) when none.
+ */
+function _pg_cf_widget_shared_name($widgets, $page_id)
+{
+    $page_id = (int)$page_id;
+    foreach ((array)$widgets as $w) {
+        $name = pg_cf_widget_form_name(isset($w['config']) ? $w['config'] : null);
+        if ($name === '') continue;
+        $pages = array($page_id);
+        foreach (pg_cf_widget_tree_page_ids($w['tree']) as $pid) {
+            if ($pid === $page_id) continue;
+            // A page the widget was taken off keeps its id in the tree; it is
+            // no longer this form and its name is not shared.
+            $json = (string)pg_page_tree_json($pid);
+            if (preg_match('/"sharedId":\s*"?' . (int)$w['id'] . '(?!\d)/', $json)) $pages[] = $pid;
+        }
+        return array('name' => $name, 'pages' => $pages);
+    }
+    return array('name' => '', 'pages' => array());
 }
 
 /**
@@ -3867,7 +4399,7 @@ function _pg_cf_page_form_widgets($page_id, $tree = null)
         if (!$owns) continue;
         $wt = json_decode((string)$row['tree_json'], true);
         if (!is_array($wt)) continue;
-        $out[] = array('id' => $sid, 'tree' => $wt, 'tree_json' => (string)$row['tree_json']);
+        $out[] = array('id' => $sid, 'tree' => $wt, 'tree_json' => (string)$row['tree_json'], 'config' => $cfg);
     }
     return $out;
 }
@@ -3979,6 +4511,19 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
     }
     unset($field);
 
+    // A widget saved with a name stands on all its pages under that name:
+    // this page takes it, and so do the other pages it stands on.
+    if (!is_array($settings)) $settings = array();
+    if (!empty($settings['form_name_shared'])) {
+        $widgets = _pg_cf_widget_keep_name($widgets, $page_id, isset($settings['form_name']) ? $settings['form_name'] : '');
+    }
+    unset($settings['form_name_shared']);
+    $shared = _pg_cf_widget_shared_name($widgets, $page_id);
+    if ($shared['name'] !== '') {
+        $settings['form_name']    = pg_cf_free_form_name($shared['name'], $shared['pages']);
+        $settings['__share_with'] = $shared['pages'];
+    }
+
     $form_name = trim((string)(isset($settings['form_name']) ? $settings['form_name'] : ''));
     if ($form_name === '') {
         $form_name = (string)db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
@@ -3992,9 +4537,19 @@ function pg_cf_reconcile_page_form($page_id, $user_id, $settings = array())
     // only into a form made just now).
     $had_form = (bool)db_value("SELECT id FROM custom_form_pages WHERE page_id = '$page_id' LIMIT 1");
 
-    $res = pg_cf_sync_page_form($page_id, array_values($wanted), $form_name, (int)$user_id,
-                                is_array($settings) ? $settings : array());
+    $res = pg_cf_sync_page_form($page_id, array_values($wanted), $form_name, (int)$user_id, $settings);
     $res['synced'] = true;
+
+    // The same name on the widget's other pages that already have a form;
+    // their fields, settings and submissions are left as they are.
+    if ($shared['name'] !== '' && empty($res['read_only'])) {
+        $others = array_diff(array_map('intval', $shared['pages']), array($page_id));
+        if ($others) {
+            db("UPDATE custom_form_pages SET form_name = '" . e($settings['form_name']) . "'
+                WHERE page_id IN (" . implode(',', $others) . ")
+                  AND form_name <> '" . e($settings['form_name']) . "'");
+        }
+    }
 
     // Translate on save: the form's new texts go to the engine.
     if (empty($res['read_only']) && function_exists('pg_tr_owner_auto_saved')) {

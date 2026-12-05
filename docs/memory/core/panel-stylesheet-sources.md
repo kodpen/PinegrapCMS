@@ -13,4 +13,7 @@ module: asset_lists
 - `pg_css_bundle_text('assets/css/backend.min.css')`: the sources joined as the build joins them, so a rule is found wherever its source file is. A test never reads `backend.src.css` by path (LF4 moved about 150 tests to it); a test of several sheets maps the bundle name to the reader (`isset(pg_css_bundles()[$sheet])`).
 - The Flows canvas harness gets the list from `pg_css_bundles()` (`tests/js/flows_canvas_server.php`) and links each source, or `backend.min.css` with `--min`.
 
+## What does a configured panel stylesheet address load?
+- A private-label address (`CONTROL_PANEL_STYLESHEET_URL`) loads alone. One whose path is the first source's (`/pinegrap/assets/css/backend.src.css`: the example in `data/config(default).php`, or a src-mode default saved with an older `?v=`) is followed by the other sources (`pg_control_panel_stylesheet_urls()`). Before the bug-hunt PR it loaded alone and the panel lost every later source's rules.
+
 Related: docs/memory/core/css-bundles.md, docs/memory/core/asset-list-files.md, docs/memory/workflow/large-file-growth-check.md

@@ -59,6 +59,20 @@ function test_content_review_next_date()
 	pg_assert_same(null, pg_content_review_next_date('', 3), 'no today: cleared');
 }
 
+function test_content_review_next_date_west_of_utc()
+{
+	// The target month's length must not depend on the site's zone: west of
+	// UTC, midnight UTC on the 1st is still the month before.
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('America/New_York');
+	$april = pg_content_review_next_date('2026-01-31', 3);
+	$march = pg_content_review_next_date('2026-12-31', 3);
+	date_default_timezone_set($zone);
+
+	pg_assert_same('2026-04-30', $april, '31 January + 3 months is 30 April, never 31 April');
+	pg_assert_same('2027-03-31', $march, '31 December + 3 months is 31 March, not 28 March');
+}
+
 function test_content_review_intervals()
 {
 	pg_assert_same(array(0, 3, 6, 12), pg_content_review_intervals(), 'not at all, 3, 6, 12 months');
@@ -124,6 +138,21 @@ function test_content_review_sweep_removes_gone_items()
 	pg_assert_false(strpos($sql[3], 'reviewed_at') !== false, 'when it was reviewed stays');
 	pg_assert_same(4, substr_count($all, 'LIMIT 250'), 'every statement is bounded');
 	pg_assert_false(stripos($all, 'CURDATE') !== false || stripos($all, 'NOW()') !== false, 'no database clock');
+}
+
+function test_content_review_sweep_releases_only_counted_items()
+{
+	$live = array('exists' => true, 'folder_id' => 4, 'in_bin' => false, 'collection' => 0);
+	$binned = array('exists' => true, 'folder_id' => 9, 'in_bin' => true, 'collection' => 0);
+	$record = array('exists' => true, 'folder_id' => 4, 'in_bin' => false, 'collection' => 1);
+	$no_collection = array('exists' => true, 'folder_id' => 4, 'in_bin' => false, 'collection' => 0);
+
+	pg_assert_true(pg_content_review_sweep_releases('page', $live, false), 'a live page whose person may no longer edit it becomes nobody\'s');
+	pg_assert_false(pg_content_review_sweep_releases('page', $live, true), 'a person who may edit the page stays');
+	pg_assert_false(pg_content_review_sweep_releases('page', $binned, false), 'a page in the Recycle Bin keeps its person: it can come back');
+	pg_assert_true(pg_content_review_sweep_releases('record', $record, false), 'a record whose person may no longer edit it becomes nobody\'s');
+	pg_assert_false(pg_content_review_sweep_releases('record', $no_collection, false), 'a record of a form no longer a collection keeps its person');
+	pg_assert_false(pg_content_review_sweep_releases('page', array('exists' => false), false), 'a gone item is left to the delete statements');
 }
 
 function test_content_review_hooks()

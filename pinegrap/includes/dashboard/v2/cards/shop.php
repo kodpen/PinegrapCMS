@@ -118,9 +118,9 @@ function pg_dashboard_v2_shop_url($can_orders, $can_reports, $days = 30, $now = 
 }
 
 /**
- * The Stock part's kicker and three tiles: products tracked with the pieces
- * under them, the stock value at the current price, and the products out of
- * stock, in the rose tone above zero and a link to the products list's out
+ * The Stock part's kicker and three tiles: the products whose stock is
+ * tracked (those at zero too) with the pieces under them, the stock value at
+ * the current price, and the products out of stock, in the rose tone above zero and a link to the products list's out
  * of stock filter for a reader the Operations Desk card gives that link.
  * The figures are now, whatever the card's period. Pure.
  *
@@ -138,7 +138,7 @@ function pg_dashboard_v2_shop_stock($summary, $can_list)
         'title' => lang('Stock'),
         'tiles' => array(
             array(
-                'label' => lang('Products with stock'),
+                'label' => lang('Products tracked'),
                 'text'  => pg_format_number($products, 0),
                 'note'  => lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number($pieces, 0), 'suffix' => ($pieces == 1) ? '' : 's')),
                 'tone'  => '',

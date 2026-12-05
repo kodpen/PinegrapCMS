@@ -22,7 +22,7 @@ module: sheet_import
 - The sheet goes to `pg_products_import_to_csv(…, $sheet)` / `erp_bank_statement_upload(…, $sheet)`. A one-sheet workbook, a CSV or unreadable names go on as before; the bank screen's file check is `pg_sheet_import_file()`.
 
 ## What is the CSV it writes?
-- UTF-8 without a mark, every cell quoted; a cell as `pg_sheet_cell_text()` gives it (boolean 1/0, date `Y-m-d`, with ` H:i:s` when it has a time). Rows above the header are dropped; a missing or empty row after it is a blank line, so a line number is the sheet row less those rows. A row is filled to the header's width.
+- UTF-8 without a mark, every cell quoted (backslashes: `sheet-read-dates-numbers.md`); a cell as `pg_sheet_cell_text()` gives it (boolean 1/0, date `Y-m-d`, with ` H:i:s` when it has a time). Rows above the header are dropped; a missing or empty row after it is a blank line, so a line number is the sheet row less those rows. A row is filled to the header's width.
 - Separator: the importer's own when it passes one (Translations: `;`, the export's), else the comma, or `;` (else tab) when a heading holds a comma.
 
 ## Which texts does a refusal show?

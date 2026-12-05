@@ -2971,9 +2971,14 @@ function _pg_dai_replace_text($tree, $index, $op)
 
     $changes = array();
     $total = 0;
+    $same = 0;
     $slot = &_pg_dai_at($tree, $path);
-    _pg_dai_replace_text_walk($slot, $pattern, $replace, $changes, $total);
+    _pg_dai_replace_text_walk($slot, $pattern, $replace, $changes, $total, $same);
     unset($slot);
+
+    if (($total === 0) && ($same > 0)) {
+        return $fail('replace: "' . pg_design_ai_cut($find) . '" already reads "' . pg_design_ai_cut($replace) . '" wherever it is found; nothing would change.');
+    }
 
     if ($total === 0) {
         return $fail('find: "' . pg_design_ai_cut($find) . '" is not in the words of ' . (($id !== '') ? $id . ' and what it holds' : 'the page') . ' (classes, addresses, bound words and <pg-keep> parts are not searched).', 'design_text_not_found');
@@ -3003,8 +3008,9 @@ function _pg_dai_replace_text($tree, $index, $op)
  * @param string $replace
  * @param array  $changes id, field, before, after of each text changed
  * @param int    $total   matches replaced
+ * @param int    $same    texts found that already read as asked
  */
-function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$total)
+function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$total, &$same)
 {
     if (!is_array($node) || (pg_design_ai_island_kind($node) !== '')) {
         return;
@@ -3029,9 +3035,17 @@ function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$tota
 
             $markup = ($spec[1] === 'inline');
             $count = 0;
-            $new = $markup ? pg_design_ai_replace_in_markup($value, $pattern, $replace, $count) : pg_design_ai_replace_in_words($value, $pattern, $replace, false, $count);
+            if ($markup) {
+                $new = pg_design_ai_replace_in_markup($value, $pattern, $replace, $count);
+            } elseif (($spec[0] === 'text') && ($node['type'] === 'semantic')) {
+                $new = pg_design_ai_replace_in_sentence($value, $pattern, $replace, $count);
+            } else {
+                $new = pg_design_ai_replace_in_words($value, $pattern, $replace, false, $count);
+            }
 
-            if (($count > 0) && ($new !== $value)) {
+            if (($count > 0) && ($new === $value)) {
+                $same++;
+            } elseif ($count > 0) {
                 pg_tr_field_set($node['props'], $spec[0], $new);
                 $total += $count;
                 $changes[] = array(
@@ -3046,7 +3060,7 @@ function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$tota
 
     if (!empty($node['children']) && is_array($node['children'])) {
         foreach (array_keys($node['children']) as $key) {
-            _pg_dai_replace_text_walk($node['children'][$key], $pattern, $replace, $changes, $total);
+            _pg_dai_replace_text_walk($node['children'][$key], $pattern, $replace, $changes, $total, $same);
         }
     }
 }
@@ -3055,8 +3069,9 @@ function _pg_dai_replace_text_walk(&$node, $pattern, $replace, &$changes, &$tota
  * The PCRE pattern replace_text searches with: the words as written, any
  * letter case when match_case is off (Turkish i, I, İ, ı alike, as the Find
  * and Replace screen reads them), and with whole_word no letter, digit or _
- * on either side. A typed space also finds a no-break space. No regular
- * expression: every character is literal.
+ * on either side. A typed space (or several) finds any run of white space,
+ * a line break and a no-break space included, as the page shows one space.
+ * No regular expression: every character is literal.
  *
  * @param string $find
  * @param bool   $match_case
@@ -3075,7 +3090,8 @@ function pg_design_ai_find_pattern($find, $match_case, $whole_word)
         $flags = 'iu';
     }
 
-    $body = str_replace(' ', '[ \x{00A0}]', $body);
+    // A run of white space reads as one space on the page.
+    $body = preg_replace('/ +/', '[\\s\\x{00A0}]+', $body);
 
     if ($whole_word) {
         $body = '(?<![\p{L}\p{N}_])(?:' . $body . ')(?![\p{L}\p{N}_])';
@@ -3111,6 +3127,39 @@ function pg_design_ai_replace_in_markup($html, $pattern, $replace, &$count = 0)
 
         $n = 0;
         $parts[$i] = pg_design_ai_replace_in_words($part, $pattern, $replace, true, $n);
+        $count += $n;
+    }
+
+    return implode('', $parts);
+}
+
+/**
+ * Replaces in a semantic element's text, a sentence with values: a {var:N}
+ * marker is where a child element is drawn (pg_sentence_layout()), never
+ * words, so only the words between the markers are read.
+ *
+ * @param string $text
+ * @param string $pattern pg_design_ai_find_pattern()
+ * @param string $replace written as is
+ * @param int    $count   set to the number of replacements
+ * @return string
+ */
+function pg_design_ai_replace_in_sentence($text, $pattern, $replace, &$count = 0)
+{
+    $count = 0;
+    $parts = preg_split('/(\{var:[1-9][0-9]?\})/', (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    if (!is_array($parts)) {
+        return (string) $text;
+    }
+
+    foreach ($parts as $i => $part) {
+        if (($i % 2 === 1) || ($part === '')) {
+            continue;
+        }
+
+        $n = 0;
+        $parts[$i] = pg_design_ai_replace_in_words($part, $pattern, $replace, false, $n);
         $count += $n;
     }
 
@@ -3987,6 +4036,46 @@ function pg_design_ai_ops_words_only($ops)
 }
 
 /**
+ * Whether each update's text leaves the markup of its element as it is: the
+ * same tags with the same attributes, in the same order, as the save would
+ * keep them (pg_design_ai_clean_inline()). A link, a class or a style that
+ * comes or goes with the words is a change of the layout. A semantic
+ * element's text is written without tags, and an unknown node is left to
+ * the operations' own check.
+ *
+ * @param array $tree the page as it is now
+ * @param mixed $ops  a list, one operation, or its JSON
+ * @return bool
+ */
+function pg_design_ai_ops_keep_markup($tree, $ops)
+{
+    $tags = function ($html) {
+        $dropped = array();
+        preg_match_all('~<[^>]*>~', pg_design_ai_clean_inline((string) $html, $dropped), $found);
+
+        return $found[0];
+    };
+
+    foreach ((array) pg_design_ai_ops_in($ops) as $op) {
+        if (!is_array($op) || (($op['op'] ?? '') !== 'update') || !array_key_exists('text', $op)) {
+            continue;
+        }
+
+        $node = pg_design_ai_node($tree, isset($op['node']) ? (string) $op['node'] : '');
+
+        if (!$node || (($node['type'] ?? '') !== 'content')) {
+            continue;
+        }
+
+        if ($tags(isset($node['props']['text']) ? $node['props']['text'] : '') !== $tags($op['text'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Why an application may not apply a proposal itself, or '' when it may:
  * only a pending proposal it made over the API on its own (no workspace
  * request, which the person who asked decides), changing words only.
@@ -4072,7 +4161,7 @@ function pg_design_ai_apply_to_page($user, $id)
     $result = pg_design_ai_apply_ops($tree, $ops);
 
     if (!$result['ok']) {
-        db("UPDATE design_proposals SET status = 'stale', error = '" . e(mb_substr($result['error'], 0, 250)) . "' WHERE id = '" . (int) $row['id'] . "'");
+        pg_design_ai_mark_stale($row['id'], $result['error']);
         return $fail(lang('The proposal no longer fits the page as it is now; ask again.'));
     }
 
@@ -4087,6 +4176,18 @@ function pg_design_ai_apply_to_page($user, $id)
         WHERE id = '" . (int) $row['id'] . "'");
 
     return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
+}
+
+/**
+ * Marks a pending proposal stale: its operations no longer find what they
+ * name on the page as it is now.
+ *
+ * @param int    $id
+ * @param string $error the operation's refusal, kept cut at 250 characters
+ */
+function pg_design_ai_mark_stale($id, $error)
+{
+    db("UPDATE design_proposals SET status = 'stale', error = '" . e(mb_substr((string) $error, 0, 250)) . "' WHERE id = '" . (int) $id . "' AND status = 'pending'");
 }
 
 /**

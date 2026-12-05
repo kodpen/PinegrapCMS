@@ -21,7 +21,7 @@ description: The Pinegrap logo (the squirrel's space window, the single-line wor
 - Nothing sits over the logo (owner, 2026-11-04): the short version that was a pill under the mascot is gone; it stays in the page title (`Pinegrap 26.11 | …`).
 
 ## What does the header show on a phone?
-- Below 768px the mascot alone; below 390px nothing, so the controls keep the row (`ui/panel-top-bar-phone.md`).
+- Below 768px the mascot alone, at every phone width down to 320px; the account button gives up its chevron to leave it room (#13273, `ui/panel-top-bar-phone.md`).
 
 ## What does private label change?
 - With `PRIVATE_LABEL` the header and the theme designer show `LOGO_URL` and the curtain the dots alone, as before.

@@ -109,7 +109,7 @@ if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), arra
         if ($bulk_action === 'edoc_bulk_send') {
             $bulk_applies = erp_edoc_invoice_can_send($bulk_invoice)['ok'];
         } elseif ($bulk_action === 'edoc_bulk_submit') {
-            $bulk_applies = ((string) $bulk_invoice['edoc_status'] === 'created');
+            $bulk_applies = (((string) $bulk_invoice['edoc_status'] === 'created') && (erp_edoc_invoice_submit_refusal($bulk_invoice) === ''));
         } else {
             $bulk_applies = ((string) ($bulk_invoice['edoc_external_id'] ?? '') !== '');
         }

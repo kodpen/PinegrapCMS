@@ -1,7 +1,11 @@
 # assets/js/workspace_flow.min.js
-# The flow canvas, then the quick setup's dialog (window.PGWsFlowQuick);
+# The flow canvas, the assistant box's Permissions tab
+# (window.PGWsFlowAssistPerm) and Limits and approval tab
+# (window.PGWsFlowAssistLimits), then the quick setup's dialog (window.PGWsFlowQuick);
 # the variable chips first, for the WhatsApp box's variables.
 
 assets/js/pg_var_chips.js
 assets/js/workspace_flow.js
+assets/js/workspace_flow_assist_perm.js
+assets/js/workspace_flow_assist_limits.js
 assets/js/workspace_flow_quick.js

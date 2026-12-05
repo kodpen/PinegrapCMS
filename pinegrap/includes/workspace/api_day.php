@@ -382,16 +382,28 @@ function ws_api_plan_item_input($params, $current = null)
 /**
  * The request field a refused plan item write names, or null when the refusal
  * is about a right: refused dates and a customer the owner cannot open are
- * the request's.
+ * the request's. An end before the start of a timed item on one day is its
+ * end time's fault, since no end date can mend it.
  *
  * @param string $field ws_event_save_check() field
+ * @param array  $data  ws_api_plan_item_input()
  * @return string|null
  */
-function ws_api_plan_item_refused_field($field)
+function ws_api_plan_item_refused_field($field, $data = array())
 {
     $fields = array('start' => 'start_date', 'end' => 'end_date', 'contact_id' => 'contact_id');
+    $field = (string) $field;
 
-    return $fields[(string) $field] ?? null;
+    if (($field === 'end') && !empty($data['start'])) {
+        $all_day = !empty($data['all_day']) || in_array(($data['kind'] ?? ''), array('leave', 'holiday'), true);
+        $end = ((string) ($data['end'] ?? '') !== '') ? (string) $data['end'] : (string) $data['start'];
+
+        if (!$all_day && ($end === (string) $data['start'])) {
+            return 'end_time';
+        }
+    }
+
+    return $fields[$field] ?? null;
 }
 
 /**
@@ -400,10 +412,11 @@ function ws_api_plan_item_refused_field($field)
  * the owner does not hold.
  *
  * @param array $result ws_event_save() or ws_event_save_check()
+ * @param array $data   ws_api_plan_item_input()
  */
-function ws_api_plan_item_refused($result)
+function ws_api_plan_item_refused($result, $data)
 {
-    $field = ws_api_plan_item_refused_field($result['field']);
+    $field = ws_api_plan_item_refused_field($result['field'], $data);
 
     if ($field !== null) {
         api_fail_validation($result['error'], $field);
@@ -415,12 +428,23 @@ function ws_api_plan_item_refused($result)
 /**
  * What a rehearsed plan item write would write (ws_event_save_check()).
  *
+ * The customer of a visit is echoed when the request sent it; one the item
+ * keeps is told only where the key may name it (ws_api_plan_item_contacts()),
+ * as GET shows it, else null.
+ *
  * @param array $checked
+ * @param bool  $sent     the request sent contact_id
+ * @param array $contacts ws_api_plan_item_would_contacts()
  * @return array
  */
-function ws_api_plan_item_would($checked)
+function ws_api_plan_item_would($checked, $sent, $contacts)
 {
     $item = $checked['item'];
+    $contact_id = (int) ($item['contact_id'] ?? 0);
+
+    if (($contact_id > 0) && !$sent && !(isset($contacts[$contact_id]) && ($contacts[$contact_id] !== null))) {
+        $contact_id = null;
+    }
 
     return array(
         'id'        => ((int) $checked['event_id'] > 0) ? (int) $checked['event_id'] : null,
@@ -431,8 +455,27 @@ function ws_api_plan_item_would($checked)
         'ends_at'   => api_time($item['ends_at']),
         'all_day'   => (bool) $item['all_day'],
         'people'    => array_values(array_map('intval', $item['people'])),
-        'contact_id' => (int) ($item['contact_id'] ?? 0),
+        'contact_id' => $contact_id,
     );
+}
+
+/**
+ * The customer a rehearsed write keeps, looked up as GET names it: none
+ * outside a dry run, when the request sent contact_id or the item names
+ * nobody.
+ *
+ * @param array $viewer
+ * @param array $params  the request
+ * @param array $checked ws_event_save_check()
+ * @return array ws_api_plan_item_contacts()
+ */
+function ws_api_plan_item_would_contacts($viewer, $params, $checked)
+{
+    if (!api_dry_run_requested() || array_key_exists('contact_id', $params) || ((int) ($checked['item']['contact_id'] ?? 0) <= 0)) {
+        return array();
+    }
+
+    return ws_api_plan_item_contacts($viewer, array(array('kind' => $checked['item']['kind'], 'contact_id' => $checked['item']['contact_id'])));
 }
 
 function ws_api_plan_items_create($params)
@@ -445,15 +488,15 @@ function ws_api_plan_items_create($params)
     $checked = ws_event_save_check($viewer, $data);
 
     if (!$checked['ok']) {
-        ws_api_plan_item_refused($checked);
+        ws_api_plan_item_refused($checked, $data);
     }
 
-    api_dry_run_stop('created', 'workspace_plan_item', ws_api_plan_item_would($checked));
+    api_dry_run_stop('created', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
 
     $result = ws_event_save($viewer, $data);
 
     if (!$result['ok']) {
-        ws_api_plan_item_refused($result);
+        ws_api_plan_item_refused($result, $data);
     }
 
     api_ok(ws_api_plan_item_present($viewer, ws_api_plan_item_or_404($result['event_id'])), 201);
@@ -472,15 +515,15 @@ function ws_api_plan_items_update($params)
     $checked = ws_event_save_check($viewer, $data);
 
     if (!$checked['ok']) {
-        ws_api_plan_item_refused($checked);
+        ws_api_plan_item_refused($checked, $data);
     }
 
-    api_dry_run_stop('updated', 'workspace_plan_item', ws_api_plan_item_would($checked));
+    api_dry_run_stop('updated', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
 
     $result = ws_event_save($viewer, $data);
 
     if (!$result['ok']) {
-        ws_api_plan_item_refused($result);
+        ws_api_plan_item_refused($result, $data);
     }
 
     api_ok(ws_api_plan_item_present($viewer, ws_api_plan_item_or_404($event['id'])));
@@ -835,6 +878,20 @@ function ws_api_my_day_schema()
     );
 }
 
+/**
+ * What the day asks ws_tasks_list() for its due tasks: the owner's open ones
+ * due today or before, the earliest first. An undated task stored as
+ * 0000-00-00 sorts before every date, so the first day is set too, or such
+ * tasks would take the 50 places.
+ *
+ * @param string $today Y-m-d
+ * @return array
+ */
+function ws_api_my_day_due_filters($today)
+{
+    return array('scope' => 'mine', 'status' => 'open', 'from' => '0001-01-01', 'to' => $today, 'limit' => 50);
+}
+
 function ws_api_my_day_get($params)
 {
     $viewer = ws_api_viewer();
@@ -880,7 +937,7 @@ function ws_api_my_day_get($params)
         // Due today or before, the earliest first.
         $ids = array();
 
-        foreach (ws_tasks_list($viewer, array('scope' => 'mine', 'status' => 'open', 'to' => $today, 'limit' => 50)) as $brief) {
+        foreach (ws_tasks_list($viewer, ws_api_my_day_due_filters($today)) as $brief) {
             if ($brief['due_date'] !== null) {
                 $ids[] = (int) $brief['id'];
             }

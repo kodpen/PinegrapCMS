@@ -7,7 +7,8 @@
  * top, its tracks, speakers, figures, what attendees say and the coming
  * events; the programme by day and track, the speakers with their talks,
  * the venue with travel and hotels, the about page with the sponsors, the
- * coming events with each event's own page, a registration the attendee
+ * coming events with each event's own page, the events calendar by the
+ * month with an event page to book a place, a registration the attendee
  * follows from their account (the registration's own page with its
  * messages, and My Registrations), the passes on a tickets page (with the
  * product, cart, checkout and order pages when the shop is on), a contact
@@ -29,7 +30,10 @@
  * newsletter's contact group ('contact_groups'), both made once and found
  * again by their names the next time (_pg_tpl_catalog(),
  * _pg_tpl_contact_groups()). The shop pages need the shop ('requires'
- * on each page); the tickets page is always there.
+ * on each page); the tickets page is always there. Publish switches on
+ * what the template needs ('features'): the forms, the shop, Calendars and
+ * Tickets, so a pass sold and a place booked in the calendar each come as
+ * a ticket with its code.
  *
  * An event is a record of the Events form, dated when the template is
  * opened and listed from today on. A registration is a record of the
@@ -172,11 +176,13 @@ $events_css = implode("\n", array(
 
 return array(
     'name'        => lang('Events and Conferences'),
-    'version'     => '2.0.1',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 65,
     'icon'        => 'bi-calendar2-event',
-    'description' => lang('An events and conference organiser: the annual conference\'s programme by day and track, the speakers, the venue, coming events with online registration the attendee follows from their account, passes on a tickets page, news, an inbox, a staff area with the registrations and a help center that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'description' => lang('An events and conference organiser: the annual conference\'s programme by day and track, the speakers, the venue, coming events with online registration the attendee follows from their account, an events calendar with places to book, passes on a tickets page that come as tickets with a code, news, an inbox, a staff area with the registrations and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -184,6 +190,8 @@ return array(
     // look and palette.
     'look'        => 'modern-soft',
     'palette'     => 'aurora',
+    'palettes'    => array('plum', 'berry', 'aurora'),
+    'looks'       => array('modern-soft', 'layered'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -192,6 +200,7 @@ return array(
         lang('Coming events added from the panel, each with its own page, and a registration the attendee follows with its status and messages from their account.'),
         lang('A tickets page with what each pass includes; with the shop on, the passes are sold as products with cart and checkout.'),
         lang('A staff area with the registrations, the conversations with attendees and the forms for events and news, and a help center that searches the whole site.'),
+        lang('An events calendar by the month whose places are booked from each event\'s page, and passes and places that come as tickets with a code to check in at the door.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

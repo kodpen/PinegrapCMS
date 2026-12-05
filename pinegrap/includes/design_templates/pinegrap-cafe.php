@@ -11,7 +11,8 @@
  * a photo), listed category by category in tabs and kept by the staff; the
  * cafés with their hours; a corporate page with the catering packages and a
  * quote request the company follows from its account; the coming events,
- * kept like the menu; a table booking the guest follows from their account;
+ * kept like the menu; a table booking the guest follows from their account,
+ * and a booking page that takes a free time at once (the booking widget);
  * careers with the open positions and an application form that takes a
  * CV; the about page, a blog with its post page, a contact page whose
  * messages become conversations (the inbox and the conversation page), the
@@ -25,6 +26,11 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). There is no catalog: the café sells at its
  * counters, not online.
+ *
+ * The contact page shows the cafés (the Café Places collection) as cards
+ * with a search box, on a map once the Maps feature is on. Publish
+ * switches on what the template needs ('features') and makes the booking
+ * page's sample tables and hours ('booking').
  *
  * A table booking is a record of the Reservations form, a quote request one
  * of the Catering Requests form. A visitor without an account gets one
@@ -176,7 +182,8 @@ $photo = function ($seed, $w, $h) {
 
 // The cafés, in the order the pages list them. Each has its section on the
 // cafés page (#cafe-<key>), the words a visitor may search for, its hours
-// (Monday to Friday, Saturday, Sunday) and what it offers.
+// (Monday to Friday, Saturday, Sunday), what it offers, and where it is
+// for the contact page's map: its latitude, longitude and the way there.
 $cafes = array(
     'old_town' => array(
         'name'     => lang('Old Town'),
@@ -188,6 +195,9 @@ $cafes = array(
         'week'     => array('07:30–22:00', '07:30–22:00', '07:30–22:00'),
         'features' => array(array('bi-fire', lang('Roastery on site')), array('bi-sun', lang('Terrace')), array('bi-wifi', lang('Free Wi-Fi'))),
         'seed'     => 'old-town',
+        'lat'      => '41.0086',
+        'lng'      => '28.9802',
+        'way'      => lang('The tram stops on the market square; the car parks are on the streets around it.'),
         'topics'   => lang('old town, market square, terrace, roastery, first café'),
     ),
     'riverside' => array(
@@ -200,6 +210,9 @@ $cafes = array(
         'week'     => array('08:00–23:00', '08:00–23:00', '08:00–23:00'),
         'features' => array(array('bi-water', lang('Sea view')), array('bi-music-note-beamed', lang('Live music on Fridays')), array('bi-people', lang('Room for private events'))),
         'seed'     => 'riverside',
+        'lat'      => '41.0225',
+        'lng'      => '28.9770',
+        'way'      => lang('Five minutes on foot from the ferry pier, along the harbour walk.'),
         'topics'   => lang('riverside, harbour, sea view, live music, private events, late opening'),
     ),
     'business' => array(
@@ -212,6 +225,9 @@ $cafes = array(
         'week'     => array('07:00–19:00', lang('Closed'), lang('Closed')),
         'features' => array(array('bi-briefcase', lang('Meeting tables')), array('bi-plug', lang('Power at every table')), array('bi-bag-heart', lang('Order ahead for pick-up'))),
         'seed'     => 'business',
+        'lat'      => '41.0815',
+        'lng'      => '29.0110',
+        'way'      => lang('The metro exit is in front of the tower; enter from the street side.'),
         'topics'   => lang('business district, office, meeting, pick-up, weekdays'),
     ),
 );
@@ -503,6 +519,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $cafes, $a
                     $list(array(
                         $link(lang('Menu'), '{{page:menu}}', $plain),
                         $link(lang('Book a Table'), '{{page:reservation}}', $plain),
+                        $link(lang('Book a Table Online'), '{{page:book_online}}', $plain),
                         $link(lang('My Reservations'), '{{page:my_reservations}}', $plain),
                         $link(lang('Events & Workshops'), '{{page:events}}', $plain),
                         $link(lang('Blog'), '{{page:blog}}', $plain),
@@ -592,6 +609,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Blog Post')),
                 $item('staff_entry', lang('Add to the Staff Directory')),
+                $item('place_entry', lang('Add a Café to the Map')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
@@ -2147,6 +2165,58 @@ $pages[] = array(
     )),
 );
 
+// The map of the cafés on the contact page: the "Map of places" block of
+// the palette (Locations: Map of Places) drawn with its own structure,
+// classes and data attributes. assets/js/pg_map.js fills it on the site
+// from the page's form list (the Café Places collection, cafe_places
+// below): a card per café with its address, hours, phone and directions,
+// and a map once Site Settings › Features › Maps is on; until then the
+// still picture leaves and the cards take the row. The sample card is the
+// canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 190C80 170 120 215 200 200S330 150 400 170V260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<rect x="250" y="30" width="90" height="60" rx="10" fill="currentColor" fill-opacity=".08"/>'
+    . '<path d="M0 70H400M0 140H400M90 0V260M210 0V260M320 0V260M30 0L180 260" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M120 52c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/>'
+    . '<path d="M210 112c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/>'
+    . '<path d="M300 162c-11 0-20 9-20 20 0 15 20 36 20 36s20-21 20-36c0-11-9-20-20-20Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="120" cy="72" r="7"/><circle cx="210" cy="132" r="7"/><circle cx="300" cy="182" r="7"/></g></svg>';
+$map_block = function () use ($el, $heading, $para, $link, $span, $row, $col, $attr, $map_picture, $cafes) {
+    $c = $cafes['old_town'];
+    $sample = $el('li', 'pg-map-card', lang('Place'), array(
+        $heading('h3', $c['name'], 'h6 mb-1'),
+        $para($c['address'], 'mb-1'),
+        $para($c['hours'], 'mb-1 text-body-secondary small'),
+        $link($c['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+        $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+            $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+        )),
+    ), array('_attrs' => array($attr('data-pg-map-sample', ''))));
+    return $el('div', '', lang('Map of Places'), array(
+        $el('div', 'mb-4', lang('Search'), array(
+            $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+                array('_attrs' => array($attr('for', 'cf-map-q')))),
+            $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+                $attr('type', 'search'), $attr('id', 'cf-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+            ))),
+        )),
+        $row(array(
+            $col(array(
+                $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                    array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+                ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+            ), '', '7'),
+            $col(array(
+                $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                    $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+                ))),
+                $el('ul', 'pg-map-list', lang('Places'), array($sample), array('_attrs' => array($attr('data-pg-map-list', '')))),
+            ), '', '5'),
+        ), '4'),
+    ), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+};
+
 // Contact: a message to the café; the staff are told, the sender gets a
 // reply. Private events and lost property are asked about here too.
 $pages[] = array(
@@ -2193,7 +2263,10 @@ $pages[] = array(
                             )),
                             $heading('h3', lang('Opening hours'), 'h6 fw-bold mb-2'),
                             $hours('row small mb-3', true),
-                            $link(lang('All our cafés'), '{{page:locations}}', 'small fw-semibold link-primary text-decoration-none'),
+                            $el('div', 'd-flex flex-wrap column-gap-3 row-gap-1', lang('Links'), array(
+                                $link(lang('All our cafés'), '{{page:locations}}', 'small fw-semibold link-primary text-decoration-none'),
+                                $link(lang('How to get here'), '#getting-here', 'small fw-semibold link-primary text-decoration-none'),
+                            )),
                         )),
                         $el('div', 'p-4 rounded-4 border mt-4', lang('Inbox Note'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
@@ -2205,6 +2278,15 @@ $pages[] = array(
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
+            )),
+        )),
+        // Where the cafés are: on the map, with the way to each (the search
+        // marks this section 'Getting Here').
+        $el('section', 'py-5 border-top', lang('Getting Here'), array(
+            $container(array(
+                $section_header(lang('Find us'), lang('How to get here')),
+                $map_block(),
+                $widget('cafe_places'),
             )),
         )),
     )),
@@ -2331,6 +2413,14 @@ $pages[] = array(
                                 lang('Need to change or cancel? Write under your booking.'),
                             ), 'list-unstyled small mb-0'),
                         )),
+                        $el('div', 'p-4 rounded-4 border mb-4', lang('Book a Table Online'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-lightning-charge', 'text-primary'),
+                                $span(lang('Pick a free time now'), '', lang('Text')),
+                            )),
+                            $para(lang('A table for two or four, or a meeting table: choose a free time and it is yours as soon as you confirm.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Table Online'), '{{page:book_online}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
                         $el('div', 'p-4 rounded-4 border', lang('Opening hours'), array(
                             $heading('h2', lang('Opening hours'), 'h5 fw-bold mb-3'),
                             $hours('row small mb-0', true),
@@ -2339,6 +2429,45 @@ $pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+    ), false),
+);
+
+// Book online: the booking widget's starter (the table, the day, the free
+// time, the guest's details) beside the way to ask for a table instead,
+// for a café, a seat or a group the widget cannot choose.
+$pages[] = array(
+    'key'              => 'book_online',
+    'name'             => lang('book-a-table-online'),
+    'folder'           => 'public',
+    'title'            => lang('Book a Table Online'),
+    'meta_description' => lang('Book a table online: pick a free time for two, for four or at a meeting table, and it is yours as soon as you confirm.'),
+    'tree'             => $page(array(
+        $page_header(lang('Book a Table Online'), lang('Pick a table and a free time; it is yours as soon as you confirm, and the confirmation comes by e-mail.')),
+        $el('section', 'py-5', lang('Content'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', 'card border-0 shadow-sm', lang('Booking Card'), array(
+                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('booking_slots'))),
+                        )),
+                    ), '', '8'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-4 bg-body-tertiary mb-4', lang('Request'), array(
+                            $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
+                                $icon('bi-chat-square-text', 'text-primary'),
+                                $span(lang('Rather ask first?'), '', lang('Text')),
+                            )),
+                            $para(lang('A particular café, a terrace table or nine or more of you: send a booking request and we confirm it by e-mail.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Book a Table'), '{{page:reservation}}', 'btn btn-sm btn-outline-primary px-3'),
+                        )),
+                        $el('div', 'p-4 rounded-4 border', lang('Opening hours'), array(
+                            $heading('h2', lang('Opening hours'), 'h5 fw-bold mb-3'),
+                            $hours('row small mb-0', true),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), array('id' => 'book-online', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
     ), false),
 );
 
@@ -2764,6 +2893,32 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+// The cafés on the contact page's map (its Café Places list): the
+// coordinates come from the two number fields, the rest from the fields'
+// names (name, address, hours, phone). The three cafés are written in when
+// the form is made, so the map does not open empty.
+$place_records = array();
+foreach ($cafes as $c) {
+    $place_records[] = array(
+        'name'         => $c['name'],
+        'address'      => $c['address'],
+        'hours'        => $c['hours'],
+        'phone'        => $c['phone'],
+        'latitude'     => $c['lat'],
+        'longitude'    => $c['lng'],
+        'getting_here' => $c['way'],
+    );
+}
+$pages[] = $staff_form_page('place_entry', lang('add-a-cafe-to-the-map'), lang('Add a Café to the Map'),
+    lang('Each café is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Café Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The café is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => $place_records,
     ));
 
 // The help center: a search over the whole site - pages and the parts of
@@ -3504,6 +3659,14 @@ $widgets = array(
         )),
     ),
 
+    // A table at a free time: the booking widget's own starter layout.
+    'booking_slots' => array(
+        'page'   => 'book_online',
+        'slug'   => lang('booking'),
+        'config' => array('regionType' => 'booking'),
+        'tree'   => 'starter',
+    ),
+
     // One booking: its details and status; the messages follow as
     // comments.
     'reservation_detail' => array(
@@ -3839,6 +4002,37 @@ $widgets = array(
         )),
     ),
 
+    // The cafés under the map, with the way to each: the form list the map
+    // block reads its places from (places.php takes the page's first form
+    // list), public, every café on one page.
+    'cafe_places' => array(
+        'page'   => 'contact',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No places yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Place Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $cafes['old_town']['name'], 'h6 fw-bold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('Getting Here'), array(
+                                $span($cafes['old_town']['way'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6', '4'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+
     // The blog: every post, newest first, with a search over the posts.
     'blog_list' => array(
         'page'   => 'blog',
@@ -4019,6 +4213,30 @@ $widgets = array(
                 $col(array($field('cf-staff-phone', lang('Phone'), $input('cf-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('cf-staff-bio', lang('A few words'), $textarea('cf-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A café on the map: its name, address, hours and phone as the map's
+    // cards show them, its latitude and longitude for the marker, and the
+    // way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('cf-place-name', lang('Name'), $input('cf-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('cf-place-phone', lang('Phone'), $input('cf-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('cf-place-address', lang('Address'), $input('cf-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('cf-place-hours', lang('Opening hours'), $input('cf-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('cf-place-lat', lang('Latitude'), $input('cf-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array('step' => 'any', 'min' => '-90', 'max' => '90')))), '6'),
+                $col(array($field('cf-place-lng', lang('Longitude'), $input('cf-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array('step' => 'any', 'min' => '-180', 'max' => '180')))), '6'),
+            ), '3'),
+            $field('cf-place-way', lang('How to get here'), $textarea('cf-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),
@@ -4590,8 +4808,12 @@ $search_sections = array(
     'privacy' => array(
         '#your-data' => array('your-data', lang('privacy, personal data, consent, delete my data')),
     ),
+    'book_online' => array(
+        '#book-online' => array('book-online', lang('book a table, free time, table for two, table for four, meeting table, book now')),
+    ),
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, head office, opening hours')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, how to get here, parking, metro, tram, ferry')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -4625,25 +4847,51 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.2.2',
+    'version'     => '1.3.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // booking, catering and contact pages are, and the contact page's map.
+    'features'    => array('forms', 'maps'),
+    // Sample bookings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): prices in
+    // minor units, the weekly hours of the staff member, within the hours
+    // of the cafés.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Table for two'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('Table for four'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Meeting table'), 'minutes' => 60, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '21:00')),
+            2 => array(array('08:00', '21:00')),
+            3 => array(array('08:00', '21:00')),
+            4 => array(array('08:00', '21:00')),
+            5 => array(array('08:00', '21:00')),
+            6 => array(array('08:00', '21:00')),
+            7 => array(array('08:00', '21:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 60,
     'icon'        => 'bi-cup-hot',
     // The picture on the template's card and beside the designs made from
     // it: a café's home page (pg_design_thumb_svg()).
     'thumb'       => 'cafe',
-    'description' => lang('A coffee company with several cafés: a menu the staff keep dish by dish, in tabs with prices and diet tags, the cafés and their hours, catering packages with a quote request the company follows from its account, table bookings, events and workshops, careers with an application form, a blog, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A coffee company with several cafés: a menu the staff keep dish by dish, in tabs with prices and diet tags, the cafés and their hours on a map, catering packages with a quote request the company follows from its account, table bookings by request or at a free time online, events and workshops, careers with an application form, a blog, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor.
     'look'        => 'organic',
     'palette'     => 'cocoa',
+    'palettes'    => array('clay-sky', 'terracotta', 'cocoa'),
+    'looks'       => array('organic', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('A menu kept as records: each dish in its category\'s tab with its price, diet tags, badge and photo, and the favourites on the home page.'),
         lang('Table bookings and catering quotes: each request gets its own page with a status and messages, listed in the guest\'s account.'),
+        lang('Online booking at a free time for a table or a meeting table, and the cafés on a map on the contact page.'),
         lang('The cafés with their hours, events and workshops the staff keep, and careers with an application form that takes a CV.'),
         lang('A staff area with the coming bookings and the newest catering requests, a help center that searches the whole site and the café\'s letter for e-mail campaigns.'),
     ),
@@ -4680,6 +4928,12 @@ return array(
     'pages'       => $pages,
 
     'widgets'     => $widgets,
+
+    // The Map of places block's rules (the cards' grid, the picture) in
+    // the User Styles, from the block's own family.
+    'assets'      => array(
+        'css' => pg_design_template_user_styles(array('locations-map')),
+    ),
 
     'shared'      => array(
         'account_bar'  => array('name' => lang('Café Account Bar'), 'tree' => $account_bar_tree()),

@@ -274,6 +274,46 @@ function ws_mail_phone_kind_text($kind)
 }
 
 /**
+ * When a received phone message was sent: the provider's time, else now; a
+ * time ahead of the clock counts as now. WhatsApp's 24 hours and the SMS
+ * answer's 7 days run from it. Pure.
+ *
+ * @param int $at  the provider's time, 0 when it gave none
+ * @param int $now
+ * @return int
+ */
+function ws_mail_phone_received_at($at, $now)
+{
+    return (((int) $at > 0) && ((int) $at <= (int) $now)) ? (int) $at : (int) $now;
+}
+
+/**
+ * Where a received phone message goes: the open conversation of its number
+ * in that conversation's own channel, while the channel is there and not
+ * archived; else a new conversation in the box's channel. A conversation
+ * left in an archived channel (the card pointed the box elsewhere, then the
+ * old channel was archived) would otherwise turn away every message of its
+ * number. Pure.
+ *
+ * @param array|null $conversation         the newest conversation not closed
+ * @param array|null $conversation_channel its channel
+ * @param array|null $box_channel          the box's channel now
+ * @return array conversation (null: open a new one), channel (null: refused)
+ */
+function ws_mail_phone_ingest_place($conversation, $conversation_channel, $box_channel)
+{
+    $live = function ($channel) {
+        return (is_array($channel) && ((int) ($channel['archived_at'] ?? 0) === 0)) ? $channel : null;
+    };
+
+    if (is_array($conversation) && $live($conversation_channel)) {
+        return array('conversation' => $conversation, 'channel' => $conversation_channel);
+    }
+
+    return array('conversation' => null, 'channel' => $live($box_channel));
+}
+
+/**
  * Brings a received WhatsApp message into the box's channel: it joins the
  * newest conversation of the number that is not closed, or opens one. The
  * whatsapp_inbox row stays as it is (the bell notice and the contact's
@@ -324,15 +364,18 @@ function ws_mail_phone_ingest($box, $message, $now)
         WHERE box_id = '" . $box_id . "' AND customer_phone = '" . e($digits) . "' AND status <> 'closed'
         ORDER BY id DESC LIMIT 1");
     $conversation = is_array($conversation) ? $conversation : null;
-    $channel = ws_channel($conversation ? (int) $conversation['channel_id'] : (int) $box['channel_id']);
+    $place = ws_mail_phone_ingest_place($conversation, $conversation ? ws_channel((int) $conversation['channel_id']) : null,
+        ws_channel((int) $box['channel_id']));
+    $conversation = $place['conversation'];
+    $channel = $place['channel'];
 
-    if (!$channel || ((int) $channel['archived_at'] > 0)) {
+    if (!$channel) {
         return array_merge($result, array('reason' => 'no_channel'));
     }
 
     $text = trim((string) $message['text']);
     $name = mb_substr(trim((string) $message['name']), 0, 255);
-    $at = ((int) $message['at'] > 0) ? (int) $message['at'] : (int) $now;
+    $at = ws_mail_phone_received_at((int) $message['at'], (int) $now);
 
     $written = db_q("INSERT INTO ws_mail_items (box_id, direction, rfc_message_id, rfc_message_hash, from_email, from_name, subject, body_text, auth, sent_at, created_at)
         VALUES (?, 'in', ?, ?, ?, ?, '', ?, 'pass', ?, ?)", array(
@@ -340,8 +383,15 @@ function ws_mail_phone_ingest($box, $message, $now)
         ));
     $item_id = $written ? (int) mysqli_insert_id(db::$con) : 0;
 
+    // The unique key turns away a second delivery of the same message read
+    // at the same moment (a webhook Meta sends again before the first one
+    // ended): it is the duplicate, so its stop word is not written twice.
     if ($item_id <= 0) {
-        return array_merge($result, array('reason' => 'not_saved'));
+        $existing = (int) db_value("SELECT id FROM ws_mail_items WHERE box_id = '" . $box_id . "' AND rfc_message_hash = '" . e($hash) . "'");
+
+        return ($existing > 0)
+            ? array_merge($result, array('status' => 'duplicate', 'item_id' => $existing))
+            : array_merge($result, array('reason' => 'not_saved'));
     }
 
     $body = ws_mail_message_body(($text !== '') ? $text : ws_mail_phone_kind_text((string) $message['kind']));
@@ -353,7 +403,11 @@ function ws_mail_phone_ingest($box, $message, $now)
         $parent_id = ($card && ((int) $card['channel_id'] === (int) $channel['id']) && ((int) $card['deleted_at'] === 0)) ? (int) $card['id'] : 0;
         $message_id = ws_mail_message_write($channel['id'], $parent_id, $item_id, $body, 0, '', $now);
 
-        db("UPDATE ws_mail_conversations SET last_in_at = '" . (int) $now . "', status = 'open', closed_at = 0, updated_at = '" . (int) $now . "'
+        // The answer window counts from the customer's message, not from
+        // when it was read: a webhook Meta retries or an SMS inbox polled
+        // later brings it in late, and one arriving out of order never
+        // moves the window back.
+        db("UPDATE ws_mail_conversations SET last_in_at = GREATEST(last_in_at, '" . $at . "'), status = 'open', closed_at = 0, updated_at = '" . (int) $now . "'
             WHERE id = '" . $conversation_id . "'");
 
         if ($parent_id > 0) {
@@ -367,7 +421,7 @@ function ws_mail_phone_ingest($box, $message, $now)
         db_q("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, customer_phone, contact_id, user_id,
                 status, first_in_at, last_in_at, created_at, updated_at)
             VALUES (?, ?, '', '', ?, ?, ?, 0, 'open', ?, ?, ?, ?)", array(
-                $box_id, (int) $channel['id'], $name, $digits, $contact_id, (int) $now, (int) $now, (int) $now, (int) $now,
+                $box_id, (int) $channel['id'], $name, $digits, $contact_id, $at, $at, (int) $now, (int) $now,
             ));
 
         $conversation_id = (int) mysqli_insert_id(db::$con);

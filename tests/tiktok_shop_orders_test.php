@@ -99,6 +99,7 @@ function test_tiktok_shop_order_packages_from_the_detail()
 	pg_assert_same('1152321127278713123', $package['remote_package_id']);
 	pg_assert_same('AWAITING_SHIPMENT', $package['remote_status']);
 	pg_assert_same(1764600000, $package['placed_at']);
+	pg_assert_same(1764590000, $package['ordered_at'], 'the creation time dates the order');
 	pg_assert_same('GBP', $package['currency']);
 	pg_assert_false(isset($package['notice']));
 	pg_assert_false(isset($package['tracking']));
@@ -392,4 +393,52 @@ function test_tiktok_shop_ship_package_refusals()
 	$package['parcel']['number'] = '';
 	pg_assert_false(mp_tiktok_shop_ship_package(tiktok_orders_account(), $package, '', tiktok_orders_call(array(), $calls))['ok']);
 	pg_assert_same(0, count($calls));
+}
+
+function test_tiktok_shop_ship_package_already_shipped()
+{
+	// A Ship Package whose answer was lost got through: the package is
+	// shipped with the parcel's number, so it is not sent a second time.
+	$calls = array();
+	$result = mp_tiktok_shop_ship_package(tiktok_orders_account(), tiktok_orders_package(), '', tiktok_orders_call(array(
+		array(200, 'package-detail-shipped.json')), $calls));
+
+	pg_assert_true($result['ok']);
+	pg_assert_same('AWAITING_COLLECTION', $result['data']['remote_status']);
+	pg_assert_same(1, count($calls));
+
+	// Shipped in Seller Center with another number: refused with that
+	// number, nothing sent.
+	$calls = array();
+	$package = tiktok_orders_package();
+	$package['parcel']['number'] = 'RM999999999GB';
+	$result = mp_tiktok_shop_ship_package(tiktok_orders_account(), $package, '', tiktok_orders_call(array(
+		array(200, 'package-detail-shipped.json')), $calls));
+
+	pg_assert_false($result['ok']);
+	pg_assert_false($result['retry']);
+	pg_assert_true(strpos($result['error'], 'RM123456785GB') !== false);
+	pg_assert_same(1, count($calls));
+}
+
+function test_tiktok_shop_order_shipping_on_a_package_that_is_not_cancelled()
+{
+	// The first package's items were all cancelled: no order is written for
+	// it, so the shipping goes on the package that ships.
+	$order = tiktok_orders_fixture('orders-detail-split.json')['data']['orders'][0];
+	$order['payment']['original_shipping_fee'] = '2.99';
+	$order['line_items'][0]['display_status'] = 'CANCELLED';
+	$packages = pg_tiktok_shop_order_packages($order, 'GBP', 'no address');
+
+	pg_assert_same('CANCELLED', $packages[0]['remote_status']);
+	pg_assert_same(0, $packages[0]['shipping_cost']);
+	pg_assert_same('AWAITING_SHIPMENT', $packages[1]['remote_status']);
+	pg_assert_same(299, $packages[1]['shipping_cost']);
+
+	// Every package cancelled: the first keeps it, as nothing ships.
+	$order['line_items'][1]['display_status'] = 'CANCELLED';
+	$packages = pg_tiktok_shop_order_packages($order, 'GBP', 'no address');
+
+	pg_assert_same(299, $packages[0]['shipping_cost']);
+	pg_assert_same(0, $packages[1]['shipping_cost']);
 }

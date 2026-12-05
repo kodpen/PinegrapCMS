@@ -246,7 +246,36 @@ function test_marketplace_settings_draws_the_invoiced_form_behind_the_capability
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
 
 	pg_assert_contains("\$can_mark_invoiced = \$can_orders && mp_can(\$selected['provider'], 'mark_invoiced');", $source);
-	pg_assert_contains("(\$can_mark_invoiced && mp_invoiced_offer(\$row, mp_order_stage(\$selected, \$row)))", $source);
+	pg_assert_contains("(\$can_mark_invoiced && mp_invoiced_offer(\$row, \$stage))", $source);
 	pg_assert_contains("\$action === 'mark_invoiced'", $source);
 	pg_assert_contains("!mp_invoiced_offer(\$map, mp_order_stage(\$account, \$map))", $source);
+}
+
+/* ------------------------------------------- the number before any call */
+
+function test_marketplace_invoiced_number_problem_asks_the_connector()
+{
+	pg_assert_same('mp_trendyol_invoice_number_problem', mp_trendyol_connector()['invoice_number_problem'], 'the connector names its check');
+
+	pg_assert_same('', mp_invoiced_number_problem('trendyol', 'EME2018000025208'));
+	pg_assert_true(mp_invoiced_number_problem('trendyol', 'ABC 2026000000001') !== '', 'a space');
+	pg_assert_true(mp_invoiced_number_problem('trendyol', 'https://example.com/a.pdf') !== '', 'a link');
+	pg_assert_true(mp_invoiced_number_problem('trendyol', str_repeat('9', 51)) !== '', 'too long');
+	pg_assert_true(mp_invoiced_number_problem('trendyol', '  ') !== '', 'empty');
+	pg_assert_true(mp_invoiced_number_problem('no-such-provider', '') !== '', 'empty without a connector check');
+	pg_assert_same('', mp_invoiced_number_problem('no-such-provider', 'ANY 1'), 'no check of its own: the call decides');
+}
+
+function test_marketplace_settings_checks_the_number_before_the_accept()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/marketplace_settings.php');
+	$start = strpos($source, "if (\$action === 'mark_invoiced'");
+	$action = ($start === false) ? '' : substr($source, $start, strpos($source, 'exit();', $start) - $start);
+
+	$check = strpos($action, 'mp_invoiced_number_problem($account[\'provider\'], $invoice_number)');
+	$accept = strpos($action, "'approve_lines', array(");
+
+	pg_assert_true($check !== false, 'the number is checked in the action');
+	pg_assert_true($accept !== false, 'the accept is still there');
+	pg_assert_true($check < $accept, 'a refused number stops before anything is sent');
 }

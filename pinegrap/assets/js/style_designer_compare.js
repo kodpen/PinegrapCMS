@@ -173,7 +173,7 @@ StyleDesigner.definePart('compare', function (K) {
             link: _sdT('Link changed'), look: _sdT('{what} look changed'), other: _sdT('{what} changed'),
             look_rows: _sdT('Look changed ({count} elements)'), other_rows: _sdT('Other changes ({count})'),
             place_named: _sdT('{what}: {name}'),
-            kind_element: _sdT('Element'), kind_section: _sdT('Section'), kind_header: _sdT('Header'), kind_footer: _sdT('Footer'),
+            kind_element: _sdT('Element'), kind_section: _sdT('Section'), kind_header: _sdT('Page header'), kind_footer: _sdT('Footer'),
             kind_menu: _sdT('Menu'), kind_heading: _sdT('Heading'), kind_text: _sdT('Text'), kind_picture: _sdT('Picture'),
             kind_video: _sdT('Video'), kind_link: _sdT('Link'), kind_button: _sdT('Button'), kind_icon: _sdT('Icon'),
             kind_list: _sdT('List'), kind_list_item: _sdT('List item'), kind_form: _sdT('Form'), kind_box: _sdT('Box'),
@@ -735,19 +735,40 @@ StyleDesigner.definePart('compare', function (K) {
     }
 
     // A row chosen: the handle shows its side, the list opens it, the
-    // pictures go to its place. A name of an opened row goes to its element.
+    // pictures go to its place. A name of an opened row goes to its element;
+    // the open row chosen again closes.
     function choose(i, node) {
         var r = w.rows[i];
         if (!r) return;
-        w.chosen = { i: i, node: node || '' };
-        w.list = false;
-        if (w.look && w.look.handle) {
-            w.pos = L.handleFor(L.sideOf(r), w.pos);
-            place();
+        // The list is drawn again: the focus a keyboard left on it goes to
+        // the same button in the new list.
+        var focused = w.q('.sd-cmp-rows').contains(document.activeElement);
+        w.chosen = L.nextChosen(w.chosen, i, node);
+        if (w.chosen) {
+            w.list = false;
+            if (w.look && w.look.handle) {
+                w.pos = L.handleFor(L.sideOf(r), w.pos);
+                place();
+            }
         }
         drawList();
         layout();
-        marks(true);
+        marks(!!w.chosen);
+        if (focused) refocus(i, w.chosen ? w.chosen.node : '');
+    }
+
+    function refocus(i, node) {
+        var swap = w.q('[data-cmp="list"]');
+        if (!swap.hidden && !w.list) {
+            swap.focus();
+            return;
+        }
+        var found = null;
+        w.q('.sd-cmp-rows').querySelectorAll('button[data-row]').forEach(function (b) {
+            if (found || parseInt(b.dataset.row, 10) !== i) return;
+            if (node ? b.dataset.node === node : b.classList.contains('sd-cmp-row-btn')) found = b;
+        });
+        if (found) found.focus();
     }
 
     // The elements' boxes in a picture, at the picture's scale. A key names
@@ -795,7 +816,10 @@ StyleDesigner.definePart('compare', function (K) {
                 m.className = 'sd-cmp-mark';
                 m.style.cssText = 'top:' + Math.round(b.top) + 'px;left:' + Math.round(b.left) + 'px;width:' +
                     Math.round(b.width) + 'px;height:' + Math.round(b.height) + 'px';
-                if (n === 0) m.innerHTML = '<span>' + esc(r.text) + '</span>';
+                if (n === 0) {
+                    m.innerHTML = '<span>' + esc(r.text) + '</span>';
+                    if (L.tagInside(b.top)) m.classList.add('is-in');
+                }
                 box.appendChild(m);
             });
         });

@@ -284,3 +284,61 @@ function api_forms_record_view_test_source($name)
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
+
+// A fixed value wins over a dynamic value, as the record view's SQL reads it
+// (pg_sw_form_list_filter_sql()): a row with both, or with a dynamic value
+// the SQL does not know, compares the fixed value and is a fact of the
+// record; live_when describes it and visible checks it.
+function test_api_form_record_view_fixed_value_wins()
+{
+	$filters = array(
+		array('field' => 'status', 'operator' => 'is equal to', 'value' => 'Published', 'dynamic_value' => 'viewer'),
+		array('field' => 'section', 'operator' => 'is equal to', 'value' => 'News', 'dynamic_value' => 'url parameter', 'dynamic_value_attribute' => 'section'),
+		array('field' => 'publish_date', 'operator' => 'is less than or equal to', 'value' => '2030-01-01', 'dynamic_value' => 'current date'),
+		array('field' => 'kind', 'operator' => 'is not equal to', 'value' => 'Page', 'dynamic_value' => 'no such value'),
+	);
+
+	$live = api_form_live_when($filters);
+
+	pg_assert_same(array(
+		array('status', 'equal', 'Published', null),
+		array('section', 'equal', 'News', null),
+		array('publish_date', 'at_most', '2030-01-01', null),
+		array('kind', 'not_equal', 'Page', null),
+	), array_map(function ($c) { return array($c['field'], $c['is'], $c['value'], $c['days']); }, $live), 'the fixed values');
+
+	pg_assert_same(4, count(api_form_live_filters($filters, array(), true)), 'every row is checked');
+}
+
+// The body keeps its column width when its field has a role of its own (a
+// rich text body that is also the feed's description, role summary).
+function test_api_form_record_view_body_width_with_its_own_role()
+{
+	$parts = api_form_view_parts(api_form_record_view_test_tree(), api_form_record_view_test_fields());
+
+	$frame = api_form_frame_parts($parts, array('body' => 'summary'), array('body' => true), array());
+
+	pg_assert_same(array('field' => 'body', 'width' => 680), $frame['body'], 'the body and its column');
+}
+
+// A node with a pixel width and a smaller pixel max-width is drawn at the
+// max-width.
+function test_api_form_record_view_max_width_caps_width()
+{
+	pg_assert_same(680, api_form_node_px_width(array('width' => '1200px', 'maxWidth' => '680px')), 'capped');
+	pg_assert_same(600, api_form_node_px_width(array('width' => '600', 'maxWidth' => '680')), 'within the cap');
+	pg_assert_same(680, api_form_node_px_width(array('width' => '100%', 'maxWidth' => '680')), 'only the cap in pixels');
+}
+
+// A record view whose own filters close it (an operator outside the list, a
+// value from the address, a field the form lacks) shows no record on its
+// page: visible answers false for every record, though live_when describes
+// only the rows it can.
+function test_api_form_record_view_closed_view_shows_nothing()
+{
+	$source = api_forms_record_view_test_source('api_form_visible_ids');
+	pg_assert_contains("pg_sw_record_filter_clause((int)\$form_page_id, \$frame['view_filters'], ", $source, 'the view\'s own filters, every row');
+
+	pg_assert_contains("'view_filters' => array()", api_forms_record_view_test_source('api_form_frame'), 'the frame keeps them');
+	pg_assert_contains("\$frame['view_filters'] = \$view_filters;", api_forms_record_view_test_source('api_form_frame'), 'from the designed view');
+}

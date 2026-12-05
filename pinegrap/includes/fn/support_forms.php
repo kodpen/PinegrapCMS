@@ -434,8 +434,24 @@ function pg_support_form_redraw_choice($stored, $posted)
 }
 
 /**
- * The request's subject (pure): the subject field's answer, else the form's
- * name and the record's reference code; at most 255 characters.
+ * A typed subject without conversation tags ("[#T123]", pure). The intake
+ * threads a tagged mail into the conversation the tag names when its
+ * customer has the sender's address, and a form's address is typed, not
+ * vouched for: a tag kept would put the text into someone else's request.
+ *
+ * @param string $subject
+ * @return string
+ */
+function pg_support_form_subject_untagged($subject)
+{
+    // A space in its place, so "[#T[#T1]2]" cannot leave a tag behind.
+    return (string) preg_replace('/\[#T[0-9]+\]/', ' ', (string) $subject);
+}
+
+/**
+ * The request's subject (pure): the subject field's answer without
+ * conversation tags, else the form's name and the record's reference code;
+ * at most 255 characters.
  *
  * @param string $answer
  * @param string $form_name
@@ -444,7 +460,7 @@ function pg_support_form_redraw_choice($stored, $posted)
  */
 function pg_support_form_subject($answer, $form_name, $reference_code)
 {
-    $subject = trim(preg_replace('/\s+/u', ' ', (string) $answer));
+    $subject = trim(preg_replace('/\s+/u', ' ', pg_support_form_subject_untagged($answer)));
 
     if ($subject === '') {
         $subject = trim(trim((string) $form_name) . ' ' . trim((string) $reference_code));

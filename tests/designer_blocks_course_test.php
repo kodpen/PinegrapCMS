@@ -92,6 +92,9 @@ function test_designer_blocks_course_printed()
 			pg_assert_false(stripos($html, $never) !== false, $ctype . ': no ' . trim($never));
 		}
 		pg_assert_false((bool) preg_match('/<section[^>]*class="[^"]*\bd-(flex|block|grid)\b/', $html), $ctype . ': no display utility on the hidden root');
+		// The script hides the list's first item; a d-* class there would
+		// beat [hidden] and leave the sample row on the page.
+		pg_assert_false((bool) preg_match('/<li\b(?=[^>]*\sdata-pg-course-item)[^>]*class="[^"]*\bd-[a-z]/', $html), $ctype . ': no display utility on the row the script hides');
 	}
 	$done = _render_tree_node($got['trees']['course-done']);
 	pg_assert_true((bool) preg_match('/<button\b[^>]*type="button"[^>]*>Mark as done</', $done), 'a real button');

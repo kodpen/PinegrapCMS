@@ -104,3 +104,31 @@ function test_mail_pass_writes_the_sites_colours()
 	pg_assert_same('#0d6efd', pg_mail_pass_var_fallbacks('var(--bs-primary,#0d6efd)', array('--bs-primary' => 'red;x:y')), 'a value that is no colour is never written');
 	pg_assert_same('#047857', pg_mail_pass_var_fallbacks('var(--a, var(--bs-primary, #0d6efd))', array('--bs-primary' => '#047857')), 'inside a nested var() too');
 }
+
+function test_mail_pass_leaves_var_in_text_alone()
+{
+	$html = '<body><p style="color:var(--bs-primary, #0d6efd)">Write color: var(--brand, #333) in your sheet.</p>'
+		. '<pre>a { color: var(--x, red); }</pre></body>';
+	$out = pg_mail_pass($html, array('--brand' => '#047857'));
+
+	pg_assert_contains('style="color:#0d6efd"', $out['html'], 'a style is written');
+	pg_assert_contains('Write color: var(--brand, #333) in your sheet.', $out['html'], 'the words of a paragraph stay');
+	pg_assert_contains('<pre>a { color: var(--x, red); }</pre>', $out['html'], 'a code sample stays');
+	pg_assert_contains('title="a &gt; b" style="color:#111"', pg_mail_pass('<p title="a &gt; b" style="color:var(--c, #111)">x</p>')['html'], 'an escaped sign in another attribute');
+}
+
+function test_mail_pass_keeps_blank_lines_of_a_code_block()
+{
+	$out = pg_mail_pass("<body>\n\n<p>a</p>\n\n<pre>line 1\n\nline 3</pre>\n</body>");
+
+	pg_assert_contains("<pre>line 1\n\nline 3</pre>", $out['html'], 'a code block keeps its blank line');
+	pg_assert_false(strpos($out['html'], "</p>\n\n") !== false, 'blank lines between tags go');
+}
+
+function test_mail_pass_footer_only_from_an_attribute()
+{
+	pg_assert_false(pg_mail_pass('<p>Mark a block with data-pg-mail-footer to keep it.</p>')['has_footer'], 'the words in a sentence are no block');
+	pg_assert_false(pg_mail_pass('<img alt="the data-pg-mail-footer block" src="x.png">')['has_footer'], 'nor in an attribute value');
+	pg_assert_true(pg_mail_pass('<div class="f" data-pg-mail-footer>Address</div>')['has_footer'], 'an attribute without a value');
+	pg_assert_true(pg_mail_pass('<div title="a > b" data-pg-mail-footer="">Address</div>')['has_footer'], 'after a value with a sign');
+}

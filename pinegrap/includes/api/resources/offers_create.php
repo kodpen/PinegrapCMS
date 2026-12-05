@@ -99,6 +99,38 @@ function api_offer_whole($value) {
 
 }
 
+// A switch as the router reads a bool field: true or false, the words it
+// takes for them, 1 or 0; null for anything else. !empty() read "off" as on.
+function api_offer_switch($value) {
+
+	if (is_bool($value)) {
+
+		return $value;
+
+	}
+
+	if (is_int($value) || is_string($value)) {
+
+		$word = strtolower(trim((string)$value));
+
+		if (in_array($word, array('1', 'true', 'yes', 'on', 'enabled'), true)) {
+
+			return true;
+
+		}
+
+		if (in_array($word, array('0', 'false', 'no', 'off', 'disabled'), true)) {
+
+			return false;
+
+		}
+
+	}
+
+	return null;
+
+}
+
 // A list of record ids, or null when it is not a list of whole numbers above 0.
 function api_offer_id_list($value) {
 
@@ -511,13 +543,28 @@ function api_offer_payload($params, $base, $today) {
 
 		if (array_key_exists('enabled', $upsell)) {
 
-			$offer['upsell']['enabled'] = (!empty($upsell['enabled']) && $upsell['enabled'] !== 'false') ? 1 : 0;
+			$enabled = api_offer_switch($upsell['enabled']);
+
+			if ($enabled === null) {
+
+				return array(null, lang('upsell.enabled must be true or false.'), 'upsell');
+
+			}
+
+			$offer['upsell']['enabled'] = $enabled ? 1 : 0;
 
 		}
 
+		// A list or an object would be saved as the word "Array".
 		foreach (array('message', 'button_label') as $field) {
 
 			if (array_key_exists($field, $upsell)) {
+
+				if (($upsell[$field] !== null) && !is_scalar($upsell[$field])) {
+
+					return array(null, lang(array('string' => 'upsell.{var:1} must be text.', 'vars' => $field)), 'upsell');
+
+				}
 
 				$offer['upsell'][$field] = trim((string)$upsell[$field]);
 

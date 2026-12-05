@@ -196,10 +196,24 @@ function test_feed_not_modified()
 	pg_assert_true(pg_feed_not_modified('"x", W/' . $etag, '', $etag, $lm), 'a weak tag in a list');
 	pg_assert_true(pg_feed_not_modified('*', '', $etag, $lm), 'any');
 	pg_assert_true(!pg_feed_not_modified('"x"', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, $lm), 'a tag that differs decides alone');
-	pg_assert_true(pg_feed_not_modified('', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, $lm), 'not modified since');
+	// The newest item's date does not move when an item is edited, removed
+	// or published with an older date: only the tag tells.
+	pg_assert_true(!pg_feed_not_modified('', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, $lm), 'a date alone never answers 304');
 	pg_assert_true(!pg_feed_not_modified('', 'Mon, 30 Nov 2026 10:00:00 GMT', $etag, $lm), 'modified since');
 	pg_assert_true(!pg_feed_not_modified('', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, 0), 'a feed without a date');
 	pg_assert_true(!pg_feed_not_modified('', '', $etag, $lm), 'nothing sent');
+}
+
+// A server that compresses the answer (Apache mod_deflate, mod_brotli) adds
+// its coding to the tag it sends; the reader sends that tag back.
+function test_feed_not_modified_compressed_tag()
+{
+	$etag = pg_feed_etag('<rss/>');
+	$bare = trim($etag, '"');
+	pg_assert_true(pg_feed_not_modified('"' . $bare . '-gzip"', '', $etag, 0), 'mod_deflate');
+	pg_assert_true(pg_feed_not_modified('"' . $bare . '-br"', '', $etag, 0), 'mod_brotli');
+	pg_assert_true(pg_feed_not_modified('W/"' . $bare . '-gzip"', '', $etag, 0), 'weak and compressed');
+	pg_assert_true(!pg_feed_not_modified('"' . $bare . 'x-gzip"', '', $etag, 0), 'another tag stays another');
 }
 
 // The field with the RSS role "content" as the item's full text: rich text

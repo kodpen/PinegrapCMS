@@ -113,9 +113,16 @@ function pg_profile_flow_wait($profile, $max)
         }
 
         // The Wait box moves a moment on to its time of day, never back: a
-        // send time before the start would land later than the profile's.
-        if ($before && ($length > 0) && ($time !== '')) {
+        // send time before the start would land later than the profile's,
+        // with no length too (the profile then sends on the start's day or
+        // the day before, the Wait box after the start).
+        if ($before && ($time !== '')) {
             return $refuse(array('string' => 'It sends at a time of day before the calendar event\'s start, which a Wait box would move to later.'));
+        }
+
+        // The Wait box keeps the time before its date within the same limit.
+        if ($minutes > (int) $max) {
+            return $refuse(array('string' => 'It waits longer than a flow\'s Wait box may.'));
         }
 
         return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until', 'at' => '{{trigger.start_at}}',
@@ -165,7 +172,9 @@ function pg_profile_flow_email($profile)
 }
 
 /**
- * The ^^fields^^ a profile's texts use, each once, in their order. Pure.
+ * The ^^fields^^ a profile's texts use, each once, in their order, read as
+ * the campaign reads them (replace_variables()): any name, a form field's
+ * hyphen, space or non-ASCII letter included. Pure.
  *
  * @param string[] $texts subject, plain text, the page's regions
  * @return string[]
@@ -175,7 +184,7 @@ function pg_profile_flow_fields_used($texts)
     $names = array();
 
     foreach ((array) $texts as $text) {
-        if (preg_match_all('/\^\^([a-z0-9_]+)\^\^/i', (string) $text, $matches)) {
+        if (preg_match_all('/\^\^(.*?)\^\^/i', (string) $text, $matches)) {
             foreach ($matches[1] as $name) {
                 $names[$name] = $name;
             }
@@ -384,7 +393,9 @@ function pg_profile_flow_graph($chain, $profiles, $boxes)
  *
  * @param array $profiles id => email_campaign_profiles row
  * @param array $facts    per profile id: texts (subject, plain text and
- *                        the page's regions), stats (made, busiest, waiting);
+ *                        the page's regions), stats (made, busiest, waiting, ahead and
+ *                        farthest: minutes from a campaign's making to
+ *                        its send time, average and longest);
  *                        outputs (event => start output keys), owners
  *                        (head id => pg_profile_flow_owner()), limits
  *                        (delay_max, max_nodes, starts_hourly, open_runs);
@@ -432,10 +443,30 @@ function pg_profile_flow_convert($profiles, $facts)
             $reasons[$head] = array('string' => 'No start box covers its action yet.');
         }
 
+        // A follower that is off makes no campaign today, nor do the ones
+        // under it; a flow has no box that is off, so it would send them. A
+        // chain all off becomes a paused flow: turning it on is turning the
+        // whole chain on.
+        $on = array_filter($chain, function ($place) use ($profiles) {
+            return (int) ($profiles[$place[0]]['enabled'] ?? 0) === 1;
+        });
+
+        if (!empty($on)) {
+            foreach ($chain as $place) {
+                if (($place[1] > 0) && ((int) ($profiles[$place[0]]['enabled'] ?? 0) !== 1) && !isset($reasons[$place[0]])) {
+                    $reasons[$place[0]] = array('string' => 'It is off while a profile of its chain is on; its flow would send it.');
+                }
+            }
+        }
+
         foreach ($chain as $place) {
             $id = $place[0];
             $wait = pg_profile_flow_wait($profiles[$id], $limits['delay_max']);
-            $held[$id] = (($place[1] > 0) ? $held[$place[1]] : 0) + $wait['minutes'];
+            $until = $wait['ok'] && is_array($wait['config']) && ($wait['config']['mode'] === 'until');
+            // A wait until the event's start holds a run as long as its
+            // reservations were ahead of the send time, read from its last
+            // 30 days' campaigns.
+            $held[$id] = (($place[1] > 0) ? $held[$place[1]] : 0) + ($until ? (int) ($facts['stats'][$id]['ahead'] ?? 0) : $wait['minutes']);
             $missing = pg_profile_flow_fields_missing(pg_profile_flow_fields_used($facts['texts'][$id] ?? array()), $facts['outputs'][$event] ?? array());
             $boxes[$id] = array('wait' => $wait['config'], 'email' => pg_profile_flow_email($profiles[$id]));
 
@@ -445,6 +476,8 @@ function pg_profile_flow_convert($profiles, $facts)
 
             if (!$wait['ok']) {
                 $reasons[$id] = $wait['reason'];
+            } elseif ($until && ((int) ($facts['stats'][$id]['farthest'] ?? 0) > (int) $limits['delay_max'])) {
+                $reasons[$id] = array('string' => 'A reservation of the last 30 days was sent its mail more than 90 days later; a Wait box waits at most 90 days.');
             } elseif (!empty($missing) && ($event !== '')) {
                 $reasons[$id] = array('string' => 'No value of its start fills {var:1}.', 'vars' => '^^' . implode('^^, ^^', $missing) . '^^');
             } elseif ((($profiles[$id]['format'] ?? '') === 'html') && ((int) ($profiles[$id]['page_id'] ?? 0) <= 0)) {
@@ -667,6 +700,10 @@ function pg_profile_flow_facts($profiles, $now)
             'made'       => (int) db_value("SELECT COUNT(*) " . $made),
             'busiest'    => (int) db_value("SELECT MAX(n) FROM (SELECT COUNT(*) AS n " . $made . " GROUP BY FLOOR(created_timestamp / 3600)) AS hours"),
             'waiting'    => (int) db_value("SELECT COUNT(*) FROM email_campaigns WHERE email_campaign_profile_id = '" . (int) $id . "' AND status IN ('ready', 'paused')"),
+            // Minutes from a campaign's making to its send time: how long a
+            // wait until the calendar event's start would hold the run.
+            'ahead'      => (int) db_value("SELECT ROUND(AVG(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
+            'farthest'   => (int) db_value("SELECT ROUND(MAX(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
             'no_contact' => (int) db_value("SELECT COUNT(DISTINCT r.email_address) FROM email_recipients r
                 JOIN email_campaigns c ON c.id = r.email_campaign_id
                 LEFT JOIN contacts k ON k.email_address = r.email_address

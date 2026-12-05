@@ -234,7 +234,7 @@ function test_svg_sanitize_sheet_reaches_use_copies()
 	$p = isset($m[1]) ? $m[1] : '?';
 
 	pg_assert_contains('<style>.' . $p . 'cls-1{fill: #e30613}' . "\n" . '.' . $p . 'cls-2{fill: url(#' . $p . 'g)}' . "\n" . '#' . $p . 'star{stroke: #000; stroke-width: 2}' . "\n"
-		. '#art g .' . $p . 'cls-1{opacity: .5}' . "\n" . '#art rect{stroke: blue}' . "\n" . '.' . $p . 'cls-2{opacity: 1}' . "\n" . '#art #art{fill: red}</style>', $out, 'id and class rules unscoped, the rest under the root');
+		. '#art g .' . $p . 'cls-1{opacity: .5}' . "\n" . '#art rect{stroke: blue}' . "\n" . '.' . $p . 'cls-2{opacity: 1}' . "\n" . '#art{fill: red}</style>', $out, 'id and class rules unscoped, the rest under the root');
 	pg_assert_contains('<linearGradient id="' . $p . 'g">', $out, 'ids renamed');
 	pg_assert_contains('<symbol id="' . $p . 's" viewBox="0 0 10 10">', $out, 'a symbol renamed');
 	pg_assert_contains('<rect id="' . $p . 'star" class="' . $p . 'cls-2" width="5" height="5"/>', $out, 'id and class renamed');
@@ -247,4 +247,59 @@ function test_svg_sanitize_sheet_reaches_use_copies()
 	$plain = pg_svg_sanitize(svg_sanitize_doc('<defs><linearGradient id="g"/></defs><rect class="a" fill="url(#g)" width="1" height="1"/>'));
 	pg_assert_contains('<linearGradient id="g"/>', $plain, 'no sheet, no renaming');
 	pg_assert_contains('class="a" fill="url(#g)"', $plain, 'no sheet, references kept');
+}
+
+// A url( left open still reaches outside: CSS closes it at the end of the
+// value, so an unclosed outside address must go like a closed one.
+function test_svg_sanitize_unclosed_url_goes()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<rect width="1" height="1" fill="url(https://evil.example/p.svg#g" style="mask: url(&quot;https://evil.example/m.svg#m; stroke: red"/>'));
+
+	svg_sanitize_assert_clean($out, 'unclosed url');
+	pg_assert_contains('<rect width="1" height="1" style="stroke: red"/>', $out, 'the open outside paint goes, the rect stays');
+}
+
+// "url" inside an id is part of the name, not a stray url: the gradient and
+// the fill that names it both stay.
+function test_svg_sanitize_url_inside_id()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<linearGradient id="my-url"/><rect width="1" height="1" fill="url(#my-url)" style="stroke: url(#url_2)"/><rect width="2" height="2" fill="url (https://evil.example/p.svg)"/>'));
+
+	pg_assert_contains('<linearGradient id="my-url"/>', $out, 'an id with url in its name stays');
+	pg_assert_contains('fill="url(#my-url)" style="stroke: url(#url_2)"', $out, 'a fill naming it stays');
+	pg_assert_contains('<rect width="2" height="2"/>', $out, 'an outside url still goes');
+}
+
+// A <use> carrying both href and xlink:href (as editors write for old
+// viewers) stays.
+function test_svg_sanitize_use_with_both_hrefs()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<rect id="r" width="1" height="1"/><use href="#r" xlink:href="#r" x="5"/><use href="https://evil.example/s.svg#a" xlink:href="#r" x="6"/>'));
+
+	pg_assert_contains('href="#r" xlink:href="#r" x="5"/>', $out, 'both references stay');
+	pg_assert_contains('"http://www.w3.org/1999/xlink" xlink:href="#r" x="6"/>', $out, 'the outside href goes, the use stays');
+	svg_sanitize_assert_clean($out, 'use with both');
+}
+
+// A rule on the root's own id starts at the root: it is not put under the
+// root a second time (#logo #logo matches nothing).
+function test_svg_sanitize_rule_on_root_id()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<style>#logo{fill:red} #logo.dark{fill:#000}</style><rect width="1" height="1"/>', ' id="logo"'));
+
+	pg_assert_true((bool) preg_match('#<style>\#logo\{fill: red\}\n\#logo\.pgsvg-[0-9a-f]{10}-dark\{fill: \#000\}</style>#', $out), 'the root rule stays on the root');
+	pg_assert_same($out, pg_svg_sanitize($out), 'a sanitized file comes through unchanged');
+
+	$old = pg_svg_sanitize(svg_sanitize_doc('<style>#logo #logo{fill:red}</style><rect width="1" height="1"/>', ' id="logo"'));
+	pg_assert_contains('<style>#logo{fill: red}</style>', $old, 'a rule saved doubled is mended');
+}
+
+// CSS function names ignore case: URL(#g) follows its renamed gradient.
+function test_svg_sanitize_upper_case_url_renamed()
+{
+	$out = pg_svg_sanitize(svg_sanitize_doc('<style>.a{stroke:blue}</style><linearGradient id="g"/><rect class="a" width="1" height="1" fill="URL(#g)" style="stroke: Url(#g)"/>'));
+
+	pg_assert_true((bool) preg_match('#<linearGradient id="(pgsvg-[0-9a-f]{10}-)g"/>#', $out, $m), 'the gradient is renamed');
+	$p = isset($m[1]) ? $m[1] : '?';
+	pg_assert_contains('fill="url(#' . $p . 'g)" style="stroke: url(#' . $p . 'g)"', $out, 'the references follow it');
 }

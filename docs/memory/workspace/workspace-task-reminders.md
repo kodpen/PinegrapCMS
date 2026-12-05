@@ -26,3 +26,12 @@ description: Task reminders, overdue and meeting notices (reminders.php): who is
 - Yes. A claimed reminder goes while the task is open and the run is at most `WS_TASK_REMIND_LATE` (one hour) past the due moment (`ws_task_reminder_still_worth_sending()`); later it is skipped, as the overdue notice has spoken.
 - "At the due time" (`remind_minutes` 0) and every customer-card **Remind me** (its follow-up task reminds at the due time) rely on this.
 - Symptom fixed (#9832, PR #9835): the run skipped every task whose due moment had come, so a reminder at the due time never went and one reached a minute late was dropped. Test: `tests/workspace_task_reminder_send_test.php`.
+
+## What happens to a claimed reminder that is not sent?
+- It is taken off (`remind_at` and `reminded_at` back to 0, `ws_task_reminder_skip_disarms()`): the task was finished, the run came more than an hour after the due time, or nobody was left to tell. The drawer then never says "The reminder went on" for a mail that never went.
+- A finished task opened again (`ws_task_set_status()` to an open status) calls `ws_task_reminder_sync()`, so its reminder goes at its time, or within minutes when that time has passed but the task is not yet due.
+- Symptom fixed (PR #13614): a task done before its reminder and reopened was never reminded, and its drawer said the reminder went. Test: `tests/workspace_task_reminder_rearm_test.php`.
+
+## When does "1 day before" go across a daylight saving change?
+- At the same clock time on the earlier day: a lead of whole days is counted in calendar days (`strtotime('-N days')`), minutes and hours in elapsed time. The drawer's preview in `workspace.js` counts the same way.
+- Symptom fixed (PR #13614): on a site with daylight saving, "1 day before" a task due the day the clocks change went an hour early or late. Test: `tests/workspace_task_reminder_dst_test.php`.

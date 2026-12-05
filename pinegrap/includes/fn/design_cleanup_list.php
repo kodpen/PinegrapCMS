@@ -80,7 +80,9 @@ function pg_cleanup_refs_add_files(&$refs, $names, $dir)
     $types = array_flip(pg_cleanup_text_file_types());
     foreach ((array) $names as $name) {
         $name = (string) $name;
-        if ($name === '' || $name !== basename($name) || $name[0] === '.'
+        // A design's variables file declares its own variables and reads
+        // none: taken as a reference, no own variable would be unused.
+        if ($name === '' || $name !== basename($name) || $name[0] === '.' || pg_design_variables_file_is($name)
             || !isset($types[strtolower(pathinfo($name, PATHINFO_EXTENSION))])) {
             continue;
         }
@@ -245,7 +247,10 @@ function pg_cleanup_file_list($files, $refs, $skip = array())
     foreach ($files as $f) {
         $name = (string) $f['name'];
         $low = strtolower($name);
-        if (!preg_match('~^[A-Za-z0-9_.\-]+\.[A-Za-z0-9]{2,5}$~', $name) || isset($skip[$low]) || isset($refs['files'][$low])) {
+        // Every design's variables file, not only this design's: each is
+        // found by its name, so no text names it.
+        if (!preg_match('~^[A-Za-z0-9_.\-]+\.[A-Za-z0-9]{2,5}$~', $name) || isset($skip[$low]) || isset($refs['files'][$low])
+            || pg_design_variables_file_is($name)) {
             continue;
         }
         $out['rows'][] = array(
@@ -342,7 +347,7 @@ function pg_cleanup_text_sources()
         array('product_groups', 'id', array('image_name', 'description', 'short_description'), 'markup'),
         array('calendar_events', 'id', array('full_description'), 'markup'),
         array('email_campaigns', 'id', array('body'), 'markup'),
-        array('ads', 'id', array('content'), 'markup'),
+        array('ads', 'id', array('content', 'caption'), 'markup'),
     );
 }
 

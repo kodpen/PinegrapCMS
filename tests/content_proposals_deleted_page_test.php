@@ -84,6 +84,9 @@ function db_item($sql)
 
 function db_value($sql)
 {
+	if ((strpos($sql, 'GET_LOCK') !== false) || (strpos($sql, 'RELEASE_LOCK') !== false)) {
+		return 1;
+	}
 	if (strpos($sql, 'information_schema') !== false) {
 		return 1;
 	}

@@ -438,6 +438,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr) {
                     $link(lang('Help Center'), '{{page:search}}', $plain),
                     $link(lang('FAQ'), '{{page:faq}}', $plain),
                     $link(lang('Repair and Support'), '{{page:support}}', $plain),
+                    $link(lang('Support by E-mail'), '{{page:support_email}}', $plain),
                     $link(lang('My Account'), '{{page:my_account}}', $plain),
                 )),
                 $column(lang('Company'), lang('Company'), array(

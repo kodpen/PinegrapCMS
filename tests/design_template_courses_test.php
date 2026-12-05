@@ -292,6 +292,67 @@ function test_courses_learning_pages_keep_access()
 	pg_assert_same(count($d['learn_widgets']), count(array_unique(array_map(function ($w) { return $w['page']; }, $d['learn_widgets']))), 'one questions widget per page');
 }
 
+// The kinds of the course blocks (data-pg-course) in a tree, and whether
+// every block root is hidden and holds the marks pg_course.js fills.
+function _test_courses_blocks($tree)
+{
+	$nodes = array();
+	_test_courses_nodes($tree, $nodes);
+	$kinds = array();
+	foreach ($nodes as $node) {
+		$attrs = array();
+		foreach (isset($node['props']['_attrs']) ? $node['props']['_attrs'] : array() as $a) $attrs[$a['name']] = $a['value'];
+		if (!isset($attrs['data-pg-course'])) continue;
+		$kind = $attrs['data-pg-course'];
+		$kinds[] = $kind;
+		pg_assert_same('section', $node['props']['tag'], "$kind block: a section");
+		pg_assert_true(array_key_exists('hidden', $attrs), "$kind block: hidden until filled");
+		pg_assert_false((bool)preg_match('/(^|\s)d-/', (string)$node['props']['cssClass']), "$kind block: no display utility on the root");
+		$inner = array();
+		_test_courses_nodes($node, $inner);
+		$marks = array();
+		foreach ($inner as $n) {
+			foreach (isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array() as $a) {
+				if (strpos($a['name'], 'data-pg-course-') === 0) $marks[] = substr($a['name'], 15);
+			}
+		}
+		$need = array(
+			'done'     => array('press', 'status'),
+			'progress' => array('bar', 'fill', 'count'),
+			'lessons'  => array('list', 'item', 'link', 'state', 'next'),
+			'mine'     => array('list', 'item', 'link', 'state', 'empty'),
+		);
+		pg_assert_true(isset($need[$kind]), "$kind: a known block");
+		foreach ($need[$kind] as $m) pg_assert_true(in_array($m, $marks, true), "$kind block: holds data-pg-course-$m");
+		// The script hides the list's first item: no d-* class may beat [hidden].
+		foreach ($inner as $n) {
+			foreach (isset($n['props']['_attrs']) ? $n['props']['_attrs'] : array() as $a) {
+				if ($a['name'] === 'data-pg-course-item') pg_assert_false((bool)preg_match('/(^|\s)d-/', (string)$n['props']['cssClass']), "$kind block: no display utility on the row the script hides");
+			}
+		}
+	}
+	sort($kinds);
+	return $kinds;
+}
+
+function test_courses_course_blocks_on_course_pages()
+{
+	$d = _test_courses_load();
+	$by_key = array();
+	foreach ($d['learn'] as $p) $by_key[$p['key']] = $p;
+	foreach ($d['courses'] as $key => $c) {
+		pg_assert_same(array('lessons', 'progress'), _test_courses_blocks($by_key['learn_' . $key]['tree']), "classroom $key: progress and lessons");
+		foreach ($d['lessons'][$key] as $n => $l) {
+			// The free preview is outside the course's folder: no lesson of it.
+			pg_assert_same($n === 0 ? array() : array('done', 'progress'), _test_courses_blocks($by_key['lesson_' . $l['key']]['tree']), $l['key'] . ': its blocks');
+		}
+	}
+	pg_assert_same(array('mine'), _test_courses_blocks($by_key['my_courses']['tree']), 'My Courses: the member\'s courses');
+	pg_assert_same(array(), _test_courses_blocks($by_key['library']['tree']), 'library: no course block');
+	foreach ($d['pages'] as $p) pg_assert_same(array(), _test_courses_blocks($p['tree']), $p['key'] . ': no course block on a public page');
+
+}
+
 // Every {{tab:<key>}} and {{page:<key>}} in a value, recursively.
 function _test_courses_refs($value, &$out)
 {

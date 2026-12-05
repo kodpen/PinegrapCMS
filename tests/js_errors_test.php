@@ -1,0 +1,247 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the panel JavaScript error record (includes/fn/js_errors.php):
+ * the folding of a message, the script and screen kept, the first stack
+ * frame, the signature, the session cap and the counting store.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Numbers, quoted values and Chrome's "Uncaught " fold away.
+function test_js_errors_fold_numbers_quotes_and_uncaught()
+{
+	pg_assert_same(
+		"TypeError: Cannot read properties of undefined (reading '?')",
+		pg_js_error_fold_message("Uncaught TypeError: Cannot read properties of undefined (reading 'title')"),
+		'quoted property'
+	);
+	pg_assert_same('Error: Row N of N failed', pg_js_error_fold_message('Error: Row 12 of 340 failed'), 'numbers');
+	pg_assert_same('Error: a', pg_js_error_fold_message('Uncaught (in promise) Error: a'), 'promise prefix');
+	pg_assert_same('Error: "?" and `?`', pg_js_error_fold_message('Error: "x y" and `z`'), 'double quotes and backticks');
+}
+
+// No e-mail address, IP address, URL or server path survives the fold.
+function test_js_errors_fold_removes_personal_and_server_data()
+{
+	$folded = pg_js_error_fold_message('Error: mail ali.veli@example.com from 203.0.113.9 and 2001:db8::1 at https://shop.example.com/a?b=c in /home/site/public_html/pinegrap/x.php and C:\\inetpub\\wwwroot\\a.js');
+
+	pg_assert_false(strpos($folded, 'example.com'), 'no e-mail or host: ' . $folded);
+	pg_assert_false(strpos($folded, '203.0'), 'no IPv4');
+	pg_assert_false(strpos($folded, 'db8'), 'no IPv6');
+	pg_assert_false(strpos($folded, 'home/site'), 'no unix path');
+	pg_assert_false(strpos($folded, 'inetpub'), 'no windows path');
+	pg_assert_contains('<email>', $folded, 'e-mail placeholder');
+	pg_assert_contains('<ip>', $folded, 'ip placeholder');
+	pg_assert_contains('<url>', $folded, 'url placeholder');
+	pg_assert_contains('<path>', $folded, 'path placeholder');
+}
+
+// An e-mail address inside quotes goes as the quote does.
+function test_js_errors_fold_quoted_email()
+{
+	pg_assert_same("Error: Duplicate entry '?' for key N", pg_js_error_fold_message("Error: Duplicate entry 'a@b.c' for key 5"), 'duplicate entry');
+}
+
+// One line, valid UTF-8, at most 300 characters; empty stays empty.
+function test_js_errors_fold_bounds()
+{
+	$folded = pg_js_error_fold_message("Error: " . str_repeat('ç', 400) . "\nnext \xC3\x28");
+
+	pg_assert_true(preg_match('//u', $folded) === 1, 'valid UTF-8');
+	pg_assert_same(300, preg_match_all('/./us', $folded), 'cut at 300 characters');
+	pg_assert_false(strpos($folded, "\n"), 'one line');
+	pg_assert_same('', pg_js_error_fold_message(array('x')), 'not a string');
+	pg_assert_same('', pg_js_error_fold_message('   '), 'blank');
+}
+
+// A script under the software directory is a relative path without its
+// query; elsewhere on the site "(site)"; another host its host; an
+// extension refused.
+function test_js_errors_source()
+{
+	pg_assert_same('assets/js/backend.min.js', pg_js_error_source('https://shop.example.com/pinegrap/assets/js/backend.min.js?v=123#x', '/pinegrap', 'shop.example.com'), 'bundle');
+	pg_assert_same('view_log.php', pg_js_error_source('https://shop.example.com/pinegrap/view_log.php?start_month=1&email=a@b.c', '/pinegrap', 'shop.example.com'), 'inline script of a screen');
+	pg_assert_same('(site)', pg_js_error_source('https://shop.example.com/about-us', '/pinegrap', 'shop.example.com'), 'site page');
+	pg_assert_same('cdn.jsdelivr.net', pg_js_error_source('https://cdn.jsdelivr.net/npm/x@1/dist/x.js', '/pinegrap', 'shop.example.com'), 'other host');
+	pg_assert_same(false, pg_js_error_source('chrome-extension://abcdef/content.js', '/pinegrap', 'shop.example.com'), 'extension');
+	pg_assert_same('', pg_js_error_source('', '/pinegrap', 'shop.example.com'), 'none');
+	pg_assert_same('(site)', pg_js_error_source('https://shop.example.com/pinegrap/../etc/passwd', '/pinegrap', 'shop.example.com'), 'no climbing');
+}
+
+// The first frame as Chrome and as Firefox write it.
+function test_js_errors_first_frame()
+{
+	$chrome = pg_js_error_first_frame("TypeError: x is null\n    at pgListTable.render (https://s.test/pinegrap/assets/js/pg_list_table.min.js:1:2345)\n    at HTMLDocument.<anonymous> (https://s.test/x.js:3:4)");
+
+	pg_assert_same('pgListTable.render', $chrome['function'], 'chrome name');
+	pg_assert_same('https://s.test/pinegrap/assets/js/pg_list_table.min.js', $chrome['url'], 'chrome url');
+	pg_assert_same(1, $chrome['line'], 'chrome line');
+	pg_assert_same(2345, $chrome['column'], 'chrome column');
+
+	$firefox = pg_js_error_first_frame("pgSave@https://s.test/pinegrap/assets/js/backend.min.js:10:20\n@https://s.test/y.js:1:1");
+
+	pg_assert_same('pgSave', $firefox['function'], 'firefox name');
+	pg_assert_same(10, $firefox['line'], 'firefox line');
+
+	$anonymous = pg_js_error_first_frame("Error: a\n    at https://s.test/pinegrap/a.js:5:6");
+
+	pg_assert_same('', $anonymous['function'], 'anonymous');
+	pg_assert_same(5, $anonymous['line'], 'anonymous line');
+	pg_assert_same('', pg_js_error_first_frame(null)['function'], 'no stack');
+}
+
+// The screen is the script name only.
+function test_js_errors_screen()
+{
+	pg_assert_same('view_log.php', pg_js_error_screen('/pinegrap/view_log.php'), 'script');
+	pg_assert_same('edit_page.php', pg_js_error_screen('/pinegrap/edit_page.php?id=4'), 'query dropped');
+	pg_assert_same('', pg_js_error_screen('/pinegrap/'), 'folder');
+	pg_assert_same('', pg_js_error_screen('/members/ali.veli@example.com'), 'not a script');
+}
+
+// A report becomes a record; a rejection without a file takes its stack's.
+function test_js_errors_record()
+{
+	$record = pg_js_error_record(array(
+		'kind'    => 'error',
+		'message' => "Uncaught TypeError: Cannot read properties of null (reading 'value')",
+		'file'    => 'https://s.test/pinegrap/assets/js/backend.min.js?v=9',
+		'line'    => 1,
+		'column'  => 5000,
+		'stack'   => "TypeError: x\n    at pgSettingsSave (https://s.test/pinegrap/assets/js/backend.min.js:1:5000)",
+		'screen'  => '/pinegrap/settings.php',
+	), '/pinegrap', 's.test');
+
+	pg_assert_same(array(
+		'k'  => 'error',
+		'm'  => "TypeError: Cannot read properties of null (reading '?')",
+		's'  => 'assets/js/backend.min.js',
+		'fn' => 'pgSettingsSave',
+		'ln' => '1:5000',
+		'sc' => 'settings.php',
+	), $record, 'error record');
+
+	$rejection = pg_js_error_record(array(
+		'kind'    => 'rejection',
+		'message' => 'Error: Request 42 failed',
+		'stack'   => "pgLoad@https://s.test/pinegrap/assets/js/workspace.min.js:7:8",
+	), '/pinegrap', 's.test');
+
+	pg_assert_same('rejection', $rejection['k'], 'kind');
+	pg_assert_same('assets/js/workspace.min.js', $rejection['s'], 'file from the stack');
+	pg_assert_same('7:8', $rejection['ln'], 'line from the stack');
+
+	pg_assert_same(false, pg_js_error_record(array('message' => 'Script error.'), '/pinegrap', 's.test'), 'cross-origin script');
+	pg_assert_same(false, pg_js_error_record(array('message' => 'x', 'file' => 'moz-extension://a/b.js'), '/pinegrap', 's.test'), 'extension');
+	pg_assert_same(false, pg_js_error_record(array('message' => ''), '/pinegrap', 's.test'), 'empty');
+	pg_assert_same(false, pg_js_error_record('text', '/pinegrap', 's.test'), 'not an object');
+}
+
+// The signature leaves the line out and the kind, message, script and
+// function in.
+function test_js_errors_signature()
+{
+	$a = array('k' => 'error', 'm' => 'TypeError: a', 's' => 'x.js', 'fn' => 'f', 'ln' => '1:2', 'sc' => 'a.php');
+	$b = array('ln' => '90:1', 'sc' => 'b.php') + $a;
+
+	pg_assert_same(pg_js_error_signature($a), pg_js_error_signature($b), 'line and screen ignored');
+	pg_assert_true(pg_js_error_signature($a) !== pg_js_error_signature(array('fn' => 'g') + $a), 'function counts');
+	pg_assert_true(pg_js_error_signature($a) !== pg_js_error_signature(array('k' => 'rejection') + $a), 'kind counts');
+}
+
+// Ten sends a session, then none.
+function test_js_errors_session_cap()
+{
+	pg_assert_same(10, pg_js_error_session_limit(), 'limit');
+	pg_assert_true(pg_js_error_cap_allows(0, 10), 'first');
+	pg_assert_true(pg_js_error_cap_allows(9, 10), 'tenth');
+	pg_assert_false(pg_js_error_cap_allows(10, 10), 'eleventh');
+	pg_assert_false(pg_js_error_cap_allows(-1, 10), 'negative');
+	pg_assert_true(pg_js_error_cap_allows(null, 10), 'none yet');
+}
+
+// Counting: a repeat adds one and takes the latest line, an old signature
+// goes after thirty days, at most 200 are kept, the least seen go first.
+function test_js_errors_merge()
+{
+	$record = array('k' => 'error', 'm' => 'TypeError: a', 's' => 'x.js', 'fn' => 'f', 'ln' => '1:2', 'sc' => 'a.php');
+	$store = pg_js_error_merge(null, $record, 1000);
+	$store = pg_js_error_merge($store, array('ln' => '3:4') + $record, 2000);
+	$entry = $store['entries'][pg_js_error_signature($record)];
+
+	pg_assert_same(2, $entry['n'], 'counted twice');
+	pg_assert_same('3:4', $entry['ln'], 'latest line');
+	pg_assert_same(1000, $entry['f'], 'first seen');
+	pg_assert_same(2000, $entry['l'], 'last seen');
+
+	$later = pg_js_error_merge($store, array('m' => 'Error: b') + $record, 2000 + (31 * 86400));
+
+	pg_assert_same(1, count($later['entries']), 'old signature dropped');
+
+	$many = array('entries' => array());
+
+	for ($i = 0; $i < 205; $i++) {
+		$many = pg_js_error_merge($many, array('m' => 'Error: e' . $i) + $record, 5000 + $i);
+	}
+
+	$many = pg_js_error_merge($many, array('m' => 'Error: e0') + $record, 6000);
+
+	pg_assert_same(200, count($many['entries']), 'capped');
+	pg_assert_true(isset($many['entries'][pg_js_error_signature(array('m' => 'Error: e0') + $record)]), 'most seen kept');
+}
+
+// The store and read round trip through a file.
+function test_js_errors_store_and_read()
+{
+	$file = sys_get_temp_dir() . '/pg_js_errors_test_' . getmypid() . '.json';
+	@unlink($file);
+
+	$record = array('k' => 'error', 'm' => 'TypeError: a', 's' => 'x.js', 'fn' => 'f', 'ln' => '1:2', 'sc' => 'a.php');
+
+	pg_assert_true(pg_js_error_store($record, $file), 'stored');
+	pg_assert_true(pg_js_error_store($record, $file), 'stored again');
+	pg_assert_true(pg_js_error_store(array('m' => 'Error: b') + $record, $file), 'another');
+
+	$entries = pg_js_error_read($file);
+
+	pg_assert_same(2, count($entries), 'two signatures');
+	pg_assert_same('TypeError: a', $entries[0]['m'], 'most seen first');
+	pg_assert_same(2, $entries[0]['n'], 'count');
+
+	@unlink($file);
+
+	pg_assert_same(array(), pg_js_error_read($file), 'no file');
+}
+
+// A query string without a scheme or a leading slash goes too.
+function test_js_errors_fold_query_strings()
+{
+	pg_assert_same('Error: GET view_log.php?<query> failed', pg_js_error_fold_message('Error: GET view_log.php?search=john+smith failed'));
+	pg_assert_same('Error: Is it ready? Yes', pg_js_error_fold_message('Error: Is it ready? Yes'));
+}
+
+// A token of letters and digits and a licence key go; a name stays.
+function test_js_errors_fold_tokens_and_licence_keys()
+{
+	pg_assert_same('Error: Invalid token X given', pg_js_error_fold_message('Error: Invalid token aZ9kQ2mN7pL4xR8tY1uW3vB6 given'));
+	pg_assert_same('Error: Invalid token X given', pg_js_error_fold_message('Error: Invalid token 7f3a9b2c1d4e5f60718293a4b5c6d7e8 given'));
+	pg_assert_same('Error: Licence <key> refused', pg_js_error_fold_message('Error: Licence abcd-efgh-jkmn-pqrs refused'));
+	pg_assert_same('TypeError: pgLicenseKeyMask is not a function', pg_js_error_fold_message('TypeError: pgLicenseKeyMask is not a function'));
+}
+
+// A name pair of hexadecimal letters is no IPv6 address.
+function test_js_errors_fold_static_call_is_no_ip()
+{
+	pg_assert_same('TypeError: Feed::add is not a function', pg_js_error_fold_message('TypeError: Feed::add is not a function'));
+	pg_assert_same('Error: connect <ip> refused', pg_js_error_fold_message('Error: connect fe80::1 refused'));
+	pg_assert_same('Error: connect <ip> refused', pg_js_error_fold_message('Error: connect ::1 refused'));
+}

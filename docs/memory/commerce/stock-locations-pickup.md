@@ -7,6 +7,7 @@ module: stock_pickup
 ## What makes a shipping method a pickup?
 - `shipping_methods.stock_location_id` > 0 (column from 11.0.162, `stock-locations-model.md`); no separate kind column. The form's "Pickup at a location" select shows only on a site with locations (`pg_stock_pickup_location_options()`).
 - Saved through `pg_stock_pickup_columns()` (pure): an unknown or forged id stores 0; a location also zeroes every rate, clears the service and the real-time rate, and allows street and PO box addresses, so the method is never charged or hidden by the address. Zones, days and times still apply. Without locations the column is not written.
+- The external API (`POST /store/shipping-methods/{id}`) lays the same pickup columns over what it is sent when the stored method has a location, and `GET /store/shipping-methods` names it as `pickup_location_id` (null for delivery); it cannot set the location (PR #13613).
 - The order takes its units from that location through `pg_stock_order_location()` (the first recipient's method location), so completion and `check_inventory()` already count there (`stock-locations-completion.md`).
 
 ## When does the checkout offer it?

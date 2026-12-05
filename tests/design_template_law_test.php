@@ -73,7 +73,7 @@ function _test_law_page_keys()
 		'email_consultation_new', 'email_consultation_received', 'email_application_new', 'email_application_received', 'email_reply',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 	foreach (array_keys(_test_law_load()['areas']) as $key) $keys[] = 'area_' . $key;
 	return $keys;

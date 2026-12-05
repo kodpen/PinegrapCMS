@@ -10,7 +10,8 @@
  * areas with their visit days, the team, the questions and the reviews;
  * a visit booking with a day and a time window, and a free estimate
  * request with photos, each followed from the account with its status and
- * the company's answers; care plans and gift cards in the shop when the
+ * the company's answers, and a visit taken online at a free time beside
+ * the booking; care plans and gift cards in the shop when the
  * shop is on; a contact page whose messages become conversations, the
  * Tips blog with its post page, a newsletter, the sign-in and account
  * pages, a staff area (the new service and team member forms, the visit
@@ -33,7 +34,9 @@
  * (_pg_tpl_contact_groups()); the company sends the newsletter to it by
  * hand. With the shop on it also gets the Care Plans group and its
  * products ('catalog', _pg_tpl_catalog()); only the shop pages need the
- * shop, and the shared parts never link them.
+ * shop, and the shared parts never link them. Publish switches on what
+ * the template needs ('features') and makes the online visit page's
+ * sample visits and hours ('booking').
  *
  * A service and a team member are records of the Services and Team forms,
  * collections: the staff add one on the new service or new team member
@@ -44,7 +47,8 @@
  * Status is an office-use-only field the staff change in the control
  * panel; the messages under it are the page's comments, mailed to the
  * customer and to the company, the estimate itself among them. The
- * template keeps no technician calendar and takes no payment for a visit.
+ * template takes no payment for a visit; the booking widget's free times
+ * are the only calendar.
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -104,6 +108,9 @@ $widgets = array_merge($public_part['widgets'], $service_part['widgets'], $visit
 // The service areas, the price guide, the questions, the about page and
 // the privacy notice are marked where they are built.
 $search_sections = array(
+    'book_online' => array(
+        '#hs-book-online' => array('hs-book-online', lang('free time, visit today, technician, plumber, electrician, book now')),
+    ),
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, emergency line, e-mail, opening hours, visits, estimates')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
@@ -204,11 +211,34 @@ $homeservices_css = implode("\n", array(
 
 return array(
     'name'        => lang('Home Services'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 123,
     'icon'        => 'bi-tools',
-    'description' => lang('A home services company: the services by category with a page per service and customer reviews, a price guide, the service areas, the team, visit bookings and free estimate requests with photos the customer follows from their account, care plans and gift cards with the shop on, home care tips, a newsletter, an inbox, a staff area and a customer help that searches the whole site.'),
+    // Switched on at the first Publish where they are off: the visit
+    // booking, the estimate request and the contact page are forms.
+    'features'    => array('forms'),
+    // Sample visits Publish makes while Settings › Bookings has no service
+    // (includes/fn/design_template_booking.php): nothing is paid when a
+    // visit is booked, so each is free here and the price is agreed on
+    // the day; the staff member's weekly hours are the company's.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Plumbing visit'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Electrical visit'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Handyman visit'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('Home cleaning visit'), 'minutes' => 240, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '19:00')),
+            2 => array(array('08:00', '19:00')),
+            3 => array(array('08:00', '19:00')),
+            4 => array(array('08:00', '19:00')),
+            5 => array(array('08:00', '19:00')),
+            6 => array(array('08:00', '19:00')),
+        )),
+    ),
+    'description' => lang('A home services company: the services by category with a page per service and customer reviews, a price guide, the service areas, the team, visit bookings and free estimate requests with photos the customer follows from their account, a visit taken online at a free time, care plans and gift cards with the shop on, home care tips, a newsletter, an inbox, a staff area and a customer help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -216,6 +246,8 @@ return array(
     // look and palette.
     'look'        => 'modern-sharp',
     'palette'     => 'steel',
+    'palettes'    => array('deep-teal', 'clay-sky', 'steel'),
+    'looks'       => array('modern-sharp', 'pill'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.

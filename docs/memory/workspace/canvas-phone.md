@@ -17,6 +17,8 @@ description: The canvas screens at phone width (CO8, #9361): chips under the nam
 
 ## And the Data list?
 - New table is the filled button floating at the bottom right on a phone (`.ws-wt-fab`, placing only: fixed, 16 px from the edges and the safe area, z-index 1010 under the menu drawer); the toolbar's New table shows from 576 px.
+- The empty list prints no floating button: the empty state's own New table is the only one on a phone; the floating one comes with the first table (#13222).
+- While a floating button is on a phone screen (Data's `.ws-wt-fab`, My calendar's `.ws-mycal-fab` when shown), the panel `#footer` gets 80 px under its last line (`html:has(…) #footer`, `!important` because the footer's `p-5` sits in Bootstrap's later utilities layer), so the button never covers the version text (#13222). A new floating button joins that selector.
 - The rows are the list table driver's phone cards (every column under its label). Its scopes are a select on a phone, Deleted tables an icon button (`ui/workspace-screen-bar.md`); the icon segments of #9361 went with the one-line bar.
 
 ## What did CO8 build from the nearest recipe?

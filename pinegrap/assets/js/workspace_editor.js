@@ -5124,9 +5124,17 @@
 
             range.selectNodeContents(this.node);
             range.collapse(false);
+            this.savedRange = range.cloneRange();
+
+            // A box filled before it is put on the page (a form's starting
+            // text) keeps the range only: the selection cannot take a range
+            // outside the document, and the browser warns about it.
+            if (!document.documentElement.contains(this.node)) {
+                return;
+            }
+
             selection.removeAllRanges();
             selection.addRange(range);
-            this.savedRange = range.cloneRange();
         },
 
         // Puts the caret back where it was before a button took the focus.
@@ -6309,7 +6317,8 @@
 
         // The expanded box shows every tool of the row (the stylesheet hides
         // the groups of a narrow one) and the composer's hint names the keys
-        // that send there.
+        // that send there. A touch screen has no Ctrl key and sends with the
+        // button only (enterSends()), so it names none.
         function expanded() {
             var on = !!editor.expanded;
             var hint = row.querySelector('.ws-composer-hint');
@@ -6322,7 +6331,7 @@
                     hint.wsHint = hint.textContent;
                 }
 
-                var text = on ? keyLabel(t('tool_expand_hint'), MAC) : hint.wsHint;
+                var text = (on && !touchScreen()) ? keyLabel(t('tool_expand_hint'), MAC) : hint.wsHint;
 
                 if (hint.textContent !== text) {
                     hint.textContent = text;
@@ -7381,11 +7390,19 @@
         return found ? found.name : canonical;
     }
 
-    // Where "Name = expression" splits: the first = that is not part of a
-    // comparison (as ws_calc_assignment_at() reads it).
+    // Where "Name = expression" splits: the first = outside brackets that is
+    // not part of a comparison (as ws_calc_assignment_at() reads it).
     function calcAssignmentAt(line) {
+        var depth = 0;
+
         for (var i = 0; i < line.length; i++) {
-            if (line.charAt(i) !== '=') {
+            if (line.charAt(i) === '(') {
+                depth++;
+            } else if (line.charAt(i) === ')' && depth > 0) {
+                depth--;
+            }
+
+            if (line.charAt(i) !== '=' || depth > 0) {
                 continue;
             }
 

@@ -143,7 +143,7 @@ if (!empty($_POST['orders'])) {
                  
 
                 $customer_billing_name = pg_turkish_title_case($billing_first_name . ' ' . $billing_last_name);
-                $billing_combined_address = $billing_address_1 . $billing_address_2 . ' ' . $billing_zip_code;
+                $billing_combined_address = pg_order_parasut_address($billing_address_1, $billing_address_2, $billing_zip_code);
                 //PARASUT_TC_IN_FIELD republic of turkey identification number
                 //this is show us where we get republic of turkey identification number (its not required but easy with it.)
                 $identification_number = '';
@@ -602,11 +602,9 @@ if (!empty($_POST['orders'])) {
                     continue;
                 }
 
-                $request = array();
-
-                foreach ($recipients as $recipient) {
-                    $request[] = pg_shipping_bulk_mark_recipient($recipient, $items[$recipient['id']], $today);
-                }
+                // Only the addresses with a line left: one shipped in full
+                // before keeps its ship date and is not mailed about again.
+                $request = pg_shipping_bulk_mark_request($recipients, $items, $today);
 
                 $outcome = update_order(array('order' => array('id' => $order_id, 'recipients' => $request)));
 

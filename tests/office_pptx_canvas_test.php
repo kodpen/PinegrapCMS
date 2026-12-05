@@ -115,6 +115,25 @@ function test_office_pptx_canvas_font()
 	pg_assert_same(array('font' => 'g:Roboto', 'weight' => 400, 'italic' => false, 'replaced' => ''), pg_pptx_canvas_font(null, false, false, $catalogue), 'no family written: Roboto, nothing named');
 }
 
+// A long paragraph in a wide box is measured a word at a time: measuring
+// the whole line again for every word kept a slide of very long small text
+// (500 KB at 1 pt on the largest board) past the request's time limit, and
+// the preview failed.
+function test_office_pptx_canvas_wrap_measures_each_word_once()
+{
+	$GLOBALS['office_pptx_canvas_test_measured'] = 0;
+	$text = trim(str_repeat('word ', 2000));
+	$lines = pg_pptx_canvas_wrap($text, 5000, array(), function ($part, $layer) {
+		$GLOBALS['office_pptx_canvas_test_measured'] += mb_strlen($part, 'UTF-8');
+
+		return 10.0 * mb_strlen($part, 'UTF-8');
+	});
+
+	pg_assert_same(20, count($lines), 'the same lines: 100 words a line');
+	pg_assert_same(trim(str_repeat('word ', 100)), $lines[0], 'a full line');
+	pg_assert_true($GLOBALS['office_pptx_canvas_test_measured'] < 3 * strlen($text), 'each word measured about once, not the line again for every word: ' . $GLOBALS['office_pptx_canvas_test_measured']);
+}
+
 // A paragraph broken where it passes its box, between words.
 function test_office_pptx_canvas_wrap()
 {

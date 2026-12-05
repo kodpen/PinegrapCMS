@@ -405,6 +405,56 @@ function test_vendor_update_refusal_texts()
 	pg_assert_true(pg_vendor_update_security_event('manifest_mismatch'), 'another manifest');
 	pg_assert_false(pg_vendor_update_security_event('signature_unverifiable'), 'a server without OpenSSL');
 	pg_assert_false(pg_vendor_update_security_event('not_newer'), 'already installed');
+	pg_assert_false(pg_vendor_update_security_event('manifest_unavailable'), 'a manifest not downloaded');
+	pg_assert_false(pg_vendor_update_security_event('signature_unavailable'), 'a signature not downloaded');
+}
+
+// A manifest or signature the server did not give (not 200, or an empty
+// body) is a download failure; files that arrived and do not verify stay
+// signature_invalid. The vendor's vectors carry no fetch observations.
+function test_vendor_update_steps_unavailable_files()
+{
+	$state = vendor_update_steps_test_vectors()['baseline'];
+	$pin = vendor_update_steps_test_pin($state['answer']);
+	$site = vendor_update_steps_test_site($state);
+	$keys = vendor_update_steps_test_keys($state);
+	$arrived = array('http_status' => 200, 'bytes' => 96);
+	$cases = array(
+		'manifest HTTP 500'      => array(array('http_status' => 500, 'bytes' => 21), $arrived, null, 'manifest_unavailable'),
+		'manifest empty body'    => array(array('http_status' => 200, 'bytes' => 0), $arrived, null, 'manifest_unavailable'),
+		'signature HTTP 404'     => array($arrived, array('http_status' => 404, 'bytes' => 9), null, 'signature_unavailable'),
+		'signature empty body'   => array($arrived, array('http_status' => 200, 'bytes' => 0), null, 'signature_unavailable'),
+		'both HTTP 500'          => array(array('http_status' => 500, 'bytes' => 21), array('http_status' => 500, 'bytes' => 21), null, 'manifest_unavailable'),
+		'arrived, verify 0'      => array($arrived, $arrived, 0, 'signature_invalid'),
+		'arrived, verify -1'     => array($arrived, $arrived, -1, 'signature_invalid'),
+		'arrived, not a signature' => array($arrived, $arrived, null, 'signature_invalid'),
+	);
+
+	foreach ($cases as $label => $case) {
+		$observed = array_merge($state['observed'], array('manifest_fetch' => $case[0], 'signature_fetch' => $case[1], 'openssl_verify_result' => $case[2]));
+		$result = pg_vendor_update_steps($pin, $site, $keys, $observed);
+
+		pg_assert_same('refuse', $result['outcome'], $label);
+		pg_assert_same('signature', $result['stopped_at'], $label . ' step');
+		pg_assert_same($case[3], $result['reason'], $label . ' reason');
+	}
+
+	$observed = array_merge($state['observed'], array('manifest_fetch' => $arrived, 'signature_fetch' => $arrived));
+	pg_assert_same('extract', pg_vendor_update_steps($pin, $site, $keys, $observed)['outcome'], 'both arrived and verify');
+}
+
+// A manifest or signature not downloaded is told as a download problem with
+// the server's HTTP status, never as a signature that does not verify.
+function test_vendor_update_unavailable_files_texts()
+{
+	$http = pg_vendor_update_refusal_message('signature_unavailable', 500);
+	pg_assert_true(strpos($http, 'HTTP 500') !== false, 'the status is named');
+	pg_assert_same($http, pg_vendor_update_refusal_message('manifest_unavailable', 500), 'one text for both files');
+	pg_assert_true($http !== pg_vendor_update_refusal_message('signature_invalid'), 'not the signature text');
+
+	$empty = pg_vendor_update_refusal_message('signature_unavailable', 200);
+	pg_assert_true(strpos($empty, 'HTTP') === false, 'an empty body names no status');
+	pg_assert_true($empty !== pg_vendor_update_refusal_message('signature_invalid'), 'an empty body is not the signature text');
 }
 
 // The verified manifest's git_ref goes into the pin; the installed build is
@@ -477,4 +527,64 @@ function test_vendor_update_steps_stable_release_on_beta()
 
 	$site['installed_build'] = '';
 	pg_assert_same('not_newer', pg_vendor_update_steps($same_pin, $site, $keys, $same['observed'])['reason'], 'stable over no build');
+}
+
+// An error page larger than the cap (a 4 KB signature, a 64 KB manifest) ends
+// the transfer at the cap; its status still makes it a file the server did
+// not give, named with that status, not a failed transfer.
+function test_vendor_update_file_answer_capped_error_page()
+{
+	$capped = array('ok' => false, 'status' => 0, 'body' => '', 'errno' => 23, 'error' => 'Failure writing output to destination', 'received' => 0, 'capped' => true, 'write_failed' => false, 'capped_status' => 500);
+	$read = pg_vendor_update_file_answer($capped);
+	pg_assert_same(500, $read['status'], 'the error page keeps its status');
+	pg_assert_same('', $read['body'], 'and no body');
+
+	$state = vendor_update_steps_test_vectors()['baseline'];
+	$arrived = array('http_status' => 200, 'bytes' => 96);
+	$observed = array_merge($state['observed'], array('manifest_fetch' => $arrived, 'signature_fetch' => array('http_status' => $read['status'], 'bytes' => strlen($read['body'])), 'openssl_verify_result' => null));
+	$result = pg_vendor_update_steps(vendor_update_steps_test_pin($state['answer']), vendor_update_steps_test_site($state), vendor_update_steps_test_keys($state), $observed);
+	pg_assert_same('signature_unavailable', $result['reason'], 'refused as not downloaded');
+	pg_assert_true(strpos(pg_vendor_update_refusal_message($result['reason'], $read['status']), 'HTTP 500') !== false, 'the text names the status');
+
+	// A 200 body past the cap is too large, not missing: still a failed transfer.
+	$large = array_merge($capped, array('capped_status' => 200));
+	pg_assert_same(0, pg_vendor_update_file_answer($large)['status'], 'a 200 past the cap stays a failed transfer');
+
+	// A transfer that failed without an answer stays as it is.
+	$none = array('ok' => false, 'status' => 0, 'body' => '', 'errno' => 28, 'error' => 'timeout', 'received' => 0, 'capped' => false, 'write_failed' => false);
+	pg_assert_same($none, pg_vendor_update_file_answer($none), 'a timeout stays as it is');
+
+	// A whole answer stays as it is.
+	$whole = array('ok' => true, 'status' => 200, 'body' => 'abc', 'errno' => 0, 'error' => '', 'received' => 3, 'capped' => false, 'write_failed' => false);
+	pg_assert_same($whole, pg_vendor_update_file_answer($whole), 'a whole answer stays as it is');
+}
+
+// A package the update server answered with another status than 200 (no
+// redirect) was not downloaded: the vectors keep it download_refused, but the
+// screen names the status and the log does not call it a security event.
+function test_vendor_update_package_not_given()
+{
+	$state = vendor_update_steps_test_vectors()['baseline'];
+	$pin = vendor_update_steps_test_pin($state['answer']);
+	$site = vendor_update_steps_test_site($state);
+	$keys = vendor_update_steps_test_keys($state);
+	$host = strtolower((string) parse_url($pin['package_url'], PHP_URL_HOST));
+
+	foreach (array(404 => true, 500 => true, 302 => false) as $status => $not_given) {
+		$download = array('url_host' => $host, 'http_status' => $status, 'redirected' => ($status >= 300) && ($status < 400));
+		$observed = array_merge($state['observed'], array('download' => $download));
+		$result = pg_vendor_update_steps($pin, $site, $keys, $observed);
+
+		pg_assert_same('download_refused', $result['reason'], $status . ' stays the vectors\' reason');
+		pg_assert_same($not_given, pg_vendor_update_package_not_given($result, $download, $site['api_base']), $status . ' not given');
+	}
+
+	$foreign = array('url_host' => 'downloads.example.net', 'http_status' => 404, 'redirected' => false);
+	$result = pg_vendor_update_steps($pin, $site, $keys, array_merge($state['observed'], array('download' => $foreign)));
+	pg_assert_same(false, pg_vendor_update_package_not_given($result, $foreign, $site['api_base']), 'another host stays a refusal');
+
+	$text = pg_vendor_update_refusal_message('package_unavailable', 404);
+	pg_assert_true(strpos($text, 'HTTP 404') !== false, 'the status is named');
+	pg_assert_true($text !== pg_vendor_update_refusal_message('download_refused'), 'not the address text');
+	pg_assert_same(false, pg_vendor_update_security_event('package_unavailable'), 'not a security event');
 }

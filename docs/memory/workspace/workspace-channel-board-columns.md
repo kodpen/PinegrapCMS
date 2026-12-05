@@ -1,0 +1,29 @@
+---
+name: workspace-channel-board-columns
+description: The Board tab's own columns (BD2, #13184): "By status" draws a channel's columns, the column menu, "Add a column", the work limit, drops and "Move to"; the actions behind them
+---
+
+## What does "By status" draw?
+- A channel that made columns (`ws_channel_stages()`): one column a row, statuses in their fixed order, inside a status by place (`ws_channel_board_stage_order()`). A channel that made none: the five statuses as before, each carrying a `stage` with id 0 and `ref` its status key.
+- Built by `ws_channel_board_stage_columns()` (`includes/workspace/channel_board.php`, pure, `tests/workspace_channel_board_stages_test.php`): a card goes to `ws_channel_stage_of_task()`'s column; every "Done" column keeps its own "n finished earlier"; "Cancelled" stands only with "Show the cancelled ones".
+- A column carries `stage` (id, ref, status, tone, work_limit, takes_limit, single, first, last, heir, tasks) and `rule_key`: the rule lines stand under the first column of a status. The board answer carries `stages` (can_manage, can_add, statuses, tones).
+
+## Who sees the menu and "Add a column"?
+- Who may change the channel's settings (`ws_can_manage_channel()`), once the upgrade is in. Others see neither.
+- "Add a column" stands after the last column of "Waiting", not at 12 columns. Its form offers "To do", "In progress", "Waiting", "Done"; the new column takes the first tone no column wears.
+
+## What does the column menu hold?
+- "Rename" (in place, Enter or leaving saves, Esc gives up), "Colour" (eight tones, saves at once, the menu stays open), "Work limit" (0 to 999; not on "Done"), "Move left" / "Move right" (dimmed at the end of its status), "Delete the column" (asks, naming the heir; dimmed on a status's only column). "Cancelled": Rename and Colour only.
+- At phone width the menu is a bottom sheet. A colour or limit written while open reads the board again when the menu closes.
+- A sync reading (`stamp()`) waits while a menu, a rename or the add form is open.
+
+## How does a move write?
+- A drop on a column the channel made: `ws_task_stage` (`ws_task_set_stage()`); on a default column: `ws_task_status` as before. The drop place reads "Drop here: goes to “name”" on own columns.
+- The card's context menu adds "Move to" rows of the columns (a tick on its own; a status with several columns prefixes its status name) when the channel made columns.
+- Over the work limit the pill reads "7/5" in amber; nothing is refused.
+
+## Which actions are there?
+- `ws_channel_stage_add`, `_change` (only the fields sent), `_move`, `_delete`, taking `stage` = a column id or a status key; classed `manage` in `ws_direct_action_classes()`. `ws_task_stage` takes `task_id` and `stage`.
+- `ws_channel_stage_move_rules()` refuses a move past a column of another status (#13184).
+
+Related: docs/memory/plans/workspace-board-depth-stages.md, docs/memory/workspace/workspace-channel-board-tab.md

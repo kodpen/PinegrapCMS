@@ -307,3 +307,90 @@ function test_shipping_import_read_takes_the_export_guard_off()
 	pg_assert_same('-PG12345', $read['rows'][0]['number']);
 	pg_assert_same("'quoted", $read['rows'][1]['number'], 'an apostrophe before plain text stays');
 }
+
+// Rows are grouped by the order they name, not by how the number is
+// written: '010045' and '10045' are the same order (the column is a number),
+// so both go into one update_order() call and the customer gets one e-mail.
+function test_shipping_import_orders_group_leading_zeros()
+{
+	$rows = array(
+		array('line' => 2, 'order_number' => '10045', 'number' => '111', 'carrier' => ''),
+		array('line' => 3, 'order_number' => '010045', 'number' => '222', 'carrier' => ''),
+		array('line' => 4, 'order_number' => '0', 'number' => '333', 'carrier' => ''),
+		array('line' => 5, 'order_number' => '000', 'number' => '444', 'carrier' => ''),
+		array('line' => 6, 'order_number' => '10046', 'number' => '555', 'carrier' => ''),
+	);
+
+	$orders = pg_shipping_import_orders($rows);
+
+	pg_assert_same(array('10045', '0', '10046'), array_map('strval', array_keys($orders)));
+	pg_assert_same(array(2, 3), array_column($orders['10045'], 'line'));
+	pg_assert_same(array(4, 5), array_column($orders['0'], 'line'));
+	pg_assert_same(array(6), array_column($orders['10046'], 'line'));
+}
+
+// The bulk mark sends only the addresses that still have a line to ship: an
+// address shipped in full before keeps its ship date and is not named in the
+// shipping e-mail again, the same rule "Mark as shipped" on the order screen
+// keeps for each card.
+function test_shipping_bulk_mark_request_leaves_shipped_address()
+{
+	$recipients = array(
+		array('id' => '7', 'ship_date' => '2026-11-20', 'delivery_date' => '0000-00-00'),
+		array('id' => '8', 'ship_date' => '0000-00-00', 'delivery_date' => '0000-00-00'),
+	);
+	$items = array(
+		7 => array(array('id' => '31', 'quantity' => '2', 'shipped_quantity' => '2')),
+		8 => array(array('id' => '32', 'quantity' => '1', 'shipped_quantity' => '0')),
+	);
+
+	$request = pg_shipping_bulk_mark_request($recipients, $items, '2026-12-04');
+
+	pg_assert_same(1, count($request));
+	pg_assert_same(8, $request[0]['id']);
+	pg_assert_same('2026-12-04', $request[0]['ship_date']);
+	pg_assert_same(array(array('id' => 32, 'shipped_quantity' => 1)), $request[0]['items']);
+
+	// Both still to ship: both are sent.
+	$items[7][0]['shipped_quantity'] = '1';
+	pg_assert_same(array(7, 8), array_column(pg_shipping_bulk_mark_request($recipients, $items, '2026-12-04'), 'id'));
+}
+
+// A row that adds a number ships every line of the address in full, as the
+// order screen's "Mark as shipped" and the bulk mark do, so the order leaves
+// the Unshipped filter. An address without a ship date gets today's, with its
+// delivery date sent back unchanged; one with a ship date keeps it.
+function test_shipping_import_request()
+{
+	$items = array(
+		array('id' => '41', 'quantity' => '2', 'shipped_quantity' => '0'),
+		array('id' => '42', 'quantity' => '5', 'shipped_quantity' => '3'),
+	);
+
+	pg_assert_same(array(
+		'id'               => 9,
+		'shipped'          => true,
+		'tracking_numbers' => array('A1', array('number' => 'B2', 'carrier' => 'aras')),
+		'items'            => array(
+			array('id' => 41, 'shipped_quantity' => 2),
+			array('id' => 42, 'shipped_quantity' => 5),
+		),
+		'ship_date'        => '2026-12-05',
+		'delivery_date'    => '2026-12-09',
+	), pg_shipping_import_request(
+		array('id' => '9', 'ship_date' => '0000-00-00', 'delivery_date' => '2026-12-09'),
+		array('A1', array('number' => 'B2', 'carrier' => 'aras')),
+		$items, true, '2026-12-05'));
+
+	$kept = pg_shipping_import_request(
+		array('id' => '9', 'ship_date' => '2026-12-01', 'delivery_date' => ''),
+		array('A1'), $items, false, '2026-12-05');
+
+	pg_assert_false($kept['shipped']);
+	pg_assert_false(array_key_exists('ship_date', $kept));
+	pg_assert_false(array_key_exists('delivery_date', $kept));
+	pg_assert_same(array(
+		array('id' => 41, 'shipped_quantity' => 2),
+		array('id' => 42, 'shipped_quantity' => 5),
+	), $kept['items']);
+}

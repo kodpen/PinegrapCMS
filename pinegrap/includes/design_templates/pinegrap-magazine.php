@@ -32,7 +32,14 @@
  *
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
- * (_pg_tpl_contact_groups()). There is no catalog.
+ * (_pg_tpl_contact_groups()), and with the shop the catalog ('catalog': a
+ * Subscriptions group with a monthly and a yearly subscription product,
+ * charged again each period until the reader cancels it).
+ *
+ * The story page carries the Listen block (the browser reads the story
+ * aloud) and the newsletter page the Notify Me block (a notification on
+ * this device when a new issue is out); Publish switches on what the
+ * template needs ('features').
  *
  * Placeholders, filled when the template is opened (pg_design_template_prepare()):
  *   {{page:<key>}}                  address of the template page with that key
@@ -702,6 +709,34 @@ $fieldset = function ($legend, $children) use ($el) {
 
 // ── Records ─────────────────────────────────────────────────────────────
 
+// The palette's Listen block (listen-buttons): the browser reads the story
+// around it aloud. The root stays hidden until the page's script
+// (pg_listen.js, added for the data-pg-listen mark) finds a voice for the
+// page's language, then writes the labels in that language; Pause and Stop
+// show while it speaks. Its row layout is the block's pg-listen rule: a
+// display utility on the hidden root would show buttons that do nothing.
+$listen = function ($class = '') use ($el, $span, $icon, $attr) {
+    $button = function ($name, $class, $icon_name, $label, $hidden) use ($el, $span, $icon, $attr) {
+        $attrs = array($attr('type', 'button'), $attr('data-pg-listen-' . $name, ''));
+        if ($name === 'pause') $attrs[] = $attr('aria-pressed', 'false');
+        if ($hidden) $attrs[] = $attr('hidden', '');
+        return $el('button', $class, $label, array(
+            $icon($icon_name),
+            $span($label, '', lang('Label'), array('_attrs' => array($attr('data-pg-listen-text', '')))),
+        ), array('_attrs' => $attrs));
+    };
+    return $el('div', trim('pg-listen ' . $class), lang('Listen'), array(
+        $button('play', 'btn btn-primary btn-sm rounded-pill px-3', 'bi-play-fill', lang('Listen'), false),
+        $button('pause', 'btn btn-secondary btn-sm rounded-pill px-3', 'bi-pause-fill', lang('Pause'), true),
+        $button('stop', 'btn btn-secondary btn-sm rounded-pill px-3', 'bi-stop-fill', lang('Stop'), true),
+    ), array('_attrs' => array(
+        $attr('data-pg-listen', ''),
+        $attr('hidden', ''),
+        $attr('role', 'group'),
+        $attr('aria-label', lang('Read this article aloud')),
+    )));
+};
+
 // Every list picture loads lazily; the cover's picture and the story's
 // photograph, each its page's largest element, do not.
 $lazy = array('_attrs' => array($attr('loading', 'lazy')));
@@ -1264,6 +1299,7 @@ $masthead = function () use ($el, $link, $icon, $span, $attr, $lang_switcher, $w
     foreach (array(
         array(lang('About the magazine'), '{{page:about}}'),
         array(lang('Write for us'), '{{page:write_for_us}}'),
+        array(lang('Subscribe'), '{{page:subscribe}}'),
         array(lang('Newsletter'), '{{page:newsletter}}'),
         array(lang('Contact us'), '{{page:contact}}'),
         array(lang('My Account'), '{{page:my_account}}'),
@@ -1295,7 +1331,7 @@ $masthead = function () use ($el, $link, $icon, $span, $attr, $lang_switcher, $w
                     ), array('_attrs' => array($attr('data-pg-theme-switcher', 'toggle')))),
                     $lang_switcher(),
                     $widget('login_region'),
-                    $link(lang('Subscribe'), '{{page:newsletter}}', 'btn btn-primary btn-sm d-none d-sm-inline-block'),
+                    $link(lang('Subscribe'), '{{page:subscribe}}', 'btn btn-primary btn-sm d-none d-sm-inline-block'),
                 )),
             )),
         )),
@@ -1400,6 +1436,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $se
                     $link(lang('About the magazine'), '{{page:about}}', $plain),
                     $link(lang('Contributors'), '{{page:author}}', $plain),
                     $link(lang('Every issue'), '{{page:issues}}', $plain),
+                    $link(lang('Subscribe'), '{{page:subscribe}}', $plain),
                     $link(lang('Write for us'), '{{page:write_for_us}}', $plain),
                     $link(lang('Contact us'), '{{page:contact}}', $plain),
                 )),
@@ -1407,6 +1444,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $attr, $se
                     $link(lang('My Account'), '{{page:my_account}}', $plain),
                     $link(lang('My Stories'), '{{page:my_articles}}', $plain),
                     $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
+                    $link(lang('Notifications'), '{{page:newsletter}}#notify', $plain),
                     $link(lang('Search'), '{{page:search}}', $plain),
                 )),
                 $column(lang('Legal'), 'col-6 col-md-3 col-lg-2', array(
@@ -2044,6 +2082,41 @@ $pages[] = array(
     )),
 );
 
+// The palette's "Notify Me" block (newsletter-notify), in the magazine's
+// words: a reader turns on the site's notifications on this device, with no
+// account and no address. The section stays hidden until the site's script
+// (pg_site_push.js, added while Site Settings, Features, Visitor
+// notifications is on and a key exists) finds a browser that can subscribe;
+// then it shows the part for the reader's state.
+$notify_band = function () use ($el, $heading, $para, $icon, $attr, $container) {
+    $status = $attr('role', 'status');
+    $hidden = $attr('hidden', '');
+    $button = function ($text, $class, $mark) use ($el, $attr) {
+        return $el('button', $class, $text, array(), array('text' => $text, '_attrs' => array($attr('type', 'button'), $attr($mark, ''))));
+    };
+    return $el('section', 'pm-band bg-body-tertiary border-top border-bottom', lang('Notifications'), array(
+        $container(array(
+            $el('div', 'col-lg-7 mx-auto text-center', lang('Notifications Body'), array(
+                $icon('bi-bell', 'fs-2 text-primary d-block mb-3'),
+                $para(lang('On this device'), 'pm-label mb-2'),
+                $heading('h2', lang('Hear when a new issue is out'), 'pm-title h2 mb-3'),
+                $para(lang('One notification when a new issue or a cover story goes live. No account and no e-mail address; stop whenever you like.'), 'pm-dek mb-0'),
+                $el('div', 'mt-4', lang('Before Subscribing'), array(
+                    $button(lang('Turn on notifications'), 'btn btn-primary px-4', 'data-pg-push-on'),
+                ), array('_attrs' => array($attr('data-pg-push-ask', '')))),
+                $el('div', 'mt-4', lang('Notifications On'), array(
+                    $para(lang('Notifications are on.'), 'fw-semibold mb-2', array('_attrs' => array($status))),
+                    $button(lang('Stop'), 'btn btn-sm px-3 border border-secondary text-body-emphasis', 'data-pg-push-stop'),
+                ), array('_attrs' => array($attr('data-pg-push-done', ''), $hidden))),
+                $para(lang('Notifications are blocked for this site in your browser. Allow them in the settings of the browser, then reload the page.'), 'small text-body-secondary mt-4 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-blocked', ''), $status, $hidden))),
+                $para(lang('Notifications could not be turned on. Please try again.'), 'small text-danger-emphasis mt-3 mb-0',
+                    array('_attrs' => array($attr('data-pg-push-failed', ''), $status, $hidden))),
+            )),
+        )),
+    ), array('id' => 'notify', '_attrs' => array($attr('data-pg-push', ''), $hidden)));
+};
+
 // The newsletter: its page owns the form. A sign-up joins The Weekend
 // Read's contact group and gets the welcome e-mail. The band on the home
 // page and under every story sends the same form.
@@ -2079,8 +2152,129 @@ $pages[] = array(
                 ), '', '5'),
             ), '4', '', 'g-lg-5'),
         ), 'pm-band pt-0'),
+        $notify_band(),
     )),
 );
+
+// ── The subscription ────────────────────────────────────────────────────
+// A paid subscription: a product charged again every month or every year
+// until the reader cancels it in My Account (the catalog's 'recurring').
+// The stories stay free to read; the subscription pays for them. With the
+// shop each plan's card carries its price and its button (a buy box);
+// without it the cards stand and point to the contact page, and no tree
+// outside the shop's own pages links a shop page.
+$plans = array(
+    'monthly' => array(
+        'sku'    => 'PGM-SUB-1',
+        'title'  => lang('Monthly subscription'),
+        'kicker' => lang('Month by month'),
+        'text'   => lang('Pay each month and stop whenever you like.'),
+        'period' => 'Monthly',
+        'per'    => lang('a month'),
+        'price'  => array('USD' => 6, 'EUR' => 6, 'GBP' => 5, 'TRY' => 199),
+        'perks'  => array(
+            lang('Every story stays free to read, for you and for everyone'),
+            lang('Independent long reads, essays and photography, paid for by readers'),
+            lang('Pause, cancel or change your card in My Account'),
+        ),
+    ),
+    'yearly' => array(
+        'sku'    => 'PGM-SUB-12',
+        'title'  => lang('Yearly subscription'),
+        'kicker' => lang('Two months free'),
+        'text'   => lang('Pay once a year: twelve months for the price of ten.'),
+        'period' => 'Yearly',
+        'per'    => lang('a year'),
+        'price'  => array('USD' => 60, 'EUR' => 60, 'GBP' => 50, 'TRY' => 1990),
+        'perks'  => array(
+            lang('Everything in the monthly subscription'),
+            lang('Your name among the subscribers in the last issue of the year'),
+            lang('A whole year of stories paid for in one go'),
+        ),
+    ),
+);
+// A plan's card: what it is, what it gives, and its buy box. The cards
+// come in one after the other as they scroll into view.
+$plan_card = function ($key, $featured) use ($plans, $el, $heading, $para, $link, $span, $check_list, $widget) {
+    $p = $plans[$key];
+    return $el('article', 'card h-100 border-0 rounded-0 p-4 p-lg-5 ' . ($featured ? 'pm-paper border-top border-primary border-3' : 'bg-body-tertiary'), $p['title'], array(
+        $para($p['kicker'], 'pm-label mb-2'),
+        $heading('h2', $p['title'], 'pm-title h3 mb-2'),
+        $para($p['text'], 'pm-dek mb-4'),
+        $check_list($p['perks']),
+        $el('div', 'mt-auto pt-4', lang('Buy Box'), array(
+            $widget('subscribe_' . $key),
+            $link(lang('Questions? Write to us'), '{{page:contact}}', 'btn btn-link btn-sm px-0'),
+        )),
+    ), array('_fx' => array('effect' => 'slide-up', 'trigger' => 'view', 'delay' => $featured ? 150 : 0)));
+};
+$pages[] = array(
+    'key'              => 'subscribe',
+    'name'             => lang('subscribe'),
+    'folder'           => 'public',
+    'title'            => lang('Subscribe'),
+    'meta_description' => lang('Subscribe to the magazine, by the month or by the year: every story stays free to read, and your subscription pays for them.'),
+    'tree'             => $page(array(
+        $page_header(lang('Subscribe to the magazine'), lang('Every story here is free to read. A subscription is what pays the writers, the photographers and the editors who make them.')),
+        $band(lang('Plans'), array(
+            $row(array(
+                $col(array($plan_card('monthly', false)), '6', '5'),
+                $col(array($plan_card('yearly', true)), '6', '5'),
+            ), '4', 'center'),
+        ), 'pm-band pt-0', array('id' => 'plans')),
+        $band(lang('How it works'), array(
+            $row(array(
+                $col(array(
+                    $heading('h2', lang('How a subscription works'), 'pm-label mb-4'),
+                    $el('ol', 'list-unstyled pm-measure mb-0', lang('Steps'), array(
+                        $el('li', 'border-top py-3', lang('Step'), array(
+                            $heading('h3', lang('Choose a plan and pay at the checkout'), 'pm-title h5 mb-1'),
+                            $para(lang('Pay by card as for any order; the receipt comes by e-mail at once.'), 'pm-dek mb-0'),
+                        )),
+                        $el('li', 'border-top py-3', lang('Step'), array(
+                            $heading('h3', lang('It renews by itself'), 'pm-title h5 mb-1'),
+                            $para(lang('The same card is charged again each month or each year, on the day you first paid.'), 'pm-dek mb-0'),
+                        )),
+                        $el('li', 'border-top border-bottom py-3', lang('Step'), array(
+                            $heading('h3', lang('Stop whenever you like'), 'pm-title h5 mb-1'),
+                            $para(lang('Pause or cancel it in My Account, under My Subscriptions; it runs to the end of the period you paid for.'), 'pm-dek mb-0'),
+                        )),
+                    )),
+                ), '', '7'),
+                $col(array(
+                    $el('aside', 'p-4 border', lang('Free Ways to Follow'), array(
+                        $heading('h2', lang('Not ready to subscribe?'), 'pm-title h5 mb-2'),
+                        $para(lang('The Weekend Read brings one long read a week to your inbox, and a notification on this device tells you when a new issue is out. Both are free.'), 'mb-3'),
+                        $link(lang('The Weekend Read'), '{{page:newsletter}}', 'btn btn-primary btn-sm me-2 mb-2'),
+                        $link(lang('Notifications'), '{{page:newsletter}}#notify', 'btn btn-secondary btn-sm mb-2'),
+                    )),
+                ), '', '5'),
+            ), '4', '', 'g-lg-5'),
+        ), 'pm-band pt-0'),
+    )),
+);
+
+// The shop's own pages: a product's page, the cart, the checkout and the
+// order, drawn with the editor's own layouts for their kinds; and the order
+// receipt e-mail.
+$shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
+    return array(
+        'key'      => $key,
+        'requires' => 'ecommerce',
+        'name'     => $name,
+        'folder'   => 'public',
+        'title'    => $title,
+        'search'   => false,
+        'sitemap'  => false,
+        'noindex'  => true,
+        'tree'     => $page(array($widget($widget_key))),
+    );
+};
+$pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
+    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+$pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
+$pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
+$pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
 
 // The legal pages: sample text, each with a note to adapt it.
 $pages[] = array(
@@ -2841,6 +3035,15 @@ $pages[] = array_merge($mail_settings, array(
         $mail_button(lang('Read the magazine'), '{{page:home}}'),
     )),
 ));
+// The order receipt, sent to the billing address when a subscription is
+// bought; left out without the shop.
+$pages[] = array_merge($mail_settings, array(
+    'key'      => 'email_order',
+    'requires' => 'ecommerce',
+    'name'     => lang('email-order-receipt'),
+    'title'    => lang('Order Receipt E-mail'),
+    'tree'     => $mail_page(array($widget('email_order'))),
+));
 
 // The account e-mails: the welcome after a sign-up and the password reset
 // link. Their Account E-mail widgets fill in the member's name and links.
@@ -2993,6 +3196,10 @@ $widgets = array(
                         )),
                         $heading('h2', lang('My Orders'), 'h5 pm-title mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
+                        // A subscriber pauses, resumes or cancels the
+                        // subscription and changes its card here.
+                        $heading('h2', lang('My Subscriptions'), 'h5 pm-title mt-4 mb-3', $show_when('has_subscriptions')),
+                        $el('div', '', lang('Subscriptions'), array(), array('_bindings' => array('section' => 'subscriptions'))),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),
                 $loop(array()),
@@ -3323,6 +3530,8 @@ $widgets['blog_post'] = array(
                             $span(lang('Date'), '', lang('Date'), $bind('publish_date')),
                             $reading_time(),
                         )),
+                        // Inside the article, so the story is what it reads.
+                        $listen('justify-content-center mt-4'),
                     )),
                 ), '', 'center'),
             )),
@@ -4154,6 +4363,201 @@ $widgets['email_comment'] = array(
     'tree'   => $mail_comment_tree,
 );
 
+// ── The subscription's widgets ──────────────────────────────────────────
+
+// A Bootstrap button component: a buy box's Subscribe, which the listing
+// wraps in the form that adds the product.
+$shop_button = function ($text, $class = '', $extra = array()) {
+    return array('type' => 'component', 'props' => array_merge(array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
+        'variant' => 'primary', 'text' => $text, 'cssClass' => $class), $extra), 'children' => array());
+};
+// A plan's buy box: its group's one product, as its price and its button;
+// the cart opens after the add. Left out on a site without the shop.
+foreach ($plans as $key => $p) {
+    $widgets['subscribe_' . $key] = array(
+        'page'     => 'subscribe',
+        'requires' => 'ecommerce',
+        'slug'     => lang('catalog'),
+        'config'   => array(
+            'regionType'               => 'catalog_listing',
+            'product_group_id'         => '{{product_group:subscription_' . $key . '}}',
+            'group_navigation'         => 'none',
+            'items_per_page'           => 1,
+            'max_results'              => 1,
+            'order_by_field'           => 'sort_order',
+            'order_by_direction'       => 'ASC',
+            'detail_page_id'           => '{{tab:product}}',
+            'add_to_cart_stay_on_page' => false,
+            'add_to_cart_next_page_id' => '{{tab:cart}}',
+            'empty_message'            => '',
+        ),
+        'tree'     => $widget_root(array(
+            $loop(array(
+                $el('p', 'mb-3', lang('Price'), array(
+                    $span('$6.00', 'pm-title h2 mb-0', lang('Value'), $bind('__price_formatted')),
+                    $span(' ' . $p['per'], 'pm-meta', lang('Label')),
+                )),
+                $el('div', 'd-grid mb-2', lang('Buy Button'), array(
+                    $shop_button(lang('Subscribe'), 'px-4', array('_bindings' => array('action' => 'catalog_add_to_cart'))),
+                )),
+            )),
+        )),
+    );
+}
+
+// A line of the receipt's totals, shown while its flag holds.
+$total_row = function ($label, $token, $flag = '', $strong = false) use ($el, $span, $bind, $show_when, $mail_style) {
+    $style = 'text-align:right' . ($strong ? ';font-weight:700' : '');
+    return $el('tr', $strong ? 'fw-bold' : '', $label, array(
+        $el('td', 'ps-0' . ($strong ? '' : ' text-body-secondary'), lang('Label'), array($span($label, '', lang('Text')))),
+        $el('td', 'pe-0 text-end', lang('Value'), array($span('$6.00', '', lang('Amount'), $bind($token))), $mail_style($style)),
+    ), $flag !== '' ? $show_when($flag) : array());
+};
+
+$widgets += array(
+    // The shop's pages draw the editor's own layouts for their kinds.
+    'product_detail' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('product-detail'),
+        'config'   => array(
+            'regionType'              => 'catalog_item_view',
+            'product_group_id'        => 0,
+            'next_page_id'            => '{{tab:cart}}',
+            'catalog_listing_page_id' => '{{tab:subscribe}}',
+            'not_found_message'       => lang('Product not found.'),
+        ),
+        'tree'     => 'starter',
+    ),
+    'cart' => array(
+        'page'     => 'cart',
+        'requires' => 'ecommerce',
+        'slug'     => lang('cart'),
+        'config'   => array(
+            'regionType'                    => 'shopping_cart',
+            'next_page_id_with_shipping'    => '{{tab:checkout}}',
+            'next_page_id_without_shipping' => '{{tab:checkout}}',
+            'detail_page_id'                => '{{tab:product}}',
+        ),
+        'tree'     => 'starter',
+    ),
+    'checkout' => array(
+        'page'     => 'checkout',
+        'requires' => 'ecommerce',
+        'slug'     => lang('checkout'),
+        'config'   => array(
+            'regionType'                  => 'express_order',
+            'next_page_id'                => '{{tab:order}}',
+            'order_receipt_email_page_id' => '{{tab:email_order}}',
+            'order_receipt_email_subject' => lang('Order Receipt #'),
+            'cart_section_label'          => lang('Your cart'),
+            'purchase_button_label'       => lang('Complete Order'),
+            'update_button_label'         => lang('Update'),
+        ),
+        'tree'     => 'starter',
+    ),
+    'order_view' => array(
+        'page'     => 'order',
+        'requires' => 'ecommerce',
+        'slug'     => lang('order'),
+        'config'   => array('regionType' => 'order_view', 'date_format' => ''),
+        'tree'     => 'starter',
+    ),
+
+    // The receipt: the order's number and date, its plan, the totals, the
+    // billing address, and where the subscription is managed.
+    'email_order' => array(
+        'page'     => 'email_order',
+        'requires' => 'ecommerce',
+        'slug'     => lang('order'),
+        'config'   => array('regionType' => 'order_view', 'date_format' => ''),
+        'tree'     => $widget_root(array(
+            $mail_heading(lang('Thank you for subscribing')),
+            $el('p', 'mb-3', lang('Order Details'), array(
+                $span(lang('Order Number') . ': ', 'text-body-secondary', lang('Label')),
+                $span('PG-12345', 'fw-semibold', lang('Order Number'), $bind('__order_no')),
+                $span(' · ', 'text-body-secondary', lang('Text')),
+                $span(lang('Date'), '', lang('Date'), $bind('__order_date')),
+            ), $mail_style('margin:0 0 16px')),
+            $el('table', 'table align-middle mb-3', lang('Order Items'), array(
+                $el('tbody', '', lang('Rows'), array(
+                    $loop(array(
+                        $el('tr', '', lang('Row'), array(
+                            $el('td', 'ps-0', lang('Product'), array(
+                                $span($plans['monthly']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
+                                $span(' × ', 'text-body-secondary', lang('Text')),
+                                $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                            ), $mail_style('padding:8px 0;border-bottom:1px solid #dcd6c8')),
+                            $el('td', 'pe-0 text-end', lang('Total'), array(
+                                $span('$6.00', '', lang('Amount'), $bind('__item_total')),
+                            ), $mail_style('padding:8px 0;border-bottom:1px solid #dcd6c8;text-align:right')),
+                        )),
+                    )),
+                )),
+            ), $mail_style('width:100%;border-collapse:collapse;margin:0 0 16px')),
+            $el('table', 'table table-sm mb-4', lang('Totals'), array(
+                $el('tbody', '', lang('Rows'), array(
+                    $total_row(lang('Subtotal'), '__order_subtotal'),
+                    $total_row(lang('Discount'), '__order_discount', 'has_discount'),
+                    $total_row(lang('VAT'), '__order_tax', 'has_tax'),
+                    $total_row(lang('Total'), '__order_total', '', true),
+                )),
+            ), $mail_style('width:100%;border-collapse:collapse;margin:0 0 24px')),
+            $el('div', '', lang('Billing Address'), array(
+                $el('p', 'small text-body-secondary mb-1', lang('Label'), array(), array('text' => lang('Billing Address'))),
+                $el('div', '', lang('Address'), array(), array_merge(array('text' => lang('Jane Cooper, Sample Street 1, Istanbul')), $bind('__billing_address_html'))),
+            ), $mail_style('margin:0 0 16px')),
+            $mail_box(array(
+                $mail_para(lang('Your subscription renews by itself each month or each year with the same card. Pause it, cancel it or change the card in My Account, under My Subscriptions.'), 'mb-0', 'margin:0'),
+            ), lang('Next Step')),
+            $mail_button(lang('Go to My Account'), '{{page:my_account}}'),
+        )),
+    ),
+);
+
+// ── The catalog ─────────────────────────────────────────────────────────
+// Made once when the template is first opened (_pg_tpl_catalog()): the
+// Subscriptions group under the site's top group and a group for each plan
+// under it, each with its one product found again by its SKU, so each buy
+// box lists that one product. Not shipped; charged again every period.
+$plan_groups = array(
+    'subscriptions' => array(
+        'parent'      => 'root',
+        'title'       => lang('Subscriptions'),
+        'description' => lang('Subscriptions to the magazine, by the month or by the year.'),
+        'products'    => array(),
+    ),
+);
+$plan_n = 0;
+foreach ($plans as $key => $p) {
+    $plan_groups['subscription_' . $key] = array(
+        'parent'      => 'subscriptions',
+        'title'       => $p['title'],
+        'description' => $p['text'],
+        'sort_order'  => ++$plan_n,
+        'products'    => array(array(
+            'sku'         => $p['sku'],
+            'title'       => $p['title'],
+            'description' => $p['text'] . ' ' . implode(' · ', $p['perks']),
+            'price'       => $p['price'],
+            'shippable'   => false,
+            'recurring'   => array('period' => $p['period']),
+            'featured'    => $key === 'yearly',
+            'keywords'    => lang('subscription, subscribe, magazine, support'),
+        )),
+    );
+}
+$catalog = array(
+    'folder'  => 'pinegrap_magazine_catalog',
+    // The Details tab of every product's page.
+    'details' => array(
+        lang('The subscription starts when the order is paid and renews by itself with the same card each period.'),
+        lang('Pause or cancel it in My Account, under My Subscriptions; it runs to the end of the period you paid for.'),
+        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
+    ),
+    'groups'  => $plan_groups,
+);
+
 // ── Search sections ─────────────────────────────────────────────────────
 // The parts of the pages the site search points a result at (Search and
 // SERP in the editor's options): a result that matches one links to it,
@@ -4183,6 +4587,9 @@ $search_sections = array(
     ),
     'newsletter' => array(
         '#the-weekend-read' => array('the-weekend-read', lang('newsletter, the weekend read, e-mail')),
+    ),
+    'subscribe' => array(
+        '#plans' => array('plans', lang('subscription, subscribe, monthly, yearly, price, support the magazine')),
     ),
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail')),
@@ -4228,14 +4635,17 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.2.2',
+    'version'     => '1.3.0',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',
     // The picture on the template's card and beside the designs made from
     // it: a magazine's front page (pg_design_thumb_svg()).
     'thumb'       => 'magazine',
-    'description' => lang('A calm long-read magazine: a cover story, issues, sections and contributors, stories set for reading, with author submissions that editors review, schedule and publish.'),
+    // Turned on by Publish when they are off (pg_design_template_features()):
+    // the forms, the shop for the subscription and visitor notifications.
+    'features'    => array('forms', 'commerce', 'site_push'),
+    'description' => lang('A calm long-read magazine: a cover story, issues, sections and contributors, stories set for reading and read aloud, a paid subscription, notifications of a new issue, with author submissions that editors review, schedule and publish.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -4243,6 +4653,8 @@ return array(
     // look and palette.
     'look'        => 'editorial',
     'palette'     => 'sage',
+    'palettes'    => array('warm-mono', 'rosewood', 'sage'),
+    'looks'       => array('editorial', 'paper'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
@@ -4272,6 +4684,8 @@ return array(
         ),
     ),
 
+    'catalog'     => $catalog,
+
     'pages'       => $pages,
 
     'widgets'     => $widgets,
@@ -4300,7 +4714,7 @@ return array(
     // in one User Styles entry, and its two fonts.
     'assets'      => array(
         'css'   => pg_design_template_user_styles(
-            array('pg-snap', 'pg-snap-item', 'pg-circle-60', 'pg-circle-160'),
+            array('pg-snap', 'pg-snap-item', 'pg-circle-60', 'pg-circle-160', 'pg-listen'),
             $magazine_css),
         'fonts' => json_encode($magazine_fonts),
     ),

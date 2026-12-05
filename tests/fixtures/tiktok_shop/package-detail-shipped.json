@@ -1,0 +1,20 @@
+{
+  "code": 0,
+  "message": "Success",
+  "request_id": "202203070749000101890810281E8C70B7",
+  "data": {
+    "package_id": "1152321127278713123",
+    "orders": [
+      {
+        "id": "576461413038785752"
+      }
+    ],
+    "package_status": "PROCESSING",
+    "shipping_type": "SELLER",
+    "delivery_option_id": "7091146663229654785",
+    "delivery_option_name": "Standard shipping",
+    "tracking_number": "RM123456785GB",
+    "shipping_provider_id": "7117858858072016686",
+    "shipping_provider_name": "Royal Mail"
+  }
+}

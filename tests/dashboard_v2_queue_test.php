@@ -125,3 +125,18 @@ function test_dashboard_v2_queue_tone_order_keeps_source_order()
 	pg_assert_same(array('bad', 'bad', 'warn', 'plain'), array_column($rows, 'tone'), 'bad, warn, plain');
 	pg_assert_same(array('team', 'shop', 'team', 'content'), array_column($rows, 'module'), 'a tone keeps the order of its sources');
 }
+
+function test_dashboard_v2_queue_forms_row_behind_submitted_forms_gate()
+{
+	// The Reply row counts what All Submitted Forms shows the person, with
+	// its folder rule: a user (role 3) with the forms right sees that list,
+	// so the row is behind Submitted Forms' gate, as the Form submissions
+	// card is, not the managers-only gate of the Pending forms tile.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/queue.php');
+	$at = strpos($source, 'pg_submitted_form_list_waiting($user, $now)');
+	$gate = strrpos(substr($source, 0, (int) $at), 'if (');
+
+	pg_assert_true($at !== false, 'the row counts the list\'s waiting set');
+	pg_assert_contains("pg_dashboard_v2_gate('submitted_forms', \$user)", substr($source, (int) $gate, (int) $at - (int) $gate), 'Submitted Forms\' gate');
+	pg_assert_true(pg_dashboard_v2_forms_gate(3, true, true), 'a user who manages forms passes that gate');
+}

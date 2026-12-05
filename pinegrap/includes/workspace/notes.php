@@ -2434,6 +2434,136 @@ function ws_note_channel_write($viewer, $channel, $data)
 }
 
 /**
+ * The title and text of "Send as Word" in a channel's note window, or the
+ * refusal under its field. Pure.
+ *
+ * Both are needed: the title names the file and stands first in it. The
+ * title is cut to the note's 200 characters, as a note's is; a text over
+ * WS_NOTE_MAX is refused, never cut.
+ *
+ * @param string $title
+ * @param string $body
+ * @return array ok, error, field (title or body), title, body
+ */
+function ws_note_word_fields($title, $body)
+{
+    $title = mb_substr(trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $title)), 0, 200);
+    $body = str_replace(array("\r\n", "\r"), "\n", (string) $body);
+    $fail = function ($error, $field) {
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'title' => '', 'body' => '');
+    };
+
+    if ($title === '') {
+        return $fail(lang('Write a title.'), 'title');
+    }
+
+    if (trim($body) === '') {
+        return $fail(lang('Write the text.'), 'body');
+    }
+
+    if (mb_strlen($body) > WS_NOTE_MAX) {
+        return $fail(lang(array('string' => 'A note can be at most {var:1} characters long.', 'vars' => WS_NOTE_MAX)), 'body');
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'title' => $title, 'body' => $body);
+}
+
+/**
+ * The name a Word file of "Send as Word" is posted under: the download's
+ * (pg_note_docx_name()), but with the title's dots made underscores when
+ * the channel would refuse that name: a title that reads like another kind
+ * of file ("config.php", "index.html") would make "config.php.docx", which
+ * the upload checks refuse by its parts (ws_upload_refused()).
+ *
+ * @param string $title
+ * @param int    $id the note's id, 0 for a text not kept as a note
+ * @return string
+ */
+function ws_note_word_send_name($title, $id)
+{
+    $taken = array();
+    $name = pg_note_docx_name($title, (int) $id, $taken);
+
+    if (!function_exists('ws_upload_refused') || !ws_upload_refused($name)) {
+        return $name;
+    }
+
+    return str_replace('.', '_', substr($name, 0, -5)) . '.docx';
+}
+
+/**
+ * "Send as Word" of a channel's note window: the title and text written as
+ * a Word file (includes/fn/note_docx.php) and posted as the person's file
+ * message, with the upload checks of any file. No note is kept. The text is
+ * read as a note's Word file reads it: tags written out for the writer, a
+ * picture by its name (a note not yet written has no files of its own).
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param array $data title, body
+ * @return array ok, error, field, message_id
+ */
+function ws_note_channel_word($viewer, $channel, $data)
+{
+    if (!is_array($channel) || !ws_can_post_channel($viewer, $channel)) {
+        return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'field' => '', 'message_id' => 0);
+    }
+
+    $fields = ws_note_word_fields($data['title'] ?? '', $data['body'] ?? '');
+
+    if (!$fields['ok']) {
+        return array('ok' => false, 'error' => $fields['error'], 'field' => $fields['field'], 'message_id' => 0);
+    }
+
+    $host = (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING : '';
+    $text = ws_note_export_tokens($fields['body'], ws_refs_resolve($viewer, ws_tokens($fields['body'])), $host);
+    $bytes = pg_note_docx_document($fields['title'], $text, array());
+
+    if ($bytes === '') {
+        return array('ok' => false, 'error' => lang('The Word file could not be made.'), 'field' => '', 'message_id' => 0);
+    }
+
+    $sent = ws_message_send_file_bytes($viewer, $channel, '', ws_note_word_send_name($fields['title'], 0), $bytes);
+
+    return array('ok' => !empty($sent['ok']), 'error' => (string) ($sent['error'] ?? ''), 'field' => '', 'message_id' => (int) ($sent['message_id'] ?? 0));
+}
+
+/**
+ * "Send as Word" of a note's card in a channel: the note's newest text
+ * written as a Word file (includes/fn/note_docx.php, read for the sender as
+ * the download is) and posted as the person's file message in the channel,
+ * with the upload checks of any file. The note is only read.
+ *
+ * @param array $viewer
+ * @param array $channel a channel the person may post in
+ * @param int   $note_id
+ * @return array ok, error, message_id
+ */
+function ws_note_card_word($viewer, $channel, $note_id)
+{
+    if (!is_array($channel) || !ws_can_post_channel($viewer, $channel)) {
+        return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'message_id' => 0);
+    }
+
+    $note = ws_note_for($viewer, (int) $note_id, 'view');
+
+    if ($note === null) {
+        return array('ok' => false, 'error' => lang('That note could not be found.'), 'message_id' => 0);
+    }
+
+    // Empty for a note behind the person's closed notes lock too.
+    $bytes = pg_note_docx_bytes($viewer, $note);
+
+    if ($bytes === '') {
+        return array('ok' => false, 'error' => lang('The Word file could not be made.'), 'message_id' => 0);
+    }
+
+    $sent = ws_message_send_file_bytes($viewer, $channel, '', ws_note_word_send_name(ws_note_title($viewer, $note), (int) $note['id']), $bytes);
+
+    return array('ok' => !empty($sent['ok']), 'error' => (string) ($sent['error'] ?? ''), 'message_id' => (int) ($sent['message_id'] ?? 0));
+}
+
+/**
  * What moving a person's note into a channel does to its share rows. Pure.
  *
  * The note keeps one card, in the channel it moves to: the channel share of
@@ -3432,6 +3562,8 @@ function ws_notes_js_strings()
         'my_notes'              => lang('My Notes'),
         'nav_notes'             => lang('My Notes'),
         'notes_export_md'       => lang('Download as Markdown'),
+        'notes_export_docx'     => lang('Download as Word'),
+        'notes_export_docx_failed' => lang('The Word file could not be made.'),
         'notes_print'           => lang('Print'),
         'notes_group_new'       => lang('New group'),
         'notes_group_edit'      => lang('Change the group'),
@@ -3549,6 +3681,9 @@ function ws_notes_js_strings()
         'notes_claude_answered' => lang('Claude answered'),
         'notes_claude_working'  => lang('Claude is on it'),
         'notes_search'          => lang('Search the notes'),
+        // The bar's short hint, which fits beside the buttons on a phone;
+        // notes_search stays the field's name.
+        'notes_search_hint'     => lang('Search'),
         'notes_empty'           => lang('No note yet.'),
         'notes_empty_shared'    => lang('Nothing is shared with you yet.'),
         'notes_empty_search'    => lang('No note matches.'),
@@ -3633,6 +3768,12 @@ function ws_notes_js_strings()
         'notes_menu_unpinned'   => lang('My Notes is no longer in the menu; the workspace menu still has it.'),
         // A note in a channel: its card and windows (workspace_channel_notes.js).
         'cn_write'              => lang('Write a note'),
+        'cn_document'           => lang('Document'),
+        'cn_save_note'          => lang('Save as a note'),
+        'cn_send_word'          => lang('Send as Word'),
+        'cn_send_choices'       => lang('Other ways to send'),
+        'cn_title_needed'       => lang('Write a title.'),
+        'cn_text_needed'        => lang('Write the text.'),
         'cn_channel_edit'       => lang('People who may post here can edit'),
         'cn_close_unsaved'      => lang('Close without saving? The changes to this note are lost.'),
         'cn_close_discard'      => lang('Discard the changes'),

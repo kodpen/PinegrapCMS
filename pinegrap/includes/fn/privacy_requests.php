@@ -506,6 +506,9 @@ function pg_privacy_request_save(array $request, array $input)
  * Send the answer by e-mail and close the request; for an erasure, erase
  * the person after the mail has gone (the address is gone after it), then
  * keep the answer with the anonymised request. Refusing sends the reason.
+ * An erasure answers the person's other open erasure requests too: each is
+ * closed as erased with the same answer; the mail goes once, to this
+ * request's address.
  *
  * @param array  $request
  * @param string $text      the answer, plain text
@@ -513,7 +516,8 @@ function pg_privacy_request_save(array $request, array $input)
  * @param bool   $refuse
  * @return string  ok | open | unverified | empty | mail | refused (the
  *                 erasure or the export was refused) | request (the person
- *                 has another open request: it is answered first) | file
+ *                 has another open request that is not an erasure request:
+ *                 it is answered first) | file
  *                 (the export could not be written)
  */
 function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false)
@@ -545,6 +549,10 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
 
         if ($dry['status'] === 'request') {
             return 'request';
+        }
+
+        if ($dry['status'] === 'link') {
+            return 'link';
         }
 
         if (!in_array($dry['status'], array('ok', 'not_found', 'empty'), true)) {
@@ -587,16 +595,26 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         return 'mail';
     }
 
+    // The person's other open erasure requests are answered by this one
+    // erasure; they are read first, as the erasure anonymises them.
+    $siblings = $erase ? pg_privacy_erase_sibling_erasures(pg_privacy_erase_scope($dry['found']), (int) $request['id']) : array();
+
     if ($erase && ($dry['status'] === 'ok')) {
         pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, true, (int) $request['id']);
     }
 
-    _pg_privacy_request_write($request, array(
+    $closed = array(
         'status'    => $refuse ? 'refused' : 'answered',
         'result'    => $refuse ? 'refused' : ($erase ? 'erased' : 'sent'),
         'answer'    => mb_substr($text, 0, 60000, 'UTF-8'),
         'closed_at' => time(),
-    ), $refuse ? 'refuse' : 'answer');
+    );
+
+    _pg_privacy_request_write($request, $closed, $refuse ? 'refuse' : 'answer');
+
+    foreach ($siblings as $sibling) {
+        _pg_privacy_request_write($sibling, $closed, 'answer');
+    }
 
     if ($link !== null) {
         pg_privacy_link_record($request, $link);
@@ -718,8 +736,9 @@ function pg_privacy_request_gather_lists($mode, array $raw)
  * @param array $request
  * @param array $operator  role, id
  * @return array  mode, status (ok | not_found | empty | refused | self |
- *                request), lists (pg_privacy_request_gather_lists()),
- *                requests (the other open requests, for an erasure)
+ *                request | link), lists (pg_privacy_request_gather_lists()),
+ *                requests (the other open requests, for an erasure), links
+ *                (the requests whose live link holds it)
  */
 function pg_privacy_request_gather(array $request, array $operator)
 {
@@ -731,7 +750,7 @@ function pg_privacy_request_gather(array $request, array $operator)
     if ($mode === 'erase') {
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
-        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry), 'requests' => isset($dry['requests']) ? $dry['requests'] : array());
+        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array());
     }
 
     $found = pg_privacy_export_find($input);
@@ -739,7 +758,7 @@ function pg_privacy_request_gather(array $request, array $operator)
 
     if (pg_privacy_export_is_empty($found['person'])) {
         $out['status'] = 'empty';
-    } elseif (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, $found['users'])) {
+    } elseif (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, pg_privacy_export_check_users($found))) {
         $out['status'] = 'refused';
     } else {
         $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found), array());
@@ -807,6 +826,35 @@ function pg_privacy_request_open_links(array $rows, $now)
             . '<a href="privacy_centre.php?view=requests&amp;request=' . (int) $row['id'] . '&amp;tab=answer">' . h($kinds[$row['kind']] ?? (string) $row['kind']) . '</a>'
             . '<span class="pg-text-meta">' . h(lang(array('string' => 'Received {var:1}', 'vars' => array(date('Y-m-d', (int) $row['received_at']))))) . '</span>'
             . pg_privacy_request_due_pill(array('status' => 'open', 'due_at' => (int) $row['due_at']), $now)
+            . '</li>';
+    }
+
+    return $html . '</ul>';
+}
+
+/**
+ * A person's answered information requests whose link holds the erasure,
+ * each a link to its Answer tab (where "Withdraw the link" is): the kind,
+ * "Not downloaded yet" and the link's end.
+ *
+ * @param array $rows  pg_privacy_erase_live_links()
+ * @param int   $now
+ * @return string  markup, '' for none
+ */
+function pg_privacy_request_link_links(array $rows, $now)
+{
+    if (!$rows) {
+        return '';
+    }
+
+    $kinds = pg_privacy_request_labels()['kinds'];
+    $html = '<ul class="list-unstyled mb-0 mt-3">';
+
+    foreach ($rows as $row) {
+        $html .= '<li class="d-flex flex-wrap align-items-center gap-3 mb-2">'
+            . '<a href="privacy_centre.php?view=requests&amp;request=' . (int) $row['id'] . '&amp;tab=answer">' . h($kinds[$row['kind']] ?? (string) $row['kind']) . '</a>'
+            . '<span class="pg-text-meta">' . h(lang('Not downloaded yet')) . '</span>'
+            . '<span class="pg-text-meta">' . h(lang(array('string' => 'Works until {var:1}', 'vars' => array(get_absolute_time(array('timestamp' => (int) $row['expires_at'], 'format' => 'plain_text')))))) . '</span>'
             . '</li>';
     }
 
@@ -996,6 +1044,12 @@ function pg_privacy_request_answer_pane(array $request, $gathered)
         // answered first; this one can still be refused.
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h(lang('This person has another open privacy request. Answer or refuse it first, then erase.'))
             . pg_privacy_request_open_links((array) ($gathered['requests'] ?? array()), time()) . '</div>';
+    } elseif ($gathered['status'] === 'link') {
+        // The copy just sent has not been downloaded: erasing would withdraw
+        // its link. The hold ends with the download, the link's end or
+        // "Withdraw the link"; this request can still be refused.
+        $gather = '<div class="alert theme-warning small py-3 mb-0">' . h(lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'))
+            . pg_privacy_request_link_links((array) ($gathered['links'] ?? array()), time()) . '</div>';
     } elseif (isset($problems[$gathered['status']])) {
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h($problems[$gathered['status']]) . '</div>';
     } elseif ($erase) {
@@ -1352,15 +1406,15 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     $answer = ($tab === 'answer');
     $steps = pg_privacy_request_answer_steps($request, $gathered);
     $erase = ($request['kind'] === 'erasure');
-    $held = is_array($gathered) && (($gathered['status'] ?? '') === 'request');
+    $held = is_array($gathered) && in_array($gathered['status'] ?? '', array('request', 'link'), true);
 
     $foot = $open
         ? '<button type="submit" name="action" value="refuse" class="pg-button pg-button-danger" data-privacy-foot="request" data-confirm-content="' . h(lang('The reason is sent to the person and the request is closed.')) . '"' . ($answer ? ' hidden' : '') . '>' . h(lang('Refuse')) . '</button>'
             . '<span class="flex-grow-1"></span>'
             . '<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'
             . '<button type="submit" name="action" value="save" class="pg-button pg-button-fill" data-privacy-foot="request"' . ($answer ? ' hidden' : '') . '>' . h(lang('Save')) . '</button>'
-            // While another open request holds the erasure, "Erase and send"
-            // is not offered: Refuse stays on the Request tab.
+            // While another open request or a live link holds the erasure,
+            // "Erase and send" is not offered: Refuse stays on the Request tab.
             . ($held ? '' : '<button type="submit" name="action" value="send" class="pg-button ' . ($erase ? 'pg-button-danger' : 'pg-button-fill') . '" data-privacy-foot="answer"'
                 . ($erase ? ' data-confirm-content="' . h(lang('The person\'s data is erased after the e-mail has gone. This cannot be undone.')) . '"' : '')
                 . ($steps['can_send'] ? '' : ' disabled') . ($answer ? '' : ' hidden') . '>' . h($erase ? lang('Erase and send') : lang('Send the answer')) . '</button>')

@@ -5192,7 +5192,7 @@ foreach ($order as $group_key => $ids) {
 if ($groups_html === '') {
 	$groups_html = '
 		<div class="pg-card p-6 text-center">
-			<p class="pg-title-status mb-2">' . h(($query !== '')
+			<p class="pg-title-status mb-2">' . h((pg_connections_screen_empty_cause($query, $counts) === 'no_match')
 				? lang(array('string' => 'No service matches “{var:1}”.', 'vars' => $query))
 				: lang('No service is in this state.')) . '</p>
 			<p class="pg-text-2">' . h(lang('The search looks in the names, groups, uses and places of the services.')) . '</p>

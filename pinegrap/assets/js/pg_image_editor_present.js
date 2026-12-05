@@ -117,6 +117,14 @@
 
             self.presentWake();
 
+            // Tab goes round the bar and the Options card, never to the
+            // editor's controls under Present.
+            if ((e.key === 'Tab') && !e.ctrlKey && !e.metaKey && !e.altKey && self.trapTab) {
+                self.trapTab(e);
+                e.stopPropagation();
+                return;
+            }
+
             // The Options card keeps its keys; Escape closes it alone.
             if (P.card && P.card.contains(e.target)) {
                 if ((e.key === 'Escape') || (e.key === 'Esc')) {

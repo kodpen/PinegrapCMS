@@ -19,7 +19,7 @@ description: The tax zone screens share includes/forms/tax_zone_form.php: wide l
 
 ## How are the options ordered and named?
 - Countries: `pg_geo_country_label()` and `pg_geo_sort_by_label()` (`commerce/country-names-display.md`).
-- States: `pg_tax_zone_form_state_items()` (pure) labels each "Country: State" with the country's shown name and orders by it, state name order kept within a country, like the shipping zone form. Before (#4713, PR #4883) the label used the stored English name and SQL ordered by it ("Turkey: Adana").
+- Pickers: `pg_tax_zone_form_choices()` names them through `pg_zone_form_labels()`, as the shipping zone form and All Tax Zones do: "Country: State", twins told apart. Until the tax zones hunt (2026-12) the tax form wrote two "Vatikan" rows alike.
 - `pg_tax_zone_form_option_list()` (pure) keeps the given order with the zone's own selected in place; unlike the shipping zone form, selected options are not moved first. Tests: `tests/tax_zone_form_test.php`.
 
 ## What does a posted link list accept?

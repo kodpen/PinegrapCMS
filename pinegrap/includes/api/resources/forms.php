@@ -1584,6 +1584,19 @@ function api_form_submission_update($params) {
 
 	}
 
+	// A retyped Title whose address another record of the form uses.
+	if ($answers) {
+
+		$refusal = api_form_update_address_refusal($row, $fields, $answers);
+
+		if ($refusal !== '') {
+
+			api_fail_validation($refusal, 'values');
+
+		}
+
+	}
+
 	// A rows field takes only codes of its child collection's records that
 	// stand in no other record's list (its own list may stay).
 	$field_names = array();
@@ -1602,7 +1615,7 @@ function api_form_submission_update($params) {
 
 	}
 
-	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id);
+	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array());
 
 	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed));
 
@@ -2289,6 +2302,118 @@ function api_form_update_required_refusal($fields, $answers, $uploads, $complete
 
 }
 
+// The values the address name of a record comes from after an update, field
+// id => text: each Title field (rss_field title) and slug field (kind slug)
+// as sent in $answers, else as $stored keeps it ('' for none); null when the
+// update sends none of them, so its address does not change. Pure.
+//
+// $kinds   pg_coll_field_kinds() of the form
+// $stored  field id => the record's stored value of that field
+function api_form_update_address_values($fields, $kinds, $answers, $stored) {
+
+	$values = array();
+
+	$sent = false;
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		$is_slug = isset($kinds[$key]['kind']) && ($kinds[$key]['kind'] === 'slug');
+
+		if (((string)$field['rss_field'] !== 'title') && !$is_slug) {
+
+			continue;
+
+		}
+
+		if (array_key_exists($key, $answers)) {
+
+			$sent = true;
+
+			$values[$key] = is_array($answers[$key]) ? '' : (string)$answers[$key];
+
+		} else {
+
+			$values[$key] = isset($stored[$key]) ? (string)$stored[$key] : '';
+
+		}
+
+	}
+
+	return $sent ? $values : null;
+
+}
+
+// Why an update cannot rename the record as its answers ask, '' when it can:
+// on a form with pretty URLs, a Title whose address name another record of
+// the form uses is refused, with the check the Edit Submitted Form screen
+// and the create make (pg_submitted_form_check_field()); without it the
+// record took a numbered address in silence.
+//
+// $row      the record (id, page_id)
+// $fields   pg_submitted_form_fields() of its form
+// $answers  the update's typed answers, field id => value
+function api_form_update_address_refusal($row, $fields, $answers) {
+
+	$page_id = (int)$row['page_id'];
+
+	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($page_id) : array();
+
+	$stored = array();
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		if (((string)$field['rss_field'] === 'title') || (isset($kinds[$key]['kind']) && ($kinds[$key]['kind'] === 'slug'))) {
+
+			$values = pg_submitted_form_stored_values((int)$row['id'], $key);
+
+			$stored[$key] = $values ? $values[0] : '';
+
+		}
+
+	}
+
+	$values = api_form_update_address_values($fields, $kinds, $answers, $stored);
+
+	if (($values === null) || !check_if_pretty_urls_are_enabled($page_id)) {
+
+		return '';
+
+	}
+
+	include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+
+	$liveform = new liveform('api_form_submission_update', $page_id);
+
+	$liveform->remove_form();
+
+	foreach ($values as $field_id => $value) {
+
+		$liveform->assign_field_value($field_id, $value);
+
+	}
+
+	foreach ($fields as $field) {
+
+		if ((string)$field['rss_field'] === 'title') {
+
+			pg_submitted_form_check_field($liveform, $field, $page_id, true, (int)$row['id']);
+
+		}
+
+	}
+
+	$errors = $liveform->field_error_texts();
+
+	$liveform->remove_form();
+
+	return $errors ? (string)current($errors) : '';
+
+}
+
 // Whether a field takes several answers: a check box group, or a pick list
 // that lets more than one choice be picked.
 function api_form_field_takes_many($field) {
@@ -2730,7 +2855,8 @@ function api_form_upload_file($file_id) {
 // record or field, and below the manager role the owner's own upload.
 //
 // $file     api_form_upload_file(), null when there is none
-// $field    the upload field: id, name, upload_folder_id
+// $field    the upload field: id, name, upload_folder_id, kind (its
+//           collection kind, 'image' for a picture field)
 // $owner    the key's owner (id, role)
 // $form_id  the record written, 0 for a new one
 function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
@@ -2740,6 +2866,26 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 	if (!is_array($file) || ((int)$file['folder'] !== (int)$field['upload_folder_id']) || ((int)$file['attachment'] !== 1)) {
 
 		return lang(array('string' => 'The file sent for {var:1} is not one uploaded for that field: upload it with POST /files with form_id and field first.', 'vars' => $name));
+
+	}
+
+	// Two upload fields may share a folder, so a file filed for one could
+	// answer the other: a picture field still takes only a picture, as
+	// POST /files holds a file filed for it.
+	$is_image = (isset($field['kind']) ? (string)$field['kind'] : '') === 'image';
+
+	if ($is_image && function_exists('api_files_form_field_types')) {
+
+		$types = api_files_form_field_types(true);
+
+		if (!in_array(strtolower((string)pathinfo((string)$file['name'], PATHINFO_EXTENSION)), $types, true)) {
+
+			return lang(array(
+				'string' => 'The field {var:1} takes only these file types: {var:2}',
+				'vars'   => array($name, implode(', ', $types))
+			));
+
+		}
 
 	}
 
@@ -2768,7 +2914,8 @@ function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
 // array(name, file_id). The first refusal is a 422 on values.
 //
 // $fields   the form's field rows (id, name, type, upload_folder_id)
-function api_form_upload_files_check($uploads, $fields, $owner, $form_id) {
+// $kinds    pg_coll_field_kinds() of the form
+function api_form_upload_files_check($uploads, $fields, $owner, $form_id, $kinds) {
 
 	$given = array();
 
@@ -2781,6 +2928,9 @@ function api_form_upload_files_check($uploads, $fields, $owner, $form_id) {
 			continue;
 
 		}
+
+		// A picture field takes only a picture (api_form_upload_file_refusal()).
+		$field['kind'] = isset($kinds[$key]['kind']) ? (string)$kinds[$key]['kind'] : '';
 
 		$file = api_form_upload_file($uploads[$key]);
 
@@ -2892,7 +3042,7 @@ function api_form_submission_create($params) {
 	// the screen's write where the screen hands over $_FILES, by its id.
 	$uploads = array_filter($uploads);
 
-	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], 0);
+	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], 0, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($id) : array());
 
 	// A rows field takes only codes of its child collection's records that
 	// stand in no record's list: a new record takes over no record's rows.

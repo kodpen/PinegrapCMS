@@ -1,6 +1,6 @@
 ---
 name: dashboard-v2-forms-card
-description: New dashboard Form submissions card (DG7): Submitted Forms' gate, a user's folders only, the period's count with its change, five forms as bars, the unanswered tag and the foot
+description: New dashboard Form submissions card (DG7): the gate, a user's folders only, the count with its change, five forms as bars (content forms last, tagged Content), the foot
 ---
 
 ## Where is it?
@@ -14,7 +14,8 @@ description: New dashboard Form submissions card (DG7): Submitted Forms' gate, a
 ## What does it read and show?
 - The period: midnight of its first day to tomorrow's midnight; the period before is as long, just before it (`pg_dashboard_v2_forms_window()`). One query sums both by `forms.submitted_timestamp`; every submitted form counts, complete or not, as the list counts it in that date range.
 - Figure: the count, "submissions", and the change against the period before (`pg_dashboard_v2_change()`, "up 14%" good, "down" bad; none when the period before had none).
-- "By form": `forms` grouped by `page_id`, most first, five (`PG_DASHBOARD_V2_FORMS_ROWS`), drawn by `pgDash.rows()` as bars. A name is `custom_form_pages.form_name`, else the page name, else "Custom Form". A row opens Submitted Forms on that form and the period.
+- "By form": `forms` grouped by `page_id`, the forms that may wait first and content forms (blog, collection, `pg_form_content_sql()`) after, each part most first, five (`PG_DASHBOARD_V2_FORMS_ROWS`), drawn by `pgDash.rows()` as bars. The SQL orders by the content flag before the limit and `pg_dashboard_v2_forms_rows()` keeps that order.
+- A content form's bar keeps its count and carries the quiet tag "Content" before the figure (row `tag`, `.pg-dash-row-tag` in `pg_dash.src.css`); it adds nothing to the foot's unanswered tag (RP1, `submitted-forms-answered-filter.md`). A name is `custom_form_pages.form_name`, else the page name, else "Custom Form". A row opens Submitted Forms on that form and the period.
 - Foot: when `pg_submitted_form_list_waiting()` counts any (sent whole in the last 24 hours, not answered: the Next up card's Reply row), a warning tag "N not answered in the last 24 hours" linking the list with Not answered and the last 24 hours on; then "Submitted Forms" to the list on the period. The drawing's "not answered for a day" is worded as what is counted.
 - Nothing submitted: "No form was submitted in this period."
 - A list link sets every filter it does not use back (`answered` empty, `recent` 0, `[All]`...), as the list keeps its filters in the session.

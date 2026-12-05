@@ -92,7 +92,8 @@ function ws_flow_quick_areas()
             'event:campaign.sent', 'event:mail.bounced', 'event:whatsapp.received')),
         'workspace'     => $area(lang('Workspace'), 'bi-chat-square-text', 'site', array('event:workspace.task.completed',
             'event:workspace.task.status_changed', 'event:workspace.task.overdue', 'event:workspace.approval.decided', 'event:workspace.guest.message',
-            'event:workspace.mail.received', 'event:workspace.flow.run.failed', 'join', 'mention', 'row')),
+            'event:workspace.mail.received', 'event:workspace.flow.run.failed', 'join', 'mention', 'row',
+            'event:workspace.task.subtasks_completed', 'event:workspace.task.column_changed')),
         'time'          => $area(lang('By time'), 'bi-clock', 'other', array('schedule')),
         'hand'          => $area(lang('By hand'), 'bi-hand-index', 'other', array('manual', 'web')),
     );
@@ -120,13 +121,15 @@ function ws_flow_quick_groups()
 /**
  * The kinds of box that are never a step of their own here: the End for
  * each box, placed after a loop's steps; End, since a chain ends where its
- * steps end; the value boxes, which no arrow reaches. Pure.
+ * steps end; the value boxes, which no arrow reaches; an assistant's job,
+ * whose Job tab (records, memory, report channel) is set on the canvas.
+ * Pure.
  *
  * @return string[]
  */
 function ws_flow_quick_kinds_left_out()
 {
-    return array('for_each_end', 'end', 'constants', 'value');
+    return array('for_each_end', 'end', 'constants', 'value', 'assist');
 }
 
 /**

@@ -105,7 +105,7 @@ function test_workspace_channel_members_js()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains('function memberFaces(node, channel)', $source);
-	pg_assert_contains("node.appendChild(el('span', 'small', channel.members.length + agents.length));", $source, 'one count for people and agents');
+	pg_assert_contains("var rest = Math.max(0, channel.members.length - 4) + Math.max(0, agents.length - 4);", $source, 'one "+N" for the people and agents past the faces');
 	pg_assert_true(substr_count($source, 'memberFaces(') >= 3, 'the head draws and redraws the faces');
 	pg_assert_contains("'avatar avatar-subtle ws-agent-face '", $source, 'an agent\'s face is its own shape');
 	pg_assert_contains("window.PGWsChannelAgents.mount(panes.people, channel, {});", $source, 'Agents in this channel sits in the People and agents tab of Channel settings');

@@ -228,6 +228,30 @@ function pg_order_parasut_exportable($status)
 }
 
 /**
+ * The ADRES cell of the Paraşüt contacts sheet: the two billing address
+ * lines and the postal code, a space between each, empty parts left out.
+ *
+ * @param mixed $line_1
+ * @param mixed $line_2
+ * @param mixed $zip_code
+ * @return string
+ */
+function pg_order_parasut_address($line_1, $line_2, $zip_code)
+{
+    $parts = array();
+
+    foreach (array($line_1, $line_2, $zip_code) as $part) {
+        $part = trim((string) $part);
+
+        if ($part !== '') {
+            $parts[] = $part;
+        }
+    }
+
+    return implode(' ', $parts);
+}
+
+/**
  * The product VAT rate typed in the Paraşüt export dialog, as a percentage.
  * Empty means 0; anything that is not a number from 0 to 100 is refused.
  *
@@ -325,6 +349,118 @@ function pg_order_export_date_cell($date)
     }
 
     return prepare_form_data_for_output($date, 'date');
+}
+
+/**
+ * The exact country a sales map link opened the orders list on, kept while the
+ * Country filter still names that country: the link sends the stored name with
+ * its code, and a person who edits or clears the field gets the free-text
+ * filter (part of a name) back. '' when there is no exact country.
+ *
+ * @param string   $code    the billing_country_code request value
+ * @param string   $text    the Country filter's text
+ * @param callable $resolve stored country text => ISO code (pg_sales_map_country_code)
+ * @return string code or ''
+ */
+function pg_order_country_exact_code($code, $text, callable $resolve)
+{
+    $code = strtoupper(trim((string) $code));
+
+    if (($code === '') || (trim((string) $text) === '')) {
+        return '';
+    }
+
+    return (strtoupper((string) $resolve(trim((string) $text))) === $code) ? $code : '';
+}
+
+/**
+ * The values of a country column that mean one country: its code, and every
+ * stored spelling that resolves to it (an imported order may carry "Niger"
+ * instead of "NE"). Matched exactly, so Niger never takes Nigeria's orders.
+ *
+ * @param string   $code    the ISO code
+ * @param array    $stored  the distinct values of the column
+ * @param callable $resolve stored country text => ISO code
+ * @return array values, the code first
+ */
+function pg_order_country_spellings($code, array $stored, callable $resolve)
+{
+    $code = strtoupper(trim((string) $code));
+    $spellings = array($code);
+
+    foreach ($stored as $value) {
+        $value = (string) $value;
+
+        if (($value !== '') && !in_array($value, $spellings, true) && (strtoupper((string) $resolve($value)) === $code)) {
+            $spellings[] = $value;
+        }
+    }
+
+    return $spellings;
+}
+
+/**
+ * The states of orders with no country that the Sales map credits to one
+ * country (pg_sales_map_country_code() places an empty country by a province
+ * of a country it has a region map for), so that country's link lists them.
+ *
+ * @param string   $code    the ISO code
+ * @param array    $states  the distinct billing_state values of orders with no country
+ * @param callable $resolve (country text, state) => ISO code
+ * @return array states
+ */
+function pg_order_country_empty_states($code, array $states, callable $resolve)
+{
+    $code = strtoupper(trim((string) $code));
+    $found = array();
+
+    foreach ($states as $state) {
+        $state = (string) $state;
+
+        if (($state !== '') && !in_array($state, $found, true) && (strtoupper((string) $resolve('', $state)) === $code)) {
+            $found[] = $state;
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * The condition for one exact billing country from its stored spellings and
+ * the states of its orders with no country.
+ *
+ * @param array $spellings pg_order_country_spellings()
+ * @param array $states    pg_order_country_empty_states()
+ * @return string ' AND (...)'
+ */
+function pg_order_billing_country_exact_where(array $spellings, array $states)
+{
+    $in = "orders.billing_country IN ('" . implode("', '", array_map('escape', $spellings)) . "')";
+
+    if (empty($states)) {
+        return " AND (" . $in . ")";
+    }
+
+    return " AND ((" . $in . ") OR ((orders.billing_country = '') AND (orders.billing_state IN ('" . implode("', '", array_map('escape', $states)) . "'))))";
+}
+
+/**
+ * The orders list's condition for one exact billing country
+ * (pg_order_country_spellings() over the stored values of orders.billing_country,
+ * and the orders with no country the Sales map credits to it).
+ *
+ * @param string $code the ISO code
+ * @return string ' AND (...)'
+ */
+function pg_order_billing_country_exact_sql($code)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    $stored = array_column((array) db_items("SELECT DISTINCT billing_country FROM orders"), 'billing_country');
+    $spellings = pg_order_country_spellings($code, $stored, 'pg_sales_map_country_code');
+    $states = array_column((array) db_items("SELECT DISTINCT billing_state FROM orders WHERE billing_country = ''"), 'billing_state');
+
+    return pg_order_billing_country_exact_where($spellings, pg_order_country_empty_states($code, $states, 'pg_sales_map_country_code'));
 }
 
 /**
@@ -1080,6 +1216,73 @@ function pg_order_list_change_html($now, $before)
     $title = lang('Against the period before, of the same length');
 
     return '<span class="pg-figure-note pg-tabular' . $class . '" title="' . h($title) . '">' . h($text) . '<span class="visually-hidden"> ' . h($title) . '</span></span>';
+}
+
+/**
+ * The product of the Orders list's product filter (product_id=), or 0 for
+ * none. Edit Product's Performance card links to it: one product by its id,
+ * where the Product Name search also matches other SKUs and names holding
+ * the typed text. Pure.
+ *
+ * @param mixed $value the session's or request's value
+ * @return int
+ */
+function pg_order_list_product_id($value)
+{
+    if (!is_string($value) && !is_int($value)) {
+        return 0;
+    }
+
+    $value = trim((string) $value);
+
+    return (preg_match('/^[0-9]+$/', $value) === 1) ? (int) $value : 0;
+}
+
+/**
+ * The product filter's condition ("AND (…)", '' for none): the orders that
+ * hold a line of the product, the same lines the Performance card counts.
+ * A subquery, so neither the list nor its exports repeat an order. Pure.
+ *
+ * @param int    $product_id pg_order_list_product_id()
+ * @param string $active     pg_order_item_active_sql('order_items'): only the
+ *                           lines in the cart, not the saved ones
+ * @return string
+ */
+function pg_order_list_product_sql($product_id, $active)
+{
+    $product_id = (int) $product_id;
+
+    if ($product_id <= 0) {
+        return '';
+    }
+
+    return " AND (orders.id IN (SELECT order_items.order_id FROM order_items WHERE order_items.product_id = '" . $product_id . "'" . (string) $active . "))";
+}
+
+/**
+ * The line above the Orders table while the product filter is set: which
+ * product it is and a link that takes the filter off. '' for none. Pure.
+ *
+ * @param int    $product_id
+ * @param string $name products.short_description ('' when none or deleted)
+ * @param string $sku  products.name ('' when deleted)
+ * @return string HTML
+ */
+function pg_order_list_product_note_html($product_id, $name, $sku)
+{
+    $product_id = (int) $product_id;
+
+    if ($product_id <= 0) {
+        return '';
+    }
+
+    $name = trim((string) $name);
+    $sku = trim((string) $sku);
+    $label = ($name !== '') ? $name . (($sku !== '') ? ' (' . $sku . ')' : '') : (($sku !== '') ? $sku : '#' . $product_id);
+
+    return '<p class="pg-text-meta pg-orders-hidden-note"><i class="bi bi-funnel" aria-hidden="true"></i> '
+        . h(lang(array('string' => 'Orders of the product {var:1}', 'vars' => array($label))))
+        . ' <a class="pg-link-secondary" href="view_orders.php?product_id=">' . h(lang('Show every product')) . '</a></p>';
 }
 
 /**

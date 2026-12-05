@@ -148,6 +148,26 @@ function ws_approval_agent_may_answer($agent_app_id, $message_app_id)
 }
 
 /**
+ * May a channel's agents be asked to approve there at all? Never where a
+ * guest reads along: a guest's room, a channel shared with somebody outside
+ * the team, or a discussion of one, as the form offers none there
+ * (ws_channel_detail()). Pure.
+ *
+ * @param array|null $channel
+ * @param bool       $shared        ws_channel_share_open() of the channel
+ * @param bool       $parent_shared ws_channel_share_open() of a discussion's channel
+ * @return bool
+ */
+function ws_approval_agents_offered_in($channel, $shared, $parent_shared)
+{
+    if (!is_array($channel) || ((string) ($channel['kind'] ?? '') === 'guest')) {
+        return false;
+    }
+
+    return !$shared && !$parent_shared;
+}
+
+/**
  * The agents of a channel that may be asked: its active application agents
  * and model assistants the channel allows (a discussion: its own and its
  * channel's), then Pinegrap AI where it may be asked, as the form lists
@@ -160,6 +180,15 @@ function ws_approval_agent_may_answer($agent_app_id, $message_app_id)
 function ws_approval_agent_options($channel)
 {
     $out = array();
+    $thread = is_array($channel) && ((string) ($channel['kind'] ?? '') === 'thread');
+    $parent = ($thread && function_exists('ws_thread_parent_channel')) ? ws_thread_parent_channel($channel) : null;
+    $shared = function_exists('ws_channel_share_open') && is_array($channel) && ws_channel_share_open($channel);
+    $parent_shared = $parent && function_exists('ws_channel_share_open') && ws_channel_share_open($parent);
+
+    if (!ws_approval_agents_offered_in($channel, $shared, $parent_shared)) {
+        return $out;
+    }
+
     $rows = (function_exists('ws_agent_reach_rows') && function_exists('ws_agents_ready') && ws_agents_ready()) ? ws_agent_reach_rows($channel) : array();
 
     foreach ($rows as $row) {
@@ -220,13 +249,27 @@ function ws_approval_agent_choices($channel)
         $row = ws_approval_agent_row($option['value']);
         $out[] = array(
             'value'  => $option['value'],
-            'handle' => '@' . $option['handle'],
+            'handle' => ws_approval_agent_choice_label($option),
             'name'   => $option['name'],
             'avatar' => $row ? (string) $row['avatar'] : '',
         );
     }
 
     return $out;
+}
+
+/**
+ * What the form's toggle reads for an agent: its @handle, or its name when
+ * it has none (Pinegrap AI), never a bare @. Pure.
+ *
+ * @param array $option ws_approval_agent_options(): handle, name
+ * @return string
+ */
+function ws_approval_agent_choice_label($option)
+{
+    $handle = (string) ($option['handle'] ?? '');
+
+    return ($handle !== '') ? '@' . $handle : (string) ($option['name'] ?? '');
 }
 
 /**
@@ -670,7 +713,7 @@ function ws_approval_agent_decide($agent, $approval, $decision, $note = '')
     }
 
     $value = ws_approval_agent_value($agent);
-    $note = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $note)), 0, 255);
+    $note = ws_approval_agent_note_clean($note);
     $now = time();
 
     // Pending first, so an answer sent twice counts once.
@@ -695,6 +738,19 @@ function ws_approval_agent_decide($agent, $approval, $decision, $note = '')
     ws_approval_evaluate($approval, 0);
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * An agent's note as it is kept: one line of at most 255 characters that
+ * mentions nobody, since the result line quotes it in the asker's name
+ * (ws_approval_note_unmentioned()). Pure.
+ *
+ * @param string $note
+ * @return string
+ */
+function ws_approval_agent_note_clean($note)
+{
+    return mb_substr(trim(preg_replace('/\s+/u', ' ', ws_approval_note_unmentioned((string) $note))), 0, 255);
 }
 
 /**

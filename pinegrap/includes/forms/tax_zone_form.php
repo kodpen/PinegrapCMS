@@ -136,28 +136,6 @@ function pg_tax_zone_form_name_error($name)
 }
 
 /**
- * The state items of the form from rows in state name order with 'id',
- * 'name', 'country_name' and 'country_code' (null for a state without a
- * country): "Country: State" with the country named in the panel's
- * language (pg_geo_country_label()), ordered by that name, the given state
- * order kept within each country.
- *
- * @param array $rows
- * @return array  Rows with 'id', 'country' and 'label' (plain text)
- */
-function pg_tax_zone_form_state_items($rows)
-{
-    $states = array();
-
-    foreach ($rows as $row) {
-        $country_label = isset($row['country_name']) ? pg_geo_country_label($row['country_name'], (string) ($row['country_code'] ?? '')) : '';
-        $states[] = array('id' => $row['id'], 'country' => $country_label, 'label' => $country_label . ': ' . $row['name']);
-    }
-
-    return pg_geo_sort_by_label($states, 'country');
-}
-
-/**
  * The country and state options of the form, a tax zone's own links
  * selected, or the given ids when a refused post is drawn again.
  *
@@ -168,23 +146,17 @@ function pg_tax_zone_form_state_items($rows)
  */
 function pg_tax_zone_form_choices($tax_zone_id = 0, $selected = null)
 {
-    $countries = array();
-    $states = array();
     $zone_country_ids = array();
     $zone_state_ids = array();
 
-    foreach (db_items("SELECT id, name, code FROM countries") as $row) {
-        $countries[] = array('id' => $row['id'], 'label' => pg_geo_country_label($row['name'], $row['code']));
-    }
-
-    // Named and ordered in the panel's language (pg_geo_country_label()).
-    $countries = pg_geo_sort_by_label($countries);
-
-    $states = pg_tax_zone_form_state_items(db_items(
-        "SELECT states.id, states.name, countries.name AS country_name, countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name"));
+    // Named and ordered as the shipping zone form, the overlap box and All
+    // Tax Zones name them: in the panel's language, a state as "Country:
+    // State", two rows of one name told apart (pg_zone_form_labels()).
+    $labels = pg_zone_form_labels(
+        (array) db_items("SELECT id, name, code FROM countries"),
+        (array) db_items("SELECT id, name, code, country_id FROM states ORDER BY name"));
+    $countries = $labels['countries'];
+    $states = $labels['states'];
 
     if ($selected !== null) {
         $zone_country_ids = (array) ($selected['allowed_countries'] ?? array());

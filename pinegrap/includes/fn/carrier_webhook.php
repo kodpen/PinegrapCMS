@@ -66,6 +66,10 @@ define('PG_CARRIER_WEBHOOK_MAX_BODY', 1048576);
 // Unknown shipments remembered, so each is logged once.
 define('PG_CARRIER_WEBHOOK_UNKNOWN_KEPT', 100);
 
+// Dropped keys remembered, so an old address still posting is refused as
+// switched off rather than counted as a wrong key.
+define('PG_CARRIER_WEBHOOK_RETIRED_KEPT', 5);
+
 /**
  * Whether the key presented in the address is the stored one, compared in
  * constant time. No key stored refuses every message.
@@ -77,6 +81,88 @@ define('PG_CARRIER_WEBHOOK_UNKNOWN_KEPT', 100);
 function pg_carrier_webhook_key_matches($stored, $presented)
 {
     return is_string($stored) && ($stored !== '') && is_string($presented) && hash_equals($stored, $presented);
+}
+
+/**
+ * Whether the key presented is one dropped when the driver was switched off
+ * or disconnected (webhook_retired, space-separated), compared in constant
+ * time. Pure.
+ *
+ * @param string $retired
+ * @param mixed  $presented
+ * @return bool
+ */
+function pg_carrier_webhook_key_retired($retired, $presented)
+{
+    if (!is_string($presented) || ($presented === '')) {
+        return false;
+    }
+
+    foreach (explode(' ', (string) $retired) as $old) {
+        if (($old !== '') && hash_equals($old, $presented)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The changes for pg_carrier_webhook_secrets_put() that drop a driver's
+ * webhook id and key; the key joins the last PG_CARRIER_WEBHOOK_RETIRED_KEPT
+ * dropped ones. A service's webhook its removal failed for, or one added by
+ * hand that is still in its panel, keeps posting the old address: with a new
+ * key stored it would be a wrong key, a firewall offence on every message,
+ * which bans the service's own address and so refuses the new one too.
+ * Pure.
+ *
+ * @param array $secrets the driver's stored secrets
+ * @return array name => text|null
+ */
+function pg_carrier_webhook_dropped($secrets)
+{
+    $changes = array('webhook_id' => null, 'webhook_key' => null);
+    $token = isset($secrets['webhook_key']) ? (string) $secrets['webhook_key'] : '';
+
+    if ($token === '') {
+        return $changes;
+    }
+
+    $retired = isset($secrets['webhook_retired']) ? explode(' ', (string) $secrets['webhook_retired']) : array();
+    $retired = array_values(array_diff(array_filter($retired, 'strlen'), array($token)));
+    $retired[] = $token;
+
+    $changes['webhook_retired'] = implode(' ', array_slice($retired, -PG_CARRIER_WEBHOOK_RETIRED_KEPT));
+
+    return $changes;
+}
+
+/**
+ * The key a registration is made with. Replacing a registered webhook
+ * because new keys were typed takes a new key and retires the old one: the
+ * keys may be another account's, whose webhook the removal (made with the
+ * new keys) cannot reach, and that webhook keeps posting the old address,
+ * signed with a secret this site no longer has, a firewall offence on every
+ * message. Otherwise the stored key stays, so an address added by hand
+ * after a failed registration keeps working. Pure.
+ *
+ * @param array $secrets   the driver's stored secrets
+ * @param bool  $replacing a registered webhook is replaced for new keys
+ * @return array key ('' when a new one is made), changes (for
+ *               pg_carrier_webhook_secrets_put())
+ */
+function pg_carrier_webhook_next_key($secrets, $replacing)
+{
+    $id = isset($secrets['webhook_id']) ? (string) $secrets['webhook_id'] : '';
+    $token = isset($secrets['webhook_key']) ? (string) $secrets['webhook_key'] : '';
+
+    if (!$replacing || ($id === '') || ($token === '')) {
+        return array('key' => $token, 'changes' => array());
+    }
+
+    $dropped = pg_carrier_webhook_dropped($secrets);
+
+    return array('key' => '', 'changes' => array('webhook_retired' => $dropped['webhook_retired']));
 }
 
 /**
@@ -452,7 +538,14 @@ function pg_carrier_webhook_receive()
         pg_carrier_webhook_answer(403, array('status' => 'off'));
     }
 
-    if (!pg_carrier_webhook_key_matches($stored, isset($_GET['key']) ? $_GET['key'] : null)) {
+    $presented = isset($_GET['key']) ? $_GET['key'] : null;
+
+    if (!pg_carrier_webhook_key_matches($stored, $presented)) {
+        // An address dropped at a switch-off: refused as off, no offence.
+        if (pg_carrier_webhook_key_retired(isset($settings['secrets']['webhook_retired']) ? $settings['secrets']['webhook_retired'] : '', $presented)) {
+            pg_carrier_webhook_answer(403, array('status' => 'off'));
+        }
+
         pg_carrier_webhook_offence();
         pg_carrier_webhook_answer(401, array('status' => 'wrong_key'));
     }
@@ -628,7 +721,7 @@ function pg_carrier_webhook_sync($key, $decision, $liveform)
 
         if ($change === 'drop') {
             // The old address is refused from now on.
-            pg_carrier_webhook_secrets_put($key, array('webhook_id' => null, 'webhook_key' => null));
+            pg_carrier_webhook_secrets_put($key, pg_carrier_webhook_dropped($settings['secrets']));
         } elseif (($change === 'make') && pg_carrier_webhook_secrets_put($key, array('webhook_key' => pg_carrier_webhook_new_key()))) {
             $liveform->add_notice(lang(array(
                 'string' => 'Add the status webhook address the card shows in the {var:1} panel, so parcel statuses arrive as they change.',
@@ -668,7 +761,7 @@ function pg_carrier_webhook_sync($key, $decision, $liveform)
         }
 
         // The key goes too, so the old address is refused from now on.
-        pg_carrier_webhook_secrets_put($key, array('webhook_id' => null, 'webhook_key' => null));
+        pg_carrier_webhook_secrets_put($key, pg_carrier_webhook_dropped($settings['secrets']));
 
         return;
     }
@@ -681,14 +774,13 @@ function pg_carrier_webhook_sync($key, $decision, $liveform)
         $call($remove, $id);
     }
 
-    if ($token === '') {
-        $token = pg_carrier_webhook_new_key();
-    }
+    $next = pg_carrier_webhook_next_key($settings['secrets'], !empty($decision['secrets']));
+    $token = ($next['key'] !== '') ? $next['key'] : pg_carrier_webhook_new_key();
 
     $answer = $call($register, pg_carrier_webhook_url($key, $token));
     $registered = $answer['success'] && is_string($answer['id']) && ($answer['id'] !== '');
 
-    pg_carrier_webhook_secrets_put($key, array('webhook_id' => $registered ? $answer['id'] : null, 'webhook_key' => $token));
+    pg_carrier_webhook_secrets_put($key, array('webhook_id' => $registered ? $answer['id'] : null, 'webhook_key' => $token) + $next['changes']);
 
     if ($registered) {
         $liveform->add_notice(lang(array(

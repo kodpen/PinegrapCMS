@@ -42,6 +42,8 @@ function test_explorer_side_ids_are_whole_numbers_once_and_capped()
 	pg_assert_same(array(0, 5, 12), pg_explorer_side_ids(array('0', 5, '12', '5')), 'each once');
 	pg_assert_same(array(3), pg_explorer_side_ids(array('-1', '2.5', 'x', '1 OR 1', null, array(4), '3')), 'nothing but whole numbers');
 	pg_assert_same(array(7), pg_explorer_side_ids('7'), 'a single value');
+	// The action reads a JSON body, where an id arrives as a number.
+	pg_assert_same(array(0, 4), pg_explorer_side_ids(array(-1, 0, -4, 4, PHP_INT_MIN)), 'no negative number either');
 	pg_assert_same(array(), pg_explorer_side_ids(''), 'nothing');
 	pg_assert_same(25, count(pg_explorer_side_ids(range(1, 60))), 'at most 25');
 	pg_assert_same(array(1, 2), pg_explorer_side_ids(array(1, 2, 3), 2), 'its own limit');
@@ -218,7 +220,10 @@ function test_explorer_side_pinned_and_recent_are_checked_by_the_server()
 	$folder = substr($folder, 0, (int) strpos($folder, "\n}\n"));
 	$group = substr($handler, (int) strpos($handler, 'function pg_explorer_side_group_shortcut('));
 	pg_assert_contains('!pg_explorer_folder_visible($id, $folders_that_user_has_access_to)', $folder, 'a folder only if visible');
-	pg_assert_contains('pg_recycle_folder_id(false)', $folder, 'never the bin');
+	// A deleted folder is moved under the bin folder, so the whole chain is
+	// walked: the bin itself and every folder in it are left out.
+	pg_assert_contains('pg_folder_binned($id)', $folder, 'never the bin nor a folder in it');
+	pg_assert_false(strpos($folder, '($id === (int) pg_recycle_folder_id(false))') !== false, 'not the bin folder alone');
 	pg_assert_contains('$map = pg_catalog_group_map();', $group, 'a live group only');
 
 	// The links tree draws them only from that answer, under its names.

@@ -392,6 +392,8 @@ function pg_audit_json_text($value)
  * value may be, and otherwise as the masked text compacted like any long
  * string. Its stored form is therefore an object, a list or a compacted
  * text, never the original string; an empty object comes back as [].
+ * JSON text too long to decode keeps its opening with the secrets in it
+ * masked by name (pg_audit_mask_starts()).
  *
  * @param array $values
  * @return array
@@ -414,7 +416,16 @@ function pg_audit_redact(array $values)
         } elseif (is_array($value)) {
             $redacted[$key] = pg_audit_redact($value);
         } else {
-            $redacted[$key] = pg_audit_compact($value);
+            $compact = pg_audit_compact($value);
+
+            // JSON text past the JSON limit is not decoded: the opening it
+            // keeps is masked by name like a cut start, or the secrets in
+            // it (a token near the start of a long list) are kept in clear.
+            if (is_array($compact) && in_array(substr(ltrim($value), 0, 1), array('{', '['), true)) {
+                $compact = pg_audit_mask_starts($compact);
+            }
+
+            $redacted[$key] = $compact;
         }
     }
 
@@ -487,9 +498,10 @@ function pg_audit_remask($json)
 
 /**
  * The start a compacted value keeps (pg_audit_compact()) with the secrets in
- * it masked: a cut JSON text no longer decodes, so each "name": "value" pair
+ * it masked: a cut JSON text no longer decodes, so each "name": value pair
  * whose name is a secret's (pg_audit_secret_key()) has its value replaced
- * with ***, the last one too when the cut falls inside it. Pure.
+ * with "***", the last one too when the cut falls inside it
+ * (pg_audit_mask_start()). Pure.
  *
  * @param array $values  a redacted side
  * @return array
@@ -497,13 +509,7 @@ function pg_audit_remask($json)
 function pg_audit_mask_starts(array $values)
 {
     if (!empty($values['truncated']) && isset($values['start']) && is_string($values['start'])) {
-        $start = preg_replace_callback('/"([^"\\\\]{1,64})"(\s*:\s*)"((?:[^"\\\\]|\\\\.)*)/u', function ($match) {
-            return (($match[3] !== '') && pg_audit_secret_key($match[1])) ? '"' . $match[1] . '"' . $match[2] . '"***' : $match[0];
-        }, $values['start']);
-
-        if (is_string($start)) {
-            $values['start'] = $start;
-        }
+        $values['start'] = pg_audit_mask_start($values['start']);
 
         return $values;
     }
@@ -515,6 +521,97 @@ function pg_audit_mask_starts(array $values)
     }
 
     return $values;
+}
+
+/**
+ * A cut JSON text with the value of each secret's name masked: a text, a
+ * number, an object or a list becomes "***" ("*** when the cut falls inside
+ * it), while an empty value (null, "", {} or []) stays, as pg_audit_redact()
+ * keeps it. The objects and lists of other names are read on from inside,
+ * so the secrets in them are masked too. Pure.
+ *
+ * @param string $start
+ * @return string
+ */
+function pg_audit_mask_start($start)
+{
+    $start = (string) $start;
+    $length = strlen($start);
+    $masked = '';
+    $at = 0;
+
+    while (($at < $length) && (preg_match('/"([^"\\\\]{1,64})"\s*:\s*/u', $start, $match, PREG_OFFSET_CAPTURE, $at) === 1)) {
+        $value = $match[0][1] + strlen($match[0][0]);
+        list($end, $closed) = pg_audit_start_value_end($start, $value);
+        $text = (string) substr($start, $value, $end - $value);
+        $masked .= (string) substr($start, $at, $value - $at);
+        $at = $end;
+
+        if (!pg_audit_secret_key($match[1][0])) {
+            if (($text !== '') && (($text[0] === '{') || ($text[0] === '['))) {
+                $masked .= $text[0];
+                $at = $value + 1;
+            } else {
+                $masked .= $text;
+            }
+        } elseif (($text === '') || ($text === 'null') || ($text === '""') || (preg_match('/^(\{\s*\}|\[\s*\])$/', $text) === 1)) {
+            $masked .= $text;
+        } else {
+            $masked .= $closed ? '"***"' : '"***';
+        }
+    }
+
+    return $masked . (string) substr($start, $at);
+}
+
+/**
+ * Where a JSON value that starts at $at in a cut text ends, and whether it
+ * ends there or the cut fell inside it: a text ends after its closing quote,
+ * an object or a list after its closing bracket, a bare value (a number,
+ * true, false, null) before the next comma, bracket or space.
+ *
+ * @param string $text
+ * @param int    $at
+ * @return array  the offset after the value, and whether it is whole
+ */
+function pg_audit_start_value_end($text, $at)
+{
+    $length = strlen($text);
+
+    if ($at >= $length) {
+        return array($length, false);
+    }
+
+    if (strpos('"{[', $text[$at]) === false) {
+        return (preg_match('/[,}\]\s]/', $text, $match, PREG_OFFSET_CAPTURE, $at) === 1) ? array($match[0][1], true) : array($length, false);
+    }
+
+    $depth = 0;
+    $in_string = false;
+
+    for ($i = $at; $i < $length; $i++) {
+        $char = $text[$i];
+
+        if ($in_string) {
+            if ($char === '\\') {
+                $i++;
+            } elseif ($char === '"') {
+                $in_string = false;
+
+                if ($depth === 0) {
+                    return array($i + 1, true);
+                }
+            }
+        } elseif ($char === '"') {
+            $in_string = true;
+        } elseif (($char === '{') || ($char === '[')) {
+            $depth++;
+        } elseif ((($char === '}') || ($char === ']')) && (--$depth === 0)) {
+            return array($i + 1, true);
+        }
+    }
+
+    return array($length, false);
 }
 
 /**

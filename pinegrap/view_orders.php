@@ -81,6 +81,19 @@ foreach ($_REQUEST as $key => $value) {
     }
 }
 
+// A sales map link opens one exact country (billing_country_code with its
+// stored name in billing_country); the Country filter's free text matches part
+// of a name, so "Niger" alone also found Nigeria. The code is dropped once the
+// field no longer names that country.
+if ((string) ($_SESSION['software']['ecommerce']['view_orders']['billing_country_code'] ?? '') !== '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    $_SESSION['software']['ecommerce']['view_orders']['billing_country_code'] = pg_order_country_exact_code(
+        $_SESSION['software']['ecommerce']['view_orders']['billing_country_code'],
+        $_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? '',
+        'pg_sales_map_country_code');
+}
+
 // if advanced filters value was passed in the query string
 if (isset($_REQUEST['advanced_filters']) == true) {
     // if advanced filters should be turned on
@@ -363,6 +376,18 @@ $where_previous_period = str_replace(
 );
 
 
+// One product by its id (product_id=), as Edit Product's Performance card
+// links to it: its orders and carts only. Not an advanced filter, so it
+// applies with the panel closed; the Product Name search stays a search.
+$order_product_id = pg_order_list_product_id($_SESSION['software']['ecommerce']['view_orders']['product_id'] ?? '');
+$where .= pg_order_list_product_sql($order_product_id, pg_order_item_active_sql('order_items'));
+$output_product_filter = '';
+
+if ($order_product_id > 0) {
+    $order_product = db_item("SELECT name, short_description FROM products WHERE id = '" . $order_product_id . "'");
+    $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''));
+}
+
 // if advanced filters are on, prepare SQL
 if (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? '') == true) {
     if (($_SESSION['software']['ecommerce']['view_orders']['order_number'] ?? '')) {$where .= " AND (orders.order_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['order_number'] ?? ''))) . "')";}
@@ -415,7 +440,8 @@ if (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? ''
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_city'] ?? '')) {$where .= " AND (orders.billing_city LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_city'] ?? ''))) . "')";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? '')) {$where .= " AND ((orders.billing_state LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? ''))) . "') OR (billing_states.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_state'] ?? ''))) . "'))";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_zip_code'] ?? '')) {$where .= " AND (orders.billing_zip_code LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_zip_code'] ?? ''))) . "')";}
-    if (($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? '')) {$where .= " AND ((orders.billing_country LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "') OR (billing_countries.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "')" . pg_order_country_filter_sql('orders.billing_country', $_SESSION['software']['ecommerce']['view_orders']['billing_country']) . ")";}
+    if (($_SESSION['software']['ecommerce']['view_orders']['billing_country_code'] ?? '') !== '') {$where .= pg_order_billing_country_exact_sql($_SESSION['software']['ecommerce']['view_orders']['billing_country_code']);}
+    elseif (($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? '')) {$where .= " AND ((orders.billing_country LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "') OR (billing_countries.name LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_country'] ?? ''))) . "')" . pg_order_country_filter_sql('orders.billing_country', $_SESSION['software']['ecommerce']['view_orders']['billing_country']) . ")";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_phone_number'] ?? '')) {$where .= " AND (orders.billing_phone_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_phone_number'] ?? ''))) . "')";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_fax_number'] ?? '')) {$where .= " AND (orders.billing_fax_number LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_fax_number'] ?? ''))) . "')";}
     if (($_SESSION['software']['ecommerce']['view_orders']['billing_email_address'] ?? '')) {$where .= " AND (orders.billing_email_address LIKE '" . escape(pg_list_like_pattern(($_SESSION['software']['ecommerce']['view_orders']['billing_email_address'] ?? ''))) . "')";}
@@ -2593,9 +2619,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
              $where", $sql_status, $sql_type_only, $sql_type_rest));
     $hidden_note = pg_order_list_hidden_note((int) $number_of_results, (int) ($hidden_counts['without_type'] ?? 0), (int) ($hidden_counts['without_status'] ?? 0), (int) ($hidden_counts['without_both'] ?? 0));
 
-    // Narrowed past Type and Status: a quick filter, the profit filter or an
-    // advanced filter, so "no order in these dates" would not be true.
-    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '')
+    // Narrowed past Type and Status: a quick filter, the profit filter, the
+    // product or an advanced filter, so "no order in these dates" would not
+    // be true.
+    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0)
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
     $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed);
@@ -3371,8 +3398,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
-                <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
+                <nav id="button_bar" class="pg-toolbar pg-toolbar-rows navigation" aria-label="' . h(lang('Button Bar')) . '">
+                    <div class="pg-toolbar-head"><div class="pg-toolbar-part">
                     <a class="pg-button pg-button-fill" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . lang(array('string' => 'Add {var:1}', 'vars' => array(lang('Order')))) . '</a>
+                    </div></div>
+                    <div class="pg-toolbar-tools"><div class="pg-toolbar-part">
                     <form id="search" action="view_orders.php" class="disable_shortcut" method="get">
                         ' . get_token_field() . '
                         <div class="pg-menu-wrap d-inline-block">
@@ -3395,8 +3425,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . ($order_profit_on ? pg_filter_select('profit', array('' => lang('Any profit'), 'loss' => lang('Sold at a loss')), (string) ($_SESSION['software']['ecommerce']['view_orders']['profit'] ?? ''), array('label' => lang('Profit'), 'action' => 'view_orders.php', 'id' => 'profit')) : '') . '
                     <a class="btn btn-sm btn-text theme-secondary' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_orders.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>
                     </div>
+                    </div></div>
                 </nav>
                 ' . $output_quick_filters . '
+                ' . $output_product_filter . '
                 ' . $output_advanced_filters . '
                 ' . $output_order_stats . '
                 <form name="form" action="edit_orders.php" method="post" class="view_orders disable_shortcut">

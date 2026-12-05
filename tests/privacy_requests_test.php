@@ -212,3 +212,17 @@ function test_privacy_request_list_columns_lead_with_the_person()
 	pg_assert_contains("'person'   => pg_list_cell('<a href=\"privacy_centre.php?view=requests&amp;request=' . \$id . '\">' . h(\$person) . '</a>'", $source, 'the person opens the request');
 	pg_assert_contains("'kind'     => pg_list_cell(h(", $source, 'the kind is plain');
 }
+
+// The bell's privacy request lines send staff to the segment by its name,
+// "Data requests" ("Başvurular"), not to the shared "Requests".
+function test_privacy_request_bell_names_the_segment()
+{
+	$bell = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+	pg_assert_false(strpos($bell, 'Privacy centre › Requests') !== false, 'no segment by the old name');
+	pg_assert_contains("lang('Answer it from Contacts › Privacy centre › Data requests.')", $bell, 'the days ending');
+	pg_assert_contains("answer it from Contacts › Privacy centre › Data requests.')", $bell, 'the eBay erasure');
+
+	$tr = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/a.json'), true);
+	pg_assert_contains('Başvurular', (string) ($tr['Answer it from Contacts › Privacy centre › Data requests.'] ?? ''), 'its Turkish');
+}

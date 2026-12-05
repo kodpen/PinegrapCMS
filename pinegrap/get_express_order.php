@@ -2461,7 +2461,7 @@ function get_express_order_content($properties) {
                     $applied_balances = pg_gift_card_applied_balances((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
                     $gift_card_discount = pg_gift_card_applied_discount((int) round($grand_total * 100),
                         pg_order_items_gift_card_lines_part($charged_item_ids, (int) round($order_discount * 100)),
-                        $applied_balances['credit'], $applied_balances['cards'])['discount'] / 100;
+                        $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
                     $grand_total = $grand_total - $gift_card_discount;
@@ -2825,11 +2825,9 @@ function get_express_order_content($properties) {
                     $form->assign_field_value('update_contact', '1');
                 }
                 
-                if ($order['tax_exempt'] == 1) {
-                    $form->assign_field_value('tax_exempt', '1');
-                } else {
-                    $form->assign_field_value('tax_exempt', '');
-                }
+                // Ticked only by the customer's own choice, never by a reverse
+                // charge VIES confirmed (pg_tax_exempt_box_start()).
+                $form->assign_field_value('tax_exempt', pg_tax_exempt_box_start($order));
             }
 
             $output_billing_same_as_shipping = '';
@@ -3252,7 +3250,7 @@ function get_express_order_content($properties) {
                     ) {
                         // Taken in minor units, as submit_order.php charges
                         // it (pg_percent_of()), and shown in major units.
-                        $surcharge = pg_percent_of(round($grand_total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE) / 100;
+                        $surcharge = pg_market_cart_round(pg_percent_of(round($grand_total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE)) / 100;
 
                         // Like the shipping, a minor unit lower where it
                         // would leave a rate's total no amount reaches.
@@ -5247,7 +5245,7 @@ function get_express_order_content($properties) {
                     $applied_balances = pg_gift_card_applied_balances((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
                     $gift_card_discount = pg_gift_card_applied_discount((int) round($total * 100),
                         pg_order_items_gift_card_lines_part($charged_item_ids, (int) round($discount * 100)),
-                        $applied_balances['credit'], $applied_balances['cards'])['discount'] / 100;
+                        $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
                     $total -= $gift_card_discount;
@@ -5606,11 +5604,12 @@ function get_express_order_content($properties) {
                     $form->set('update_contact', '1');
                 }
 
-                if ($order['tax_exempt'] == 1) {
-                    $form->set('tax_exempt', '1');
-                } else {
-                    $form->set('tax_exempt', '');
+                // Ticked only by the customer's own choice, never by a reverse
+                // charge VIES confirmed (pg_tax_exempt_box_start()).
+                if (is_array($order)) {
+                    $order['vat_id'] = pg_vat_order_id($order_id);
                 }
+                $form->set('tax_exempt', pg_tax_exempt_box_start($order));
             }
 
             settype($custom_field_1_required, 'bool');
@@ -5899,7 +5898,7 @@ function get_express_order_content($properties) {
 
                         // Taken in minor units, as submit_order.php charges
                         // it (pg_percent_of()), and shown in major units.
-                        $surcharge = pg_percent_of(round($total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE) / 100;
+                        $surcharge = pg_market_cart_round(pg_percent_of(round($total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE)) / 100;
 
                         // Like the shipping, a minor unit lower where it
                         // would leave a rate's total no amount reaches.

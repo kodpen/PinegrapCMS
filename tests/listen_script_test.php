@@ -110,6 +110,17 @@ console.log(JSON.stringify(L.pieces(art, "en").map(function (p) { return p.text;
 	pg_assert_same(str_repeat('word ', 59) . 'end.', implode(' ', array_slice($r, 0, count($r) - 2)), 'nothing lost between the pieces');
 }
 
+// Chinese and Japanese put no space after a full stop (。！？): each
+// sentence is still its own piece, not one cut at 200 characters mid-word.
+function test_listen_pieces_without_spaces()
+{
+	$r = _listen_node('console.log(JSON.stringify(L.split("図書館を開きました。本を読みました！楽しかったですか？はい")));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_same(array('図書館を開きました。', '本を読みました！', '楽しかったですか？', 'はい'), $r);
+}
+
 function test_listen_language_cut()
 {
 	$r = _listen_node('console.log(JSON.stringify([L.langOf("en-x-mtfrom-tr"), L.langOf(" TR "), L.langOf("pt-BR"), L.langOf("de-X-mt"), L.langOf(""), L.langOf(null), L.langOf("x-klingon")]));');
@@ -247,6 +258,116 @@ console.log(JSON.stringify(out));');
 	pg_assert_same(false, $r['hiddenPage']['play'], 'hiding the page stops it');
 }
 
+// The group's name is saved in the editor's language (_sdT() when the block
+// was placed): the script writes it in the page's language, as the buttons.
+function test_listen_group_name_in_the_page_language()
+{
+	$r = _listen_node('
+var root = listenBlock(); root.setAttribute("aria-label", "Bu yaziyi sesli oku");
+var bare = listenBlock(); bare.setAttribute("aria-label", "Bu yaziyi sesli oku");
+var doc = fakeDoc(el("html", { lang: "en" }, [el("body", {}, [el("article", {}, [root, el("p", {}, ["One."])]), el("article", {}, [bare, el("p", {}, ["Two."])])])]));
+var win = fakeWin(fakeSynth([{ lang: "en-US" }]));
+win.pgListenLabels = { "Listen": "Listen", "Read this article aloud": "Read this article aloud" };
+L.start(win, doc);
+var r2 = listenBlock(); r2.setAttribute("aria-label", "Own name");
+var doc2 = fakeDoc(el("html", { lang: "en" }, [el("body", {}, [el("article", {}, [r2, el("p", {}, ["One."])])])]));
+L.start(fakeWin(fakeSynth([{ lang: "en-US" }])), doc2);
+console.log(JSON.stringify({ named: root.getAttribute("aria-label"), shown: root.hidden, noLabels: r2.getAttribute("aria-label") }));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_same('Read this article aloud', $r['named'], 'the group read in the page\'s language');
+	pg_assert_false($r['shown']);
+	pg_assert_same('Own name', $r['noLabels'], 'without the label the saved name stays');
+}
+
+// The root shows only where its own article has something to read, in a
+// language the browser has a voice for: an article holding only the block,
+// or one in another language than the page, never shows a dead button.
+function test_listen_shows_only_what_it_can_read()
+{
+	$r = _listen_node('
+var out = {};
+var empty = listenBlock();
+var full = listenBlock();
+var doc = fakeDoc(el("html", { lang: "tr" }, [el("body", {}, [
+  el("article", {}, [empty, el("p", { hidden: "" }, ["Gizli."])]),
+  el("article", {}, [full, el("p", {}, ["Bir."])])
+])]));
+L.start(fakeWin(fakeSynth([{ lang: "tr-TR" }])), doc);
+out.empty = empty.hidden; out.full = full.hidden;
+
+var en = listenBlock();
+var docEn = fakeDoc(el("html", { lang: "tr" }, [el("body", {}, [el("article", { lang: "en" }, [en, el("p", {}, ["One."])])])]));
+L.start(fakeWin(fakeSynth([{ lang: "en-US" }])), docEn);
+out.enWithEnVoice = en.hidden;
+
+var en2 = listenBlock();
+var docEn2 = fakeDoc(el("html", { lang: "tr" }, [el("body", {}, [el("article", { lang: "en" }, [en2, el("p", {}, ["One."])])])]));
+L.start(fakeWin(fakeSynth([{ lang: "tr-TR" }])), docEn2);
+out.enWithTrVoice = en2.hidden;
+console.log(JSON.stringify(out));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_true($r['empty'], 'nothing to read: hidden');
+	pg_assert_false($r['full'], 'the other article shows');
+	pg_assert_false($r['enWithEnVoice'], 'an English article on a Turkish page shows with an English voice');
+	pg_assert_true($r['enWithTrVoice'], 'an English article with only a Turkish voice: hidden');
+}
+
+// Chrome drops an utterance nothing holds once it is handed over, and its
+// end event with it: the reading stopped after a sentence or two. The
+// player holds the one being spoken, and lets it go when it stops.
+function test_listen_holds_the_spoken_piece()
+{
+	$r = _listen_node('
+var root = listenBlock();
+var doc = fakeDoc(el("html", { lang: "en" }, [el("body", {}, [root])]));
+var synth = fakeSynth([{ lang: "en" }]);
+var win = fakeWin(synth);
+var p = L.createPlayer(root, { synth: synth, Utterance: win.SpeechSynthesisUtterance, voices: function () { return synth.voices; },
+  doc: doc, labels: {}, read: function () { return [{ text: "One.", lang: "en" }, { text: "Two.", lang: "en" }]; } });
+p.show(); p.start();
+var out = { first: p.utterance === synth.current && !!synth.current };
+synth.finish(); out.second = p.utterance === synth.current && synth.current.text === "Two.";
+p.stop(); out.after = p.utterance === null;
+console.log(JSON.stringify(out));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_true($r['first'], 'the first piece is held');
+	pg_assert_true($r['second'], 'then the next');
+	pg_assert_true($r['after'], 'let go on Stop');
+}
+
+// Stop pressed while paused, then Listen (or another block's Listen): the
+// synthesis stays paused after cancel(), so the next piece must not wait
+// silent behind it.
+function test_listen_after_a_paused_stop()
+{
+	$r = _listen_node('
+var root = listenBlock();
+var root2 = listenBlock();
+var doc = fakeDoc(el("html", { lang: "tr" }, [el("body", {}, [el("article", {}, [root, el("p", {}, ["Bir."])]), el("article", {}, [root2, el("p", {}, ["İki."])])])]));
+var synth = fakeSynth([{ lang: "tr-TR" }]);
+L.start(fakeWin(synth), doc);
+var q = function (r, n) { return r.querySelector("[data-pg-listen-" + n + "]"); };
+var out = {};
+q(root, "play").click(); q(root, "pause").click(); q(root, "stop").click();
+q(root, "play").click();
+out.again = { paused: synth.paused, silent: synth.spoken[synth.spoken.length - 1].queuedPaused };
+q(root, "pause").click();
+q(root2, "play").click();
+out.other = { paused: synth.paused, silent: synth.spoken[synth.spoken.length - 1].queuedPaused, text: synth.spoken[synth.spoken.length - 1].text };
+console.log(JSON.stringify(out));');
+	if (!_listen_ran($r)) {
+		return;
+	}
+	pg_assert_same(array('paused' => false, 'silent' => false), $r['again'], 'Listen after a paused Stop is heard');
+	pg_assert_same(array('paused' => false, 'silent' => false, 'text' => 'İki.'), $r['other'], 'another block after a paused one is heard');
+}
+
 // -- the server door (L2, L3, L11) ---------------------------------------------
 
 function test_listen_inject()
@@ -266,7 +387,27 @@ function test_listen_inject()
 	}
 	pg_assert_true(pg_listen_on_page('<div data-pg-listen="">'));
 	pg_assert_true(pg_listen_on_page('<div class="x" DATA-PG-LISTEN>'));
-	pg_assert_same(array('Listen', 'Pause', 'Resume', 'Stop'), array_keys(pg_listen_labels()));
+	pg_assert_same(array('Listen', 'Pause', 'Resume', 'Stop', 'Read this article aloud'), array_keys(pg_listen_labels()));
+}
+
+// A label is written into a <script> on the page and in the editor: a
+// translation holding "</script>" or "<!--" must not end or bend it.
+function test_listen_labels_cannot_end_the_script()
+{
+	pg_assert_true(function_exists('pg_listen_labels_json'), 'pg_listen_labels_json() exists');
+	if (!function_exists('pg_listen_labels_json')) {
+		return;
+	}
+	$labels = array('Listen' => 'Dinle </script><script>alert(1)</script>', 'Stop' => '<!-- Dur & "kes"');
+	$json = pg_listen_labels_json($labels);
+	pg_assert_false(strpos($json, '<') !== false, 'no "<" left: ' . $json);
+	pg_assert_same($labels, json_decode($json, true), 'the same labels');
+	pg_assert_contains('Dinleyin', pg_listen_labels_json(array('Listen' => 'Dinleyin')), 'letters stay unescaped');
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');
+	pg_assert_contains("'<script>window.pgListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';</script>'", $page, 'the published page');
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains("window.sdListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';", $screen, 'the editor');
 }
 
 // -- the Preview's labels (L11, L13) ------------------------------------------
@@ -313,7 +454,7 @@ console.log(JSON.stringify({
 	pg_assert_contains("_pvJsInject += _sdPreviewListenLabels(src, window.sdListenLabels) + '    <script src=\"' + esc(src) + '\" defer><\\/script>\\n';", $core, 'the Preview writes them before the script');
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/listen.php');", $screen);
-	pg_assert_contains("window.sdListenLabels = ' . encode_json(pg_listen_labels()) . ';", $screen, 'the editor gets pg_listen_labels()');
+	pg_assert_contains("window.sdListenLabels = ' . pg_listen_labels_json(pg_listen_labels()) . ';", $screen, 'the editor gets pg_listen_labels()');
 }
 
 function test_listen_wiring()

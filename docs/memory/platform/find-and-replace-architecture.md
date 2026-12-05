@@ -31,7 +31,7 @@ Each entry of the `$all_table_defs` array has these fields:
 
 ## Which tables are feature-gated?
 - ECOMMERCE check applies to the `products` and `product_groups` tables.
-- ADS check applies to the `ads` table.
+- ADS check applies to the `ads` table; it searches an ad's content and caption (the caption was left out until the ads hunt of 2026-12-04).
 
 ## What does the screen refuse before it writes?
 - No Scope box ticked: `pg_find_replace_scope()` reads a missing `scope[]` as no table. Before, it meant every table, so "Deselect all" then Find & Replace wrote everywhere (#5876).

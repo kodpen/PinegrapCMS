@@ -231,7 +231,92 @@ function pg_look_examples($prefix = 'light')
             . '</div><p class="pg-text-meta">' . h(lang('A row\'s "more" menu sits last in its actions, after the quiet buttons; a danger item is last, under a divider, and asks a confirm.')) . '</p>',
     );
 
+    $sections[] = pg_look_examples_round_section($p);
+
     return $sections;
+}
+
+/**
+ * The rounder look of the Workspace's parts (board R0 of the rounder-look
+ * drawing): the same recipes inside .pg-round, which turns their corner and
+ * size tokens into pills and circles, and the corner tokens of the cards and
+ * columns. The phone pane draws it too, with 40 px icon buttons.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html', 'phone')
+ */
+function pg_look_examples_round_section($p)
+{
+    $icon = function ($glyph, $name, $class = '', $attrs = '') {
+        return '<button type="button" class="pg-icon-button' . $class . '"' . $attrs . ' title="' . h($name) . '" aria-label="' . h($name) . '"><i class="bi ' . $glyph . '" aria-hidden="true"></i></button>';
+    };
+
+    $tabs = '';
+
+    foreach (array(lang('Messages'), lang('Board'), lang('Decisions'), lang('Files'), lang('Summary')) as $index => $tab) {
+        $tabs .= '<button type="button" class="pg-seg-item" role="tab" aria-selected="' . ($index ? 'false' : 'true') . '"' . ($index ? ' tabindex="-1"' : '') . '>' . h($tab)
+            . (($index === 3) ? '<em class="pg-seg-badge">4</em>' : '') . '</button>';
+    }
+
+    $corners = array(
+        array('--pg-radius-bubble', lang('Message bubble'), ''),
+        array('--pg-radius-chip', lang('Chip'), ''),
+        array('--pg-radius-card', lang('Card'), ''),
+        array('--pg-radius-task-card', lang('Task card'), ''),
+        array('--pg-radius-column', lang('Board column'), ''),
+        array('--pg-radius-menu', lang('Menu and popover'), ''),
+        array('--pg-radius-dialog', lang('Dialog'), ''),
+        array('--pg-radius-bottom-sheet', lang('Bottom sheet'), ' pg-look-corner-top'),
+    );
+    $swatches = '';
+
+    foreach ($corners as $corner) {
+        $swatches .= '<span class="pg-look-corner"><span class="pg-look-corner-box' . $corner[2] . '" style="--pg-look-corner: var(' . $corner[0] . ')" aria-hidden="true"></span>'
+            . '<span class="pg-text-meta">' . h($corner[1]) . '</span></span>';
+    }
+
+    return array(
+        'id'      => 'round',
+        'title'   => lang('Rounder parts (Workspace)'),
+        'phone'   => true,
+        'classes' => array('.pg-round', '.pg-button', '.pg-button-fill', '.pg-button-quiet', '.pg-input', '.pg-input-sm', '.pg-seg', '.pg-seg-item', '.pg-seg-badge', 'role="tablist"', '.pg-icon-button', '.pg-icon-button-sm', '.pg-icon-button-fill', 'aria-pressed="true"', 'aria-expanded="true"', '.pg-look-375', '--pg-radius-bubble', '--pg-radius-chip', '--pg-radius-card', '--pg-radius-task-card', '--pg-radius-column', '--pg-radius-menu', '--pg-radius-dialog', '--pg-radius-bottom-sheet'),
+        'html'    => '<div class="pg-round pg-look-stack">'
+            . '<div class="pg-look-line">'
+            . '<button type="button" class="pg-button pg-button-fill"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New task')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet"><i class="bi bi-funnel" aria-hidden="true"></i>' . h(lang('Filter')) . '</button>'
+            . '<label class="pg-input pg-input-sm pg-look-narrow"><i class="bi bi-search" aria-hidden="true"></i><input type="search" placeholder="' . h(lang('Search tasks')) . '" aria-label="' . h(lang('Search tasks')) . '"></label>'
+            . '<select class="pg-input pg-input-sm pg-look-narrow" id="' . $p . '_look_round_view" aria-label="' . h(lang('Which tasks')) . '"><option>' . h(lang('Mine')) . '</option><option>' . h(lang('Everyone')) . '</option></select>'
+            . '</div>'
+            . '<div class="pg-look-line"><span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">'
+            . '<button type="button" class="pg-seg-item" aria-pressed="true">' . h(lang('All')) . '</button>'
+            . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
+            . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('On the way')) . '</button>'
+            . '</span></div>'
+            . '<div class="pg-look-line"><span class="pg-seg" role="tablist" aria-label="' . h(lang('Channel')) . '">' . $tabs . '</span></div>'
+            . '<div class="pg-look-line">'
+            . $icon('bi-search', lang('Search'))
+            . $icon('bi-pin-angle', lang('Pin'), '', ' aria-pressed="true"')
+            . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="true"')
+            . $icon('bi-check2', lang('Mark as read'), ' pg-icon-button-sm')
+            . $icon('bi-plus-lg', lang('New table'), ' pg-icon-button-fill')
+            . '</div>'
+            . '<div class="pg-look-stack pg-look-375">'
+            . '<div class="pg-look-line">'
+            . '<select class="pg-input pg-input-sm pg-look-grow" id="' . $p . '_look_round_state" aria-label="' . h(lang('State')) . '"><option>' . h(lang('Open')) . '</option></select>'
+            . '<select class="pg-input pg-input-sm pg-look-grow" id="' . $p . '_look_round_who" aria-label="' . h(lang('Assignee')) . '"><option>' . h(lang('Nobody')) . '</option></select>'
+            . '</div><div class="pg-look-line">'
+            . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Open')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-quiet pg-look-grow">' . h(lang('Reply')) . '</button>'
+            . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="false"')
+            . '</div><div class="pg-look-line">'
+            . $icon('bi-plus-lg', lang('New table'), ' pg-icon-button-fill')
+            . '<label class="pg-input pg-input-sm pg-look-grow"><i class="bi bi-search" aria-hidden="true"></i><input type="search" placeholder="' . h(lang('Search')) . '" aria-label="' . h(lang('Search')) . '"></label>'
+            . '<select class="pg-input pg-input-sm" id="' . $p . '_look_round_list" aria-label="' . h(lang('Show')) . '"><option>' . h(lang('All')) . ' (3)</option></select>'
+            . $icon('bi-three-dots', lang('More actions'), '', ' aria-haspopup="menu" aria-expanded="false"')
+            . '</div></div>'
+            . '<div class="pg-look-line">' . $swatches . '</div>'
+            . '</div><p class="pg-text-meta">' . h(lang('Inside .pg-round buttons, segmented controls, tabs and the search fields and selects in a row are pills; an icon button is a circle, 30 px from 576 px and 40 px under it, gray when pressed or open. A list bar under 576 px is the round filled "new", the search, the view select and "⋯". A row under 576 px holds what fits at 375 px; the rest goes to the "⋯" menu or a second line. Corners are tokens, never numbers in a rule.')) . '</p>',
+    );
 }
 
 /**
@@ -490,6 +575,8 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_slides_pattern($p);
     $patterns[] = pg_look_examples_tools_dock_pattern($p);
     $patterns[] = pg_look_examples_flow_box_pattern($p);
+    $patterns[] = pg_look_examples_assist_card_pattern($p);
+    $patterns[] = pg_look_examples_assist_record_pattern();
     $patterns[] = pg_look_examples_canvas_tools_pattern();
     $patterns[] = pg_look_examples_add_list_pattern();
     $patterns[] = pg_look_examples_flow_trial_pattern();
@@ -1256,7 +1343,7 @@ function pg_look_examples_figure_grid_pattern()
         'id'      => 'pattern-figure-grid',
         'title'   => lang('Figure grid'),
         'classes' => array('.pg-figure-grid', '.pg-figure-grid-cell', '.pg-figure-label', '.pg-figure-value', '.pg-figure-note', '.pg-figure-grid-chart', '.pg-figure-grid-bars', '.pg-figure-grid-axis', '.pg-figure-grid-sub', '.pg-figure-grid-rows', '.pg-figure-grid-row', '.pg-figure-grid-row-link', '.pg-figure-grid-foot'),
-        'html'    => '<div class="card">' . pg_product_insights_card_html($data, '20G', '&#8378;', $now) . '</div>'
+        'html'    => '<div class="card">' . pg_product_insights_card_html($data, 0, '&#8378;', $now) . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From Edit Product\'s Performance card: the figures as cells of the card, four across and two on a phone, a change line under the value (up teal, down rose), then a bar chart, rows of icon, text and count, and a foot.')) . '</p>',
     );
 }
@@ -1518,6 +1605,130 @@ function pg_look_examples_flow_box_pattern($p)
             . $box('wsf-group-values', 16, 178, 'bi-braces', lang('Constants'), lang('Shop links'), lang('Three values'), false, false, false)
             . '</div></div></div>'
             . '<p class="pg-text-meta">' . h(lang('From the Flows canvas: a box is a card with its kind on a tile in its group\'s colour, then the kind, the title and what it does, each cut to the width with the whole text in its tooltip. The out port is a dot on the right edge; the in port shows on pointing. Chosen: the ring. A problem keeps its red line, a value box its dashed border; an arrow of a box with several outcomes carries the outcome on a pill. The List view, the run view and the read-only card draw the same box.')) . '</p>',
+    );
+}
+
+/**
+ * The work card of a "Complete with an assistant" box (assist_card.php): the
+ * one message its job keeps up to date in the report channel, drawn by the
+ * same function as in the channel, Working, Waiting and Done.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_assist_card_pattern($p)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    $now = 100000;
+    $job = function ($id, $status, $outcome, $fields = array()) use ($now) {
+        return $fields + array(
+            'id' => $id, 'flow_id' => 1, 'run_id' => $id, 'node_id' => 'job', 'mode' => 'list', 'status' => $status, 'outcome' => $outcome, 'error' => '',
+            'config' => json_encode(array('box_title' => lang('Blog upkeep'), 'flow_name' => lang('Daily upkeep'))), 'log' => '', 'summary' => '',
+            'decide_until' => 0, 'started_at' => $now - 252, 'finished_at' => 0, 'tokens_in' => 0, 'tokens_out' => 0, 'left_over' => 0,
+        );
+    };
+    $titles = array('Winter garden care guide', '2026 shipping rates', 'About us', 'Summer campaign 2024', 'Contact', 'Opening hours');
+    $items = function ($statuses) use ($titles) {
+        $list = array();
+
+        foreach ($statuses as $i => $status) {
+            $list[] = array('id' => $i + 1, 'position' => $i + 1, 'record_type' => 'page', 'record_id' => $i + 1, 'title' => $titles[$i % count($titles)] . ($i >= count($titles) ? ' ' . ($i + 1) : ''),
+                'status' => $status[0], 'note' => '', 'question' => $status[1] ?? '');
+        }
+
+        return $list;
+    };
+    $change = function ($record, $status, $can, $by = '') {
+        return array(
+            array('id' => $record, 'record_type' => 'page', 'record_id' => $record, 'status' => $status, 'error' => ''),
+            array('id' => $record, 'type_label' => lang('Page'), 'reason' => lang('Shorter meta description'), 'can_apply' => $can, 'can_dismiss' => $can, 'decided_by' => $by),
+        );
+    };
+    // A change the job applied itself, Undo open; or undone by a person.
+    $applied = function ($record, $status) {
+        return array(
+            array('id' => $record, 'record_type' => 'page', 'record_id' => $record, 'status' => $status, 'error' => ''),
+            array('id' => $record, 'type_label' => lang('Page'), 'reason' => lang('Shorter meta description'), 'by_agent' => true, 'can_undo' => ($status === 'applied'),
+                'decided_by' => 'Ayşe', 'undone_by' => ($status === 'undone') ? 'Erdal' : '', 'undone' => ($status === 'undone') ? '09:41' : ''),
+        );
+    };
+    $card = function ($row, $statuses, $pairs) use ($items, $now) {
+        $changes = array();
+        $entries = array();
+
+        foreach ($pairs as $pair) {
+            $changes[] = $pair[0];
+            $entries[$pair[0]['id']] = $pair[1];
+        }
+
+        $reader = array('sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
+
+        return ws_assist_card_html(ws_assist_card_data($row, $items($statuses), $changes, $entries, $reader, $now));
+    };
+    $question = json_encode(array('text' => lang('The campaign is over. Take the page out of search?'), 'choices' => array(lang('Take out'), lang('Add a note'))));
+    $long = array_fill(0, 12, array('nothing'));
+
+    return array(
+        'id'      => 'pattern-assist-card',
+        'title'   => lang('Assistant work card'),
+        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
+        'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
+            . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)))
+            . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected'), array('applied'), array('applied')), $long),
+                array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with View change, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('A change the job applied itself where its area is at Applies has Undo for 7 days, then reads Undone with who and when; Undo this run puts back every change of the run still open.')) . '</p>',
+    );
+}
+
+/**
+ * The job record of a "Complete with an assistant" box in a flow's run view
+ * (assist_record.php, assistRecord() in workspace_flow.js): a finished list
+ * job with a line of each kind, and a job that never started.
+ *
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_assist_record_pattern()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+    $start = mktime(9, 0, 0, 12, 3, 2026);
+    $line = function ($at, $kind, $values = array(), $item = 0) use ($start) {
+        return ws_assist_log_line(array('t' => $start + $at, 'kind' => $kind, 'values' => $values, 'tokens' => 0, 'item' => $item));
+    };
+    $page = function ($id) {
+        return array('record_type' => 'page', 'record_id' => $id);
+    };
+    $titles = array(lang('Winter garden care guide'), lang('2026 shipping rates'), lang('About us'), lang('Opening hours'), lang('Summer campaign 2024'));
+    $items = array();
+
+    foreach (array(array('applied', 1240), array('skipped', 0), array('skipped', 0), array('rejected', 910), array('question', 420)) as $i => $item) {
+        $items[] = array('id' => $i + 1, 'position' => $i + 1, 'record_type' => 'page', 'record_id' => $i + 1, 'title' => $titles[$i], 'status' => $item[0], 'tokens' => $item[1]);
+    }
+
+    $log = $line(2, 'started', array('assistant' => 'ai', 'mode' => 'list', 'taken' => 5, 'left_over' => 3)) . $line(4, 'memory_read', array('ids' => array(1, 2)))
+        . $line(9, 'record_read', $page(1), 1) . $line(40, 'proposed', $page(1) + array('change' => 5121), 1) . $line(70, 'skipped', $page(2), 2) . $line(70, 'skipped', $page(3), 3)
+        . $line(80, 'record_read', $page(4), 4) . $line(96, 'proposed', $page(4) + array('change' => 5122), 4)
+        . $line(104, 'refused', array('tool' => 'propose_change', 'record_type' => 'product', 'action' => 'update', 'record_id' => 8))
+        . $line(130, 'record_read', $page(5), 5) . $line(150, 'question', $page(5), 5) . $line(254, 'waiting', array('pending' => 2))
+        . $line(2463, 'decided', array('change' => 5121, 'status' => 'applied'))
+        . $line(2465, 'not_applied', $page(4) + array('change' => 5122, 'error' => lang(array('string' => 'The record changed after {var:1} proposed this, so it was not applied. Ask {var:1} again.', 'vars' => 'Pinegrap AI'))), 4) . $line(2470, 'decided', array('change' => 5122, 'status' => 'dismissed')) . $line(2471, 'ended', array('outcome' => 'changed'));
+    $job = array('id' => 1, 'mode' => 'list', 'status' => 'done', 'outcome' => 'changed', 'error' => '', 'log' => $log, 'started_at' => $start, 'finished_at' => $start + 252,
+        'tokens_in' => 18000, 'tokens_out' => 200);
+    $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
+    $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
+    $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(date('d.m.Y H:i', $start), 4)));
+    $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
+        'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);
+
+    return array(
+        'id'      => 'pattern-assist-record',
+        'title'   => lang('Assistant job record'),
+        'classes' => array('.wsf-assist-record', '.wsf-assist-record-head', '.wsf-assist-record-words', '.wsf-assist-record-kicker', '.wsf-assist-record-title', '.wsf-assist-figures', '.wsf-assist-log', '.wsf-assist-line', '.wsf-assist-line-time', '.wsf-assist-line-tile', '.wsf-assist-line-text', '.wsf-assist-line-tokens', '.wsf-assist-record-empty', '.wsf-assist-record-foot', '.pg-figure-grid', '.pg-pill', '.pg-icon-tile'),
+        'html'    => '<div class="d-flex flex-wrap gap-3 align-items-start"><div style="width: 320px; max-width: 100%">' . ws_assist_record_html(ws_assist_record_data($job, $items, $changes, $reader, $start), $kicker) . '</div>'
+            . '<div style="width: 320px; max-width: 100%">' . ws_assist_record_html($never, $kicker) . '</div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From a flow\'s run view, under an assistant box\'s result: the job\'s figures, then its log a row a line with the time, a tile by the line\'s kind, the sentence and the tokens it cost. A refusal is rose, a question violet, a proposal amber, an applied change teal. A job that never started says why in place of the log.')) . '</p>',
     );
 }
 
@@ -1862,7 +2073,7 @@ function pg_look_examples_section($section, $prefix)
 }
 
 /**
- * The phone pane: the patterns marked 'phone', drawn on their own page
+ * The phone pane: the parts and patterns marked 'phone', drawn on their own page
  * (design_examples.php?phone=1) that the screen shows in a 390 px frame.
  * A frame, not a narrow box, because the panel's phone rules are media
  * queries on the window's width.
@@ -1873,7 +2084,7 @@ function pg_look_examples_phone_pane()
 {
     $out = '<div class="pg-look-pane pg-look-phone-pane">';
 
-    foreach (pg_look_examples_patterns('phone') as $section) {
+    foreach (array_merge(pg_look_examples('phone'), pg_look_examples_patterns('phone')) as $section) {
         if (!empty($section['phone'])) {
             $out .= pg_look_examples_section($section, 'phone');
         }
@@ -1891,7 +2102,7 @@ function pg_look_examples_phone_frame()
 {
     return '<section class="pg-look-phone" aria-labelledby="pg_look_phone_title">'
         . '<h2 class="pg-title-section pg-look-pane-title" id="pg_look_phone_title">' . h(lang('Phone')) . '</h2>'
-        . '<p class="pg-text-2 pg-look-phone-line">' . h(lang('The settings pane, the form drawer, the document head, the choice cards and the step line at 390 px, as a phone draws them.')) . '</p>'
+        . '<p class="pg-text-2 pg-look-phone-line">' . h(lang('The rounder parts, the settings pane, the form drawer, the document head, the choice cards and the step line at 390 px, as a phone draws them.')) . '</p>'
         . '<iframe class="pg-look-phone-frame" src="design_examples.php?phone=1" width="390" height="844" loading="lazy" title="' . h(lang('Design examples at 390 px')) . '"></iframe>'
         . '</section>';
 }
