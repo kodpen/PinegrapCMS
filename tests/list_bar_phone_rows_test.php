@@ -24,7 +24,7 @@ function list_bar_phone_rows_test_source($path)
 
 function test_list_bar_phone_rows_screens_use_shared_toolbar()
 {
-	foreach (array('view_submitted_forms.php', 'view_contacts.php', 'view_users.php', 'view_accessibility.php', 'database_engine.php') as $file) {
+	foreach (array('view_submitted_forms.php', 'view_contacts.php', 'view_users.php', 'view_accessibility.php', 'database_engine.php', 'view_subscriptions.php') as $file) {
 		$source = list_bar_phone_rows_test_source($file);
 		pg_assert_true(strpos($source, '<nav id="button_bar"') === false, $file . ' writes no bar by hand');
 		pg_assert_true(strpos($source, 'pg_screen_toolbar(array(') !== false, $file . ' draws its bar with pg_screen_toolbar()');
