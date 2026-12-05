@@ -89096,7 +89096,7 @@ const StyleDesigner = (function () {
         }
 
         function loadRevisions(beforeNo) {
-            if (!revState.pageId) return;
+            if (!revState.pageId || revState.loading) return;
             revState.loading = true;
             _pgApiPost('revisions_list', { page_id: revState.pageId, before_no: beforeNo || 0 }).then(function (res) {
                 revState.loading = false;

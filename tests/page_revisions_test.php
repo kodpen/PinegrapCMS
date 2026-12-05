@@ -432,3 +432,13 @@ function test_page_revisions_history_empty_only_after_the_answer()
 	pg_assert_true(strpos($fn, "if (res && res.message) sdToast(esc(res.message), 'error');\n                    renderList();") !== false,
 		'an error answer draws the list again');
 }
+
+// "Show older revisions" clicked again before the answer came asks for the
+// same page once: a second request appended the same rows twice.
+function test_page_revisions_history_more_asks_once()
+{
+	$section = page_revisions_test_history_source();
+	$fn = substr($section, strpos($section, 'function loadRevisions('), 200);
+
+	pg_assert_contains('if (!revState.pageId || revState.loading) return;', $fn, 'a list already asked for is not asked again');
+}
