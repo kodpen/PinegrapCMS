@@ -572,3 +572,35 @@ function test_payment_paypal_fee_from_the_capture()
 	unset($captured['purchase_units'][0]['payments']['captures'][0]['seller_receivable_breakdown']);
 	pg_assert_same(null, payment_paypal_test_complete(array('GET /v2/checkout/orders/5O190127TN364715T' => array(200, $captured)))['fee']);
 }
+
+/* ---------------------------------------------------------------------------
+   A refund PayPal may have made
+   --------------------------------------------------------------------------- */
+
+// A server error, an answer that is not JSON or a 2xx without a refund status
+// does not say whether the money went back: unclear, so a return's refund
+// stays booked instead of going back to received for a second refund.
+function test_payment_paypal_refund_unclear_when_paypal_does_not_say()
+{
+	foreach (array(
+		'5xx'       => array(500, array('name' => 'INTERNAL_SERVER_ERROR', 'message' => 'An internal server error has occurred.', 'debug_id' => '90957fca61718')),
+		'503 page'  => array(503, null),
+		'not JSON'  => array(201, null),
+		'no status' => array(201, array('links' => array())),
+	) as $label => $refund) {
+		$answer = pg_payment_answer('refund', pg_payment_paypal_refund_with(payment_paypal_test_order(), 2000, payment_paypal_test_settings(), payment_paypal_test_http(array('POST /v2/payments/captures/3C679366HH908993F/refund' => $refund))));
+		pg_assert_false($answer['success'], $label);
+		pg_assert_true($answer['unclear'], $label);
+		pg_assert_contains('own screen', $answer['error'], $label);
+	}
+
+	// PayPal's own refusal and a failed refund stay plain refusals.
+	foreach (array(
+		'422'    => array(422, payment_paypal_test_fixture('refund_already_refunded')),
+		'FAILED' => array(201, payment_paypal_test_fixture('refund_completed', array('status' => 'FAILED'))),
+	) as $label => $refund) {
+		$answer = pg_payment_answer('refund', pg_payment_paypal_refund_with(payment_paypal_test_order(), 2000, payment_paypal_test_settings(), payment_paypal_test_http(array('POST /v2/payments/captures/3C679366HH908993F/refund' => $refund))));
+		pg_assert_false($answer['success'], $label);
+		pg_assert_false($answer['unclear'], $label);
+	}
+}

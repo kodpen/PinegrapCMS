@@ -823,6 +823,13 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
     $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
     $reference = ($call['ok'] && isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
 
+    // A server error, an answer without PayPal's error code (not JSON) or a
+    // 2xx that names no refund status: the refund may have been made, so the
+    // caller books it unconfirmed instead of offering it again.
+    if ((!$call['ok'] && (($call['status'] >= 500) || ($call['code'] === ''))) || ($call['ok'] && ($refund_status === ''))) {
+        return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => ($call['message'] !== '') ? $call['message'] : 'refund answer without a status'));
+    }
+
     if (!in_array($refund_status, array('COMPLETED', 'PENDING'), true) || ($reference === '')) {
         $message = ($call['message'] !== '') ? $call['message'] : 'refund ' . ($refund_status !== '' ? $refund_status : 'not made');
 
