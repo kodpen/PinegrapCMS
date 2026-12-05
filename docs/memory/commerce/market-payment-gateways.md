@@ -17,6 +17,8 @@ module: payments
 - A part refund with a fraction of a whole-unit currency (JPY) is refused by Stripe and PayPal Checkout: "JPY has no decimals: refund a whole amount, or everything that is left of the payment.".
 - The whole rest (`pg_payment_refund_is_rest()`: total less refunded_amount) goes back with no amount, as the service counts what is left.
 - Before (fixed in the payment-drivers bug hunt), Stripe rounded the part (123.50 JPY gave back 124, the order recorded 123.50) and PayPal said "The refund amount must be greater than 0.".
+- Open (#13270, waits on a decision): a zero-decimal market's order total can itself carry a fraction of a yen. A converted shipping rate, offer amount or member price (`pg_market_cart_amount_for()`), a product price under the rule "none", a tax rate (8% of 1,235 JPY is 98.80) or a percentage offer all give hundredths.
+- With such a total PayPal Checkout refuses the order ("The payment was not accepted."); Stripe charges the rounded total and its `payment_intent.succeeded` message does not match the order (`pg_payment_notify_matches_order()`).
 
 ## What happens to iyzico's protected currency?
 - For a market's order (charged_currency not the base) `pg_payment_iyzico_order_settings()` clears `protected_currency` and `protected_rate`: the order is charged in its own currency unconverted, and its card refund is sent like any other.
