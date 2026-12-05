@@ -497,6 +497,11 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
     $row = array('kind' => 'change', 'title' => $title, 'line' => $what, 'tile' => ws_assist_card_tile($type), 'pill' => null, 'change' => (int) $change['id'], 'buttons' => array());
     $pending = in_array($status, array('pending', 'applying'), true);
 
+    // "1 / 2 approvals (Ayşe)" while the approvals the box asks for wait.
+    if ($pending && ((string) ($entry['approvals'] ?? '') !== '')) {
+        $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['approvals'];
+    }
+
     // A proposal still pending is decided on the card in every state but
     // working: also on a job its run left (cancelled while it waited).
     if ($pending && ($state !== 'working')) {
@@ -743,6 +748,8 @@ function ws_assist_cards_map($viewer, $ids, $changes)
             $entries[(int) $entry['id']] = $entry;
         }
 
+        // Only the people the box names decide (assist_deciders.php).
+        $entries = ws_assist_decide_entries($viewer, $job, $entries);
         $reader = ws_assist_card_reader($viewer, $job);
         $reader['sees'] = $sees;
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);

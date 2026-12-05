@@ -45,6 +45,8 @@ function ws_assist_record_tile($kind, $values)
         'waiting'     => array('bi-hourglass-split', ''),
         'queued'      => array('bi-hourglass', ''),
         'decided'     => array('bi-x-lg', ''),
+        'approved'    => array('bi-check2', 'teal'),
+        'declined'    => array('bi-x-lg', 'rose'),
         'not_applied' => array('bi-exclamation-circle', 'amber'),
         'undone'      => array('bi-arrow-counterclockwise', ''),
         'stopped'     => array('bi-stop-circle', ''),
@@ -198,6 +200,12 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Closed unanswered'), 'detail' => array(lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $count, 'suffix' => $plural($count)))));
             }
 
+            if (isset($values['applied_on_close'])) {
+                $count = (int) $values['applied_on_close'];
+
+                return array('text' => lang('Applied when the decision time ended'), 'detail' => array(lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $count, 'suffix' => $plural($count)))));
+            }
+
             $change = (array) call_user_func($context['change'], (int) ($values['change'] ?? 0));
             $status = (string) ($values['status'] ?? '');
             $detail[] = !empty($change) ? $title($change[0], $change[1]) : lang('A record');
@@ -205,6 +213,19 @@ function ws_assist_record_sentence($line, $context)
             $text = ($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied'));
 
             return array('text' => $text, 'detail' => $detail);
+
+        case 'approved':
+        case 'declined':
+            $change = (array) call_user_func($context['change'], (int) ($values['change'] ?? 0));
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = !empty($change) ? $title($change[0], $change[1]) : lang('A record');
+            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            return array('text' => ((string) $line['kind'] === 'approved') ? lang('The change was approved') : lang('The change was refused'), 'detail' => $detail);
 
         case 'not_applied':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
@@ -655,7 +676,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
             }
         }
 
-        if (in_array((string) $line['kind'], array('stopped', 'undone'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }

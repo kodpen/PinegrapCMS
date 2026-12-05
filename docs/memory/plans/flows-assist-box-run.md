@@ -7,7 +7,7 @@ description: Plan flows-assist-box: how a job of the "Complete with an assistant
 - `ws_flow_step_run()` meets the box: it fills the settings' values, writes the `ws_assist_jobs` row with that `config`, posts the work card and puts the step to wait on `assist:<job id>`, as `ai` waits on `ai:<step id>`.
 - One job: one `ws_ai_requests` row with `assist_job_id`, asked by the run's actor, its text the brief. A list: the items are written first, then one request for each item in turn, each with a context of its own (the brief and that record), so a long list never fills one context.
 - A settled request moves the job on (`ws_assist_job_advance()`): the next item, or the end of the work. The hourly recheck (`WS_FLOW_RECHECK`) moves a job nothing else moved, fails one whose request went stale and closes decisions past `decide_until`.
-- While proposals wait the job is `waiting` and the step still waits. Deciding a change whose `assist_job_id` is set tells the job; when none is pending the step is settled with the outcome.
+- While proposals wait the job is `waiting` and the step still waits. Deciding a change whose `assist_job_id` is set tells the job; when none is pending the step is settled with the outcome. Who decides, approvals and the time's end: `workspace/workspace-flows-assist-deciders.md`.
 - Two runs of one box at a time: the later run's box ends "Nothing to do" with the note that a job is still open (the Limits tab makes this a choice in Phase 2).
 
 ## What is in the brief?

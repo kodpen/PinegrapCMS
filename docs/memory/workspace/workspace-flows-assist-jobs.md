@@ -14,7 +14,7 @@ description: Jobs of the flow box "Complete with an assistant": start, gate, bri
 - `ws_assist_gate($job, $type, $action, $id)`: the actor's rights, the "Do not touch" lists, the box's areas and narrowing (`ws_assist_job_settings()`) and the site's `ceiling`, by `ws_assist_gate_answer()` (`workspace-flows-assist-areas.md`). `apply`: `workspace-flows-assist-applies.md`. A refusal answers the model, logs `refused`.
 
 ## What does the loop do for a job? (`ai.php` branches on `assist_job_id`)
-- `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory as data), `state.changes_max`. Turns `ws_assist_turns()`.
+- `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory as data), `state.changes_max`; turns `ws_assist_turns()`.
 - Memory: `ws_assist_memory_entries()` (live entries the actor reads) cut by `ws_assist_memory_text()`: whole entries headed `## title` while they fit.
 - Tools (`ws_assist_job_tools()`): answer, fail, search_records, read_record, propose_change (what the areas propose; none, no tool), ask_question (`ws_assist_tool_run()`). A read writes the record's item; ask_question marks it `question`, `{text, choices}` JSON in `question`.
 - Limit: `ws_assist_change_refusal()` against `changes_max` (the box's, held to the site's day by `ws_assist_changes_cap()`) (logs `stopped`); `ws_ai_propose_change()` reads `state.changes_max`, `ws_ai_deliver()` checks them ten at a time (`ws_assist_changes_input()`).
@@ -22,12 +22,12 @@ description: Jobs of the flow box "Complete with an assistant": start, gate, bri
 
 ## How does it settle?
 - `ws_assist_job_settle()`: an open request waits; pending changes make the job `waiting` with `decide_until` = now + `closes_in` hours; else outcome `ws_assist_outcome()`: failed (request failed, not stopped), changed, question, partial (a `stopped` log line: change limit, time, token budget, or tokens, `ws_assist_tokens_spent()`), rejected (proposed, none applied), nothing.
-- Decisions tell the job (`ws_change_told_job()`): apply, dismiss, the stuck sweep.
+- Decisions tell the job (`ws_change_told_job()`); who decides: `workspace-flows-assist-deciders.md`.
 - Values: `ws_assist_result_data()`, the 16 outputs within 50 items / 16 KB; `card` is the card's message id.
 
 ## What does the hourly look do?
-- `ws_flow_step_recheck()` → `ws_assist_recheck()` by `ws_assist_recheck_verdict()`: a request never taken up in the job's `time` (Longest time) fails the job (stale); one still running past it logs `stopped` (time) and ends `partial`; past `decide_until` pending proposals become `dismissed` with error "Closed unanswered." and the job ends.
+- `ws_flow_step_recheck()` → `ws_assist_recheck()` by `ws_assist_recheck_verdict()`: a request never taken up in the job's `time` (Longest time) fails the job (stale); one still running past it logs `stopped` (time) and ends `partial`; past `decide_until` `ws_assist_decide_close()` applies or closes the pending proposals ("When the time ends"); the job ends.
 
 ## What else?
-- Log: one JSON line each (`ws_assist_log_line()`), appended by one `CONCAT` update that touches the card; past 500 lines / 64 KB it is rewritten with the oldest `record_read`/`skipped` lines folded (`{folded: n}`, `workspace-flows-assist-record.md`).
+- Log: one JSON line each (`ws_assist_log_line()`), appended by one `CONCAT` update touching the card; past 500 lines / 64 KB the oldest `record_read`/`skipped` lines are folded (`workspace-flows-assist-record.md`).
 - Non-editors of the flow read "The assistant's job ended." / "…gave no result.".

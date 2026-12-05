@@ -19,7 +19,7 @@ description: Work card of the flow box "Complete with an assistant": the one mes
 
 ## Who sees what?
 - A pending proposal has its buttons in every state but Working, so one left by a stopped job (its run cancelled) is still decided on the card.
-- Buttons follow `ws_changes_map()`: Approve where `can_apply`, Dismiss where `can_dismiss`, View change always; a reader who may decide nothing reads a pill "Proposal". A kind the reader may not read shows "A record", no values.
+- Buttons follow `ws_changes_map()`, rewritten for the box's deciders (`ws_assist_decide_entries()`, `workspace-flows-assist-deciders.md`): Approve where `can_apply`, Dismiss where `can_dismiss`, View change always; a reader who may decide nothing reads a pill "Proposal". A kind the reader may not read shows "A record", no values.
 - Stop for who may edit the flow or cancel its run (`ws_flow_run_access()`); also for one-record jobs.
 
 ## What do the buttons call?

@@ -12528,6 +12528,10 @@
             records_max: assist.records_max || 50,
             edit: state.edit,
             channelPick: function (config) { return channelPick(config, t('fl_post_pick')); },
+            // The people list writing a holder's key (the deciders' ids).
+            peoplePick: function (holder, key, max, label) {
+                return peopleList({ kind: 'assist', config: holder }, el('div', 'wsf-people'), key, max, label, function () { refreshNode(node); });
+            },
             changed: function () { refreshNode(node); },
             redraw: function (focus) {
                 state.refocus = focus || '';
@@ -13667,7 +13671,7 @@
     // The team as ticks, with a filter once it is long, drawn into wrap: the
     // ids go into the box's settings under key (assignees by default), at
     // most max of them.
-    function peopleList(node, wrap, key, max, label) {
+    function peopleList(node, wrap, key, max, label, saved) {
         var config = node.config;
         var list = el('div', 'wsf-people-list');
 
@@ -13718,7 +13722,7 @@
                 if ((node.kind === 'task') && (key === 'assignees')) {
                     config.assign = '';
                 }
-                refreshNode(node);
+                (saved || refreshNode)(node);
             });
             row.appendChild(check);
 

@@ -2,8 +2,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the "Limits and approval" tab of the flow box "Complete with
- * an assistant" (ws_step_assist_normalize() keeps its keys): "Decision
- * time"; "Limits" (Most changes, Most records, Longest time, Turns a
+ * an assistant" (ws_step_assist_normalize() keeps its keys): "Who decides
+ * on rows that propose" (the flow's owner, chosen people with one or all
+ * approving, everyone who writes in the channel); "Decision time", "When
+ * the time ends", "Partial approval"; "Limits" (Most changes, Most records, Longest time, Turns a
  * record, Token budget, If the job before is still running); "Hours
  * changes may be applied" (day chips, from and to); "Report" (Report to,
  * Show progress live on the card, No card when there is nothing to do).
@@ -12,7 +14,8 @@
  * the box node: h.K is window.PGWsKit, h.bounds the tab's bounds
  * (ws_step_assist_form() limits), h.records_max the most records a run
  * looks at, h.edit whether the flow is being edited, h.channelPick(config)
- * the canvas's channel select, h.changed() saves the box as the canvas
+ * the canvas's channel select, h.peoplePick(holder, key, max, label) the
+ * canvas's people list writing holder[key], h.changed() saves the box as the canvas
  * does and h.redraw(refocus) draws the panel again.
  * window.PGWsFlowAssistLimits.pure holds the functions that read the
  * settings without the page.
@@ -86,6 +89,27 @@
         return { kind: 'none', value: 0 };
     }
 
+    // "Who decides" as kept (ws_step_assist_deciders_normalize()).
+    function decidersOf(config) {
+        var deciders = (config && config.deciders && (typeof config.deciders === 'object')) ? config.deciders : {};
+        var kind = (['owner', 'chosen', 'channel'].indexOf(deciders.kind) !== -1) ? deciders.kind : 'owner';
+        var ids = (Array.isArray(deciders.ids) ? deciders.ids : [])
+            .map(function (id) { return parseInt(id, 10); })
+            .filter(function (id, at, list) { return (id > 0) && (list.indexOf(id) === at); })
+            .slice(0, 10);
+
+        // Chosen with nobody named stays chosen while the person picks.
+        return { kind: kind, ids: (kind === 'chosen') ? ids : [], need: ((kind === 'chosen') && (deciders.need === 'all')) ? 'all' : 'one' };
+    }
+
+    // Whether "Apply" may be offered when the time ends: some area of the
+    // Permissions tab reaches "Applies".
+    function appliesSomewhere(config) {
+        var areas = (config && config.areas && (typeof config.areas === 'object')) ? config.areas : {};
+
+        return Object.keys(areas).some(function (key) { return areas[key] === 'apply'; });
+    }
+
     // The turns a record (or the one job) takes by default.
     function stepsDefault(config) {
         return (config.mode === 'list') ? 6 : 12;
@@ -96,7 +120,9 @@
 
         config.hours = hoursOf(config);
         config.tokens = tokensOf(config);
+        config.deciders = decidersOf(config);
 
+        drawDeciders(box, node, h);
         drawDecisions(box, node, h);
         drawLimits(box, node, h);
         drawHours(box, node, h);
@@ -152,16 +178,95 @@
         return input;
     }
 
-    // "Decision time": the hours a proposal waits for a decision.
+    // "Who decides on rows that propose": the flow's owner, chosen people
+    // (a people list, then one of them or every one of them), or everyone
+    // who writes in the channel and may change the record.
+    function drawDeciders(box, node, h) {
+        var K = h.K;
+        var t = K.t;
+        var config = node.config;
+        var deciders = config.deciders;
+        var part = K.el('div', 'wsf-assist-group mb-5');
+        var id = 'assist-deciders-' + node.id;
+        var pick = K.select([['owner', t('fl_assist_deciders_owner')], ['chosen', t('fl_assist_deciders_chosen')], ['channel', t('fl_assist_deciders_channel')]], deciders.kind, true);
+
+        pick.addEventListener('change', function () {
+            config.deciders = { kind: pick.value, ids: (pick.value === 'chosen') ? deciders.ids : [], need: deciders.need };
+            h.changed();
+            h.redraw(id);
+        });
+        var help = { owner: 'fl_assist_deciders_help_owner', chosen: 'fl_assist_deciders_help_chosen', channel: 'fl_assist_deciders_help_channel' };
+
+        part.appendChild(field(h, id, t('fl_assist_deciders'), pick, t(help[deciders.kind])));
+
+        if (deciders.kind === 'chosen') {
+            var people = h.peoplePick(deciders, 'ids', 10, t('fl_assist_deciders_people'));
+
+            people.classList.add('mt-2');
+            part.appendChild(people);
+
+            var seg = K.form.seg(t('fl_assist_deciders_need'), [['one', t('fl_assist_deciders_one')], ['all', t('fl_assist_deciders_all')]], function (value) {
+                deciders.need = value;
+                h.changed();
+                h.redraw('assist-need-' + value + '-' + node.id);
+            }, 'mt-2');
+
+            Object.keys(seg.items).forEach(function (key) {
+                var on = (deciders.need === key);
+
+                seg.items[key].setAttribute('aria-pressed', on ? 'true' : 'false');
+                seg.items[key].classList.toggle('is-active', on);
+                seg.items[key].setAttribute('data-refocus', 'assist-need-' + key + '-' + node.id);
+                seg.items[key].disabled = !h.edit;
+            });
+            part.appendChild(seg.node);
+            part.appendChild(K.el('div', 'pg-field-help mt-1', t('fl_assist_deciders_need_help')));
+        }
+
+        box.appendChild(part);
+    }
+
+    // "Decision time": the hours a proposal waits for a decision; "When the
+    // time ends" (Close, or Apply where an area reaches "Applies"); "Partial
+    // approval".
     function drawDecisions(box, node, h) {
         var K = h.K;
         var t = K.t;
         var config = node.config;
         var part = K.el('div', 'wsf-assist-group mb-5');
+        var grid = K.el('div', 'wsf-assist-limits');
         var hours = number(h, config.closes_in || 24, 1, h.bounds.closes_max, 24, function (value) { config.closes_in = value; });
+        var applies = appliesSomewhere(config);
+        var closeOptions = [['dismiss', t('fl_assist_on_close_dismiss')]];
+
+        // Apply is offered only where an area reaches "Applies"; one kept
+        // from before still shows, so it can be turned back.
+        if (applies || (config.on_close === 'apply')) {
+            closeOptions.push(['apply', t('fl_assist_on_close_apply')]);
+        }
+
+        var onClose = K.select(closeOptions, (config.on_close === 'apply') ? 'apply' : 'dismiss', true);
+        var partial = K.select([['go', t('fl_assist_partial_go')], ['none', t('fl_assist_partial_none')]], (config.partial === 'none') ? 'none' : 'go', true);
+
+        onClose.addEventListener('change', function () {
+            config.on_close = onClose.value;
+            h.changed();
+        });
+        partial.addEventListener('change', function () {
+            config.partial = partial.value;
+            h.changed();
+        });
 
         part.appendChild(heading(h, t('fl_assist_decisions')));
-        part.appendChild(field(h, 'assist-closes-' + node.id, t('fl_assist_closes_in'), hours, t('fl_assist_closes_in_help')));
+        grid.appendChild(field(h, 'assist-closes-' + node.id, t('fl_assist_closes_in'), hours));
+        grid.appendChild(field(h, 'assist-on-close-' + node.id, t('fl_assist_on_close'), onClose));
+        var partialField = field(h, 'assist-partial-' + node.id, t('fl_assist_partial'), partial);
+
+        // The third field takes the row, as the limits' last two do.
+        partialField.classList.add('wsf-assist-limit-wide');
+        grid.appendChild(partialField);
+        part.appendChild(grid);
+        part.appendChild(K.el('div', 'pg-field-help mt-1', applies ? t('fl_assist_on_close_help') : t('fl_assist_closes_in_help') + ' ' + t('fl_assist_on_close_none')));
         box.appendChild(part);
     }
 
@@ -339,6 +444,6 @@
 
     window.PGWsFlowAssistLimits = {
         draw: draw,
-        pure: { within: within, hoursOf: hoursOf, daysToggled: daysToggled, tokensOf: tokensOf }
+        pure: { within: within, hoursOf: hoursOf, daysToggled: daysToggled, tokensOf: tokensOf, decidersOf: decidersOf, appliesSomewhere: appliesSomewhere }
     };
 }());

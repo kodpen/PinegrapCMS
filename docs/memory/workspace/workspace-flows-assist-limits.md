@@ -1,11 +1,11 @@
 ---
 name: workspace-flows-assist-limits
-description: Limits and approval tab of the assistant box: decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
+description: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
 ---
 
 ## Where is it?
 - Keys in `ws_step_assist_normalize()` (`flow_assist_box.php`); the tab is `assets/js/workspace_flow_assist_limits.js` (`window.PGWsFlowAssistLimits`, in `workspace_flow.min.js` after the Permissions tab's file), tab `limits` of `sideTabs()` after `perm`; CSS in `backend_ws_assist.src.css`. Tests `tests/workspace_assist_limits_test.php`.
-- Built so far: Decision time, Limits, Hours, Report. "Who decides", "When the time ends" and "Partial approval" are the next PR of the step; "Second pair of eyes" is AB24's.
+- Groups: Who decides on rows that propose; Decisions (Decision time, When the time ends, Partial approval); Limits; Hours; Report. Who decides, When the time ends and Partial approval: `workspace-flows-assist-deciders.md`. "Second pair of eyes" is AB24's.
 
 ## Which keys, which defaults and bounds?
 - `changes_max` 20 (1-`WS_ASSIST_CHANGES_MAX` 200), `time` seconds 1800 (60-7200, the tab shows minutes), `steps` 12 for one job / 6 a record of a list (2-12), `per_run` 20 (1-50, moved here from the Job tab, shown for a list only), `closes_in` 24 (1-720).

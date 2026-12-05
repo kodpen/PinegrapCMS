@@ -2021,11 +2021,9 @@ function ws_assist_recheck($step)
 
         ws_ai_finish_fail($request, lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
     } elseif ($verdict === 'close') {
-        db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(lang('Closed unanswered.')) . "', decided_at = '" . $now . "'
-            WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
-        ws_assist_log((int) $job['id'], 'decided', array('closed' => (int) mysqli_affected_rows(db::$con)));
-        ws_message_touch((int) $job['message_id']);
-        ws_assist_job_settle((int) $job['id']);
+        // "When the time ends": Close, or Apply what may be written
+        // (assist_deciders.php).
+        ws_assist_decide_close($job);
     } elseif ($verdict === 'settle') {
         ws_assist_job_settle((int) $job['id']);
     }
