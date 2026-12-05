@@ -2164,6 +2164,7 @@ function get_order_preview_content($properties) {
         $billing_email_address = '';
         $po_number = '';
         $tax_exempt = false;
+        $vat_note = '';
         // If there are recipients, then there are products in the cart, so output cart.
         if ($recipients) {
 
