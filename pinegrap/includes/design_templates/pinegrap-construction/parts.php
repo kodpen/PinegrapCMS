@@ -828,6 +828,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $services,
                     $heading('h2', lang('For Clients'), 'h6 text-uppercase small fw-bold mb-3'),
                     $list(array(
                         $link(lang('Request a Quote'), '{{page:quote}}', $plain),
+                        $link(lang('Book a Site Visit Online'), '{{page:book_online}}', $plain),
                         $link(lang('My Quote Requests'), '{{page:my_quotes}}', $plain),
                         $link(lang('Our Process'), '{{page:process}}', $plain),
                         $link(lang('Safety and Quality'), '{{page:safety}}', $plain),
