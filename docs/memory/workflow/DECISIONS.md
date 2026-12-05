@@ -376,6 +376,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-168.md: How many times may a calendar event repeat? (owner, 2026-12-05, agent channel poll 52, message 646)
 - decisions-made-product-168.md: What does it change for running sites?
 - decisions-made-product-168.md: What are the architect's readings, not his words?
+- decisions-made-product-169.md: Where are the rules and the earlier parts?
+- decisions-made-product-169.md: Does a walk-in queue number called a second time get the "it is your turn" message again? (owner, 2026-12-05, agent channel poll 54, message 685)
+- decisions-made-product-169.md: What stays as it was?
+- decisions-made-product-169.md: What does it change for running sites?
+- decisions-made-product-169.md: What are the architect's readings, not his words?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)

@@ -597,6 +597,7 @@
 - decisions-made-product-166.md: Decisions made, product part 166 (2026-12-05): the Page Design Studio's bottom panel stays at the bottom, its parts follow its width, a Console tab with a line that runs JavaScript
 - decisions-made-product-167.md: Decisions made, product part 167 (2026-12-05): robots.txt never lists a noindex page; the tag and the X-Robots-Tag header keep it out of the results
 - decisions-made-product-168.md: Decisions made, product part 168 (2026-12-05): a calendar event repeats at most 999 times ("Up To"); a larger number is refused with a message, stored events stay
+- decisions-made-product-169.md: Decisions made, product part 169 (2026-12-05): a walk-in queue number called anew after Not here or Send to another service gets the "it is your turn" message again; one called message for each call
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
