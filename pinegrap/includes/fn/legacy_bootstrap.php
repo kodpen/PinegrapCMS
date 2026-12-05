@@ -405,7 +405,8 @@ function pg_lbs_html($html)
     // other is written beside its 5.3.8 names.
     $scripted = pg_lbs_layout_script_names((string)$html);
     $scripted = $scripted ? $scripted['classes'] : array();
-    $out = preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)[^<>]*>/', function ($tag) use (&$acc, $scripted) {
+    // A quoted value may hold ">"; a quote that never closes leaves its tag.
+    $out = preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)(?:"[^"]*"|\'[^\']*\'|[^<>"\'])*+>/', function ($tag) use (&$acc, $scripted) {
         // An element hidden at one width is shown again as its tag's display.
         $display = pg_lbs_layout_display(strtolower($tag[1]));
         $t = preg_replace_callback('/(\sclass\s*=\s*)(["\'])(.*?)\2/s', function ($m) use (&$acc, $display, $scripted) {

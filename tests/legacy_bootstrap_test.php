@@ -256,3 +256,14 @@ function test_lbs_html_keeps_the_names_its_script_uses()
 	// Without a script the names convert as before.
 	pg_assert_same('<div class="d-none card card-body">x</div>', pg_lbs_html('<div class="hidden well">x</div>')['html']);
 }
+
+// A tag with ">" inside a quoted value (a title, an alt) is still one tag:
+// its class and data attributes were left Bootstrap 3.
+function test_lbs_html_reads_a_quoted_greater_than_sign()
+{
+	$r = pg_lbs_html('<a title="Next >" class="pull-right" data-toggle="tooltip">n</a><img alt=\'a > b\' class="img-responsive">');
+	pg_assert_same('<a title="Next >" class="float-end" data-bs-toggle="tooltip">n</a><img alt=\'a > b\' class="img-fluid">', $r['html']);
+	// A quote that never closes leaves its tag as written.
+	pg_assert_same('<a title="x class="pull-left">', pg_lbs_html('<a title="x class="pull-left">')['html']);
+	pg_assert_same('a < b and <b>c</b> > d', pg_lbs_html('a < b and <b>c</b> > d')['html']);
+}
