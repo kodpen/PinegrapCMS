@@ -127,3 +127,42 @@ function test_visitor_oldest_day_skips_rows_without_a_start()
 
 	pg_assert_contains('MIN(start_timestamp) FROM visitors WHERE start_timestamp > 0', $body, 'zero start times are not the oldest visit');
 }
+
+// A day's rows run from its midnight to the next day's midnight. Where the
+// clock springs forward at midnight (Cairo, Santiago, Asuncion) the first
+// moment of the day is 01:00, and "+1 day" from it ended the day at 01:00 of
+// the next one: the next day's first hour was summarized in both days.
+function test_visitor_day_bounds_meet_across_a_midnight_clock_change()
+{
+	$zone = date_default_timezone_get();
+
+	foreach (array('Africa/Cairo' => '2025-04-25', 'America/Santiago' => '2025-09-07', 'Europe/Istanbul' => '2026-11-02', 'Europe/Berlin' => '2026-03-29') as $tz => $day) {
+
+		date_default_timezone_set($tz);
+
+		$bounds = pg_visitor_day_bounds($day);
+		$next = pg_visitor_day_bounds(pg_visitor_day_add($day, 1));
+
+		pg_assert_same($next[0], $bounds[1], $tz . ': the day ends where the next one starts');
+		pg_assert_same(pg_visitor_day_add($day, 1), date('Y-m-d', $bounds[1]), $tz . ': the end is on the next day');
+		pg_assert_same($day, date('Y-m-d', $bounds[1] - 1), $tz . ': the last second is on the day');
+		pg_assert_same($day, date('Y-m-d', $bounds[0]), $tz . ': the start is on the day');
+	}
+
+	date_default_timezone_set($zone);
+}
+
+// A row without a start time (0) lies before any boundary and is removed.
+// The last id before the boundary was looked up only when the latest start
+// there was above 0, so where every row before the boundary had start 0 the
+// removal found nothing to do, while the card went on counting them as
+// older than the period.
+function test_visitor_last_id_before_counts_rows_without_a_start()
+{
+	$reflection = new ReflectionFunction('pg_visitor_last_id_before');
+	$lines = file($reflection->getFileName());
+	$body = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+
+	pg_assert_true(strpos($body, '$last_start > 0') === false, 'a start of 0 is a row to remove, not "none"');
+	pg_assert_contains('$last_start === null', $body, 'only no row at all means none');
+}
