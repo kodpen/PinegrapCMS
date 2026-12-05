@@ -7,7 +7,7 @@ module: design_template_booking
 ## What does a template's `booking` key hold?
 - `'booking' => array('services' => array(array('name' => lang('Haircut'), 'minutes' => 45, 'price' => 3500), …), 'staff' => array('hours' => array(2 => array(array('09:00', '19:00')), …)))` in `includes/design_templates/<id>.php`.
 - `price` is an integer in minor units of the site currency (3500 = 35.00), 0 for free. `minutes` 5 to 1440. `hours` as Settings › Bookings keeps them: ISO weekday 1 to 7, ranges in order, none touching (`pg_booking_hours_clean()` must give them back unchanged).
-- The 17 templates that place the booking widget carry it: salon, clinic, law, architecture (TR21), brewery, cafe (TR2, #13403), coworking, drivingschool, florist, gym, museum, pharmacy, photo, realestate (TR5, #13413), restaurant, veterinary, wedding. Each one's hours are near the opening hours its pages show.
+- The 18 templates that place the booking widget carry it: salon, clinic, law, architecture (TR21), brewery, cafe (TR2, #13403), cityhall (TR26), coworking, drivingschool, florist, gym, museum, pharmacy, photo, realestate (TR5, #13413), restaurant, veterinary, wedding. Each one's hours are near the opening hours its pages show.
 - `pinegrap-bikeshop/` places the widget but has no main file, so it is no template and has no key.
 
 ## Who is the staff member?
