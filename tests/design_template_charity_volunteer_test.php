@@ -37,6 +37,7 @@ function _test_charity_volunteer()
 	include $dir . '/forms.php';
 	$out = include $dir . '/volunteer.php';
 	$out['causes'] = $causes;
+	$out['footer'] = $footer();
 	return $out;
 }
 
@@ -45,7 +46,7 @@ function test_charity_volunteer_pages_and_widgets()
 	$v = _test_charity_volunteer();
 	$keys = array();
 	foreach ($v['pages'] as $p) $keys[] = $p['key'];
-	pg_assert_same(array('volunteer', 'volunteer_view', 'my_volunteering', 'staff_volunteers', 'privacy',
+	pg_assert_same(array('volunteer', 'volunteer_shifts', 'volunteer_view', 'my_volunteering', 'staff_volunteers', 'privacy',
 		'email_volunteer_new', 'email_volunteer_received', 'email_reply'), $keys);
 	foreach ($v['widgets'] as $name => $w) {
 		pg_assert_true(in_array($w['page'], $keys, true), "widget $name sits on a page of the file");
@@ -81,6 +82,47 @@ function test_charity_volunteer_form_fields()
 	foreach ($cause['children'] as $o) $values[] = $o['props']['text'];
 	foreach ($v['causes'] as $c) pg_assert_true(in_array($c['title'], $values, true), "the cause list has {$c['title']}");
 	pg_assert_true(!empty($status['props']['_cf']['office_use_only']), 'the status is office use only');
+}
+
+// The offer asks the days a volunteer is usually free, answered with the
+// day names a volunteer programme's Set-up reads as its free days.
+function test_charity_volunteer_free_days_field()
+{
+	$v = _test_charity_volunteer();
+	$nodes = array();
+	_test_charity_nodes($v['widgets']['volunteer_form']['tree'], $nodes);
+	$days = array();
+	foreach ($nodes as $n) {
+		$attrs = array();
+		foreach ((array) ($n['props']['_attrs'] ?? array()) as $a) $attrs[$a['name'] ?? ''] = $a['value'] ?? '';
+		if (($attrs['name'] ?? '') === 'free_days') {
+			pg_assert_same('checkbox', $attrs['type'], 'a free day is a box');
+			$days[] = $attrs['value'];
+		}
+	}
+	pg_assert_same(array('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), $days);
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/volunteer_programmes.php';
+	foreach ($days as $i => $day) pg_assert_same($i + 1, pg_volunteer_weekday($day), "$day is read as a weekday");
+}
+
+// The shifts page: public, linked from the volunteer page and the footer's
+// Get Involved, its steps rise in one after another, and it leads to My
+// Account, whose widget draws the member's shifts only for a volunteer.
+function test_charity_volunteer_shifts_page()
+{
+	$v = _test_charity_volunteer();
+	$by_key = array();
+	foreach ($v['pages'] as $p) $by_key[$p['key']] = $p;
+	$page = $by_key['volunteer_shifts'];
+	pg_assert_same('public', $page['folder']);
+	pg_assert_true(!isset($page['form']), 'the shifts page has no form');
+	$json = json_encode($page['tree']);
+	pg_assert_contains('{{page:my_account}}', $json, 'it leads to My Account');
+	pg_assert_contains('{{page:volunteer}}', $json, 'it leads to the application');
+	pg_assert_contains('"effect":"slide-up"', $json, 'its steps carry motion');
+	pg_assert_contains('{{page:volunteer_shifts}}', json_encode($by_key['volunteer']['tree']), 'the volunteer page links it');
+	$footer = json_encode($v['footer']);
+	pg_assert_contains('{{page:volunteer_shifts}}', $footer, 'Get Involved links it');
 }
 
 function test_charity_volunteer_turkish()
