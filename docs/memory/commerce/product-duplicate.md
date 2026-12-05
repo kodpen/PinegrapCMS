@@ -8,11 +8,15 @@ description: What a product copy (duplicate_product() and the bulk duplicate_pro
 - The bulk Duplicate Products screen (`duplicate_products.php`, `duplicate_products()`) has its own column list (it rewrites the name, short description and an assortment option) but keeps the same things below with the same helper and lines (after #3705, pinned in `tests/product_duplicate_bulk_test.php`). A change to what a copy keeps goes into both.
 
 ## What does the copy keep?
-- The fixed column list, zones, form fields and options, submit-form fields, attributes, group links, a price history of its own.
+- The fixed column list, zones, form fields, submit-form fields, attributes, group links, a price history of its own.
+- The order form's choices and show/hide triggers through `pg_cf_copy_field_choices()` (`includes/fn/custom_form.php`), the same copier a page copy and a variant set's form template use: every option column (administrator address, upload folder, pick list target moved to the copy's field, 0 when not on it) and every `target_options` row with the copy's field and option ids (#13392, `tests/form_choice_copy_test.php`).
 - Columns later versions added, each only where the `SELECT *` row has it: `compare_at_price`, `hs_code`/`origin_country` (`pg_product_customs_copy_sql()`), and through `pg_product_copy_extra_sql()` (pure, tested in `tests/product_duplicate_test.php`) `ai_fields` (`pg_ai_fields_copy()`, the texts copied unchanged keep their marks), `vat_exemption_code` (the ERP's zero-rated line code), `bundle`, `bundle_pricing` (anything but `sum` is `fixed`), `bundle_discount_bp` (outside 0–10000 is 0).
 - The out-of-stock flag: `out_of_stock` and `out_of_stock_timestamp` (`pg_product_copy_extra_sql()`), by the rule of `pg_pb_apply_stock_flag()` (tracked with nothing left), stamped at the copy's time: unflagged, a sold-out copy was missing from All Out of Stock Products and the dashboard's count (bug hunt product-editing).
 - The gallery: `products_images_xref` rows of the original (non-empty `file_name`) in read order; the table has no order column. `image_name` is the cover.
 - A bundle: after the INSERT, `pg_bundle_items_save()` with `pg_bundle_items()` of the original, then `pg_bundle_refresh()` derives the copy's stock and price, behind `pg_bundles_ready()`. `$is_bundle` is read before the zone loop reuses `$row`.
 
-## What was wrong before? (PR #3705, bulk screen after it)
+## What was wrong before?
+- Before #13392 the copy wrote options by six named columns and no `target_options`: every conditional field of the copy showed all the time, and a choice lost its e-mail address, upload folder and pick list target.
+
+## What was wrong before PR #3705?
 - The copy showed only the cover picture, lost the AI marks and the VAT exemption code (the ERP default code was used), and a copied bundle became a plain product holding the bundle's cached stock as its own: it sold stock that did not exist and took none from its components.
