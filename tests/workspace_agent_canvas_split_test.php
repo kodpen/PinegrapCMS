@@ -197,7 +197,8 @@ function test_workspace_canvas_split_measures()
 	$doc = new DOMDocument();
 	$doc->loadXML('<svg xmlns="http://www.w3.org/2000/svg" font-size="20"><text x="100" y="50" text-anchor="middle">abcd</text>'
 		. '<text x="0" y="10" font-size="10">ab<tspan x="50" y="30">cd</tspan></text><g style="display:none"><rect width="5" height="5"/></g>'
-		. '<g><rect x="1" y="1" width="2" height="2" transform="scale(2)"/><circle cx="20" cy="20" r="5"/></g></svg>');
+		. '<g><rect x="1" y="1" width="2" height="2" transform="scale(2)"/><circle cx="20" cy="20" r="5"/></g>'
+		. '<text x="0" y="10" font-size="10"><tspan>ab</tspan><tspan x="0" dy="2em">cd</tspan><tspan dx="5">ef</tspan></text></svg>');
 	$nodes = array();
 
 	foreach ($doc->documentElement->childNodes as $n) {
@@ -208,6 +209,7 @@ function test_workspace_canvas_split_measures()
 	$near(array(0, 10 - 9.05, 60, 30 + 2.12), ws_canvas_split_bbox($nodes[1], array()), 'a tspan placed on its own');
 	pg_assert_same(null, ws_canvas_split_bbox($nodes[2], array()), 'a hidden group draws nothing');
 	$near(array(2, 2, 25, 25), ws_canvas_split_bbox($nodes[3], array()), 'a group joins its children through their transforms');
+	$near(array(0, 10 - 9.05, 25, 30 + 2.12), ws_canvas_split_bbox($nodes[4], array()), 'tspans moved by dy and dx');
 }
 
 // One SVG as a layer per element on a new canvas.

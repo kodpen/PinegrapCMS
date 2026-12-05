@@ -613,29 +613,44 @@ function ws_canvas_split_text_box($node)
     $x = ws_canvas_split_number(ws_canvas_svg_numbers($node->getAttribute('x'))[0] ?? 0);
     $y = ws_canvas_split_number(ws_canvas_svg_numbers($node->getAttribute('y'))[0] ?? 0);
     $runs = array();
-    $walk = function ($n, $x, $y) use (&$walk, &$runs) {
+    // A run's dx and dy move its first letter from where it would start, in
+    // px or ems of its size.
+    $shift = function ($n, $name) {
+        $size = ws_canvas_split_number(ws_canvas_split_inherited($n, 'font-size')) ?: 16;
+
+        return (float) ws_canvas_split_length(preg_split('/[\s,]+/', trim($n->getAttribute($name)))[0], $size);
+    };
+    $walk = function ($n, $x, $y, $dx, $dy) use (&$walk, &$runs, $shift) {
         foreach ($n->childNodes as $child) {
+            $before = count($runs);
+
             if (($child instanceof DOMText) && (trim($child->data) !== '')) {
-                $runs[] = array('node' => $n, 'x' => $x, 'y' => $y, 'text' => preg_replace('/\s+/', ' ', trim($child->data)));
+                $runs[] = array('node' => $n, 'x' => $x, 'y' => $y, 'dx' => $dx, 'dy' => $dy, 'text' => preg_replace('/\s+/', ' ', trim($child->data)));
+            } elseif (($child instanceof DOMElement) && ($child->localName === 'tspan')) {
+                $tx = $child->hasAttribute('x') ? ws_canvas_split_number(ws_canvas_svg_numbers($child->getAttribute('x'))[0] ?? 0) : $x;
+                $ty = $child->hasAttribute('y') ? ws_canvas_split_number(ws_canvas_svg_numbers($child->getAttribute('y'))[0] ?? 0) : $y;
+                $walk($child, $tx, $ty, $dx + $shift($child, 'dx'), $dy + $shift($child, 'dy'));
+            }
+
+            // The place and the move belong to the first letters only.
+            if (count($runs) > $before) {
                 $x = null;
                 $y = null;
-            } elseif (($child instanceof DOMElement) && ($child->localName === 'tspan')) {
-                $tx = $child->hasAttribute('x') ? ws_canvas_split_number(ws_canvas_svg_numbers($child->getAttribute('x'))[0] ?? 0) : null;
-                $ty = $child->hasAttribute('y') ? ws_canvas_split_number(ws_canvas_svg_numbers($child->getAttribute('y'))[0] ?? 0) : null;
-                $walk($child, $tx, $ty);
+                $dx = 0.0;
+                $dy = 0.0;
             }
         }
     };
 
-    $walk($node, $x, $y);
+    $walk($node, $x, $y, $shift($node, 'dx'), $shift($node, 'dy'));
 
     $at = array($x, $y);
 
     foreach ($runs as $run) {
         $size = ws_canvas_split_number(ws_canvas_split_inherited($run['node'], 'font-size')) ?: 16;
         $anchor = ws_canvas_split_inherited($run['node'], 'text-anchor');
-        $sx = ($run['x'] !== null) ? $run['x'] : $at[0];
-        $sy = ($run['y'] !== null) ? $run['y'] : $at[1];
+        $sx = (($run['x'] !== null) ? $run['x'] : $at[0]) + $run['dx'];
+        $sy = (($run['y'] !== null) ? $run['y'] : $at[1]) + $run['dy'];
         $w = mb_strlen($run['text']) * 0.5 * $size;
         $left = ($anchor === 'middle') ? $sx - $w / 2 : (($anchor === 'end') ? $sx - $w : $sx);
 
