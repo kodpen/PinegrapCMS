@@ -24,5 +24,5 @@ description: The site as an OAuth 2.1 server (oauth.php, includes/oauth/, 2026.4
 
 ## How is a client stopped, and a connection ended?
 - Operator: `oauth_clients.status = 'disabled'` from Application Access → "Connected applications" (`pg_oauth_client_set_status()`): no new connection, its tokens refused, its connections kept and given back when it is switched on. The sweep (`pg_oauth_clients_sweep()`) never deletes a disabled row and a disabled CIMD copy is not read again. Deleting a client (`pg_oauth_client_delete()`) ends its connections, and it may register itself again.
-- Person: `connected_apps.php` lists and ends their own connections. Code that ends one from a form id checks the owner in the query (`pg_oauth_connection_end()`).
+- Person: `connected_apps.php` lists and ends their own connections. Code that ends one from a form id checks the owner in the query (`pg_oauth_connection_end()`). Its "It may:" lines come from `pg_oauth_connection_scopes()`, the scopes the API grants that row on each call; a right taken away shows "Nothing any more…" (#13538: it once printed the stored consent).
 - Client compatibility rules: `api-oauth-client-compat.md`.
