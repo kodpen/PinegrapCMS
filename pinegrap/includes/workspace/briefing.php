@@ -122,8 +122,10 @@ function ws_channel_briefing($viewer, $channel, $membership)
         }
     }
 
-    arsort($new_by);
-    $loudest = empty($new_by) ? '' : ws_person_name(key($new_by));
+    // Named only when that person wrote most of them: an agent's or an
+    // application's messages are counted too and never named.
+    $loudest_id = ws_recap_most_from($new_by, $new_count);
+    $loudest = ($loudest_id > 0) ? ws_person_name($loudest_id) : '';
 
     $first_unread = $membership ? (int) db_value("SELECT MIN(id) FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $last_read . "' AND deleted_at = 0 AND kind <> 'system'" . ws_file_group_counted_sql()) : 0;
@@ -170,9 +172,12 @@ function ws_channel_briefing($viewer, $channel, $membership)
     // What happened since the last visit beyond the bare count of messages:
     // decisions, tasks handed over or finished, a customer who wrote, an
     // approval waiting. When there is any of that, it is said in one line
-    // in place of the count.
-    $recap = (!$first_visit && $membership) ? ws_recap_channel($viewer, $channel, $last_read) : null;
-    $recap_line = ($recap && ws_recap_says_more($recap)) ? ws_recap_sentence($recap) : '';
+    // in place of the count. Read for every member, a new one too: joining
+    // sets the read mark to the channel's newest message, so what came after
+    // it is news and Pinegrap AI's summary of it is offered; only the line is
+    // left to the welcome on a first visit.
+    $recap = $membership ? ws_recap_channel($viewer, $channel, $last_read) : null;
+    $recap_line = (!$first_visit && $recap && ws_recap_says_more($recap)) ? ws_recap_sentence($recap) : '';
 
     // ── the readings that are true now ──
 
@@ -319,9 +324,12 @@ function ws_channel_briefing($viewer, $channel, $membership)
         'recap'    => $offer ? array('since_id' => $last_read, 'messages' => $recap['messages']) : null,
         'key'      => $channel_id . ':' . $today,
         // What the channel screen shows: one line of what came while the
-        // reader was away.
+        // reader was away. A member in the channel for under a week who has
+        // not written yet is greeted as a newcomer, but what came after they
+        // joined is still unread: the sidebar counts it, and so does the
+        // line. A reader with no read mark has none counted ($new_count 0).
         'catchup'  => ws_channel_catchup(array(
-            'messages'      => $first_visit ? 0 : $new_count,
+            'messages'      => $new_count,
             'mentions'      => count($mention_ids),
             'overdue'       => $overdue,
             'first_unread'  => $first_unread,
@@ -372,8 +380,8 @@ function ws_channel_task_counts($open, $people, $me, $today)
 /**
  * The channel's catch-up line: what came while the reader was away (new
  * messages, mentions) and the tasks past their date, or null when there is
- * none of that. A first visit counts no messages: the channel's info says
- * what it is for.
+ * none of that. A reader with no read mark (not a member) has no messages
+ * counted; a new member has those that came after they joined.
  *
  * @param array $signals messages, mentions, overdue (counts); first_unread,
  *                       first_mention (message ids)
@@ -524,13 +532,18 @@ function ws_dashboard_signals($viewer)
     // The newest task handed over and not looked at yet. Checked against the
     // same rule as the task screen, and dropped once it is no longer open: a
     // task finished before its assignee saw the notice is not news to them.
-    $out['new_tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox
-        WHERE user_id = '" . $me . "' AND kind = 'assigned' AND read_at = 0");
+    // Only open tasks count, as in the morning e-mail (ws_recap_person()): a
+    // finished one would keep "Your task list is clear." off the greeting and,
+    // as the newest line, hide an older handed-over task still open.
+    $out['new_tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
+        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')
+        WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0");
 
     if ($out['new_tasks'] > 0) {
-        $assigned = db_item("SELECT task_id, actor_id FROM ws_inbox
-            WHERE user_id = '" . $me . "' AND kind = 'assigned' AND read_at = 0
-            ORDER BY id DESC LIMIT 1");
+        $assigned = db_item("SELECT i.task_id, i.actor_id FROM ws_inbox i
+            INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')
+            WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0
+            ORDER BY i.id DESC LIMIT 1");
 
         $task = is_array($assigned) ? ws_task((int) $assigned['task_id']) : null;
 
@@ -681,11 +694,13 @@ function ws_recap_channel($viewer, $channel, $since_id)
     );
 
     // One grouped read gives the count, who wrote most, and the guests.
-    $top = 0;
+    $by_user = array();
 
     foreach ((array) db_items("SELECT sender_kind, sender_id, COUNT(*) AS written FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
-        AND kind <> 'system' AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')
+        AND kind <> 'system' AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')"
+        // A group of files is one message, as the sidebar counts it.
+        . ws_file_group_counted_sql() . "
         GROUP BY sender_kind, sender_id") as $row) {
         $written = (int) $row['written'];
         $out['messages'] += $written;
@@ -693,13 +708,17 @@ function ws_recap_channel($viewer, $channel, $since_id)
         if (($row['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
             $name = (string) ws_guest_sender((int) $row['sender_id'])['name'];
             $out['guests'][$name] = ($out['guests'][$name] ?? 0) + $written;
-        } elseif (($row['sender_kind'] === 'user') && ($written > $top)) {
-            $top = $written;
-            $out['from'] = ws_person_name((int) $row['sender_id']);
+        } elseif ($row['sender_kind'] === 'user') {
+            $by_user[(int) $row['sender_id']] = $written;
         }
     }
 
     arsort($out['guests']);
+
+    // "Most from" is said of the team's messages, the guests' being named
+    // apart (ws_recap_parts()), and only of somebody who wrote most of them.
+    $from = ws_recap_most_from($by_user, $out['messages'] - (int) array_sum($out['guests']));
+    $out['from'] = ($from > 0) ? ws_person_name($from) : '';
 
     $out['decisions'] = (int) db_value("SELECT COUNT(*) FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND kind = 'decision' AND deleted_at = 0
@@ -722,6 +741,29 @@ function ws_recap_channel($viewer, $channel, $since_id)
     }
 
     return $out;
+}
+
+/**
+ * The person who wrote more than half of a count of messages, or 0. The count
+ * may hold messages nobody is named for (an agent's, an application's, an
+ * e-mail), so the person with the most is not always the one who wrote most.
+ * Pure.
+ *
+ * @param array $written user id => messages written
+ * @param int   $total   every message counted
+ * @return int
+ */
+function ws_recap_most_from($written, $total)
+{
+    $total = (int) $total;
+
+    foreach ((array) $written as $user_id => $count) {
+        if (((int) $user_id > 0) && ((int) $count * 2 > $total)) {
+            return (int) $user_id;
+        }
+    }
+
+    return 0;
 }
 
 /**
