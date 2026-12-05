@@ -204,7 +204,7 @@
 - dashboard-v2-engagement-card.md: New dashboard's Online Engagement card (engagement): what it shows when nobody is on the site (Last visits), the time used, the bounded read, when it sends empty, where the Users part is [decision: decisions-made-panel-5.md]
 - dashboard-v2-engagement-users.md: The Users part of the new dashboard's Online Engagement card: who is listed, the one read once a minute, the rows and the count, the Start Chat button [decision: here]
 - dashboard-v2-flows-card.md: New dashboard Flows card (cards/flows.php, renderer in pg_dash_cards_work.js): tiles, the run going on now as a path of boxes, last runs with Approve and Try again through the Workspace actions
-- dashboard-v2-forms-card.md: New dashboard Form submissions card (DG7): the gate, a user's folders only, the count with its change, five forms as bars (content forms last, tagged Content), the foot
+- dashboard-v2-forms-card.md: New dashboard Form submissions card (DG7): the gate, a user's folders only, the count with its change, five forms by form name as bars (content forms last, tagged Content), the foot
 - dashboard-v2-looks.md: The new dashboard's looks: eight card styles (four only its own: Paper, Outline, Tinted, Sunset), Auto backdrops, the Card style grid of faces, compact density, lights off [decision: decisions-made-panel-7.md]
 - dashboard-v2-mail-card.md: New dashboard Incoming e-mail card (cards/mail.php): who is offered it, the unread head and tab link, the eight newest Incoming conversations as the screen lists them, refresh [decision: decisions-made-product-78.md]
 - dashboard-v2-markets-card.md: New dashboard Marketplaces card (DG8): screen gate, none without an account, queue waiting and failed, account rows with state and orders today, reads shared with marketplace_settings.php
@@ -343,11 +343,13 @@
 - form-mail-link-variables.md: ^^email_preferences_url^^ and ^^confirm_subscription_url^^ in form e-mails: who gets a link, where and in which order they are filled in, why they are not standard fields (PR #1385)
 - form-names-distinct.md: A form field name is unique within its form as the database compares it (no case, no diacritics); every custom form picker tells same-named forms apart and marks binned ones
 - form-option-values.md: Option fields of forms: the site refuses a value outside the list, Edit Submitted Form keeps a stored one, check box group hidden field before the fieldset
+- form-record-choice-fields.md: Add / Edit Submitted Form's pick lists, radio and check box groups: the hidden field before a group, every option of a shared label, the default radio button
 - form-record-upload-field.md: How Add and Edit Submitted Form draw an upload field and a signature: parts stacked in a frame inside the grid column, never a wrapping input group
-- form-screen-names-escaping.md: Form panel screens escape form names, field labels and pick list choice labels; liveform select option labels are printed raw, option values stay raw
+- form-screen-names-escaping.md: Form panel screens escape form names, field labels and pick list choice labels; liveform select option labels are printed raw, option values are passed raw and escaped by liveform
 - form-summary-drawing.md: Drawing of a form's answers summary in words, board S1: the "Summary" tab of Submitted Forms narrowed to a form, one card per question by the field's kind [decision: decisions-made-product-161.md]
 - form-time-24-hour.md: Form time values: validate_time() and prepare_form_data_for_input() read 12- and 24-hour time (PR #1698); prepare_form_data_for_output() and the time help follow the site clock
 - form-view-newest-comment-cut.md: ^^newest_comment^^ in classic form item / list views and content variables is cut to 100 characters before escaping, never after
+- forms-list-by-name.md: Submitted Forms by form name: one chooser entry per name, a link naming one page, the Page column and filter, field filters and export columns matched by field name
 - forms-screen-create-menu.md: The Forms screen's Create menu (New form, Add a submission), the list's "No form yet." place, and why Add a submission never offers or takes a form whose page is in the Recycle Bin
 - generate-layout-screen.md: Generate Layout (generate_layout.php, includes/templates/generate_layout.php) in the edit screen pattern: the read-only code, the Summary, Copy the code and Edit Layout in the save bar
 - gift-card-shared-form.md: add_gift_card.php and edit_gift_card.php draw the Gift Card Options card and check its amount and date through includes/forms/gift_card_form.php; what each screen keeps

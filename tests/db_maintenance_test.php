@@ -256,3 +256,109 @@ function test_db_maintenance_running_statement_only_in_this_database()
 	pg_assert_same('10', pg_db_running_statement_pick(array($row('10', 'site_a', 'CHECK TABLE `page`, `orders` MEDIUM')), 'orders', array('CHECK TABLE'))['ID'], 'a name in a list');
 	pg_assert_same(null, pg_db_running_statement_pick(array($here), 'orders', array('OPTIMIZE TABLE')), 'another verb');
 }
+
+// OPTIMIZE, CHECK and REPAIR TABLE answer most failures as result rows. An
+// error row is a failure, and so is a status row that says the operation
+// failed and the note an engine without the operation answers with; OK,
+// "Table is already up to date" and InnoDB's "recreate + analyze" note are
+// not.
+function test_db_maintenance_admin_message_failed()
+{
+	$message = function ($type, $text) {
+		return array('Table' => 'site.page', 'Op' => 'repair', 'Msg_type' => $type, 'Msg_text' => $text);
+	};
+
+	pg_assert_true(pg_db_admin_message_failed($message('error', 'Corrupt')), 'an error row');
+	pg_assert_true(pg_db_admin_message_failed($message('Error', 'Got error 28 from storage engine')), 'an error row in another case');
+	pg_assert_true(pg_db_admin_message_failed($message('status', 'Operation failed')), 'Operation failed');
+	pg_assert_true(pg_db_admin_message_failed($message('status', 'Invalid argument')), 'Invalid argument');
+	pg_assert_true(pg_db_admin_message_failed($message('status', 'Operation need committed state')), 'committed state');
+	pg_assert_true(pg_db_admin_message_failed($message('status', 'Unknown - internal error 12 during operation')), 'internal error');
+	pg_assert_true(pg_db_admin_message_failed($message('note', 'The storage engine for the table doesn\'t support repair')), 'MERGE cannot repair');
+	pg_assert_true(pg_db_admin_message_failed($message('note', 'The storage engine for the table doesn\'t support optimize')), 'MEMORY cannot optimize');
+
+	pg_assert_false(pg_db_admin_message_failed($message('status', 'OK')), 'OK');
+	pg_assert_false(pg_db_admin_message_failed($message('status', 'Table is already up to date')), 'nothing to do');
+	pg_assert_false(pg_db_admin_message_failed($message('note', 'Table does not support optimize, doing recreate + analyze instead')), 'InnoDB OPTIMIZE');
+	pg_assert_false(pg_db_admin_message_failed($message('warning', 'Number of rows changed from 10 to 9')), 'a repair warning');
+	pg_assert_false(pg_db_admin_message_failed($message('status', 'Engine-independent statistics collected')), 'MariaDB statistics');
+}
+
+// The hourly check's report is up to an hour old. A table dropped since
+// (an uninstalled module, an upgrade step) is no danger to list; when the
+// catalog could not be read at all, every report entry stays.
+function test_db_maintenance_findings_skip_a_dropped_table()
+{
+	$catalog = array('page' => pg_test_db_catalog_row('myisam', 1048576, 0));
+
+	$health = array(
+		'checked_at' => 0,
+		'tables' => 2,
+		'issues' => array(
+			'page' => array('error'),
+			'gone_table' => array('check_failed'),
+		),
+	);
+
+	$tables = function ($findings) {
+		$list = array();
+		foreach ($findings as $finding) {
+			if ($finding['kind'] === 'health') {
+				$list[] = $finding['table'];
+			}
+		}
+		return $list;
+	};
+
+	pg_assert_same(array('page'), $tables(pg_db_table_findings($catalog, array(), $health, array())), 'the dropped table is left out');
+	pg_assert_same(array('page', 'gone_table'), $tables(pg_db_table_findings(array(), array(), $health, array())), 'no catalog: all stay');
+}
+
+// REPAIR TABLE is offered for the MyISAM family and for a table whose
+// definition the server could not read because the table is marked as
+// crashed: MySQL 5.7 and MariaDB answer ENGINE NULL for such a MyISAM table
+// and put the error in TABLE_COMMENT.
+function test_db_maintenance_repairable_tables()
+{
+	$crashed = pg_test_db_catalog_row('', 0, 0);
+	$crashed['comment'] = 'Table \'./site/page\' is marked as crashed and should be repaired';
+
+	$key_file = pg_test_db_catalog_row('', 0, 0);
+	$key_file['comment'] = 'Incorrect key file for table \'page\'; try to repair it';
+
+	$missing = pg_test_db_catalog_row('', 0, 0);
+	$missing['comment'] = 'Tablespace is missing for table `site`.`page`.';
+
+	pg_assert_true(pg_db_table_repairable(pg_test_db_catalog_row('myisam', 0, 0)), 'MyISAM');
+	pg_assert_true(pg_db_table_repairable(pg_test_db_catalog_row('aria', 0, 0)), 'Aria');
+	pg_assert_true(pg_db_table_repairable(pg_test_db_catalog_row('mrg_myisam', 0, 0)), 'MERGE');
+	pg_assert_true(pg_db_table_repairable($crashed), 'unreadable, marked as crashed');
+	pg_assert_true(pg_db_table_repairable($key_file), 'unreadable, key file to repair');
+
+	pg_assert_false(pg_db_table_repairable(pg_test_db_catalog_row('innodb', 0, 0)), 'InnoDB');
+	pg_assert_false(pg_db_table_repairable(pg_test_db_catalog_row('memory', 0, 0)), 'MEMORY');
+	pg_assert_false(pg_db_table_repairable($missing), 'unreadable for another reason');
+	pg_assert_false(pg_db_table_repairable(pg_test_db_catalog_row('', 0, 0)), 'unreadable, no comment');
+
+	pg_assert_true(pg_db_table_marked_crashed($crashed), 'crashed');
+	pg_assert_false(pg_db_table_marked_crashed($missing), 'missing tablespace');
+	pg_assert_false(pg_db_table_marked_crashed(array('engine' => 'myisam', 'comment' => 'marked as crashed')), 'a readable table is not unreadable-crashed');
+}
+
+// The unreadable finding of a crashed table says so: the server's own
+// "cannot read the definition" hides that a REPAIR is the fix.
+function test_db_maintenance_crashed_finding_text()
+{
+	$crashed = pg_test_db_catalog_row('', 0, 0);
+	$crashed['comment'] = 'Table \'./site/page\' is marked as crashed and should be repaired';
+
+	$texts = array();
+
+	foreach (pg_db_table_findings(array('page' => $crashed, 'other' => pg_test_db_catalog_row('', 0, 0)), array(), array('issues' => array('page' => array('error'))), array()) as $finding) {
+		$texts[$finding['kind'] . ':' . $finding['table']] = $finding['text'];
+	}
+
+	pg_assert_same(array('unreadable:page', 'unreadable:other'), array_keys($texts));
+	pg_assert_true(strpos($texts['unreadable:page'], 'marked as crashed') !== false, $texts['unreadable:page']);
+	pg_assert_true(strpos($texts['unreadable:other'], 'cannot read the table\'s definition') !== false, $texts['unreadable:other']);
+}

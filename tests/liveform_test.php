@@ -310,3 +310,24 @@ function test_liveform_ghost_field_error_has_no_inline_border()
 		pg_assert_contains('border: red 1px solid', $plain, 'a plain field still has it');
 	});
 }
+
+// A select prints each option's value escaped, as the other field types print
+// theirs: a value with a quote stays whole and markup in it shows as text. The
+// raw value still matches the field's stored value, so its option is selected.
+function test_liveform_select_escapes_option_values()
+{
+	_test_liveform_with_session(function ($form) {
+		$form->assign_field_value('pipe', 'A "B"');
+
+		$select = $form->output_field(array(
+			'type'    => 'select',
+			'name'    => 'pipe',
+			'id'      => 'pipe',
+			'options' => array('Plain' => 'plain', 'A &quot;B&quot;' => 'A "B"', 'X' => '"><img src=x>'),
+		));
+
+		pg_assert_contains('<option value="A &quot;B&quot;" selected="selected">', $select, 'a quoted value stays whole and selected');
+		pg_assert_contains('<option value="&quot;&gt;&lt;img src=x&gt;">', $select, 'markup in a value is text');
+		pg_assert_contains('<option value="plain">Plain</option>', $select, 'a plain value is unchanged');
+	});
+}

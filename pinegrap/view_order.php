@@ -998,11 +998,11 @@ if (!$_POST) {
                         $shipment_select = 'ship_to_id_' . $ship_to_id . '_carrier_' . (int) $shipment_row['id'];
 
                         // A carrier the row keeps as typed has no key; its
-                        // escaped name is its option's value.
+                        // name as typed is its option's value.
                         $shipment_typed = ($shipment['named'] && ($shipment['carrier'] === '')) ? $shipment['carrier_name'] : '';
 
                         if (!$liveform->field_in_session('id')) {
-                            $liveform->assign_field_value($shipment_select, $shipment['named'] ? (($shipment_typed !== '') ? h($shipment_typed) : $shipment['carrier']) : '');
+                            $liveform->assign_field_value($shipment_select, $shipment['named'] ? (($shipment_typed !== '') ? $shipment_typed : $shipment['carrier']) : '');
                         }
 
                         $shipment_status_title = '';

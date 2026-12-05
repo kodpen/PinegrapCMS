@@ -1,15 +1,15 @@
 ---
 name: page-noindex-switch
-description: What the per-page noindex/nofollow switch does in three places, which four screens write it, the sitemap query rule and the PHP/JS lockstep rule (2026.4.3).
+description: What the per-page noindex/nofollow switch does (meta tag, header, sitemap; no robots.txt line), its four screens, the sitemap query rule, the PHP/JS lockstep (2026.4.3).
 ---
 
 ## What does the page `noindex` switch do?
-Three things at once; if one is missing it is a bug:
+These at once; if one is missing it is a bug:
 - Emits `<meta name="robots" content="noindex, follow">` at the start of the `$meta_tags` block in `get_page_content.php`.
   On an indexed page the same tag carries noarchive / max-snippet instead (`pg_page_robots_content()`).
 - Sends the same noindex as an `X-Robots-Tag` header (`pg_page_robots_header()`, #11459), so the page's PDF and a page answering JSON or XML stay out too; not during the SEO pass.
 - A record page drawn for staff while the record is not live sends `X-Robots-Tag: noindex, nofollow` of its own (`designer/record-view-staff-preview.md`).
-- Adds `Disallow` lines to `robots.txt`: `pg_build_robots_disallow_rules()` (`includes/fn/seo.php`) -> `get_robots.txt.php`.
+- Writes nothing into `robots.txt` (#13079): a Disallow line would publish the address and stop the noindex tag from being read (`robots-txt-disallow-rules.md`; owner decision, `workflow/decisions-made-product-167.md`).
 - Drops the page from the sitemap: `get_sitemap_info.php` + `sitemap = 0` forced on the save side.
 
 ## How does `nofollow` relate?
@@ -30,8 +30,5 @@ Three things at once; if one is missing it is a bug:
 ## What if the meta tag placeholder is gone?
 - If the `<meta_tags></meta_tags>` placeholder was deleted, the robots meta is still inserted before `</head>`. Anything else in the block may silently drop; the answer to a switch the operator turned on may not.
 - Never printed in email bodies (`$email === true`).
-
-## What is the known trade-off?
-- A page blocked by `robots.txt` is not crawled, so its `noindex` meta is never read. Right for pages not yet in results (no crawl budget spent); a slow way to drop an already-listed page. Shown as a warning on the screen.
 
 Related: docs/memory/visitors/robots-txt-disallow-rules.md, docs/memory/visitors/page-canonical-robots-directives.md

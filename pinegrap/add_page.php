@@ -92,7 +92,7 @@ if (!$_POST) {
                     <div class="switch"><input class="" type="checkbox" id="noindex" name="noindex" value="1"' . $noindex_checked . '></div>
                     <label class="" for="noindex">' . lang('Close to Search Engines (noindex)') . '</label>
                 </div>
-                <div class="form-text">' . lang('The page is served with a noindex robots tag, is blocked in robots.txt and is left out of the site map.') . '</div>
+                <div class="form-text">' . lang('The page is served with a noindex robots tag and is left out of the site map.') . '</div>
                 <div class="form-field mt-5 ms-7">
                     <div class="switch"><input class="" type="checkbox" id="nofollow" name="nofollow" value="1"' . $nofollow_checked . $nofollow_disabled . '></div>
                     <label class="" for="nofollow">' . lang('Do Not Follow Links on This Page (nofollow)') . '</label>

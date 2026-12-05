@@ -208,6 +208,7 @@
 - office-docx-format-look.md: Text colour, highlight and font size on selected .docx text and a paragraph's alignment (office_docx_format.php, DA1): save entry, reader marks and aligns, how each is written
 - office-docx-format.md: Bold, italic and underline on selected text of a .docx paragraph (office_docx_format.php, OD1, PR #11152): the bar, the save's format stretch shared by colour, size and link, runs split and joined
 - office-docx-links.md: A link on selected .docx text added, changed or taken off (office_docx_link.php, DA3): the bar's Link button and window, the save's link stretch, hyperlink and relationship written, the marks' address
+- office-docx-list-anchor.md: A table or picture put in after a Word list item is drawn after the whole list and saved after the list's last paragraph (listSpot() in pg_office_view.js), so the list stays whole
 - office-docx-overview.md: Start file for the office-docx-* files: the Word document typed on its page in the file window and a channel's preview, by what a person sees, and which file holds each part [decision: decisions-made-product-115.md, decisions-made-product-120.md]
 - office-docx-page-keys.md: Keys of a Word document typed on its sheet (OP2, PR #11940): Enter splits, Backspace and Delete join, selections and arrows cross paragraphs, B/I/U across them
 - office-docx-page.md: A Word document drawn as a white sheet and typed where it stands (renderDocument(), OP1, OP2 PR #11940): one typed sheet, the caret followed, what stays; the keys in office-docx-page-keys.md [decision: decisions-made-product-115.md]
@@ -216,6 +217,7 @@
 - office-docx-pictures.md: A PNG, JPEG or GIF put into a .docx after a paragraph (office_docx_picture.php, DA6): save entry, parts written, size drawn, refusals, picture paragraphs deleted
 - office-docx-table-bar.md: The document bar's Table button and size grid, Tab between cells, Insert or Delete row, column and table with the caret in a table (pg_office_view.js, DA5); what a save sends
 - office-docx-tables.md: Word tables put in after a paragraph, rows and columns put in or deleted, a table deleted (office_docx_table.php, DA4): the save entries, the new table's look and widths, the refusals
+- office-docx-text-width.md: How wide the text is where a new Word table or picture goes (pg_office_docx_table_text_width()): the section's page, a column of a section set in columns, a cell
 - office-docx-undo.md: Undo and Redo of a Word document typed on its sheet (OP3, PR #11963): the bar's pair, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, what one change is, what a press puts back
 - office-dom-ceiling.md: How much of a docx or xlsx becomes a libxml tree (office.php, office_edit.php, PR #882): 8 MB a DOM part, a long document read from its beginning, rows and strings node by node
 - office-edit-test-own-folder.md: Why the workbook save test (tests/office_edit_test.php) saves into a folder of its own run and not into the shared temporary folder (#12096)

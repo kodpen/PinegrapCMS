@@ -102,16 +102,19 @@ if (isset($qu_input['n'])) {
         . '<p class="pg-text-meta mt-2 mb-0" data-pg-queue-field="note"' . (($qu_status['note'] === '') ? ' hidden' : '') . '>' . h($qu_status['note']) . '</p></div>';
     $qu_hidden = get_token_field() . '<input type="hidden" name="n" value="' . (int) $qu_ticket['id'] . '"><input type="hidden" name="t" value="' . h($qu_token) . '">';
 
-    if ($qu_status['on_way']) {
-        $qu_content .= '<form method="post" action="' . h($qu_page) . '" class="text-center mb-5" data-pg-queue-on-way>' . $qu_hidden
+    // Both forms are drawn while the number is not over, hidden when they
+    // do not apply: the 15-second read shows them again once the number
+    // waits again (Not here moved it back, or another service took it).
+    if (!$qu_status['final'] && ($qu_ticket['source'] === 'site') && ((int) $qu_ticket['on_way_at'] === 0)) {
+        $qu_content .= '<form method="post" action="' . h($qu_page) . '" class="text-center mb-5" data-pg-queue-on-way' . ($qu_status['on_way'] ? '' : ' hidden') . '>' . $qu_hidden
             . '<p class="pg-field-help mb-3">' . h(lang('Not at the place yet? Tell the desk you are coming.')) . '</p>'
             . '<button type="submit" name="action" value="on_way" class="pg-button pg-button-fill">' . h(lang('I\'m on my way')) . '</button></form>';
     } elseif (($qu_status['state'] === 'waiting') && ((int) $qu_ticket['on_way_at'] > 0)) {
         $qu_content .= '<p class="pg-field-help text-center mb-5">' . h(lang('The desk knows you are on your way.')) . '</p>';
     }
 
-    if ($qu_status['state'] === 'waiting') {
-        $qu_content .= '<form method="post" action="' . h($qu_page) . '" class="text-center" data-pg-queue-leave="' . h(lang('Leave the queue? Your number is given up.')) . '">'
+    if (!$qu_status['final']) {
+        $qu_content .= '<form method="post" action="' . h($qu_page) . '" class="text-center" data-pg-queue-leave="' . h(lang('Leave the queue? Your number is given up.')) . '"' . (($qu_status['state'] === 'waiting') ? '' : ' hidden') . '>'
             . $qu_hidden
             . '<button type="submit" name="action" value="leave" class="pg-button pg-button-quiet">' . h(lang('Leave the queue')) . '</button></form>';
     }

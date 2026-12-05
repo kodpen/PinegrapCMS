@@ -269,7 +269,8 @@ function pg_feedback_consent_refusal($purpose, $channel, array $facts)
 
 /**
  * Whether a sent survey's one reminder is due: sent 3 days ago or more,
- * not answered, not reminded, its link still valid. Pure.
+ * not answered, not reminded, no "Don't ask me again" said on it, its link
+ * still valid. Pure.
  *
  * @param array $row feedback_responses
  * @param int   $now
@@ -281,7 +282,7 @@ function pg_feedback_reminder_due(array $row, $now)
     $age = (int) $now - $sent_at;
 
     return ((int) ($row['status'] ?? -1) === PG_FEEDBACK_SENT) && ($sent_at > 0) && ((int) ($row['reminded_at'] ?? 0) === 0)
-        && ((int) ($row['answered_at'] ?? 0) === 0) && ($age >= PG_FEEDBACK_REMIND_DAYS * 86400) && ($age < PG_FEEDBACK_TOKEN_DAYS * 86400);
+        && ((int) ($row['answered_at'] ?? 0) === 0) && empty($row['stopped']) && ($age >= PG_FEEDBACK_REMIND_DAYS * 86400) && ($age < PG_FEEDBACK_TOKEN_DAYS * 86400);
 }
 
 /**
@@ -485,7 +486,8 @@ function pg_feedback_cancel_record($type, $id)
  *
  * @param string $type
  * @param int    $id
- * @param array  $data     the event's payload (a course's user)
+ * @param array  $data     the event's payload (a course's user_id), at the send
+ *                         the row's contact_id and email (its recipient)
  * @param int    $field_id a form's field
  * @return array
  */
@@ -513,7 +515,10 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             break;
 
         case 'course':
-            $row = db_item("SELECT user_email AS email, user_contact AS contact_id, '" . $id . "' AS subject_id FROM user WHERE user_id = '" . (int) ($data['user_id'] ?? 0) . "'");
+            // The event names the member; the send has only the row's address.
+            $member = ((int) ($data['user_id'] ?? 0) > 0) ? "user_id = '" . (int) $data['user_id'] . "'"
+                : "(user_email <> '') AND (user_email = '" . e((string) ($data['email'] ?? '')) . "')";
+            $row = db_item("SELECT user_email AS email, user_contact AS contact_id, '" . $id . "' AS subject_id FROM user WHERE " . $member . " LIMIT 1");
             break;
 
         case 'form':
@@ -623,7 +628,7 @@ function pg_feedback_job_run($now)
 
     $sent = (array) db_items(
         "SELECT * FROM feedback_responses
-        WHERE (status = " . PG_FEEDBACK_SENT . ") AND (reminded_at = 0) AND (sent_at <= '" . ((int) $now - PG_FEEDBACK_REMIND_DAYS * 86400) . "')
+        WHERE (status = " . PG_FEEDBACK_SENT . ") AND (reminded_at = 0) AND (stopped = 0) AND (sent_at <= '" . ((int) $now - PG_FEEDBACK_REMIND_DAYS * 86400) . "')
         ORDER BY sent_at
         LIMIT " . PG_FEEDBACK_PASS_ROWS);
 
@@ -637,9 +642,20 @@ function pg_feedback_job_run($now)
         // Claimed first, so two overlapping passes never both remind.
         db("UPDATE feedback_responses SET reminded_at = '" . (int) $now . "' WHERE (id = '" . (int) $row['id'] . "') AND (reminded_at = 0)");
 
-        if ($survey && (mysqli_affected_rows(db::$con) === 1)) {
-            call_user_func($sender, $row, $survey, true);
+        if (!$survey || (mysqli_affected_rows(db::$con) !== 1)) {
+            continue;
         }
+
+        // Looked at again since the send: "Don't ask me again" said on any
+        // of the person's surveys, an address that bounced or complained,
+        // or a commercial survey's consent withdrawn holds the reminder back.
+        $stopped = (int) db_value("SELECT MAX(stopped) FROM feedback_responses WHERE person_hash = '" . e((string) $row['person_hash']) . "'");
+
+        if ($stopped || (pg_feedback_consent_refusal($survey['purpose'], $row['channel'], pg_feedback_consent_facts($survey['purpose'], $row['channel'], $row['recipient'])) !== '')) {
+            continue;
+        }
+
+        call_user_func($sender, $row, $survey, true);
     }
 }
 
@@ -701,7 +717,7 @@ function pg_feedback_send_due(array $row, $now, $sender)
         return $cancel();
     }
 
-    $facts = pg_feedback_record_facts($row['record_type'], $row['record_id'], array('contact_id' => $row['contact_id']), (int) ($survey['filter']['field'] ?? 0));
+    $facts = pg_feedback_record_facts($row['record_type'], $row['record_id'], array('contact_id' => $row['contact_id'], 'email' => $row['recipient']), (int) ($survey['filter']['field'] ?? 0));
     $verdict = pg_feedback_record_verdict($row['record_type'], $facts, $survey['filter'], $row['created_at'], $now);
 
     if ($verdict === 'cancel') {
@@ -853,10 +869,13 @@ function pg_feedback_periodic_run($now)
             unset($rounds[$id]);
         }
 
-        // The page is this pass's only once the new place is written.
+        // The page is this pass's only once the new place is written. A
+        // round started here and done in one page leaves the place as read:
+        // its claim on last_periodic_at above already makes it this pass's,
+        // and pg_config_text_claim() would count the unchanged value as lost.
         $next = (string) json_encode((object) $rounds);
 
-        if (!pg_config_text_claim('feedback_periodic', $read, $next)) {
+        if (($next !== $read) && !pg_config_text_claim('feedback_periodic', $read, $next)) {
             return;
         }
 

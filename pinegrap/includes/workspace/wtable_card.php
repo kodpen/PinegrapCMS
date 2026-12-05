@@ -667,3 +667,37 @@ function ws_wtable_cards_map($viewer, $message_ids)
 
     return $out;
 }
+
+/**
+ * The texts of the table's card in the conversation
+ * (assets/js/workspace_table_card.js).
+ *
+ * @return array key => text
+ */
+function ws_wtable_card_js_strings()
+{
+    return array(
+        'tc_open'         => lang('Open table'),
+        'tc_menu'         => lang('Table actions'),
+        'tc_new_row'      => lang('New row'),
+        'tc_download'     => lang('Download as Excel'),
+        'tc_copy_link'    => lang('Copy link'),
+        'tc_restore'      => lang('Restore'),
+        'tc_empty'        => lang('No rows yet.'),
+        'tc_binned'       => lang('This table is in the bin.'),
+        'tc_gone'         => lang('This table was deleted.'),
+        'tc_rows_region'  => ws_js_template('Rows of {var:1}', 1),
+        'tc_more_column'  => ws_js_template('+{var:1} column', 1),
+        'tc_more_columns' => ws_js_template('+{var:1} columns', 1),
+        'tc_row'          => ws_js_template('{var:1} row', 1),
+        'tc_rows'         => ws_js_template('{var:1} rows', 1),
+        'tc_changed_by'   => ws_js_template('Changed by {var:1}', 1),
+        'tc_just_now'     => lang('Just now'),
+        'tc_minute_ago'   => ws_js_template('{var:1} minute ago', 1),
+        'tc_minutes_ago'  => ws_js_template('{var:1} minutes ago', 1),
+        'tc_hour_ago'     => ws_js_template('{var:1} hour ago', 1),
+        'tc_hours_ago'    => ws_js_template('{var:1} hours ago', 1),
+        'tc_day_ago'      => ws_js_template('{var:1} day ago', 1),
+        'tc_days_ago'     => ws_js_template('{var:1} days ago', 1),
+    );
+}

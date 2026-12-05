@@ -398,6 +398,29 @@ function pg_waiting_take_check($place, $values, $way, $now)
 }
 
 /**
+ * The notice bits a new number is written with: the "ahead" bit when few
+ * stand ahead already, so the "taken" notice is the only one. Not for a
+ * booking taken before its time: it stands at the booked time and the
+ * walk-ins taken until then stand before it, so it is told when the line
+ * comes close. Pure.
+ *
+ * @param int $ahead         people ahead at the take
+ * @param int $setting       tell when this many are ahead
+ * @param int $booking_at    the booked time, 0 for a walk-in
+ * @param int $now
+ * @param int $grace_seconds
+ * @return int
+ */
+function pg_waiting_take_notices($ahead, $setting, $booking_at, $now, $grace_seconds)
+{
+    if (pg_waiting_order_time(array('joined_at' => (int) $now, 'booking_at' => (int) $booking_at), (int) $grace_seconds) > (int) $now) {
+        return 0;
+    }
+
+    return pg_waiting_ahead_due((int) $ahead, $setting, 0) ? pg_waiting_notice_bit('ahead') : 0;
+}
+
+/**
  * A new number at a place, when the way is open and the hours, the daily
  * cap and the closing time allow it. The day's count is the service's last
  * plus one; two numbers taken at once meet on the unique key and the later
@@ -429,8 +452,7 @@ function pg_waiting_take($place, $values, $way, $now = null)
     $booking = $check['booking'];
     $ahead = $check['ahead'];
 
-    // Few ahead already: the "taken" notice says so, no second one.
-    $notices = pg_waiting_ahead_due($ahead, $place['settings']['notices']['ahead'], 0) ? pg_waiting_notice_bit('ahead') : 0;
+    $notices = pg_waiting_take_notices($ahead, $place['settings']['notices']['ahead'], $booking ? (int) $booking['start_at'] : 0, $now, (int) $place['settings']['grace_minutes'] * 60);
 
     $written = false;
 
@@ -517,9 +539,27 @@ function pg_waiting_ticket_status($ticket, $place, $now = null)
     return array(
         'number' => pg_waiting_number($ticket['letter'], $ticket['number']),
         'place'  => (string) $place['name'],
-        'note'   => (($state === 'waiting') && !empty($ticket['moved_back'])) ? lang('You were not here when called, so you wait again, once.') : '',
+        'note'   => pg_waiting_ticket_note($state, $ticket),
         'on_way' => pg_waiting_on_way_offered(array('state' => $state) + $ticket),
     ) + pg_waiting_status_view($state, $ahead, $minutes, $desk);
+}
+
+/**
+ * The note under a waiting number moved back by Not here. Not here keeps
+ * the moment of the move as its call time; Send to another service clears
+ * it, and the number then waits in the other service as any other. Pure.
+ *
+ * @param string $state  the state as the page shows it
+ * @param array  $ticket moved_back, called_at
+ * @return string
+ */
+function pg_waiting_ticket_note($state, $ticket)
+{
+    if (($state !== 'waiting') || empty($ticket['moved_back']) || ((int) ($ticket['called_at'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    return lang('You were not here when called, so you wait again, once.');
 }
 
 /**

@@ -407,16 +407,84 @@ function pg_share_card_og_image($facts, $title, $language, $page_id)
 
 /**
  * The Organization Logo as the card draws it: a file of the site's file
- * folder. An address of another site is never fetched.
+ * folder, or of the object store when the general job moved it there. An
+ * address of another site is never fetched.
  *
  * @param array $can pg_image_draw_can()
- * @return array|null pg_share_card_logo_file()
+ * @return array|null pg_share_card_logo_file() or pg_share_card_logo_stored()
  */
 function pg_share_card_logo($can)
 {
     $name = defined('ORGANIZATION_LOGO') ? trim((string) ORGANIZATION_LOGO) : '';
 
-    return defined('FILE_DIRECTORY_PATH') ? pg_share_card_logo_file(FILE_DIRECTORY_PATH, $name, $can) : null;
+    if (!defined('FILE_DIRECTORY_PATH')) {
+        return null;
+    }
+
+    $logo = pg_share_card_logo_file(FILE_DIRECTORY_PATH, $name, $can);
+
+    // A logo the general job moved to the object store is no longer in the
+    // file folder: its row signs the card, and its bytes are fetched only
+    // when the card is drawn (pg_share_card_logo_ready()).
+    if ($logo || ($name === '') || preg_match('#[/\\\\]|^\.|^https?:#i', $name) || is_file(FILE_DIRECTORY_PATH . '/' . $name)
+        || !function_exists('pg_file_storage_ready') || !pg_file_storage_ready()) {
+        return $logo;
+    }
+
+    return pg_share_card_logo_stored(db_item("SELECT id, name, size, timestamp FROM files WHERE name = '" . e($name) . "' AND storage = 's3' AND storage_key <> '' LIMIT 1"), $can);
+}
+
+/**
+ * A logo kept in the object store as the card signs it: its stamp from the
+ * row (name, time and size, so a replaced picture is a new card), its
+ * format from its name; its path and size are read when it is drawn. Pure.
+ *
+ * @param array|null $row files row with id, name, size, timestamp
+ * @param array      $can pg_image_draw_can()
+ * @return array|null id, path (''), width and height (0), stamp, draw
+ */
+function pg_share_card_logo_stored($row, $can)
+{
+    $formats = array('png' => 'png', 'jpg' => 'jpeg', 'jpeg' => 'jpeg', 'webp' => 'webp');
+    $name = is_array($row) ? (string) ($row['name'] ?? '') : '';
+    $extension = strtolower((string) substr(strrchr($name, '.'), 1));
+
+    if (($name === '') || ((int) ($row['id'] ?? 0) < 1) || !isset($formats[$extension])
+        || ((int) ($row['size'] ?? 0) > pg_image_draw_limits()['file'])) {
+        return null;
+    }
+
+    return array('id' => (int) $row['id'], 'path' => '', 'width' => 0, 'height' => 0,
+        'stamp' => $name . '|' . (int) ($row['timestamp'] ?? 0) . '|' . (int) ($row['size'] ?? 0),
+        'draw' => in_array($formats[$extension], (array) ($can['pictures'] ?? array()), true));
+}
+
+/**
+ * The logo as the drawing reads it: a file of the folder as it is, a logo
+ * of the object store from its local copy (fetched now when there is
+ * none), checked as a file of the folder is; null when it cannot be read,
+ * and the card is drawn without it.
+ *
+ * @param array|null $logo pg_share_card_logo()
+ * @param array      $can  pg_image_draw_can()
+ * @param callable   $copy a file id => the path of its local copy, ''
+ *                         when it cannot be had (pg_file_local_copy())
+ * @return array|null
+ */
+function pg_share_card_logo_ready($logo, $can, $copy)
+{
+    if (!$logo || empty($logo['draw'])) {
+        return null;
+    }
+
+    if ((string) ($logo['path'] ?? '') !== '') {
+        return $logo;
+    }
+
+    $path = (int) ($logo['id'] ?? 0) > 0 ? (string) call_user_func($copy, (int) $logo['id']) : '';
+    $read = ($path !== '') ? pg_share_card_logo_file(dirname($path), basename($path), $can) : null;
+
+    return ($read && $read['draw']) ? array('path' => $read['path'], 'width' => $read['width'], 'height' => $read['height']) + $logo : null;
 }
 
 /**
@@ -441,10 +509,13 @@ function pg_share_card_logo_file($directory, $name, $can)
     }
 
     $path = $directory . '/' . $name;
-    $size = is_file($path) ? @getimagesize($path) : false;
+    $limits = pg_image_draw_limits();
+    // A file larger than the renderer reads of one picture would fail the
+    // whole drawing, so the card is drawn without it.
+    $size = (is_file($path) && ((int) @filesize($path) <= $limits['file'])) ? @getimagesize($path) : false;
     $formats = array(IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpeg', IMAGETYPE_WEBP => 'webp');
 
-    if (!$size || !isset($formats[$size[2]]) || ($size[0] < 1) || ($size[1] < 1) || ($size[0] * $size[1] > pg_image_draw_limits()['picture'])) {
+    if (!$size || !isset($formats[$size[2]]) || ($size[0] < 1) || ($size[1] < 1) || ($size[0] * $size[1] > $limits['picture'])) {
         return null;
     }
 
@@ -845,7 +916,9 @@ function pg_share_card_document($lines, $name, $colors, $logo)
             $height = $width * $logo['height'] / $logo['width'];
         }
 
-        $layers[] = array('type' => 'image', 'src' => pg_share_card_logo_src(), 'x' => $pad, 'y' => 72, 'w' => round($width, 2), 'h' => round($height, 2));
+        // A side of an extreme shape that rounds to nothing is refused by the
+        // renderer, which would fail the whole card: each keeps a pixel.
+        $layers[] = array('type' => 'image', 'src' => pg_share_card_logo_src(), 'x' => $pad, 'y' => 72, 'w' => max(1.0, round($width, 2)), 'h' => max(1.0, round($height, 2)));
         $top = 72 + $limits['logo']['height'] + 48;
     }
 
@@ -879,8 +952,6 @@ function pg_share_card_draw($path, $title, $state, $logo)
 {
     $limits = pg_share_card_limits();
     $directory = dirname($path);
-    // A logo this host cannot read is left out of the drawing.
-    $logo = ($logo && !empty($logo['draw'])) ? $logo : null;
 
     if (!is_dir($directory)) {
         @mkdir($directory, 0755, true);
@@ -914,6 +985,10 @@ function pg_share_card_draw($path, $title, $state, $logo)
         if ($slot === null) {
             $result = 'busy';
         } else {
+            // A logo this host cannot read is left out of the drawing.
+            $logo = pg_share_card_logo_ready($logo, pg_image_draw_can(), function ($id) {
+                return function_exists('pg_file_local_copy') ? pg_file_local_copy($id) : '';
+            });
             $width = $limits['width'] - 2 * $limits['pad'];
             $lines = pg_share_card_wrap($title, pg_share_card_measure($limits['title']['size'], $limits['title']['weight']), $width, $limits['title']['lines']);
             $name = pg_share_card_wrap($state['name'], pg_share_card_measure($limits['name']['size'], $limits['name']['weight']), $width, 1);

@@ -29,6 +29,9 @@
  * - The foot bar counts the changed fields, framed or in the panel, and
  *   saves them at once; a field someone else changed meanwhile is asked
  *   about, one at a time.
+ * - A record saved for later carries the "Draft" pill in the foot bar and
+ *   "Publish", which saves the changes waiting, then marks it complete by
+ *   its own screen's rule (record_edit_publish).
  *
  * Not needed to open a page: the core runs this file the first time the
  * Preview draws a collection item (_sdRecEditSync()).
@@ -51,7 +54,8 @@ StyleDesigner.definePart('recordedit', function (K) {
     // refused in place, not counted); names: field id => a picture's file
     // name; theirs: field id => the base a kept change is sent with; open:
     // the field being edited {fid, el, before}; mode: the foot bar's '' |
-    // 'saving' | 'refused' | 'error' | 'ask' | 'conflict'; conflicts and ci:
+    // 'saving' | 'refused' | 'error' | 'ask' | 'conflict' | 'publishing' |
+    // 'unpublished' (pubMsg says why); conflicts and ci:
     // the fields changed meanwhile and the one asked about; pending: what
     // the ask goes on with; other: a product or an event drawn where no
     // collection item is, {key, screen} (screen '' until the server says it
@@ -61,7 +65,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         base: {}, edits: {}, bad: {}, names: {}, theirs: {}, open: null,
         mode: '', conflicts: [], ci: 0, pending: null, refused: 0, pop: null,
         spots: [], hot: null, theirsName: {}, sent: {},
-        other: null, sheet: false
+        other: null, sheet: false, pubMsg: ''
     };
 
     // Under this width of the Preview the side panel is a sheet.
@@ -116,6 +120,8 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-b{height:28px;padding:0 12px;border-radius:6px;border:0;background:none;color:#c9d1d9}' +
         '.pg-re-b:hover{background:#2a313b}.pg-re-b[disabled]{opacity:.5;cursor:default}' +
         '.pg-re-b.p{background:#2563eb;color:#fff}.pg-re-b.p:hover{background:#1d4ed8}' +
+        '.pg-re-b.s{background:#16a34a;color:#fff}.pg-re-b.s:hover{background:#15803d}' +
+        '.pg-re-dr{display:inline-block;flex:none;margin-left:8px;padding:1px 8px;border-radius:999px;background:#3a2f12;color:#f5c868;font-size:11px;font-weight:600;vertical-align:1px}' +
         '.pg-re-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}' +
         '.pg-re-card{padding:10px;border-radius:8px;background:#1f242c;box-shadow:inset 0 0 0 1px #343c48}' +
         '.pg-re-card small{display:block;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
@@ -173,6 +179,10 @@ StyleDesigner.definePart('recordedit', function (K) {
     }
 
     function title() { return String(((R.read || {}).record || {}).title || ''); }
+
+    // A record saved for later (not complete) is a draft: the foot bar shows
+    // the "Draft" pill and "Publish".
+    function draft() { return !!(R.read && R.read.record && R.read.record.complete === false); }
 
     function valueOf(fid) {
         return Object.prototype.hasOwnProperty.call(R.edits, fid) ? R.edits[fid] : String(R.base[fid] == null ? '' : R.base[fid]);
@@ -492,7 +502,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         var why = refusal(f, v);
         if (why) R.bad[fid] = { msg: why, local: true };
         else delete R.bad[fid];
-        if (R.mode === 'refused' || R.mode === 'error') R.mode = '';
+        if (R.mode === 'refused' || R.mode === 'error' || R.mode === 'unpublished') R.mode = '';
         showField(fid, from);
         marks();
         sideMark(fid);
@@ -770,14 +780,22 @@ StyleDesigner.definePart('recordedit', function (K) {
                 '<div class="pg-re-card"><small>' + esc(_sdT('Yours')) + '</small><p>' + esc(shownValue(fid, valueOf(fid))) + '</p>' +
                 '<button type="button" class="pg-re-b" data-re-act="mine">' + esc(_sdT('Keep mine')) + '</button></div></div>';
         }
-        var dot = '', text;
+        var dot = '', text, publishing = R.mode === 'publishing';
         if (R.mode === 'refused') { dot = ' bad'; text = _sdT('{var:1} of {var:2} changes was refused by the record. Nothing was saved.', [R.refused, n]); }
         else if (R.mode === 'error') { dot = ' bad'; text = _sdT('The record could not be reached. Nothing was saved.'); }
+        else if (R.mode === 'unpublished') { dot = ' bad'; text = R.pubMsg; }
         else if (busy) text = n === 1 ? _sdT('Saving 1 change to {var:1}', [title()]) : _sdT('Saving {var:1} changes to {var:2}', [n, title()]);
-        else text = changesText(n);
+        else if (publishing) text = _sdT('Publishing {var:1}…', [title()]);
+        else text = n ? changesText(n) : title();
+        var pill = draft() ? '<span class="pg-re-dr">' + esc(_sdT('Draft')) + '</span>' : '';
+        // Publish saves the counted changes first; a value refused in place
+        // must be put right before.
+        var pub = draft() ? '<button type="button" class="pg-re-b s" data-re-act="publish"' + (busy || publishing || Object.keys(R.bad).length ? ' disabled' : '') + '>' +
+            esc(publishing ? _sdT('Publishing…') : _sdT('Publish')) + '</button>' : '';
+        if (publishing) { save = save.replace('data-re-act="save"', 'data-re-act="save" disabled'); discard = discard.replace('data-re-act="discard"', 'data-re-act="discard" disabled'); }
         var fieldsBtn = '<button type="button" class="pg-re-b pg-re-fb" data-re-act="sheet" aria-expanded="' + (R.sheet ? 'true' : 'false') + '" aria-controls="pg-re-side">' + esc(_sdT('Fields')) + '</button>';
-        return '<div class="pg-re-r"><i class="pg-re-d' + dot + '"></i><span role="status">' + esc(text) + '</span>' + fieldsBtn + discard + save + '</div>' +
-            '<div class="pg-re-sub">' + esc(_sdT('This changes the record wherever it is shown.')) + '</div>';
+        return '<div class="pg-re-r"><i class="pg-re-d' + dot + '"></i><span role="status">' + esc(text) + pill + '</span>' + fieldsBtn + discard + save + pub + '</div>' +
+            '<div class="pg-re-sub">' + esc(draft() ? _sdT('This record is a draft. Visitors see it after Publish.') : _sdT('This changes the record wherever it is shown.')) + '</div>';
     }
 
     function foot() {
@@ -785,7 +803,8 @@ StyleDesigner.definePart('recordedit', function (K) {
         if (!d || !d.body) return;
         var el = d.getElementById('pg-re-foot');
         // Under 900 px the bar stays while on: its "Fields" opens the panel.
-        var show = R.on && (Object.keys(R.edits).length > 0 || R.mode !== '' || (narrow() && !!R.read));
+        // A draft keeps it for its "Publish".
+        var show = R.on && (Object.keys(R.edits).length > 0 || R.mode !== '' || draft() || (narrow() && !!R.read));
         if (!show) {
             if (el) el.parentNode.removeChild(el);
             d.documentElement.style.removeProperty('--pg-re-h');
@@ -844,6 +863,45 @@ StyleDesigner.definePart('recordedit', function (K) {
         api('record_edit_save', { item_id: R.id, changes: changes }).then(saved, function () { R.mode = 'error'; R.pending = null; foot(); });
     }
 
+    // "Publish": the changes waiting are saved first (an ask, a conflict or
+    // a refusal stops there), then the record is marked complete by its own
+    // screen's rule (record_edit_publish).
+    function publish() {
+        if (!draft() || R.mode === 'saving' || R.mode === 'publishing') return;
+        closeEdit(true);
+        if (counted().length) { R.pending = publish; save(); return; }
+        R.mode = 'publishing';
+        R.pubMsg = '';
+        foot();
+        api('record_edit_publish', { item_id: R.id }).then(published, function () {
+            R.mode = 'unpublished';
+            R.pubMsg = _sdT('The record could not be reached. It was not published.');
+            foot();
+        });
+    }
+
+    function published(res) {
+        var st = res && res.status;
+        if (st === 'published' || st === 'unchanged') {
+            if (res.record) R.read.record = res.record;
+            R.read.fields = res.fields || R.read.fields;
+            takeFields(R.read.fields);
+            R.mode = '';
+            side();
+            foot();
+            K._sdRecEditBar({ tone: 'ok', text: _sdT('{var:1} is published.', [title()]), act: 'close' });
+            K._sdRecEditRedraw();
+            return;
+        }
+        if (st === 'invalid' || st === 'refused') {
+            R.mode = 'unpublished';
+            R.pubMsg = String(res.message || '');
+            foot();
+            return;
+        }
+        gone(res);
+    }
+
     function saved(res) {
         var st = res && res.status;
         if (st === 'saved' || st === 'unchanged') {
@@ -893,12 +951,19 @@ StyleDesigner.definePart('recordedit', function (K) {
             foot();
             return;
         }
+        gone(res);
+    }
+
+    // The record may no longer be written here (its changes wait for
+    // approval, it is gone, the right is lost): the switch leaves.
+    function gone(res) {
+        var st = res && res.status;
         if (st === 'approval' && R.read) {
             R.read.waits = true;
         } else {
             R.read = null;
         }
-        R.edits = {}; R.bad = {}; R.mode = '';
+        R.edits = {}; R.bad = {}; R.mode = ''; R.pending = null;
         R.on = false;
         unframe();
         foot();
@@ -938,6 +1003,7 @@ StyleDesigner.definePart('recordedit', function (K) {
             var a = act.getAttribute('data-re-act');
             if (a === 'switch') setOn(!R.on);
             else if (a === 'save') save();
+            else if (a === 'publish') publish();
             else if (a === 'discard') discard();
             else if (a === 'keep') { R.mode = ''; R.pending = null; foot(); }
             else if (a === 'mine') answer(true);

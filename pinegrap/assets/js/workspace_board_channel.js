@@ -454,7 +454,9 @@
         self.status = status;
         bar.appendChild(status);
 
-        bar.appendChild(k.el('div', 'pg-toolbar-grow'));
+        var grow = k.el('div', 'pg-toolbar-grow');
+
+        bar.appendChild(grow);
 
         var search = k.bar.search(t('cb_search'), function (value) {
             self.q = String(value).trim();
@@ -463,7 +465,10 @@
 
         search.input.value = self.q;
         bar.appendChild(search);
-        bar.appendChild(toggle(self, 'ws-cb-mine', t('cb_mine'), function () { return prefs.mine; }, function (on) { prefs.mine = on; }));
+
+        var mine = toggle(self, 'ws-cb-mine', t('cb_mine'), function () { return prefs.mine; }, function (on) { prefs.mine = on; });
+
+        bar.appendChild(mine);
 
         // The same urgency choice as the planning board and the task lists.
         var urgency = k.priorityFilter(prefs.priority, function (value) {
@@ -526,7 +531,10 @@
             onChange: function () { load(self); }
         });
         bar.appendChild(self.filter.slot);
-        bar.appendChild(autoButton(self));
+
+        var auto = autoButton(self);
+
+        bar.appendChild(auto);
 
         var add = k.button('pg-button pg-button-fill pg-button-sm ws-cb-new', t('new_task'), 'bi-plus-lg');
 
@@ -535,7 +543,68 @@
         });
         bar.appendChild(add);
 
+        barRows(bar, [views.node, groups, status, grow, search, mine, self.filter.slot, auto, add], [search, add], [views.node, groups, status, mine, self.filter.slot, auto]);
+
         return bar;
+    }
+
+    // Under 768 px the bar is two rows (ui/phone-bars-one-row.md): the
+    // search with "New task", then the tools on one line that scrolls
+    // sideways. The parts are moved, not reordered with CSS, so Tab follows
+    // what is drawn; from 768 px up they are one wrapping bar again.
+    function barRows(bar, wide, headParts, toolParts) {
+        var k = kit();
+        var head = k.el('div', 'ws-cb-bar-head');
+        var tools = k.el('div', 'ws-cb-bar-tools');
+        var query = window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null;
+
+        function arrange() {
+            if (!bar.isConnected && bar.parentNode) {
+                stop();
+                return;
+            }
+
+            var focused = document.activeElement;
+            var narrow = !!(query && query.matches);
+
+            if (narrow) {
+                headParts.forEach(function (part) { head.appendChild(part); });
+                toolParts.forEach(function (part) { tools.appendChild(part); });
+                wide.forEach(function (part) {
+                    if ((headParts.indexOf(part) < 0) && (toolParts.indexOf(part) < 0)) {
+                        part.remove();
+                    }
+                });
+                bar.appendChild(head);
+                bar.appendChild(tools);
+            } else {
+                wide.forEach(function (part) { bar.appendChild(part); });
+                head.remove();
+                tools.remove();
+            }
+
+            if (focused && (focused !== document.activeElement) && bar.contains(focused)) {
+                focused.focus();
+            }
+        }
+
+        function stop() {
+            if (query.removeEventListener) {
+                query.removeEventListener('change', arrange);
+            } else {
+                query.removeListener(arrange);
+            }
+        }
+
+        if (query) {
+            if (query.addEventListener) {
+                query.addEventListener('change', arrange);
+            } else {
+                query.addListener(arrange);
+            }
+        }
+
+        arrange();
     }
 
     // The toolbar's parts for the view and grouping chosen: the pressed
@@ -755,7 +824,7 @@
         node.appendChild(list);
 
         if (column.add && self.data.can_post && !self.source) {
-            var addFoot = k.button('pg-button pg-button-ghost pg-button-sm ws-cb-add-foot', t('cb_add'), 'bi-plus-lg');
+            var addFoot = k.button('pg-button pg-button-quiet pg-button-sm ws-cb-add-foot', t('cb_add'), 'bi-plus-lg');
             addFoot.addEventListener('click', function () { newTask(self, column); });
             node.appendChild(addFoot);
         }
@@ -2386,6 +2455,9 @@
     // ('board', 'list' or '' for the one kept) the view to open on.
     function mount(pane, channel, hooks) {
         board = state(pane, channel, hooks);
+        // The Board tab takes the rounder look's pills and round icon
+        // buttons (ui/look-rounder-tokens.md).
+        pane.classList.add('pg-round');
 
         if (board.hooks.view) {
             prefs.view = (board.hooks.view === 'list') ? 'list' : 'board';

@@ -56,6 +56,7 @@
 - card-surcharge-rounding.md: Card surcharge (ECOMMERCE_SURCHARGE_PERCENTAGE) as a figure: pg_percent_of() in minor units, the same on every PHP version; the classic pages post what submit_order() charges (PR #1388)
 - carrier-api-rates-and-tokens.md: UPS, FedEx and USPS REST calls (carrier_api.php): package sides sorted longest first, the access token cache and how a 401 is retried without a second fetch
 - carrier-label-aras.md: Aras Kargo label driver (2026.11.0, #3259), the first direct Turkish carrier: SOAP from its WSDL, integration code as reference, Aras's own ZPL/PDF label, cancel, waybill status, unverified points [decision: decisions-made-product-2.md]
+- carrier-label-basitkargo-body.md: What the Basit Kargo driver puts in a create's order body: content, packages, the client (city, town, ten-digit phone), the order total in lira only, sender address and brand
 - carrier-label-basitkargo.md: Basit Kargo label driver and SVG labels (2026.11.0, #3163): create, SVG only, no test mode, 600 a minute and Retry-After, idempotency key; SVG checks, print page, sandboxed download, bulk PDF [decision: decisions-made-product-3.md]
 - carrier-label-customs.md: Customs declaration of carrier labels (2026.11.0, #3449, decided #3408): shop-defaults block in a driver's settings, carrier-neutral lines, when a route needs one, Shippo's customs_declaration [decision: decisions-made-product-7.md]
 - carrier-label-drivers.md: Carrier label driver layer (2026.11.0): pg_label_<key>_ contract, pg_label_call() answers, what reaches the shipment row, connect_apps label_<key>, Shipping card and test
@@ -600,7 +601,7 @@
 - walk-in-queue-desk.md: Walk-in queue desk (WQ4, queue_desk.php): Today tab, My desk, place staff, Open this desk, Call next, Call again, Not here, Send to another service, Finish, Pause
 - walk-in-queue-events.md: Walk-in queue events queue.joined, called, served, no_show (WQ8): where announced, payload, catalogues, kept on demand, who may start a flow on them
 - walk-in-queue-lobby-kiosk.md: Walk-in queue lobby screen (queue_lobby.php) and kiosk (queue_kiosk.php), WQ6: signed display links, the board, the chime, the kiosk's cards, the Screens card on the Desks tab
-- walk-in-queue-notices.md: A walk-in queue number's three notices (WQ3): taken, ahead, called; each once by its bit; WhatsApp, SMS or e-mail; kind queue as a service message; the texts and their places
+- walk-in-queue-notices.md: A walk-in queue number's three notices (WQ3): taken, ahead, called; each once by its bit; WhatsApp, SMS or e-mail; kind queue as a service message; the texts and their places [decision: decisions-made-product-169.md]
 - walk-in-queue-number-page.md: The walk-in queue's public queue.php (WQ3): taking a number, the person's page and its 15-second read, Leave the queue, staff's Add a number, the limit, the firewall entry
 - walk-in-queue-places.md: Calendars › Queue (WQ2): the places list, a place's Set-up (six folded rows) and Desks tabs, the place's JSON keys and bounds, Open the queue's checks, Delete and Remove, the QR poster
 - walk-in-queue-report.md: Walk-in queue Report tab (WQ7, queue_report.php): waits and handling, left and not here by desk, staff and service, arrivals by hour, Desks needed (Erlang C), Excel

@@ -32,7 +32,8 @@ function api_offer_condition_type_map() {
 		'product_group' => 'product group',
 		'cart_quantity' => 'cart quantity',
 		'usage_limit'   => 'usage limit',
-		'new_customer'  => 'new customer'
+		'new_customer'  => 'new customer',
+		'contact_group' => 'contact group'
 	);
 
 }
@@ -57,7 +58,8 @@ function api_offer_condition_keys() {
 		'product_group' => array('group_ids', 'quantity'),
 		'cart_quantity' => array('quantity'),
 		'usage_limit'   => array('total_limit', 'customer_limit'),
-		'new_customer'  => array('mode', 'days')
+		'new_customer'  => array('mode', 'days'),
+		'contact_group' => array('contact_group_id')
 	);
 
 }
@@ -250,6 +252,22 @@ function api_offer_condition_in($row) {
 	if (in_array($type, array('products', 'product_group'), true) && !isset($out['quantity'])) {
 
 		$out['quantity'] = 1;
+
+	}
+
+	// The editor keeps the group as group_id, which the API names
+	// contact_group_id beside the product groups' group_ids.
+	if ($type === 'contact_group') {
+
+		$group_id = array_key_exists('contact_group_id', $row) ? api_offer_whole($row['contact_group_id']) : null;
+
+		if ($group_id === null || $group_id < 1) {
+
+			return array(null, lang('contact_group_id must be a whole number of at least 1.'));
+
+		}
+
+		$out['group_id'] = $group_id;
 
 	}
 
@@ -699,6 +717,12 @@ function api_offer_missing_refs($payload) {
 					return array(api_offer_row_message($list, $index, lang(array('string' => '{var:1} names a record that does not exist.', 'vars' => $field))), $list);
 
 				}
+
+			}
+
+			if ($list === 'conditions' && $row['type'] === 'contact group' && api_value("SELECT id FROM contact_groups WHERE id = '" . (int)$row['group_id'] . "' LIMIT 1") === null) {
+
+				return array(api_offer_row_message($list, $index, lang(array('string' => '{var:1} names a record that does not exist.', 'vars' => 'contact_group_id'))), $list);
 
 			}
 

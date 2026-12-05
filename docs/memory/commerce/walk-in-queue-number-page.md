@@ -18,7 +18,7 @@ module: walk_in_queue_tickets
 ## What does the person's page show?
 - `queue.php?n=<id>&t=<token>`: the row is read by id and the token compared (`pg_waiting_ticket_find()`); `token_hash` keeps no index. A cleared hash opens nothing.
 - The place's name, the number large (`pg-display-4`), then `pg_waiting_status_view()`: "N ahead of you" / "You are next" and "About M minutes" (only with an estimate), "It is your turn" with the desk, or the final words for served, left, no_show. A waiting number of an earlier day reads as left. Numbers only, never a name.
-- `&read=1` answers the same in JSON; `assets/js/queue_page.js` reads it every 15 seconds while the tab is shown and stops on a final state; it fills the number too (a transfer changes it) and shows Leave the queue and I'm on my way again when the number waits again (#11352). "Leave the queue" (quiet, asks first) posts with the form token; `pg_waiting_leave()` sets `left` only from `waiting`.
+- `&read=1` answers the same in JSON; `assets/js/queue_page.js` reads it every 15 seconds while the tab is shown and stops on a final state; it fills the number too (a transfer changes it) and shows Leave the queue and I'm on my way (drawn hidden while called) when the number waits again (#11352, #13705). "Leave the queue" (quiet, asks first) posts with the form token; `pg_waiting_leave()` sets `left` only from `waiting`.
 
 ## Which notices go?
 - Taken, ahead and called, at most three: `walk-in-queue-notices.md`.

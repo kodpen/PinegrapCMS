@@ -740,7 +740,13 @@ function ws_assist_job_advance($job_id)
         $proposed, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed),
         (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) ($config['token_budget'] ?? 0));
 
-    if (in_array($verdict, array('time', 'changes', 'budget'), true)) {
+    // Pinegrap AI's jobs stop between records once the flows used the
+    // site's share of its day.
+    if (($verdict === 'next') && ((string) $job['assistant'] === 'ai') && ws_assist_site_ai_spent()) {
+        $verdict = 'tokens';
+    }
+
+    if (in_array($verdict, array('time', 'changes', 'budget', 'tokens'), true)) {
         ws_assist_job_stop($job, $verdict);
         return ws_assist_job_settle((int) $job['id']);
     }

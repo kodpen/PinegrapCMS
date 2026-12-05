@@ -16,6 +16,7 @@ description: Limits and approval tab of the assistant box: who decides, decision
 ## What stops a job?
 - Between records `ws_assist_advance_verdict()` decides, in this order: time, changes, budget. `ws_assist_job_stop()` logs `stopped` with why time/changes/budget; the outcome is `partial` "Left unfinished" and the card names the limit ("The job reached its token budget.").
 - Most changes is held to what the site's day has left: `ws_assist_changes_cap()` counts every job's change since midnight against the site's `changes_day` (`ws_assist_changes_cap_of()` pure), in `ws_assist_start()` and in the advance.
+- Pinegrap AI's day: a job of Pinegrap AI also stops between records (why `tokens`) once the flows used the site's `ai_share` (`workspace-flows-assist-site-card.md`).
 - Token budget: `ws_step_assist_tokens_budget()` fixed into the job's `config.token_budget` when written; compared with the job's tokens between records, so one job of one request is held only by the counters.
 - Longest time is the job's `config.time`, read by the advance and the hourly look; turns by `ws_assist_turns()`.
 

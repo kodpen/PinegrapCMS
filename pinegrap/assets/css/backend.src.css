@@ -22685,6 +22685,10 @@ a.ws-tr-file-name:hover {
 .ws-cb-labels {
   margin-top: 6px;
 }
+/* On the Board a label chip takes the rounder look's chip corner. */
+.ws-pane-board .ws-lb-chip {
+  border-radius: var(--pg-radius-chip);
+}
 .ws-row-labels {
   margin: 4px 0 2px;
 }
@@ -22815,18 +22819,6 @@ a.ws-tr-file-name:hover {
 @media (hover: none) {
   .ws-lb-pen {
     opacity: 1;
-  }
-}
-/* A phone: the four grouping chips stay one line that scrolls sideways,
-   "By label" coming into view. */
-@media (max-width: 575.98px) {
-  .ws-cb-bar > .ws-cb-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .ws-cb-bar > .ws-cb-chips > .ws-cb-chip {
-    flex: none;
   }
 }
 /* A phone: the picker is a sheet from the bottom edge, rows 48 px, the
@@ -29863,10 +29855,12 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     font-size: .72rem;
 }
 /* A channel's Board tab (assets/js/workspace_board_channel.js): one bar
-   for the Board and List views. Unlike the other screen bars it wraps:
-   at phone width into three lines, the Segmented control with "New
-   task", the grouping or the task status, then the search, "Only mine"
-   and "Filter" as icons. */
+   for the Board and List views, wrapping from 768 px up. Under 768 px
+   toolbar() puts its parts in two rows (ui/phone-bars-one-row.md): the
+   search with "New task", then one tools row that scrolls sideways (the
+   Segmented control, the grouping or the task status, "Only mine",
+   "Filter", "Automations"). The tab's pane carries .pg-round: pills and
+   round icon buttons (board R4 of the rounder look). */
 .pg-toolbar.ws-bar.ws-cb-bar {
     flex-wrap: wrap;
 }
@@ -29874,30 +29868,66 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     flex: 0 1 230px;
     min-width: 0;
 }
+.ws-cb-bar-head {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.ws-cb-bar-head > .ws-bar-search {
+    flex: 1 1 0;
+    min-width: 0;
+}
+.ws-cb-bar-head > .ws-cb-new {
+    flex: none;
+}
+/* The padding keeps a focus ring inside the scrolling row. */
+.ws-cb-bar-tools {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: -.25rem;
+    padding: .25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.ws-cb-bar-tools::-webkit-scrollbar {
+    display: none;
+}
+.ws-cb-bar-tools > * {
+    flex: none;
+}
+.ws-cb-bar-tools > .ws-cb-chips {
+    flex-wrap: nowrap;
+}
+.ws-cb-bar-tools > .ws-cb-chips > .ws-cb-chip {
+    flex: none;
+}
+/* Under 576 px "Only mine", "Filter" and "Automations" keep their icon
+   (their word stays for screen readers): a round icon button of the
+   touch size, a pill of the same height while it carries a count. */
 @media (max-width: 575.98px) {
-    .ws-cb-bar > .ws-cb-views {
-        order: 0;
+    .pg-round .ws-cb-bar-tools > .ws-cb-chip,
+    .pg-round .ws-cb-bar-tools .ws-bar-filter-button,
+    .pg-round .ws-cb-bar-tools > .ws-cb-auto {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .3rem;
+        min-width: var(--pg-icon-button-touch);
+        height: var(--pg-icon-button-touch);
+        padding-block: 0;
+        padding-inline: .7rem;
+        border-radius: var(--pg-radius-round);
     }
-    .ws-cb-bar > .ws-cb-new {
-        order: 1;
-        margin-inline-start: auto;
-    }
-    .ws-cb-bar > .ws-cb-chips,
-    .ws-cb-bar > .pg-input {
-        order: 2;
-        flex-basis: 100%;
-    }
-    .ws-cb-bar > .pg-toolbar-grow {
-        display: none;
-    }
-    .ws-cb-bar > .ws-bar-search {
-        order: 3;
-        flex: 1 1 0;
-    }
-    .ws-cb-bar > .ws-cb-chip,
-    .ws-cb-bar > .ws-bar-filter,
-    .ws-cb-bar > .ws-cb-auto {
-        order: 4;
+    .pg-round .ws-cb-bar-tools > .ws-cb-chip > .bi,
+    .pg-round .ws-cb-bar-tools > .ws-cb-auto > .bi {
+        margin: 0;
     }
 }
 /* "Automations" on the board's bar: the automations' violet bolt and the
@@ -30020,7 +30050,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-cb-chip {
     padding: .2rem .75rem;
     border: 1px solid var(--pg-border-color);
-    border-radius: 999px;
+    border-radius: var(--pg-radius-round);
     background: transparent;
     color: var(--pg-fg-2);
     font-size: .8125rem;
@@ -30044,7 +30074,7 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     outline-offset: 1px;
 }
 .ws-cb-chip-select {
-    border-radius: 999px;
+    border-radius: var(--pg-radius-round);
     font-size: .8125rem;
 }
 .ws-pane .ws-cb-picker,
@@ -30087,7 +30117,7 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     max-width: 34rem;
     padding: 10px;
     border: 0;
-    border-radius: 16px;
+    border-radius: var(--pg-radius-column);
     background: var(--pg-bg-1);
 }
 .ws-cb-col-head {
@@ -30451,7 +30481,7 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-pane-board .ws-cb-col-count {
     margin-inline-end: auto;
     padding: 1px 8px;
-    border-radius: 999px;
+    border-radius: var(--pg-radius-round);
     background: color-mix(in srgb, var(--pg-tone-gray) 16%, transparent);
     font-variant-numeric: tabular-nums;
     font-weight: var(--pg-weight-strong);
@@ -30463,7 +30493,7 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-pane-board .ws-cb-card {
     --ws-cb-pad-top: 11px;
     --ws-cb-pad-x: 12px;
-    --ws-cb-radius: 13px;
+    --ws-cb-radius: var(--pg-radius-task-card);
     padding: var(--ws-cb-pad-top) var(--ws-cb-pad-x) 10px;
     border-radius: var(--ws-cb-radius);
 }
@@ -30531,7 +30561,7 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     min-height: 54px;
     padding: 6px 10px;
     border: 1.5px dashed var(--pg-primary);
-    border-radius: 13px;
+    border-radius: var(--pg-radius-task-card);
     background: var(--pg-primary-bg-subtle);
     color: var(--pg-primary-fg-emphasis);
     font-size: var(--pg-text-meta);
@@ -30544,10 +30574,12 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-cb-col.ws-cb-drop .ws-cb-empty {
     display: none;
 }
+/* "New task in this column" at a column's foot: a quiet pill across the
+   column (board R4 of the rounder look). */
 .ws-cb-add-foot {
-    align-self: flex-start;
+    align-self: stretch;
+    justify-content: center;
     margin-top: 6px;
-    color: var(--pg-fg-3);
 }
 @media (max-width: 767.98px) {
     .ws-pane-board .ws-cb-cols {
@@ -30622,7 +30654,7 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     width: 248px;
     padding: 6px;
     border: 1px solid var(--pg-border-color);
-    border-radius: 16px;
+    border-radius: var(--pg-radius-menu);
     background: var(--pg-card-bg);
     box-shadow: var(--pg-shadow-float);
     pointer-events: auto;
@@ -30707,7 +30739,7 @@ label.ws-cb-mi:hover {
     min-width: 80px;
     height: 30px;
     border-color: var(--pg-primary);
-    border-radius: 14px;
+    border-radius: var(--pg-radius-chip);
     box-shadow: 0 0 0 3px var(--pg-primary-bg-subtle);
 }
 .ws-cb-rename-hint {
@@ -30729,7 +30761,7 @@ label.ws-cb-mi:hover {
     min-height: 120px;
     padding: 10px;
     border: 1.5px dashed color-mix(in srgb, var(--pg-tone-gray) 45%, transparent);
-    border-radius: 20px;
+    border-radius: var(--pg-radius-column);
     background: none;
     color: var(--pg-fg-2);
     font-weight: var(--pg-weight-strong);
@@ -30750,7 +30782,7 @@ label.ws-cb-mi:hover {
     width: 220px;
     padding: 14px;
     border: 1px solid var(--pg-primary-border-subtle);
-    border-radius: 20px;
+    border-radius: var(--pg-radius-column);
     background: var(--pg-card-bg);
     box-shadow: var(--pg-shadow-float);
 }
@@ -30770,7 +30802,7 @@ label.ws-cb-mi:hover {
 .ws-cb-add-status select {
     width: 100%;
     padding-inline-start: 28px;
-    border-radius: 999px;
+    border-radius: var(--pg-radius-round);
 }
 .ws-cb-add-foot-row {
     display: flex;
@@ -30792,13 +30824,13 @@ label.ws-cb-mi:hover {
     max-height: 85vh;
     padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
-    border-radius: 26px 26px 0 0;
+    border-radius: var(--pg-radius-bottom-sheet) var(--pg-radius-bottom-sheet) 0 0;
 }
 .ws-cb-sheet-grab {
     width: 40px;
     height: 4px;
     margin: 0 auto 10px;
-    border-radius: 999px;
+    border-radius: var(--pg-radius-round);
     background: color-mix(in srgb, var(--pg-tone-gray) 40%, transparent);
 }
 .ws-cb-sheet-title {
@@ -30811,7 +30843,7 @@ label.ws-cb-mi:hover {
 }
 .ws-cb-sheet .ws-cb-mi {
     min-height: 48px;
-    border-radius: 14px;
+    border-radius: var(--pg-radius-chip);
 }
 .ws-cb-sheet .ws-cb-tones {
     gap: 10px;
@@ -31827,7 +31859,7 @@ html.ws-flow-layer-on body {
     backdrop-filter: blur(16px);
   }
   .wsf-app.wsf-side-open .wsf-strip {
-    left: calc((100% - 334px) / 2);
+    right: 342px;
   }
   /* The List view beside an open card (a run's, a trial's): the rows end
      before it, so none lies under it. */
@@ -33024,6 +33056,23 @@ html.ws-flow-layer-on body {
 .pgc-stage.pg-look-tools {
   height: 380px;
 }
+/* The wide strip beside the narrow one (a phone's canvas, More open). */
+.pg-look-tools-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.pg-look-tools-pair > .pg-look-tools {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+.pg-look-tools-pair > .pg-look-tools-narrow {
+  flex: 0 1 320px;
+}
+.menu.pg-look-strip-menu {
+  inset: auto 0 calc(100% + 4px) auto;
+}
 .pg-look-tools .wsf-palette-panel {
   display: flex;
 }
@@ -33147,7 +33196,8 @@ html.ws-flow-layer-on body {
   position: absolute;
   top: 50%;
   left: 50%;
-  max-width: 26rem;
+  width: max-content;
+  max-width: min(26rem, calc(100% - 32px));
   padding: var(--ws-space-4);
   transform: translate(-50%, -50%);
   color: var(--pg-fg-2);
@@ -33571,19 +33621,58 @@ html.ws-flow-layer-on body {
   opacity: 0.5;
 }
 /* The bottom strip (drawStrip()): centred 16 px over the canvas's bottom,
-   44 px high; Undo and Redo, the zoom and Fit, the data threads. */
+   44 px high; Undo and Redo, the zoom and Fit, Tidy, the data threads,
+   Note and Map. Never wider than the canvas less 8 px a side: tools that
+   still do not fit (a long translated word) scroll sideways in their one
+   row (.wsf-strip-row) from the first tool, with no scrollbar drawn. On
+   a canvas under 480 px the tools used less go under More
+   (.wsf-strip-more), after the row so its menu is not clipped. The
+   buttons keep 28 px on a touch screen too: 40 px ones would not fit the
+   narrow shape on a 320 px phone, so the strip's 44 px height is the
+   finger's target. */
 .wsf-strip {
   position: absolute;
   z-index: 4;
+  right: 8px;
   bottom: 16px;
-  left: 50%;
+  left: 8px;
   display: flex;
   align-items: center;
   gap: 2px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
   height: 44px;
+  margin-inline: auto;
   padding: 0 8px;
-  transform: translateX(-50%);
+}
+.wsf-strip-row {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   white-space: nowrap;
+}
+.wsf-strip-row::-webkit-scrollbar {
+  display: none;
+}
+.wsf-strip-row > *,
+.wsf-strip-more {
+  flex: none;
+}
+/* More open: its menu over the map and the add card. */
+.wsf-strip:has(> .wsf-strip-more.show) {
+  z-index: 6;
+}
+/* The narrow shape, or a strip reaching under the map (stripLift()): the
+   map stands above the strip (its bottom at the strip's top plus 8 px),
+   so neither covers the other. */
+.wsf-strip-narrow ~ .wsf-map,
+.wsf-strip-lift ~ .wsf-map {
+  bottom: 68px;
 }
 /* The map (drawMap()): a 172 by 104 px card at the canvas's bottom left,
    the flow's boxes as small blocks, the part on screen framed. */

@@ -34,5 +34,5 @@ module: record_content
 - `tests/record_content_test.php`: groups and order, rights, rows, "N more", search; `tests/designer_pages_window_test.php`: the head line, "N more" merged once, the tab kept, the host's wiring.
 
 ## What did RW1 leave for later steps?
-- The side panel, Publish and warnings (RW3 to RW5).
+- Warnings (RW5). Publish: `record-write-publish.md`; a published row loses its "Draft" pill when the tab is read again (the window opened).
 - A record page is found in the design's saved trees (`pg_sw_page_widgets()`): a form item view added and not yet saved is not seen until the page is saved.

@@ -13,7 +13,7 @@ description: The chart canvas operation (canvas_chart.php): kinds, data, boards,
 - Owner (2026-11-14, message 2955, asked which line width): "Kalın: 6". Lines are 6 on a scaled board (3 px at the channel's half size), a tile's or sparkline's trend 3 on its own board; the axis takes one more step when the top value would end near the top gridline, so its label has room.
 - Numbers: whole below 10,000, then K / B with one decimal; below one, two significant figures; the axis writes the decimals of its step (0.25, 0.50). Axis labels are thinned by the widest label so none overlap, the last always kept (#13672).
 - A donut on a narrow board puts its legend in two columns, then shrinks the donut and its total, when one column would run past the board; a series legend wraps into rows. A tile's delta starting with -, − or – is a fall.
-- It is laid in as the svg operation with layers split: the whole canvas anew, texts as text layers in `g:Inter`, marks as svg layers. Redrawing with changed data is the same operation again.
+- It is laid in as the svg operation with layers split: the whole canvas anew (on several scenes the open one, `agent-canvas-scenes.md`), texts as text layers in `g:Inter`, marks as svg layers. Redrawing with changed data is the same operation again.
 - The test opens every kind's document with the editor's `M.canvasOpenDoc()` in Node (`tests/workspace_canvas_chart_test.php`).
 
 ## Which colour does a chart take?

@@ -18,7 +18,7 @@ module: carrier_labels
 
 ## How does Geliver quote?
 - `GET /priceList?paramType=parcel&length&width&height&weight` (cm, kg; numbers as `pg_label_geliver_number()`): national, by parcel only, no address, test mode not sent. `priceList` sits beside `data` in the answer, not in it.
-- `pg_label_geliver_rate_quotes()`: `totalAmount` (VAT and taxes in) to minor units with `round()`; TL is TRY; one quote per `providerServiceCode` (a service listed twice, e.g. the account's own `isProviderAccountOffer` contract and Geliver's: the lower); cheapest first; an offer without a code or a total of 0 or more is left out.
+- `pg_label_geliver_rate_quotes()`: `totalAmount` (VAT and taxes in) to minor units with `round()`; TL is TRY; one quote per `providerServiceCode` (a service listed twice, e.g. the account's own `isProviderAccountOffer` contract and Geliver's: the lower); cheapest first; an offer without a code or a total below 0 is left out.
 - `pg_label_geliver_services()`: the reference's provider service codes plus SENDEO_STANDART (seen in the price list), without the test service GELIVER_STANDART.
 - A refused, unreached or empty list is a plain failure.
 

@@ -457,9 +457,9 @@ function test_workspace_flow_assist_jobs_ended_run_frees_the_box()
 	pg_assert_contains('ws_assist_job_end_with_run(', workspace_flow_assist_jobs_test_source('ws_assist_recheck'));
 
 	$end = workspace_flow_assist_jobs_test_source('ws_assist_job_end_with_run');
-	pg_assert_contains("status = 'stopped'", $end);
+	pg_assert_contains("status = 'stopped'\"", $end);
 	pg_assert_contains("status IN ('queued', 'running', 'waiting')", $end, 'only an open job, once');
-	pg_assert_contains("'why' => 'run'", $end);
+	pg_assert_contains('\'why\' => ($why === \'run\') ? \'run\' : \'person\'', $end, 'the run, or a person for Stop all');
 	pg_assert_contains("SET status = 'left'", $end, 'records not handed over wait for the next run');
 }
 

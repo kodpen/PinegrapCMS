@@ -141,6 +141,64 @@ JS
 	pg_assert_same(array(20, 10, 63), $result['limits'], 'the new table limits are the writer\'s');
 }
 
+// A table or picture put in after a middle list item is drawn after the
+// whole list and saved after its last paragraph still shown, so the list
+// stays whole in the file.
+function test_office_docx_table_bar_list_spot()
+{
+	$result = office_docx_table_bar_test_node(<<<'JS'
+// Elements by tag with data-p, linked as the DOM links siblings.
+function node(tag, p) {
+    return { tagName: tag, parentNode: null, previousElementSibling: null, p: p, getAttribute: function (name) { return name === 'data-p' ? this.p : null; } };
+}
+function list(tag, items) {
+    var holder = node(tag, null);
+    items.forEach(function (item, index) {
+        item.parentNode = holder;
+        item.previousElementSibling = index ? items[index - 1] : null;
+    });
+    holder.lastElementChild = items[items.length - 1] || null;
+    return holder;
+}
+function none() { return false; }
+var a = node('LI', '1'), b = node('LI', '2'), c = node('LI', '3');
+var ul = list('UL', [a, b, c]);
+var out = {};
+var spot = B.listSpot(b, none);
+out.middle = [spot.place === ul, spot.after.p];
+spot = B.listSpot(c, none);
+out.last = [spot.place === ul, spot.after.p];
+// An item added after C on the page is the list's last paragraph.
+var a2 = node('LI', '1'), b2 = node('LI', '2'), c2 = node('LI', '3'), n2 = node('LI', 'n1');
+var ol = list('OL', [a2, b2, c2, n2]);
+spot = B.listSpot(a2, none);
+out.added = [spot.place === ol, spot.after.p];
+// A deleted last item is passed over, never past the item itself.
+spot = B.listSpot(b2, function (p) { return p === 'n1' || p === '3'; });
+out.deleted = spot.after.p;
+spot = B.listSpot(b2, function (p) { return p !== '1'; });
+out.self = spot.after.p;
+// A paragraph outside a list stays its own spot.
+var para = node('P', '7');
+para.parentNode = node('DIV', null);
+spot = B.listSpot(para, none);
+out.para = [spot.place === para, spot.after.p];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, '3'), $result['middle'], 'after a middle item: drawn after the list, saved after its last item');
+	pg_assert_same(array(true, '3'), $result['last'], 'after the last item: the same');
+	pg_assert_same(array(true, 'n1'), $result['added'], 'an item added at the list\'s end is its last paragraph');
+	pg_assert_same('2', $result['deleted'], 'deleted items at the end are passed over');
+	pg_assert_same('2', $result['self'], 'never anchored before the item the caret was in');
+	pg_assert_same(array(true, '7'), $result['para'], 'a paragraph outside a list is its own spot');
+}
+
 function test_office_docx_table_bar_limits_match_the_writer()
 {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/office_docx_table.php';

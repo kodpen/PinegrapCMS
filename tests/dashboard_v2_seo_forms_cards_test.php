@@ -136,7 +136,7 @@ function test_dashboard_v2_forms_rows()
 
 	pg_assert_same(5, count($rows), 'five rows');
 	pg_assert_same(5, PG_DASHBOARD_V2_FORMS_ROWS);
-	pg_assert_same(array('page_id', 'name', 'submissions', 'content'), array_keys($rows[0]), 'shape');
+	pg_assert_same(array('page_id', 'page_ids', 'name', 'submissions', 'content'), array_keys($rows[0]), 'shape');
 	pg_assert_same(false, $rows[0]['content'], 'a form without the flag');
 	pg_assert_same('Contact', $rows[0]['name'], 'the form name');
 	pg_assert_same('quote-request', $rows[1]['name'], 'else the page name');
@@ -182,7 +182,7 @@ function test_dashboard_v2_forms_window()
 }
 
 // The reads: the forms card counts through the list's folder rule, by
-// submission date, five forms; the waiting count is the list's; the SEO card
+// submission date, five forms by name; the waiting count is the list's; the SEO card
 // reads the Pages screen's rows.
 function test_dashboard_v2_seo_forms_cards_reads()
 {
@@ -190,7 +190,7 @@ function test_dashboard_v2_seo_forms_cards_reads()
 	pg_assert_contains('pg_submitted_form_list_access($user)', $forms, 'a user sees their folders\' forms only');
 	pg_assert_contains("\$access['sql']", $forms, 'the folder rule in the counts');
 	pg_assert_contains('forms.submitted_timestamp', $forms, 'by submission date');
-	pg_assert_contains('LIMIT \' . (int) PG_DASHBOARD_V2_FORMS_ROWS', $forms, 'five forms');
+	pg_assert_contains('pg_dashboard_v2_forms_rows($groups, $names)', $forms, 'five forms, by name');
 	pg_assert_contains('pg_submitted_form_list_waiting($user, $now)', $forms, 'the waiting count');
 
 	$seo = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/seo.php');

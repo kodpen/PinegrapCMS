@@ -21,11 +21,12 @@ module: cloud_file_picker
 - The Picker needs the person's token in the browser: `cloud_action=token` (POST, form token, JSON) answers it on each open.
 
 ## How is the file taken?
-- `pg_cloud_picker_source()` maps the choice: Google id `^[A-Za-z0-9_-]{10,200}$` → `drive/v3/files/<id>` metadata (name, mimeType, size) then `?alt=media`, with the token (401 renews once). Google Docs/Sheets/Slides (`application/vnd.google-apps.*`) are refused: no bytes. Dropbox: https on `dl.dropboxusercontent.com` (or a subdomain of it) only, no user or port, no token.
+- `pg_cloud_picker_source()` maps the choice: Google id `^[A-Za-z0-9_-]{10,200}$` → `drive/v3/files/<id>` metadata (name, mimeType, size) then `?alt=media`, with the token (401 renews once). Google Docs/Sheets/Slides (`application/vnd.google-apps.*`) are refused: no bytes.
+- A Drive shortcut is refused as a shortcut (pick its file). A title without an extension gets the one of its MIME type (`pg_cloud_picker_name_with_extension()`). Dropbox: https on `dl.dropboxusercontent.com` (or a subdomain of it) only, no user or port, no token.
 - Size known up front over `pg_upload_limits()['file_max']` → refused before any fetch. The download streams into `tempnam(sys_get_temp_dir())` through `api_http_request()`'s `write` option (`pg_cloud_picker_write()` stops at the limit), so the private-address guard, pinning and TLS rules apply.
 - The temp file goes to `pg_file_store_upload()` (`includes/fn/files.php`), the function add_file.php's browser files use too: blocked names, the single-file limit, `prepare_file_name()`, `get_unique_name()`, the product image profile, the row, audit, `file.created`. It returns refusals; the caller logs them (so the rules run in tests without a database).
 - The cloud branch checks the form token and the folder right (`check_edit_access()`) in JSON before downloading.
 
 ## What is not there?
-- A site enforcing its own CSP must allow `apis.google.com`, `docs.google.com` (frame) and `www.dropbox.com`; the default policy is report-only. OneDrive opens in its own window.
+- A site with its own CSP must allow `apis.google.com`, `docs.google.com` (frame) and `www.dropbox.com`; the default policy is report-only. OneDrive opens in its own window.
 - Tests: `tests/cloud_file_picker_test.php`.

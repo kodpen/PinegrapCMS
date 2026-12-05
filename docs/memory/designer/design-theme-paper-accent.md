@@ -29,4 +29,4 @@ module: design_themes
 - The Turkish of "Pill" is the existing key's "Hap (tam yuvarlak)", shared with a shape option; the sheet's "Oval" was not taken so as not to change that option's label.
 - `tests/design_theme_paper_accent_test.php` holds the byte-for-byte rule, the drawn values and contrasts, the order and each look's tokens.
 
-Related: docs/memory/designer/design-theme-new-palettes-drawing.md, docs/memory/designer/design-theme-look-and-palette.md, docs/memory/plans/template-refresh-steps-3.md
+Related: docs/memory/designer/design-theme-new-palettes-drawing.md, docs/memory/designer/design-theme-look-and-palette.md, docs/memory/designer/design-template-theme-suggestions.md

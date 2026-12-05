@@ -79,6 +79,6 @@ function test_form_option_values_wired()
 
 	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 	pg_assert_true(strpos($form, '= pg_submitted_form_keep_stored_options(') !== false, 'edit screen keeps stored values');
-	pg_assert_true(strpos($form, "' . \$output_hidden . '\n                        <fieldset>") !== false, 'hidden field before the fieldset');
-	pg_assert_true(strpos($form, "</legend>\n                            ' . \$output_hidden") === false, 'hidden field not right after the legend');
+	pg_assert_true(strpos($form, "' . pg_submitted_form_group_hidden_field(\$field, \$existing) . '\n                        <fieldset>") !== false, 'hidden field before the fieldset');
+	pg_assert_true(strpos($form, "</legend>\n                            ' . pg_submitted_form_group_hidden_field(") === false, 'hidden field not right after the legend');
 }

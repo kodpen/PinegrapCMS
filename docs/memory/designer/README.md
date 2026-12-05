@@ -36,8 +36,8 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `comments-widget-*`: 25 files; start at `comments-widget.md`.
 - `component-overrides-*`: 7 files; start at `component-overrides-overview.md`.
 - `content-proposals-*`: 10 files; start at `content-proposals.md`.
-- `custom-form-*`: 27 files; start at `custom-form-overview.md`.
-- `design-template-*`: 173 files; start at `design-template-overview.md`.
+- `custom-form-*`: 28 files; start at `custom-form-overview.md`.
+- `design-template-*`: 174 files; start at `design-template-overview.md`.
 - `design-theme-*`: 7 files.
 - `design-variables-*`: 9 files; start at `design-variables-overview.md`.
 - `designer-activity-*`: 8 files; start at `designer-activity.md`.
@@ -66,6 +66,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `legacy-layouts-*`: 8 files.
 - `options-panel-*`: 6 files.
 - `prototype-approval-*`: 8 files; start at `prototype-approval.md`.
+- `record-write-*`: 6 files.
 - `release-bundle-*`: 9 files; start at `release-bundle.md`.
 - `system-widget-*`: 9 files.
 - `widget-default-*`: 13 files; start at `widget-default-overview.md`.

@@ -30,7 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * A table whose ENGINE comes back NULL is one whose definition the server
  * could not read; it stays in the list with engine '' (a finding of its own,
- * see pg_db_table_findings()).
+ * see pg_db_table_findings()). Its TABLE_COMMENT then holds the server's
+ * error, which tells a crashed MyISAM table apart (pg_db_table_marked_crashed()).
  *
  * MySQL 8 serves these statistics from a cache refreshed once a day by
  * default; the session asks for fresh ones first, as pg_innodb_table_status()
@@ -41,7 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *               'data' => float, 'index' => float, 'bytes' => float (data +
  *               index), 'free' => float, 'collation' => string,
  *               'row_format' => string, 'auto_increment' => int|null,
- *               'updated' => string|null)
+ *               'updated' => string|null, 'comment' => string)
  */
 function pg_db_table_catalog()
 {
@@ -59,7 +60,7 @@ function pg_db_table_catalog()
     $result = @mysqli_query(db::$con,
         "SELECT
             TABLE_NAME, ENGINE, TABLE_ROWS, DATA_LENGTH, INDEX_LENGTH, DATA_FREE,
-            TABLE_COLLATION, ROW_FORMAT, AUTO_INCREMENT, UPDATE_TIME
+            TABLE_COLLATION, ROW_FORMAT, AUTO_INCREMENT, UPDATE_TIME, TABLE_COMMENT
         FROM information_schema.TABLES
         WHERE
             (TABLE_SCHEMA = DATABASE())
@@ -86,6 +87,7 @@ function pg_db_table_catalog()
             'row_format' => (string) $row['ROW_FORMAT'],
             'auto_increment' => ($row['AUTO_INCREMENT'] !== null) ? (int) $row['AUTO_INCREMENT'] : null,
             'updated' => ($row['UPDATE_TIME'] !== null) ? (string) $row['UPDATE_TIME'] : null,
+            'comment' => (string) $row['TABLE_COMMENT'],
         );
     }
 
@@ -366,6 +368,41 @@ function pg_db_optimize_marker()
 }
 
 /**
+ * Whether a result row of OPTIMIZE, CHECK or REPAIR TABLE says the statement
+ * did not do its work.
+ *
+ * Besides an 'error' row, the server answers a failed operation with a
+ * 'status' row alone ("Operation failed", "Invalid argument", "Operation need
+ * committed state", "Unknown - internal error N during operation"), and an
+ * engine that has no such operation with the note "The storage engine for
+ * the table doesn't support repair". InnoDB's note "Table does not support
+ * optimize, doing recreate + analyze instead" is not one: the rebuild follows
+ * and ends with status OK. No database access.
+ *
+ * @param array $message a 'messages' row (Msg_type, Msg_text)
+ * @return bool
+ */
+function pg_db_admin_message_failed($message)
+{
+    $type = strtolower(trim(isset($message['Msg_type']) ? (string) $message['Msg_type'] : ''));
+    $text = strtolower(trim(isset($message['Msg_text']) ? (string) $message['Msg_text'] : ''));
+
+    if ($type === 'error') {
+        return true;
+    }
+
+    if ($type === 'status') {
+        foreach (array('operation failed', 'invalid argument', 'operation need committed state', 'unknown - internal error') as $failed) {
+            if (strpos($text, $failed) === 0) {
+                return true;
+            }
+        }
+    }
+
+    return (strpos($text, 'storage engine for the table doesn\'t support') !== false);
+}
+
+/**
  * Runs one table maintenance statement (OPTIMIZE, CHECK or REPAIR TABLE, and
  * the online rebuild of pg_visitor_shrink_run()) the way all of them are
  * run: the name is checked against the database's own list,
@@ -470,7 +507,7 @@ function pg_db_run_table_statement($table, $statement, $result, $marker = '', $l
                 'Msg_text' => isset($row['Msg_text']) ? (string) $row['Msg_text'] : '',
             );
             $result['messages'][] = $message;
-            if (strtolower($message['Msg_type']) === 'error') {
+            if (pg_db_admin_message_failed($message)) {
                 $errors[] = $message['Msg_text'];
             }
         }
@@ -536,8 +573,8 @@ function pg_db_forget_health_caches()
  *   running   another connection is running a maintenance statement on it
  *             ('running_seconds')
  *   busy      the table's lock could not be had within 20 s (MySQL 1205)
- *   failed    the statement failed, or a row of its answer is an error
- *             ('errno', 'error')
+ *   failed    the statement failed, or a row of its answer says it did not
+ *             do its work (pg_db_admin_message_failed(); 'errno', 'error')
  *   done      optimized; 'bytes_after' and 'free_after' read afresh
  *
  * @param string $table
@@ -631,6 +668,7 @@ function pg_db_check_table($table)
             $text = $message['Msg_text'];
 
             if (in_array($type, array('error', 'warning'), true)
+                || pg_db_admin_message_failed($message)
                 || (stripos($text, 'error') !== false)
                 || (stripos($text, 'corrupt') !== false)) {
                 $issue = true;
@@ -649,8 +687,47 @@ function pg_db_check_table($table)
 }
 
 /**
+ * Whether a table the server could not read is a crashed MyISAM or Aria
+ * table. MySQL 5.7 and MariaDB cannot open such a table to fill
+ * information_schema.TABLES: ENGINE comes back NULL and TABLE_COMMENT holds
+ * the error ("... is marked as crashed and should be repaired", or
+ * "Incorrect key file for table ...; try to repair it").
+ *
+ * @param array $row a pg_db_table_catalog() row
+ * @return bool
+ */
+function pg_db_table_marked_crashed($row)
+{
+    if (!isset($row['engine']) || ($row['engine'] !== '')) {
+        return false;
+    }
+
+    $comment = isset($row['comment']) ? (string) $row['comment'] : '';
+
+    return (stripos($comment, 'marked as crashed') !== false)
+        || (stripos($comment, 'try to repair') !== false);
+}
+
+/**
+ * Whether REPAIR TABLE is the tool for a table: one of the engines that have
+ * one (MyISAM, Aria, MERGE), or an unreadable table marked as crashed.
+ *
+ * @param array $row a pg_db_table_catalog() row
+ * @return bool
+ */
+function pg_db_table_repairable($row)
+{
+    $engine = isset($row['engine']) ? (string) $row['engine'] : '';
+
+    return in_array($engine, array('myisam', 'aria', 'mrg_myisam', 'isam'), true)
+        || pg_db_table_marked_crashed($row);
+}
+
+/**
  * REPAIR TABLE on one table, for the engines that have one (MyISAM, Aria,
- * MERGE). InnoDB has no REPAIR: it recovers from its own log when the server
+ * MERGE). A table whose engine the server cannot read gets the statement as
+ * well: a crashed MyISAM table reads that way, and REPAIR is its fix; on any
+ * other table the server answers with its own refusal. InnoDB has no REPAIR: it recovers from its own log when the server
  * starts, and a damaged InnoDB table is restored from a backup.
  *
  * The answer's 'state':
@@ -685,7 +762,7 @@ function pg_db_repair_table($table)
 
             $result['engine'] = $catalog[$table]['engine'];
 
-            if (!in_array($result['engine'], array('myisam', 'aria', 'mrg_myisam', 'isam'), true)) {
+            if (($result['engine'] !== '') && !pg_db_table_repairable($catalog[$table])) {
                 $result['state'] = 'unsupported';
                 $result['error'] = lang('InnoDB tables cannot be repaired with REPAIR TABLE; InnoDB recovers from its own log, and a damaged InnoDB table is restored from a backup.');
                 return $result;
@@ -877,7 +954,9 @@ function pg_db_table_findings($catalog, $pending, $health, $facts)
                 'kind' => 'unreadable',
                 'table' => (string) $table,
                 'level' => 'danger',
-                'text' => lang(array('string' => '{var:1}: the server cannot read the table\'s definition', 'vars' => array($table))),
+                'text' => pg_db_table_marked_crashed($row)
+                    ? lang(array('string' => '{var:1}: the table is marked as crashed and should be repaired', 'vars' => array($table)))
+                    : lang(array('string' => '{var:1}: the server cannot read the table\'s definition', 'vars' => array($table))),
                 'bytes' => $table_bytes($table),
             );
         }
@@ -890,6 +969,13 @@ function pg_db_table_findings($catalog, $pending, $health, $facts)
         // The sweep reports an unreadable table as an error too; it is
         // already in the list above.
         if (isset($unreadable[$table])) {
+            continue;
+        }
+
+        // The report is up to an hour old: a table dropped since is no
+        // longer anything to look at. An empty catalog is one that could not
+        // be read, and then the report is all there is.
+        if ((count($catalog) > 0) && !isset($catalog[$table])) {
             continue;
         }
 
