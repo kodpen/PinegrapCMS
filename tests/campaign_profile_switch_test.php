@@ -395,3 +395,20 @@ function test_campaign_profile_switch_mailed_person_sql()
 	pg_assert_same('', pg_profile_flow_event_person_sql('', 0), 'nobody: nothing to find');
 	pg_assert_same("(r.email_address = 'o\\'neil@example.org')", pg_profile_flow_event_person_sql("o'neil@example.org", 0), 'escaped');
 }
+
+// A tick switches at least one chain whatever its plan cost: the budget is
+// counted from before the dry run, and on a site whose plan took the whole
+// second the job gave it, every tick stopped before its first chain and the
+// conversion never went on.
+function test_campaign_profile_switch_tick_moves_on()
+{
+	pg_assert_true(pg_profile_flow_switch_goes_on(100.0, 105.0, 1, 0), 'the first chain even past the budget');
+	pg_assert_true(!pg_profile_flow_switch_goes_on(100.0, 105.0, 1, 1), 'no second one past it');
+	pg_assert_true(pg_profile_flow_switch_goes_on(100.0, 100.5, 1, 3), 'within it');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+
+	pg_assert_contains('pg_profile_flow_switch_goes_on(', $tick, 'the tick asks it');
+}
