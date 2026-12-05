@@ -459,8 +459,8 @@ $extras = array(
     'chocolates' => array('sku' => 'FLORIST-CHOC', 'icon' => 'bi-box2-heart', 'title' => lang('Box of Chocolates'), 'shippable' => true,
         'text'  => lang('Twelve hand-made chocolates from the bakery next door.'),
         'price' => array('USD' => 15, 'EUR' => 14, 'GBP' => 12, 'TRY' => 500)),
-    'gift50'    => array('sku' => 'FLORIST-GIFT-50', 'icon' => 'bi-gift', 'title' => lang('Flower Gift Card'), 'shippable' => false,
-        'text'  => lang('A gift card for any bouquet or subscription, valid for a year.'),
+    'gift50'    => array('sku' => 'FLORIST-GIFT-50', 'icon' => 'bi-gift', 'title' => lang('Flower Gift Card'), 'shippable' => false, 'gift_card' => true,
+        'text'  => lang('A gift card for any bouquet or subscription, sent by e-mail with its code.'),
         'price' => array('USD' => 50, 'EUR' => 50, 'GBP' => 50, 'TRY' => 2000)),
 );
 

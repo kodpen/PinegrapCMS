@@ -89,9 +89,23 @@ $shop_groups['fl_subscriptions'] = array(
     'description' => lang('Three months of fresh flowers paid at once: for your home, or as a gift that keeps arriving.'),
     'products'    => $subscription_products,
 );
+// The gift card is a gift card product ('gift_card'): the recipient gets an
+// e-mail with its code when the order completes. ^^amount^^ is the bare
+// figure, so the e-mail writes the currency sign itself, as a character, not
+// the entity the setting may hold (&#8378;): the e-mail is plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the florist'), $card_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for the florist.'), $card_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout of our online shop for any bouquet or subscription, or show it in the shop.'),
+    )),
+);
 $extra_products = array();
 foreach ($extras as $x) {
-    $extra_products[] = array(
+    $extra_product = array(
         'sku'         => $x['sku'],
         'title'       => $x['title'],
         'description' => $x['text'],
@@ -100,6 +114,8 @@ foreach ($extras as $x) {
         'featured'    => false,
         'keywords'    => lang('vase, chocolates, gift card, extras, gift'),
     );
+    if (!empty($x['gift_card'])) $extra_product['gift_card'] = $card_email;
+    $extra_products[] = $extra_product;
 }
 $shop_groups['fl_extras'] = array(
     'parent'      => 'florist_shop',
