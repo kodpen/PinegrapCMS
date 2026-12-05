@@ -140,10 +140,11 @@ function pg_record_file_field_identifiers($name, $label = '')
 }
 
 /**
- * Whether a widget's tree prints the field: a text, html, src, alt, href or
- * value binding naming it (_apply_bindings() turns each into its token), or
- * its ^^token^^ written anywhere in the tree, with or without a %%format%%
- * suffix. The classic rule is the same: the field's variable in the layout.
+ * Whether a widget's tree prints the field: a text, html, src, alt, href,
+ * value or poster (a video's picture) binding naming it (_apply_bindings()
+ * turns each into its token), or its ^^token^^ written anywhere in the
+ * tree, with or without a %%format%% suffix. The classic rule is the same:
+ * the field's variable in the layout.
  * An attachments list (a loop_area with props.source 'form_record.files',
  * includes/fn/widgets_lists.php) prints the field its sourceArg names, and,
  * naming none, every upload field not kept for office use: $listed says
@@ -159,7 +160,7 @@ function pg_record_file_tree_binds($tree, $identifiers, $listed = false)
     if (is_string($tree)) $tree = json_decode($tree, true);
     if (!is_array($tree) || !is_array($identifiers) || !$identifiers) return false;
 
-    $renderable = array('text' => true, 'html' => true, 'src' => true, 'alt' => true, 'href' => true, 'value' => true);
+    $renderable = array('text' => true, 'html' => true, 'src' => true, 'alt' => true, 'href' => true, 'value' => true, 'poster' => true);
     $stack = array($tree);
     while ($stack) {
         $node = array_pop($stack);

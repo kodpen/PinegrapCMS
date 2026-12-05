@@ -859,3 +859,24 @@ function test_record_files_classic_item_needs_its_page()
 	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 	pg_assert_contains("\$view['item'] = \$item ? pg_record_file_classic_item(\$item[0]) : null;", $copy);
 }
+
+// A video's poster bound to an upload prints the file's address
+// (_apply_bindings() turns every bound prop into its token,
+// pg_media_bound_attrs() prints poster on a video), so it counts as
+// printing the field. The props the copy reads are the renderable props of
+// _apply_bindings().
+function test_record_files_poster_binding_prints()
+{
+	$tree = array('type' => 'div', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'video', '_bindings' => array('poster' => 'cover'))),
+	));
+	pg_assert_true(pg_record_file_tree_binds($tree, pg_record_file_field_identifiers('cover')), 'a bound poster');
+
+	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$copy     = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	pg_assert_same(1, preg_match('/static \$renderable_props = array\(([^;]*)\);/', $designer, $original));
+	pg_assert_same(1, preg_match('/\$renderable = array\(([^;]*)\);/', $copy, $ours));
+	preg_match_all("/'([a-z]+)'/", $original[1], $want);
+	preg_match_all("/'([a-z]+)'/", $ours[1], $have);
+	pg_assert_same($want[1], $have[1], 'the renderable props of _apply_bindings()');
+}
