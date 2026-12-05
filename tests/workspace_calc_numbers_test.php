@@ -249,3 +249,25 @@ function test_workspace_calc_numbers_german_site()
 		pg_assert_same('%20', ws_calc_format_percent(0.2), 'Turkish share');
 	});
 }
+
+// A figure whose first group starts with nought or holds more than three
+// digits groups no thousands (0.250 kg, 1234.5): it was read as 250 and
+// 12345, as ws_flow_typed_number() already refused.
+function test_workspace_calc_numbers_no_thousands_after_nought()
+{
+	ws_calc_numbers_test_in(true, function () {
+		pg_assert_same(0.25, ws_calc_number('0.250'));
+		pg_assert_same(0.125, ws_calc_number('0.125 ₺'));
+		pg_assert_same(1234.567, ws_calc_number('1234.567'));
+		pg_assert_same(1250.0, ws_calc_number('1.250'), 'a real thousands group stays one');
+		pg_assert_same(1.0, ws_calc_numbers_test_formula('0.250*4'));
+		pg_assert_same(1.25, ws_calc_numbers_test_block('Weight = 0.250 + 1'));
+	});
+
+	ws_calc_numbers_test_in(false, function () {
+		pg_assert_same(0.25, ws_calc_number('0,250'));
+		pg_assert_same(1250.0, ws_calc_number('1,250'), 'a real thousands group stays one');
+		pg_assert_same('syntax', ws_calc_numbers_test_formula('0,250+1'), 'a comma after nought groups nothing');
+		pg_assert_same(1251.0, ws_calc_numbers_test_formula('1,250+1'));
+	});
+}
