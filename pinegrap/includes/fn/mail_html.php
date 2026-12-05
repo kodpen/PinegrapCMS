@@ -337,6 +337,12 @@ function pg_mail_html_picture($name, $value, $outgoing = false)
 {
     $value = trim((string) $value);
 
+    // A base64 picture is wrapped at 76 columns by most mail programs; its
+    // line breaks are no part of the data and a browser skips them.
+    if (stripos($value, 'data:') === 0) {
+        $value = (string) preg_replace('/[\t\n\f\r ]+/', '', $value);
+    }
+
     if (preg_match('/[\x00-\x1F\x7F]/', $value)) {
         return array();
     }

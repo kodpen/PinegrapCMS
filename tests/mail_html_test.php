@@ -118,6 +118,18 @@ function test_mail_html_pictures_from_outside_are_set_aside()
 	mail_html_test_absent('svg', $clean, 'no SVG picture');
 }
 
+function test_mail_html_embedded_picture_with_wrapped_base64_stays()
+{
+	// Mail programs wrap a long base64 picture at 76 columns; the line breaks
+	// are no part of the picture and a browser skips them.
+	$clean = pg_mail_html_clean("<p>x</p><img src=\"data:image/png;base64,iVBORw0K\r\nGgoAAAAN\n\tSUhEUg==\" alt=\"dot\">");
+
+	pg_assert_contains('<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==" alt="dot">', $clean, 'the picture stays, its line breaks taken out');
+	pg_assert_same(array(), pg_mail_html_picture('src', "data:image/svg+xml;base64,PHN2\nZz4="), 'a wrapped SVG is still refused');
+	pg_assert_same(array(), pg_mail_html_picture('src', "https://example.com/a\npng"), 'a web address with a line break is still refused');
+	pg_assert_same(array(), pg_mail_html_picture('src', "data:image/png;base64,iVBO\x00Rw=="), 'any other control character still refuses it');
+}
+
 function test_mail_html_css_can_fetch_nothing()
 {
 	pg_assert_same('color: red; margin: 0 auto', pg_mail_html_style('color:red; background:url(https://t.example/x.gif); margin : 0  auto'), 'url() dropped, the rest kept');
