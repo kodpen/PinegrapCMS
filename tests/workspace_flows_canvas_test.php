@@ -3378,6 +3378,30 @@ function test_workspace_flows_canvas_typed_numbers_read_the_site_way()
 	}
 }
 
+// A lone mark groups thousands only after a first group of one to three
+// digits without a leading nought, as ws_calc_number() and
+// ws_flow_typed_number() read it: 0.125 on a Turkish site was read as 125
+// while the server ran the flow with 0.125.
+function test_workspace_flows_canvas_site_number_leading_nought()
+{
+	$result = ws_flows_canvas_test_node(array('siteDecimal', 'siteNumber'), <<<'JS'
+var FL = { decimal: ',' };
+var out = {};
+out.turkish = ['0.125', '1234.567', '012.345', '1.234', '1.234.567', '-0.125', '0,125', '1,500'].map(siteNumber);
+FL.decimal = '.';
+out.english = ['0,125', '1234,567', '1,234', '1,234,567', '0.125', '0,125,000'].map(siteNumber);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('0.125', '1234.567', '012.345', '1234', '1234567', '-0.125', '0.125', '1.5'), $result['turkish'], 'Turkish: no thousands grouped after a leading nought or four digits');
+	pg_assert_same(array('0.125', '1234.567', '1234', '1234567', '0.125', null), $result['english'], 'English: the same first-group test');
+}
+
 // Every start box shows the tell choice; every run is kept as no key, as
 // the server keeps it (ws_flow_tell_normalize()).
 function test_workspace_flows_canvas_start_box_tell_choice()
