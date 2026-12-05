@@ -126,6 +126,21 @@ function test_image_draw_data_title_length_as_the_browser()
 	pg_assert_true(pg_image_draw_data_check(array('title' => str_repeat('ş', 120)) + $base)['ok'], 'a Turkish letter counts one');
 }
 
+// Spaces are the ones JavaScript's \s and trim() know: a no-break space
+// around a figure still leaves a number, a next-line control is no space.
+function test_image_draw_data_spaces_as_the_browser()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+
+	pg_assert_same(array(5.0, 7.0, null), array(pg_image_draw_data_number("5\u{A0}"), pg_image_draw_data_number("\u{3000} 7"), pg_image_draw_data_number("\u{85}7")));
+	pg_assert_same(array('a b', 'x', "a\u{85}b"), array(pg_image_draw_data_text("a\u{A0}\u{A0}b "), pg_image_draw_data_text("\u{FEFF}x"), pg_image_draw_data_text("a\u{85}b")));
+	pg_assert_same('Sales', pg_image_draw_data_check(array('title' => "\u{FEFF}Sales\u{A0}") + $base)['data']['title'], 'the title is trimmed as trim() does');
+
+	$d = pg_image_draw_data_check(array('table' => 1, 'label' => 'a', 'values' => array('b'), 'group' => 'sum'))['data'];
+	$read = pg_image_draw_data_series($d, array(), array(array('cells' => array('a' => 'x', 'b' => "1\u{A0}250")), array('cells' => array('a' => 'x', 'b' => "5\u{A0}"))), array());
+	pg_assert_same(5.0, (float) $read['series'][0]['values'][0], 'a figure with a no-break space after it is summed');
+}
+
 // Rows grouped, averaged, sorted and cut as the model's (the same cases as its test).
 function test_image_draw_data_series()
 {
