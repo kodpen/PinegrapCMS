@@ -249,13 +249,27 @@ function ws_approval_agent_choices($channel)
         $row = ws_approval_agent_row($option['value']);
         $out[] = array(
             'value'  => $option['value'],
-            'handle' => '@' . $option['handle'],
+            'handle' => ws_approval_agent_choice_label($option),
             'name'   => $option['name'],
             'avatar' => $row ? (string) $row['avatar'] : '',
         );
     }
 
     return $out;
+}
+
+/**
+ * What the form's toggle reads for an agent: its @handle, or its name when
+ * it has none (Pinegrap AI), never a bare @. Pure.
+ *
+ * @param array $option ws_approval_agent_options(): handle, name
+ * @return string
+ */
+function ws_approval_agent_choice_label($option)
+{
+    $handle = (string) ($option['handle'] ?? '');
+
+    return ($handle !== '') ? '@' . $handle : (string) ($option['name'] ?? '');
 }
 
 /**
