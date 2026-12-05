@@ -413,6 +413,30 @@ function test_carrier_label_sendcloud_track_reads_the_latest_event()
 	pg_assert_same('', pg_label_sendcloud_status(array('phase' => 'unknown', 'exception' => 'unknown')));
 }
 
+// A state kept as the country's own code (CA, RM) is sent as the ISO 3166-2
+// code Sendcloud takes where carriers ask for it; a full code stays, a name
+// is left out.
+function test_carrier_label_sendcloud_recipient_state_is_sent_as_iso_code()
+{
+	$address = function ($country, $state, $state_code = '') {
+		return pg_label_sendcloud_recipient_address(array('name' => 'A', 'country' => $country, 'state' => $state, 'state_code' => $state_code));
+	};
+	$state = function ($answer) {
+		return isset($answer['state_province_code']) ? $answer['state_province_code'] : null;
+	};
+
+	pg_assert_same('US-CA', $state($address('us', 'ca')));
+	pg_assert_same('IT-RM', $state($address('IT', 'RM')));
+	pg_assert_same('IT-RM', $state($address('IT', 'Roma', 'it-rm')));
+	pg_assert_same('ES-B', $state($address('ES', 'ES-B')));
+	pg_assert_same('TR-34', $state($address('TR', 'İstanbul', 'TR-34')));
+	pg_assert_same(null, $state($address('NL', 'NA')), 'a short code only where carriers ask for the state');
+	pg_assert_same(null, $state($address('IT', 'FR-75')));
+	pg_assert_same(null, $state($address('DE', 'Berlin')));
+	pg_assert_same(null, $state($address('US', 'C A')));
+	pg_assert_same(null, $state($address('', 'CA')));
+}
+
 // The latest event is the one with the latest time, whatever order the
 // answer lists them in; an informative event with no phase of its own (a
 // note, a calculated estimate) does not move the parcel back to created.

@@ -534,6 +534,41 @@ function pg_label_sendcloud_parcel($parcel)
 }
 
 /**
+ * The ISO 3166-2 code (US-CA, IT-RM) Sendcloud takes for a state or
+ * province: the shipment's state code, else its state, as a full code of
+ * the address's country or, in a country whose carriers ask for the state,
+ * as the country's own short code (CA, RM), which the country's code is put
+ * before. A name or a code of another country is '' and left out. Pure.
+ *
+ * @param string $country    the address's country code
+ * @param string $state_code the shipment's state code (a plate number for TR)
+ * @param string $state      the state as kept with the address
+ * @return string
+ */
+function pg_label_sendcloud_state_code($country, $state_code, $state)
+{
+    $country = strtoupper(trim((string) $country));
+
+    if (preg_match('/^[A-Z]{2}$/', $country) !== 1) {
+        return '';
+    }
+
+    foreach (array($state_code, $state) as $code) {
+        $code = strtoupper(trim((string) $code));
+
+        if (preg_match('/^[A-Z]{2}-[A-Z0-9]{1,3}$/', $code) === 1) {
+            if (strncmp($code, $country . '-', 3) === 0) {
+                return $code;
+            }
+        } elseif (in_array($country, array('AU', 'BR', 'CA', 'IT', 'MX', 'US'), true) && (preg_match('/^[A-Z0-9]{1,3}$/', $code) === 1)) {
+            return $country . '-' . $code;
+        }
+    }
+
+    return '';
+}
+
+/**
  * The shipment's recipient as a Sendcloud address. Pure.
  *
  * @param mixed $recipient see the header of this file
@@ -542,7 +577,7 @@ function pg_label_sendcloud_parcel($parcel)
 function pg_label_sendcloud_recipient_address($recipient)
 {
     $text = 'pg_label_sendcloud_text';
-    $state = strtoupper($text($recipient, 'state_code'));
+    $country = strtoupper($text($recipient, 'country'));
 
     return array_filter(array(
         'name'                => mb_substr($text($recipient, 'name'), 0, 75, 'UTF-8'),
@@ -550,10 +585,8 @@ function pg_label_sendcloud_recipient_address($recipient)
         'address_line_2'      => $text($recipient, 'address_2'),
         'postal_code'         => $text($recipient, 'zip'),
         'city'                => $text($recipient, 'city'),
-        'country_code'        => strtoupper($text($recipient, 'country')),
-        // An ISO 3166-2 code (IT-RM) only: a plate number or a name is
-        // refused by the countries that need one.
-        'state_province_code' => (preg_match('/^[A-Z]{2}-[A-Z0-9]{1,3}$/', $state) === 1) ? $state : '',
+        'country_code'        => $country,
+        'state_province_code' => pg_label_sendcloud_state_code($country, $text($recipient, 'state_code'), $text($recipient, 'state')),
         'phone_number'        => $text($recipient, 'phone'),
         'email'               => $text($recipient, 'email'),
     ), 'strlen');
