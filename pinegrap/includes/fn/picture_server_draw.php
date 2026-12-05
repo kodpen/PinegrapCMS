@@ -117,27 +117,166 @@ function pg_picture_tr_language_fit($w0, $h0, $w1, $h1, $size = 0.0, $side = 0.0
 }
 
 /**
- * The balanced breaks of a line's words: best[k][j] the narrowest widest
- * line of the first j words in k lines, from[k][j] where its last line
+ * Whether a code point is written without spaces and broken between any
+ * two characters: CJK ideographs, kana, Bopomofo, CJK symbols and
+ * punctuation, fullwidth forms. Hangul is written with spaces. Pure.
+ *
+ * @param int $c
+ * @return bool
+ */
+function pg_picture_tr_wrap_cjk($c)
+{
+    return (($c >= 0x2E80) && ($c <= 0x2FDF)) || (($c >= 0x3000) && ($c <= 0x312F))
+        || (($c >= 0x31F0) && ($c <= 0x9FFF)) || (($c >= 0xF900) && ($c <= 0xFAFF))
+        || (($c >= 0xFE30) && ($c <= 0xFE4F)) || (($c >= 0xFF00) && ($c <= 0xFFEF))
+        || (($c >= 0x20000) && ($c <= 0x3FFFF));
+}
+
+/**
+ * The code point of one UTF-8 character, 0 for an empty or broken one. Pure.
+ *
+ * @param string $ch
+ * @return int
+ */
+function pg_picture_tr_wrap_code($ch)
+{
+    $b = array_values(unpack('C*', substr($ch, 0, 4) . "\0\0\0\0"));
+
+    if ($b[0] < 0x80) {
+        return $b[0];
+    }
+
+    if ($b[0] < 0xE0) {
+        return (($b[0] & 0x1F) << 6) | ($b[1] & 0x3F);
+    }
+
+    if ($b[0] < 0xF0) {
+        return (($b[0] & 0x0F) << 12) | (($b[1] & 0x3F) << 6) | ($b[2] & 0x3F);
+    }
+
+    return (($b[0] & 0x07) << 18) | (($b[1] & 0x3F) << 12) | (($b[2] & 0x3F) << 6) | ($b[3] & 0x3F);
+}
+
+/**
+ * Whether a line without spaces may break between the characters $a and
+ * $b: next to a CJK character, or where a Thai word ends ($thai: a word
+ * boundary of pg_picture_tr_wrap_thai() lies between them), and never
+ * before a closing mark (a line's start: closing marks, small kana, the
+ * prolonged sound mark) or after an opening one. Twin of the editor's
+ * wrapBreak(). Pure.
+ *
+ * @param string $a    one UTF-8 character
+ * @param string $b    the next one
+ * @param bool   $thai
+ * @return bool
+ */
+function pg_picture_tr_wrap_break($a, $b, $thai = false)
+{
+    static $noStart = null, $noEnd = null;
+
+    if ($noStart === null) {
+        $noStart = array_flip(array_merge(
+            array(0x29, 0x5D, 0x7D, 0x2C, 0x2E, 0x3A, 0x3B, 0x21, 0x3F, 0x25, 0x2019, 0x201D, 0x2010, 0x2013, 0x2014, 0x2026),
+            array(0x3001, 0x3002, 0x3005, 0x3009, 0x300B, 0x300D, 0x300F, 0x3011, 0x3015, 0x3017, 0x3019, 0x301C, 0x301F, 0x303B),
+            array(0x3041, 0x3043, 0x3045, 0x3047, 0x3049, 0x3063, 0x3083, 0x3085, 0x3087, 0x308E, 0x3095, 0x3096, 0x309B, 0x309C, 0x309D, 0x309E),
+            array(0x30A1, 0x30A3, 0x30A5, 0x30A7, 0x30A9, 0x30C3, 0x30E3, 0x30E5, 0x30E7, 0x30EE, 0x30F5, 0x30F6, 0x30FB, 0x30FC, 0x30FD, 0x30FE),
+            array(0xFF01, 0xFF05, 0xFF09, 0xFF0C, 0xFF0E, 0xFF1A, 0xFF1B, 0xFF1F, 0xFF3D, 0xFF5D, 0xFF5E, 0xFF60, 0xFF61, 0xFF63, 0xFF64, 0xFF65)
+        ));
+        $noEnd = array_flip(array(0x28, 0x5B, 0x7B, 0x2018, 0x201C, 0x3008, 0x300A, 0x300C, 0x300E, 0x3010, 0x3014, 0x3016, 0x3018, 0x301D, 0xFF08, 0xFF3B, 0xFF5B, 0xFF5F, 0xFF62));
+    }
+
+    $ca = pg_picture_tr_wrap_code($a);
+    $cb = pg_picture_tr_wrap_code($b);
+
+    if (isset($noStart[$cb]) || isset($noEnd[$ca])) {
+        return false;
+    }
+
+    return pg_picture_tr_wrap_cjk($ca) || pg_picture_tr_wrap_cjk($cb) || (bool) $thai;
+}
+
+/**
+ * The character indexes of a word at which a Thai word ends inside it (as
+ * keys), null for a word without Thai or without the intl extension. Thai
+ * is written without spaces between words and broken only where a word
+ * ends, which takes a dictionary: ICU's word boundaries, as the editor's
+ * Intl.Segmenter. Twin of the editor's wrapThai(). Pure.
+ *
+ * @param string $word
+ * @param array  $chars its UTF-8 characters
+ * @return array|null
+ */
+function pg_picture_tr_wrap_thai($word, $chars)
+{
+    if (!preg_match('/[\x{0E01}-\x{0E5B}]/u', $word) || !class_exists('IntlBreakIterator')) {
+        return null;
+    }
+
+    $it = IntlBreakIterator::createWordInstance('th');
+
+    if (!$it || ($it->setText($word) === false)) {
+        return null;
+    }
+
+    $bytes = array();
+    $at = 0;
+    $out = array();
+
+    foreach ($chars as $i => $c) {
+        $bytes[$at] = $i;
+        $at += strlen($c);
+    }
+
+    foreach ($it as $offset) {
+        if (isset($bytes[$offset])) {
+            $out[$bytes[$offset]] = true;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The pieces $i to $j of a line, each after its glue (' ' or ''). Pure.
+ *
+ * @param array $w pg_picture_tr_wrap_words()
+ * @param int   $i
+ * @param int   $j
+ * @return string
+ */
+function pg_picture_tr_wrap_join($w, $i, $j)
+{
+    $out = $w['pieces'][$i];
+
+    for ($k = $i + 1; $k < $j; $k++) {
+        $out .= $w['glue'][$k] . $w['pieces'][$k];
+    }
+
+    return $out;
+}
+
+/**
+ * The balanced breaks of a line's pieces: best[k][j] the narrowest widest
+ * line of the first j pieces in k lines, from[k][j] where its last line
  * starts; of two breaks as narrow the later is kept, so the last line is
  * the shorter. Twin of the editor's wrapTable(). Pure but for $measure.
  *
- * @param array    $words
+ * @param array    $w       pg_picture_tr_wrap_words()
  * @param callable $measure a string => its width
- * @return array n, best, from, words
+ * @return array n, best, from, w
  */
-function pg_picture_tr_wrap_table($words, $measure)
+function pg_picture_tr_wrap_table($w, $measure)
 {
-    $n = count($words);
+    $n = count($w['pieces']);
     $seen = array();
     $best = array(1 => array());
     $from = array(1 => array());
-    $seg = function ($i, $j) use (&$seen, $words, $measure) {
+    $seg = function ($i, $j) use (&$seen, $w, $measure) {
         $key = $i . ':' . $j;
 
         if (!isset($seen[$key])) {
-            $w = call_user_func($measure, implode(' ', array_slice($words, $i, $j - $i)));
-            $seen[$key] = is_numeric($w) ? (float) $w : 0.0;
+            $v = call_user_func($measure, pg_picture_tr_wrap_join($w, $i, $j));
+            $seen[$key] = is_numeric($v) ? (float) $v : 0.0;
         }
 
         return $seen[$key];
@@ -164,11 +303,11 @@ function pg_picture_tr_wrap_table($words, $measure)
         }
     }
 
-    return array('n' => $n, 'best' => $best, 'from' => $from, 'words' => $words);
+    return array('n' => $n, 'best' => $best, 'from' => $from, 'w' => $w);
 }
 
 /**
- * The words of a line in $k lines, as the table broke them. Pure.
+ * The pieces of a line in $k lines, as the table broke them. Pure.
  *
  * @param array $t pg_picture_tr_wrap_table()
  * @param int   $k
@@ -181,7 +320,7 @@ function pg_picture_tr_wrap_lines($t, $k)
 
     for (; $k >= 1; $k--) {
         $i = $t['from'][$k][$j];
-        array_unshift($out, implode(' ', array_slice($t['words'], $i, $j - $i)));
+        array_unshift($out, pg_picture_tr_wrap_join($t['w'], $i, $j));
         $j = $i;
     }
 
@@ -189,26 +328,61 @@ function pg_picture_tr_wrap_lines($t, $k)
 }
 
 /**
- * A line's words, null when it is not broken: one word, or more than 40
- * (the balanced break measures every run of its words). Pure.
+ * A line's pieces and the glue before each: its words (at spaces), each
+ * cut where pg_picture_tr_wrap_break() allows (CJK, Thai words); null when it is
+ * not broken: one piece, more than 40 words or 80 pieces (the balanced
+ * break measures every run of its pieces). Twin of the editor's
+ * wrapWords(). Pure.
  *
  * @param string $line
- * @return array|null
+ * @return array|null pieces, glue
  */
 function pg_picture_tr_wrap_words($line)
 {
     $words = array_values(array_filter(explode(' ', $line), function ($w) {
         return $w !== '';
     }));
+    $out = array('pieces' => array(), 'glue' => array());
 
-    return ((count($words) < 2) || (count($words) > 40)) ? null : $words;
+    if (count($words) > 40) {
+        return null;
+    }
+
+    foreach ($words as $word) {
+        $chars = preg_split('//u', $word, -1, PREG_SPLIT_NO_EMPTY);
+
+        if (!is_array($chars)) {
+            // Not UTF-8: the word stays whole.
+            $chars = array($word);
+        }
+
+        $thai = pg_picture_tr_wrap_thai($word, $chars);
+        $out['pieces'][] = $chars[0];
+        $out['glue'][] = ' ';
+        $last = count($out['pieces']) - 1;
+
+        for ($i = 1, $c = count($chars); $i < $c; $i++) {
+            if (pg_picture_tr_wrap_break($chars[$i - 1], $chars[$i], isset($thai[$i]))) {
+                $out['pieces'][] = $chars[$i];
+                $out['glue'][] = '';
+                $last++;
+            } else {
+                $out['pieces'][$last] .= $chars[$i];
+            }
+        }
+    }
+
+    $out['glue'][0] = '';
+
+    return ((count($out['pieces']) < 2) || (count($out['pieces']) > 80)) ? null : $out;
 }
 
 /**
  * A translated text wrapped to $max: each of its own lines wider than $max
- * is broken between words into the fewest lines that fit, balanced (the
- * narrowest widest line); a word is never broken, so a word wider than
- * $max sets the width instead. Twin of M.languageWrap(), run on the same
+ * is broken between words, and in CJK and Thai between characters
+ * (pg_picture_tr_wrap_words()), into the fewest lines that fit, balanced
+ * (the narrowest widest line); a piece is never broken, so a piece wider
+ * than $max sets the width instead. Twin of M.languageWrap(), run on the same
  * fixtures (tests/fixtures/picture_language/wrap.json). Pure but for
  * $measure.
  *
@@ -237,7 +411,7 @@ function pg_picture_tr_language_wrap($text, $max, $measure, &$tables = array())
         }
 
         $t = $tables['=' . $line];
-        // Every word on a line of its own: the widest word.
+        // Every piece on a line of its own: the widest piece.
         $limit = max($max, $t['best'][$t['n']][$t['n']]);
         $k = 1;
 
