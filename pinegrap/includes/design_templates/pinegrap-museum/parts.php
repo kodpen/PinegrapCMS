@@ -195,6 +195,8 @@ $tier_prices = array(
     'family'     => array('USD' => 130, 'EUR' => 120, 'GBP' => 100, 'TRY' => 3300),
     'patron'     => array('USD' => 500, 'EUR' => 460, 'GBP' => 400, 'TRY' => 12500),
 );
+// The amount the cart suggests for a gift (the visitor types their own).
+$gift_prices = array('USD' => 25, 'EUR' => 25, 'GBP' => 20, 'TRY' => 600);
 
 // A price of the template as the shop writes it: the figure for the site's
 // base currency, USD's figure for a currency not listed (the same choice
@@ -666,8 +668,9 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 
 // The footer, on a dark band: the museum in a sentence, how to reach it and
 // its profiles, the exhibitions by state, the collection by department,
-// the visitors' pages and the museum's pages; at the bottom the year, the
-// site's name and the museum's standing.
+// the visitors' pages (the calendar among them) and the museum's pages
+// (volunteering and the accessibility statement among them); at the bottom
+// the year, the site's name and the museum's standing.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $museum, $exhibition_statuses, $department_titles, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
@@ -721,6 +724,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $museum, $
                         $link(lang('Plan Your Visit'), '{{page:visit}}', $plain),
                         $link(lang('Book Timed Entry'), '{{page:book_online}}', $plain),
                         $link(lang('Events'), '{{page:events}}', $plain),
+                        $link(lang('Museum Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('Learning'), '{{page:learning}}', $plain),
                         $link(lang('Book a School Visit'), '{{page:school_visit}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
@@ -731,11 +735,13 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $museum, $
                     $list(array(
                         $link(lang('About Us'), '{{page:about}}', $plain),
                         $link(lang('Support Us'), '{{page:support}}', $plain),
+                        $link(lang('Volunteer'), '{{page:volunteer}}', $plain),
                         $link(lang('News'), '{{page:blog}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Contact Us'), '{{page:contact}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
+                        $link(lang('Accessibility Statement'), '{{page:accessibility}}', $plain),
                     )),
                 )),
             )),
