@@ -54,6 +54,9 @@ define('WS_ASSIST_TOKENS_MAX', 10000000);
 define('WS_ASSIST_CLOSES_DEFAULT', 24);
 define('WS_ASSIST_CLOSES_MAX', 720);
 
+/** People a box may name as the ones who decide on its proposals. */
+define('WS_ASSIST_DECIDERS_MAX', 10);
+
 /** Memory entries one box may name, and filters one list may hold. */
 define('WS_ASSIST_MEMORY_ENTRIES_MAX', 20);
 define('WS_ASSIST_FILTERS_MAX', 10);
@@ -132,7 +135,8 @@ function ws_step_assist_outputs()
  *               channel_id, source, filters, resume, per_run, skip_same,
  *               closes_in, areas, scope, never, tier3, and the Limits
  *               tab's changes_max, time (seconds), steps, tokens (kind,
- *               value), overlap, hours (days, from, to), live, quiet_nothing
+ *               value), overlap, hours (days, from, to), live, quiet_nothing,
+ *               deciders (kind, ids, need), on_close, partial
  */
 function ws_step_assist_normalize($config)
 {
@@ -207,7 +211,47 @@ function ws_step_assist_normalize($config)
         // to do".
         'live'          => $flag($config['live'] ?? null, true),
         'quiet_nothing' => $flag($config['quiet_nothing'] ?? null, false),
+        // Who decides on the rows that propose, what the end of the decision
+        // time does, and whether part of a job's proposals is applied when
+        // the rest is refused. A box saved before has the flow's owner,
+        // Close and Go on with the approved: what it did then.
+        'deciders'    => ws_step_assist_deciders_normalize($config['deciders'] ?? null),
+        'on_close'    => (($config['on_close'] ?? '') === 'apply') ? 'apply' : 'dismiss',
+        'partial'     => (($config['partial'] ?? '') === 'none') ? 'none' : 'go',
     );
+}
+
+/**
+ * "Who decides on rows that propose" as kept: the flow's owner (the person
+ * the flow runs for), chosen people (one of them is enough, or every one of
+ * them approves), or everyone who writes in the report channel and may
+ * change the record. Chosen with nobody named is the flow's owner. Pure.
+ *
+ * @param mixed $deciders
+ * @return array kind owner|chosen|channel, ids int[], need one|all
+ */
+function ws_step_assist_deciders_normalize($deciders)
+{
+    $deciders = is_array($deciders) ? $deciders : array();
+    $kind = (string) ($deciders['kind'] ?? '');
+    $kind = in_array($kind, array('owner', 'chosen', 'channel'), true) ? $kind : 'owner';
+    $ids = array();
+
+    foreach ((($kind === 'chosen') && is_array($deciders['ids'] ?? null)) ? $deciders['ids'] : array() as $id) {
+        $id = (is_int($id) || (is_string($id) && ctype_digit($id))) ? (int) $id : 0;
+
+        if (($id > 0) && !in_array($id, $ids, true) && (count($ids) < WS_ASSIST_DECIDERS_MAX)) {
+            $ids[] = $id;
+        }
+    }
+
+    if (($kind === 'chosen') && empty($ids)) {
+        $kind = 'owner';
+    }
+
+    $need = (($kind === 'chosen') && (($deciders['need'] ?? '') === 'all') && (count($ids) > 1)) ? 'all' : 'one';
+
+    return array('kind' => $kind, 'ids' => $ids, 'need' => $need);
 }
 
 /**
