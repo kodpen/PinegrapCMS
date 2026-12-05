@@ -132,7 +132,7 @@ function test_site_push_secret_reads_only_its_own_message()
 
 	$body = pg_test_function_source('pg_site_push_waiting_message');
 	pg_assert_contains('pg_site_push_subscription_by_secret($secret)', $body, 'the subscription comes from the secret');
-	pg_assert_contains('AND subscription_id = ? AND status = ?', $body, 'it marks only its own pushed row read, so a second read keeps the first time');
+	pg_assert_contains('AND subscription_id = ? AND status = ?', pg_site_push_read_claim_query(7, 1, 1794868200)[0], 'it marks only its own pushed row read, so a second read keeps the first time');
 }
 
 /**

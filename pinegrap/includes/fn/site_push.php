@@ -83,6 +83,11 @@ define('PG_SITE_PUSH_FAILED', 3);
  */
 define('PG_SITE_PUSH_REREAD', 300);
 /**
+ * Times a read asks again when another read took the row it found: two
+ * pushes delivered together wake the worker twice at once.
+ */
+define('PG_SITE_PUSH_READ_TRIES', 3);
+/**
  * Message kinds: news to every subscriber and a test to one device are
  * written here; 2 (stock) and 3 (an order's moment) by their own steps.
  */
@@ -742,6 +747,60 @@ function pg_site_push_waiting_query($subscription_id, $now)
 }
 
 /**
+ * The statement that marks one waiting row read for this wake. Only a row
+ * still unread changes, so of two wakes reading at once one takes it; a
+ * second read keeps the first read's time, so the re-read window does not
+ * move on with every wake. Pure.
+ *
+ * @param int $subscription_id
+ * @param int $message_id
+ * @param int $now
+ * @return array  array(sql, params)
+ */
+function pg_site_push_read_claim_query($subscription_id, $message_id, $now)
+{
+    return array(
+        "UPDATE site_push_queue SET status = ?, fetched_at = ? WHERE message_id = ? AND subscription_id = ? AND status = ?",
+        array(
+            (string) PG_SITE_PUSH_READ,
+            (string) (int) $now,
+            (string) (int) $message_id,
+            (string) (int) $subscription_id,
+            (string) PG_SITE_PUSH_PUSHED,
+        ),
+    );
+}
+
+/**
+ * The row a wake shows: the waiting query's row once this read has marked
+ * it read, or a row read a moment ago as it is (a worker woken twice for one
+ * message). When another wake marked the row first (two pushes delivered
+ * together wake the worker twice at once), the query runs again and finds
+ * the next unread message, so each wake shows its own instead of both the
+ * same one. Pure: the caller passes the query and the claim.
+ *
+ * @param callable $select  function (): array|null, pg_site_push_waiting_query()'s row
+ * @param callable $claim   function (int $message_id): bool, this read marked it
+ * @return array|null
+ */
+function pg_site_push_read_claim($select, $claim)
+{
+    for ($try = 0; $try < PG_SITE_PUSH_READ_TRIES; $try++) {
+        $row = $select();
+
+        if (!$row) {
+            return null;
+        }
+
+        if (((int) $row['status'] === PG_SITE_PUSH_READ) || $claim((int) $row['message_id'])) {
+            return $row;
+        }
+    }
+
+    return null;
+}
+
+/**
  * The message waiting for the browser of a secret, marked read, or null when
  * there is none (the worker then shows its fixed short notification). The
  * url is a path inside the site; the worker opens it on its own origin.
@@ -762,23 +821,22 @@ function pg_site_push_waiting_message($secret)
     }
 
     $now = time();
-    list($sql, $params) = pg_site_push_waiting_query((int) $subscription['id'], $now);
-    $result = db_q($sql, $params);
-    $row = $result ? mysqli_fetch_assoc($result) : null;
+    $subscription_id = (int) $subscription['id'];
+    $row = pg_site_push_read_claim(function () use ($subscription_id, $now) {
+        list($sql, $params) = pg_site_push_waiting_query($subscription_id, $now);
+        $result = db_q($sql, $params);
+        $row = $result ? mysqli_fetch_assoc($result) : null;
+
+        return $row ? $row : null;
+    }, function ($message_id) use ($subscription_id, $now) {
+        list($sql, $params) = pg_site_push_read_claim_query($subscription_id, $message_id, $now);
+
+        return db_q($sql, $params) && ((int) mysqli_affected_rows(db::$con) === 1);
+    });
 
     if (!$row) {
         return null;
     }
-
-    // A second read keeps the first read's time, so the window does not
-    // move on with every wake.
-    db_q("UPDATE site_push_queue SET status = ?, fetched_at = ? WHERE message_id = ? AND subscription_id = ? AND status = ?", array(
-        (string) PG_SITE_PUSH_READ,
-        (string) $now,
-        (string) (int) $row['message_id'],
-        (string) (int) $subscription['id'],
-        (string) PG_SITE_PUSH_PUSHED,
-    ));
 
     db_q("UPDATE site_push_subscription SET last_seen_at = ? WHERE id = ?", array((string) $now, (string) (int) $subscription['id']));
 
