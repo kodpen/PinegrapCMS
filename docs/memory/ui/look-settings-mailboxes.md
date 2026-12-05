@@ -10,7 +10,7 @@ description: Site Settings › E-mail › Mailboxes in look A: the folded rows, 
 
 ## What does a box's row show?
 - A list row (`ws_mail_settings_box_row()`): `pg-icon-tile` with `bi-inbox`, the name, the address, where it is kept and the last check (with the failed check's first sentence), the state pill, then Test connection (a box read from a server and not off) and Edit as `pg-button pg-button-quiet pg-button-sm`, last the "More actions" menu.
-- The pill (`ws_mail_box_state()`): Reading (teal), Off (gray), Sign-in needed (amber: refused or missing password or account), Error (rose). A box with no server has no pill; its line says "Not read from a server".
+- The pill (`ws_mail_box_state()`): Reading (teal), Off (gray), Sign-in needed (amber: refused or missing password or account), Error (rose: the last read failed; a read that left a mail over 25 MB in the server reads Reading, its line naming it). A box with no server has no pill; its line says "Not read from a server".
 - The Mailboxes row's own line and pill (`ws_mail_settings_boxes_face()`): how many boxes; Error, then Sign-in needed, opens the row; else Reading, else Off when all are off.
 - The menu (`ws_mail_box_menu()`): Turn off or Turn on, a divider, Remove in danger (`workspace/mail-box-remove.md`).
 - "Add a mailbox": quiet small button in the Mailboxes row's header; since EM5 (#11175) it opens the three-step sheet Choose, Sign in, Details (`workspace/mail-add-sheet.md`). An empty list shows "No mailbox yet." in the Design examples' empty state.
