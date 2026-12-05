@@ -608,6 +608,20 @@ function pg_payment_paypal_complete_with($order, $amount, $return, $state, $sett
             // answered by PayPal with the first result.
             $capture = pg_payment_paypal_call($http, $settings, $token['token'], 'POST', '/v2/checkout/orders/' . $paypal_id . '/capture', array(), 'pg-capture-' . $paypal_id);
 
+            if (!$capture['ok'] && ($capture['code'] === 'ORDER_ALREADY_CAPTURED')) {
+                // Another return captured it at the same moment (before PayPal
+                // kept that answer under the request id): what was taken is
+                // read from the order; a read that does not show it keeps the
+                // wait.
+                $again = pg_payment_paypal_call($http, $settings, $token['token'], 'GET', '/v2/checkout/orders/' . $paypal_id);
+
+                if ($again['ok'] && isset($again['body']['id'], $again['body']['status']) && ($again['body']['id'] === $paypal_id) && ($again['body']['status'] === 'COMPLETED')) {
+                    return pg_payment_paypal_capture_answer($order, $amount, $started, $again['body'], $settings, $http, $token['token'], $state);
+                }
+
+                return pg_payment_paypal_refused($order, lang('The payment could not be verified. Please try again.'), $capture['message'], $capture['code'], $state);
+            }
+
             if (!$capture['ok']) {
                 // Not reached, a server error or an answer that cannot be
                 // read: the capture may have been made, so the wait goes on
@@ -822,6 +836,13 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
 
     $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
     $reference = ($call['ok'] && isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
+
+    // A server error, an answer without PayPal's error code (not JSON) or a
+    // 2xx that names no refund status: the refund may have been made, so the
+    // caller books it unconfirmed instead of offering it again.
+    if ((!$call['ok'] && (($call['status'] >= 500) || ($call['code'] === ''))) || ($call['ok'] && ($refund_status === ''))) {
+        return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => ($call['message'] !== '') ? $call['message'] : 'refund answer without a status'));
+    }
 
     if (!in_array($refund_status, array('COMPLETED', 'PENDING'), true) || ($reference === '')) {
         $message = ($call['message'] !== '') ? $call['message'] : 'refund ' . ($refund_status !== '' ? $refund_status : 'not made');
