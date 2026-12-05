@@ -283,7 +283,9 @@ function pg_search_audits_log_since($now, $state)
     $since = (int) $now - (8 * 86400);
 
     if (is_array($state)) {
-        $start = isset($state['last_started']) ? (int) $state['last_started'] : (isset($state['started']) ? (int) $state['started'] : 0);
+        // last_started is 0 until a pass has finished (pg_a11y_run()): the
+        // pass going is then the only one the card speaks of.
+        $start = !empty($state['last_started']) ? (int) $state['last_started'] : (isset($state['started']) ? (int) $state['started'] : 0);
         $since = max($since, $start);
     }
 
@@ -758,7 +760,23 @@ function pg_search_audits_refuse($code, $message, $status)
 }
 
 /**
- * Gate of a JSON request: a signed-in manager or above, read from the
+ * Whether the account a JSON request's session names may use the screen: a
+ * manager or above whose account is not disabled. Pure.
+ *
+ * @param array|null $row user_role and, once the column exists, user_disabled_at.
+ * @return bool
+ */
+function pg_search_audits_gate_allows($row)
+{
+    if (!is_array($row) || !isset($row['user_role']) || pg_user_is_disabled($row)) {
+        return false;
+    }
+
+    return (int) $row['user_role'] < 3;
+}
+
+/**
+ * Gate of a JSON request: a signed-in manager or above, not disabled, read from the
  * session (the run endpoint signs nobody in, so no user is loaded there),
  * and the session's token posted with it. Refuses in JSON otherwise.
  *
@@ -772,7 +790,14 @@ function pg_search_audits_json_gate()
         pg_search_audits_refuse('session', lang('Your session has expired. Reload the page and sign in again.'), 401);
     }
 
-    if (db_value("SELECT user_id FROM user WHERE (user_id = '" . $user_id . "') AND (user_role < '3')") == '') {
+    // The session outlives a disabled account (validate_user() ends it on the
+    // next screen), so the account is read again here.
+    $row = db_item(
+        "SELECT user_role" . (pg_user_has_disabled_at() ? ', user_disabled_at' : '') . "
+        FROM user
+        WHERE user_id = '" . $user_id . "'");
+
+    if (!pg_search_audits_gate_allows($row)) {
         pg_search_audits_refuse('denied', lang('Access denied.'), 403);
     }
 
