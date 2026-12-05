@@ -12,6 +12,7 @@ description: The site as an OAuth 2.1 server (oauth.php, includes/oauth/, 2026.4
 
 ## How are resources kept apart? (RFC 8707)
 - A token is issued for one resource, `integration` or `mcp` (`pg_oauth_resource_addresses()`; the first address of each is the one given out, `pg_oauth_resources()`). A new resource (a new MCP endpoint) gets a key and its addresses there, and its entry file defines `PG_OAUTH_RESOURCE`; `api_device_oauth_check()` refuses a token of another resource with 401.
+- A code whose authorization request named no resource gets its tokens for the resource the token request names (`pg_oauth_issued_resource()`, RFC 8707 2.2); before the 2026-12-05 bug hunt they were good on every resource. Named nowhere: every resource.
 - Compare resources with `pg_oauth_resource_key()`, never as written: the MCP server has two addresses, each a resource of its own name with one key.
 
 ## How do the OAuth endpoints answer?
