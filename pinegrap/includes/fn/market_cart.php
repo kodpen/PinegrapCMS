@@ -40,7 +40,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param float|string $exchange_rate units of the currency for one base unit (currencies.exchange_rate)
  * @param string       $rounding      the market's rule
  * @param string       $base          BASE_CURRENCY_CODE
- * @return array|null  market_id, code ('' for base), rate, rounding
+ * @return array|null  market_id, code ('' for base), rate, rounding, step (the
+ *                     currency's smallest unit in hundredths, pg_currency_minor_step();
+ *                     1 for the base currency, whose amounts are kept as typed)
  */
 function pg_market_cart_state_for($market_id, $code, $exchange_rate, $rounding, $base)
 {
@@ -65,6 +67,7 @@ function pg_market_cart_state_for($market_id, $code, $exchange_rate, $rounding, 
         'code'      => $code,
         'rate'      => $rate,
         'rounding'  => pg_market_rounding_code($rounding),
+        'step'      => ($code === '') ? 1 : pg_currency_minor_step($code),
     );
 }
 
@@ -82,14 +85,15 @@ function pg_market_cart_price_for($state, $base_minor)
         return (int) round(is_numeric($base_minor) ? (float) $base_minor : 0.0);
     }
 
-    return pg_market_price_minor($base_minor, $state['rate'], $state['rounding']);
+    return pg_market_price_minor($base_minor, $state['rate'], $state['rounding'], $state['step'] ?? 1);
 }
 
 /**
  * Any other base amount in the cart's currency: an offer's amount or
  * threshold, a shipping rate, a member's agreed price. Converted at the
- * rate and rounded half away from zero to minor units, never by the
- * market's rule. As it is without a market. Pure.
+ * rate and rounded half away from zero to the currency's smallest unit
+ * (whole units of a currency without decimals), never by the market's
+ * rule. As it is without a market. Pure.
  *
  * @param array|null $state
  * @param int|string $base_minor
@@ -103,7 +107,44 @@ function pg_market_cart_amount_for($state, $base_minor)
         return (int) round($base_minor);
     }
 
-    return (int) round($base_minor * $state['rate']);
+    return pg_round_to_step((int) round($base_minor * $state['rate']), $state['step'] ?? 1);
+}
+
+/**
+ * The smallest unit of a cart's currency in stored hundredths: 100 for a
+ * market cart in a currency without decimals, 1 for any other cart. Pure.
+ *
+ * @param array|null $state
+ * @return int
+ */
+function pg_market_cart_step_for($state)
+{
+    return ($state === null) ? 1 : (int) ($state['step'] ?? 1);
+}
+
+/**
+ * The smallest unit of the session's (or an order's) cart currency.
+ *
+ * @param int|null $order_id  the session's cart when omitted
+ * @return int
+ */
+function pg_market_cart_step($order_id = null)
+{
+    return pg_market_cart_step_for(pg_market_cart($order_id));
+}
+
+/**
+ * An amount the cart works out in its own currency (a percentage taken off,
+ * the card surcharge) rounded half away from zero to the currency's
+ * smallest unit. As it is outside a market cart in such a currency.
+ *
+ * @param int|float $minor
+ * @param int|null  $order_id
+ * @return int|float
+ */
+function pg_market_cart_round($minor, $order_id = null)
+{
+    return pg_round_to_step($minor, pg_market_cart_step($order_id));
 }
 
 /**
@@ -407,7 +448,7 @@ function pg_market_cart_price($base_minor, $product_id = 0)
     $state = pg_market_cart();
     $fixed = ($state === null) ? null : pg_market_fixed_price($state['market_id'], $product_id);
 
-    return ($fixed !== null) ? $fixed : pg_market_cart_price_for($state, $base_minor);
+    return ($fixed !== null) ? pg_round_to_step($fixed, pg_market_cart_step_for($state)) : pg_market_cart_price_for($state, $base_minor);
 }
 
 /**
@@ -461,7 +502,7 @@ function pg_market_cart_typed_minor($typed_major)
     pg_market_cart_sync();
 
     if (pg_market_cart() !== null) {
-        return (int) round($typed_major * 100);
+        return pg_round_to_step((int) round($typed_major * 100), pg_market_cart_step());
     }
 
     $rate = (defined('VISITOR_CURRENCY_EXCHANGE_RATE') && ((float) VISITOR_CURRENCY_EXCHANGE_RATE > 0)) ? (float) VISITOR_CURRENCY_EXCHANGE_RATE : 1.0;

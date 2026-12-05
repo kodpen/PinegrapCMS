@@ -4,8 +4,9 @@
  *
  * Source check for the Workspace channel screen's shell: the header, the
  * bars under it and the tabs are one card (.ws-channel-card, drawn by
- * drawCenter() in workspace.js), the channel's colour sits on that card as
- * a wash from the side its sign stands on and no longer as a top stripe,
+ * drawCenter() in workspace.js) with no fill, line or shadow of its own,
+ * the channel's colour is three tones of it on the tile, the chosen tab and
+ * the chosen side row,
  * the tabs are the rounder look's track, the day mark is a chip without rules and the writing
  * box is a card.
  *
@@ -72,8 +73,10 @@ function test_workspace_channel_look_card_holds_header_bars_and_tabs()
 	$css = workspace_channel_look_css();
 	$card = workspace_channel_look_block($css, '.ws-channel-card');
 
-	pg_assert_contains('border: 1px solid', $card, 'the card has a border');
-	pg_assert_contains('border-radius:', $card, 'and round corners');
+	pg_assert_contains('border: 1px solid transparent;', $card, 'the head and tabs have no card: no line');
+	pg_assert_contains('background: none;', $card, 'no fill');
+	pg_assert_contains('box-shadow: none;', $card, 'no shadow');
+	pg_assert_contains('border-radius:', $card, 'its corners stay for the bars inside it');
 	pg_assert_contains('flex-shrink: 0;', $card, 'and keeps its height when the screen is short');
 	pg_assert_false(strpos($card, 'max-width') !== false, 'panel screens stay full width');
 	pg_assert_contains('.ws-channel-card > .alert', $css, 'the bars are drawn as rows of the card');
@@ -97,13 +100,26 @@ function test_workspace_channel_look_colour_is_on_the_card()
 	pg_assert_contains("card.removeAttribute('data-ws-colored');", $refresh, 'with the mark');
 
 	$css = workspace_channel_look_css();
-	$colored = workspace_channel_look_block($css, '.ws-channel-card[data-ws-colored]');
 
-	pg_assert_contains('var(--ws-ch)', $colored, 'a coloured card takes the colour on its border and wash');
-	pg_assert_contains('--ws-wash-from: to right;', $colored, 'the wash starts on the sign\'s side');
-	pg_assert_contains('linear-gradient(var(--ws-wash-from)', $colored, 'and fades across the card');
-	pg_assert_contains('[dir="rtl"] .ws-channel-card[data-ws-colored] {', $css, 'and from the other side right to left');
-	pg_assert_contains('html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {', $css, 'the dark theme has its own strengths');
+	pg_assert_false(strpos($css, '.ws-channel-card[data-ws-colored] {') !== false, 'no wash or coloured line across the head');
+	pg_assert_false(strpos($css, '--ws-wash') !== false, 'the wash strengths are gone');
+
+	// The channel's colour in three tones: the tile strongest, the chosen tab soft, the chosen side row softest.
+	$tile = workspace_channel_look_block($css, '.ws-channel-card[data-ws-colored] .ws-head-icon');
+
+	pg_assert_contains('color-mix(in srgb, var(--ws-ch) var(--pg-tint-from), transparent)', $tile, 'the tile is the strongest tone');
+	pg_assert_contains('color-mix(in srgb, var(--ws-ch) 75%, var(--pg-fg-emphasis))', $tile, 'its sign drawn toward the text colour');
+
+	$tab = workspace_channel_look_block($css, '.ws-channel-card[data-ws-colored] .ws-tabs > .pg-seg-item.active');
+
+	pg_assert_contains('color-mix(in srgb, var(--ws-ch) var(--pg-tint-to), transparent)', $tab, 'the chosen tab the soft tone');
+	pg_assert_contains('inset 0 0 0 1px color-mix(in srgb, var(--ws-ch) var(--pg-tint-line), transparent)', $tab, 'with a line of it');
+
+	$side = workspace_channel_look_block($css, '.ws-menu-side .ws-channel-link.active[data-ws-colored]');
+
+	pg_assert_contains('color-mix(in srgb, var(--ws-ch) var(--pg-tint-select), transparent)', $side, 'the chosen side row the softest');
+	pg_assert_contains('box-shadow: none;', $side, 'with no line');
+	pg_assert_false(strpos($tile . $tab . $side, 'ws-accent') !== false, 'the Workspace violet is on none of them');
 }
 
 function test_workspace_channel_look_tabs_are_pills()
@@ -371,4 +387,23 @@ function test_workspace_channel_panes_notes_tab_has_gaps()
 	pg_assert_contains('gap: var(--ws-space-3, .75rem);', workspace_channel_look_block($css, '.ws-pane-notes'), 'the bar and the list have a gap');
 	pg_assert_contains('flex-direction: column;', workspace_channel_look_block($css, '.ws-pane-notes'), 'the pane stacks its parts');
 	pg_assert_contains('gap: var(--ws-space-3, .75rem);', workspace_channel_look_block($css, '.ws-pane-notes .ws-cn-bar'), 'the search and Write a note have a gap');
+}
+
+function test_workspace_channel_look_message_has_no_bubble()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$css = workspace_channel_look_css();
+
+	pg_assert_false(strpos($js, 'ws-msg-bubble') !== false, 'no message body is marked as a bubble');
+	pg_assert_false(strpos($css, '.ws-msg-bubble') !== false, 'and no rule draws one');
+	pg_assert_contains('max-width: 90rem;', workspace_channel_look_block($css, '.ws-pane-messages:not(.ws-thread-pane) > .ws-msg'), 'the message box keeps its width');
+}
+
+function test_workspace_channel_look_tick_box_left_of_the_avatar()
+{
+	$css = workspace_channel_look_css();
+
+	pg_assert_contains('padding-left: 2rem;', workspace_channel_look_block($css, '.ws-pane-selecting .ws-msg.ws-msg-choosable'), 'the tick box has room of its own left of the avatar, past .ws-msg\'s padding');
+	pg_assert_false((bool) preg_match('/\n\.ws-msg-choosable \{/', $css), 'no weaker rule that .ws-msg\'s padding beats');
+	pg_assert_contains('top: .2rem;', workspace_channel_look_block($css, '.ws-pane-selecting .ws-msg-follow.ws-msg-choosable::before'), 'level with a following line');
 }

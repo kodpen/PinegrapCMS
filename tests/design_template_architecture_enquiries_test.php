@@ -101,10 +101,10 @@ function test_architecture_enquiries_pages_and_widgets()
 {
 	$d = _test_aie_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'consultation', 'consultation_view', 'my_consultations',
+	pg_assert_same(array('enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries', 'consultation', 'book_online', 'consultation_view', 'my_consultations',
 		'staff_consultations', 'privacy', 'email_enquiry_new', 'email_enquiry_received', 'email_consultation_new', 'email_consultation_received',
 		'email_reply'), array_keys($d['pages']));
-	pg_assert_same(array('enquiry_form', 'enquiry_detail', 'enquiry_messages', 'my_enquiries_list', 'staff_enquiries_list',
+	pg_assert_same(array('booking_slots', 'enquiry_form', 'enquiry_detail', 'enquiry_messages', 'my_enquiries_list', 'staff_enquiries_list',
 		'consultation_form', 'consultation_detail', 'consultation_messages', 'my_consultations_list', 'staff_consultations_list',
 		'email_enquiry_admin', 'email_enquiry_client', 'email_consultation_admin', 'email_consultation_client', 'email_comment'), array_keys($d['widgets']));
 	pg_assert_same('public', $d['pages']['privacy']['folder']);

@@ -96,7 +96,7 @@ function test_architecture_public_links_name_template_pages()
 {
 	$keys = array(
 		'home', 'services', 'studio', 'team', 'process', 'awards', 'faq',
-		'projects', 'project', 'enquiry', 'my_enquiries', 'consultation', 'privacy',
+		'projects', 'project', 'enquiry', 'my_enquiries', 'consultation', 'book_online', 'privacy',
 		'careers', 'job', 'application', 'my_applications', 'staff', 'project_new', 'staff_enquiries',
 		'staff_consultations', 'job_new', 'staff_applications', 'blog_new', 'inbox',
 		'contact', 'newsletter', 'blog', 'blog_post', 'search', 'my_account', 'login', 'register',

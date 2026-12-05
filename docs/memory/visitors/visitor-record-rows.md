@@ -11,6 +11,7 @@ module: visitor_records
 ## Which lists rank records among the pages?
 - Visitors "Most viewed pages" (`includes/visitors/content.php`): one read of the content rollup holds pages (`item_type = ''`) and records (`item_type = 'form'`), grouped per record and per page, largest first. The separate "Form entries" list is gone.
 - The Dashboard's "Most Visited" (`widget_5.php`, old dashboard) and the new dashboard's Visitors card "Most read", and `GET /reports/top-content`: `pg_visitor_record_top_content()` over `pg_visitor_top_content()`.
+- That read groups by recorded name too, and an hourly bucket keeps its first view's name, so one record comes as several rows (drawing page name, pretty and `?r=` address). `pg_visitor_record_merge_rows()` adds them into one row on the record's own address with the most views and ranks again (#13473).
 - The page that draws the records leaves the list while one of its records is in it (`pg_visitor_record_drop_drawing()`: a page row whose page id a record row was counted on). A home page keeps its row. Lists are read `PG_VISITOR_RECORDS_SPARE` (20) rows deeper and cut after.
 
 ## How do the address lists find a record?

@@ -1009,3 +1009,94 @@ function ws_task_stage_fields($task)
         'stage_name' => ($stage !== null) ? (string) $stage['name'] : null,
     );
 }
+
+/**
+ * The name a task's column adds where a task shows outside its own column
+ * (My Tasks, the List view, a card grouped by person or date): the column's
+ * name, or '' when the channel made no column or the column is named as its
+ * status, so the status alone says it. The status's English name counts too:
+ * a column written by ws_channel_stages_ensure() in one language and read in
+ * another still reads as its status. Pure.
+ *
+ * @param array|null $stage        the task's column (ws_task_stage())
+ * @param string     $status_label the task's status as it reads
+ * @return string
+ */
+function ws_channel_stage_chip($stage, $status_label)
+{
+    if (!is_array($stage) || ((int) ($stage['id'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    $name = trim((string) ($stage['name'] ?? ''));
+    $lower = function ($text) {
+        return function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
+    };
+
+    $english = array('todo' => 'To do', 'doing' => 'In progress', 'waiting' => 'Waiting', 'done' => 'Done', 'cancelled' => 'Cancelled');
+    $same = array($lower(trim((string) $status_label)), $lower($english[(string) ($stage['status'] ?? '')] ?? ''));
+
+    if (($name === '') || in_array($lower($name), $same, true)) {
+        return '';
+    }
+
+    return $name;
+}
+
+/**
+ * What a task's brief adds about its column to the event fields: the
+ * column's tone and the name it shows outside its column
+ * (ws_channel_stage_chip()); '' for both when the channel made none.
+ *
+ * @param array $task
+ * @return array stage_id, stage_name, stage_tone, stage_chip
+ */
+function ws_task_stage_brief_fields($task)
+{
+    $stage = ws_task_stage($task);
+
+    return ws_task_stage_fields($task) + array(
+        'stage_tone' => ($stage !== null) ? (string) $stage['tone'] : '',
+        'stage_chip' => ws_channel_stage_chip($stage, ws_task_status_label((string) $task['status'])),
+    );
+}
+
+/**
+ * The task drawer's status menu over a channel's own columns: one group a
+ * status in the statuses' order, each with its columns in the board's
+ * order. Empty when the channel made no column, so the drawer offers the
+ * five statuses as before. Pure.
+ *
+ * @param array[] $stages   the channel's own columns (ws_channel_stages())
+ * @param array   $statuses status => label (ws_task_statuses())
+ * @return array[] status, label, tone, stages (id, name, tone)
+ */
+function ws_channel_stage_menu($stages, $statuses)
+{
+    $own = array_values(array_filter((array) $stages, function ($stage) {
+        return (int) ($stage['id'] ?? 0) > 0;
+    }));
+
+    if (empty($own)) {
+        return array();
+    }
+
+    $own = ws_channel_stages_sorted($own);
+    $groups = array();
+
+    foreach ((array) $statuses as $status => $label) {
+        $rows = array();
+
+        foreach ($own as $stage) {
+            if ((string) $stage['status'] === (string) $status) {
+                $rows[] = array('id' => (int) $stage['id'], 'name' => (string) $stage['name'], 'tone' => (string) $stage['tone']);
+            }
+        }
+
+        if (!empty($rows)) {
+            $groups[] = array('status' => (string) $status, 'label' => (string) $label, 'tone' => ws_channel_stage_status_tone($status), 'stages' => $rows);
+        }
+    }
+
+    return $groups;
+}

@@ -28,6 +28,7 @@ module: look_examples
 - `ws_bar_new_html()` (the round filled "new" of a list bar under 576 px, `sm:d-none`, beside the worded `d-none sm:d-inline-flex` button) and `ws_more_menu_html()` (a "⋯" and its menu, icon and word per item, danger last under a divider) in `includes/workspace/screen.php`; `.ws-bar-list` orders a `.ws-bar` as board L1 under 576 px. RL9 and RL10 reuse them (`workspace/workflow-tables-data-list.md`).
 
 ## What do the later steps do?
+- `--pg-radius-bubble` stays a token of the Design examples screen; a channel's message has no bubble since #13399 (`workflow/decisions-made-workspace-57.md`).
 - RL2 to RL11 put `.pg-round` on their part's container and use the corner tokens for bubbles, chips, task cards, columns, menus, dialogs and the bottom sheet; a row under 576 px holds what fits at 375 px, the rest in a "⋯" menu or a second line (R0 line 7).
 
 Related: docs/memory/ui/look-type-and-recipes.md, docs/memory/ui/look-design-examples.md, docs/memory/ui/panel-radius-tokens.md, docs/memory/plans/workspace-rounder-look.md

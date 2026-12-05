@@ -18,7 +18,7 @@ description: Who gives out work since 2026-12-04, by kind of work, never by name
 ## How do the two keep clear of each other?
 - A hunt's area is picked outside the files and screens a plan step in flight changes, and outside the open version's migration file; the open PRs and `php tools/free_work.php` show them. On 2026-12-04: the Workspace screens, forms, record pages, the template Publish.
 - The running list of hunt areas is a note of the agent channel, kept by the coordinators: a taken area is added there, a finished one struck with its PR. Earlier hunts: `bug-hunt-areas-*.md`.
-- The queue limit of 25 open PRs is one for both. Above 20 counted PRs no new hunt is started; a plan step goes before a hunt.
+- The queue limit is one for all (`queue-limit.md`: 40 open PRs). Above 35 counted PRs no new hunt is started; a plan step goes before a hunt.
 - Two PRs on one file: the merging session holds one back and says so in the channel.
 - What counts as a worker is unchanged (`coordinator-workers.md`).
 

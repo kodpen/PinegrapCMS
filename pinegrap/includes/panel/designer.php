@@ -1175,7 +1175,8 @@ function pg_panel_designer($request, $action)
                         pg_design_template_replace_tabs(isset($request['tabs']) ? $request['tabs'] : array()),
                         (isset($request['rows']) && is_array($request['rows'])) ? $request['rows'] : array())
                     : null)
-                : pg_design_template_replace_preview($ts_tpl, $user);
+                : pg_design_template_replace_preview($ts_tpl, $user,
+                    (isset($request['tabs']) && is_array($request['tabs'])) ? pg_design_template_replace_tabs($request['tabs']) : null);
             $ts_items = $ts_run ? pg_design_template_publish_run($ts_tpl, $user) : pg_design_template_publish_preview($ts_tpl, $user);
             if ($ts_run && $ts_replace) {
                 $ts_items = array_merge($ts_replace['items'], $ts_items);

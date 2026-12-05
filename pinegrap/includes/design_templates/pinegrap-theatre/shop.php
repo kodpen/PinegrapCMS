@@ -4,11 +4,13 @@
  *
  * Design template "Theatre", its shop: the catalog (the Tickets group, a
  * product for each ticket band of $tickets; the Friends group, a product
- * for each tier of $tiers; the Gift Vouchers group, a product for each
- * voucher of $gift_vouchers), the tickets and friends pages, the product,
- * cart, checkout and order pages and the order receipt e-mail. Included
- * after parts.php and mail.php in the same scope; returns
- * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
+ * for each tier of $tiers; the Gift Cards group, a gift card product for
+ * each card of $gift_cards; the Gifts to the Theatre group, a donation
+ * product for each gift of $theatre_gifts), the tickets and friends pages,
+ * the product page with its reviews, the cart, checkout and order pages and
+ * the order receipt e-mail. Included after parts.php and mail.php in the
+ * same scope; returns array('pages' => ..., 'widgets' => ..., 'catalog' =>
+ * ...).
  *
  * Every page and widget here needs the shop: the shared parts and the
  * public pages never link them (the visit and support pages say the
@@ -16,12 +18,14 @@
  * dead link.
  *
  * The prices are parts.php's own ($ticket_prices, $tier_prices) and the
- * vouchers' here: the cards write them with $money(), the products are
- * made from the same figures, so the page and the cart show one amount.
- * A ticket bought online is a seat in its band, not a date: the receipt is
- * changed for a seat at the box office for any performance of the season.
- * Friends cards and vouchers are sent by e-mail: nothing is shipped, so
- * the checkout asks for no delivery address.
+ * gift cards' and gifts' here: the cards write them with $money(), the
+ * products are made from the same figures, so the page and the cart show
+ * one amount. A ticket bought online is a seat in its band, not a date: a
+ * ticket product gives a ticket with its code ('gives_tickets', while
+ * Tickets is on under Site Settings, Features), changed for a seat at the
+ * box office for any performance of the season. A gift card is sent by
+ * e-mail with its code; a gift's amount is typed in the cart. Nothing is
+ * shipped, so the checkout asks for no delivery address.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -35,20 +39,39 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 $shop_pages = array();
 
-// The gift vouchers: an amount towards tickets, sold only with the shop.
-$gift_vouchers = array(
-    'night'     => array('title' => lang('Theatre Gift Voucher: a Night Out'),
-        'text'  => lang('Enough for a seat in the circle and an interval drink, valid for a year.'),
+// A section that fades in as it comes into view.
+$shop_fade = array('_fx' => array('effect' => 'fade', 'trigger' => 'view'));
+
+// The gift cards: an amount towards tickets, sold only with the shop. A
+// gift card product ('gift_card') sends the recipient an e-mail with its
+// code when the order completes, spent at the checkout of the shop.
+$gift_cards = array(
+    'night'     => array('title' => lang('Theatre Gift Card: a Night Out'),
+        'text'  => lang('Enough for a seat in the circle and an interval drink, sent by e-mail with its code.'),
         'price' => array('USD' => 50, 'EUR' => 45, 'GBP' => 40, 'TRY' => 1200)),
-    'two_seats' => array('title' => lang('Theatre Gift Voucher: Two Seats'),
-        'text'  => lang('Two seats in the stalls for any production of the season, valid for a year.'),
+    'two_seats' => array('title' => lang('Theatre Gift Card: Two Seats'),
+        'text'  => lang('Two seats in the stalls for any production of the season, sent by e-mail with its code.'),
         'price' => array('USD' => 100, 'EUR' => 90, 'GBP' => 80, 'TRY' => 2400)),
+);
+
+// The gifts to the theatre: donation products, whose amount the giver
+// types in the cart; the price is only the amount the cart suggests.
+$theatre_gifts = array(
+    'doors'   => array('title' => lang('Keep the Doors Open'),
+        'text'  => lang('A gift towards the free and low-price seats that keep the theatre open to everyone.'),
+        'icon'  => 'bi-door-open',
+        'price' => array('USD' => 25, 'EUR' => 25, 'GBP' => 20, 'TRY' => 600)),
+    'writing' => array('title' => lang('Support New Writing'),
+        'text'  => lang('A gift towards the commissions, readings and rehearsals of new plays.'),
+        'icon'  => 'bi-pen',
+        'price' => array('USD' => 50, 'EUR' => 45, 'GBP' => 40, 'TRY' => 1200)),
 );
 
 // ── The catalog ─────────────────────────────────────────────────────────
 // Made once when the template is first opened (_pg_tpl_catalog()): the
-// Tickets, Friends and Gift Vouchers groups under the site's top group,
-// each product found again by its SKU, in the order of the data.
+// Tickets, Friends, Gift Cards and Gifts to the Theatre groups under the
+// site's top group, each product found again by its SKU, in the order of
+// the data.
 $ticket_products = array();
 foreach ($tickets as $key => $t) {
     $ticket_products[] = array(
@@ -57,6 +80,7 @@ foreach ($tickets as $key => $t) {
         'description' => $t['who'] . '. ' . $t['view'] . '.',
         'price'       => $ticket_prices[$key],
         'shippable'   => false,
+        'gives_tickets' => true,
         'featured'    => $key === 'stalls',
         'keywords'    => lang('ticket, seat, play, musical, theatre, performance'),
     );
@@ -73,16 +97,41 @@ foreach ($tiers as $key => $t) {
         'keywords'    => lang('friends, membership, priority booking, support, patron'),
     );
 }
-$voucher_products = array();
-foreach ($gift_vouchers as $key => $v) {
-    $voucher_products[] = array(
-        'sku'         => 'THEATRE-GIFT-' . strtoupper($key),
+// The gift card's e-mail: ^^amount^^ is the bare figure, so the e-mail
+// writes the currency sign itself, as a character, not the entity the
+// setting may hold (&#8378;): the e-mail is plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for the theatre'), $card_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for the theatre.'), $card_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout when you buy tickets online.'),
+    )),
+);
+$gift_card_products = array();
+foreach ($gift_cards as $key => $v) {
+    $gift_card_products[] = array(
+        'sku'         => 'THEATRE-GIFTCARD-' . strtoupper($key),
         'title'       => $v['title'],
         'description' => $v['text'],
         'price'       => $v['price'],
-        'shippable'   => false,
+        'gift_card'   => $card_email,
         'featured'    => $key === 'two_seats',
-        'keywords'    => lang('gift voucher, gift, present, theatre tickets'),
+        'keywords'    => lang('gift card, gift voucher, gift, present, theatre tickets'),
+    );
+}
+$gift_products = array();
+foreach ($theatre_gifts as $key => $g) {
+    $gift_products[] = array(
+        'sku'         => 'THEATRE-DONATE-' . strtoupper($key),
+        'title'       => $g['title'],
+        'description' => $g['text'],
+        'price'       => $g['price'],
+        'donation'    => true,
+        'featured'    => $key === 'doors',
+        'keywords'    => lang('donation, donate, gift, support, charity, theatre'),
     );
 }
 $catalog = array(
@@ -90,7 +139,8 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('Change your receipt for a seat in its band at the box office, for any performance of the season while seats remain.'),
-        lang('Friends join for a year from the day of the order; your friends card and a gift voucher come by e-mail within two working days.'),
+        lang('Friends join for a year from the day of the order and your friends card comes by e-mail within two working days; a gift card comes by e-mail with its code.'),
+        lang('A gift to the theatre: type the amount you give in the cart; the suggested amount is only a start.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
@@ -106,11 +156,17 @@ $catalog = array(
             'description' => lang('A year of priority booking, no booking fees and a closer part in the theatre\'s work.'),
             'products'    => $friend_products,
         ),
-        'vouchers' => array(
+        'gift_cards' => array(
             'parent'      => 'root',
-            'title'       => lang('Gift Vouchers'),
-            'description' => lang('An evening at the theatre as a present, sent by e-mail.'),
-            'products'    => $voucher_products,
+            'title'       => lang('Gift Cards'),
+            'description' => lang('An evening at the theatre as a present, sent by e-mail with its code.'),
+            'products'    => $gift_card_products,
+        ),
+        'gifts' => array(
+            'parent'      => 'root',
+            'title'       => lang('Gifts to the Theatre'),
+            'description' => lang('Give what you choose towards the theatre\'s work; type the amount in the cart.'),
+            'products'    => $gift_products,
         ),
     ),
 );
@@ -120,8 +176,8 @@ $catalog = array(
 // How a ticket bought online works, in three steps.
 $ticket_steps = array(
     $step(1, lang('Choose your seats'), lang('One ticket for each person, in the part of the house you like; children need a ticket too.')),
-    $step(2, lang('Pay online'), lang('The receipt comes by e-mail at once, with the order number.')),
-    $step(3, lang('Pick your performance'), lang('At the box office or on the phone, name the order number and choose the date; your seats are kept at the desk.')),
+    $step(2, lang('Pay online'), lang('The receipt comes by e-mail at once, with a link to your tickets and their codes.')),
+    $step(3, lang('Pick your performance'), lang('At the box office or on the phone, show a ticket\'s code and choose the date; your seats are kept at the desk.')),
 );
 
 $shop_pages[] = array(
@@ -130,7 +186,7 @@ $shop_pages[] = array(
     'name'             => lang('tickets'),
     'folder'           => 'public',
     'title'            => lang('Tickets'),
-    'meta_description' => lang('Theatre tickets for every part of the house and gift vouchers: buy online, then pick your performance at the box office.'),
+    'meta_description' => lang('Theatre tickets for every part of the house and gift cards: buy online, then pick your performance at the box office.'),
     'tree'             => $page(array(
         $page_header(lang('Tickets'), lang('Buy your seats online and choose the performance at the box office. Friends book before anyone else.')),
         $el('section', 'py-5', lang('Products'), array(
@@ -158,13 +214,13 @@ $shop_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
-        $el('section', 'py-5', lang('Gift Vouchers'), array(
+        $el('section', 'py-5', lang('Gift Cards'), array(
             $container(array(
-                $section_header(lang('Give the theatre'), lang('Gift vouchers')),
-                $para(lang('A voucher is sent by e-mail within two working days, with its code; it pays for tickets to any production for a year.'), 'lead text-body-secondary mb-4'),
-                $widget('voucher_catalog'),
+                $section_header(lang('Give the theatre'), lang('Gift cards')),
+                $para(lang('A gift card is sent by e-mail with its code on the day you choose; it pays for tickets to any production at the checkout.'), 'lead text-body-secondary mb-4'),
+                $widget('gift_card_catalog'),
             )),
-        ), $searchable('th-vouchers', lang('gift, present, voucher, gift card, birthday'))),
+        ), array_merge($searchable('th-gift-cards', lang('gift, present, voucher, gift card, birthday')), $shop_fade)),
     )),
 );
 
@@ -197,6 +253,13 @@ $shop_pages[] = array(
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+        $el('section', 'py-5', lang('Gifts to the Theatre'), array(
+            $container(array(
+                $section_header(lang('Make a gift'), lang('Give to the theatre')),
+                $para(lang('Choose where your gift goes and type the amount in the cart; every gift, large or small, keeps seats open to everyone.'), 'lead text-body-secondary mb-4'),
+                $widget('gift_catalog'),
+            )),
+        ), array_merge($searchable('th-gifts', lang('donate, donation, gift, give, support, new writing')), $shop_fade)),
     )),
 );
 
@@ -215,8 +278,24 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A product's page: the product, then its reviews. Only a customer who
+// bought the product writes a review (includes/fn/reviews.php), with
+// stars; the theatre is told of each one.
+$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options, price and reviews.'),
+    'tree'   => $page(array(
+        $widget('product_detail'),
+        $el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array_merge(array('id' => 'reviews'), $shop_fade)),
+    ), false),
+    'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+                        'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -296,12 +375,14 @@ $shop_total_row = function ($name, $label, $token, $flag = '', $class = '', $sty
 
 $shop_widgets = array(
 
-    // The ticket bands, the friends tiers and the vouchers on sale, each
-    // group in its own listing.
+    // The ticket bands, the friends tiers, the gift cards and the gifts on
+    // sale, each group in its own listing.
     'ticket_catalog'  => $shop_listing('tickets', lang('ticket-catalog'), 'tickets', lang('No tickets on sale online right now: book at the box office.'),
         $shop_card('bi-ticket-perforated', $tickets['stalls']['title'], $tickets['stalls']['who'], $money($ticket_prices['stalls']), '4')),
-    'voucher_catalog' => $shop_listing('tickets', lang('voucher-catalog'), 'vouchers', lang('No gift vouchers on sale right now.'),
-        $shop_card('bi-gift', $gift_vouchers['two_seats']['title'], $gift_vouchers['two_seats']['text'], $money($gift_vouchers['two_seats']['price']), '4')),
+    'gift_card_catalog' => $shop_listing('tickets', lang('gift-card-catalog'), 'gift_cards', lang('No gift cards on sale right now.'),
+        $shop_card('bi-gift', $gift_cards['two_seats']['title'], $gift_cards['two_seats']['text'], $money($gift_cards['two_seats']['price']), '4')),
+    'gift_catalog'    => $shop_listing('friends', lang('gift-catalog'), 'gifts', lang('No gifts can be made online right now: ask at the box office.'),
+        $shop_card($theatre_gifts['doors']['icon'], $theatre_gifts['doors']['title'], $theatre_gifts['doors']['text'], $money($theatre_gifts['doors']['price']), '4')),
     'friends_catalog' => $shop_listing('friends', lang('friends-catalog'), 'friends', lang('No friends tiers on sale online right now: ask at the box office.'),
         $shop_card('bi-person-heart', $tiers['best']['title'], $tiers['best']['who'], $money($tier_prices['best']), '3')),
 
@@ -330,6 +411,37 @@ $shop_widgets = array(
             'not_found_message'       => lang('Product not found.'),
         ),
         'tree'     => 'starter',
+    ),
+    // A product's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the theatre's answer sits under
+    // the review it answers.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Audience reviews'),
+            'empty'     => lang('No reviews yet. Been to the theatre with this? Tell others what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
     ),
     'cart' => array(
         'page'     => 'cart',
@@ -367,8 +479,8 @@ $shop_widgets = array(
     ),
 
     // The receipt: the order's number and date, its products, the totals,
-    // the billing address, what comes next for tickets, friends and
-    // vouchers, and the way to the performances.
+    // the billing address, what comes next for tickets, friends, gift
+    // cards and gifts, and the way to the performances.
     'email_order' => array(
         'page'     => 'email_order',
         'requires' => 'ecommerce',
@@ -412,7 +524,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What comes next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('For tickets, name this order number at the box office or on the phone and choose your performance; your seats wait at the desk. A friends card or a gift voucher comes to this address within two working days.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('For tickets, show a ticket\'s code or name this order number at the box office or on the phone and choose your performance; your seats wait at the desk. A friends card comes to this address within two working days, a gift card to its recipient with its code, and a gift\'s receipt is this e-mail.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Find a Performance'), '{{page:whats_on}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

@@ -125,7 +125,7 @@ function _test_ai_page_keys()
 		'home', 'services', 'studio', 'team', 'process', 'awards', 'faq',
 		'projects', 'project', 'project_new',
 		'enquiry', 'enquiry_view', 'my_enquiries', 'staff_enquiries',
-		'consultation', 'consultation_view', 'my_consultations', 'staff_consultations', 'privacy', 'email_reply',
+		'consultation', 'book_online', 'consultation_view', 'my_consultations', 'staff_consultations', 'privacy', 'email_reply',
 		'email_enquiry_new', 'email_enquiry_received', 'email_consultation_new', 'email_consultation_received',
 		'email_application_new', 'email_application_received',
 		'careers', 'job', 'job_new', 'application', 'application_view', 'my_applications', 'staff_applications',

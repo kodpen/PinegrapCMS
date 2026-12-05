@@ -453,6 +453,63 @@ foreach ($locations as $key => $l) {
     $desk_n++;
 }
 
+// Every desk on one map, after the desks' own sections: the "Map of
+// places" block of the palette (Locations: Map of Places) drawn with its
+// own structure, classes and data attributes. assets/js/pg_map.js fills it
+// on the site from the page's form list (the Rental Desks collection,
+// desk_places in standard.php): a card per desk with its address, hours, phone and
+// directions, and a map once Site Settings › Features › Maps is on; until
+// then the still picture leaves and the cards take the row. The sample card
+// is the canvas's only; the page drops it.
+$map_picture = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" aria-hidden="true">'
+    . '<rect width="400" height="260" rx="16" fill="currentColor" fill-opacity=".05"/>'
+    . '<path d="M0 0H120C150 60 110 120 140 170S120 230 150 260H0Z" fill="currentColor" fill-opacity=".1"/>'
+    . '<path d="M150 210C220 180 260 120 400 110M190 260C230 200 300 150 400 160" stroke="currentColor" stroke-opacity=".18" stroke-width="6"/>'
+    . '<g fill="currentColor"><path d="M160 92c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"/>'
+    . '<path d="M290 58c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"/>'
+    . '<path d="M250 150c-9 0-16 7-16 16 0 12 16 29 16 29s16-17 16-29c0-9-7-16-16-16Z"/></g>'
+    . '<g fill="var(--bs-body-bg, #fff)"><circle cx="160" cy="108" r="5"/><circle cx="290" cy="74" r="5"/><circle cx="250" cy="166" r="5"/></g></svg>';
+$map_sample = $locations['airport'];
+$map_block = $el('div', '', lang('Map of Places'), array(
+    $el('div', 'mb-4', lang('Search'), array(
+        $el('label', 'form-label', lang('Search Label'), array($span(lang('Search by town, postcode or name'), '', lang('Text'))),
+            array('_attrs' => array($attr('for', 'cr-map-q')))),
+        $el('input', 'form-control', lang('Search Box'), array(), array('_attrs' => array(
+            $attr('type', 'search'), $attr('id', 'cr-map-q'), $attr('data-pg-map-search', ''), $attr('autocomplete', 'off'),
+        ))),
+    )),
+    $row(array(
+        $col(array(
+            $el('div', 'pg-map-picture text-primary', lang('Map Picture'), array(
+                array('type' => 'content', 'props' => array('contentType' => 'svg', 'html' => $map_picture, 'cssClass' => ''), 'children' => array()),
+            ), array('_attrs' => array($attr('data-pg-map-picture', '')))),
+        ), '', '7'),
+        $col(array(
+            $el('p', 'small text-body-secondary mb-2', lang('Status'), array(), array('_attrs' => array(
+                $attr('data-pg-map-status', ''), $attr('role', 'status'), $attr('aria-live', 'polite'),
+            ))),
+            $el('ul', 'pg-map-list', lang('Places'), array(
+                $el('li', 'pg-map-card', lang('Place'), array(
+                    $heading('h3', $map_sample['title'], 'h6 mb-1'),
+                    $para($map_sample['address'], 'mb-1'),
+                    $para($map_sample['hours'][0][0] . ': ' . $map_sample['hours'][0][1], 'mb-1 text-body-secondary small'),
+                    $link($company['phone'], '#', 'd-inline-block mb-2', array(), array('_label' => lang('Phone'))),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Links'), array(
+                        $link(lang('Directions'), '#', 'btn btn-sm btn-outline-primary', array(), array('_label' => lang('Directions'))),
+                    )),
+                ), array('_attrs' => array($attr('data-pg-map-sample', '')))),
+            ), array('_attrs' => array($attr('data-pg-map-list', '')))),
+        ), '', '5'),
+    ), '4'),
+), array('_attrs' => array($attr('data-pg-map', '')), '_fx' => array('effect' => 'fade', 'trigger' => 'view')));
+$location_sections[] = $el('section', 'py-5' . ($desk_n % 2 === 1 ? ' bg-body-tertiary' : ''), lang('Desk Map'), array(
+    $container(array(
+        $fx($section_header(lang('Find a desk'), lang('All desks on the map')), $fade_in),
+        $map_block,
+        $widget('desk_places'),
+    )),
+), $searchable('cr-desk-map', lang('map, directions, how to find us, parking, airport, marina, ferry')));
+
 $public_pages[] = array(
     'key'              => 'locations',
     'name'             => lang('locations'),
@@ -464,6 +521,7 @@ $public_pages[] = array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
                 $link(lang('Book a Car'), '{{page:book}}', 'btn btn-primary px-4'),
                 $link($company['phone'], $phone_href, 'btn btn-outline-secondary px-4'),
+                $link(lang('All desks on the map'), '#cr-desk-map', 'btn btn-link px-2'),
             )),
         )),
     ), $location_sections, array(
