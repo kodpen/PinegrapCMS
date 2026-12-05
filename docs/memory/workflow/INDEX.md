@@ -525,6 +525,7 @@
 - decisions-made-product-163.md: Decisions made, product part 163 (2026-12-05): no new phone layout for the panel for now; on a phone only the faults found are fixed, by the rules already decided
 - decisions-made-product-164.md: Decisions made, product part 164 (2026-12-05): Import Tracking Numbers marks every line of an order it gives a tracking number shipped in full
 - decisions-made-product-165.md: Decisions made, product part 165 (2026-12-05): a person's erasure waits while the download link of their information answer still works and was not downloaded
+- decisions-made-product-166.md: Decisions made, product part 166 (2026-12-05): the Page Design Studio's bottom panel stays at the bottom, its parts follow its width, a Console tab with a line that runs JavaScript
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)

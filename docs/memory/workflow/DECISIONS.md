@@ -363,6 +363,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-165.md: Where are the rules and the earlier parts?
 - decisions-made-product-165.md: Does an erasure wait for the download link of an information answer? (owner, 2026-12-05, agent channel poll 48, message 575)
 - decisions-made-product-165.md: What are the architect's readings, not his words?
+- decisions-made-product-166.md: Where are the rules and the earlier parts?
+- decisions-made-product-166.md: Is the designer's bottom panel docked to a side, and does it get a Console? (owner, 2026-12-05, agent channel poll 50, message 632)
+- decisions-made-product-166.md: Was the Console tried before the plan? (owner, 2026-12-05, agent channel, answered in message 639)
+- decisions-made-product-166.md: What changes for a running site?
+- decisions-made-product-166.md: What are the architect's readings, not his words?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
