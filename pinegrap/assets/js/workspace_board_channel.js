@@ -966,7 +966,7 @@
             var late = (tone === 'late') ? ((item.due_late === 1) ? t('cb_late_one') : t('cb_late', item.due_late)) : '';
 
             due.appendChild(k.icon((tone === 'done') ? 'bi-check2' : 'bi-calendar3', ''));
-            due.appendChild(document.createTextNode(late || item.due_label));
+            due.appendChild(k.el('span', 'ws-cb-due-text', late || item.due_label));
             meta.appendChild(due);
         }
 

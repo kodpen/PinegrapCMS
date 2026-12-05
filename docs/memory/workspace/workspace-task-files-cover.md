@@ -18,9 +18,13 @@ module: ws_task_files
 - "Use as cover" calls `ws_task_cover` (panel action): the pressed picture, or -1 when it is the cover shown already ("a second press takes it off", `ws_task_cover_pressed()`). Only a tagged picture is taken.
 
 ## Where does the cover and the paper clip show?
-- Channel Board: the cover 16:9 across the card's top, its 320 px copy (`ws_file_thumb_url()`), read for all cards at once in `ws_channel_board()` (`ws_task_covers_map()`). The rules are the former `.ws-cb-thumb` reworked into `.ws-cb-cover`.
+- Channel Board: the cover 16:9 across the card's top, its 320 px copy (`ws_file_thumb_url()`), read for all cards at once in `ws_channel_board()` (`ws_task_covers_map()`).
 - "Show covers" is a switch row at the foot of the Board's "Filter", on at first, kept per browser (`localStorage` `ws-board-covers`); it puts no tag under the bar and is hidden in the List view. Off, it also hides the cover of a task's card message in the conversation (`html.ws-covers-off`).
+- The cover's margins, width and top corners read the card's `--ws-cb-pad-top`, `--ws-cb-pad-x` and `--ws-cb-radius`, set beside its padding and corner in `.ws-pane-board .ws-cb-card`. Before #13401 they followed an overridden padding: the picture stuck out 3 px.
 - The paper clip with the count (`files_count` of `ws_tasks_list()`, one query for the list) on Board cards (My Tasks' Board too), List view and My Tasks rows; never a picture there.
+- The clip counts only tagged files that still have a row in `files`, as the drawer's list does (`ws_task_files_count_map()`, the pure `ws_task_files_count_existing()`). Before #13401 a deleted file was counted (#13207).
+- A card's last line keeps its faces: it does not wrap; the due text ends in an ellipsis and under 260 px the steps' bar goes ("3/8" stays).
+- On a phone a switch row of "Filter" ("Show covers", "Show cancelled") is at least 40 px high.
 
 ## What does the API give?
 - `GET /workspace/tasks/{id}` and the lists: `files` (file ids in tag order) and `cover` (`file_id` or null for a product's picture, `url`, `chosen`), null when nothing shows. The cover is read only for a task that tags a file or a product. Choosing a cover has no API route yet.

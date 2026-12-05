@@ -30154,20 +30154,20 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
    stands on the side reading starts from. The workflow table's board keeps
    the cards above. */
 .ws-pane-board .ws-cb-card {
-    padding: .65rem .8rem .65rem .95rem;
     border-color: var(--pg-border-color);
-    border-radius: .75rem;
     background: var(--pg-card-bg);
     box-shadow: var(--ws-shadow-soft);
 }
 .ws-pane-board .ws-cb-card::before {
     content: none;
 }
+/* The cover reads the card's padding and corner from the card's own
+   properties, so it meets the border on three sides whatever they are. */
 .ws-pane-board .ws-cb-cover {
-    width: calc(100% + 1.75rem);
+    width: calc(100% + 2 * var(--ws-cb-pad-x));
     max-width: none;
-    margin: -.65rem -.8rem 10px -.95rem;
-    border-radius: calc(.75rem - 1px) calc(.75rem - 1px) 0 0;
+    margin: calc(-1 * var(--ws-cb-pad-top)) calc(-1 * var(--ws-cb-pad-x)) 10px;
+    border-radius: calc(var(--ws-cb-radius) - 1px) calc(var(--ws-cb-radius) - 1px) 0 0;
 }
 .ws-pane-board .ws-cb-card:hover {
     border-color: rgba(var(--ws-accent-rgb), .45);
@@ -30283,8 +30283,11 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     padding: 0;
 }
 .ws-pane-board .ws-cb-card {
-    padding: 11px 12px 10px;
-    border-radius: 13px;
+    --ws-cb-pad-top: 11px;
+    --ws-cb-pad-x: 12px;
+    --ws-cb-radius: 13px;
+    padding: var(--ws-cb-pad-top) var(--ws-cb-pad-x) 10px;
+    border-radius: var(--ws-cb-radius);
 }
 .ws-pane-board .ws-cb-card-top {
     gap: 7px;
@@ -30299,10 +30302,40 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
     -webkit-line-clamp: 3;
     line-clamp: 3;
 }
+/* The last line keeps its faces: in a narrow card the steps' bar goes
+   (its "3/8" stays) and the due date's text ends in an ellipsis, rather
+   than the faces dropping to a line of their own; the notes' and the
+   clip's counts keep their numbers. */
+.ws-pane-board .ws-cb-card {
+    container: ws-cb-card / inline-size;
+}
 .ws-pane-board .ws-cb-meta {
+    flex-wrap: nowrap;
     gap: .3rem 10px;
     margin-top: 10px;
     font-size: var(--pg-text-meta);
+}
+.ws-pane-board .ws-cb-meta > * {
+    flex: none;
+    white-space: nowrap;
+}
+.ws-pane-board .ws-cb-meta > .ws-cb-due {
+    flex: 0 1 auto;
+    min-width: 2.6rem;
+    overflow: hidden;
+}
+.ws-pane-board .ws-cb-due-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+@container ws-cb-card (max-width: 260px) {
+    .ws-pane-board .ws-cb-meta {
+        gap: .3rem 8px;
+    }
+    .ws-pane-board .ws-cb-progress-bar {
+        display: none;
+    }
 }
 .ws-pane-board .ws-cb-progress-bar {
     --bs-progress-bar-bg: var(--pg-primary);
@@ -41216,6 +41249,11 @@ textarea.pg-campaign-text {
   .ws-bar-box .ws-bar-views-select {
     max-width: none;
     width: 100%;
+  }
+  /* A switch row of the box ("Show covers", "Show cancelled") is a
+     finger's height. */
+  .ws-bar-box .ws-plan-switch {
+    min-height: 40px;
   }
   /* A list screen's bar (board L1 of the rounder look, Data first): one
      row of the round "new", the search taking the free width, the views'
