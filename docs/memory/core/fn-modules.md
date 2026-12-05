@@ -455,6 +455,7 @@ description: Generated from the module field of the memory files: each includes/
 - `record_new`: [[bug-hunt-areas-record-write-on-page]], [[record-write-new-post]]
 - `record_old_address`: [[record-rename-address]]
 - `record_revisions`: [[bug-hunt-areas-record-revisions]], [[collection-history]], [[collection-revisions]]
+- `record_site_link`: [[record-write-site-link]]
 - `referral`: [[referral-busy-retry]], [[referral-checks]], [[referral-programme]], [[referral-rules]], [[referral-settings-card]]
 - `referral_report`: [[referral-report-and-event]]
 - `referral_source_list_edit`: [[list-table-quick-edit-referral-sources]]

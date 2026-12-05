@@ -109,8 +109,6 @@
 - record-pages-measured-steps-2.md: Steps RP4 to RP6 of plan record-pages-measured: the SEO tables take records, the pass audits each public record, the SEO panel and score column on the record screens
 - record-pages-measured-steps.md: Steps RP1 to RP3 of plan record-pages-measured: content forms out of the reply counts, a visit landing on its record, records ranked among the pages by title
 - record-pages-measured.md: Plan (owner 2026-12-04): a record page (blog post, collection record) is measured as a page of its own: no reply count, its own visits in the page lists, its own SEO audit
-- record-write-on-page-steps.md: Steps RW1 to RW6 of plan record-write-on-page: the Content tab, the New post window, fields not on the page, Publish, the record's warnings, the site's link into the designer
-- record-write-on-page.md: Plan (owner 2026-12-04): a blog post or collection record is added from the designer's Pages window and written on its own record page, with its other fields and warnings beside it
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - sales-map-world.md: Plan (owner 2026-12-03): the Sales map card draws the world map when the home country has no region map; one step, SW1, from a tested branch
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
