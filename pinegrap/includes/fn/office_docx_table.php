@@ -276,7 +276,8 @@ function pg_office_docx_table_style($zip, $document)
 /**
  * How wide the text is where a table goes after a paragraph, in twips:
  * the cell's own width inside a table cell, else the page's width less its
- * side margins in the section the paragraph is in.
+ * side margins in the section the paragraph is in, one column's width when
+ * that section sets its text in columns.
  *
  * @param DOMElement $paragraph
  * @return int
@@ -335,8 +336,36 @@ function pg_office_docx_table_text_width($paragraph)
     };
 
     $width = (int) pg_office_attr($size, 'w') - $side(array('left', 'start')) - $side(array('right', 'end')) - (int) pg_office_attr($margins, 'gutter');
+    $width = ($width > 1000) ? $width : 9026;
 
-    return ($width > 1000) ? $width : 9026;
+    // Text set in columns is one column wide: the narrowest of columns
+    // given their own widths, else an equal share less the space between
+    // them (Word's 720 when not written).
+    $columns = pg_office_docx_child($section, 'cols');
+    $count = ($columns !== null) ? (int) pg_office_attr($columns, 'num') : 1;
+
+    if ($count < 2) {
+        return $width;
+    }
+
+    $own = array();
+
+    if (!in_array(strtolower(pg_office_attr($columns, 'equalWidth')), array('', '1', 'true', 'on'), true)) {
+        foreach (pg_office_docx_table_children($columns, 'col') as $column) {
+            if ((int) pg_office_attr($column, 'w') > 0) {
+                $own[] = (int) pg_office_attr($column, 'w');
+            }
+        }
+    }
+
+    if (!empty($own)) {
+        return min($width, min($own));
+    }
+
+    $space = (pg_office_attr($columns, 'space') !== '') ? (int) pg_office_attr($columns, 'space') : 720;
+    $share = (int) floor(($width - $space * ($count - 1)) / $count);
+
+    return ($share > 500) ? $share : $width;
 }
 
 /**

@@ -212,6 +212,24 @@ function test_office_docx_table_width_and_style()
 	office_docx_table_test_done($path);
 }
 
+// In a section of several text columns the text is one column wide.
+function test_office_docx_table_width_columns()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body><w:p/>'
+		. '<w:p><w:pPr><w:sectPr><w:pgSz w:w="11906"/><w:pgMar w:left="1440" w:right="1440"/><w:cols w:num="2" w:space="706"/></w:sectPr></w:pPr></w:p>'
+		. '<w:p/><w:p><w:pPr><w:sectPr><w:pgSz w:w="11906"/><w:pgMar w:left="1440" w:right="1440"/><w:cols w:num="3"/></w:sectPr></w:pPr></w:p>'
+		. '<w:p/><w:p><w:pPr><w:sectPr><w:pgSz w:w="11906"/><w:pgMar w:left="1440" w:right="1440"/><w:cols w:num="2" w:equalWidth="0"><w:col w:w="6000" w:space="720"/><w:col w:w="2306"/></w:cols></w:sectPr></w:pPr></w:p>'
+		. '<w:p/><w:sectPr><w:pgSz w:w="11906"/><w:pgMar w:left="1440" w:right="1440"/><w:cols w:space="720"/></w:sectPr></w:body></w:document>');
+	$paragraphs = pg_office_docx_paragraphs($document);
+
+	pg_assert_same(4160, pg_office_docx_table_text_width($paragraphs[0]), 'two columns: half the text less the space between');
+	pg_assert_same(2528, pg_office_docx_table_text_width($paragraphs[2]), 'three columns, Word\'s 720 between when not written');
+	pg_assert_same(2306, pg_office_docx_table_text_width($paragraphs[4]), 'columns of their own widths: the narrowest');
+	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[6]), 'one column: the whole text');
+}
+
 // A cell's second paragraph sent without an alignment is the cell's
 // plain kind, not a copy of the first one's alignment.
 function test_office_docx_table_cell_paragraphs_alone()
