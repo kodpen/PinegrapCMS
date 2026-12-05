@@ -801,7 +801,8 @@ class WsCanvasChartDraw
         $this->text('figure', 40, 158, $chart['value'], 'figure');
 
         if ($chart['delta'] !== '') {
-            $up = (substr($chart['delta'], 0, 1) !== '-');
+            // A hyphen, the minus sign or an en dash marks a fall.
+            $up = !preg_match('/^[-\x{2212}\x{2013}]/u', $chart['delta']);
             $c = $up ? $this->p['up'] : $this->p['down'];
             $this->path('delta-arrow', $up ? 'M40 206L49 194L58 206Z' : 'M40 194L49 206L58 194Z', $c);
             $this->text('delta', 66, 207, $chart['delta'], 'label', $c);

@@ -447,3 +447,16 @@ function test_workspace_canvas_chart_small_values_keep_their_figures()
 	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'bar', 'title' => 'Conversion', 'labels' => array('Mon', 'Tue'), 'values' => array(0.012, 0.034)))['chart'])['svg'];
 	pg_assert_contains('>0.034</text>', $svg, 'the highest bar\'s value is written as given');
 }
+
+function test_workspace_canvas_chart_tile_reads_every_minus_as_a_fall()
+{
+	$p = ws_canvas_guide_values()['palettes']['dark'];
+
+	foreach (array('-4%' => 'down', "\u{2212}4%" => 'down', "\u{2013}4%" => 'down', ' -4%' => 'down', '+4%' => 'up', '4%' => 'up') as $delta => $way) {
+		$op = array_merge(workspace_canvas_chart_ops()['figure_tile'], array('delta' => $delta));
+		$svg = ws_canvas_chart_svg(ws_canvas_chart_check($op)['chart'])['svg'];
+
+		pg_assert_contains('<path id="delta-arrow" d="M40 ' . (($way === 'down') ? '194' : '206') . 'L', $svg, json_encode($delta) . ': the arrow points ' . $way);
+		pg_assert_true(preg_match('/<text id="delta"[^>]*fill="' . $p[$way] . '"/', $svg) === 1, json_encode($delta) . ': written in the ' . $way . ' colour');
+	}
+}
