@@ -104,6 +104,9 @@ foreach (pg_content_proposals_order(pg_content_proposals_list(), time()) as $row
             $lines .= pg_content_proposals_compare_line(lang('Note'), $op['was'], $op['note']);
         } elseif ($name === 'area') {
             $lines .= pg_content_proposals_compare_line(lang('Editable area'), lang('As on the site'), lang('Rewritten by the editor'));
+        } elseif ($name === 'place') {
+            $lines .= pg_content_proposals_compare_line(lang('This place of a shared component'),
+                pg_content_proposals_place_text($op['was'] ?? array()), pg_content_proposals_place_text($op['place'] ?? array()));
         } elseif ($name === 'tree') {
             $lines .= pg_content_proposals_compare_line(lang('Page'), lang('As on the site'), lang('Rewritten by the editor'));
         } elseif ($name === 'fields') {

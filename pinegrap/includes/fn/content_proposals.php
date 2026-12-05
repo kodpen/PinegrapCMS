@@ -343,6 +343,42 @@ function pg_content_proposals_hash($tree)
 }
 
 /**
+ * A placed shared component's values of its open fields (props._place), an
+ * empty list when it has none.
+ *
+ * @param array $node
+ * @return array
+ */
+function pg_content_proposals_place_values($node)
+{
+    return (isset($node['props']['_place']) && is_array($node['props']['_place'])) ? $node['props']['_place'] : array();
+}
+
+/**
+ * A place's values in words for Compare: a text as typed, a hidden element,
+ * a picture by its address. Pure.
+ *
+ * @param mixed $values props._place
+ * @return string
+ */
+function pg_content_proposals_place_text($values)
+{
+    $words = array();
+
+    foreach ((array) $values as $value) {
+        if ($value === false) {
+            $words[] = lang('Hidden');
+        } elseif (is_array($value)) {
+            $words[] = (string) ($value['src'] ?? '');
+        } elseif (is_scalar($value)) {
+            $words[] = (string) $value;
+        }
+    }
+
+    return implode(' · ', array_filter($words, 'strlen'));
+}
+
+/**
  * Walks the stored tree beside the gate's result, matching children by id
  * as the gate does, and adds an operation for each change.
  */
@@ -352,8 +388,17 @@ function _pg_cp_walk($stored, $merged, &$ops)
         return;
     }
 
-    // A shared component is never the page's to change.
+    // A shared component is never the page's to change; only this place's
+    // values of its open fields are (_pg_dm_take_place()).
     if ((isset($stored['type']) ? (string) $stored['type'] : '') === 'shared_ref') {
+        $id = isset($stored['_id']) ? (string) $stored['_id'] : '';
+        $was = pg_content_proposals_place_values($stored);
+        $now = pg_content_proposals_place_values($merged);
+
+        if (($id !== '') && (pg_content_proposals_field_value($now) !== pg_content_proposals_field_value($was))) {
+            $ops[] = array('op' => 'place', 'node' => $id, 'place' => $now, 'was' => $was);
+        }
+
         return;
     }
 
@@ -715,7 +760,7 @@ function pg_content_proposals_apply_ops($tree, $fields, $ops)
             continue;
         }
 
-        if (!in_array($name, array('text', 'src', 'note', 'area'), true)) {
+        if (!in_array($name, array('text', 'src', 'note', 'area', 'place'), true)) {
             return $fail('bad');
         }
 
@@ -726,7 +771,7 @@ function pg_content_proposals_apply_ops($tree, $fields, $ops)
         }
 
         $node = &_pg_cp_at($tree, $paths[$id]);
-        $was = isset($op['was']) ? (string) $op['was'] : '';
+        $was = (isset($op['was']) && !is_array($op['was'])) ? (string) $op['was'] : '';
 
         if ($name === 'text') {
             if (!isset($node['props']) || !is_array($node['props']) || !array_key_exists('text', $node['props']) || ((string) $node['props']['text'] !== $was)) {
@@ -742,6 +787,20 @@ function pg_content_proposals_apply_ops($tree, $fields, $ops)
             }
 
             pg_content_proposals_set_image_src($node, (string) $op['src']);
+        } elseif ($name === 'place') {
+            $was_place = (isset($op['was']) && is_array($op['was'])) ? $op['was'] : array();
+
+            if (((isset($node['type']) ? (string) $node['type'] : '') !== 'shared_ref')
+                || (pg_content_proposals_field_value(pg_content_proposals_place_values($node)) !== pg_content_proposals_field_value($was_place))) {
+                unset($node);
+                return $fail('changed');
+            }
+
+            if (isset($op['place']) && is_array($op['place']) && $op['place']) {
+                $node['props']['_place'] = $op['place'];
+            } else {
+                unset($node['props']['_place']);
+            }
         } elseif ($name === 'note') {
             if ((string) (isset($node['props']['_notes']) ? $node['props']['_notes'] : '') !== $was) {
                 unset($node);
