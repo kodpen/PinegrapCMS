@@ -816,7 +816,9 @@ function pg_field_form_option_line($option, $target_values)
 
     $line = $option['label'];
 
-    if (($option['value'] != $option['label']) || ($option['default_selected'] == 1) || ($target_name != '') || $has_folder) {
+    // Compared as text: a loose compare takes "01" and "1" for equal numbers,
+    // and the value would be read back as the label on the next save.
+    if (((string) $option['value'] !== (string) $option['label']) || ($option['default_selected'] == 1) || ($target_name != '') || $has_folder) {
         $line .= '|' . $option['value'];
     }
 
@@ -916,9 +918,16 @@ function pg_field_form_sorted_ids($other_ids, $field_id, $position)
     foreach ($other_ids as $id) {
         $fields[] = $id;
 
-        if ($id == $position) {
+        if ((string) $id === (string) $position) {
             $fields[] = $field_id;
         }
+    }
+
+    // A position that is none of the other fields (deleted while the screen
+    // was open) puts the field last: left out, it kept its old sort order
+    // and shared it with another field.
+    if (!in_array($field_id, $fields, true)) {
+        $fields[] = $field_id;
     }
 
     return $fields;
@@ -1299,15 +1308,7 @@ function pg_field_form_cards($liveform, $field, $context)
             </div>';
     }
 
-    // A new field's name is required in the browser too; a stored one is
-    // filled in.
-    $name_attributes = array('type' => 'text', 'id' => 'name', 'name' => 'name', 'placeholder' => lang('Field Name'), 'maxlength' => '100', 'class' => 'form-control ');
-
-    if ($field['id'] == '') {
-        $name_attributes['required'] = 'required';
-    } else {
-        $name_attributes['value'] = h($field['name']);
-    }
+    $name_attributes = pg_field_form_name_attributes($field);
 
     // The Summary: the form, and the type and name as they change; a screen
     // adds its own rows (edit: Last Modified).
@@ -1492,6 +1493,27 @@ function pg_field_form_cards($liveform, $field, $context)
                                 show_type();
                             })();
                         </script>';
+}
+
+/**
+ * The liveform attributes of the Name box. A new field's name is required in
+ * the browser too, and a sent-back one comes from the liveform; a stored one
+ * is filled in raw, as output_field() escapes the value itself.
+ *
+ * @param array $field  pg_field_form_new_field() or the stored field
+ * @return array
+ */
+function pg_field_form_name_attributes($field)
+{
+    $attributes = array('type' => 'text', 'id' => 'name', 'name' => 'name', 'placeholder' => lang('Field Name'), 'maxlength' => '100', 'class' => 'form-control ');
+
+    if ((string) $field['id'] === '') {
+        $attributes['required'] = 'required';
+    } else {
+        $attributes['value'] = (string) $field['name'];
+    }
+
+    return $attributes;
 }
 
 /**
