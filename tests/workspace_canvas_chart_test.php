@@ -343,3 +343,31 @@ function test_workspace_canvas_chart_donut_legend_stays_on_the_board()
 		}
 	}
 }
+
+function test_workspace_canvas_chart_series_legend_wraps_on_the_board()
+{
+	$series = array();
+
+	foreach (array('Online store', 'Marketplace', 'Retail shops', 'Wholesale', 'Phone orders') as $name) {
+		$series[] = array('name' => $name, 'values' => array(12, 18, 15));
+	}
+
+	foreach (array('line', 'bar', 'stacked_bar') as $kind) {
+		foreach (array('card', 'square', 'story') as $board) {
+			$op = array('kind' => $kind, 'board' => $board, 'title' => 'Orders by channel', 'labels' => array('Jan', 'Feb', 'Mar'), 'series' => $series);
+			$svg = ws_canvas_chart_svg(ws_canvas_chart_check($op)['chart'])['svg'];
+
+			pg_assert_same(array(), workspace_canvas_chart_texts_outside($svg), $kind . ' on ' . $board . ': every legend entry on the board');
+			preg_match_all('/<text id="legend(?:-\d+)?" x="[\d.]+" y="([\d.]+)"/', $svg, $legend);
+			pg_assert_true(max(array_map('floatval', $legend[1])) + 20 < workspace_canvas_chart_plot_top($svg), $kind . ' on ' . $board . ': the plot starts under the legend');
+		}
+	}
+}
+
+// The top gridline of a drawing.
+function workspace_canvas_chart_plot_top($svg)
+{
+	preg_match_all('/<rect id="grid(?:-\d+)?" x="[\d.]+" y="([\d.]+)"/', $svg, $grid);
+
+	return min(array_map('floatval', $grid[1]));
+}

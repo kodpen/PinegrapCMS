@@ -491,9 +491,17 @@ class WsCanvasChartDraw
             $x = $m;
 
             foreach ($legend as $i => $entry) {
+                $width = 24 + mb_strlen($entry[0]) * $t['label']['size'] * 0.56;
+
+                // An entry that would reach past the board starts the next row.
+                if (($x > $m) && ($x + $width > $w - $m)) {
+                    $x = $m;
+                    $y += $t['label']['size'] + $s['steps'][1];
+                }
+
                 $this->rect('legend-key', $x, $y - 15, 16, 16, $entry[1]);
                 $this->text('legend', $x + 24, $y, $entry[0], 'label');
-                $x += 24 + mb_strlen($entry[0]) * $t['label']['size'] * 0.56 + $g['gutter'];
+                $x += $width + $g['gutter'];
             }
         }
 
