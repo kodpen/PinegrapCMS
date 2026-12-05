@@ -770,6 +770,44 @@ function pg_label_sendcloud_not_scanned($event)
 }
 
 /**
+ * The latest tracking event that says something: the one with the latest
+ * time, since the answer's order is not promised, among the events with a
+ * phase or exception of their own. An informative event (a note, a
+ * calculated estimate, no phase) never hides the carrier's last scan.
+ * With no such event, the first one listed. Pure.
+ *
+ * @param mixed $events the events of GET /parcels/tracking/{number}
+ * @return array array() for none
+ */
+function pg_label_sendcloud_latest_event($events)
+{
+    $events = is_array($events) ? array_values(array_filter($events, 'is_array')) : array();
+    $latest = null;
+    $latest_time = 0;
+
+    foreach ($events as $event) {
+        if (pg_label_sendcloud_not_scanned($event)) {
+            continue;
+        }
+
+        $time = strtotime(pg_label_sendcloud_text($event, 'event_at'));
+        $time = ($time === false) ? 0 : $time;
+
+        // An equal or missing time keeps the event listed first.
+        if (($latest === null) || ($time > $latest_time)) {
+            $latest = $event;
+            $latest_time = $time;
+        }
+    }
+
+    if ($latest !== null) {
+        return $latest;
+    }
+
+    return $events ? $events[0] : array();
+}
+
+/**
  * The shipment status of the latest tracking event: its phase, else its
  * exception. Pure.
  *
@@ -1435,7 +1473,7 @@ function pg_label_sendcloud_track($reference, $account)
 
     $data = isset($read['data']['data']) && is_array($read['data']['data']) ? $read['data']['data'] : $read['data'];
     $events = (isset($data['events']) && is_array($data['events'])) ? $data['events'] : array();
-    $event = $events ? reset($events) : array();
+    $event = pg_label_sendcloud_latest_event($events);
     $status = pg_label_sendcloud_status($event);
 
     if (($status === '') && pg_label_sendcloud_not_scanned($event)) {
