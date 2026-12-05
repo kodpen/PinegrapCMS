@@ -12,4 +12,4 @@ description: How the chart canvas operation and the data layer write numbers: th
 
 ## Which functions write it?
 - `ws_canvas_chart_number()` in `includes/workspace/canvas_chart.php` (the chart operation, `agent-canvas-chart.md`); its `$decimals` is the axis step's, null for a value.
-- The data layer (`pg_image_draw_data_format()`, its twin `M.dataFormat()`) takes the same steps, its axis the same two decimals (`$axis` / `axis`); the twin tests compare all three.
+- The data layer (`pg_image_draw_data_format()`, its twin `M.dataFormat()`) takes the same steps; its axis (`$axis` / `axis` argument) keeps up to two decimals without trailing noughts at every size (`0.25`, `1.25M`). `tests/image_draw_data_test.php` and `image_editor_data_test.php` compare the three; `workspace_canvas_chart_test.php` checks the longest labels stay on the board.

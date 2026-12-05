@@ -158,6 +158,81 @@ function test_workspace_canvas_chart_numbers_and_steps()
 	pg_assert_same(2.5, ws_canvas_chart_step(12, 5));
 }
 
+// One suffix per step of a thousand, the carry into the next step and the operation's limit.
+function test_workspace_canvas_chart_numbers_past_thousands()
+{
+	$table = array(
+		array(31200, '31.2K', '31,2 B'),
+		array(1500000, '1.5M', '1,5 Mn'),
+		array(1200000000, '1.2B', '1,2 Mr'),
+		array(3400000000000, '3.4T', '3,4 Tn'),
+		array(9999, '9,999', '9.999'),
+		array(10000, '10K', '10 B'),
+		array(999949, '999.9K', '999,9 B'),
+		array(999960, '1M', '1 Mn'),
+		array(999500000000, '999.5B', '999,5 Mr'),
+		array(999960000000, '1T', '1 Tn'),
+		array(1e15, '1,000T', '1.000 Tn'),
+		array(1234567, '1.2M', '1,2 Mn'),
+	);
+
+	foreach ($table as $row) {
+		pg_assert_same($row[1], ws_canvas_chart_number($row[0], 'en'), 'en ' . $row[0]);
+		pg_assert_same($row[2], ws_canvas_chart_number($row[0], 'tr'), 'tr ' . $row[0]);
+	}
+
+	// An axis label keeps the decimals its step needs, two at most, without trailing noughts.
+	pg_assert_same(array('250K', '500K', '750K', '1M', '1.25M', '1.5M'), array_map(function ($n) {
+		return ws_canvas_chart_number($n, 'en', 0);
+	}, array(250000, 500000, 750000, 1000000, 1250000, 1500000)));
+	pg_assert_same('1,25 Mn', ws_canvas_chart_number(1250000, 'tr', 0));
+	pg_assert_same('12.5K', ws_canvas_chart_number(12500, 'en', 0));
+	pg_assert_same('0.25', ws_canvas_chart_number(0.25, 'en', 2), 'below 10,000 the step\'s decimals');
+}
+
+// The axis texts of a drawn chart: [x, words], in the board's base units.
+function workspace_canvas_chart_axis_texts($svg)
+{
+	preg_match_all('/<text id="axis[^"]*" x="([0-9.\-]+)"[^>]*>([^<]*)<\/text>/', $svg, $m, PREG_SET_ORDER);
+
+	return array_map(function ($one) {
+		return array((float) $one[1], html_entity_decode($one[2], ENT_QUOTES | ENT_XML1, 'UTF-8'));
+	}, $m);
+}
+
+function test_workspace_canvas_chart_big_values_stay_on_the_board()
+{
+	$v = ws_canvas_guide_values();
+	$x0 = $v['grid']['margin'] + $v['grid']['axis_gutter'];
+	$em = $v['type']['axis']['size'] * 0.6;
+
+	$chart = ws_canvas_chart_check(array('op' => 'chart', 'kind' => 'bar', 'title' => 'Turnover', 'labels' => array('2024', '2025'), 'values' => array(1000000, 1200000)))['chart'];
+	$words = array_column(workspace_canvas_chart_axis_texts(ws_canvas_chart_svg($chart)['svg']), 1);
+
+	pg_assert_contains('1.25M', $words, 'a step of 250K keeps two decimals');
+	pg_assert_same(array('0', '250K', '500K', '750K', '1M', '1.25M', '1.5M'), $words, 'an axis up to 1.5 million');
+
+	foreach (array('en', 'tr') as $format) {
+		foreach (array(array(1e15, 999500000000), array(1200000000, 1500000000)) as $values) {
+			$chart = ws_canvas_chart_check(array('op' => 'chart', 'kind' => 'bar', 'title' => 'Turnover', 'labels' => array('2024', '2025'), 'values' => $values, 'format' => $format))['chart'];
+			$svg = ws_canvas_chart_svg($chart)['svg'];
+			$texts = workspace_canvas_chart_axis_texts($svg);
+
+			pg_assert_true(count($texts) >= 3, $format . ': axis labels drawn');
+
+			foreach ($texts as $text) {
+				pg_assert_true($text[0] < $x0, $format . ': ' . $text[1] . ' left of the plot');
+				pg_assert_true($text[0] - mb_strlen($text[1]) * $em >= 0, $format . ': ' . $text[1] . ' inside the board');
+			}
+		}
+
+		pg_assert_true(strpos($svg, ($format === 'tr') ? '>1,5 Mr<' : '>1.5B<') !== false, $format . ': the highest bar\'s value');
+	}
+
+	pg_assert_same('1,000T', ws_canvas_chart_number(1e15, 'en'), 'the longest en label');
+	pg_assert_same('999,5 Mr', ws_canvas_chart_number(999500000000, 'tr'), 'a long tr label');
+}
+
 function test_workspace_canvas_chart_each_kind_is_drawn()
 {
 	$v = ws_canvas_guide_values();

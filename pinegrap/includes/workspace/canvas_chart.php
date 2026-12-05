@@ -324,10 +324,12 @@ function ws_canvas_chart_check($op)
 }
 
 /**
- * A number as the chart writes it: whole below 10,000, else in thousands
- * with one decimal and K (en) or B (tr); below one with two significant
- * figures. An axis gives the decimals of its
- * step, so every label below 10,000 is written exactly. Pure.
+ * A number as the chart writes it: whole below 10,000, else with one
+ * suffix per step of a thousand (en K, M, B, T; tr B, Mn, Mr, Tn) and one
+ * decimal; below one with two significant figures. An axis gives the
+ * decimals of its step, so every label below 10,000 is written exactly;
+ * above it an axis label keeps up to two decimals, so it stays on its
+ * gridline. Pure.
  *
  * @param float    $n
  * @param string   $format   en or tr
@@ -355,9 +357,24 @@ function ws_canvas_chart_number($n, $format, $decimals = null)
     }
 
     if (round($n, 1) >= 10000) {
-        $k = round($n / 1000, 1);
+        // One suffix per step of a thousand; a value that rounds to 1,000 of a step is written in the next.
+        $suffixes = $tr ? array(' B', ' Mn', ' Mr', ' Tn') : array('K', 'M', 'B', 'T');
+        $most = ($decimals === null) ? 1 : 2;
+        $step = 0;
+        $v = round($n / 1000, $most);
 
-        return number_format($k, (floor($k) == $k) ? 0 : 1, $tr ? ',' : '.', $tr ? '.' : ',') . ($tr ? ' B' : 'K');
+        while (($v >= 1000) && ($step < 3)) {
+            $step++;
+            $v = round($n / pow(1000, $step + 1), $most);
+        }
+
+        $places = 0;
+
+        while (($places < $most) && (abs(round($v, $places) - $v) > 1e-9)) {
+            $places++;
+        }
+
+        return number_format($v, $places, $tr ? ',' : '.', $tr ? '.' : ',') . $suffixes[$step];
     }
 
     $decimals = (floor(round($n, 1)) == round($n, 1)) ? 0 : 1;
