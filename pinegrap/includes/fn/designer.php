@@ -8964,7 +8964,7 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders = array())
                     'google_product_category' => '', 'tax_rate' => null, 'default_quantity' => 1,
                 );
                 if ($kind['selection_type'] !== '') $product['selection_type'] = $kind['selection_type'];
-                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p));
+                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p));
                 $ships = $product['shippable'] === '1';
                 $img = isset($p['image']) ? _pg_tpl_catalog_file($tpl['id'], $p['image'], $folder_id, $user_id) : '';
                 $pid = (int)pg_pb_create_product($product, array('images' => ($img !== '') ? array($img) : array(), 'group_ids' => array(), 'zone_ids' => $ships ? $zone_ids : array(), 'attributes' => array(), 'submit_form' => array()));
@@ -9048,6 +9048,26 @@ function _pg_tpl_gift_card_columns($p)
         'gift_card_email_subject' => isset($card['subject']) ? mb_substr((string)$card['subject'], 0, 255) : '',
         'gift_card_email_format'  => 'plain_text',
         'gift_card_email_body'    => isset($card['body']) ? (string)$card['body'] : '',
+    );
+}
+
+// A subscription product's columns: 'subscription' => array('period' =>
+// 'Monthly') sells a plan the store charges each period until the buyer
+// cancels it (the product screen's Recurring fields; 0 payments is "until
+// cancelled"). The period is one of get_payment_period_options()' values,
+// else Monthly. A plan is not shipped and its schedule is the store's, not
+// the buyer's. Empty for any other product. Pure.
+function _pg_tpl_recurring_columns($p)
+{
+    if (!is_array($p) || !isset($p['subscription']) || !is_array($p['subscription'])) return array();
+    $periods = array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly');
+    $period = isset($p['subscription']['period']) ? (string)$p['subscription']['period'] : '';
+    return array(
+        'recurring'                               => '1',
+        'recurring_schedule_editable_by_customer' => '0',
+        'number_of_payments'                      => 0,
+        'payment_period'                          => in_array($period, $periods, true) ? $period : 'Monthly',
+        'shippable'                               => '0',
     );
 }
 

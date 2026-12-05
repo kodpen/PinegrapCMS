@@ -63,6 +63,6 @@ function test_tpl_product_gift_card_columns()
 	// The catalog maker lays the columns over the product it builds, so the
 	// zones follow the card's own shipping column.
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_contains('_pg_tpl_gift_card_columns($p));', $src, 'the catalog maker applies the card columns');
+	pg_assert_contains('_pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p));', $src, 'the catalog maker applies the card and the subscription columns');
 	pg_assert_contains("\$ships = \$product['shippable'] === '1';", $src, 'zones follow the merged shipping column');
 }
