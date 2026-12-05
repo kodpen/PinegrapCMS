@@ -4,29 +4,30 @@ description: Reading Workspace mailboxes over IMAP (ws_mail_fetch(), inline in j
 ---
 
 ## Who reads a mailbox, and when?
-- `job.php` on every tick (G2c2, no switch, like the scheduled actions): while the module is on and a box `enabled`, `transport = 'imap'` has a `host`, it loads `mail_fetch.php` and calls `ws_mail_fetch_run(20)`, then `pg_cron_ran('workspace_mail_job')`. A site with no such box costs one small read.
-- Catalogue `workspace_mail_job`: `inline => true`, `dispatch => false` (no switch on the scheduled jobs screen, not in the rotation; Operations alerts count it as always expected). `workspace_mail_job.php` (`ws_mail_fetch_run(40)`) stays for a dedicated cron line.
+- `job.php` on every tick (G2c2, no switch): while the module is on and an `enabled` `imap` box has a `host`, it loads `mail_fetch.php`, calls `ws_mail_fetch_run(20)`, then `pg_cron_ran('workspace_mail_job')`.
+- Catalogue `workspace_mail_job`: `inline => true`, `dispatch => false` (no switch, not in the rotation; Operations alerts always expect it). `workspace_mail_job.php` (`ws_mail_fetch_run(40)`) is for a cron line of its own.
 - `ws_mail_fetch_run()` reads boxes not read in the last `WS_MAIL_FETCH_EVERY` (60) s, longest waiting first, while a whole box budget (15 s) still fits.
-- `includes/workspace/mail_fetch.php` is loaded only by those two callers and Check e-mail's `ws_mail_check_run()` (`mail-check.md`), each by `require_once`, with the IMAP client (`mail-imap-client.md`).
+- `mail_fetch.php` is loaded by those two and Check e-mail's `ws_mail_check_run()` (`mail-check.md`), with the IMAP client (`mail-imap-client.md`).
 
 ## What does System status show?
-- Tile "Incoming E-mail" (reported, not scored; only while a box with a server is on), from `ws_mail_fetch_health()` in `mail_settings.php`: red when a box's `last_error` is set (not `too_large`); yellow for `too_large` or no good read (`ok_at`, else `created_at`) for over an hour; detail rows per box with the error text from `ws_mail_error_text()`. Links to `workspace_settings.php#ws-mail`.
+- Tile "Incoming E-mail" (not scored; while a box with a server is on), `ws_mail_fetch_health()`: red when `last_error` is set (not `too_large`); yellow for `too_large` or no good read (`ok_at`, else `created_at`) for an hour; a row per box with `ws_mail_error_text()`.
 
 ## What does one read do?
 - `GET_LOCK('pg_ws_mail_<id>', 0)`: a second reader answers `locked` and skips the box.
-- Signs in with the sealed password (`settings.secret`), SELECTs the box's folder (only it: Spam/Junk are never read).
-- `ws_mail_fetch_plan()`: a first read, or UIDVALIDITY changed, searches `SINCE` the day before `created_at` (before `ok_at` after a renumbering); else `UID <last_uid+1>:*`, read or not, so mail opened in a mail program still arrives. `ws_mail_fetch_candidates()` drops what is not past the position ("UID n:*" also answers the newest mail) and keeps 100.
-- Headers first: `UID FETCH (UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])`; a Message-ID whose `ws_mail_hash()` is already in `ws_mail_items` is not downloaded (it is still marked or moved). Over 25 MB stays in the box, untouched, and the box notes `too_large`. Up to 25 mails a run are downloaded with `BODY.PEEK[]` into `ws_mail_ingest()`.
+- Signs in, SELECTs the box's folder (only it: Spam/Junk are never read).
+- `ws_mail_fetch_plan()`: a first read, or UIDVALIDITY changed, searches `UNDELETED SINCE` the day before `created_at` (before `ok_at` after a renumbering); else `UNDELETED UID <last_uid+1>:*`, read or not. `\Deleted` mail not yet expunged is never read (#13744). `ws_mail_fetch_candidates()` drops what is not past the position ("UID n:*" also answers the newest mail) and keeps 100.
+- Headers first: `UID FETCH (UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM)])`; `ws_mail_fetch_step()` decides each: a known Message-ID (`ws_mail_hash()` in `ws_mail_items`) is not downloaded but still marked or moved; over 25 MB stays untouched (`too_large`); a sender held earlier in the run is held without a download (#13744: a flood spent all 25 downloads every run); up to 25 go with `BODY.PEEK[]` into `ws_mail_ingest()`.
+- A bounce report the address's `mail_bounces` row already holds (same returned message and kind) is taken without a second record (`ws_mail_fetch_bounce_known()`, #13744: re-read behind a held mail, a soft one blocked the address).
 - `ws_mail_fetch_outcome()`: stored, duplicate, loop and other refusals are taken; `held` is left as it is; `no_channel` / `not_saved` end the run with that error (the box itself is wrong).
-- Taken mail is marked `\Seen` or moved to `settings.move_folder` (`after_fetch`), in one command at the end.
+- Taken mail is marked `\Seen` or moved to `settings.move_folder` (`after_fetch`), one command at the end (`ws_mail_fetch_after()`); a refused move is the run's `move_folder` error, after the Sent folder (#13744; it passed silently before).
 - Then, when switched on and time is left, the box's Sent folder in the same session (`mail-sent-folder.md`).
 
 ## Where does the position stop?
-- `ws_mail_fetch_cursor()`: `last_uid` moves over a row of finished UIDs only; a held or not reached mail keeps it before that mail, so the next run reads it again (cheap: headers, and what is known is skipped). A fresh position starts before the first candidate, or at UIDNEXT − 1 when the date search found nothing.
+- `ws_mail_fetch_cursor()`: `last_uid` moves over a row of finished UIDs only; a held or not reached mail keeps it before that mail, so the next run reads it again. A fresh position starts before the first candidate, or at UIDNEXT − 1 when the date search found nothing.
 - `uidvalidity` and `last_uid` are written even when the run fails after some mail was taken.
 
 ## What does the box record?
 - `checked_at` every run; `ok_at` and an empty `last_error` on success; else `last_error` = `code|server words` (`ws_mail_last_error()`), drawn on the Mailboxes card by `ws_mail_box_check_line()` (`mail-card.md`). A run that left a too-large mail succeeds with `too_large|`.
 
 ## Tests?
-- `tests/workspace_mail_fetch_test.php`: plan, candidates, cursor, Message-ID, outcomes, the catalogue entry and the job.php pass, the System status health. The read itself was not run against a server (no port 993 in the cloud sessions).
+- `tests/workspace_mail_fetch_test.php` (plan, candidates, cursor, outcomes, catalogue, health), `workspace_mail_imap_hunt_test.php` (step, move, bounce). No server was reached (no port 993 in the cloud).
