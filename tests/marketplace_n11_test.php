@@ -546,3 +546,26 @@ function test_marketplace_import_writes_the_district_when_the_column_is_ready()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
 	pg_assert_contains('mp_order_ship_to_district_sql($address)', $source, 'mp_order_ship_to() writes it');
 }
+
+// A product without a price is never sent as 0.00: n11 would sell it for
+// nothing. The product is refused on its own, stock included, like Trendyol
+// refuses it, and the rest of the batch goes.
+function test_marketplace_n11_product_without_a_price_is_refused_not_sent_at_zero()
+{
+	$rows = array(
+		array('product_id' => 7, 'remote_code' => 'FREE-1', 'tracked' => 1, 'quantity' => 3, 'price_major' => 0),
+		array('product_id' => 8, 'remote_code' => 'PAID-1', 'tracked' => 1, 'quantity' => 5, 'price_major' => 12.5),
+	);
+
+	$built = mp_n11_stock_price_skus(array('push_stock' => 1, 'push_price' => 1), $rows);
+
+	pg_assert_same(array('PAID-1'), array_map(function ($sku) { return $sku['stockCode']; }, $built['skus']),
+		'no 0.00 price leaves for n11');
+	pg_assert_true(isset($built['refused'][7]), 'the product is refused with a reason');
+	pg_assert_false(isset($built['refused'][8]), 'the priced product is not refused');
+
+	$stock = mp_n11_stock_price_skus(array('push_stock' => 1, 'push_price' => 0), $rows);
+
+	pg_assert_same(2, count($stock['skus']), 'an account that sends no price sends the stock of both');
+	pg_assert_same(array(), $stock['refused']);
+}

@@ -357,11 +357,13 @@ function mp_n11_push_stock_price($account, $rows) {
 
 	if (!$skus) {
 
-		// Only n11 warehouse stock was left to send, which is n11's: nothing
-		// to say, and nothing wrong either (the rows are closed as done).
-		if ($built['warehouse'] > 0) {
+		// Only n11 warehouse stock was left to send, which is n11's, or every
+		// other product was refused: nothing to say, and nothing wrong with
+		// the batch either (the refused rows fail on their own reason, the
+		// rest are closed as done).
+		if (($built['warehouse'] > 0) || $built['refused']) {
 
-			return mp_ok(array('task_id' => '', 'sent' => 0));
+			return mp_ok(array('task_id' => '', 'sent' => 0, 'refused' => $built['refused']));
 
 		}
 
@@ -382,7 +384,15 @@ function mp_n11_push_stock_price($account, $rows) {
 
 	}
 
-	return mp_n11_task_handle($result['data'], count($skus));
+	$handle = mp_n11_task_handle($result['data'], count($skus));
+
+	if ($handle['ok'] && $built['refused']) {
+
+		$handle['data']['refused'] = $built['refused'];
+
+	}
+
+	return $handle;
 
 }
 
@@ -393,7 +403,9 @@ function mp_n11_push_stock_price($account, $rows) {
 // never sent, and on an account that sends stock alone it has nothing to
 // send. Codes are compared byte for byte, as the catalogue keeps them.
 //
-// Answers skus (stockCode, and quantity and/or the prices) and warehouse.
+// Answers skus (stockCode, and quantity and/or the prices), warehouse, and
+// refused: product id => reason, for a product that has no price on an
+// account that sends prices.
 function mp_n11_stock_price_skus($account, $rows, $warehouse = array()) {
 
 	$with_price = !empty($account['push_price']);
@@ -401,6 +413,7 @@ function mp_n11_stock_price_skus($account, $rows, $warehouse = array()) {
 
 	$skus = array();
 	$held = 0;
+	$refused = array();
 
 	foreach ((array) $rows as $row) {
 
@@ -434,6 +447,20 @@ function mp_n11_stock_price_skus($account, $rows, $warehouse = array()) {
 
 		if ($with_price) {
 
+			// A product without a price would be put on sale over there for
+			// 0.00. It is refused on its own instead, stock included, and fails
+			// on its mapping row until a price is typed.
+			if (round((float)$row['price_major'], 2) <= 0) {
+
+				$refused[isset($row['product_id']) ? (int)$row['product_id'] : 0] = lang(array(
+					'string' => '{var:1} has no price, so n11 is not sent its stock and price.',
+					'vars'   => array($code)
+				));
+
+				continue;
+
+			}
+
 			// Two decimal places with a point, which is their format. The shop
 			// keeps minor units, so this is the one place the hundred lives.
 			$price = number_format((float)$row['price_major'], 2, '.', '');
@@ -456,7 +483,7 @@ function mp_n11_stock_price_skus($account, $rows, $warehouse = array()) {
 
 	}
 
-	return array('skus' => $skus, 'warehouse' => $held);
+	return array('skus' => $skus, 'warehouse' => $held, 'refused' => $refused);
 
 }
 
