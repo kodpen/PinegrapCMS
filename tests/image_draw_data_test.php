@@ -114,6 +114,18 @@ function test_image_draw_data_check()
 		array('legendAt' => 1, 'limit' => 1, 'size' => 1))), 'the legend under the plot, a row limit and a type size are kept');
 }
 
+// A title is measured as the browser measures it: in UTF-16 units, so a
+// letter outside the Basic Multilingual Plane counts two.
+function test_image_draw_data_title_length_as_the_browser()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+	$face = "\u{1F600}";
+
+	pg_assert_same('data_title', pg_image_draw_data_check(array('title' => str_repeat($face, 61)) + $base)['error'] ?? 'passed', '61 emoji are 122 units');
+	pg_assert_true(pg_image_draw_data_check(array('title' => str_repeat($face, 60)) + $base)['ok'], '60 emoji are 120 units');
+	pg_assert_true(pg_image_draw_data_check(array('title' => str_repeat('ş', 120)) + $base)['ok'], 'a Turkish letter counts one');
+}
+
 // Rows grouped, averaged, sorted and cut as the model's (the same cases as its test).
 function test_image_draw_data_series()
 {
