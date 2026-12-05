@@ -55,3 +55,23 @@ function test_workspace_record_tags_where_a_message_was_written()
 	pg_assert_same(array('name' => 'Ayşe Yılmaz', 'private' => true), ws_record_ref_where(array('name' => '', 'kind' => 'direct'), 'Ayşe Yılmaz'), 'a direct message: the other person');
 	pg_assert_same(array('name' => lang('Direct message'), 'private' => true), ws_record_ref_where(array('name' => '', 'kind' => 'direct'), ''), 'a direct message whose other person is gone');
 }
+
+// Who the record's Workspace drawer says wrote a message: sender_id is a
+// user's id only for a user's message; an application's, a guest's or an
+// e-mail's names its own row, and a system line names nobody.
+function test_workspace_record_tags_who_wrote_a_message()
+{
+	$by_kind = array(
+		'user'  => function ($id) { return 'person ' . $id; },
+		'app'   => function ($id) { return 'app ' . $id; },
+		'guest' => function ($id) { return 'guest ' . $id; },
+		'mail'  => function ($id) { return 'mail ' . $id; },
+	);
+
+	pg_assert_same('person 7', ws_record_ref_sender(array('sender_kind' => 'user', 'sender_id' => '7'), $by_kind), 'a person');
+	pg_assert_same('app 7', ws_record_ref_sender(array('sender_kind' => 'app', 'sender_id' => '7'), $by_kind), 'an application, not user 7');
+	pg_assert_same('guest 7', ws_record_ref_sender(array('sender_kind' => 'guest', 'sender_id' => '7'), $by_kind), 'a guest, not user 7');
+	pg_assert_same('mail 7', ws_record_ref_sender(array('sender_kind' => 'mail', 'sender_id' => '7'), $by_kind), 'an e-mail, not user 7');
+	pg_assert_same('', ws_record_ref_sender(array('sender_kind' => 'system', 'sender_id' => '7'), $by_kind), 'a system line');
+	pg_assert_same('person 7', ws_record_ref_sender(array('sender_id' => '7'), $by_kind), 'no kind read: a person, the column\'s default');
+}

@@ -2085,6 +2085,23 @@ function ws_record_ref_where($channel, $other_name)
 }
 
 /**
+ * Who the record's Workspace drawer says wrote a message: sender_id is a
+ * user's id only for a user's message; an application's, a guest's and an
+ * e-mail's name their own rows, and a system line names nobody. Pure.
+ *
+ * @param array      $message  ws_messages row (sender_kind, sender_id)
+ * @param callable[] $by_kind  sender kind => function (int id): string
+ * @return string '' for a kind none names
+ */
+function ws_record_ref_sender($message, $by_kind)
+{
+    $kind = (string) ($message['sender_kind'] ?? '');
+    $kind = ($kind !== '') ? $kind : 'user';
+
+    return isset($by_kind[$kind]) ? (string) call_user_func($by_kind[$kind], (int) ($message['sender_id'] ?? 0)) : '';
+}
+
+/**
  * Where a record was talked about and which tasks point at it, for the
  * "Workspace" drawer on the record's own screen. Only what the reader may
  * see is counted: a mention in a channel they cannot read is not even
@@ -2116,12 +2133,19 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
     $task_ids = $sources['task'];
 
     if (!empty($message_ids)) {
-        $messages = (array) db_items("SELECT m.id, m.channel_id, m.sender_id, m.body, m.kind, m.created_at, m.task_id
+        $messages = (array) db_items("SELECT m.id, m.channel_id, m.sender_kind, m.sender_id, m.body, m.kind, m.created_at, m.task_id
             FROM ws_messages m
             WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.deleted_at = 0
             ORDER BY m.id DESC");
 
         $channels = array();
+        $mails = function_exists('ws_mail_items_map') ? ws_mail_items_map($messages) : array();
+        $senders = array(
+            'user'  => 'ws_person_name',
+            'app'   => function ($id) { return function_exists('ws_app_sender') ? ws_app_sender($id)['name'] : ''; },
+            'guest' => function ($id) { return function_exists('ws_guest_sender') ? ws_guest_sender($id)['name'] : ''; },
+            'mail'  => function ($id) use ($mails) { return function_exists('ws_mail_sender') ? ws_mail_sender($mails[$id] ?? null)['name'] : ''; },
+        );
 
         foreach ($messages as $message) {
             $channel_id = (int) $message['channel_id'];
@@ -2147,7 +2171,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
                     'channel_id' => $channel_id,
                     'channel'    => $where['name'],
                     'private'    => $where['private'],
-                    'sender'     => ws_person_name($message['sender_id']),
+                    'sender'     => ws_record_ref_sender($message, $senders),
                     'kind'       => $message['kind'],
                     'excerpt'    => ws_plain_excerpt($viewer, $message['body'], 140),
                     'time'       => ws_time_label($message['created_at']),
