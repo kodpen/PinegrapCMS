@@ -218,6 +218,7 @@
     "ERP stock count {var:1} was cancelled through the API.": "ERP stok sayımı {var:1} API üzerinden iptal edildi.",
     "ERP stock count {var:1} was changed through the API: {var:2} item(s).": "ERP stok sayımı {var:1} API üzerinden değiştirildi: {var:2} kalem.",
     "ERP transfer #{var:1} from {var:2} to {var:3} was recorded through the API.": "#{var:1} numaralı ERP virmanı ({var:2} → {var:3}) API üzerinden kaydedildi.",
+    "ERP: exchange rates are being widened; {var:1} follows in the next pass": "ERP: döviz kurları genişletiliyor; {var:1} sonraki geçişte gelecek",
     "ETTN": "ETTN",
     "ETag and If-Match": "ETag ve If-Match",
     "EU VAT ID": "AB KDV numarası",

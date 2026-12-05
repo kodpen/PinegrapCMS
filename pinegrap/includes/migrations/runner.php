@@ -1805,8 +1805,11 @@ function install_heavy_tables() {
 		// user.user_disabled_at (11.0.160) copies the membership; the storage
 		// columns of `files` (11.0.152) copy the file list, wherever the
 		// server cannot add a column in place. order_items.stock_taken
-		// (11.0.268) copies the order lines there too.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files'),
+		// (11.0.268) copies the order lines there too. The ERP ledgers
+		// erp_account_transactions and erp_cash_transactions are copied for
+		// the eight-decimal exchange rate (11.0.316) where the server cannot
+		// change the column in place.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions'),
 	);
 
 }
