@@ -398,7 +398,8 @@ function ws_action_flow_run_answer($viewer, $run_id)
  * The panel actions the Flows screen (workspace_flows.php) sends, which
  * answer on a site whose Workspace is off while flows run there
  * (pg_flows_enabled()): the list, the canvas, publishing, templates, runs,
- * shares and the web address, the team the screen picks people from
+ * shares and the web address, Undo this run on an assistant's job record
+ * (refused while the Workspace is off), the team the screen picks people from
  * (ws_bootstrap), the screen's run of what is due (ws_tick) and the
  * customer search of Run (ws_ref_search). The flow views that live in a
  * channel stay the Workspace's: a draft's card, the editor over a channel
@@ -416,7 +417,7 @@ function ws_flow_actions_without_workspace()
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
         'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address',
-        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove',
+        'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_assist_undo_run',
     );
 }
 
@@ -5008,8 +5009,15 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
-        // A change an agent applied at once within its tier, put back by a
-        // member (agent_tiers.php).
+        // Undo this run: every change an assistant's job applied that is
+        // still open, undone newest first (assist_card.php).
+        case 'ws_assist_undo_run':
+            $result = ws_assist_undo_run($viewer, (int) ($request['job_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('done' => $result['done'], 'failed' => $result['failed'], 'text' => $result['text'])) : ws_action_error($result['error']);
+
+        // A change an agent or an assistant's job applied at once, put back
+        // by a member (agent_tiers.php).
         case 'ws_agent_change_undo':
             $result = ws_agent_change_undo($viewer, (int) ($request['change_id'] ?? 0));
 
@@ -5493,11 +5501,14 @@ function ws_handle_action($action, $request)
                 }
             }
 
+            $description = ws_recurrence_description($task);
+
             return ws_action_ok(array('defaults' => ws_task_duplicate_defaults(
                 $task,
-                ws_recurrence_description($task),
+                $description,
                 ws_task_assignees_map(array((int) $task['id']))[(int) $task['id']] ?? array(),
-                $labels
+                $labels,
+                ws_refs_resolve($viewer, ws_tokens($description))
             )));
 
         case 'ws_task_get':
@@ -5690,6 +5701,16 @@ function ws_handle_action($action, $request)
 
             if (!$result['ok']) {
                 return ws_action_error($result['error'], $result['field']);
+            }
+
+            // A duplicate wears its source's chosen cover, or none, while
+            // its description still tags that picture (ws_task_duplicate_cover()).
+            if (array_key_exists('cover_file_id', $request) && ws_task_cover_ready()) {
+                $cover = ws_task_duplicate_cover($request['cover_file_id'], (string) ($fields['description'] ?? ''));
+
+                if ($cover !== 0) {
+                    db("UPDATE ws_tasks SET cover_file_id = '" . (int) $cover . "' WHERE id = '" . (int) $result['task_id'] . "'");
+                }
             }
 
             if ($recurrence !== null) {

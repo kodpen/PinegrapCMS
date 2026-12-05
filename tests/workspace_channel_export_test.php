@@ -201,3 +201,56 @@ function test_workspace_channel_export_markdown_writes_a_task_message()
 	pg_assert_contains("if (!ws_can_see_task(\$viewer, \$task, \$on)) {\n            \$lines[\$task_id] = array('number' => ws_task_number(\$task_id), 'hidden' => true);", $source, 'a hidden task keeps its number only');
 	pg_assert_contains("\$html .= '<div class=\"body ws-body\">' . (string) \$message['task_html'] . '</div>';", $source, 'the print page draws the card');
 }
+
+function test_workspace_channel_export_print_poll_question_escaped_once()
+{
+	$message = workspace_channel_export_test_message(1, 'Erdal', mktime(10, 0, 0, 11, 12, 2026), 'R&D budget?', array(
+		'html' => '<p>R&amp;D budget &lt;2027&gt;?</p>',
+		'poll' => array('options' => array(array('label' => 'Yes', 'count' => 2))),
+	));
+	$html = ws_channel_export_print_message($message, 'H:i');
+
+	pg_assert_contains('Poll: R&amp;D budget &lt;2027&gt;? — Yes 2', $html, 'the question is escaped once');
+	pg_assert_false(strpos($html, '&amp;amp;') !== false, 'no entity is escaped twice');
+}
+
+function test_workspace_channel_export_range_last_day_on_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	// 25 October 2026 has 25 hours there, 29 March 2026 has 23.
+	$long = ws_channel_export_range('2026-10-25', '2026-10-25');
+	$short = ws_channel_export_range('', '2026-03-29');
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same(90000 - 1, $long['to'] - $long['from'], 'the 25-hour day counts to its end');
+	pg_assert_same('2026-03-29 23:59:59', (new DateTime('@' . $short['to']))->setTimezone(new DateTimeZone('Europe/Berlin'))->format('Y-m-d H:i:s'), 'the 23-hour day ends that day');
+}
+
+function test_workspace_channel_export_file_rows_read_past_one_page()
+{
+	// 700 files, one an hour, newest first as ws_channel_file_rows() reads them.
+	$start = mktime(0, 0, 0, 1, 1, 2026);
+	$all = array();
+
+	for ($id = 700; $id >= 1; $id--) {
+		$all[] = array('id' => $id, 'created_at' => $start + $id * 3600);
+	}
+
+	$read = function ($before, $limit) use ($all) {
+		$rows = array_values(array_filter($all, function ($row) use ($before) {
+			return ($before === 0) || ($row['id'] < $before);
+		}));
+
+		return array_slice($rows, 0, $limit);
+	};
+
+	$rows = ws_channel_export_file_rows($read, 0, 0);
+	pg_assert_same(700, count($rows), 'every file of the channel, not the newest page alone');
+	pg_assert_same(700, $rows[0]['id'], 'newest first');
+
+	$rows = ws_channel_export_file_rows($read, $start + 10 * 3600, $start + 20 * 3600);
+	pg_assert_same(range(20, 10), array_column($rows, 'id'), 'an old range keeps its files');
+}

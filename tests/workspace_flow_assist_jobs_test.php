@@ -334,7 +334,7 @@ function test_workspace_flow_assist_jobs_second_run()
 	$start = workspace_flow_assist_jobs_test_source('ws_assist_job_start');
 	pg_assert_contains("AND j.status IN ('queued', 'running', 'waiting')", $start, 'a job of the same box still open');
 	pg_assert_contains('ws_assist_busy_settlement()', $start);
-	pg_assert_contains("?, 'running', ?", $start, 'its mode as the box keeps it');
+	pg_assert_contains("\$busy ? 'queued' : 'running'", $start, 'running, or queued behind the job before');
 	pg_assert_contains("(int) \$actor['id']", $start, 'asked by the run\'s actor');
 }
 

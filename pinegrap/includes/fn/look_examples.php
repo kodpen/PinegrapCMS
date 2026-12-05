@@ -1645,6 +1645,14 @@ function pg_look_examples_assist_card_pattern($p)
             array('id' => $record, 'type_label' => lang('Page'), 'reason' => lang('Shorter meta description'), 'can_apply' => $can, 'can_dismiss' => $can, 'decided_by' => $by),
         );
     };
+    // A change the job applied itself, Undo open; or undone by a person.
+    $applied = function ($record, $status) {
+        return array(
+            array('id' => $record, 'record_type' => 'page', 'record_id' => $record, 'status' => $status, 'error' => ''),
+            array('id' => $record, 'type_label' => lang('Page'), 'reason' => lang('Shorter meta description'), 'by_agent' => true, 'can_undo' => ($status === 'applied'),
+                'decided_by' => 'Ayşe', 'undone_by' => ($status === 'undone') ? 'Erdal' : '', 'undone' => ($status === 'undone') ? '09:41' : ''),
+        );
+    };
     $card = function ($row, $statuses, $pairs) use ($items, $now) {
         $changes = array();
         $entries = array();
@@ -1667,8 +1675,10 @@ function pg_look_examples_assist_card_pattern($p)
         'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
         'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
             . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)))
-            . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected')), $long), array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false))) . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with View change, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>',
+            . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected'), array('applied'), array('applied')), $long),
+                array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '</div>'
+            . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with View change, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('A change the job applied itself where its area is at Applies has Undo for 7 days, then reads Undone with who and when; Undo this run puts back every change of the run still open.')) . '</p>',
     );
 }
 
@@ -1702,11 +1712,12 @@ function pg_look_examples_assist_record_pattern()
         . $line(80, 'record_read', $page(4), 4) . $line(96, 'proposed', $page(4) + array('change' => 5122), 4)
         . $line(104, 'refused', array('tool' => 'propose_change', 'record_type' => 'product', 'action' => 'update', 'record_id' => 8))
         . $line(130, 'record_read', $page(5), 5) . $line(150, 'question', $page(5), 5) . $line(254, 'waiting', array('pending' => 2))
-        . $line(2463, 'decided', array('change' => 5121, 'status' => 'applied')) . $line(2470, 'decided', array('change' => 5122, 'status' => 'dismissed')) . $line(2471, 'ended', array('outcome' => 'changed'));
+        . $line(2463, 'decided', array('change' => 5121, 'status' => 'applied'))
+        . $line(2465, 'not_applied', $page(4) + array('change' => 5122, 'error' => lang(array('string' => 'The record changed after {var:1} proposed this, so it was not applied. Ask {var:1} again.', 'vars' => 'Pinegrap AI'))), 4) . $line(2470, 'decided', array('change' => 5122, 'status' => 'dismissed')) . $line(2471, 'ended', array('outcome' => 'changed'));
     $job = array('id' => 1, 'mode' => 'list', 'status' => 'done', 'outcome' => 'changed', 'error' => '', 'log' => $log, 'started_at' => $start, 'finished_at' => $start + 252,
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
-    $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#');
+    $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
     $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(date('d.m.Y H:i', $start), 4)));
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);

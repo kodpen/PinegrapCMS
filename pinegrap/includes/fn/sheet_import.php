@@ -319,7 +319,13 @@ function pg_sheet_import_csv($path, $kind, $sheet, $target, &$error, $separator 
 }
 
 /**
- * One CSV line with every cell quoted and a quote inside a cell doubled.
+ * One CSV line with every cell quoted and a quote inside a cell doubled,
+ * written for the importers' fgetcsv() with its backslash escape: inside a
+ * quoted cell a backslash makes the reader take the next character as it is
+ * (both kept), so a quote right after a backslash is not doubled, and a
+ * cell ending in an unpaired backslash has it written after the closing
+ * quote, where the reader adds it to the cell instead of reading the quote
+ * as text and running into the next cell.
  *
  * @param array  $texts
  * @param string $separator
@@ -330,7 +336,26 @@ function pg_sheet_import_csv_line($texts, $separator)
     $cells = array();
 
     foreach ($texts as $text) {
-        $cells[] = '"' . str_replace('"', '""', (string) $text) . '"';
+        $text = (string) $text;
+        $body = '';
+        $escaped = false;
+        $length = strlen($text);
+
+        for ($index = 0; $index < $length; $index++) {
+            $character = $text[$index];
+
+            if ($escaped) {
+                $body .= $character;
+                $escaped = false;
+            } elseif ($character === '\\') {
+                $body .= $character;
+                $escaped = true;
+            } else {
+                $body .= ($character === '"') ? '""' : $character;
+            }
+        }
+
+        $cells[] = $escaped ? ('"' . substr($body, 0, -1) . '"\\') : ('"' . $body . '"');
     }
 
     return implode($separator, $cells) . "\n";

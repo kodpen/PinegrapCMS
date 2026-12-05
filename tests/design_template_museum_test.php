@@ -126,13 +126,13 @@ function _test_mz_page_keys()
 		'home', 'visit', 'support', 'about', 'faq',
 		'exhibitions', 'exhibition', 'exhibition_new',
 		'collection', 'object', 'object_new',
-		'events', 'event', 'event_new', 'event_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
+		'events', 'calendar', 'calendar_event', 'event', 'event_new', 'event_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
 		'email_booking_new', 'email_booking_received', 'email_reply',
 		'learning', 'school_visit', 'school_visit_view', 'my_school_visits', 'staff_school_visits',
 		'email_school_visit_new', 'email_school_visit_received', 'book_online',
-		'tickets', 'membership', 'product', 'cart', 'checkout', 'order', 'email_order',
-		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
-		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
+		'tickets', 'membership', 'donate', 'product', 'cart', 'checkout', 'order', 'email_order',
+		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'accessibility', 'volunteer', 'error',
+		'email_new_message', 'email_message_received', 'email_volunteer_new', 'email_volunteer_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
 	);
@@ -237,7 +237,7 @@ function test_museum_page_links_name_template_pages()
 function test_museum_shared_parts_never_link_the_shop()
 {
 	$json = json_encode(_test_mz_trees());
-	foreach (array('tickets', 'membership', 'product', 'cart', 'checkout', 'order', 'email_order') as $key) {
+	foreach (array('tickets', 'membership', 'donate', 'product', 'cart', 'checkout', 'order', 'email_order') as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
 	$d = _test_mz_load();

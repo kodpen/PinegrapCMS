@@ -362,3 +362,75 @@ function test_sheet_read_xls_keeps_a_formats_leading_zeros()
 		5 => array('n', '12345678901'),
 	), $read);
 }
+
+// Excel keeps 15 significant digits, and shows a 15-digit whole number (a
+// tracking or reference number typed as a number) in full; the reader wrote
+// the float with PHP's 14-digit precision, so 123456789012345 came out as
+// 1.2345678901234E+14, its last digit lost. A .xlsx of the same cells read
+// every digit.
+function test_sheet_read_xls_keeps_fifteen_significant_digits()
+{
+	$number = function ($row, $value) {
+		return sheet_read_xls_test_record(0x203, pack('vvv', $row, 0, 16) . pack('d', $value));
+	};
+	$values = array(123456789012345, 987654321098765, 1234567.12345678, 0.1 + 0.2, 12.5, -0.01, 3, 1e20, 0.00001);
+	$cells = array();
+
+	foreach ($values as $row => $value) {
+		$cells[] = $number($row, $value);
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(
+		1 => '123456789012345',
+		2 => '987654321098765',
+		3 => '1234567.12345678',
+		4 => '0.3',
+		5 => '12.5',
+		6 => '-0.01',
+		7 => '3',
+		8 => '1.0E+20',
+		9 => '1.0E-5',
+	), $read);
+}
+
+// The same in an .xls counting from 1904 (its DATEMODE record): a time alone
+// stays a fraction of a day, a date moves to the 1900 count.
+function test_sheet_read_xls_a_time_alone_in_a_1904_workbook()
+{
+	$cells = array(
+		sheet_read_xls_test_record(0x203, pack('vvv', 0, 0, 17) . pack('d', 0.4375)),
+		sheet_read_xls_test_record(0x203, pack('vvv', 1, 0, 17) . pack('d', 45000)),
+	);
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book(sheet_read_xls_test_record(0x22, pack('v', 1)), $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => '0.4375', 2 => '46462'), $read);
+}
+
+// The same in an .xls: Excel's day 1 is 1900-01-01 and its day 59
+// 1900-02-28, a day after the count from 30 December 1899.
+function test_sheet_read_xls_dates_before_march_1900()
+{
+	$cells = array();
+
+	foreach (array(1, 59, 61) as $row => $value) {
+		$cells[] = sheet_read_xls_test_record(0x203, pack('vvv', $row, 0, 17) . pack('d', $value));
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => '1900-01-01', 2 => '1900-02-28', 3 => '1900-03-01'), array_map('pg_sheet_date_text', $read));
+}

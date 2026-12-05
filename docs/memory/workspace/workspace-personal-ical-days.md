@@ -13,8 +13,12 @@ description: Which days and Today lines show a person's own iCal events (ws_pers
 - Test: `tests/workspace_personal_ical_test.php` (midnight end, clock change in Europe/Berlin).
 
 ## Is a repeating event that began years ago still drawn?
-- Yes: without COUNT, `ws_personal_ical_events()` starts its walk at the last period that cannot reach the window (step taken at its longest: 1, 7, 31 or 366 days × INTERVAL); with COUNT it walks from DTSTART, since COUNT counts from the first occurrence. `WS_PERSONAL_ICAL_REPEAT_MAX` (500) bounds the occurrences kept in the window.
+- Yes: without COUNT, `ws_personal_ical_events()` starts its walk at the last period that cannot reach the window (step taken at its longest: 1, 7, 31 or 366 days × INTERVAL); with COUNT it walks from DTSTART, since COUNT counts from the first occurrence, over up to 500 + COUNT periods (COUNT bounded at 100,000), so `DAILY;COUNT=1000` begun two years ago still reaches the window. `WS_PERSONAL_ICAL_REPEAT_MAX` (500) bounds the occurrences kept in the window.
 - Before, the 500 cap counted periods from DTSTART: a daily rule older than 500 days (weekly 500 weeks, monthly ~41 years) gave nothing while the feed read "synced" (#9670, issue #9662). Test: `test_workspace_personal_ical_old_rule_in_window`.
+
+## Which repeat rules are read?
+- DAILY, WEEKLY (with BYDAY), MONTHLY and YEARLY with INTERVAL, COUNT and UNTIL; MONTHLY on the nth weekday (`BYDAY=2TU`, `-1FR`, or one weekday with `BYSETPOS=2`, `ws_personal_ical_nth_weekday()`); a BYMONTHDAY or BYMONTH equal to the start's own day or month, as Outlook writes them, is the plain rule.
+- Any other rule gives its first occurrence only. Before PR #13576 the Outlook and nth-weekday forms did too, so a monthly meeting begun years ago never showed.
 
 ## Why is a gzip body unpacked with a limit?
 - A body that starts with the gzip magic bytes is unpacked with `gzdecode($body, 8 MB)`; above that it stays packed and the read fails with "did not answer with a calendar". The download is capped at 4 MB, but 4 MB of gzip can unpack to gigabytes and stop the job that reads every calendar.

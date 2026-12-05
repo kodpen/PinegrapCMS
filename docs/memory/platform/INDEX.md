@@ -266,6 +266,7 @@
 - office-window-room.md: Room the sheet and document editors keep in the file window: heights, phone, sheet tabs, table cells, focus on open (screen hunt 2026-11-29)
 - office-xls-preview.md: .xls as a workbook in Quick Look, the file window and a channel's Preview (PR #10542), read through the sheet reader, view only; Save a copy as .xlsx beside the file or as a new message
 - office-xlsx-cell-values.md: How the Excel preview reads workbooks not written by Excel: prefixed elements, cells without r, times and durations (#1118), the styles part the relationships name (#10765)
+- office-xlsx-phonetic-reading.md: A Japanese Excel's phonetic reading (rPh) beside a text is left out of every xlsx text read: the preview, the importers and the editor (#13548, PR #13559)
 - openssl-key-generation.md: Why openssl_pkey_new()/openssl_pkey_export() fail without an OpenSSL config file; pg_openssl_key_new() retries with includes/openssl.cnf; DKIM keeps the old pair; Apple sign-in needs none.
 - ops-alerts-bell.md: Who sees an operations alert on the bell, the device banner and the API, where its bell row opens, how it names a webhook (pg_ops_alert_visible(), pg_ops_alert_bell_url(), pg_ops_alert_mask_url())
 - ops-alerts-status-chip.md: The System Status Alerts chip on both dashboards: a record of what was sent, Sent / Still open / Resolved per row by the code's holds fact, the link by role, when the chip warns [decision: decisions-made-product-152.md]
@@ -316,6 +317,7 @@
 - share-image-size.md: Share pictures (og:image, Twitter card, record JSON-LD image) wider than 1,440 px go out at their ?w=1440 copy with its size; feeds keep the original
 - sheet-import-door-safety.md: The spreadsheet import door's guards from the bug hunt (#10619): reader by content, the CSV written row by row, waiting workbooks swept by age
 - sheet-import-upload.md: How the CSV-only importers take .xlsx, .ods and .xls (pg_sheet_import_upload(), OS2a #10523); the sheet question, also on Products > Import and the bank import (OS2c)
+- sheet-read-dates-numbers.md: How the sheet reader counts dates (1904 workbooks, Excel's days before 1900-03-01), writes an .xls number, and how the import CSV survives the importers' backslash escape (#13545)
 - sheet-reader-differences.md: The sheet reader's .xls fixes to excel_reader2.php (SST, memory), .xlsx parts found through the relationships, its deliberate differences from PHPExcel, its tests
 - sheet-reader-leading-zeros.md: Spreadsheet import keeps the leading zeros a number format shows (phone, post code, tax ID under 00000000000): which .xlsx, .ods, .xls formats count, what stays (#10622)
 - sheet-reader.md: The importers' own sheet reader (pg_sheet_rows(), includes/fn/sheet_read.php, #10466): .xlsx, .ods and .xls rows one at a time as typed cells, its limits, how it differs from PHPExcel [decision: here]

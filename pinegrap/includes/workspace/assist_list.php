@@ -479,10 +479,13 @@ function ws_assist_skip_verdict($skip_same, $hash, $last)
  * @param int  $elapsed     seconds since the job started
  * @param int  $time        seconds it may work
  * @param int  $proposed    changes it proposed so far
- * @param int  $changes_max
- * @return string next | end | time | changes
+ * @param int  $changes_max the box's "Most changes", less what the site's
+ *                          day has left
+ * @param int  $spent       tokens the job has spent
+ * @param int  $budget      its token budget, 0 for none
+ * @return string next | end | time | changes | budget
  */
-function ws_assist_advance_verdict($queued, $stopped, $elapsed, $time, $proposed, $changes_max)
+function ws_assist_advance_verdict($queued, $stopped, $elapsed, $time, $proposed, $changes_max, $spent = 0, $budget = 0)
 {
     if (((int) $queued <= 0) || $stopped) {
         return 'end';
@@ -492,7 +495,11 @@ function ws_assist_advance_verdict($queued, $stopped, $elapsed, $time, $proposed
         return 'time';
     }
 
-    return ((int) $proposed >= (int) $changes_max) ? 'changes' : 'next';
+    if ((int) $proposed >= (int) $changes_max) {
+        return 'changes';
+    }
+
+    return (((int) $budget > 0) && ((int) $spent >= (int) $budget)) ? 'budget' : 'next';
 }
 
 /**
@@ -730,9 +737,10 @@ function ws_assist_job_advance($job_id)
     $stopped = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
     $verdict = ws_assist_advance_verdict($queued, $stopped, time() - (int) $job['started_at'], (int) ($config['time'] ?? WS_ASSIST_TIME),
-        $proposed, (int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+        $proposed, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed),
+        (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) ($config['token_budget'] ?? 0));
 
-    if (in_array($verdict, array('time', 'changes'), true)) {
+    if (in_array($verdict, array('time', 'changes', 'budget'), true)) {
         ws_assist_job_stop($job, $verdict);
         return ws_assist_job_settle((int) $job['id']);
     }
@@ -771,7 +779,7 @@ function ws_assist_job_advance($job_id)
     }
 
     db("UPDATE ws_assist_items SET request_id = '" . $request_id . "' WHERE id = '" . (int) $item['id'] . "'");
-    ws_assist_card_touch((int) $job['id']);
+    ws_assist_card_touch((int) $job['id'], true);
     ws_assist_kick_later();
 
     return false;
@@ -784,7 +792,7 @@ function ws_assist_job_advance($job_id)
  * counter calls it.
  *
  * @param array  $job
- * @param string $why person | time | changes | tokens
+ * @param string $why person | time | changes | budget | tokens
  * @param int    $by  the person who stopped it, 0 for none
  * @return int the items left
  */

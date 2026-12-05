@@ -360,6 +360,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-164.md: Where are the rules and the earlier parts?
 - decisions-made-product-164.md: Does Import Tracking Numbers mark the order's lines shipped? (owner, 2026-12-05, agent channel poll 44, message 528)
 - decisions-made-product-164.md: What are the architect's readings, not his words?
+- decisions-made-product-165.md: Where are the rules and the earlier parts?
+- decisions-made-product-165.md: Does an erasure wait for the download link of an information answer? (owner, 2026-12-05, agent channel poll 48, message 575)
+- decisions-made-product-165.md: What are the architect's readings, not his words?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
@@ -971,6 +974,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-62.md: Is what a cancel puts back stored on the line? (owner, 2026-12-02, agent channel poll 23, message 345)
 - decisions-made-schema-63.md: Where are the rules and the earlier parts?
 - decisions-made-schema-63.md: Does an order line keep its pre-order date? (owner, 2026-12-04, agent channel message 415)
+- decisions-made-schema-64.md: Where are the rules and the earlier parts?
+- decisions-made-schema-64.md: How many decimals does an ERP document's exchange rate keep? (owner, 2026-12-05, agent channel poll 49, message 580)
+- decisions-made-schema-64.md: What are the architect's readings, not his words?
+- decisions-made-schema-65.md: Where are the rules and the earlier parts?
+- decisions-made-schema-65.md: What does applying a stock count do with movements made while it was open? (owner, 2026-12-05, agent channel poll 47, message 574)
+- decisions-made-schema-65.md: What are the architect's readings, not his words?
 - decisions-made-schema-7.md: Where are the rules and the earlier parts?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
@@ -1404,7 +1413,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/walk-in-queue-decisions.md: Walk-in queue decisions: owner polls 201 and 207, the architect's tables, place, roles and screen parts, the words on screen, what binds the code, what was left out
 - commerce/walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge
 - commerce/wholesale.md: Wholesale selling (J1 to J11, built 2026.11.0): offers for a contact group, quantity prices on a product page, an ERP account using another's prices, a minimum order; no table, no Wholesale switch
-- commerce/zone-whole-country.md: A tax or shipping zone that lists a country and none of its states covers the whole country (owner, poll 29): pg_zone_address_zones(), both lookups, the 11.0.301 notice
+- commerce/zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535)
 - core/admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link
 - core/application-review-my-reviews.md: "My reviews" (AR3b): opened by programme membership with no Forms right, the queue, the scoring screen, blind review, "I know this applicant", reminders 3 and 1 days before a round's end
 - core/application-review.md: Application review desk, the binding rules and what it covers (owner 2026-11-20, poll 196): V1 to V16 with the PR of each, what is left out, the words on screen
@@ -1434,6 +1443,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/picture-text-translation-fit-letters.md: Picture text translation, a translated text's fit and its letters: the owner's words (2026-11-17, 2026-11-25), the floor by a text's size, the face asked per layer text, what is open
 - core/picture-text-translation-store.md: A Artifact Canvas picture's texts in the translation store: owner type file, layer fields read, file_translation states, what saves, deletes and translation writes do
 - core/privacy-centre-decisions.md: What binds the Privacy centre (KVKK): opt-in rules off by default, one removal engine, what no rule removes, staff never removed, public request form off, answer by link, who changes rules
+- core/privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip
 - core/privacy-request-export-link.md: The signed download link of an information answer (KV4c, #10944): the file in data/privacy_exports, HMAC, 7 days, privacy_download.php 410, Send a new link, Withdraw the link
 - core/privacy-request-holds-erasure.md: An open privacy request holds a person's erasure (owner, poll 28): status request of pg_privacy_erase(), the erase screen's links, Erase and send, the passive contacts skip; unproven requests deleted
 - core/privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer
@@ -1641,6 +1651,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/widget-hide-if-empty.md: pg-hide-if-empty in every widget kind (W23, #2225): how an element is judged, the value element, the finish pass, the variant wait, the editor switch and its canvas state
 - designer/widget-layout-gallery.md: W5 layout gallery of a system widget: sources (Default, Starters, From the template, On this site), the filters, Try/Keep/Cancel, undo, saves and rights
 - designer/widget-lists-checkout.md: The express order's lists (W24a): applied offers, offer suggestions, applied gift cards, recipients with their cart lines; family checkout, key, tokens, where rows are read, the editor starters
+- erp/erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile.
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
 - erp/erp-not-built-on-purpose.md: What the ERP deliberately does not do today (auto matching, e-waybill, order split, payment link, payout imports, bank API, legal income statement) and what the Paraşüt driver has not seen live.
 - erp/erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98)
@@ -1655,6 +1666,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
 - erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
+- erp/erp-stock-count-scan-stock.md: A stock count line keeps the store's stock at its last scan (scan_stock), so applying the count keeps sales and purchases made while it was open (#13161)
+- erp/erp-stock-overview.md: Start file for the ERP stock files (erp-stock-*): counts from documents and their cost, the stock count, the daily stock record and Stock Planning, and which file holds what
 - erp/erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757)
 - erp/erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687
 - erp/erp-taxpayer-lookup.md: Asking GİB about a tax number from the account form and the New account dialog (Query button, erp_taxpayer_lookup.php): e-Invoice user, mailboxes, registered name, what is kept on the card
@@ -1773,6 +1786,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/explorer-bin-confirm-word.md: File Manager delete window: a files-only move to the Recycle Bin asks with the button alone; the typed word stays for the rest (needsWord())
 - ui/explorer-context-menu-visible.md: The file manager's right-click menu is a Bootstrap 6 .menu shown by display, not .show, so the screen draws it and its flyouts visible itself; a right click seemed dead before
 - ui/explorer-new-file-name.md: File Manager New File, Document, Spreadsheet, Image, Presentation ask the name in a small window first (#12606, #12793): the window, the explorer_new_name check, a taken name refused
+- ui/explorer-new-menu.md: File Manager New menu rows named one way (New File, New Page, New Page (Legacy)), New File asking its name and refusing a non-text ending, the "Created as {name}." notice (#12793, #13520)
 - ui/file-manager-replaces-folder-and-file-screens.md: The folder screens (add_folder, edit_folder, their form) and the classic files list (view_files) are retired; where each of their jobs is in the File Manager, what is not there, the links that moved
 - ui/first-day-drawing.md: The first-day sheet (2026-11-28): what a new site's owner met before FD1 and FD2 (board A), the four questions and the three changes the owner accepted (board B), board C
 - ui/graph-canvas-core-module.md: The graph canvas core (pg_graph_canvas.js, window.PGGraphCanvas, includes/fn/graph_canvas.php): what it owns, its adapter, its texts, its pgc- CSS and tokens, its first user the Flows canvas
@@ -2008,7 +2022,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
 - workflow/coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
-- workflow/coordinators-running.md: Who gives out work since 2026-12-04, by kind of work, never by name: plan steps and bug issues with 15 workers, bug hunts apart with 8, a plan step before a hunt, one queue limit
+- workflow/coordinators-running.md: Who gives out work since 2026-12-05: three coordinators of one kind, 10 workers each, plan steps then bug issues then hunts, a file held by an open PR is left alone, the architect coordinates
 - workflow/design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest
 - workflow/design-work-session.md: Who draws a screen's sheet or drawing (owner 2026-11-30: the session the owner assigns, on Fable 5.2 or stronger); which sheets are drawn, what a designer sheet shows, the cost
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
@@ -2038,7 +2052,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/plan-priority.md: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent channel message 5159): the scale, where the number is written, how a free place picks its next step
 - workflow/plan-step-state.md: Where a plan step's state is kept: the PR titled for the plan, never a done mark a worker writes into the plan file; the plan file is the architect's alone; a coordinator writes the channel tasks
 - workflow/pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it
-- workflow/queue-limit.md: The queue limit: nobody starts a new task while more than 40 PRs are open (25 until 2026-12-05); raised for a time by the owner, why, where the number is written, when it goes back
+- workflow/queue-limit.md: The queue limit: nobody starts a new task while more than 60 PRs are open (40 earlier on 2026-12-05, 25 before); raised by the owner as a trial, why, where the number is written
 - workflow/quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open
 - workflow/sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written
 - workflow/schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it

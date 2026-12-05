@@ -786,7 +786,7 @@ function erp_invoice_return($data)
             issue_date = '" . escape($issue_date) . "',
             due_date = '" . escape($issue_date) . "',
             currency = '" . escape($currency) . "',
-            exchange_rate = '" . escape(number_format($exchange_rate, 6, '.', '')) . "',
+            exchange_rate = '" . escape(erp_rate_text($exchange_rate)) . "',
             exchange_rate_date = '" . escape((string) ($parent['exchange_rate_date'] ?? $issue_date)) . "',
             exchange_rate_source = '" . escape((string) ($parent['exchange_rate_source'] ?? '')) . "',
             subtotal = '" . (int) $totals['subtotal'] . "',

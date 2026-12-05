@@ -555,8 +555,9 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 };
 
 // The footer, on a dark band: the school in a sentence, how to reach it
-// and its profiles, the programmes, the events by programme, the parents'
-// pages and the school's pages; at the bottom the year, the site's name
+// and its profiles, the programmes, the events by programme and the
+// calendar, the parents' pages (home learning among them) and the school's
+// pages with the privacy notice and the accessibility statement; at the bottom the year, the site's name
 // and the licence.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $programmes, $event_programme_titles, $school, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
@@ -567,7 +568,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $programme
     };
     $programme_links = array();
     foreach ($programmes as $key => $p) $programme_links[] = $link($p['title'], '{{page:programme_' . $key . '}}', $plain);
-    $event_links = array($link(lang('All Events'), '{{page:events}}', $plain));
+    $event_links = array($link(lang('All Events'), '{{page:events}}', $plain), $link(lang('School Calendar'), '{{page:calendar}}', $plain));
     foreach ($event_programme_titles as $title) $event_links[] = $link($title, '{{page:events}}?' . $query(array('programme' => $title)), $plain);
     $social = function ($name, $label) use ($el, $icon, $attr) {
         return $el('a', 'link-body-emphasis fs-5', $label, array($icon($name)), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));
@@ -611,6 +612,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $programme
                         $link(lang('Apply Now'), '{{page:apply}}', $plain),
                         $link(lang('Book a School Visit'), '{{page:visit}}', $plain),
                         $link(lang('My Applications'), '{{page:my_applications}}', $plain),
+                        $link(lang('Home Learning'), '{{page:my_learning}}', $plain),
                         $link(lang('Fees'), '{{page:fees}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
@@ -626,6 +628,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $programme
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Contact Us'), '{{page:contact}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
+                        $link(lang('Accessibility Statement'), '{{page:accessibility}}', $plain),
                     )),
                 )),
             )),

@@ -93,13 +93,13 @@ function _test_dlr_page_keys()
 	return array(
 		'home', 'service', 'finance', 'about', 'visit', 'faq',
 		'vehicle_new', 'vehicles', 'new_cars', 'used_cars', 'vehicle',
-		'test_drive', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
+		'test_drive', 'book_online', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply',
 		'email_test_drive_new', 'email_test_drive_received', 'email_tradein_new', 'email_tradein_received',
 		'finance_apply', 'finance_view', 'my_finance', 'staff_finance',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 }
 
@@ -110,7 +110,7 @@ function test_dealership_request_pages_and_widgets()
 	$keys = array();
 	foreach ($r['pages'] as $p) $keys[] = $p['key'];
 	pg_assert_same(array(
-		'test_drive', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
+		'test_drive', 'book_online', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy',
 		'email_test_drive_new', 'email_test_drive_received', 'email_tradein_new', 'email_tradein_received', 'email_reply',
 	), $keys, 'the request pages in order');

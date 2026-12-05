@@ -49,8 +49,8 @@ function test_museum_standard_pages_load()
 {
 	$d = _test_mzst_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['standard']), 'the part returns pages and widgets');
-	pg_assert_same(array('contact', 'newsletter', 'blog', 'blog_post', 'inbox', 'conversation', 'search', 'error',
-		'email_new_message', 'email_message_received', 'email_welcome'), array_keys($d['pages']));
+	pg_assert_same(array('contact', 'newsletter', 'blog', 'blog_post', 'inbox', 'conversation', 'search', 'accessibility', 'volunteer', 'error',
+		'email_new_message', 'email_message_received', 'email_volunteer_new', 'email_volunteer_received', 'email_welcome'), array_keys($d['pages']));
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_true(isset($p['name'], $p['title'], $p['tree'], $p['folder']), "$key: name, title, tree, folder");
 		pg_assert_same('root', $p['tree']['type'], "$key: root tree");
@@ -60,7 +60,7 @@ function test_museum_standard_pages_load()
 		}
 	}
 	foreach (array('inbox', 'conversation') as $key) pg_assert_same('registration', $d['pages'][$key]['folder'], "$key: signed in");
-	foreach (array('email_new_message', 'email_message_received', 'email_welcome') as $key) {
+	foreach (array('email_new_message', 'email_message_received', 'email_volunteer_new', 'email_volunteer_received', 'email_welcome') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key: private");
 		pg_assert_same(true, $d['pages'][$key]['noindex'], "$key: noindex");
 	}
@@ -77,7 +77,7 @@ function test_museum_standard_links_and_widgets()
 	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', $json, $m);
 	pg_assert_true(count(array_unique($m[1])) > 10, 'links found');
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "page link {{page:$key}} names a template page");
-	foreach (array('tickets', 'membership', 'product', 'cart', 'checkout', 'order') as $key) {
+	foreach (array('tickets', 'membership', 'donate', 'product', 'cart', 'checkout', 'order') as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "no link to the shop's $key");
 	}
 

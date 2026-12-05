@@ -312,10 +312,12 @@ if ($subscription_id > 0) {
             <p class="small fg-secondary">' . h(lang(array('string' => 'The first {var:1} subscriptions are shown. Narrow the list with the filters.', 'vars' => array($limit)))) . '</p>' : '';
 
     $output_content = '
-            <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-                <div class="pg-toolbar-grow"></div>
-                ' . pg_list_table_search_box('view_subscriptions') . '
-                <form action="view_subscriptions.php" method="get" class="d-flex flex-wrap align-items-center gap-1 row-gap-3" role="search">
+            ' . pg_screen_toolbar(array(
+                // Below 768 px the search field is the head row and the
+                // filter form the tools row, which scrolls sideways.
+                'search'    => array(
+                    pg_list_table_search_box('view_subscriptions'),
+                    '<form action="view_subscriptions.php" method="get" class="d-flex flex-wrap align-items-center gap-1 row-gap-3" role="search">
                     <select name="status" class="form-control form-control-sm w-auto" aria-label="' . h(lang('Status')) . '">' . $output_status_options . '</select>
                     <span class="d-inline-flex flex-nowrap align-items-center gap-1 max-w-100">
                         <input type="date" data-pg-date name="next_from" value="' . h($filter['next_from']) . '" class="form-control form-control-sm w-auto flex-fill min-w-0" aria-label="' . h(lang('Next charge from')) . '" title="' . h(lang('Next charge from')) . '">
@@ -324,9 +326,10 @@ if ($subscription_id > 0) {
                     </span>
                     <input type="search" name="q" value="' . h($filter['q']) . '" maxlength="100" class="form-control form-control-sm w-auto" placeholder="' . h(lang('Customer name or e-mail')) . '" aria-label="' . h(lang('Customer name or e-mail')) . '">
                     <button type="submit" class="pg-button pg-button-fill"><i class="bi bi-funnel" aria-hidden="true"></i>' . h(lang('Filter')) . '</button>
-                    ' . ($filtered ? '<a class="btn btn-sm btn-text theme-secondary" href="view_subscriptions.php">' . h(lang('Clear')) . '</a>' : '') . '
-                </form>
-            </nav>
+                    ' . ($filtered ? '<a class="pg-button pg-button-ghost" href="view_subscriptions.php">' . h(lang('Clear')) . '</a>' : '') . '
+                </form>',
+                ),
+            ), array('class' => 'navigation')) . '
             ' . $output_limit . '
             ' . pg_list_table_html($list['source'], $list['page'], $title) . '
 ';

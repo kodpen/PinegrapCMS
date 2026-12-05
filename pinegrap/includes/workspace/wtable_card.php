@@ -129,6 +129,35 @@ function ws_wtable_channel_new_refusal($facts)
 }
 
 /**
+ * Which table's card each message of a page carries: first from the
+ * tables' column (card_message_id), then from the messages' ws_refs lines
+ * for the rest (a table deleted for good has no row left to name its
+ * card). Pure.
+ *
+ * @param array[] $refs    ws_refs rows: source_id (message), ref_id (table)
+ * @param array[] $carried ws_wtables rows: id, card_message_id
+ * @return array message id => table id
+ */
+function ws_wtable_card_links($refs, $carried)
+{
+    $links = array();
+
+    foreach ((array) $carried as $table) {
+        if ((int) $table['card_message_id'] > 0) {
+            $links[(int) $table['card_message_id']] = (int) $table['id'];
+        }
+    }
+
+    foreach ((array) $refs as $ref) {
+        if (!isset($links[(int) $ref['source_id']])) {
+            $links[(int) $ref['source_id']] = (int) $ref['ref_id'];
+        }
+    }
+
+    return $links;
+}
+
+/**
  * One cell of a card as the grid shows it: its text, and for a status the
  * colour of its chip ('' otherwise). Pure but for the site's figures.
  *
@@ -267,7 +296,27 @@ function ws_wtable_card_words($table)
 }
 
 /**
- * Does the table's card stand in a message that is still there?
+ * Is the message the table's card, still there and in the channel the table
+ * belongs to now? A card left in the channel a table was moved from does
+ * not count, so the new home may get one. Pure.
+ *
+ * @param array      $table   ws_wtables row
+ * @param array|null $message ws_messages row (id, channel_id, deleted_at)
+ * @return bool
+ */
+function ws_wtable_card_in_home($table, $message)
+{
+    $message_id = (int) ($table['card_message_id'] ?? 0);
+
+    return ($message_id > 0) && is_array($message)
+        && ((int) ($message['id'] ?? 0) === $message_id)
+        && ((int) ($message['deleted_at'] ?? 0) === 0)
+        && ((int) ($message['channel_id'] ?? 0) === (int) ($table['channel_id'] ?? 0));
+}
+
+/**
+ * Does the table's card stand in a message that is still there, in the
+ * table's channel?
  *
  * @param array $table ws_wtables row
  * @return bool
@@ -276,7 +325,11 @@ function ws_wtable_card_live($table)
 {
     $message_id = (int) ($table['card_message_id'] ?? 0);
 
-    return ($message_id > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE id = '" . $message_id . "' AND deleted_at = 0") > 0);
+    if ($message_id <= 0) {
+        return false;
+    }
+
+    return ws_wtable_card_in_home($table, db_item("SELECT id, channel_id, deleted_at FROM ws_messages WHERE id = '" . $message_id . "'"));
 }
 
 /**
@@ -522,14 +575,20 @@ function ws_wtable_cards_map($viewer, $message_ids)
         return array();
     }
 
-    $links = (array) db_items("SELECT source_id, ref_id FROM ws_refs
-        WHERE source_type = 'message' AND ref_type = '" . WS_WTABLE_CARD_REF . "' AND source_id IN (" . implode(',', $message_ids) . ")");
+    // The column names the live card even when an edit of the message's
+    // words wrote its ws_refs lines again; the ws_refs line alone still
+    // names a table deleted for good.
+    $links = ws_wtable_card_links(
+        (array) db_items("SELECT source_id, ref_id FROM ws_refs
+            WHERE source_type = 'message' AND ref_type = '" . WS_WTABLE_CARD_REF . "' AND source_id IN (" . implode(',', $message_ids) . ")"),
+        (array) db_items("SELECT id, card_message_id FROM ws_wtables WHERE card_message_id IN (" . implode(',', $message_ids) . ")")
+    );
 
     if (empty($links)) {
         return array();
     }
 
-    $table_ids = array_values(array_unique(array_map(function ($link) { return (int) $link['ref_id']; }, $links)));
+    $table_ids = array_values(array_unique(array_values($links)));
     $tables = array();
 
     foreach ((array) db_items("SELECT * FROM ws_wtables WHERE id IN (" . implode(',', $table_ids) . ")") as $row) {
@@ -559,16 +618,15 @@ function ws_wtable_cards_map($viewer, $message_ids)
     $url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_wtables.php';
     $out = array();
 
-    foreach ($links as $link) {
-        $message_id = (int) $link['source_id'];
-        $table = $tables[(int) $link['ref_id']] ?? null;
+    foreach ($links as $message_id => $table_id) {
+        $table = $tables[$table_id] ?? null;
 
         // A table has one card, the newest.
         if (is_array($table) && ((int) $table['card_message_id'] !== $message_id)) {
             continue;
         }
 
-        $facts = array('table_id' => (int) $link['ref_id'], 'table' => $table, 'access' => '', 'url' => $url);
+        $facts = array('table_id' => $table_id, 'table' => $table, 'access' => '', 'url' => $url);
 
         if (is_array($table)) {
             $facts['access'] = ws_wtable_access($viewer, $table);

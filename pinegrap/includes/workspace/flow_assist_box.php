@@ -38,11 +38,17 @@ define('WS_ASSIST_RECORDS_DEFAULT', 20);
 define('WS_ASSIST_STEPS_SINGLE', 12);
 define('WS_ASSIST_STEPS_RECORD', 6);
 
-/** Changes one job may propose. */
+/** Changes one job may propose: by default, and at most. */
 define('WS_ASSIST_CHANGES_DEFAULT', 20);
+define('WS_ASSIST_CHANGES_MAX', 200);
 
-/** Seconds a job may work in one run; what is left waits for the next. */
+/** Seconds a job may work in one run: by default, at least and at most; what is left waits for the next. */
 define('WS_ASSIST_TIME', 1800);
+define('WS_ASSIST_TIME_MIN', 60);
+define('WS_ASSIST_TIME_MAX', 7200);
+
+/** Tokens a box's own budget may name for a model assistant, at most. */
+define('WS_ASSIST_TOKENS_MAX', 10000000);
 
 /** Hours a decision stays open: by default, and at most. */
 define('WS_ASSIST_CLOSES_DEFAULT', 24);
@@ -124,7 +130,9 @@ function ws_step_assist_outputs()
  * @param array $config
  * @return array assistant, mode, instruction, memory (kind, ids, tag),
  *               channel_id, source, filters, resume, per_run, skip_same,
- *               closes_in, areas, scope, never
+ *               closes_in, areas, scope, never, tier3, and the Limits
+ *               tab's changes_max, time (seconds), steps, tokens (kind,
+ *               value), overlap, hours (days, from, to), live, quiet_nothing
  */
 function ws_step_assist_normalize($config)
 {
@@ -139,6 +147,7 @@ function ws_step_assist_normalize($config)
         return ($value === null) ? $default : (($value === true) || ($value === 1) || ($value === '1'));
     };
     $mode = (string) ($config['mode'] ?? '');
+    $mode = in_array($mode, ws_step_assist_modes(), true) ? $mode : 'single';
 
     // A Pinegrap AI or a model assistant, by its request key.
     $assistant = is_string($config['assistant'] ?? null) ? trim($config['assistant']) : '';
@@ -166,7 +175,7 @@ function ws_step_assist_normalize($config)
 
     return array(
         'assistant'   => $assistant,
-        'mode'        => in_array($mode, ws_step_assist_modes(), true) ? $mode : 'single',
+        'mode'        => $mode,
         'instruction' => ws_flow_lines($config['instruction'] ?? '', WS_ASSIST_INSTRUCTION_MAX),
         'memory'      => array('kind' => $kind, 'ids' => $ids, 'tag' => $tag),
         'channel_id'  => $number($config['channel_id'] ?? 0),
@@ -183,7 +192,133 @@ function ws_step_assist_normalize($config)
         'areas'       => ws_assist_areas_normalize($config['areas'] ?? null),
         'scope'       => ws_assist_scope_normalize($config['scope'] ?? null),
         'never'       => ws_assist_never_normalize($config['never'] ?? null),
+        // "Changes that cannot be undone" (tier 3: a deletion, a price, an
+        // order's status): off unless chosen.
+        'tier3'       => $flag($config['tier3'] ?? null, false),
+        // The Limits tab: what a job may do in one run before it stops and
+        // reports what it did; the constants are the defaults and bounds.
+        'changes_max' => $within($config['changes_max'] ?? '', WS_ASSIST_CHANGES_DEFAULT, 1, WS_ASSIST_CHANGES_MAX),
+        'time'        => $within($config['time'] ?? '', WS_ASSIST_TIME, WS_ASSIST_TIME_MIN, WS_ASSIST_TIME_MAX),
+        'steps'       => $within($config['steps'] ?? '', ($mode === 'list') ? WS_ASSIST_STEPS_RECORD : WS_ASSIST_STEPS_SINGLE, 2, WS_ASSIST_STEPS_SINGLE),
+        'tokens'      => ws_step_assist_tokens_normalize($config['tokens'] ?? null),
+        'overlap'     => (($config['overlap'] ?? '') === 'queue') ? 'queue' : 'skip',
+        'hours'       => ws_step_assist_hours_normalize($config['hours'] ?? null),
+        // "Show progress live on the card", "No card when there is nothing
+        // to do".
+        'live'          => $flag($config['live'] ?? null, true),
+        'quiet_nothing' => $flag($config['quiet_nothing'] ?? null, false),
     );
+}
+
+/**
+ * The box's token budget as kept: none (the day's and the month's counters
+ * only), a share in percent of Pinegrap AI's daily allowance, or a number of
+ * tokens for any other assistant. Pure.
+ *
+ * @param mixed $tokens
+ * @return array kind none|share|number, value
+ */
+function ws_step_assist_tokens_normalize($tokens)
+{
+    $kind = is_array($tokens) ? (string) ($tokens['kind'] ?? '') : '';
+    $value = is_array($tokens) ? ($tokens['value'] ?? 0) : 0;
+    $value = (is_int($value) || (is_string($value) && ctype_digit($value))) ? (int) $value : 0;
+
+    if (($kind === 'share') && ($value >= 1)) {
+        return array('kind' => 'share', 'value' => min(100, $value));
+    }
+
+    if (($kind === 'number') && ($value >= 1)) {
+        return array('kind' => 'number', 'value' => min(WS_ASSIST_TOKENS_MAX, $value));
+    }
+
+    return array('kind' => 'none', 'value' => 0);
+}
+
+/**
+ * "Hours changes may be applied" as kept: the days of the week (1 Monday to
+ * 7 Sunday) and the window from, to as HH:MM in the site's time zone. The
+ * same time twice is the whole day; a window whose end comes before its
+ * start runs over midnight. Every day, all day, unless chosen. Pure.
+ *
+ * @param mixed $hours
+ * @return array days int[], from, to
+ */
+function ws_step_assist_hours_normalize($hours)
+{
+    $hours = is_array($hours) ? $hours : array();
+    $days = array();
+
+    foreach ((is_array($hours['days'] ?? null) ? $hours['days'] : array(1, 2, 3, 4, 5, 6, 7)) as $day) {
+        $day = (is_int($day) || (is_string($day) && ctype_digit($day))) ? (int) $day : 0;
+
+        if (($day >= 1) && ($day <= 7) && !in_array($day, $days, true)) {
+            $days[] = $day;
+        }
+    }
+
+    sort($days);
+    $time = function ($value) {
+        return (is_string($value) && preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9]$/', $value)) ? $value : '00:00';
+    };
+
+    return array('days' => $days, 'from' => $time($hours['from'] ?? ''), 'to' => $time($hours['to'] ?? ''));
+}
+
+/**
+ * Whether a change may be applied at this moment by the box's hours: the
+ * day is one of its days and the time inside its window, in the zone PHP
+ * runs in (the site's). Pure.
+ *
+ * @param array $hours ws_step_assist_hours_normalize()
+ * @param int   $now
+ * @return bool
+ */
+function ws_step_assist_hours_open($hours, $now)
+{
+    $hours = ws_step_assist_hours_normalize($hours);
+    $day = (int) date('N', (int) $now);
+    $minute = (int) date('G', (int) $now) * 60 + (int) date('i', (int) $now);
+    $from = (int) substr($hours['from'], 0, 2) * 60 + (int) substr($hours['from'], 3, 2);
+    $to = (int) substr($hours['to'], 0, 2) * 60 + (int) substr($hours['to'], 3, 2);
+
+    if ($from === $to) {
+        return in_array($day, $hours['days'], true);
+    }
+
+    // A window over midnight belongs to the day it starts on.
+    if ($from > $to) {
+        if ($minute >= $from) {
+            return in_array($day, $hours['days'], true);
+        }
+
+        return ($minute < $to) && in_array(($day === 1) ? 7 : ($day - 1), $hours['days'], true);
+    }
+
+    return ($minute >= $from) && ($minute < $to) && in_array($day, $hours['days'], true);
+}
+
+/**
+ * The tokens one job of the box may spend, 0 for no budget of its own: a
+ * share of Pinegrap AI's daily allowance (none while the licence names no
+ * limit), or the number set for a model assistant. Pure.
+ *
+ * @param array      $tokens    ws_step_assist_tokens_normalize()
+ * @param string     $assistant ai or model:<id>
+ * @param array|null $quota     pg_ai_quota()
+ * @return int
+ */
+function ws_step_assist_tokens_budget($tokens, $assistant, $quota)
+{
+    $tokens = ws_step_assist_tokens_normalize($tokens);
+
+    if ((string) $assistant === 'ai') {
+        $limit = (is_array($quota) && !empty($quota['enabled'])) ? (int) ($quota['limit'] ?? 0) : 0;
+
+        return (($tokens['kind'] === 'share') && ($limit > 0)) ? max(1, (int) floor($limit * $tokens['value'] / 100)) : 0;
+    }
+
+    return ($tokens['kind'] === 'number') ? $tokens['value'] : 0;
 }
 
 /**
@@ -332,6 +467,15 @@ function ws_step_assist_form($viewer)
         'assistants'  => array_values(ws_step_assist_assistants($viewer)),
         'memory'      => ws_step_assist_memory_offered($viewer),
         'records_max' => WS_ASSIST_RECORDS_MAX,
+        // The Limits tab's bounds (ws_step_assist_normalize()).
+        'limits'      => array(
+            'changes_max' => WS_ASSIST_CHANGES_MAX,
+            'time_min'    => (int) (WS_ASSIST_TIME_MIN / 60),
+            'time_max'    => (int) (WS_ASSIST_TIME_MAX / 60),
+            'steps_max'   => WS_ASSIST_STEPS_SINGLE,
+            'tokens_max'  => WS_ASSIST_TOKENS_MAX,
+            'closes_max'  => WS_ASSIST_CLOSES_MAX,
+        ),
         'sources'     => $list['sources'],
         'filters'     => $list['filters'],
         'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,

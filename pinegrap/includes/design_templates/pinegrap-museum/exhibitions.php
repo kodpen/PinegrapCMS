@@ -6,7 +6,8 @@
  * exhibition (the Exhibitions form, a collection, with the sample
  * exhibitions written in when it is made), the list of every exhibition
  * with its state filter, the exhibition's own page and the list the home
- * page places. Included after parts.php in the same scope; returns
+ * page places, and the visitors' reviews with their stars under an
+ * exhibition. Included after parts.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ...).
  *
  * An exhibition is a record of the Exhibitions form. Its state is a pick
@@ -113,7 +114,8 @@ $exhibition_pages[] = array(
     )),
 );
 
-// One exhibition: its record.
+// One exhibition: its record, then the visitors' reviews, each with the
+// stars it gives (out of five).
 $exhibition_pages[] = array(
     'key'              => 'exhibition',
     'name'             => lang('exhibition'),
@@ -121,8 +123,12 @@ $exhibition_pages[] = array(
     'title'            => lang('Exhibition'),
     'meta_description' => lang('An exhibition at the museum: when it is on, where to find it and what you will see.'),
     'sitemap'          => false,
+    'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New review of an exhibition'),
+                                'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('exhibition_detail'),
+        $comments_section(lang('Reviews'), 'exhibition_reviews'),
     )),
 );
 
@@ -313,6 +319,37 @@ $exhibition_widgets['exhibition_detail'] = array(
                 ), '4', '', 'g-lg-5 mb-4'),
             ), $show_when('record_found')),
         ), 'py-5'),
+    )),
+);
+
+// The visitors' reviews of an exhibition: newest first, the featured one
+// at the top, each with its stars; signed-in visitors add theirs with a
+// rating. Twenty to a page, answers one level deep.
+$exhibition_widgets['exhibition_reviews'] = array(
+    'page'   => 'exhibition',
+    'slug'   => lang('reviews'),
+    'config' => array(
+        'regionType' => 'comments',
+        'order'      => 'newest',
+        'featured'   => 'first',
+        'layout'     => 'threaded',
+        'max_depth'  => 2,
+        'per_page'   => 20,
+    ),
+    'tree'   => $comment_thread(array(
+        'title'     => lang('Reviews'),
+        'empty'     => lang('No reviews yet. Seen the exhibition? Be the first to rate it.'),
+        'heading'   => lang('Rate the exhibition'),
+        'label'     => lang('Your review'),
+        'sign_in'   => lang('Sign in to rate the exhibition and write your review.'),
+        'submit'    => lang('Post review'),
+        'watch_box' => lang('Notify me when a new review is added.'),
+        'follow'    => lang('Notify me of new reviews'),
+        'unfollow'  => lang('Stop notifying me'),
+        'close'     => lang('Stop new reviews'),
+        'reopen'    => lang('Allow new reviews'),
+        'reply'     => true,
+        'watch'     => true,
     )),
 );
 

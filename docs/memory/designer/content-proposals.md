@@ -17,14 +17,15 @@ module: content_proposals
 
 ## How is a held save kept?
 - One `design_proposals` row with `agent = 'editor'`, `requested_by` the editor, `status = 'pending'`, `base_hash` the stored tree's fingerprint; no column was added (architect, agent channel message 5857).
-- `ops` are the module's own, each with the value it replaces: `text`, `src`, `note` per node id; `area` for a marked editable area, whole, `was` its fingerprint; `fields` for the page settings a content level writes (`pg_content_proposals_field_keys()`, never name, folder, home, design, draft or times); a tree without node ids is one `{op: tree, tree, base_hash}`. Shared components are never in them.
+- `ops` are the module's own, each with the value it replaces: `text`, `src`, `note` per node id; `area` for a marked editable area, whole, `was` its fingerprint; `fields` for the page settings a content level writes (`pg_content_proposals_field_keys()`, never name, folder, home, design, draft or times); a tree without node ids is one `{op: tree, tree, base_hash}`.
+- A shared component's own content is never in them; `place` keeps a placed component's "This place" values (`props._place`, `was` the stored values) that the gate lets a content editor change (#13592; before, they were lost unsaid).
 - `pg_content_proposals_plan()`: no waiting change and a change → insert; a waiting change → replaced in place; the page saved as it is → withdrawn (`dismissed`, `decided_by = requested_by`).
 
 ## Who reads an editor's row?
-- Only this module. The assistant's readers take `PG_DESIGN_AI_ROWS` (`agent <> 'editor'`): `pg_design_ai_proposal()`, `pg_design_ai_request_present()`, `pg_design_ai_attach()`, `pg_design_ai_proposals_map()`, `api_design_proposals_list()`; the API's `pending_proposals` count and the conversation cleanup in `includes/workspace/threads.php` say it in SQL.
+- Only this module. The assistant's readers take `PG_DESIGN_AI_ROWS` (`agent <> 'editor'`): `pg_design_ai_proposal()`, `_request_present()`, `_attach()`, `_proposals_map()`, `api_design_proposals_list()`; the API's `pending_proposals` count and the cleanup in `includes/workspace/threads.php` say it in SQL.
 
 ## Where are the other parts?
-- Editor's side (PA3, #10188): `content-proposals-editor-side.md`; designer's side (PA4a, #9930): `content-proposals-designer-side.md`; bell lines and count (PA4b, #9939): `content-proposals-bell.md`; Workspace request (PA5, #9968): `content-proposals-workspace.md`. Decisions, what is left out: `content-proposals-overview.md`.
+- Each part's file, the decisions and what is left out: `content-proposals-overview.md` (editor's side PA3, designer's side PA4a, bell PA4b, Workspace PA5).
 
 ## Which test guards it?
-- `tests/content_proposals_test.php`: the switch off, each save left alone, the operations, one waiting change, the save's wiring, each assistant reader skipping editor rows.
+- `tests/content_proposals_test.php`: the switch off, each save left alone, the operations, one waiting change, the save's wiring, each assistant reader skipping editor rows; `content_proposals_hunt_test.php`: `place`.

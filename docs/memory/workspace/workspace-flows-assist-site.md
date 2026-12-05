@@ -15,7 +15,7 @@ description: Site settings of the assistant jobs in flows: config_text row ws_as
 ## What do they do now?
 - `on` false: `ws_assist_job_start()` ends the box by its `failed` arrow with "Assistant jobs are turned off in Site Settings" and writes no job.
 - `builders`: `ws_assist_site_builder_allows($settings, $role)`: role 0-1 always, role 2 while `managers`, role 3 never. `ws_step_assist_form()` gives false (the palette hides the box) and `ws_step_assist_check()` refuses "Only designers may add an assistant's job on this site." at save and at run.
-- `ceiling`, `tier3`, `changes_day`, `ai_share`, `outside`, `never` are read by the gate and limits of later steps; nothing reads them yet.
+- `ceiling`, `never` and `tier3` are read by the gate (`workspace-flows-assist-areas.md`, `-applies.md`); `changes_day` by `ws_assist_changes_cap()`, across every box (`workspace-flows-assist-limits.md`); `ai_share` and `outside` by later steps, nothing reads them yet.
 
 ## Which schema?
-- Step `upgrade_2026_11_0_ws_assist_applied_kind()`, 11.0.315: `ws_ai_changes.applied_by_kind` widened from what is there with `'assist'` (a change a job writes itself, used from AB9), default kept. A fresh install runs the same step. The settings need no schema.
+- Step `upgrade_2026_11_0_ws_assist_applied_kind()`, 11.0.315: `ws_ai_changes.applied_by_kind` widened from what is there with `'assist'` (a change a job writes itself: `workspace-flows-assist-applies.md`), default kept. A fresh install runs the same step. The settings need no schema.

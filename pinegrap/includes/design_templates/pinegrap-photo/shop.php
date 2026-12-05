@@ -9,15 +9,16 @@
  * parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * Every page and widget here needs the shop: the shared parts never link
- * them, so a site without the shop has none of them and no dead link.
+ * Every page and widget here needs the shop: the footer links the vouchers
+ * page only while the shop is on, so a site without the shop has none of
+ * them and no dead link.
  *
  * The prices are parts.php's own ($package_deposits, $gift_vouchers): the
  * price table and the cards write them with $money(), the products are
  * made from the same figures, so the page and the cart show one amount. A
- * deposit is paid once the studio confirms a date, a voucher is sent by
- * e-mail: nothing is shipped, so the checkout asks for no delivery
- * address.
+ * deposit is paid once the studio confirms a date, a voucher is a gift card
+ * product whose code is sent by e-mail: nothing is shipped, so the checkout
+ * asks for no delivery address.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -35,7 +36,21 @@ $shop_pages = array();
 // Made once when the template is first opened (_pg_tpl_catalog()): the
 // Photo Sessions group under the site's top group, each product found
 // again by its SKU. The deposits come first, in the packages' order, then
-// the vouchers.
+// the vouchers. A voucher is a gift card product ('gift_card'): the
+// recipient's e-mail carries its code when the order completes; ^^amount^^
+// is the bare figure, so the e-mail writes the currency sign itself, as a
+// character, not the entity the setting may hold (&#8378;): the e-mail is
+// plain text.
+$voucher_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$voucher_email = array(
+    'subject' => sprintf(lang('Your %s gift voucher for a photo session'), $voucher_symbol . '^^amount^^'),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone is giving you a photo session: a %s gift voucher for the studio.'), $voucher_symbol . '^^amount^^'),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout when you pay a shoot deposit, or name it in your booking request. It is valid for a year and may be spent on any package.'),
+    )),
+);
 $session_products = array();
 foreach ($packages as $key => $p) {
     $session_products[] = array(
@@ -55,6 +70,7 @@ foreach ($gift_vouchers as $key => $v) {
         'description' => $v['text'],
         'price'       => $v['price'],
         'shippable'   => false,
+        'gift_card'   => $voucher_email,
         'featured'    => $key === 'gift150',
         'keywords'    => lang('gift voucher, gift, photo shoot, portrait, family photos'),
     );
@@ -64,7 +80,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('A deposit is paid after the studio confirms your date in your booking request; it is taken off the price of the session.'),
-        lang('A gift voucher is sent by e-mail within one working day of the order, with its code, and is valid for a year.'),
+        lang('A gift voucher comes by e-mail to the address given at the checkout as soon as the order completes, with its code, and is valid for a year.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
@@ -83,7 +99,7 @@ $catalog = array(
 $voucher_steps = array(
     $step(1, lang('Choose a voucher'), lang('An amount towards any session, for a birthday, a new family or a wedding gift.')),
     $step(2, lang('Order it online'), lang('Pay at the checkout as for any order; the receipt comes by e-mail at once.')),
-    $step(3, lang('We send it by e-mail'), lang('Within one working day, with its code, ready to print or to forward.')),
+    $step(3, lang('It comes by e-mail'), lang('As soon as the order completes, with its code, ready to print or to forward.')),
 );
 
 $shop_pages[] = array(
@@ -113,7 +129,7 @@ $shop_pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 bg-body border', lang('Box'), array(
                             $heading('h3', lang('Using a voucher'), 'pph-display h5 mb-2'),
-                            $para(lang('Name the voucher\'s code in the notes of your booking request. A voucher is valid for a year from the order and may be spent on any package.'), 'text-body-secondary mb-3'),
+                            $para(lang('Enter the voucher\'s code at the checkout when you pay a shoot deposit, or name it in the notes of your booking request. A voucher is valid for a year from the order and may be spent on any package.'), 'text-body-secondary mb-3'),
                             $link(lang('See the Packages'), '{{page:packages}}', 'btn btn-outline-primary rounded-pill px-4'),
                         )),
                     ), '', '6'),
@@ -138,8 +154,27 @@ $shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
         'tree'     => $page(array($widget($widget_key)), false),
     );
 };
-$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
-    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+// A product's page: the product, then its reviews, fading in on view. Only
+// a client who bought the product writes a review (includes/fn/reviews.php),
+// with stars; the studio is told of each one.
+$shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'), array(
+    'search'           => true,
+    'sitemap'          => true,
+    'noindex'          => false,
+    'meta_description' => lang('Product details, options, price and reviews.'),
+    'tree'             => $page(array(
+        $widget('product_detail'),
+        $el('section', 'py-5 border-top', lang('Reviews'), array(
+            $container(array(
+                $row(array(
+                    $col(array($widget('product_reviews')), '', '8'),
+                ), '', 'center'),
+            )),
+        ), array('id' => 'reviews', '_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+    ), false),
+    'comments'         => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true,
+                                'login' => true, 'notify_email' => '{{site_email}}'),
+));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
 $shop_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
 $shop_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
@@ -244,6 +279,38 @@ $shop_widgets = array(
         ),
         'tree'     => 'starter',
     ),
+    // A product's reviews (the comments widget reads the product in the
+    // address): newest first, with stars; the studio's answer sits under
+    // the review it answers, and every word says review like the page's
+    // comments label.
+    'product_reviews' => array(
+        'page'     => 'product',
+        'requires' => 'ecommerce',
+        'slug'     => lang('reviews'),
+        'config'   => array(
+            'regionType' => 'comments',
+            'order'      => 'newest',
+            'featured'   => 'none',
+            'layout'     => 'threaded',
+            'max_depth'  => 1,
+            'per_page'   => 10,
+        ),
+        'tree'     => $comment_thread(array(
+            'title'     => lang('Client reviews'),
+            'empty'     => lang('No reviews yet. Bought this? Tell others what you think.'),
+            'heading'   => lang('Review this product'),
+            'label'     => lang('Your review'),
+            'sign_in'   => lang('Sign in to write a review.'),
+            'submit'    => lang('Submit review'),
+            'watch_box' => lang('Notify me when a new review is added.'),
+            'follow'    => lang('Notify me of new reviews'),
+            'unfollow'  => lang('Stop notifying me'),
+            'close'     => lang('Stop new reviews'),
+            'reopen'    => lang('Allow new reviews'),
+            'reply'     => true,
+            'watch'     => true,
+        )),
+    ),
     'cart' => array(
         'page'     => 'cart',
         'requires' => 'ecommerce',
@@ -325,7 +392,7 @@ $shop_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What comes next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('A deposit holds the date the studio confirmed: name this order\'s number in a message on your booking request. A gift voucher comes to this address within one working day, with its code, ready to print or to forward.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('A deposit holds the date the studio confirmed: name this order\'s number in a message on your booking request. A gift voucher\'s code goes by e-mail to the address given for it at the checkout as soon as the order completes, ready to print or to forward.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Book a Shoot'), '{{page:book}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

@@ -511,7 +511,8 @@ function pg_office_xlsx_sheets($zip, &$refused = null)
  * whole element as a tree in libxml's memory, which memory_limit does not
  * count: one string or row a few kilobytes long on disk can unpack to
  * millions of nodes. The reader is left on the element's last node; text past
- * $limit bytes is passed over, not kept.
+ * $limit bytes is passed over, not kept. A phonetic run (rPh, the reading a
+ * Japanese Excel keeps beside a text) is left out, as Excel shows the cell.
  *
  * @param XMLReader $reader on an element
  * @param int       $limit  the most bytes kept
@@ -530,7 +531,23 @@ function pg_office_reader_text($reader, $limit, &$over = null)
     $depth = $reader->depth;
     $kinds = array(XMLReader::TEXT, XMLReader::CDATA, XMLReader::WHITESPACE, XMLReader::SIGNIFICANT_WHITESPACE);
 
+    // The depth of the phonetic run being passed over, or -1.
+    $skip = -1;
+
     while ($reader->read() && ($reader->depth > $depth)) {
+        if ($skip >= 0) {
+            if ($reader->depth > $skip) {
+                continue;
+            }
+
+            $skip = -1;
+        }
+
+        if (($reader->nodeType === XMLReader::ELEMENT) && ($reader->localName === 'rPh') && !$reader->isEmptyElement) {
+            $skip = $reader->depth;
+            continue;
+        }
+
         if ($over || !in_array($reader->nodeType, $kinds, true)) {
             continue;
         }

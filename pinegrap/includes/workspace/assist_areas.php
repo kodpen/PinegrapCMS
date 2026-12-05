@@ -42,14 +42,13 @@ function ws_assist_levels()
 }
 
 /**
- * The levels the Permissions tab offers now: "Applies" comes with the step
- * that writes a change at once. Pure.
+ * The levels the Permissions tab offers. Pure.
  *
  * @return string[]
  */
 function ws_assist_levels_offered()
 {
-    return array('off', 'read', 'propose');
+    return ws_assist_levels();
 }
 
 /**
@@ -157,7 +156,9 @@ function ws_assist_area_of($type, $action)
             continue;
         }
 
-        if (($action === 'read') || in_array((string) $action, $row['kinds'][(string) $type], true)) {
+        // A deletion belongs to the area that holds its kind: it is offered
+        // only where the catalogue has it and the box allows tier 3.
+        if (in_array((string) $action, array('read', 'delete'), true) || in_array((string) $action, $row['kinds'][(string) $type], true)) {
             return $key;
         }
     }
@@ -433,9 +434,16 @@ function ws_assist_never_has($never, $type, $id)
  *    action in no ready area is read only).
  * 4. Outside what the area is narrowed to: read at most.
  * 5. The site's highest level.
+ * 6. A change of tier 3 (a deletion, a money field, an order's status) is
+ *    read only unless the box's "Changes that cannot be undone" is on, and
+ *    proposed unless the site's is on too.
+ * 8. Outside "Hours changes may be applied": proposed at most.
  *
  * @param array $facts may_read, may_change, never (bool), kind_level,
- *                     action_level, inside (bool), ceiling, action
+ *                     action_level, inside (bool), ceiling, action, tier
+ *                     (int; not given: 3 for a deletion, else 2),
+ *                     tier3_box, tier3_site, hours_open (bool; not given:
+ *                     open)
  * @return string off | read | propose | apply
  */
 function ws_assist_gate_answer($facts)
@@ -460,7 +468,55 @@ function ws_assist_gate_answer($facts)
         $level = ws_assist_level_min($level, 'read');
     }
 
-    return ws_assist_level_min($level, (string) ($facts['ceiling'] ?? 'read'));
+    $level = ws_assist_level_min($level, (string) ($facts['ceiling'] ?? 'read'));
+
+    // A deletion is tier 3 whoever forgets to say so.
+    $tier = isset($facts['tier']) ? (int) $facts['tier'] : ((($facts['action'] ?? '') === 'delete') ? WS_TIER_IRREVERSIBLE : WS_TIER_REVERSIBLE);
+
+    if ($tier >= WS_TIER_IRREVERSIBLE) {
+        $level = ws_assist_level_min($level, empty($facts['tier3_box']) ? 'read' : (empty($facts['tier3_site']) ? 'propose' : 'apply'));
+    }
+
+    // Line eight: outside the box's hours a change waits as a proposal.
+    if (array_key_exists('hours_open', $facts) && empty($facts['hours_open'])) {
+        $level = ws_assist_level_min($level, 'propose');
+    }
+
+    return $level;
+}
+
+/**
+ * The tier of a job's change for the gate's line six: 3 for a deletion or
+ * an invoice, a kind of ws_change_tier3_types(), a money field, an order's
+ * status or cancellation reason; else 2. Unlike ws_change_tier() a field
+ * the catalogue does not know (or a create-only one) is not raised: the
+ * catalogue refuses it on its own. Pure but for the catalogue.
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param string[]   $fields the names of the fields it writes
+ * @param array|null $types  ws_change_types()
+ * @return int
+ */
+function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
+{
+    if (in_array((string) $action, array('delete', 'invoice'), true) || in_array((string) $type, ws_change_tier3_types(), true)) {
+        return WS_TIER_IRREVERSIBLE;
+    }
+
+    $types = ($types === null) ? ws_change_types() : $types;
+    $kind = $types[(string) $type] ?? array();
+
+    foreach ((array) $fields as $field) {
+        $spec = $kind['fields'][(string) $field] ?? ($kind['create'][(string) $field] ?? null);
+
+        if ((is_array($spec) && ((string) ($spec[0] ?? '') === 'money'))
+            || (((string) $type === 'order') && in_array((string) $field, array('status', 'cancellation_reason'), true))) {
+            return WS_TIER_IRREVERSIBLE;
+        }
+    }
+
+    return WS_TIER_REVERSIBLE;
 }
 
 /**
@@ -520,15 +576,20 @@ function ws_assist_scope_inside($narrowed, $record)
 
 /**
  * The kinds a job may propose, with their actions: those of the ready
- * areas the box proposes in or applies, no more than the site allows.
- * Pure.
+ * areas the box proposes in or applies, no more than the site allows; with
+ * the box's "Changes that cannot be undone" on, a deletion too where the
+ * catalogue has one. Pure but for the catalogue.
  *
- * @param array  $areas   ws_assist_areas_normalize()
- * @param string $ceiling the site's highest level
+ * @param array      $areas   ws_assist_areas_normalize()
+ * @param string     $ceiling the site's highest level
+ * @param bool       $tier3   the box's "Changes that cannot be undone"
+ * @param array|null $types   ws_change_types()
  * @return array type => actions
  */
-function ws_assist_proposable($areas, $ceiling)
+function ws_assist_proposable($areas, $ceiling, $tier3 = false, $types = null)
 {
+    $types = ($tier3 && ($types === null)) ? ws_change_types() : $types;
+
     $out = array();
 
     foreach (ws_assist_area_rows() as $key => $row) {
@@ -539,6 +600,10 @@ function ws_assist_proposable($areas, $ceiling)
         }
 
         foreach ($row['kinds'] as $type => $actions) {
+            if ($tier3 && isset($types[$type]) && in_array('delete', (array) $types[$type]['actions'], true)) {
+                $actions[] = 'delete';
+            }
+
             if (!empty($actions)) {
                 $out[$type] = array_values(array_unique(array_merge($out[$type] ?? array(), $actions)));
             }

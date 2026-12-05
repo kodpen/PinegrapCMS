@@ -195,7 +195,7 @@ function test_workspace_board_import_preview_rows()
 	$board = ws_board_import_test_fixture()['board'];
 	$rows = ws_board_import_preview_rows($board, array(array('id' => 4, 'name' => 'Ayse Yilmaz', 'username' => 'ayse')), array('todo' => 'To do', 'doing' => 'In progress', 'waiting' => 'Waiting', 'done' => 'Done', 'cancelled' => 'Cancelled'));
 
-	pg_assert_same(array(1, 1, 1), array_column($rows['lists'], 'cards'), 'cards a list');
+	pg_assert_same(array(1, 1, 0), array_column($rows['lists'], 'cards'), 'cards a list; an archived card never goes to its list');
 	pg_assert_same(array(4, 0), array_column($rows['members'], 'person'), 'the member matched, the other given to nobody');
 	pg_assert_same(array(1, 1), array_column($rows['members'], 'cards'), 'cards a member');
 	pg_assert_same(array('todo', 'doing', 'waiting', 'done'), array_column($rows['statuses'], 'value'), 'every status but Cancelled');

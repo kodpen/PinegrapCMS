@@ -395,6 +395,11 @@ function ws_wtable_row_restore_write($viewer, $table, $bin)
 
     $links = ws_wtable_bin_links_decode($bin['links'] ?? null);
     ws_ref_source_write('wtable_row', array($restored => $links['refs']));
+    // Its card in the channel draws it again (wtable_card.php).
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch($table_id);
+    }
+
     ws_wtable_row_announce('restored', $table, $restored, (int) $viewer['id']);
 
     return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200,

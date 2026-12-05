@@ -837,7 +837,9 @@ function erp_order_invoice_currency($order, $base)
         return array('currency' => $base, 'rate' => 1.0, 'rate_date' => '', 'source' => 'base', 'error' => '');
     }
 
-    $rate = round((float) ($order['charged_rate'] ?? 0), 6);
+    // Eight decimals, as orders.charged_rate and the ERP rate columns keep
+    // (ERP_RATE_DECIMALS); a literal, since this runs without money.php too.
+    $rate = round((float) ($order['charged_rate'] ?? 0), 8);
     $placed = (int) ($order['order_date'] ?? 0);
 
     return array(
@@ -1102,7 +1104,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             issue_date = '" . escape($issue_date) . "',
             due_date = '" . escape(erp_account_due_date($account_id, $issue_date)) . "',
             currency = '" . escape($money['currency']) . "',
-            exchange_rate = '" . escape(number_format($money['rate'], 6, '.', '')) . "',
+            exchange_rate = '" . escape(erp_rate_text($money['rate'])) . "',
             exchange_rate_date = '" . escape($rate_date) . "',
             exchange_rate_source = '" . escape($money['source']) . "',
             subtotal = '" . (int) $totals['subtotal'] . "',

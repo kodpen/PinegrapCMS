@@ -34,7 +34,7 @@ function _test_sha6_load()
 	include $dir . '/parts.php';
 	include $dir . '/mail.php';
 	$parts = array();
-	foreach (array('pages_public', 'events', 'admissions', 'standard', 'account') as $name) {
+	foreach (array('pages_public', 'events', 'admissions', 'standard', 'learning', 'account') as $name) {
 		$part = include $dir . '/' . $name . '.php';
 		$parts[$name] = array('pages' => $part['pages'], 'widgets' => $part['widgets']);
 	}
