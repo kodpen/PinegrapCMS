@@ -388,6 +388,8 @@
     "Tax zone ({var:1}) was created through the API by the application {var:2} (key {var:3}).": "Vergi bölgesi ({var:1}) API üzerinden {var:2} uygulaması tarafından oluşturuldu (anahtar {var:3}).",
     "Tax zone ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).": "Vergi bölgesi ({var:1}) API üzerinden {var:2} uygulaması tarafından silindi (anahtar {var:3}).",
     "Tax zone {var:1}: {var:2}": "Vergi bölgesi {var:1}: {var:2}",
+    "Tax zones that lose this state: {var:1}.": "Bu eyaleti/ili kaybeden vergi bölgeleri: {var:1}.",
+    "Tax zones that no longer cover {var:1}: {var:2}.": "Artık {var:1} ülkesini kapsamayan vergi bölgeleri: {var:2}.",
     "Tax-Exempt": "Vergiden Muaf",
     "Tax-Exempt Label": "Vergi Muafiyeti Etiketi",
     "Tax-Exempt?": "Vergiden Muaf mı?",
