@@ -87,3 +87,29 @@ function test_catalog_product_paste_undo_steps()
 	pg_assert_same(array(), pg_explorer_catalog_product_paste_undo('copy', 9, 5, 7, true), 'a copy into a group that already listed it');
 	pg_assert_same(array(), pg_explorer_catalog_product_paste_undo('cut', 9, 7, 7, true), 'a cut into its own group');
 }
+
+// The search pages rebuilt after a paste cover the target, every group pasted
+// and, for a cut of products, the group they were taken out of.
+function test_catalog_paste_cloud_groups()
+{
+	$products = array(array('kind' => 'product', 'id' => 9), array('kind' => 'group', 'id' => 4));
+
+	pg_assert_same(array(7, 4, 5), pg_explorer_catalog_paste_cloud_groups($products, 7, 5, 'cut'), 'a cut of products');
+	pg_assert_same(array(7, 4), pg_explorer_catalog_paste_cloud_groups($products, 7, 5, 'copy'), 'a copy takes nothing out');
+	pg_assert_same(array(7, 4), pg_explorer_catalog_paste_cloud_groups(array(array('kind' => 'group', 'id' => 4)), 7, 5, 'cut'), 'a cut of groups only');
+	pg_assert_same(array(7), pg_explorer_catalog_paste_cloud_groups($products = array(array('kind' => 'product', 'id' => 9)), 7, 0, 'cut'), 'a cut from All Products');
+}
+
+// Taking a product out of a group rebuilds the search pages that cover the
+// group, as a paste does.
+function test_catalog_membership_remove_rebuilds_search_pages()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$start = strpos($source, 'function pg_explorer_handle_catalog_membership_remove(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	$pages = strpos($body, 'pg_catalog_search_pages_for_groups(array($group_id))');
+	pg_assert_true($pages !== false, 'the pages are read');
+	pg_assert_true($pages < strpos($body, 'DELETE FROM products_groups_xref'), 'before the listing goes');
+	pg_assert_contains('pg_catalog_rebuild_search_tag_clouds(', $body, 'and rebuilt');
+}

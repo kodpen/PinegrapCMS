@@ -504,10 +504,18 @@ function pg_explorer_handle_catalog_membership_remove($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
+    // The search pages covering the group offer the product's keywords; read
+    // before the listing goes and rebuilt after, as a paste does.
+    $tag_cloud_pages = pg_catalog_search_pages_for_groups(array($group_id));
+
     db(
         "DELETE FROM products_groups_xref
         WHERE (product = '" . e($product_id) . "')
             AND (product_group = '" . e($group_id) . "')");
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        pg_catalog_rebuild_search_tag_clouds($tag_cloud_pages);
+    }
 
     $remaining = (int) db_value(
         "SELECT COUNT(*)
@@ -651,6 +659,35 @@ function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, 
         'group_id' => $target_id));
 }
 
+// The groups whose search pages a paste changes: the target, every group
+// pasted and, for a cut of products, the group they were taken out of -- a
+// search page covering only that group still offered the moved product's
+// keywords.
+function pg_explorer_catalog_paste_cloud_groups($items, $target_id, $source_id, $mode)
+{
+    $groups = array((int) $target_id);
+    $has_product = false;
+
+    foreach ((array) $items as $item) {
+
+        if ((is_array($item) == false) || (isset($item['kind']) == false)) {
+            continue;
+        }
+
+        if ($item['kind'] == 'group') {
+            $groups[] = (int) (isset($item['id']) ? $item['id'] : 0);
+        } elseif ($item['kind'] == 'product') {
+            $has_product = true;
+        }
+    }
+
+    if (($mode == 'cut') && ($has_product) && ((int) $source_id > 0) && ((int) $source_id != (int) $target_id)) {
+        $groups[] = (int) $source_id;
+    }
+
+    return $groups;
+}
+
 // ── Cut / copy and paste ─────────────────────────────────────────
 //
 // The two kinds mean different things here, and the difference is the
@@ -701,14 +738,7 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     // Search pages that cover any group involved, read before the tree
     // moves. Read again afterwards, because the destination side only
     // becomes involved once the group is actually under it.
-    $tag_cloud_groups = array($target_id);
-
-    foreach ($items as $item) {
-
-        if ((isset($item['kind'])) && ($item['kind'] == 'group')) {
-            $tag_cloud_groups[] = (int) (isset($item['id']) ? $item['id'] : 0);
-        }
-    }
+    $tag_cloud_groups = pg_explorer_catalog_paste_cloud_groups($items, $target_id, $source_id, $mode);
 
     $tag_cloud_pages = pg_catalog_search_pages_for_groups($tag_cloud_groups);
 
