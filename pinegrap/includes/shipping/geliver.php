@@ -768,6 +768,22 @@ function pg_label_geliver_create($shipment, $account)
     }
 
     $data = (isset($accept['data']['shipment']) && is_array($accept['data']['shipment'])) ? $accept['data']['shipment'] : array();
+
+    // The reference's own example of this answer carries no shipment: the
+    // label is bought, so the shipment is read once more for its barcode
+    // and label address.
+    $has = function ($shipment, $name) {
+        return isset($shipment[$name]) && is_scalar($shipment[$name]) && (trim((string) $shipment[$name]) !== '');
+    };
+
+    if (!$has($data, 'trackingNumber') && !$has($data, 'barcode')) {
+        $again = pg_label_geliver_api('GET', '/shipments/' . $id, $account);
+
+        if ($again['ok'] && ($has($again['data'], 'trackingNumber') || $has($again['data'], 'barcode'))) {
+            $data = $again['data'];
+        }
+    }
+
     $text = function ($name) use ($data) {
         return (isset($data[$name]) && is_scalar($data[$name])) ? trim((string) $data[$name]) : '';
     };

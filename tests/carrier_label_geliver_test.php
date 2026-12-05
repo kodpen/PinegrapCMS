@@ -683,3 +683,28 @@ function test_carrier_label_geliver_create_with_a_service_waits_for_every_offer(
 	pg_assert_same('GET /shipments/4aaaf0b4-d071-4edc-a941-cea2f6a78453', $sent[1]['request']);
 	pg_assert_same(array('offerID' => 'o-2'), $sent[2]['body']);
 }
+
+// The reference's own example of an accepted offer carries no shipment: the
+// label was bought, and the answer was taken for one that cannot be read.
+// The shipment is read once more for its barcode and label.
+function test_carrier_label_geliver_create_reads_the_shipment_the_purchase_left_out()
+{
+	$accepted = json_decode(carrier_label_geliver_test_fixture('transaction_accepted'), true);
+	$shipment = $accepted['data']['shipment'];
+	unset($accepted['data']['shipment']);
+
+	carrier_label_geliver_test_stub(array(
+		'POST /shipments'    => array('shipment_offers'),
+		'POST /transactions' => array(array(200, json_encode($accepted))),
+		'GET /shipments/4aaaf0b4-d071-4edc-a941-cea2f6a78453' => array(array(200, json_encode(array('result' => true, 'data' => $shipment)))),
+		'GET https://labels3.geliver.io/labels/4aaaf0b4-d071-4edc-a941-cea2f6a78453.pdf' => array(array(200, carrier_label_geliver_test_pdf())),
+	));
+
+	$answer = pg_label_call('geliver', 'create', array(carrier_label_geliver_test_shipment(), carrier_label_geliver_test_account()));
+	carrier_label_geliver_test_done();
+
+	pg_assert_true($answer['success'], $answer['error']);
+	pg_assert_same('64124002705', $answer['tracking_number']);
+	pg_assert_same('ptt', $answer['carrier']);
+	pg_assert_same(carrier_label_geliver_test_pdf(), $answer['label']);
+}
