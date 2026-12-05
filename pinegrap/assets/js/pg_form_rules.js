@@ -26,6 +26,7 @@
 
     var NUM = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
     var DAY = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/;
+    var TIME = /^\d{2}:\d{2}(?::\d{2})?$/;
 
     function norm(v) {
         return String(v).trim().toLowerCase();
@@ -43,13 +44,14 @@
         return out;
     }
 
-    // -1, 0 or 1 for two numbers or two ISO dates, null for anything else.
+    // -1, 0 or 1 for two numbers, two ISO dates or two times of day (HH:MM,
+    // seconds optional), null for anything else.
     function compare(a, b) {
         if (NUM.test(a) && NUM.test(b)) {
             var x = parseFloat(a.replace(',', '.')), y = parseFloat(b.replace(',', '.'));
             return (x < y) ? -1 : ((x > y) ? 1 : 0);
         }
-        if (DAY.test(a) && DAY.test(b)) {
+        if ((DAY.test(a) && DAY.test(b)) || (TIME.test(a) && TIME.test(b))) {
             a = a.replace('T', ' ');
             b = b.replace('T', ' ');
             return (a < b) ? -1 : ((a > b) ? 1 : 0);
