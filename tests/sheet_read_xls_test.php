@@ -464,3 +464,48 @@ function test_sheet_read_xls_unused_records_cost_nothing()
 	pg_assert_same(array(1 => '7'), $read, 'its one cell');
 	pg_assert_true($seconds < 1, 'read within a second (took ' . round($seconds, 2) . ' s)');
 }
+
+// -- columns past IV -----------------------------------------------------------
+
+// A BIFF5 or BIFF8 sheet has 256 columns (A to IV), as Excel and LibreOffice
+// write them. A cell record naming column 60,000 had every row padded to
+// 60,000 cells (2,000 rows in a 6 KB file: a second), and a MULRK record
+// whose last column disagrees with its length made the library read 65,000
+// cells out of the bytes after it: 2,000 of them (23 KB) filled 1 GB.
+function test_sheet_read_xls_refuses_a_column_past_iv()
+{
+	$files = array(
+		'a number in column 60,000' => array(sheet_read_xls_test_record(0x203, pack('vvv', 0, 60000, 16) . pack('d', 1))),
+		'a text cell in column 256' => array(sheet_read_xls_test_record(0x204, pack('vvvvC', 0, 256, 16, 1, 0) . 'x')),
+		'a MULRK past its length' => array(sheet_read_xls_test_record(0xBD, pack('vvvVv', 0, 0, 16, 2, 65000))),
+		'a MULRK ending past IV' => array(sheet_read_xls_test_record(0xBD, pack('vvvVvVv', 0, 255, 16, 2, 16, 6, 256))),
+	);
+
+	foreach ($files as $label => $cells) {
+		$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+		file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+		list($read, $error) = sheet_read_xls_test_column($path);
+		unlink($path);
+
+		pg_assert_same('read', $error, $label . ': refused');
+	}
+
+	// Column IV itself, and a MULRK that ends there, are read.
+	$cells = array(
+		sheet_read_xls_test_record(0x203, pack('vvv', 0, 255, 16) . pack('d', 5)),
+		sheet_read_xls_test_record(0xBD, pack('vvvVvVv', 1, 254, 16, 2, 16, 26, 255)),
+	);
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	$error = 'not run';
+	$read = array();
+
+	foreach (pg_sheet_rows($path, 'xls', $error) as $number => $row) {
+		$read[$number] = array(count($row), $row[count($row) - 1]['v']);
+	}
+
+	unlink($path);
+
+	pg_assert_same('', $error, 'column IV is read');
+	pg_assert_same(array(1 => array(256, '5'), 2 => array(256, '6')), $read, 'the last column');
+}

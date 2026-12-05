@@ -292,6 +292,12 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
     public $pg_cells = array();
 
     /**
+     * The columns of a BIFF5 or BIFF8 sheet, A to IV: a cell past them is a
+     * damaged file, not a row to pad out to 65,536 cells.
+     */
+    const PG_MAX_COLUMNS = 256;
+
+    /**
      * @param int $wanted which worksheet to read, 0 for the first
      */
     public function __construct($wanted = 0)
@@ -570,6 +576,13 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
             $row = ord($record[0]) | (ord($record[1]) << 8);
             $column = ord($record[2]) | (ord($record[3]) << 8);
 
+            if (!$this->pg_cell_columns_ok($code, $record, $column)) {
+                $this->pg_broken = true;
+                $this->pg_cells = array();
+
+                return -1;
+            }
+
             switch ($code) {
                 case SPREADSHEET_EXCEL_READER_TYPE_BOOLERR:
                     if ($size >= 8) {
@@ -628,6 +641,35 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
         $this->pg_found = $this->sn;
 
         return parent::_parsesheet($spos);
+    }
+
+    /**
+     * Does a cell record stay inside columns A to IV? A MULRK record's last
+     * column must also be the one its length holds: the library reads as
+     * many cells as the last column says, out of the bytes after the record
+     * when it holds fewer. Other records are not cells and pass.
+     *
+     * @param int    $code   the record's type
+     * @param string $record its data
+     * @param int    $column its first column
+     * @return bool
+     */
+    public function pg_cell_columns_ok($code, $record, $column)
+    {
+        if ($code === SPREADSHEET_EXCEL_READER_TYPE_MULRK) {
+            $size = strlen($record);
+            $last = ord($record[$size - 2]) | (ord($record[$size - 1]) << 8);
+
+            return ($last < self::PG_MAX_COLUMNS) && ($last >= $column) && (($size - 6) === ($last - $column + 1) * 6);
+        }
+
+        $cells = array(
+            SPREADSHEET_EXCEL_READER_TYPE_NUMBER, SPREADSHEET_EXCEL_READER_TYPE_RK, SPREADSHEET_EXCEL_READER_TYPE_RK2,
+            SPREADSHEET_EXCEL_READER_TYPE_LABELSST, SPREADSHEET_EXCEL_READER_TYPE_LABEL, SPREADSHEET_EXCEL_READER_TYPE_BOOLERR,
+            SPREADSHEET_EXCEL_READER_TYPE_FORMULA, SPREADSHEET_EXCEL_READER_TYPE_FORMULA2,
+        );
+
+        return !in_array($code, $cells, true) || ($column < self::PG_MAX_COLUMNS);
     }
 
     /**
