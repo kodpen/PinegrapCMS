@@ -275,6 +275,10 @@ function test_workspace_canvas_split_edit()
 	pg_assert_same(array(2, 40, 20), array(count($anew['layers']), $anew['artboard']['width'], $anew['artboard']['height']), 'the whole canvas anew, split');
 	pg_assert_true(strpos($anew['svgDefs'], 'red') === false, 'the old definitions gone');
 
+	$priced = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><defs><symbol id="s"><text>$5 off \\1</text></symbol></defs><use href="#s"/></svg>';
+	$kept = ws_canvas_edit_apply($base, array(array('op' => 'add', 'svg' => $priced, 'layers' => 'split')))['doc'];
+	pg_assert_true(strpos($kept['svgDefs'], '<text>$5 off \\1</text>') !== false, 'definitions joined as written, no $ or \\ taken as a reference: ' . $kept['svgDefs']);
+
 	$refused = ws_canvas_edit_apply($base, array(array('op' => 'add', 'svg' => $small, 'layers' => 'pieces')));
 	pg_assert_same(array('layers', 0), array($refused['error'], $refused['index']), 'an unknown word is refused');
 	pg_assert_same('box', ws_canvas_edit_apply($base, array(array('op' => 'add', 'svg' => $small, 'layers' => 'split', 'w' => 0)))['error'], 'a bad box is refused');

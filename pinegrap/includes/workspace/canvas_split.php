@@ -1048,7 +1048,10 @@ function ws_canvas_split_into($doc, $split, $frame)
 
         $body = preg_replace('/^<defs[^>]*>|<\/defs>$/', '', $defs);
         $now = (isset($doc['svgDefs']) && is_string($doc['svgDefs'])) ? $doc['svgDefs'] : '';
-        $doc['svgDefs'] = ($now !== '') ? preg_replace('/<\/defs>\s*$/', $body . '</defs>', $now) : '<defs>' . $body . '</defs>';
+        // A callback, so a "$1" or "\1" in the definitions stays as written.
+        $doc['svgDefs'] = ($now !== '') ? preg_replace_callback('/<\/defs>\s*$/', function () use ($body) {
+            return $body . '</defs>';
+        }, $now) : '<defs>' . $body . '</defs>';
     }
 
     if (($root_id === '') && ($scope !== '')) {
