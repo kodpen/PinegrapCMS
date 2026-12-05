@@ -869,10 +869,13 @@ function pg_feedback_periodic_run($now)
             unset($rounds[$id]);
         }
 
-        // The page is this pass's only once the new place is written.
+        // The page is this pass's only once the new place is written. A
+        // round started here and done in one page leaves the place as read:
+        // its claim on last_periodic_at above already makes it this pass's,
+        // and pg_config_text_claim() would count the unchanged value as lost.
         $next = (string) json_encode((object) $rounds);
 
-        if (!pg_config_text_claim('feedback_periodic', $read, $next)) {
+        if (($next !== $read) && !pg_config_text_claim('feedback_periodic', $read, $next)) {
             return;
         }
 

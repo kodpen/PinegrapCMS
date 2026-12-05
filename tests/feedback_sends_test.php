@@ -232,3 +232,13 @@ function test_feedback_sends_course_found_at_the_send()
 	pg_assert_contains("'email' => \$row['recipient']", pg_test_function_source('pg_feedback_send_due'), 'the send hands over the address');
 	pg_assert_contains("user_email = '\" . e((string) (\$data['email'] ?? ''))", pg_test_function_source('pg_feedback_record_facts'), 'the member by the address');
 }
+
+// A round started and finished in one page writes back the same stored
+// value; pg_config_text_claim() counts an unchanged value as not claimed, so
+// every round after the first of a site with one page of contacts queued
+// nothing. The round's own claim on last_periodic_at already holds it.
+function test_feedback_sends_periodic_one_page_round()
+{
+	$source = pg_test_function_source('pg_feedback_periodic_run');
+	pg_assert_contains("(\$next !== \$read) && !pg_config_text_claim('feedback_periodic', \$read, \$next)", $source, 'an unchanged place needs no claim');
+}
