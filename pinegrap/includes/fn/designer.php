@@ -8964,7 +8964,7 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders = array())
                     'google_product_category' => '', 'tax_rate' => null, 'default_quantity' => 1,
                 );
                 if ($kind['selection_type'] !== '') $product['selection_type'] = $kind['selection_type'];
-                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p));
+                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p));
                 $ships = $product['shippable'] === '1';
                 $img = isset($p['image']) ? _pg_tpl_catalog_file($tpl['id'], $p['image'], $folder_id, $user_id) : '';
                 $pid = (int)pg_pb_create_product($product, array('images' => ($img !== '') ? array($img) : array(), 'group_ids' => array(), 'zone_ids' => $ships ? $zone_ids : array(), 'attributes' => array(), 'submit_form' => array()));
@@ -9048,6 +9048,29 @@ function _pg_tpl_gift_card_columns($p)
         'gift_card_email_subject' => isset($card['subject']) ? mb_substr((string)$card['subject'], 0, 255) : '',
         'gift_card_email_format'  => 'plain_text',
         'gift_card_email_body'    => isset($card['body']) ? (string)$card['body'] : '',
+    );
+}
+
+// A recurring product's columns: 'recurring' => array('period' => …,
+// 'payments' => …) sells a subscription charged again every period
+// (a name of the product screen's Payment Period list, e.g. 'Monthly'),
+// 'payments' charges in all, the first order's included (0 or left out: until
+// it is cancelled). The first charge is on the order day, and the customer
+// cannot change the schedule. A period outside the list makes the product a
+// plain one. Empty for any other product. Pure.
+function _pg_tpl_recurring_columns($p)
+{
+    if (!is_array($p) || !isset($p['recurring']) || !is_array($p['recurring'])) return array();
+    $r = $p['recurring'];
+    $period = isset($r['period']) ? (string)$r['period'] : '';
+    $periods = array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly');
+    if (!in_array($period, $periods, true)) return array();
+    return array(
+        'recurring'                               => '1',
+        'payment_period'                          => $period,
+        'number_of_payments'                      => max(0, (int)(isset($r['payments']) ? $r['payments'] : 0)),
+        'start'                                   => 0,
+        'recurring_schedule_editable_by_customer' => '0',
     );
 }
 

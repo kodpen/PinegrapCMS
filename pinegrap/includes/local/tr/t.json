@@ -2029,6 +2029,7 @@
     "The URL comes from a data binding: <code>{var}</code>. To type a URL by hand, pick “— No binding —” in the <strong>Bind Data</strong> panel.": "URL veri bağlamadan geliyor: <code>{var}</code>. Elle URL girmek için <strong>Veri Bağla</strong> panelinden “— Bağlama yok —” seç.",
     "The URL comes from the \"{var}\" binding. To type a URL by hand, pick “— No binding —” in the <strong>Bind Data</strong> panel.": "URL \"{var}\" bağlamasından geliyor. Elle URL girmek için <strong>Veri Bağla</strong> panelinden “— Bağlama yok —” seç.",
     "The URL of the routine's {var:1} trigger on claude.ai.": "Rutinin claude.ai'daki {var:1} tetikleyicisinin adresi.",
+    "The Unlimited plan paid by card each month and renewed for you, so your training never stops; pause or cancel it from your account.": "Sınırsız üyelik her ay kartla ödenir ve sizin için yenilenir, böylece antrenmanınız hiç aksamaz; hesabınızdan durdurabilir ya da iptal edebilirsiniz.",
     "The User may": "Kullanıcı",
     "The User may add events to the calendars selected here.": "Kullanıcı burada seçilen takvimlere etkinlik ekleyebilir.",
     "The User may edit the ads inside the regions selected here.": "Kullanıcı burada seçilen bölgelerdeki reklamları düzenleyebilir.",

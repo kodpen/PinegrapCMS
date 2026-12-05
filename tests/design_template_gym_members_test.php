@@ -5,7 +5,8 @@
  * Tests for the Gym design template's shop and members' area
  * (includes/design_templates/pinegrap-gym/members.php): the pages in their
  * folders, only the shop pages and widgets needing the shop, the catalog
- * a membership product per plan with the plan's prices and days, the
+ * a membership product per plan with the plan's prices and days and
+ * Unlimited renewed monthly, the
  * listing reading the Memberships group, the members' pages in the
  * members folder, links to template pages, the template's ids and
  * classes, and every literal in Turkish.
@@ -79,7 +80,7 @@ function test_gym_members_catalog()
 	pg_assert_same(array('memberships'), array_keys($groups), 'one group');
 	pg_assert_same('root', $groups['memberships']['parent'], 'under the top group');
 	$products = $groups['memberships']['products'];
-	pg_assert_same(count($d['plans']), count($products), 'a product per plan');
+	pg_assert_same(count($d['plans']) + 1, count($products), 'a product per plan and Unlimited renewed monthly');
 	foreach (array_values($d['plans']) as $n => $p) {
 		$pr = $products[$n];
 		pg_assert_same($p['sku'], $pr['sku'], "plan $n: SKU");
@@ -88,6 +89,19 @@ function test_gym_members_catalog()
 		pg_assert_false($pr['shippable'], "plan $n: not shipped");
 		pg_assert_false(isset($pr['private_folder']), "plan $n: grants no folder of its own");
 	}
+	// The last is Unlimited paid by the month: charged until cancelled, a
+	// month of membership (31 days, so no gap) for each paid charge.
+	$monthly = end($products);
+	pg_assert_same('GYM-UNLIMITED-MONTHLY', $monthly['sku'], 'the monthly renewal');
+	pg_assert_same($d['plans']['unlimited']['price'], $monthly['price'], 'Unlimited\'s prices');
+	pg_assert_same(array('period' => 'Monthly'), $monthly['recurring'], 'renewed every month until cancelled');
+	pg_assert_same(31, $monthly['membership_days'], 'each charge renews the membership');
+	pg_assert_false($monthly['shippable'], 'not shipped');
+	$cols = _pg_tpl_recurring_columns($monthly);
+	pg_assert_same('1', $cols['recurring'], 'a recurring product');
+	pg_assert_same('Monthly', $cols['payment_period'], 'charged monthly');
+	pg_assert_same(0, $cols['number_of_payments'], 'until cancelled');
+	foreach (array_slice($products, 0, count($d['plans'])) as $n => $pr) pg_assert_false(isset($pr['recurring']), "plan $n: bought once");
 	$w = $d['part']['widgets']['membership_catalog'];
 	pg_assert_same('{{product_group:memberships}}', $w['config']['product_group_id'], 'the listing reads the Memberships group');
 	pg_assert_same('{{tab:memberships}}', $d['part']['widgets']['product_detail']['config']['catalog_listing_page_id'], 'back to the memberships');
@@ -103,9 +117,11 @@ function test_gym_members_links()
 		'trainers', 'trainer', 'book_online', 'class_booking', 'join', 'privacy', 'contact', 'my_account', 'my_bookings',
 		'memberships', 'product', 'cart', 'checkout', 'order', 'email_order', 'members', 'workouts'));
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "{{page:$key}} names a template page");
-	foreach (array('memberships', 'product', 'cart', 'checkout', 'order') as $key) {
+	foreach (array('product', 'cart', 'checkout', 'order') as $key) {
 		pg_assert_false(strpos($d['shared'], '{{page:' . $key . '}}') !== false, "the shared parts do not link $key");
 	}
+	// Buy a Membership is the footer's only while the shop is on.
+	pg_assert_same(defined('ECOMMERCE') && ECOMMERCE, strpos($d['shared'], '{{page:memberships}}') !== false, 'the footer links the memberships with the shop on');
 	pg_assert_contains('{{page:workouts}}', json_encode(_test_gym_pages()['members']['tree']), 'the members\' home links the workouts');
 }
 
@@ -121,7 +137,8 @@ function test_gym_members_ids_and_classes()
 			pg_assert_false(strpos($c, 'opacity-') === 0, "no faded text ($c)");
 		}
 		$id = (string)($n['props']['id'] ?? '');
-		if ($id !== '') pg_assert_true(strpos($id, 'gy-') === 0, "id $id is the template's");
+		// The comments widget's own controls keep the widget's ids.
+		if ($id !== '' && strpos($id, 'comment_') !== 0) pg_assert_true(strpos($id, 'gy-') === 0, "id $id is the template's");
 	}
 }
 
