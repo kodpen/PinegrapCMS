@@ -20,7 +20,7 @@ description: Steps TF3 to TF7 of plan template-refresh: new palettes and looks, 
 
 - TF5 (M, `free`) A template suggests several: top-level `palettes` (up to three) and `looks` (up to two) beside today's `look` and `palette`; the first pair is worn at Publish, the others stand first in the Theme pane under "Suggested for this template". A test over all templates refuses an unknown key. After TF3 and TF4. Every template's lists: `designer/design-template-theme-suggestions.md`.
 
-- TF6 (S) The lists of the templates still without them, copied from that table: after the TR steps.
+- TF6 (S, `free`) The lists of the templates still without them, copied from that table: after the TR steps.
 
 - TF7 (M, `free`) What a deleted design leaves: deleting a design also sends to the Recycle Bin the folders left empty, the components and the menu items its template made.
   - Restoring the design brings them back with it. A part another design or page uses stays where it is.
