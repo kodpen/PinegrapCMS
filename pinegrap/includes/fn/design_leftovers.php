@@ -223,6 +223,35 @@ function pg_design_leftover_folders($defs, $folders, $root_id, $design_folders, 
 }
 
 /**
+ * The folders a design's pages stand in, and the folders something else
+ * holds, read from the site's pages. A draft sits in the drafts folder and
+ * counts in the folder it goes back to when published (page_drafts), so a
+ * template folder holding only the design's drafts goes with it, and one
+ * another design's draft goes back to stays. Pure.
+ *
+ * @param array $rows         page_style, page_folder, draft_target (the
+ *                            page_drafts folder or null)
+ * @param int   $style_id     the design
+ * @param int   $draft_folder the drafts folder, 0 for none
+ * @return array 'design' => folder ids ascending, 'occupied' => folder_id => true
+ */
+function pg_design_leftover_page_folders($rows, $style_id, $draft_folder)
+{
+    $design = array();
+    $occupied = array();
+    foreach ((array)$rows as $r) {
+        $fid = (int)$r['page_folder'];
+        $target = isset($r['draft_target']) ? (int)$r['draft_target'] : 0;
+        if ((int)$draft_folder > 0 && $fid === (int)$draft_folder && $target > 0) $fid = $target;
+        if ((int)$r['page_style'] === (int)$style_id) $design[$fid] = $fid;
+        else $occupied[$fid] = true;
+    }
+    sort($design);
+    ksort($occupied);
+    return array('design' => array_values($design), 'occupied' => $occupied);
+}
+
+/**
  * A tree or its rendered code with component ids changed: "sharedId" in a
  * tree, <!--pg-shared-ref:ID--> in the code. A longer id that starts with
  * the same digits is left alone. Pure.
@@ -283,7 +312,11 @@ function pg_design_leftovers_plan($style_ids)
         $folders[(int)$f['folder_id']] = array('name' => (string)$f['folder_name'], 'parent' => (int)$f['folder_parent']);
     }
     $root = (int)db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1");
-    $page_folders = (array)db_items("SELECT DISTINCT page_style, page_folder FROM page");
+    $draft_folder = (function_exists('pg_page_draft_ready') && pg_page_draft_ready()) ? (int)pg_page_draft_folder_id(false) : 0;
+    $page_folders = (array)db_items($draft_folder > 0
+        ? "SELECT DISTINCT page.page_style, page.page_folder, page_drafts.folder_id AS draft_target FROM page
+           LEFT JOIN page_drafts ON page_drafts.page_id = page.page_id"
+        : "SELECT DISTINCT page_style, page_folder FROM page");
     $file_folders = array();
     foreach ((array)db_values("SELECT DISTINCT folder FROM files") as $fid) $file_folders[(int)$fid] = true;
 
@@ -298,13 +331,8 @@ function pg_design_leftovers_plan($style_ids)
         $tpl = function_exists('pg_design_template') ? pg_design_template($tpl_id) : null;
         $defs = (is_array($tpl) && isset($tpl['folders']) && is_array($tpl['folders'])) ? $tpl['folders'] : array();
         if (!$defs) continue;
-        $design_folders = array();
-        $occupied = $file_folders;
-        foreach ($page_folders as $p) {
-            if ((int)$p['page_style'] === $sid) $design_folders[] = (int)$p['page_folder'];
-            else $occupied[(int)$p['page_folder']] = true;
-        }
-        $f = pg_design_leftover_folders($defs, $folders, $root, $design_folders, $occupied);
+        $held = pg_design_leftover_page_folders($page_folders, $sid, $draft_folder);
+        $f = pg_design_leftover_folders($defs, $folders, $root, $held['design'], $file_folders + $held['occupied']);
         $out[$sid]['folders'] = $f['top'];
         $out[$sid]['folder_count'] = count($f['all']);
     }
