@@ -88,6 +88,12 @@ define('PG_SITE_PUSH_REREAD', 300);
  */
 define('PG_SITE_PUSH_READ_TRIES', 3);
 /**
+ * A waiting row whose push went out within this many seconds is on its way:
+ * the browser may wake and ask before the sender has written the push
+ * service's answer, so the read takes it as unread.
+ */
+define('PG_SITE_PUSH_FLIGHT', 60);
+/**
  * Message kinds: news to every subscriber and a test to one device are
  * written here; 2 (stock) and 3 (an order's moment) by their own steps.
  */
@@ -715,9 +721,12 @@ function pg_site_push_consent_record($status, $user_id)
  * The query of the message waiting for one subscription: pushed within
  * PG_SITE_PUSH_MESSAGE_TTL and not yet read, or read within
  * PG_SITE_PUSH_REREAD (a worker woken twice for one message shows it
- * again). An unread row comes before a re-read one, then the newest: two
- * messages pushed close together show one per wake, the newest first, and
- * the last one read is shown again only when nothing unread is waiting.
+ * again). A waiting row whose push went out within PG_SITE_PUSH_FLIGHT is
+ * unread too: the worker may ask before the sender has written the push
+ * service's answer. An unread row comes before a re-read one, then the
+ * newest: two messages pushed close together show one per wake, the newest
+ * first, and the last one read is shown again only when nothing unread is
+ * waiting.
  * Only that subscription's queue rows are looked at: a secret never reads
  * another browser's message. Pure.
  *
@@ -732,24 +741,26 @@ function pg_site_push_waiting_query($subscription_id, $now)
         FROM site_push_queue AS q
         INNER JOIN site_push_message AS m ON m.id = q.message_id
         WHERE q.subscription_id = ?
-            AND ((q.status = ? AND q.sent_at >= ?) OR (q.status = ? AND q.fetched_at >= ?))
-        ORDER BY (q.status = ?) DESC, q.sent_at DESC, q.message_id DESC
+            AND ((q.status = ? AND q.sent_at >= ?) OR (q.status = ? AND q.sent_at >= ?) OR (q.status = ? AND q.fetched_at >= ?))
+        ORDER BY (q.status <> ?) DESC, q.sent_at DESC, q.message_id DESC
         LIMIT 1",
         array(
             (string) (int) $subscription_id,
             (string) PG_SITE_PUSH_PUSHED,
             (string) ((int) $now - PG_SITE_PUSH_MESSAGE_TTL),
+            (string) PG_SITE_PUSH_WAITING,
+            (string) ((int) $now - PG_SITE_PUSH_FLIGHT),
             (string) PG_SITE_PUSH_READ,
             (string) ((int) $now - PG_SITE_PUSH_REREAD),
-            (string) PG_SITE_PUSH_PUSHED,
+            (string) PG_SITE_PUSH_READ,
         ),
     );
 }
 
 /**
  * The statement that marks one waiting row read for this wake. Only a row
- * still unread changes, so of two wakes reading at once one takes it; a
- * second read keeps the first read's time, so the re-read window does not
+ * still unread (pushed, or on its way) changes, so of two wakes reading at
+ * once one takes it; a second read keeps the first read's time, so the re-read window does not
  * move on with every wake. Pure.
  *
  * @param int $subscription_id
@@ -760,13 +771,14 @@ function pg_site_push_waiting_query($subscription_id, $now)
 function pg_site_push_read_claim_query($subscription_id, $message_id, $now)
 {
     return array(
-        "UPDATE site_push_queue SET status = ?, fetched_at = ? WHERE message_id = ? AND subscription_id = ? AND status = ?",
+        "UPDATE site_push_queue SET status = ?, fetched_at = ? WHERE message_id = ? AND subscription_id = ? AND status IN (?, ?)",
         array(
             (string) PG_SITE_PUSH_READ,
             (string) (int) $now,
             (string) (int) $message_id,
             (string) (int) $subscription_id,
             (string) PG_SITE_PUSH_PUSHED,
+            (string) PG_SITE_PUSH_WAITING,
         ),
     );
 }
@@ -1296,6 +1308,79 @@ function pg_site_push_page_sql($now, $after_message, $after_subscription)
 }
 
 /**
+ * The statement that stamps the rows of a group as on their way, just before
+ * their pushes go out (PG_SITE_PUSH_FLIGHT). Pure.
+ *
+ * @param array $rows  message_id, subscription_id
+ * @param int   $time
+ * @return array  array(sql, params)
+ */
+function pg_site_push_flight_query(array $rows, $time)
+{
+    $keys = array();
+    $params = array((string) (int) $time, (string) PG_SITE_PUSH_WAITING);
+
+    foreach ($rows as $row) {
+        $keys[] = '(message_id = ? AND subscription_id = ?)';
+        $params[] = (string) (int) $row['message_id'];
+        $params[] = (string) (int) $row['subscription_id'];
+    }
+
+    return array(
+        "UPDATE site_push_queue SET sent_at = ? WHERE status = ? AND (" . implode(' OR ', $keys) . ")",
+        $params,
+    );
+}
+
+/**
+ * The statement for an accepted push: the row is pushed, or stays read when
+ * the worker read it while the answer was on its way. Pure.
+ *
+ * @param int $message_id
+ * @param int $subscription_id
+ * @param int $time
+ * @return array  array(sql, params)
+ */
+function pg_site_push_sent_query($message_id, $subscription_id, $time)
+{
+    return array(
+        "UPDATE site_push_queue SET status = CASE WHEN status = ? THEN status ELSE ? END, attempts = attempts + 1, sent_at = ? WHERE message_id = ? AND subscription_id = ?",
+        array(
+            (string) PG_SITE_PUSH_READ,
+            (string) PG_SITE_PUSH_PUSHED,
+            (string) (int) $time,
+            (string) (int) $message_id,
+            (string) (int) $subscription_id,
+        ),
+    );
+}
+
+/**
+ * The statement for a failed push: the row waits again or is given up. A
+ * row the worker read while the push was on its way was shown, so it is
+ * left as it is (no row changes). Pure.
+ *
+ * @param int $message_id
+ * @param int $subscription_id
+ * @param int $status   PG_SITE_PUSH_WAITING or PG_SITE_PUSH_FAILED
+ * @param int $next_at
+ * @return array  array(sql, params)
+ */
+function pg_site_push_retry_query($message_id, $subscription_id, $status, $next_at)
+{
+    return array(
+        "UPDATE site_push_queue SET status = ?, attempts = attempts + 1, next_at = ? WHERE message_id = ? AND subscription_id = ? AND status = ?",
+        array(
+            (string) (int) $status,
+            (string) (int) $next_at,
+            (string) (int) $message_id,
+            (string) (int) $subscription_id,
+            (string) PG_SITE_PUSH_WAITING,
+        ),
+    );
+}
+
+/**
  * Raises one count of a message by one.
  *
  * @param int    $message_id
@@ -1402,6 +1487,13 @@ function pg_site_push_queue_run($budget_seconds = 10)
                 $endpoints[$index] = (string) $row['endpoint'];
             }
 
+            // The browser may wake and ask before the answers below are
+            // written: its rows read as on their way.
+            if ($due) {
+                list($sql, $params) = pg_site_push_flight_query($due, time());
+                db_q($sql, $params);
+            }
+
             $results = pg_site_push_deliver_many($endpoints);
 
             foreach ($due as $index => $row) {
@@ -1417,10 +1509,10 @@ function pg_site_push_queue_run($budget_seconds = 10)
                 $result = $results[$index];
                 $plan = pg_site_push_send_plan(pg_push_outcome($result['status']), (int) $row['attempts']);
                 $time = time();
-                $key = array((string) $message_id, (string) $subscription_id);
 
                 if ($plan['action'] === 'sent') {
-                    db_q("UPDATE site_push_queue SET status = ?, attempts = attempts + 1, sent_at = ? WHERE message_id = ? AND subscription_id = ?", array_merge(array((string) PG_SITE_PUSH_PUSHED, (string) $time), $key));
+                    list($sql, $params) = pg_site_push_sent_query($message_id, $subscription_id, $time);
+                    db_q($sql, $params);
                     db_q("UPDATE site_push_subscription SET fail_count = 0 WHERE id = ?", array((string) $subscription_id));
                     $pushed++;
                 } elseif ($plan['action'] === 'remove') {
@@ -1450,10 +1542,13 @@ function pg_site_push_queue_run($budget_seconds = 10)
                         $dropped[$subscription_id] = true;
                         $plan['count'] = 'removed_count';
                     } else {
-                        db_q("UPDATE site_push_queue SET status = ?, attempts = attempts + 1, next_at = ? WHERE message_id = ? AND subscription_id = ?", array_merge(array(
-                            (string) (($plan['action'] === 'fail') ? PG_SITE_PUSH_FAILED : PG_SITE_PUSH_WAITING),
-                            (string) ($time + $plan['wait']),
-                        ), $key));
+                        list($sql, $params) = pg_site_push_retry_query($message_id, $subscription_id, ($plan['action'] === 'fail') ? PG_SITE_PUSH_FAILED : PG_SITE_PUSH_WAITING, $time + $plan['wait']);
+
+                        // Read by the worker while the push was on its way:
+                        // it was shown, so it counts as delivered.
+                        if (db_q($sql, $params) && ((int) mysqli_affected_rows(db::$con) === 0)) {
+                            $plan['count'] = 'sent_count';
+                        }
 
                         if ($refused) {
                             db_q("UPDATE site_push_subscription SET fail_count = LEAST(fail_count + 1, 65535) WHERE id = ?", array((string) $subscription_id));

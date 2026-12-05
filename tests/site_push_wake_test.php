@@ -31,9 +31,9 @@ function _site_push_wake_test_db(array $queue_rows)
 
 	$db = new PDO('sqlite::memory:');
 	$db->exec('CREATE TABLE site_push_message (id INTEGER PRIMARY KEY, title TEXT, body TEXT, url TEXT)');
-	$db->exec('CREATE TABLE site_push_queue (message_id INT, subscription_id INT, status INT, sent_at INT, fetched_at INT)');
+	$db->exec('CREATE TABLE site_push_queue (message_id INT, subscription_id INT, status INT, sent_at INT, fetched_at INT, attempts INT DEFAULT 0, next_at INT DEFAULT 0)');
 	$db->exec("INSERT INTO site_push_message VALUES (1, 'News A', '', '/'), (2, 'Stock B', '', '/')");
-	$insert = $db->prepare('INSERT INTO site_push_queue VALUES (?, 7, ?, ?, ?)');
+	$insert = $db->prepare('INSERT INTO site_push_queue (message_id, subscription_id, status, sent_at, fetched_at) VALUES (?, 7, ?, ?, ?)');
 
 	foreach ($queue_rows as $row) {
 		$insert->execute($row);
@@ -140,4 +140,56 @@ function test_site_push_wake_two_reads_at_once_get_two_messages()
 	$body = pg_test_function_source('pg_site_push_waiting_message');
 	pg_assert_contains('pg_site_push_read_claim(', $body, 'the door reads through the claim');
 	pg_assert_contains('pg_site_push_read_claim_query(', $body, 'with the same claim statement');
+}
+
+function test_site_push_wake_before_the_sender_marks_the_push()
+{
+	$now = 1794868200;
+	$db = _site_push_wake_test_db(array(array(1, PG_SITE_PUSH_WAITING, 0, 0)));
+
+	list($sql, $params) = pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7), array('message_id' => 2, 'subscription_id' => 9)), $now);
+	pg_assert_contains('SET sent_at = ?', $sql, 'the rows of a group are stamped before their pushes go');
+	pg_assert_contains('status = ?', $sql, 'only waiting rows');
+	pg_assert_same(array((string) $now, (string) PG_SITE_PUSH_WAITING, '1', '7', '2', '9'), $params, 'each row by its key');
+
+	list($sql) = pg_site_push_waiting_query(7, $now);
+	pg_assert_contains('q.status = ? AND q.sent_at >= ?', $sql, 'a row on its way is read as unread');
+
+	$run = pg_test_function_source('pg_site_push_queue_run');
+	pg_assert_true(strpos($run, 'pg_site_push_flight_query(') < strpos($run, 'pg_site_push_deliver_many('), 'the stamp is written before the pushes go out');
+	pg_assert_contains('pg_site_push_sent_query(', $run, 'an accepted push keeps a row already read');
+	pg_assert_contains('pg_site_push_retry_query(', $run, 'a failed push leaves a row already read');
+
+	if ($db === null) {
+		return;
+	}
+
+	$exec = function ($query) use ($db) {
+		$st = $db->prepare($query[0]);
+		$st->execute($query[1]);
+
+		return $st->rowCount();
+	};
+	list($select, $claim) = _site_push_wake_test_steps($db, $now + 1);
+
+	// The push service delivers the push and the worker asks before the
+	// sender has written the accepted answer.
+	$exec(pg_site_push_flight_query(array(array('message_id' => 1, 'subscription_id' => 7)), $now));
+	$row = pg_site_push_read_claim($select, $claim);
+	pg_assert_same('News A', $row ? $row['title'] : null, 'the wake shows the news, not the fixed notice');
+
+	$exec(pg_site_push_sent_query(1, 7, $now + 2));
+	pg_assert_same((string) PG_SITE_PUSH_READ, (string) $db->query('SELECT status FROM site_push_queue')->fetchColumn(), 'the accepted answer keeps the row read');
+
+	list($select) = _site_push_wake_test_steps($db, $now + PG_SITE_PUSH_REREAD + 5);
+	pg_assert_same(null, $select(), 'so a later wake does not show it again as unread');
+
+	// A failed push of a row the worker already read leaves it read.
+	$db->exec('UPDATE site_push_queue SET status = ' . PG_SITE_PUSH_READ);
+	pg_assert_same(0, $exec(pg_site_push_retry_query(1, 7, PG_SITE_PUSH_WAITING, $now + 60)), 'no retry of a message already shown');
+
+	// A waiting row never sent, or sent long ago and failed, is not read.
+	$db->exec('UPDATE site_push_queue SET status = ' . PG_SITE_PUSH_WAITING . ', sent_at = ' . ($now - PG_SITE_PUSH_FLIGHT - 1));
+	list($select) = _site_push_wake_test_steps($db, $now);
+	pg_assert_same(null, $select(), 'a row not on its way is not read');
 }
