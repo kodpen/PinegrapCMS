@@ -171,6 +171,28 @@ function pg_whatsapp_design_variables($text)
     return array_values(array_unique($matches[1]));
 }
 
+/**
+ * The variables of a text in the order Meta reads their examples and
+ * parameters: {{1}}, {{2}} … by number, wherever each stands in the text
+ * (a positional parameter fills the variable of its place); named ones in
+ * the order they appear, as each carries its name.
+ *
+ * @param string $text
+ * @return array the keys as strings
+ */
+function pg_whatsapp_design_parameter_keys($text)
+{
+    $keys = pg_whatsapp_design_variables($text);
+
+    if ($keys && (count(array_filter($keys, 'ctype_digit')) === count($keys))) {
+        usort($keys, function ($a, $b) {
+            return (int) $a - (int) $b;
+        });
+    }
+
+    return $keys;
+}
+
 
 /**
  * Where a variable's example sits in Meta's example list: {{1}} is the
@@ -515,7 +537,7 @@ function pg_whatsapp_design_check($design)
 function pg_whatsapp_design_components($design)
 {
     $body = array('type' => 'BODY', 'text' => $design['body']);
-    $keys = pg_whatsapp_design_variables($design['body']);
+    $keys = pg_whatsapp_design_parameter_keys($design['body']);
 
     if ($keys) {
         $samples = array();
@@ -864,7 +886,7 @@ function pg_whatsapp_design_send_components($design)
         }
 
         $text = isset($design['header']['text']) ? (string) $design['header']['text'] : '';
-        $keys = ($format === 'TEXT') ? pg_whatsapp_design_variables($text) : array();
+        $keys = ($format === 'TEXT') ? pg_whatsapp_design_parameter_keys($text) : array();
 
         if ($keys) {
             $example = array();
@@ -896,7 +918,7 @@ function pg_whatsapp_design_send_components($design)
         }
     }
 
-    $keys = pg_whatsapp_design_variables($design['body']);
+    $keys = pg_whatsapp_design_parameter_keys($design['body']);
 
     if ($keys) {
         $list = $parameters($keys, $design['samples']);

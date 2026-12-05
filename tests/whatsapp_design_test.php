@@ -369,3 +369,20 @@ function test_whatsapp_design_header_files_only_from_the_library()
 	pg_assert_true(strpos($where, '(folder > 0)') !== false, 'a file in no folder (an ERP document) is not offered');
 	pg_assert_true(strpos($where, "(design = '0')") !== false, 'a design file is not offered');
 }
+
+function test_whatsapp_design_positional_parameters_by_number()
+{
+	// A template made in WhatsApp Manager may name {{2}} before {{1}}: a
+	// positional parameter fills the variable of its place, not of its turn.
+	$design = pg_whatsapp_design_from_row(array(
+		'name' => 'shipped', 'language' => 'en', 'status' => 'APPROVED', 'parameter_format' => 'POSITIONAL', 'samples' => '',
+		'components' => json_encode(array(array('type' => 'BODY', 'text' => 'Order {{2}} is on its way, {{1}}.', 'example' => array('body_text' => array(array('Jo', '1042')))))),
+	));
+	pg_assert_same(array('Jo', '1042'), array($design['samples']['1'], $design['samples']['2']), 'samples by number');
+	$send = pg_whatsapp_design_send_components($design);
+	pg_assert_same(array(array('type' => 'text', 'text' => 'Jo'), array('type' => 'text', 'text' => '1042')), $send['components'][0]['parameters'], 'the test fills {{1}} first');
+
+	$design = whatsapp_design_test_posted(array('body' => 'Order {{2}} is on its way, {{1}}.'));
+	$components = pg_whatsapp_design_components($design);
+	pg_assert_same(array(array('Ayşe', '1042')), $components[0]['example']['body_text'], 'the review\'s example lists {{1}} first');
+}
