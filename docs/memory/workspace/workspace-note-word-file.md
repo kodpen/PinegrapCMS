@@ -5,9 +5,9 @@ module: note_docx
 ---
 
 ## Where does a note leave as Word?
-- My notes, the note's "⋯" menu: "Download as Word" after "Download as Markdown" (`noteMenu()` in workspace.js); keyed `download`, so the open note's head menu (`pg_doc_head.js`, which drops unknown keys) keeps it with Markdown and Print. The note window's "Send as Word": `channel-note-send-as-word.md`. The channel card's "Send as Word" and "Download as Word" come with DN3 of plan `plans/workspace-document-note.md`.
+- My notes, the note's "⋯" menu: "Download as Word" after "Download as Markdown" (`noteMenu()` in workspace.js); keyed `download`, so the open note's head menu (`pg_doc_head.js`, which drops unknown keys) keeps it with Markdown and Print. The note window's "Send as Word": `channel-note-send-as-word.md`. The channel card's "Send as Word" and "Download as Word": the same file, `channel-note-send-as-word.md`.
 - `workspace_notes_export.php?note=N&docx=1`, after the same checks as the Markdown file: `ws_note_for(…, 'view')` (404) and the notes lock (403). A file that could not be written answers "The Word file could not be made." (500).
-- The menu line fetches the file: while it runs the line is disabled with `aria-busy` and the menu stays open (`wait: true` on a `ctxMenu()` item, whose action gets a `done` callback); a failure is that sentence as a toast. The note is only read.
+- The menu line fetches the file (`PGWsChannelNotes.downloadWord()`, shared with the channel card): while it runs the line is disabled with `aria-busy` and the menu stays open (`wait: true` on a `ctxMenu()` item, whose action gets a `done` callback); a failure is that sentence as a toast. The note is only read.
 
 ## What is written, and by what?
 - `includes/fn/note_docx.php`: `pg_note_docx_bytes($viewer, $note, $refs)` ('' for a row without the reader's access or behind the notes lock), `pg_note_docx_document($title, $text, $files, $base)` (no database), `pg_note_docx_name()`. No library (`platform/office-files-scope.md`).

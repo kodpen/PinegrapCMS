@@ -311,7 +311,8 @@ $booking_add_service = '<button type="button" class="pg-button pg-button-quiet p
 // from the picked user's working days. The week starts on the day the panel
 // language starts it.
 $booking_day_names = array(1 => lang('Monday'), 2 => lang('Tuesday'), 3 => lang('Wednesday'), 4 => lang('Thursday'), 5 => lang('Friday'), 6 => lang('Saturday'), 7 => lang('Sunday'));
-$booking_week = pg_booking_settings_week_days(pg_list_period_week_first_day());
+$booking_first_day = pg_list_period_week_first_day();
+$booking_week = pg_booking_settings_week_days($booking_first_day);
 $booking_service_ids = array_map('intval', array_keys($booking_services));
 
 // The weekly hours grid of $name (booking_staff[<user id>] or
@@ -410,7 +411,7 @@ foreach ($booking_staff as $user_id => $member) {
                             <span class="pg-initials' . $booking_letter_tones[$user_id % 3] . '" aria-hidden="true">' . h(pg_initials($member['first_name'], $member['last_name'], (string) $member['user_username'])) . '</span>
                             <div class="pg-list-row-main">
                                 <div class="pg-list-row-head"><span class="pg-list-row-title">' . h($member['person']) . '</span></div>
-                                <div class="pg-list-row-text">' . h(pg_booking_settings_staff_line($member, $booking_service_ids)) . '</div>
+                                <div class="pg-list-row-text">' . h(pg_booking_settings_staff_line($member, $booking_service_ids, $booking_first_day)) . '</div>
                             </div>
                             <div class="d-flex align-items-center gap-1 align-self-center">
                                 <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $member['person'])))) . '"><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>

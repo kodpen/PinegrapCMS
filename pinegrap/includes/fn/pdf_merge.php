@@ -47,6 +47,7 @@ function pg_pdf_parse($pdf)
     }
 
     $objects = array();
+    $positions = array();
     $offset = 0;
 
     while (preg_match('/(?<![0-9])(\d+)\s+\d+\s+obj\b/', $pdf, $match, PREG_OFFSET_CAPTURE, $offset)) {
@@ -69,10 +70,13 @@ function pg_pdf_parse($pdf)
         }
 
         $objects[(int) $match[1][0]] = trim(substr($pdf, $start, $end - $start));
+        $positions[(int) $match[1][0]] = $match[0][1];
         $offset = $end + 6;
     }
 
-    // Objects packed in object streams, where no plain copy exists.
+    // Objects packed in object streams. A packed copy stands where its
+    // object stream stands: an incremental update may pack a changed object
+    // after its plain copy, or write a plain copy after the packed one.
     foreach ($objects as $number => $body) {
         if (!preg_match('#/Type\s*/ObjStm\b#', pg_pdf_dictionary($body))) {
             continue;
@@ -95,8 +99,9 @@ function pg_pdf_parse($pdf)
         foreach ($packed as $position => $entry) {
             $next = isset($packed[$position + 1]) ? $packed[$position + 1][1] : strlen($data);
 
-            if (!isset($objects[$entry[0]])) {
+            if (!isset($positions[$entry[0]]) || ($positions[$entry[0]] < $positions[$number])) {
                 $objects[$entry[0]] = trim(substr($data, $entry[1], $next - $entry[1]));
+                $positions[$entry[0]] = $positions[$number];
             }
         }
     }
@@ -199,7 +204,22 @@ function pg_pdf_value($dictionary, $key)
     $depth = 0;
 
     for ($index = 0; $index < strlen($rest); $index++) {
-        if (substr($rest, $index, strlen($open)) === $open) {
+        // A literal string (escapes, balanced parentheses) or a hex string
+        // is skipped whole: its brackets and its closing ">" end nothing.
+        if ($rest[$index] === '(') {
+            for ($parens = 0; $index < strlen($rest); $index++) {
+                if ($rest[$index] === '\\') {
+                    $index++;
+                } elseif ($rest[$index] === '(') {
+                    $parens++;
+                } elseif (($rest[$index] === ')') && (--$parens === 0)) {
+                    break;
+                }
+            }
+        } elseif (($rest[$index] === '<') && (substr($rest, $index, 2) !== '<<')) {
+            $hex_end = strpos($rest, '>', $index);
+            $index = ($hex_end === false) ? strlen($rest) : $hex_end;
+        } elseif (substr($rest, $index, strlen($open)) === $open) {
             $depth++;
             $index += strlen($open) - 1;
         } elseif (substr($rest, $index, strlen($close)) === $close) {
@@ -321,7 +341,8 @@ function pg_pdf_merge($documents, &$skipped = array())
                 }
 
                 $dictionary = preg_replace('#/Parent\s+\d+\s+\d+\s+R#', '', $dictionary);
-                $dictionary = preg_replace('/^\s*<</', '<< /Parent PG_PDF_PAGES' . $add, $dictionary, 1);
+                // Spliced in, not preg_replace()d: a "\1" or "$0" in a value is text.
+                $dictionary = '<< /Parent PG_PDF_PAGES' . $add . substr(ltrim($dictionary), 2);
                 $written[$number] = $map[$number];
             }
 

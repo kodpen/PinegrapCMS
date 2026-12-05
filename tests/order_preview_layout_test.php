@@ -95,3 +95,10 @@ function _test_opl_bound($tree, $prop)
 	$walk($tree['children']);
 	return $out;
 }
+
+function test_op_flags_vat_note_follows_the_reverse_charge_note()
+{
+	pg_assert_true(pg_op_flags(array('tax_exempt' => true, 'vat_note' => 'Reverse charge: VAT id DE123456789 confirmed by VIES.'))['has_vat_note'], 'a note: the flag');
+	pg_assert_false(pg_op_flags(array('tax_exempt' => true, 'vat_note' => ''))['has_vat_note'], 'a ticked box alone: no note');
+	pg_assert_false(pg_op_flags(array())['has_vat_note'], 'no value: no note');
+}

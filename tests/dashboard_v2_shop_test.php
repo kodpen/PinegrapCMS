@@ -307,6 +307,7 @@ function test_dashboard_v2_shop_salesmap_data_links_the_orders()
 	pg_assert_same('view_orders.php', (string) parse_url($url, PHP_URL_PATH));
 	pg_assert_same('Turkey', $query['billing_country']);
 	pg_assert_same('Istanbul', $query['billing_state']);
+	pg_assert_same('TR', $query['billing_country_code'] ?? null, 'a province opens its own country exactly');
 	pg_assert_same(date('Y', 1790000000), $query['start_year']);
 	pg_assert_same('any', $query['type']);
 	pg_assert_same($url, $data['rows'][0]['url'], 'the row opens the same orders');
@@ -321,6 +322,7 @@ function test_dashboard_v2_shop_salesmap_data_links_the_orders()
 	pg_assert_same($data['rows'][1]['url'], $data['places'][1]['url'], 'a country opens the same orders as its row');
 	pg_assert_same(pg_geo_country_label('Germany', 'DE'), $data['rows'][1]['text'], 'a country row in the panel language');
 	pg_assert_same('Germany', $query['billing_country'], 'a country row opens its country by the stored name');
+	pg_assert_same('DE', $query['billing_country_code'] ?? null, 'and by its code, so the list matches that one country');
 	pg_assert_false(isset($query['billing_state']));
 }
 
@@ -454,6 +456,10 @@ function test_dashboard_v2_sales_map_region_opens_a_fresh_list()
 
 	pg_assert_same('true', $query['reset'] ?? null, 'the list starts fresh');
 	pg_assert_same(array('complete_or_exported', 'any', 'Turkey', 'İzmir'), array($query['status'], $query['type'], $query['billing_country'], $query['billing_state']));
+	pg_assert_false(isset($query['billing_country_code']), 'no code given, none sent');
+
+	parse_str((string) parse_url(pg_sales_map_orders_url('Niger', '', 0, 0, 'NE'), PHP_URL_QUERY), $query);
+	pg_assert_same(array('Niger', 'NE'), array($query['billing_country'], $query['billing_country_code']), 'the name for the field, the code for the exact match');
 }
 
 // The days the card counts, and the report counting the same first day:

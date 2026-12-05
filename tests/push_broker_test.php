@@ -206,3 +206,52 @@ function test_push_broker_forget_asks_nothing_without_a_broker()
 	pg_assert_same(null, pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1')), 'returns before any call');
 	pg_assert_contains("pg_push_broker_base(PG_PUSH_BROKER_URL) === ''", push_broker_test_source('pg_push_broker_forget_endpoints'));
 }
+
+// Signing out every device of a person with the broker down waits for one
+// unanswered call, not for one per device.
+function test_push_broker_forget_does_not_ask_a_silent_broker_again_in_one_request()
+{
+	pg_push_broker_unanswered(false);
+	$asked = array();
+	$down = function ($endpoint) use (&$asked) {
+		$asked[] = $endpoint;
+		return pg_push_broker_answer('forget', array('status' => 0));
+	};
+
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1', 'https://push.pinegrap.com/e/2'), $down);
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/3'), $down);
+	pg_assert_same(array('https://push.pinegrap.com/e/1'), $asked, 'one call for the whole request');
+
+	pg_push_broker_unanswered(false);
+	$asked = array();
+	$up = function ($endpoint) use (&$asked) {
+		$asked[] = $endpoint;
+		return pg_push_broker_answer('forget', array('status' => 204));
+	};
+
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/1', 'https://push.pinegrap.com/e/2'), $up);
+	pg_push_broker_forget_endpoints(array('https://push.pinegrap.com/e/3'), $up);
+	pg_assert_same(3, count($asked), 'an answering broker is asked for each endpoint');
+	pg_push_broker_unanswered(false);
+}
+
+// Retry-After may be an HTTP date as well as seconds; the device is told the
+// broker's wait, not a minute.
+function test_push_broker_busy_reads_a_retry_after_date()
+{
+	$now = gmmktime(12, 0, 0, 12, 4, 2026);
+	$date = gmdate('D, d M Y H:i:s', $now + 600) . ' GMT';
+
+	pg_assert_same(600, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => $date)), $now)['retry_after']);
+	pg_assert_same(3600, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => gmdate('D, d M Y H:i:s', $now + 86400) . ' GMT')), $now)['retry_after'], 'at most an hour');
+	pg_assert_same(1, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => gmdate('D, d M Y H:i:s', $now - 60) . ' GMT')), $now)['retry_after'], 'a past date: at once');
+	pg_assert_same(60, pg_push_broker_answer('register', array('status' => 429, 'headers' => array('retry-after' => 'soon')), $now)['retry_after'], 'unreadable: a minute');
+}
+
+// A broker that timed out reading the request has not refused the site: the
+// device hears "could not be reached", 503, and tries again later.
+function test_push_broker_request_timeout_is_not_a_refusal()
+{
+	$answer = pg_push_broker_answer('register', array('status' => 408, 'body' => '{"title":"Request Timeout"}'));
+	pg_assert_same(array('unreachable', 503, 'service_unavailable', ''), array($answer['reason'], $answer['status'], $answer['code'], $answer['detail']));
+}

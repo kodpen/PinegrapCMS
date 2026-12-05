@@ -103,6 +103,7 @@
     "A Turkish postcode has five digits.": "Türkiye'de posta kodu beş hanelidir.",
     "A Twilio trial account sends only to verified numbers: verify the number in the Twilio Console or upgrade the account.": "Twilio deneme hesabı yalnızca doğrulanmış numaralara gönderir: numarayı Twilio Console'da doğrulayın ya da hesabı yükseltin.",
     "A US company needs no match: each sales line is sent as taxable or not, with the tax the site charged as the sale's total.": "ABD şirketinde eşleştirme gerekmez: her satış satırı vergili ya da vergisiz olarak, sitenin aldığı vergi satışın toplamı olarak gönderilir.",
+    "A VAT id VIES confirmed puts the order under reverse charge": "VIES'in doğruladığı KDV numarası siparişi tersine vergilendirmeye alır",
     "A VKN has 10 digits and a TCKN 11.": "VKN 10, TCKN 11 hanelidir.",
     "A VKN is ten digits and a TCKN is eleven.": "VKN on hane, TCKN on bir hanedir.",
     "A View or Collab seat in Figma reads only a few files a month; more imports need a Dev or Full seat.": "Figma'da View veya Collab koltuğu ayda yalnızca birkaç dosya okur; daha fazla içe aktarma için Dev veya Full koltuk gerekir.",

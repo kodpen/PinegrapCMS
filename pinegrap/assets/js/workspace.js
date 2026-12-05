@@ -16994,8 +16994,12 @@
                     ctxFollow(opener);
                     ctxMenu(x, y, items, above);
                 },
-                // The note window's "Send as Word" (ws_note_channel_word).
+                // The note window's "Send as Word" (ws_note_channel_word);
+                // the card's "Send as Word" (ws_note_card_word) for who may
+                // post here, its "Download as Word" through the export.
                 word: true,
+                canPost: !!self.channel && !!self.channel.can_post && !self.era,
+                exportUrl: CFG.urls.notes_export || '',
                 read: openNoteView,
                 notes: openNoteEdit,
                 sync: function () { self.sync(); }
@@ -31926,52 +31930,12 @@
 
         // ── the lists ──
 
-        // The note as a Word file (workspace_notes_export.php?docx=1), fetched
-        // so that the menu line can show it is busy and a failure is a notice
-        // rather than an error page; the file is then saved under the name
-        // the answer gives. Keyed 'download' so that the note's own head menu
-        // (pg_doc_head.js) keeps it with Markdown and Print.
+        // The note as a Word file, fetched by the channel card's script
+        // (PGWsChannelNotes.downloadWord()). Keyed 'download' in the menu so
+        // that the note's own head menu (pg_doc_head.js) keeps it with
+        // Markdown and Print.
         function downloadWord(note, done) {
-            var url = CFG.urls.notes_export + '?note=' + note.id + '&docx=1';
-
-            fetch(url, { credentials: 'same-origin' }).then(function (response) {
-                var type = response.headers.get('Content-Type') || '';
-
-                if (!response.ok || (type.indexOf('wordprocessingml') === -1)) {
-                    throw new Error('word');
-                }
-
-                var disposition = response.headers.get('Content-Disposition') || '';
-                var named = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
-                var name = 'note-' + note.id + '.docx';
-
-                if (named) {
-                    try {
-                        name = decodeURIComponent(named[1]);
-                    } catch (e) {
-                        name = 'note-' + note.id + '.docx';
-                    }
-                }
-
-                return response.blob().then(function (blob) {
-                    var link = document.createElement('a');
-                    var address = URL.createObjectURL(blob);
-
-                    link.href = address;
-                    link.download = name;
-                    document.body.appendChild(link);
-                    link.click();
-                    link.remove();
-                    window.setTimeout(function () { URL.revokeObjectURL(address); }, 1000);
-                });
-            }).catch(function () {
-                toast(t('notes_export_docx_failed'), 'danger');
-            }).then(function () {
-                // The note's own head menu runs the line without a callback.
-                if (typeof done === 'function') {
-                    done();
-                }
-            });
+            window.PGWsChannelNotes.downloadWord(window.PGWsKit, CFG.urls.notes_export, note.id, done);
         }
 
         function noteMenu(note) {

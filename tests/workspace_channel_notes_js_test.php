@@ -462,3 +462,36 @@ console.log(JSON.stringify({
 	pg_assert_same(array(true, false), array_column($result['note'], 'checked'), 'Save as a note ticked when chosen');
 	pg_assert_same(array(false, true), array_column($result['word'], 'checked'), 'Send as Word ticked once picked');
 }
+
+// The card's menu: Send as Word for who may post, Download as Word for any
+// reader, both after Edit; each line busy while its file is made.
+function test_workspace_channel_notes_js_card_word_lines()
+{
+	$may = workspace_channel_notes_js_test_function('mayEdit');
+	$items = workspace_channel_notes_js_test_function('menuItems');
+	$script = workspace_channel_notes_js_test_source();
+	$workspace = workspace_channel_notes_js_test_source('assets/js/workspace.js');
+
+	$result = workspace_channel_notes_js_test_node($may . $items . '
+console.log(JSON.stringify({
+	poster: menuItems({ access: "edit", channel_id: 3 }, { send: true, download: true }),
+	reader: menuItems({ access: "view", channel_id: 3 }, { send: false, download: true }),
+	none: menuItems({ access: "view", channel_id: 3 })
+}));');
+
+	pg_assert_contains("send_word: { icon: 'bi-file-earmark-word', label: kit.t('cn_send_word'), wait: true", $script, 'Send as Word is busy while the file is made');
+	pg_assert_contains("download_word: { icon: 'bi-download', label: kit.t('notes_export_docx'), wait: true", $script, 'so is Download as Word');
+	pg_assert_contains("kit.api('ws_note_card_word', { channel_id: hooks.channelId, note_id: card.id })", $script, 'Send as Word posts through its action');
+	pg_assert_contains("canPost: !!self.channel && !!self.channel.can_post && !self.era", $workspace, 'who may post here, not in an earlier era');
+	pg_assert_contains('window.PGWsChannelNotes.downloadWord(window.PGWsKit, CFG.urls.notes_export, note.id, done)', $workspace, 'My notes downloads through the same function');
+	pg_assert_true(substr_count($workspace . $script, "'&docx=1'") === 1, 'one fetch of the Word file');
+	pg_assert_true(strpos($script, "var more = kit.el('div'") === false, 'the fold row does not take the menu button\'s name, so the menu opens under its button');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('read', 'edit', 'send_word', 'download_word', 'versions', 'open'), $result['poster'], 'Send as Word after Edit, then Download as Word');
+	pg_assert_same(array('read', 'download_word', 'versions', 'open'), $result['reader'], 'a reader who may not post downloads it');
+	pg_assert_same(array('read', 'versions', 'open'), $result['none'], 'without the Word lines the menu is as before');
+}

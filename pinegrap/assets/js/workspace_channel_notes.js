@@ -12,7 +12,8 @@
  * to …" is drawn as a meta line. Its foot is one muted line naming the
  * owner, who changed it last (the server's changed_by: a person by handle,
  * an agent by its application) and when, and "Versions" with their count
- * at its end. Its menu: Read, Edit, Versions, Open on the notes screen
+ * at its end. Its menu: Read, Edit, Send as Word (ws_note_card_word),
+ * Download as Word, Versions, Open on the notes screen
  * and, for the owner, the channel's edit switch ("People who may post here can
  * edit", ws_note_channel_edit) and "Move to this channel" (ws_note_move): the
  * note becomes the channel's. A channel's note offers "Copy to my notes"
@@ -142,12 +143,23 @@
     // channel's note is on nobody's); Edit for who may change it; the
     // channel's edit switch and Move to this channel for its owner on the
     // channel's own share (a group's share is the group's); Copy to my
-    // notes on a channel's note. Pure.
-    function menuItems(card) {
+    // notes on a channel's note. With word (send, download): Send as Word
+    // and Download as Word after Edit. Pure.
+    function menuItems(card, word) {
         var items = ['read'];
 
         if (mayEdit(card)) {
             items.push('edit');
+        }
+
+        // The note as a Word file: posted in the channel by who may post
+        // there, downloaded by any reader.
+        if (word && word.send) {
+            items.push('send_word');
+        }
+
+        if (word && word.download) {
+            items.push('download_word');
         }
 
         items.push('versions');
@@ -165,6 +177,66 @@
         }
 
         return items;
+    }
+
+    /**
+     * A note as a Word file (workspace_notes_export.php?docx=1), fetched so
+     * that the menu line can show it is busy and a failure is a notice
+     * rather than an error page; the file is then saved under the name the
+     * answer gives. Used by the card's menu and by My notes.
+     *
+     * @param {object}   kit  window.PGWsKit
+     * @param {string}   url  the export route
+     * @param {number}   id   the note's id
+     * @param {function} done called once the file is saved or refused
+     */
+    function downloadWord(kit, url, id, done) {
+        fetch(url + '?note=' + id + '&docx=1', { credentials: 'same-origin' }).then(function (response) {
+            var type = response.headers.get('Content-Type') || '';
+
+            if (!response.ok || (type.indexOf('wordprocessingml') === -1)) {
+                throw new Error('word');
+            }
+
+            var disposition = response.headers.get('Content-Disposition') || '';
+            var named = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+            var name = 'note-' + id + '.docx';
+
+            if (named) {
+                try {
+                    name = decodeURIComponent(named[1]);
+                } catch (e) {
+                    name = 'note-' + id + '.docx';
+                }
+            }
+
+            return response.blob().then(function (blob) {
+                var link = document.createElement('a');
+                var address = URL.createObjectURL(blob);
+
+                link.href = address;
+                link.download = name;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                window.setTimeout(function () { URL.revokeObjectURL(address); }, 1000);
+            });
+        }).catch(function () {
+            kit.toast(kit.t('notes_export_docx_failed'), 'danger');
+        }).then(function () {
+            // The note's own head menu runs the line without a callback.
+            if (typeof done === 'function') {
+                done();
+            }
+        });
+    }
+
+    // "Send as Word" of a card: the note's newest text posted in the channel
+    // as a .docx file message (ws_note_card_word); the note stays as it is.
+    function sendWord(kit, hooks, card, done) {
+        kit.api('ws_note_card_word', { channel_id: hooks.channelId, note_id: card.id }).then(function () {
+            hooks.sync();
+        }).catch(kit.fail).then(done);
     }
 
     // A row menu's items in the Notes tab, in order: Open, Versions, Copy to
@@ -969,7 +1041,9 @@
      * @param {object} card  the message's note_card (ws_note_cards_map())
      * @param {object} hooks setHtml, chipMenus, menu(x, y, items),
      *                       read(noteId), notes(noteId), richField, sync,
-     *                       share() the menu entries of a share link
+     *                       share() the menu entries of a share link,
+     *                       channelId, canPost and word (Send as Word),
+     *                       exportUrl (Download as Word)
      * @return {HTMLElement}
      */
     function cardNode(kit, card, hooks) {
@@ -996,11 +1070,19 @@
                 open: { icon: 'bi-box-arrow-up-right', label: kit.t('cn_open_notes'), action: function () { hooks.notes(card.id); } },
                 channel_edit: { icon: 'bi-people', label: kit.t('cn_channel_edit'), checked: !!card.channel_edit, action: function () { channelEdit(kit, hooks, card); } },
                 move: { icon: 'bi-box-arrow-in-down', label: kit.t('cn_move'), action: function () { moveHere(kit, hooks, card); } },
-                copy: { icon: 'bi-copy', label: kit.t('cn_copy_mine'), action: function () { copyMine(kit, card.id); } }
+                copy: { icon: 'bi-copy', label: kit.t('cn_copy_mine'), action: function () { copyMine(kit, card.id); } },
+                // While the file is made the line is busy and the menu stays
+                // open (ctxMenu()'s wait); a failure is a notice.
+                send_word: { icon: 'bi-file-earmark-word', label: kit.t('cn_send_word'), wait: true, action: function (done) { sendWord(kit, hooks, card, done); } },
+                download_word: { icon: 'bi-download', label: kit.t('notes_export_docx'), wait: true, action: function (done) { downloadWord(kit, hooks.exportUrl, card.id, done); } }
+            };
+            var word = {
+                send: !!hooks.word && !!hooks.canPost,
+                download: !!hooks.exportUrl
             };
 
             event.stopPropagation();
-            var items = menuItems(card).map(function (name) {
+            var items = menuItems(card, word).map(function (name) {
                 return ((name === 'channel_edit') || (name === 'copy')) ? ['-', actions[name]] : [actions[name]];
             }).reduce(function (all, part) { return all.concat(part); }, []);
 
@@ -1015,7 +1097,9 @@
 
         if (card.html) {
             var text = kit.el('div', 'ws-nb-msg-card-text ws-nb-msg-card-html ws-cn-fold');
-            var more = kit.el('div', 'ws-cn-more d-none');
+            // Its own name: the menu button above is "more", and one var
+            // of that name here put the menu at the window's corner.
+            var moreRow = kit.el('div', 'ws-cn-more d-none');
             var toggle = kit.el('button', 'pg-button pg-button-quiet pg-button-sm');
 
             hooks.setHtml(text, card.html);
@@ -1025,10 +1109,10 @@
             text.id = 'ws-cn-fold-' + (++seq);
             toggle.type = 'button';
             toggle.setAttribute('aria-controls', text.id);
-            more.appendChild(toggle);
+            moreRow.appendChild(toggle);
             box.appendChild(text);
-            box.appendChild(more);
-            fold(kit, card, text, more, toggle);
+            box.appendChild(moreRow);
+            fold(kit, card, text, moreRow, toggle);
         } else if (card.excerpt) {
             box.appendChild(kit.el('div', 'ws-nb-msg-card-text', card.excerpt));
         }
@@ -1240,6 +1324,7 @@
     window.PGWsChannelNotes = {
         card: cardNode,
         write: write,
+        downloadWord: downloadWord,
         emptyField: emptyField,
         sendChoices: sendChoices,
         tab: tab,

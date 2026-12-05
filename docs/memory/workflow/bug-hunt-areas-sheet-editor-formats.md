@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-sheet-editor-formats
-description: Bug hunt of the sheet editor's formats, widths and heights, paste, fill and Undo (2026-12-04, PR #13338): what was fixed, what read clean, issue #13339
+description: Bug hunt of the sheet editor's formats, widths and heights, paste, fill and Undo (2026-12-04, PR #13338): what was fixed, what read clean, what was left
 ---
 
 ## Which area and files?
@@ -18,7 +18,7 @@ description: Bug hunt of the sheet editor's formats, widths and heights, paste, 
 - Clipboard text with tabs, quotes, line breaks and CRLF; paste past the grid refused; fill down from the row above; clear; Undo copies of the list.
 
 ## What was left?
-- Freeze top row is offered on a workbook whose windows are locked, then the save is refused whole: the reader does not tell the grid (#13339).
+- Freeze top row offered on a workbook whose windows are locked, then the save refused whole (#13339): fixed after the hunt, `platform/office-sheet-freeze-locked-windows.md`.
 - Text starting with "=" that is not a simple formula is refused when typed but kept as text when pasted or filled; stored as text, nothing breaks.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/platform/office-overview.md

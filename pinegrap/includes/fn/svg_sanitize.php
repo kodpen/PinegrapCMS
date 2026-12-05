@@ -127,8 +127,16 @@ function pg_svg_sanitize_value_ok($value)
         return false;
     }
 
-    // Each url() names an id of this file.
-    if (preg_match_all('/url\s*\(\s*([^)]*)\)/', $lower, $found)) {
+    // Each url() names an id of this file, and each is closed: CSS ends an
+    // open url( at the end of the value, so url(https://… without its bracket
+    // still fetches.
+    $found = array(1 => array());
+
+    if (preg_match_all('/url\s*\(/', $lower) !== preg_match_all('/url\s*\(\s*([^)]*)\)/', $lower, $found)) {
+        return false;
+    }
+
+    if ($found[1]) {
         foreach ($found[1] as $target) {
             if (!preg_match('/^["\']?#[a-z0-9_.:-]+["\']?\s*$/i', $target)) {
                 return false;
@@ -137,8 +145,12 @@ function pg_svg_sanitize_value_ok($value)
     }
 
     // A "url" not in a url() form (u r l split, a stray url without its
-    // brackets matched above) is not passed on.
-    return preg_match_all('/\burl\b/', $lower) === preg_match_all('/\burl\s*\(/', $lower);
+    // brackets matched above) is not passed on. The checked url() forms are
+    // taken out first, and a url joined to a name (#my-url, url_2) is part of
+    // that name.
+    $rest = preg_replace('/url\s*\(\s*[^)]*\)/', ' ', $lower);
+
+    return !preg_match('/(?<![a-z0-9_.:#-])url(?![a-z0-9_.:-])/', $rest);
 }
 
 /**
@@ -218,7 +230,7 @@ function pg_svg_sanitize_name($name, $context, $class = false)
  */
 function pg_svg_sanitize_rename_urls($value, $context)
 {
-    return preg_replace_callback('/url\(\s*(["\']?)#([^"\')\s]+)\1\s*\)/', function ($m) use ($context) {
+    return preg_replace_callback('/url\(\s*(["\']?)#([^"\')\s]+)\1\s*\)/i', function ($m) use ($context) {
         return 'url(' . $m[1] . '#' . pg_svg_sanitize_name($m[2], $context) . $m[1] . ')';
     }, $value);
 }
@@ -276,6 +288,12 @@ function pg_svg_sanitize_selectors($prelude, $context, &$classes = null)
             $part = preg_replace_callback('/([.#])([a-zA-Z_-][a-zA-Z0-9_-]*)/', function ($m) use ($context) {
                 return $m[1] . pg_svg_sanitize_name($m[2], $context, $m[1] === '.');
             }, $part);
+        }
+
+        // A selector starting at the root's own id already starts at the
+        // root; under the root again (#root #root) it would match nothing.
+        if (preg_match('/^#' . preg_quote($root_id, '/') . '(?![a-zA-Z0-9_-])/', $part)) {
+            $scoped = false;
         }
 
         if (preg_match_all('/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/', $part, $found)) {
@@ -436,7 +454,8 @@ function pg_svg_sanitize_copy($source, $target, $out, $elements, $common, &$cont
         }
 
         // A reference element with nothing left to point at draws nothing.
-        if (($child->localName === 'use') && (pg_svg_sanitize_href($child->getAttribute('href') . $child->getAttributeNS('http://www.w3.org/1999/xlink', 'href')) === '')) {
+        if (($child->localName === 'use') && (pg_svg_sanitize_href($child->getAttribute('href')) === '')
+            && (pg_svg_sanitize_href($child->getAttributeNS('http://www.w3.org/1999/xlink', 'href')) === '')) {
             continue;
         }
 
