@@ -152,6 +152,20 @@ function ws_wtable_where_list($where)
             return array();
         }
 
+        // Read as objects first: as arrays, {} and [] are alike, and an
+        // empty object would be read as no condition, keeping every row.
+        $shape = json_decode($where);
+
+        if (!is_array($shape)) {
+            return null;
+        }
+
+        foreach ($shape as $item) {
+            if (!is_object($item)) {
+                return null;
+            }
+        }
+
         $where = json_decode($where, true);
     }
 

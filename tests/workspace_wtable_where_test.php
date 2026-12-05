@@ -409,3 +409,17 @@ function test_workspace_wtable_where_date_forms()
 	pg_assert_same(null, ws_wtable_where_value($date, '2026-11-09 10:30:60'));
 	pg_assert_same(null, ws_wtable_where_value($date, '2026-11-09T'));
 }
+
+// An empty JSON object is no list of conditions, so a query that sends {}
+// is refused rather than read as no condition and keeping every row; an
+// empty list in a condition's place is no condition either.
+function test_workspace_wtable_where_list_empty_object()
+{
+	pg_assert_same(null, ws_wtable_where_list('{}'));
+	pg_assert_same(null, ws_wtable_where_list(' {} '));
+	pg_assert_same(null, ws_wtable_where_list('[[]]'));
+	pg_assert_same(null, ws_wtable_where_list('[{"column":1,"op":"eq","value":"a"},[]]'));
+	pg_assert_same(array(array('column' => 0, 'op' => '', 'value' => '')), ws_wtable_where_list('[{}]'));
+	pg_assert_same(array(), ws_wtable_where_list('[]'));
+	pg_assert_same(null, ws_wtable_query('{}')['where']);
+}
