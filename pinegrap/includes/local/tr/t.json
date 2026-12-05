@@ -6776,6 +6776,7 @@
     "The person": "Kişi",
     "The person has been erased. The records below were deleted or kept with their personal fields replaced.": "Kişi silindi. Aşağıdaki kayıtlar silindi ya da kişisel alanları değiştirilerek saklandı.",
     "The person has not agreed to marketing e-mail, so none was sent.": "Kişi pazarlama e-postasına izin vermedi, bu yüzden gönderilmedi.",
+    "The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.": "Kişi kendisine gönderilen veri kopyasını henüz indirmedi. Silme, kopya indirilene, bağlantının süresi bitene ya da bağlantı geri çekilene kadar bekler.",
     "The person is in the staff directory.": "Kişi personel rehberine eklendi.",
     "The person must be a panel user who may edit this item.": "Kişi, bu öğeyi düzenleyebilen bir panel kullanıcısı olmalıdır.",
     "The person of the record the run is about": "Çalıştırmanın ilgili olduğu kaydın kişisi",
