@@ -962,6 +962,12 @@ function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused)
  * written (pg_coll_rows_check()): a refused list marks the field, so the
  * screen writes nothing and draws the list again with its refusals.
  *
+ * A rows field's own value is never posted (the editor posts rows_<id>), so
+ * the screen's required check of the field itself is taken back here (also
+ * for a field that cannot draw, whose rows stay as they are) and a
+ * required field saved complete asks for one row instead
+ * (pg_coll_rows_screen_refusal()).
+ *
  * @param object     $liveform
  * @param int        $page_id
  * @param int|string $form_id  '' while the record is created
@@ -972,8 +978,16 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
 {
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
+        if ($liveform->check_field_error($field_id)) $liveform->unmark_error($field_id);
+        if (!$item['spec']['ok']) continue;
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
-        if ($posted === null || !$item['spec']['ok']) continue;
+        $refusal = pg_coll_rows_screen_refusal($posted, pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id)),
+            !empty($item['field']['required']), $complete, h((string)$item['field']['label']));
+        if ($refusal !== '') {
+            $liveform->mark_error('rows_' . $field_id, $refusal);
+            continue;
+        }
+        if ($posted === null) continue;
         $check = pg_coll_rows_check($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete);
         if (!$check['ok']) {
             $message = (count($check['errors']) === 1 && $check['errors'][0]['row'] === null)
@@ -982,6 +996,24 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
             $liveform->mark_error('rows_' . $field_id, $message);
         }
     }
+}
+
+/**
+ * Why a required rows field of a record screen is refused (pure): saved
+ * complete, it holds no row once the save is written. A list not sent
+ * ($posted null) keeps the rows stored. '' otherwise.
+ *
+ * @param array|null $posted   pg_coll_rows_posted()
+ * @param array      $stored   the codes the record lists now
+ * @param bool       $required
+ * @param bool       $complete
+ * @param string     $label    the field's label, HTML
+ * @return string
+ */
+function pg_coll_rows_screen_refusal($posted, $stored, $required, $complete, $label)
+{
+    $kept = ($posted === null) ? (array)$stored : $posted;
+    return pg_coll_rows_site_refusal($kept ? $kept : null, $required, $complete, $label);
 }
 
 /**
