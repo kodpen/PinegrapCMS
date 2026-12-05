@@ -817,13 +817,21 @@ function _pg_st_form_not_found()
     return _pg_st_op_note('text-body-secondary', lang('No Record'), lang('There is no record to show.'), 'record_not_found');
 }
 
+// The record's frame is shown only with a record: with none, the renderer
+// keeps the layout around the record as it is (pg_sw_prune_record_layout())
+// and an empty card or line would stand under the note.
+function _pg_st_record_found()
+{
+    return array('_bindings' => array('eo_visible_if' => 'record_found'));
+}
+
 function _pg_st_form_item_view()
 {
     $plain = _pg_st_container(array(
         _pg_st_el('div', 'row justify-content-center', lang('Record'), array(
             _pg_st_el('div', 'col-12 col-lg-10', lang('Column'), array(
                 _pg_st_form_not_found(),
-                _pg_st_el('article', 'border-start border-4 border-primary ps-4', lang('Record'), array(_pg_st_keep('loop'))),
+                _pg_st_el('article', 'border-start border-4 border-primary ps-4', lang('Record'), array(_pg_st_keep('loop')), _pg_st_record_found()),
             )),
         )),
     ));
@@ -837,7 +845,7 @@ function _pg_st_form_item_view()
                         _pg_st_heading('h1', 'h5 mb-0', lang('Record details')),
                     )),
                     _pg_st_el('div', 'card-body p-4', lang('Card Body'), array(_pg_st_keep('loop'))),
-                )),
+                ), _pg_st_record_found()),
             )),
         )),
     ));

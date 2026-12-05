@@ -310,3 +310,30 @@ function test_widget_starters_wiring()
 	$cache = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 	pg_assert_contains("'template_layouts', 'starter_layouts')", $cache, 'reading the starters leaves the page cache alone');
 }
+
+// Whether a node under $nodes is a starterKeep marker for $key with an
+// element shown only on $flag around it; null when no such marker is there.
+function widget_starters_test_keep_under_flag($nodes, $key, $flag, $inside = false)
+{
+	foreach ((array) $nodes as $node) {
+		if (!is_array($node)) continue;
+		if (isset($node['props']['starterKeep']) && $node['props']['starterKeep'] === $key) return $inside;
+		$here = $inside || (isset($node['props']['_bindings']['eo_visible_if']) && $node['props']['_bindings']['eo_visible_if'] === $flag);
+		$found = widget_starters_test_keep_under_flag(isset($node['children']) ? $node['children'] : array(), $key, $flag, $here);
+		if ($found !== null) return $found;
+	}
+
+	return null;
+}
+
+// With no record to show, the renderer keeps a form detail's surround as
+// designed: the frame around the record (a card with its heading band, a
+// line beside it) must go with the record, or it is drawn empty under the
+// "no record" note.
+function test_widget_starters_form_detail_frame_needs_a_record()
+{
+	foreach (pg_sw_starter_layouts('form_item_view') as $item) {
+		pg_assert_true(widget_starters_test_keep_under_flag($item['body'], 'loop', 'record_found') === true,
+			'form_item_view/' . $item['key'] . ': the record\'s frame is shown only when the record is');
+	}
+}
