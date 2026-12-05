@@ -82,6 +82,8 @@ function pg_privacy_export_sections()
         'mail'               => lang('E-mail messages'),
         'mail_bounces'       => lang('E-mail bounces and complaints'),
         'sms'                => lang('Text messages'),
+        'whatsapp'           => lang('WhatsApp messages'),
+        'whatsapp_received'  => lang('WhatsApp messages received'),
         'chats'              => lang('Site chat'),
         'support_requests'   => lang('Support requests'),
         'erp_accounts'       => lang('Current accounts'),
@@ -1344,10 +1346,24 @@ function pg_privacy_export_collect(array $found)
         $sections['mail_bounces'] = _pg_privacy_export_select("SELECT id, address, kind, source, soft_count, first_at, last_at, message_id, campaign_id, suppressed, cleared_at FROM mail_bounces WHERE " . _pg_privacy_export_in('address', $emails) . " ORDER BY id", $emails);
     }
 
-    if (pg_schema_has('sms_outbox', 'recipient')) {
-        $phones = pg_privacy_export_phones(array_merge($contacts, $sections['address_book']['rows'], $sections['orders']['rows'], $sections['ship_tos']['rows']));
+    $phones = pg_privacy_export_phones(array_merge($contacts, $sections['address_book']['rows'], $sections['orders']['rows'], $sections['ship_tos']['rows']));
 
+    if (pg_schema_has('sms_outbox', 'recipient')) {
         $sections['sms'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, body, reference FROM sms_outbox WHERE " . _pg_privacy_export_in('recipient', $phones) . " ORDER BY id", $phones);
+    }
+
+    // WhatsApp messages sent to the person and those they sent, by number or
+    // contact, as the erasure finds them. A sent message's payload is not
+    // read: it can carry an offer's key code, and the template's name says
+    // what was sent.
+    if (pg_schema_has('whatsapp_outbox', 'recipient')) {
+        $whatsapp_where = _pg_privacy_export_any(array(_pg_privacy_export_in('recipient', $phones), _pg_privacy_export_in('contact_id', $contact_ids)));
+        $sections['whatsapp'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, reference, contact_id, template_name, template_language, category, delivery, delivered_at, read_at FROM whatsapp_outbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
+    }
+
+    if (pg_schema_has('whatsapp_inbox', 'from_number')) {
+        $whatsapp_where = _pg_privacy_export_any(array(_pg_privacy_export_in('from_number', $phones), _pg_privacy_export_in('contact_id', $contact_ids)));
+        $sections['whatsapp_received'] = _pg_privacy_export_select("SELECT id, received_at, from_number, profile_name, contact_id, type, body, media_mime FROM whatsapp_inbox WHERE " . $whatsapp_where . " ORDER BY id", ($whatsapp_where !== '') ? array(1) : array());
     }
 
     // Conversations a visitor had through the site's chat, with their messages.
