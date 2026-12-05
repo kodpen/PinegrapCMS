@@ -20,7 +20,7 @@ module: privacy
 
 ## Is there another hold?
 - A live download link not yet used holds the erasure too, status `link` right after `request`: `core/privacy-erase-after-information-answer.md`.
-- Architect (2026-12-05, PR #13525): an open erasure request will not hold another erasure request of the same person; not built yet, tracked in its own `bug` issue.
+- Architect (2026-12-05, PR #13525): an open erasure request will not hold another erasure request of the same person; being built for #13566.
 
 ## What does the erasure do to the requests?
 - The entry counts and anonymises proven rows only (its `where` key, `(received_at > 0)`, read by `pg_privacy_erase_run()`): answered, refused and the one let through, as before.
