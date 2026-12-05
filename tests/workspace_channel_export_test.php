@@ -228,3 +228,29 @@ function test_workspace_channel_export_range_last_day_on_a_clock_change()
 	pg_assert_same(90000 - 1, $long['to'] - $long['from'], 'the 25-hour day counts to its end');
 	pg_assert_same('2026-03-29 23:59:59', (new DateTime('@' . $short['to']))->setTimezone(new DateTimeZone('Europe/Berlin'))->format('Y-m-d H:i:s'), 'the 23-hour day ends that day');
 }
+
+function test_workspace_channel_export_file_rows_read_past_one_page()
+{
+	// 700 files, one an hour, newest first as ws_channel_file_rows() reads them.
+	$start = mktime(0, 0, 0, 1, 1, 2026);
+	$all = array();
+
+	for ($id = 700; $id >= 1; $id--) {
+		$all[] = array('id' => $id, 'created_at' => $start + $id * 3600);
+	}
+
+	$read = function ($before, $limit) use ($all) {
+		$rows = array_values(array_filter($all, function ($row) use ($before) {
+			return ($before === 0) || ($row['id'] < $before);
+		}));
+
+		return array_slice($rows, 0, $limit);
+	};
+
+	$rows = ws_channel_export_file_rows($read, 0, 0);
+	pg_assert_same(700, count($rows), 'every file of the channel, not the newest page alone');
+	pg_assert_same(700, $rows[0]['id'], 'newest first');
+
+	$rows = ws_channel_export_file_rows($read, $start + 10 * 3600, $start + 20 * 3600);
+	pg_assert_same(range(20, 10), array_column($rows, 'id'), 'an old range keeps its files');
+}

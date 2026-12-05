@@ -527,6 +527,53 @@ function ws_channel_export_rows($channel_id, $from, $to, $room)
 }
 
 /**
+ * The file messages of a channel within the range, newest first, read page
+ * by page: the channel's file list (ws_channel_files()) holds only its
+ * newest 300, so an older range or a channel with more files lost the rest.
+ * At most WS_CHANNEL_EXPORT_MAX are kept.
+ *
+ * @param callable $read function ($before, $limit): rows newest first, below
+ *                       the id $before (0 for the newest), as
+ *                       ws_channel_file_rows() reads them
+ * @param int      $from 0 for open
+ * @param int      $to   0 for open
+ * @return array[]
+ */
+function ws_channel_export_file_rows($read, $from, $to)
+{
+    $rows = array();
+    $before = 0;
+
+    while (true) {
+        $page = (array) call_user_func($read, $before, WS_CHANNEL_EXPORT_PAGE);
+
+        foreach ($page as $row) {
+            $time = (int) $row['created_at'];
+
+            if (($from > 0) && ($time < $from)) {
+                return $rows;
+            }
+
+            if (($to > 0) && ($time > $to)) {
+                continue;
+            }
+
+            $rows[] = $row;
+
+            if (count($rows) >= WS_CHANNEL_EXPORT_MAX) {
+                return $rows;
+            }
+        }
+
+        if (count($page) < WS_CHANNEL_EXPORT_PAGE) {
+            return $rows;
+        }
+
+        $before = (int) $page[count($page) - 1]['id'];
+    }
+}
+
+/**
  * Rows as the reader sees them, each payload with its stored text.
  *
  * @param array   $viewer
@@ -708,7 +755,9 @@ function ws_channel_export_collect($viewer, $channel, $range)
         $decisions[$index]['body'] = $bodies[(int) $decision['id']] ?? '';
     }
 
-    $files = ws_channel_export_keep(ws_channel_files($viewer, (int) $channel['id']), $range['from'], $range['to']);
+    $files = ws_channel_export_keep(ws_channel_export_payloads($viewer, ws_channel_export_file_rows(function ($before, $limit) use ($channel) {
+        return ws_channel_file_rows((int) $channel['id'], $before, $limit);
+    }, $range['from'], $range['to'])), $range['from'], $range['to']);
 
     // Every tag of the export resolved once, for this reader.
     $texts = array();
