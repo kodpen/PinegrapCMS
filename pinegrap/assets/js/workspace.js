@@ -9022,12 +9022,17 @@
             return seg;
         },
 
-        setStatus: function (status, outcome) {
+        // stage: a column of the channel's own board (channel_stages.php),
+        // 0 for the first column of the status.
+        setStatus: function (status, outcome, stage) {
             var self = this;
             var part = self.task.feedback;
 
+            // A move between two columns of one status asks nothing.
+            var moved = (status !== self.task.status);
+
             // A survey follow-up asks how it ended before it is closed.
-            if ((status === 'done') && part && !part.outcome && !outcome) {
+            if (moved && (status === 'done') && part && !part.outcome && !outcome) {
                 var chosen = 0;
                 var seg = self.outcomeSeg(part, 0, function (value) {
                     chosen = value;
@@ -9036,18 +9041,18 @@
 
                 ask(part.label, t('mark_done'), false, seg.node).then(function (yes) {
                     if (yes) {
-                        self.setStatus(status, chosen || -1);
+                        self.setStatus(status, chosen || -1, stage);
                     }
                 });
                 return;
             }
 
             // Started while it waits for open tasks: asked, not refused.
-            if ((status === 'doing') && window.PGWsTaskLinks && self.task.blocked_by && self.task.blocked_by.length && !self.startAnyway) {
+            if (moved && (status === 'doing') && window.PGWsTaskLinks && self.task.blocked_by && self.task.blocked_by.length && !self.startAnyway) {
                 window.PGWsTaskLinks.confirmStart(self.task.blocked_by, partHelpers()).then(function (yes) {
                     if (yes) {
                         self.startAnyway = true;
-                        self.setStatus(status);
+                        self.setStatus(status, outcome, stage);
                     }
                 });
                 return;
@@ -9055,7 +9060,7 @@
 
             self.startAnyway = false;
 
-            api('ws_task_status', { task_id: self.task.id, status: status, outcome: (outcome > 0) ? outcome : '' }).then(function () {
+            api('ws_task_status', { task_id: self.task.id, status: status, outcome: (outcome > 0) ? outcome : '', stage: (stage > 0) ? stage : '' }).then(function () {
                 toast(t('task_saved'), 'success');
                 self.open(self.task.id, null, self.onSaved);
 
@@ -28262,6 +28267,17 @@
             var sub = el('div', 'ws-row-sub');
             sub.appendChild(el('span', task.overdue ? 'fg-danger' : '', task.due_label));
             sub.appendChild(document.createTextNode(' · ' + task.status_label + (task.estimate_label ? ' · ' + task.estimate_label : '')));
+
+            // The channel's own column, named apart from its status, as a
+            // quiet chip (channel_stages.php).
+            if (task.stage_chip) {
+                var stage = el('span', 'ws-stage-chip ms-1');
+                stage.appendChild(el('span', 'ws-cb-dot ws-cb-tone-' + (task.stage_tone || 'gray')));
+                stage.appendChild(el('span', 'ws-stage-chip-name', task.stage_chip));
+                stage.title = task.stage_chip;
+
+                sub.appendChild(stage);
+            }
 
             // A task of an agent channel names its channel, so one assigned
             // to the reader is told apart in "Mine".
