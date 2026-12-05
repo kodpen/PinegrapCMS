@@ -186,7 +186,7 @@ function pg_coll_rows_child($page_id)
     $ids = array();
     foreach ((array)db_items(
         "SELECT id, name, label, type, wysiwyg, multiple, required, office_use_only,
-                collection_kind, reference_page_id
+                collection_kind, reference_page_id, maxlength, validation_regex, validation_message
          FROM form_fields
          WHERE page_id = '$page_id' AND type != 'information'
          ORDER BY sort_order, id") as $row) {
@@ -318,16 +318,20 @@ function pg_coll_rows_value_ok($value, $child_page_id)
  * choice of the field's options or of a reference's records, a number of a
  * number field. $values are field id => value as posted; only the fields
  * the table takes are read. A field a row already existing was not sent is
- * left as stored ($new false); a new row's missing field is empty. The
+ * left as stored ($new false); a new row's missing field is empty. A text
+ * box or plain text area keeps its Maximum length and validation pattern
+ * (pg_coll_rows_text_error()), unless an existing row sends the value it
+ * holds ($kept), as the record's own field lets a stored value stay. The
  * messages are plain text: the editor's script draws them as text.
  *
- * @param array $fields   pg_coll_rows_spec()'s 'fields'
- * @param mixed $values
- * @param bool  $complete the parent record is complete
- * @param bool  $new      the row is made by this save
+ * @param array      $fields   pg_coll_rows_spec()'s 'fields'
+ * @param mixed      $values
+ * @param bool       $complete the parent record is complete
+ * @param bool       $new      the row is made by this save
+ * @param array|null $kept     field id => the existing row's stored value
  * @return array array('values' => field id => value to write, 'errors' => field id => message)
  */
-function pg_coll_rows_check_row($fields, $values, $complete, $new)
+function pg_coll_rows_check_row($fields, $values, $complete, $new, $kept = null)
 {
     $values = is_array($values) ? $values : array();
     $out = array();
@@ -376,6 +380,16 @@ function pg_coll_rows_check_row($fields, $values, $complete, $new)
             continue;
         }
 
+        if (!$new && is_array($kept) && isset($kept[$id]) && pg_coll_rows_same_values($kept[$id], $value)) {
+            $text_error = '';
+        } else {
+            $text_error = pg_coll_rows_text_error($field, $value, $label);
+        }
+        if ($text_error !== '') {
+            $errors[$id] = $text_error;
+            continue;
+        }
+
         $kind = pg_coll_field_kind(isset($field['collection_kind']) ? $field['collection_kind'] : '', $type);
         if ($kind === 'number') {
             $number = pg_coll_number_value($value);
@@ -414,6 +428,77 @@ function pg_coll_rows_check_row($fields, $values, $complete, $new)
 }
 
 /**
+ * Why a row's text box or plain text area value is refused, '' when it
+ * passes (pure): longer than the field's Maximum length, or outside its
+ * validation pattern (the designer's message, else one naming the field).
+ * Plain text, unlike pg_cf_max_length_error() and pg_cf_pattern_error(),
+ * which give HTML for a liveform.
+ *
+ * @param array  $field form_fields row: type, wysiwyg, maxlength, validation_regex, validation_message
+ * @param mixed  $value
+ * @param string $label the field's label as shown
+ * @return string
+ */
+function pg_coll_rows_text_error($field, $value, $label)
+{
+    $type = (string)$field['type'];
+    if (($type !== 'text box' && $type !== 'text area') || !empty($field['wysiwyg']) || is_array($value) || (string)$value === '') return '';
+
+    $max = isset($field['maxlength']) ? (int)$field['maxlength'] : 0;
+    if ($max > 0 && mb_strlen(str_replace("\r\n", "\n", (string)$value), 'UTF-8') > $max) {
+        return lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array($label, $max)));
+    }
+
+    $regex = isset($field['validation_regex']) ? trim((string)$field['validation_regex']) : '';
+    // A malformed pattern passes, as on the record's own field.
+    if ($regex !== '' && function_exists('pg_cf_field_pattern_regex') && @preg_match(pg_cf_field_pattern_regex($regex), (string)$value) === 0) {
+        $message = isset($field['validation_message']) ? trim((string)$field['validation_message']) : '';
+        if ($message !== '') return function_exists('pg_tr_label') ? (string)pg_tr_label($message) : $message;
+        return lang(array('string' => 'Please enter a valid value for {var:1}', 'vars' => $label));
+    }
+    return '';
+}
+
+/**
+ * Whether a stored value and a posted one are the same (pure): one value or
+ * a list, blanks left out, so a field stored with no row and an empty one
+ * posted match.
+ *
+ * @param mixed $stored
+ * @param mixed $posted
+ * @return bool
+ */
+function pg_coll_rows_same_values($stored, $posted)
+{
+    $norm = function ($value) {
+        $out = array();
+        foreach ((array)$value as $one) {
+            if (is_scalar($one) && (string)$one !== '') $out[] = (string)$one;
+        }
+        return $out;
+    };
+    return $norm($stored) === $norm($posted);
+}
+
+/**
+ * The stored values of a record's existing rows by code, as
+ * pg_coll_rows_check() takes them (pure).
+ *
+ * @param array $rows pg_coll_rows_of()
+ * @return array code => field id => value
+ */
+function pg_coll_rows_kept_values($rows)
+{
+    $kept = array();
+    foreach ((array)$rows as $row) {
+        if (is_array($row) && isset($row['reference_code'])) {
+            $kept[(string)$row['reference_code']] = isset($row['values']) ? (array)$row['values'] : array();
+        }
+    }
+    return $kept;
+}
+
+/**
  * The first half of pg_coll_rows_write(), which writes nothing: whether a
  * posted list may be written (the limit, every code one the parent lists
  * and once only, every row's fields), and the rows as they would be
@@ -424,10 +509,12 @@ function pg_coll_rows_check_row($fields, $values, $complete, $new)
  * @param string $stored_value the parent's stored value of the field
  * @param mixed  $posted       list of array('code', 'values')
  * @param bool   $complete     the parent record is complete
+ * @param array  $kept         code => the existing row's stored values
+ *                             (pg_coll_rows_kept_values())
  * @return array array('ok' => bool, 'errors' => list of array('row',
  *               'field', 'message'), 'rows' => list of array('code', 'values'))
  */
-function pg_coll_rows_check($spec, $stored_value, $posted, $complete)
+function pg_coll_rows_check($spec, $stored_value, $posted, $complete, $kept = array())
 {
     $refuse = function ($message, $row = null, $field = null) {
         return array('ok' => false, 'rows' => array(), 'errors' => array(array('row' => $row, 'field' => $field, 'message' => $message)));
@@ -460,7 +547,8 @@ function pg_coll_rows_check($spec, $stored_value, $posted, $complete)
             }
             $seen[$code] = true;
         }
-        $check = pg_coll_rows_check_row($spec['fields'], isset($row['values']) ? $row['values'] : array(), $complete, $code === '');
+        $check = pg_coll_rows_check_row($spec['fields'], isset($row['values']) ? $row['values'] : array(), $complete, $code === '',
+            ($code !== '' && isset($kept[$code])) ? $kept[$code] : null);
         foreach ($check['errors'] as $field_id => $message) {
             $errors[] = array('row' => $i, 'field' => $field_id, 'message' => $message);
         }
@@ -494,14 +582,15 @@ function pg_coll_rows_check($spec, $stored_value, $posted, $complete)
  * @param mixed  $posted
  * @param bool   $complete     the parent record is complete
  * @param array  $ops
+ * @param array  $kept         pg_coll_rows_check()'s $kept
  * @return array array('ok' => bool, 'errors' => list of array('row' => line
  *               index or null, 'field' => field id or null, 'message'),
  *               and when ok: 'value', 'codes', 'created', 'deleted', 'left'
  *               (removed rows that could not be deleted))
  */
-function pg_coll_rows_write($spec, $stored_value, $posted, $complete, $ops)
+function pg_coll_rows_write($spec, $stored_value, $posted, $complete, $ops, $kept = array())
 {
-    $check = pg_coll_rows_check($spec, $stored_value, $posted, $complete);
+    $check = pg_coll_rows_check($spec, $stored_value, $posted, $complete, $kept);
     if (!$check['ok']) return array('ok' => false, 'errors' => $check['errors']);
     $rows = $check['rows'];
     $stored = pg_coll_rows_codes((string)$stored_value);
@@ -623,7 +712,9 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
                 foreach ((is_array($values[$fid]) ? $values[$fid] : array($values[$fid])) as $one) {
                     $want[] = (string)prepare_form_data_for_input($one, (string)$f['type']);
                 }
-                if (isset($stored[$fid]) && $stored[$fid] === $want) continue;
+                // An empty check box group is stored with no value row, so
+                // the empty list posted for it is no change.
+                if (pg_coll_rows_same_values(isset($stored[$fid]) ? $stored[$fid] : array(), $want)) continue;
                 if (!$changed) {
                     $before = pg_record_revision_before($id);
                     $changed = true;
@@ -912,8 +1003,9 @@ function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id)
     if ($posted !== null) {
         $stored = pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field['id']));
         $ids = array();
-        foreach (pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']) as $r) $ids[$r['reference_code']] = $r['id'];
-        $back = pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $liveform->check_field_error($name));
+        $current = pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']);
+        foreach ($current as $r) $ids[$r['reference_code']] = $r['id'];
+        $back = pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $liveform->check_field_error($name), pg_coll_rows_kept_values($current));
         $rows = $back['rows'];
         $errors = $back['errors'];
     } else {
@@ -936,9 +1028,10 @@ function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id)
  * @param array $stored  the codes the record lists
  * @param array $ids     code => the row's record id
  * @param bool  $refused the screen marked the rows field
+ * @param array $kept    pg_coll_rows_check()'s $kept
  * @return array array('rows' => as pg_coll_rows_editor_config() takes them, 'errors')
  */
-function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused)
+function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused, $kept = array())
 {
     $rows = array();
     foreach ((array)$posted as $row) {
@@ -951,7 +1044,7 @@ function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused)
     }
     $errors = array();
     if ($refused) {
-        $check = pg_coll_rows_check($spec, implode(',', (array)$stored), $posted, true);
+        $check = pg_coll_rows_check($spec, implode(',', (array)$stored), $posted, true, $kept);
         $errors = $check['errors'];
     }
     return array('rows' => $rows, 'errors' => $errors);
@@ -961,6 +1054,12 @@ function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused)
  * Checks the posted rows of a record's rows fields before the record is
  * written (pg_coll_rows_check()): a refused list marks the field, so the
  * screen writes nothing and draws the list again with its refusals.
+ *
+ * A rows field's own value is never posted (the editor posts rows_<id>), so
+ * the screen's required check of the field itself is taken back here (also
+ * for a field that cannot draw, whose rows stay as they are) and a
+ * required field saved complete asks for one row instead
+ * (pg_coll_rows_screen_refusal()).
  *
  * @param object     $liveform
  * @param int        $page_id
@@ -972,9 +1071,18 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
 {
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
+        if ($liveform->check_field_error($field_id)) $liveform->unmark_error($field_id);
+        if (!$item['spec']['ok']) continue;
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
-        if ($posted === null || !$item['spec']['ok']) continue;
-        $check = pg_coll_rows_check($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete);
+        $refusal = pg_coll_rows_screen_refusal($posted, pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field_id)),
+            !empty($item['field']['required']), $complete, h((string)$item['field']['label']));
+        if ($refusal !== '') {
+            $liveform->mark_error('rows_' . $field_id, $refusal);
+            continue;
+        }
+        if ($posted === null) continue;
+        $check = pg_coll_rows_check($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete,
+            pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id'])));
         if (!$check['ok']) {
             $message = (count($check['errors']) === 1 && $check['errors'][0]['row'] === null)
                 ? $check['errors'][0]['message']
@@ -982,6 +1090,24 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
             $liveform->mark_error('rows_' . $field_id, $message);
         }
     }
+}
+
+/**
+ * Why a required rows field of a record screen is refused (pure): saved
+ * complete, it holds no row once the save is written. A list not sent
+ * ($posted null) keeps the rows stored. '' otherwise.
+ *
+ * @param array|null $posted   pg_coll_rows_posted()
+ * @param array      $stored   the codes the record lists now
+ * @param bool       $required
+ * @param bool       $complete
+ * @param string     $label    the field's label, HTML
+ * @return string
+ */
+function pg_coll_rows_screen_refusal($posted, $stored, $required, $complete, $label)
+{
+    $kept = ($posted === null) ? (array)$stored : $posted;
+    return pg_coll_rows_site_refusal($kept ? $kept : null, $required, $complete, $label);
 }
 
 /**
@@ -1005,7 +1131,8 @@ function pg_coll_rows_screen_write($liveform, $page_id, $form_id, $complete, $us
         $posted = pg_coll_rows_posted($liveform->get_field_value('rows_' . $field_id));
         if ($posted === null || !$item['spec']['ok']) continue;
         $result = pg_coll_rows_write($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete,
-            pg_coll_rows_db_ops($item['spec'], $form_id, $item['field'], $user_id));
+            pg_coll_rows_db_ops($item['spec'], $form_id, $item['field'], $user_id),
+            pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id'])));
         if (!$result['ok']) {
             $failed[] = $result['errors'][0]['message'];
         }

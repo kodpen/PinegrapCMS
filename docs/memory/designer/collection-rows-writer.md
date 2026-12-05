@@ -17,9 +17,10 @@ module: collection_rows
 
 ## How is a posted list written?
 - `pg_coll_rows_write($spec, $stored_value, $posted, $complete, $ops)`. Each posted row is `code` ('' for new) and `values` (field id => value).
-- Refused before anything is written: a list over `pg_coll_rows_max()` (100), a code the parent does not list (a row of another record is never taken over), a code listed twice, any row failing its fields' checks (`pg_coll_rows_check_row()`: required only when the parent is complete, number, date, time, options, a reference's records). Errors name the row index and field id.
+- Refused before anything is written: a list over `pg_coll_rows_max()` (100), a code the parent does not list (a row of another record is never taken over), a code listed twice, any row failing its fields' checks (`pg_coll_rows_check_row()`: required only when the parent is complete, number, date, time, options, a reference's records, and a text box or plain text area's Maximum length and validation pattern, `pg_coll_rows_text_error()`, plain text).
+- A value an existing row sends as it holds it passes the length and pattern, as on the record's own field (`$kept`, `pg_coll_rows_kept_values()`). Errors name the row index and field id.
 - Then in this order: new rows created, listed rows written, the parent's value set, rows no longer listed deleted. A failed create, write or set deletes the rows this save created and writes nothing more; a removed row that fails to delete is named in `left`.
-- The writes are passed in; `pg_coll_rows_db_ops()` gives the real ones: a row is created complete with a value row for every child field; a written row goes through its History as an edit (`pg_record_revision_before()` / `_after()`) only when a value changed; delete is `pg_submitted_form_delete()`.
+- The writes are passed in; `pg_coll_rows_db_ops()` gives the real ones: a row is created complete with a value row for every child field; a written row goes through its History as an edit (`pg_record_revision_before()` / `_after()`) only when a value changed (`pg_coll_rows_same_values()`: blanks left out, so an empty check box group stored with no value row is no change); delete is `pg_submitted_form_delete()`.
 
 ## What does the site and canvas show?
 - The site form draws the rows editor in place of the control (`collection-rows-site-form.md`). The canvas shows three numbered "Sample row" lines in muted text (`_cfRowsSample()`); the kind is labelled "Record rows" (the "Rows" key is a text area's line count elsewhere).
