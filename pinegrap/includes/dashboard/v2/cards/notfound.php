@@ -52,6 +52,9 @@ function pg_dashboard_v2_notfound_rows(array $rows, array $answers, $base, $log_
     $states = array(
         'redirect' => lang('Short link'),
         'pattern'  => lang('Wildcard'),
+        // A short link has the name, but its page or file was deleted: the
+        // address still answers 404, and the log's Edit fixes the link.
+        'gone'     => lang('Broken short link'),
         'page'     => lang('A page answers now'),
         'file'     => lang('A file answers now'),
     );
