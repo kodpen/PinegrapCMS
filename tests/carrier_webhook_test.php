@@ -367,3 +367,27 @@ function test_carrier_webhook_switched_off_address_stays_refused_without_an_offe
 	pg_assert_contains('pg_carrier_webhook_key_retired(', $receive);
 	pg_assert_false(strpos(pg_test_function_source('pg_carrier_webhook_sync'), "'webhook_key' => null") !== false, 'every drop remembers the key');
 }
+
+function test_carrier_webhook_new_keys_register_under_a_new_address()
+{
+	// Newly typed keys may be another account's, whose old webhook the
+	// removal (made with the new keys) cannot reach: it keeps posting, now
+	// signed with a secret this site no longer has. Its address is retired,
+	// so it gets 403 rather than a wrong signature, a firewall offence.
+	$next = pg_carrier_webhook_next_key(array('webhook_id' => 'wh-1', 'webhook_key' => 'k1k1k1k1'), true);
+	pg_assert_same('', $next['key'], 'a new key is made');
+	pg_assert_true(pg_carrier_webhook_key_retired($next['changes']['webhook_retired'], 'k1k1k1k1'));
+
+	$retry = pg_carrier_webhook_next_key(array('webhook_key' => 'k1k1k1k1'), false);
+	pg_assert_same('k1k1k1k1', $retry['key'], 'a failed registration retried keeps the address the card showed');
+	pg_assert_same(array(), $retry['changes']);
+
+	$typed = pg_carrier_webhook_next_key(array('webhook_key' => 'k1k1k1k1'), true);
+	pg_assert_same('k1k1k1k1', $typed['key'], 'never registered: the address added by hand stays');
+
+	$first = pg_carrier_webhook_next_key(array(), false);
+	pg_assert_same('', $first['key']);
+	pg_assert_same(array(), $first['changes']);
+
+	pg_assert_contains('pg_carrier_webhook_next_key(', pg_test_function_source('pg_carrier_webhook_sync'));
+}
