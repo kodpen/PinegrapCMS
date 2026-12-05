@@ -5,7 +5,7 @@ description: Decisions made, workspace part 59 (2026-12-05): the timeline's swit
 
 ## Where are the rules and the earlier parts?
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-workspace-58.md`.
-- Both entries are drawn: boards 5 and 6 of the channel drawing (`workspace/workspace-channel-drawing-rail.md`). Not built yet: issue #13399.
+- Both entries are drawn: boards 5 and 6 of the channel drawing (`workspace/workspace-channel-drawing-rail.md`). Built by #13438 (issue #13399).
 
 ## Can a person hide the timeline? (owner, 2026-12-05, agent channel poll 45, message 529)
 - Owner, on the finished channel drawing: "timeline kapalı gelse de isteyen mi açsaydı acaba? scrollbar ile timeline arasında geçişi sağlayacak bir minik düğmeyle?"

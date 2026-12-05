@@ -10,7 +10,7 @@ description: Sub-tasks (BD8): "Make a task" on an item of a task's own checklist
 
 ## How does an item know its sub-task?
 - Column `ws_tasks.parent_task_id` (INT, 0 none, `idx_parent`), 2026.11.0 step 11.0.306, approved by the owner (2026-12-04).
-- The item is found by its words, as for a message's item: `ws_subtask_items()` pairs the sub-tasks with the items through `ws_checklist_item_tasks_pair()`. Changing the item's words or the sub-task's description unties them; the sub-task stays.
+- The item is found by its words, as for a message's item: `ws_subtask_items()` pairs the sub-tasks with the items through `ws_checklist_item_tasks_pair()`. Changing the item's words or the sub-task's description unties them; the sub-task stays. A sub-task's new words count its parent again (`ws_subtask_parent_to_count()` in `ws_task_update()`, #13476), so the parent's bar drops the item it no longer follows.
 
 ## How is a followed item drawn and counted?
 - `ws_subtask_list_parts()` gives `ws_checklist_only_html()` the item's state (ticked while the sub-task's status is `done`, `locked`, title "Follows T-n") and the tag (`ws_subtask_tag_html()`: number, first person's face, due day while open, else the status). `ws_check_task_html()` draws `html` and the `pill` button for a task's own list.

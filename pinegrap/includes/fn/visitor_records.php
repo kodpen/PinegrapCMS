@@ -184,6 +184,75 @@ function pg_visitor_record_drop_drawing(array $rows, array $home_ids)
 }
 
 /**
+ * One row per record: a ranked read that groups by recorded name as well
+ * (pg_visitor_top_content()) gives one record as several rows, since each
+ * hourly bucket keeps the name of its first view (the drawing page's name
+ * before visits landed on the record, its pretty address, its ?r= address).
+ * Their views are added up on the row of the record's own address with the
+ * most views (else the row with the most views), and the rows are ranked
+ * again by views, ties in their order. Pure.
+ *
+ * @param array $rows content rows (page_name, item_type, item_id, views), in rank order
+ * @return array
+ */
+function pg_visitor_record_merge_rows(array $rows)
+{
+    $out = array();
+    $at = array();
+    $best = array();
+
+    foreach (array_values($rows) as $row) {
+        $id = (((string) ($row['item_type'] ?? '') === 'form') && ((int) ($row['item_id'] ?? 0) > 0)) ? (int) $row['item_id'] : 0;
+
+        if ($id === 0) {
+            $out[] = $row;
+            continue;
+        }
+
+        $views = (int) ($row['views'] ?? 0);
+        $rank = array(pg_visitor_record_is_address((string) ($row['page_name'] ?? '')) ? 1 : 0, $views);
+
+        if (!isset($at[$id])) {
+            $at[$id] = count($out);
+            $best[$id] = $rank;
+            $row['views'] = $views;
+            $out[] = $row;
+            continue;
+        }
+
+        $total = (int) $out[$at[$id]]['views'] + $views;
+
+        if ($rank > $best[$id]) {
+            $best[$id] = $rank;
+            $out[$at[$id]] = $row;
+        }
+
+        $out[$at[$id]]['views'] = $total;
+    }
+
+    $order = array_keys($out);
+
+    usort($order, function ($a, $b) use ($out) {
+        $va = (int) ($out[$a]['views'] ?? 0);
+        $vb = (int) ($out[$b]['views'] ?? 0);
+
+        if ($va !== $vb) {
+            return ($va > $vb) ? -1 : 1;
+        }
+
+        return $a - $b;
+    });
+
+    $ranked = array();
+
+    foreach ($order as $index) {
+        $ranked[] = $out[$index];
+    }
+
+    return $ranked;
+}
+
+/**
  * Record fields on labelled content rows: a record row is named by its
  * title (its address-name label kept when it has none) and linked to the
  * address its views were counted under when that is the record's own;
@@ -335,6 +404,7 @@ function pg_visitor_records_home_ids()
  */
 function pg_visitor_record_rows(array $rows, $limit)
 {
+    $rows = pg_visitor_record_merge_rows($rows);
     $ids = array();
     $drawing = false;
 
@@ -372,7 +442,8 @@ function pg_visitor_record_top_content($first, $last, $limit)
 
 /**
  * The record rows of the content rollup in a window, to find the record of
- * an address key.
+ * an address key: the most viewed first, so the limit keeps the addresses
+ * a ranked list shows.
  *
  * @param string $first     Y-m-d
  * @param string $last      Y-m-d
@@ -392,6 +463,7 @@ function pg_visitor_record_views_read($first, $last, $last_hour = 23)
            AND stat_date >= ?
            AND (stat_date < ? OR (stat_date = ? AND stat_hour <= ?))
          GROUP BY page_name, item_type, item_id
+         ORDER BY SUM(views) DESC
          LIMIT 5000",
         array((string) $first, (string) $last, (string) $last, (int) $last_hour)
     );

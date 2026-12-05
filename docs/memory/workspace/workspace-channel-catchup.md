@@ -1,11 +1,16 @@
 ---
 name: workspace-channel-catchup
-description: Over a channel's conversation (C2, C3 of workspace-channel-screen.md): the catch-up line in place of the greeting card, Go to new messages to the New line, the pinned line, one row on a phone
+description: Over a channel's conversation: the catch-up line (a quiet pill that never scrolls, #13399), Go to new messages, the pinned line, one row on a phone
 ---
 
 ## What does a channel show above the conversation?
 - `catchupNode()` (workspace.js) draws one line when `briefing.catchup` is set: "While you were away" (or "Waiting for you" when only tasks are late) with the counts as words (`a new message` / `{var:1} new messages`, mentions, overdue tasks), Go to where you were mentioned (`jumpTo(go, true)`) or Go to new messages (to the "New" line, #11269, `workspace-channel-new-line.md`), Overdue tasks (the Tasks tab), Sum up what I missed (`ws_brief_recap`, the summary under the line) and close.
-- Closed, it stays closed in that channel for the day (`ws-brief-closed:<channel>:<date>` in localStorage, the old card's key). On a phone its buttons keep their icons only and the lead word goes; they and Close are 2.5rem touch targets, negative block margins keep the row thin (#3945).
+- Closed, it stays closed in that channel for the day (`ws-brief-closed:<channel>:<date>` in localStorage, the old card's key).
+
+## How does the line look? (#13399)
+- A quiet pill in the rounder scope (`.ws-catchup.pg-round`, `--pg-quiet`, `--pg-radius-round`; `--pg-radius-card` while the summary is open), no line and no violet, a gray clock. Close is `pg-icon-button` with `bi-x-lg`; an action is as high as the look's icon button.
+- The line never scrolls; only `.ws-catchup-recap` does (40vh).
+- Under 768 px the buttons keep their icons only (the rounder scope's 40 px circles) and the lead word goes; no minimum size and no negative margin, so nothing is taller than the row. Before, Close was 44.8 px in a 40 px line with `overflow-y: auto` and the line scrolled by 2 px (owner 2026-12-05, `workflow/decisions-made-workspace-57.md`). `test_workspace_channel_catchup_is_a_quiet_pill_that_never_scrolls`.
 
 ## How do the catch-up line and the pinned message stand?
 - `drawCenter()` puts both in `.ws-strip`: one above the other; on a phone, when both are there, one row (`:has()`), the catch-up line first and the pin as a button that opens it; the whole strip hides while the keyboard is up.

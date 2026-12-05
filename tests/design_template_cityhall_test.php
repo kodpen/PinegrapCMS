@@ -136,9 +136,9 @@ function _test_cy_page_keys()
 {
 	$keys = array(
 		'home', 'services', 'mayor', 'council', 'departments', 'city', 'service_points', 'numbers', 'faq',
-		'notices', 'notice', 'notice_new', 'events', 'event', 'event_new',
+		'notices', 'notice', 'notice_new', 'events', 'event', 'calendar', 'calendar_event', 'event_new',
 		'request', 'request_view', 'my_requests', 'staff_requests', 'privacy', 'email_reply',
-		'meet', 'meeting_view', 'my_meetings', 'staff_meetings',
+		'meet', 'meeting_view', 'my_meetings', 'staff_meetings', 'book_online', 'accessibility', 'place_entry',
 		'email_request_new', 'email_request_received', 'email_meeting_new', 'email_meeting_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
