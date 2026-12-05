@@ -59,3 +59,14 @@ function test_submitted_form_radio_starts_checked()
 	pg_assert_same('', pg_submitted_form_radio_checked($default, 'a'), 'and the marked option then is not, so only one is checked');
 	pg_assert_same('', pg_submitted_form_radio_checked(array('value' => '', 'default_selected' => '0'), ''), 'an empty option is not checked by an empty start value');
 }
+
+// A date, date and time or time caption is a label for its box, so a screen
+// reader names the box and a click on the caption opens it.
+function test_submitted_form_date_captions_name_their_boxes()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+
+	pg_assert_same(false, strpos($source, '<label class="form-label">\' . h($field[\'label\']) . \'</label>
+                        \' . $liveform->output_field'), 'no field box follows a caption without for');
+	pg_assert_true(substr_count($source, '<label class="form-label" for="\' . h($field[\'id\']) . \'">') >= 7, 'text box, text area, pick list, file upload, date, date and time and time captions point at the field');
+}

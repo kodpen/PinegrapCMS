@@ -616,7 +616,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $picker_kinds['date'] = true;
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
-                        <label class="form-label">' . h($field['label']) . '</label>
+                        <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $liveform->output_field(array('type'=>'text', 'id' => $field['id'], 'name'=>$field['id'], 'value'=>$field['default_value'], 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>'10', 'data-pg-date' => '')) . '
                         ' . $field_required . '
                     </div>';
@@ -626,7 +626,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $picker_kinds['date and time'] = true;
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
-                        <label class="form-label">' . h($field['label']) . '</label>
+                        <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $liveform->output_field(array('type'=>'text', 'id' => $field['id'], 'name'=>$field['id'], 'value'=>$field['default_value'], 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>'22', 'data-pg-datetime' => '')) . '
                         ' . $field_required . '
                     </div>';
@@ -641,7 +641,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $picker_kinds['time'] = true;
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
-                        <label class="form-label">' . h($field['label']) . '</label>
+                        <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $liveform->output_field(array('type'=>'text', 'id' => $field['id'], 'name'=>$field['id'], 'value'=>$field['default_value'], 'size'=>$field['size'], 'class'=>'form-control', 'maxlength'=>'11', 'data-pg-time' => '')) . '
                         ' . $field_required . '
                         <div class="form-text text-end">' . lang(array('string' => 'Format: {var:1}', 'vars' => array(pg_time_format_help()))) . '</div>
