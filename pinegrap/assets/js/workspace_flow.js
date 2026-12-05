@@ -13433,7 +13433,10 @@
         } else if ((dot !== -1) || (comma !== -1)) {
             var mark = (dot !== -1) ? '.' : ',';
             var parts = digits.split(mark);
-            var grouped = parts.slice(1).every(function (part) { return part.length === 3; });
+            // The first group holds one to three digits and no leading
+            // nought, as on the server: 0.125 and 1234.567 group no
+            // thousands.
+            var grouped = /^[1-9][0-9]{0,2}$/.test(parts[0]) && parts.slice(1).every(function (part) { return part.length === 3; });
 
             decimal = (grouped && ((parts.length > 2) || (mark !== siteDecimal()))) ? ((mark === '.') ? ',' : '.') : mark;
 
