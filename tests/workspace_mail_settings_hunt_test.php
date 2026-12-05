@@ -61,3 +61,30 @@ function test_workspace_mail_settings_account_way_without_account_marks_the_acco
 
 	pg_assert_same('user', $password['field'], 'the password way still asks for the user name');
 }
+
+// A box read through a connected account keeps no password, so a sending
+// server of its own (filled by the service, smtp.gmail.com, under the form's
+// default Send through) could never be signed into: every answer failed
+// after a save that said nothing.
+function test_workspace_mail_settings_connected_box_answers_through_its_account()
+{
+	$posted = workspace_mail_settings_hunt_box(array('provider' => 'gmail', 'google_way' => 'connection', 'connection_id' => '12', 'reply_via' => 'box'));
+	$checked = ws_mail_box_input($posted);
+
+	pg_assert_true($checked['ok'], 'saved');
+	pg_assert_same('connection', $checked['values']['reply_via'], 'answers leave through the account');
+	pg_assert_same('', $checked['values']['smtp_host'], 'no sending server is filled in');
+
+	$typed = ws_mail_box_input(array_merge($posted, array('smtp_host' => 'smtp.example.com')));
+
+	pg_assert_false($typed['ok'], 'a typed sending server is refused');
+	pg_assert_same('reply_via', $typed['field'], 'Send through is marked');
+
+	pg_assert_same('site', ws_mail_box_input(array_merge($posted, array('reply_via' => 'site')))['values']['reply_via'], 'through the site stays');
+	pg_assert_same('connection', ws_mail_box_input(workspace_mail_settings_hunt_box(array('provider' => 'microsoft', 'connection_id' => '12', 'reply_via' => 'box')))['values']['reply_via'], 'Microsoft too');
+
+	$password = ws_mail_box_input(workspace_mail_settings_hunt_box(array('provider' => 'gmail', 'google_way' => 'password', 'connection_id' => '12', 'user' => 'a@example.com', 'password' => 'x', 'reply_via' => 'box')));
+
+	pg_assert_same('box', $password['values']['reply_via'], 'a password box sends through its own server');
+	pg_assert_same('smtp.gmail.com', $password['values']['smtp_host'], 'filled by the service');
+}

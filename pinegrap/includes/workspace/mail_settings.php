@@ -124,6 +124,15 @@ function ws_mail_box_input($input)
     }
 
     $reply_via = in_array(($input['reply_via'] ?? ''), array('site', 'connection'), true) ? (string) $input['reply_via'] : 'box';
+
+    // A box signed in with a connected account keeps no password
+    // (ws_mail_box_save_check()): left on its own sending server with none
+    // typed (the form's default), its answers leave through the account;
+    // the service's server would be filled in and never signed into.
+    if (($connection_id > 0) && ($reply_via === 'box') && ($line('smtp_host') === '')) {
+        $reply_via = 'connection';
+    }
+
     $smtp_host = ($reply_via === 'box') ? strtolower($line('smtp_host', $preset['smtp_host'])) : '';
     $signature = ws_mail_signature_input($input['signature'] ?? '');
     $kept_in = (($input['kept_in'] ?? '') === 'mailbox') ? 'mailbox' : 'channel';
@@ -181,6 +190,11 @@ function ws_mail_box_input($input)
     // answers leave through.
     if (($reply_via === 'connection') && ($connection_id <= 0)) {
         return $fail(lang('Choose the connected account answers are sent through.'), 'connection_id');
+    }
+
+    // A sending server typed for such a box could never be signed into.
+    if (($connection_id > 0) && ($smtp_host !== '')) {
+        return $fail(lang('A mailbox read through a connected account sends its answers through that account or the site\'s mail settings.'), 'reply_via');
     }
 
     if (($connection_id > 0) && ($host === '')) {
