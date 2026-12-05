@@ -302,6 +302,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
 	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
 	upgrade_2026_11_0_erp_rate_decimals();       // 11.0.316
+	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
 
 }
 
@@ -1303,6 +1304,19 @@ function upgrade_2026_11_0_erp_invoice_public_link() {
 	install_add_column('erp_invoices', 'public_token_hash', "CHAR(64) NOT NULL DEFAULT ''");
 
 	install_note('ERP: an issued invoice can have a public address for its PDF, which marketplace orders (Trendyol, n11) receive on their own when Site Settings, Ecommerce, ERP invoices marketplace orders. Nothing changes while that switch is off.');
+
+}
+
+// The store's stock at each stock count line's last scan or correction
+// (includes/erp/stock_counts.php): applying a count keeps the sales and
+// purchases booked after the scan instead of undoing them. NULL, not 0, on
+// the lines already stored: a stock of 0 at the scan differs from none kept,
+// and a line with none kept sets the counted figure as before.
+function upgrade_2026_11_0_erp_stock_count_scan_stock() {
+
+	install_add_column('erp_stock_count_items', 'scan_stock', "INT NULL DEFAULT NULL");
+
+	install_note('ERP: applying a stock count keeps the sales and purchases made after each product was counted; lines counted before this update still set the counted figure.');
 
 }
 
