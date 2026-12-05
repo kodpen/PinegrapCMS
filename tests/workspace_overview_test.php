@@ -221,3 +221,19 @@ function test_workspace_overview_talk_names_a_discussion_by_its_channel()
 	pg_assert_same(array('id' => 90, 'name' => 'sales', 'private' => false), ws_home_talk_channel($thread, $public));
 	pg_assert_same(array('id' => 7, 'name' => 'Support', 'private' => true), ws_home_talk_channel(array('id' => 7, 'name' => 'Support', 'kind' => 'mailbox'), null), 'a mailbox room is not open to all');
 }
+
+function test_workspace_overview_calendar_leaves_out_what_ended_at_midnight()
+{
+	$start = strtotime('2026-10-31 00:00:00');
+	$end = $start + 86399;
+	$items = array(
+		array('id' => 1, 'title' => 'Night shift', 'starts_at' => $start - 7200, 'ends_at' => $start),
+		array('id' => 2, 'title' => 'Midnight reminder', 'starts_at' => $start, 'ends_at' => $start),
+		array('id' => 3, 'title' => 'Into today', 'starts_at' => $start - 3600, 'ends_at' => $start + 60),
+		array('id' => 4, 'title' => 'Tomorrow', 'starts_at' => $end + 1, 'ends_at' => $end + 3600),
+	);
+
+	$titles = array_map(function ($row) { return $row['title']; }, ws_home_calendar_rows($items, $start, $end, $start + 3600));
+
+	pg_assert_same(array('Midnight reminder', 'Into today'), $titles, 'an item over at midnight or starting tomorrow is not today\'s');
+}
