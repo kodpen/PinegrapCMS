@@ -220,6 +220,31 @@ $editor_data = json_encode(array(
     'labels'      => (object) $labels,
 ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
+// The board columns the template carries: listed, not edited here; the
+// body field keeps them as they came.
+$column_rows = ws_template_columns_rows(is_array($kept_body) ? ($kept_body['columns'] ?? array()) : ($template['body']['columns'] ?? array()), ws_task_statuses());
+$columns_card = '';
+
+if (!empty($column_rows)) {
+    $column_items = '';
+
+    foreach ($column_rows as $row) {
+        $column_items .= '<li class="d-flex align-items-center gap-3"><span class="ws-stage-chip" title="' . h($row['name']) . '"><span class="ws-cb-dot ws-cb-tone-' . h($row['tone']) . '"></span><span class="ws-stage-chip-name">' . h($row['name']) . '</span></span>' . (($row['line'] !== '') ? '<span class="small fg-secondary">' . h($row['line']) . '</span>' : '') . '</li>';
+    }
+
+    $columns_card = '
+            <div class="card mb-7">
+                <div class="card-header d-flex align-items-center gap-3">
+                    <h2 class="h6 mb-0 ws-grow"><i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i>' . h(lang('Board columns')) . '</h2>
+                </div>
+                <div class="card-body">
+                    <p class="small fg-secondary">' . h(lang('A channel made from the template gets these columns on its Board tab; a board that already has columns of its own keeps them. They are changed on the board of a channel.')) . '</p>
+                    <ul class="ws-tpl-columns list-unstyled d-flex flex-column gap-2 mb-0">' . $column_items . '</ul>
+                </div>
+            </div>
+';
+}
+
 $counts = lang(array('string' => '{var:1} tasks · {var:2} notes', 'vars' => array(count($template['body']['tasks']), count($template['body']['notes']))));
 $icon = ($template['icon'] !== '') ? $template['icon'] : 'bi-layout-text-window';
 $hex = ws_palette_hex($template['color']);
@@ -308,6 +333,7 @@ pg_page_shell([
                 </div>
             </div>
 
+' . $columns_card . '
             <div class="card mb-7">
                 <div class="card-header d-flex align-items-center gap-3">
                     <h2 class="h6 mb-0 ws-grow"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>' . h(lang('Tasks')) . '</h2>

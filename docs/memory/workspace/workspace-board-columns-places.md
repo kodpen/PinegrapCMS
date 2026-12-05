@@ -11,6 +11,6 @@ description: Where a task shows its channel's own board column outside the board
 - A gray `.ws-stage-chip` with the column's 7 px dot: the List view's and other task rows (`taskRows()`), My Tasks' row, and a board card outside its own column (My Tasks' Board, "By person", "By date"), before the labels. The channel's task card message reads the column in its status pill, the status in its title.
 - `/task` and an item made into a task write `stage_id` 0: the first "To do" column. Planning Board and calendar show nothing.
 - Channel export: a task's line reads "Copy (In progress)" where the column's chip has a name (`ws_channel_export_task_line()`, key `column`).
-- Not yet built: Flows boxes' column field and the start filter "comes to the column", the board rule line by column, the template screen listing the columns (`workspace-board-columns-api.md`).
+- Flows, the board rule line by column and the template screen: `workspace-board-columns-flows.md`.
 
 Related: docs/memory/workspace/workspace-board-columns.md, docs/memory/workspace/workspace-board-columns-api.md, docs/memory/plans/workspace-board-depth-places.md

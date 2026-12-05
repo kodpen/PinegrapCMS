@@ -384,7 +384,8 @@ function ws_step_outcomes()
  *            page_id (a page sent instead of the body, 0 for none)
  * notify:    user_ids (up to 50), text
  * task_open: title, description, assignees (up to 20), channel_id (0 for
- *            none), due_in ('' or 0-3650 days), priority
+ *            none), due_in ('' or 0-3650 days), priority, stage_id (a
+ *            column of the channel's board, 0 for the first "To do")
  * webhook:   url, format (ws_scheduled_webhook_formats()), text
  * web_check: url, mode (status, ssl), redirect, contains, max_ms, days
  * task_digest: mode (mine, channel), channel_id, user_ids (up to 50), only
@@ -500,6 +501,8 @@ function ws_step_config_normalize($kind, $config)
                 'channel_id'  => $number($config['channel_id'] ?? 0),
                 'due_in'      => (is_bool($due_in) || !is_numeric($due_in)) ? '' : max(0, min(3650, (int) $due_in)),
                 'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
+                // A column of the channel's board, 0 for its first "To do".
+                'stage_id'    => $number($config['stage_id'] ?? 0),
             );
 
         case 'webhook':

@@ -867,8 +867,10 @@
         if (node.kind === 'event') {
             var events = stepLists().events;
             var happening = (events && events.list[config.event]) ? events.list[config.event].label : config.event;
+            var column = (events && events.list[config.event] && events.list[config.event].per_channel && config.status)
+                ? channelStages(config.channel_id).filter(function (stage) { return String(stage[0]) === String(config.status); })[0] : null;
 
-            return happening || t('fl_when_none');
+            return happening ? happening + (column ? ' · ' + column[1] : '') : t('fl_when_none');
         }
 
         if (node.kind === 'lead') {
@@ -9416,10 +9418,49 @@
         });
         box.appendChild(field(t('fl_priority'), priority));
 
+        // The home channel's board: the column the task opens in.
+        stageField(box, node, (state.flow && state.flow.channel_id) || 0);
+
         box.appendChild(valueField(node, t('fl_description'), config.description, 8000, function (value) {
             config.description = value;
             refreshNode(node);
         }, true, t('fl_description_help')));
+    }
+
+    // The columns of a channel's own board (ws_events_channel_stages()), as
+    // [id, name, status] rows in the board's order; none for a board that
+    // made none or a channel not chosen.
+    function channelStages(channelId) {
+        var events = stepLists().events;
+        var stages = (events && events.stages) || {};
+
+        return ((channelId > 0) && stages[channelId]) ? stages[channelId] : [];
+    }
+
+    // The column a task box opens its task in, of the open columns of the
+    // channel's own board (ws_channel_stage_for_new_task()), 0 for the first
+    // "To do"; drawn only for a board with columns of its own.
+    function stageField(box, node, channelId) {
+        var config = node.config;
+        var stages = channelStages(channelId).filter(function (stage) { return (stage[2] !== 'done') && (stage[2] !== 'cancelled'); });
+
+        if (!stages.length) {
+            return;
+        }
+
+        var options = [[0, t('fl_board_col_first')]].concat(stages.map(function (stage) { return [stage[0], stage[1]]; }));
+
+        if (config.stage_id && !stages.some(function (stage) { return stage[0] === config.stage_id; })) {
+            options.push([config.stage_id, t('fl_board_col_gone')]);
+        }
+
+        var pick = K.select(options, config.stage_id || 0);
+
+        pick.addEventListener('change', function () {
+            config.stage_id = parseInt(pick.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_board_col'), pick, t('fl_board_col_help')));
     }
 
     // A post box: the channel the owner writes in and the message. The store
@@ -9747,9 +9788,12 @@
 
         pick.addEventListener('change', function () {
             config.channel_id = parseInt(pick.value, 10) || 0;
+            config.stage_id = 0;
             refreshNode(node);
+            drawSettings();
         });
         box.appendChild(field(t('fl_task_channel'), pick));
+        stageField(box, node, config.channel_id || 0);
 
         var due = el('input', 'pg-input pg-input-sm wsf-number');
 
@@ -10949,6 +10993,13 @@
             box.appendChild(field(t('fl_event_form'), form));
         }
 
+        // A board's columns are a channel's: the channel first, then its
+        // own columns (ws_events_channel_stages()).
+        if (info.per_channel) {
+            stageFilterFields(box, node, info);
+            return;
+        }
+
         if ((info.filter === 'status') || info.options) {
             var values = (info.filter === 'status') ? (events.statuses || []) : info.options;
             var status = K.select([['', info.any || t('fl_event_any_status')]].concat(values), config.status || '');
@@ -10963,6 +11014,42 @@
         if (info.channel) {
             channelField(box, node, t('fl_event_channel'), t('fl_event_any_channel'));
         }
+    }
+
+    // The channel of "A task comes to a column" and the column, of the
+    // columns its board made; changing the channel clears the column.
+    function stageFilterFields(box, node, info) {
+        var config = node.config;
+        var place = channelPick(config, t('fl_event_any_channel'));
+
+        place.addEventListener('change', function () {
+            config.channel_id = parseInt(place.value, 10) || 0;
+            config.status = '';
+            refreshNode(node);
+            drawSettings();
+        });
+        box.appendChild(field(t('fl_event_channel'), place));
+
+        var columns = channelStages(config.channel_id);
+
+        if (!config.channel_id || !columns.length) {
+            box.appendChild(el('div', 'pg-field-help', t(config.channel_id ? 'fl_event_col_none' : 'fl_event_col_channel_first')));
+            return;
+        }
+
+        var options = [['', info.any || t('fl_event_any_status')]].concat(columns.map(function (stage) { return [String(stage[0]), stage[1]]; }));
+
+        if (config.status && !columns.some(function (stage) { return String(stage[0]) === String(config.status); })) {
+            options.push([String(config.status), t('fl_board_col_gone')]);
+        }
+
+        var column = K.select(options, config.status ? String(config.status) : '');
+
+        column.addEventListener('change', function () {
+            config.status = column.value;
+            refreshNode(node);
+        });
+        box.appendChild(field(info.filter_label || t('fl_event_status'), column));
     }
 
     // What happens to a row that starts a row box's flow (ws_flow_row_whats()).
@@ -14144,7 +14231,7 @@
         var config = {};
 
         if (kind === 'task') {
-            config = { title: '', description: '', assignees: [], assign: 'creator', due_in: '', priority: 'normal', timeout: '' };
+            config = { title: '', description: '', assignees: [], assign: 'creator', due_in: '', priority: 'normal', timeout: '', stage_id: 0 };
         } else if (kind === 'manual') {
             config = { subject: '' };
         } else if (kind === 'post') {
@@ -14158,7 +14245,7 @@
         } else if (kind === 'notify') {
             config = { user_ids: [], text: '' };
         } else if (kind === 'task_open') {
-            config = { title: '', description: '', assignees: [], channel_id: 0, due_in: '', priority: 'normal' };
+            config = { title: '', description: '', assignees: [], channel_id: 0, due_in: '', priority: 'normal', stage_id: 0 };
         } else if (kind === 'webhook') {
             config = { url: '', format: 'generic', text: '' };
         } else if (kind === 'web_check') {

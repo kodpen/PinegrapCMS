@@ -642,6 +642,8 @@ function ws_flow_config_normalize($kind, $config)
                 'due_in'      => (is_bool($due_in) || !is_numeric($due_in)) ? '' : max(0, min(3650, (int) $due_in)),
                 'priority'    => in_array($priority, array('low', 'normal', 'high', 'urgent'), true) ? $priority : 'normal',
                 'timeout'     => (is_bool($timeout) || !is_numeric($timeout)) ? '' : max(1, min(defined('WS_FLOW_TIMEOUT_MAX') ? WS_FLOW_TIMEOUT_MAX : 720, (int) $timeout)),
+                // A column of the home channel's board, 0 for its first "To do".
+                'stage_id'    => (is_bool($config['stage_id'] ?? 0) || !is_numeric($config['stage_id'] ?? 0)) ? 0 : max(0, (int) ($config['stage_id'] ?? 0)),
             );
 
         case 'web':
@@ -3726,6 +3728,8 @@ function ws_flow_js_strings()
         'fl_event_any_status' => lang('Any status'),
         'fl_event_channel'    => lang('Channel'),
         'fl_event_any_channel' => lang('Any channel'),
+        'fl_event_col_channel_first' => lang('Choose a channel to pick one of its board\'s columns.'),
+        'fl_event_col_none'    => lang('This channel\'s board has no columns of its own: any column counts.'),
         'fl_join_channel'     => lang('Channel joined'),
         'fl_join_any'         => lang('Any public channel'),
         'fl_kind_mention'     => lang('When the flow is mentioned in a channel'),
@@ -4006,6 +4010,10 @@ function ws_flow_js_strings()
         'fl_notify_text'      => lang('What they are told'),
         'fl_task_open_meta'   => lang('Opened, the flow goes on at once'),
         'fl_task_channel'     => lang('Channel of the task'),
+        'fl_board_col'        => lang('Column'),
+        'fl_board_col_first'  => lang('The first “To do” column'),
+        'fl_board_col_gone'   => lang('A column that is gone'),
+        'fl_board_col_help'   => lang('The column of the channel\'s board the task opens in; its status comes with it.'),
         'fl_task_no_channel'  => lang('No channel'),
         'fl_task_open_due_help' => lang('Days from when the box runs; empty for no due date. The flow does not wait for the task: a Task box does.'),
         'fl_url'              => lang('Address'),

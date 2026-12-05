@@ -214,6 +214,37 @@ function ws_template_task_stage_id($column, $template, $stages)
 }
 
 /**
+ * The rows the template screen lists for a template's board columns, in
+ * the board's order: name, tone, and the quiet line (the status where the
+ * name does not say it, and the work limit where one is set). Empty when the template carries none or
+ * they do not hold together (ws_template_columns_clean()). Pure.
+ *
+ * @param mixed $columns  the body's columns
+ * @param array $statuses ws_task_statuses()
+ * @return array[] name, tone, line
+ */
+function ws_template_columns_rows($columns, $statuses)
+{
+    $rows = array();
+
+    foreach (ws_template_columns_clean($columns, $statuses) as $column) {
+        $status = (string) ($statuses[$column['status']] ?? $column['status']);
+        // A column named as its status says it already (ws_channel_stage_chip()).
+        $line = (ws_channel_stage_chip(array('id' => 1) + $column, $status) === '') ? '' : $status;
+
+        if ((int) $column['work_limit'] > 0) {
+            $line = ($line === '')
+                ? lang(array('string' => 'at most {var:1} tasks', 'vars' => (int) $column['work_limit']))
+                : lang(array('string' => '{var:1} · at most {var:2} tasks', 'vars' => array($line, (int) $column['work_limit'])));
+        }
+
+        $rows[] = array('name' => (string) $column['name'], 'tone' => (string) $column['tone'], 'line' => $line);
+    }
+
+    return $rows;
+}
+
+/**
  * Checks and cleans the tasks, notes and board columns of a template
  * (ws_template_columns_clean(); a task's column is ws_template_task_column()). Unknown keys are
  * dropped, numbers are kept in their ranges, texts are cut to their lengths;

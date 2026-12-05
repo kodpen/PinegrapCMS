@@ -3175,7 +3175,12 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
             return;
         }
 
+        // The box's column of the home channel's board: its status opens
+        // the task there; a column gone since, the first "To do".
+        $stage = ($channel && function_exists('ws_task_stage_new_fields')) ? ws_task_stage_new_fields((int) $channel['id'], (int) ($config['stage_id'] ?? 0)) : array();
+
         $made = ws_task_create($owner, array(
+            'status'        => !empty($stage) ? $stage['status'] : 'todo',
             'title'         => $title,
             'description'   => ws_flow_task_description($texts['description'], $marker),
             'priority'      => (string) $config['priority'],
@@ -3193,6 +3198,10 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
 
         $task_id = (int) $made['task_id'];
         $unassigned = $people['unassigned'];
+
+        if (!empty($stage)) {
+            ws_task_stage_place($task_id, $stage);
+        }
     }
 
     // Counted from the claim this request made a moment ago, which the

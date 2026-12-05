@@ -326,3 +326,71 @@ function test_workspace_channel_stages_template_body()
 	pg_assert_same(null, $clean['body']['tasks'][1]['column'], 'an "In progress" column dropped');
 	pg_assert_same(array(), ws_template_body_clean(array('tasks' => array())) ['body']['columns'], 'a template without columns');
 }
+
+// The columns the flow canvas offers, by channel in the board's order.
+function test_workspace_channel_stages_by_channel()
+{
+	$rows = array(
+		array('id' => 31, 'channel_id' => 4, 'name' => 'Review', 'status' => 'doing', 'position' => 2),
+		array('id' => 30, 'channel_id' => 4, 'name' => 'Ideas', 'status' => 'todo', 'position' => 1),
+		array('id' => 40, 'channel_id' => 9, 'name' => 'To do', 'status' => 'todo', 'position' => 1),
+	);
+
+	pg_assert_same(array(
+		4 => array(array(30, 'Ideas', 'todo'), array(31, 'Review', 'doing')),
+		9 => array(array(40, 'To do', 'todo')),
+	), ws_channel_stages_by_channel($rows));
+	pg_assert_same(array(), ws_channel_stages_by_channel(array()), 'no channel made columns');
+}
+
+// A flow's task box opens its task in a column of an open status that is
+// still on the board; otherwise in the first "To do" column.
+function test_workspace_channel_stages_for_new_task()
+{
+	$board = ws_stages_test_board();
+
+	pg_assert_same('Review', ws_channel_stage_for_new_task($board, 13)['name'], 'an In progress column');
+	pg_assert_same('Waiting', ws_channel_stage_for_new_task($board, 14)['name'], 'a Waiting column');
+	pg_assert_same(null, ws_channel_stage_for_new_task($board, 15), 'a Done column opens nothing finished');
+	pg_assert_same(null, ws_channel_stage_for_new_task($board, 17), 'nor a Cancelled one');
+	pg_assert_same(null, ws_channel_stage_for_new_task($board, 99), 'a column gone');
+	pg_assert_same(null, ws_channel_stage_for_new_task($board, 0), 'none named');
+	pg_assert_same(array(), ws_task_stage_new_fields(0, 13), 'a task with no channel has no column');
+}
+
+// "A task comes to a column": the rule's status holds the column's id.
+function test_workspace_channel_stages_event_filter()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch.php');
+
+	$payload = array('id' => 5, 'channel_id' => 4, 'stage_id' => 31, 'previous_stage_id' => 30);
+	$rule = array('type' => 'event', 'event' => 'workspace.task.column_changed', 'status' => '31', 'channel_id' => 4);
+
+	pg_assert_same('31', ws_events_filter_value('workspace.task.column_changed', $payload));
+	pg_assert_true(ws_events_rule_matches($rule, 'workspace.task.column_changed', $payload), 'the column it came to');
+	pg_assert_false(ws_events_rule_matches(array('status' => '30') + $rule, 'workspace.task.column_changed', $payload), 'the column it left');
+	pg_assert_true(ws_events_rule_matches(array('status' => '') + $rule, 'workspace.task.column_changed', $payload), 'any column');
+	pg_assert_true(ws_events_is_own('workspace.task.column_changed'), 'kept by ws_event()');
+}
+
+// The template screen lists a template's columns with their status and limit.
+function test_workspace_channel_stages_template_rows()
+{
+	$columns = array();
+
+	foreach (ws_stages_test_board() as $stage) {
+		$columns[] = array('name' => $stage['name'], 'status' => $stage['status'], 'tone' => 'violet', 'work_limit' => ($stage['name'] === 'Review') ? 4 : 0);
+	}
+
+	$rows = ws_template_columns_rows($columns, ws_stages_test_statuses());
+
+	pg_assert_same(7, count($rows));
+	pg_assert_same(array('name' => 'Building', 'tone' => 'violet', 'line' => 'In progress'), $rows[1]);
+	pg_assert_same('In progress · at most 4 tasks', $rows[2]['line']);
+	pg_assert_same('', $rows[0]['line'], 'a column named as its status repeats nothing');
+
+	$columns[3]['work_limit'] = 2;
+	pg_assert_same('at most 2 tasks', ws_template_columns_rows($columns, ws_stages_test_statuses())[3]['line'], 'Waiting named as its status, with a limit');
+	pg_assert_same(array(), ws_template_columns_rows(array_slice($columns, 0, 6), ws_stages_test_statuses()), 'columns that do not hold together are not listed');
+	pg_assert_same(array(), ws_template_columns_rows(null, ws_stages_test_statuses()), 'a template with none');
+}

@@ -113,7 +113,7 @@ function test_workspace_channel_board_rules_graph()
 // A task event narrowed to this channel, or to none in a flow at home here.
 function test_workspace_channel_board_rules_start()
 {
-	pg_assert_same(array('id' => 'start', 'event' => 'workspace.task.overdue', 'status' => ''),
+	pg_assert_same(array('id' => 'start', 'event' => 'workspace.task.overdue', 'status' => '', 'stage' => 0),
 		ws_board_rule_start(ws_board_rules_test_event('workspace.task.overdue'), 12, 3));
 	pg_assert_same(null, ws_board_rule_start(ws_board_rules_test_event('workspace.task.overdue', '', 13), 12, 12), 'another channel');
 	pg_assert_same('start', ws_board_rule_start(ws_board_rules_test_event('workspace.task.completed', '', 0), 12, 12)['id'], 'any channel, home here');
@@ -129,6 +129,18 @@ function test_workspace_channel_board_rules_start()
 	pg_assert_same('done', ws_board_rule_column(array('event' => 'workspace.task.completed')));
 	pg_assert_same('waiting', ws_board_rule_column(array('event' => 'workspace.task.status_changed', 'status' => 'waiting')));
 	pg_assert_same('', ws_board_rule_column(array('event' => 'workspace.task.overdue')));
+
+	// A task that comes to an own column: its column's key on the board.
+	$column = ws_board_rule_start(ws_board_rules_test_event('workspace.task.column_changed', '7'), 12, 12);
+	pg_assert_same(array('', 7), array($column['status'], $column['stage']), 'the column is kept as stage, not status');
+	pg_assert_same('stage:7', ws_board_rule_column($column));
+	pg_assert_same('', ws_board_rule_column(array('event' => 'workspace.task.column_changed', 'stage' => 0)), 'any column has no line');
+	pg_assert_same('', ws_board_rule_key_of($column), 'no ready rule waits for a column');
+
+	$stages = array(array('id' => 7, 'name' => 'Review', 'status' => 'doing', 'position' => 1));
+	pg_assert_same('When a task comes to the column “Review”', ws_board_rule_when($column, ws_task_statuses(), $stages));
+	pg_assert_same('When a task comes to the column “a column that is gone”', ws_board_rule_when($column, ws_task_statuses(), array()));
+	pg_assert_same('When a task is put in another column', ws_board_rule_when(array('event' => 'workspace.task.column_changed', 'stage' => 0), ws_task_statuses()));
 }
 
 function test_workspace_channel_board_rules_list()
@@ -178,11 +190,14 @@ function test_workspace_channel_board_rules_lines()
 		ws_board_rules_test_flow(2, ws_board_rule_graph('overdue_remind', 12)),
 		ws_board_rules_test_flow(3, ws_board_rules_test_event('workspace.task.status_changed', 'doing'), array('name' => 'Tell the lead')),
 		ws_board_rules_test_flow(4, ws_board_rules_test_event('workspace.task.status_changed', 'waiting'), array('status' => 'paused')),
+		ws_board_rules_test_flow(5, ws_board_rules_test_event('workspace.task.column_changed', '7'), array('name' => 'Ask for review')),
+		ws_board_rules_test_flow(6, ws_board_rules_test_event('workspace.task.column_changed', ''), array('name' => 'Any move')),
 	), ws_task_statuses());
 
 	pg_assert_same(array(
-		'done'  => array('A task that comes here: it is written in the channel'),
-		'doing' => array('A task that comes here: “Tell the lead” runs'),
+		'done'    => array('A task that comes here: it is written in the channel'),
+		'stage:7' => array('A task that comes here: “Ask for review” runs'),
+		'doing'   => array('A task that comes here: “Tell the lead” runs'),
 	), ws_board_rule_lines($rules));
 	pg_assert_same(array(), ws_board_rule_lines(ws_board_rules(12, array(), ws_task_statuses())));
 	pg_assert_same('A task that comes here: its approval is asked', ws_board_rule_line('waiting_approval', ''));
