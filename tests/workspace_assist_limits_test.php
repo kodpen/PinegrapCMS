@@ -109,7 +109,7 @@ function test_workspace_assist_limits_each_stop()
 	pg_assert_same('next', ws_assist_advance_verdict(3, false, 10, 600, 1, 5, 2999, 3000));
 	pg_assert_same('next', ws_assist_advance_verdict(3, false, 10, 600, 1, 5, 99999, 0), 'no budget of its own');
 	pg_assert_same('end', ws_assist_advance_verdict(0, false, 10, 600, 1, 5, 99999, 1));
-	pg_assert_contains("array('time', 'changes', 'budget')", workspace_assist_limits_test_source('ws_assist_job_advance'));
+	pg_assert_contains("array('time', 'changes', 'budget', 'tokens')", workspace_assist_limits_test_source('ws_assist_job_advance'));
 
 	// Each stop is named on the card and in the record.
 	pg_assert_same(lang('The job reached its token budget.'), ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => array('why' => 'budget')))));

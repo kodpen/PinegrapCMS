@@ -592,6 +592,15 @@ function ws_step_assist_check($viewer, $config)
         return $fail(lang('The records it goes through are in an area turned off on the Permissions tab.'));
     }
 
+    // The site may send outside assistants nothing, or only chosen areas:
+    // a list whose records lie outside them would read nothing.
+    $outside = ws_assist_site_outside_refusal(ws_assist_site_settings(), $config['assistant'], (string) $assistants[$config['assistant']]['name'],
+        ($config['mode'] === 'list') ? (string) $sources[$config['source']]['type'] : null);
+
+    if ($outside !== '') {
+        return $fail($outside);
+    }
+
     $model = (strpos($config['assistant'], 'model:') === 0) && function_exists('ws_model_agent_row') ? ws_model_agent_row(ws_model_agent_id_of($config['assistant'])) : null;
 
     // And a kind the job's gate lets it read: the assistant's application
