@@ -90657,7 +90657,10 @@ const StyleDesigner = (function () {
                 c.labels[sid] = String(title || '');
                 _sdPvAsChoose(c, true);
                 openPreview();
-                _sdRecEdit.want = { node: '' };
+                // The record is named, so the switch stays off when the
+                // Preview draws another one (the page's view filters leave
+                // this one out and its default record is drawn instead).
+                _sdRecEdit.want = { node: '', record: parseInt(id, 10) || 0 };
                 return true;
             },
             // "New post" / "New record" of the "Content" tab: the part

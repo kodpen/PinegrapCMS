@@ -8,9 +8,9 @@ module: record_new
 - Board W2 of `record-write-on-page-drawing.md`: a group's "New post" ("New record" off the blog) turns the Pages window to the part `newrecord`'s view (`style_designer_newrecord.js`), as "New collection with pages" does to `collection`. Back, "Cancel" and Escape show the tab again. Host: `_pgNewRecordHost()`.
 
 ## Which fields does it ask?
-- The first Title field always, then in the form's order every required field the record page has no spot for (`pg_rec_new_asked()`, JS twin `_nrAsked()`, kept equal by a test).
+- The first Title field always (none for a collection without one), then in the form's order every required field the record page has no spot for (`pg_rec_new_asked()`, JS twin `_nrAsked()`, kept equal by a test).
 - Spots: `PGRecordEditSpots.find()` on the record page's tree, its widgets prefetched, fields with their in-place control (`edit`). No tree at hand: every required field is asked.
-- Controls (`pg_rec_new_control()`): text, formatted text (asked as plain lines, written as escaped paragraphs), number, date, and `choice` for a pick list of one answer or radio buttons. A required field without a spot and without such a control (picture, file, reference, check boxes) is named in the line "Filled beside the page afterwards: …".
+- Controls (`pg_rec_new_control()`): text, formatted text (asked as plain lines, written as escaped paragraphs), number (stored as `pg_coll_number_value()` gives it), date, and `choice` for a pick list of one answer or radio buttons, showing option labels (`pg_rec_new_labels()`). A required field without a spot and without such a control (picture, file, reference, check boxes) is named in the line "Filled beside the page afterwards: …".
 - A field starts with its default value or default option, as Add Submitted Form starts it (`pg_submitted_form_start_value()`).
 
 ## What is the address line?
