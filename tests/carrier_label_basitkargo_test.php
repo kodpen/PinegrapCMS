@@ -323,7 +323,7 @@ function test_carrier_label_basitkargo_label_and_track()
 
 	pg_assert_true($track['success'], $track['error']);
 	pg_assert_same('out_for_delivery', $track['status']);
-	pg_assert_same(strtotime('2026-10-31T08:40:10'), $track['status_at']);
+	pg_assert_same(pg_label_basitkargo_time('2026-10-31T08:40:10'), $track['status_at']);
 	pg_assert_same('SRT7700112233', $track['tracking_number']);
 	pg_assert_same('surat', $track['carrier'], 'an own-contract code names the carrier too');
 
@@ -362,7 +362,7 @@ function test_carrier_label_basitkargo_track_takes_the_latest_trace()
 	carrier_label_basitkargo_test_done();
 
 	pg_assert_true($track['success'], $track['error']);
-	pg_assert_same(strtotime('2026-10-31T08:40:10'), $track['status_at'], 'newest first, as the reference lists them');
+	pg_assert_same(pg_label_basitkargo_time('2026-10-31T08:40:10'), $track['status_at'], 'newest first, as the reference lists them');
 	pg_assert_same(array('Basit Kargo: Konak Şube.'), $track['log']);
 
 	$trace = pg_label_basitkargo_latest_trace(array('traces' => array(
@@ -443,4 +443,32 @@ function test_carrier_label_basitkargo_town_is_the_district_else_the_city()
 	$body = pg_label_basitkargo_order_body($shipment, carrier_label_basitkargo_test_account(), 'ECONOMIC');
 	pg_assert_same('Karşıyaka', $body['client']['town']);
 	pg_assert_same('İzmir', $body['client']['city']);
+}
+
+// Basit Kargo writes its times without a zone, in Turkish time: a trace read
+// on a site set to another zone is at the same moment, not hours off.
+function test_carrier_label_basitkargo_times_are_turkish_time()
+{
+	$zone = date_default_timezone_get();
+	$expected = gmmktime(5, 40, 10, 10, 31, 2026);
+
+	foreach (array('UTC', 'America/New_York', 'Asia/Tokyo') as $site_zone) {
+		date_default_timezone_set($site_zone);
+		pg_assert_same($expected, pg_label_basitkargo_time('2026-10-31T08:40:10'), $site_zone);
+		pg_assert_same($expected, pg_label_basitkargo_time('2026-10-31T08:40:10.755'), 'fraction, ' . $site_zone);
+	}
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same(gmmktime(8, 40, 10, 10, 31, 2026), pg_label_basitkargo_time('2026-10-31T08:40:10Z'), 'a named zone is kept');
+	pg_assert_same(gmmktime(6, 40, 10, 10, 31, 2026), pg_label_basitkargo_time('2026-10-31T08:40:10+02:00'));
+	pg_assert_same(0, pg_label_basitkargo_time('not a time'));
+	pg_assert_same(0, pg_label_basitkargo_time('2026-02-30T08:40:10'));
+	pg_assert_same(0, pg_label_basitkargo_time(null));
+
+	$order = json_decode(carrier_label_basitkargo_test_fixture('order_shipped.json'), true);
+	date_default_timezone_set('UTC');
+	$answer = pg_label_basitkargo_track_answer($order, '888-6AR-OUP');
+	date_default_timezone_set($zone);
+	pg_assert_same($expected, $answer['status_at'], 'track() and the webhook read the trace in Turkish time');
 }

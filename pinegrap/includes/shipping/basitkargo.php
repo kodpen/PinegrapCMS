@@ -724,6 +724,41 @@ function pg_label_basitkargo_track($reference, $account)
 }
 
 /**
+ * A time Basit Kargo writes as unix time, 0 when none. Its answers give
+ * ISO date-times without a zone (2026-10-31T08:40:10, a fraction at
+ * times), which are Turkish time: read in the site's own zone they would
+ * be hours off. A zone the value names is kept. Pure.
+ *
+ * @param mixed $value
+ * @return int
+ */
+function pg_label_basitkargo_time($value)
+{
+    $value = is_scalar($value) ? trim((string) $value) : '';
+
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i', $value, $match) !== 1) {
+        return 0;
+    }
+
+    $match = array_pad($match, 8, '');
+    list(, $year, $month, $day, $hour, $minute, $second, $zone) = $match;
+
+    if (!checkdate((int) $month, (int) $day, (int) $year) || ((int) $hour > 23) || ((int) $minute > 59) || ((int) $second > 59)) {
+        return 0;
+    }
+
+    $zone = ($zone === '') ? 'Europe/Istanbul' : ((strtoupper($zone) === 'Z') ? 'UTC' : $zone);
+
+    try {
+        $moment = new DateTime(sprintf('%04d-%02d-%02d %02d:%02d:%02d', $year, $month, $day, $hour, $minute, $second), new DateTimeZone($zone));
+    } catch (\Exception $exception) {
+        return 0;
+    }
+
+    return max(0, $moment->getTimestamp());
+}
+
+/**
  * An order's latest trace by its time: the reference lists them newest
  * first, but its answers are not promised in any order. A trace without a
  * readable time never wins over one with a time; of equal times the one
@@ -744,8 +779,7 @@ function pg_label_basitkargo_latest_trace($data)
             continue;
         }
 
-        $time = strtotime(pg_label_basitkargo_text($trace, 'time'));
-        $at = ($time === false) ? 0 : max(0, $time);
+        $at = pg_label_basitkargo_time(pg_label_basitkargo_text($trace, 'time'));
 
         if (!$latest || ($at > $latest_at)) {
             $latest = $trace;
@@ -775,14 +809,13 @@ function pg_label_basitkargo_track_answer($data, $id, $raw = '')
     }
 
     $latest = pg_label_basitkargo_latest_trace($data);
-    $time = strtotime(pg_label_basitkargo_text($latest, 'time'));
     $location = pg_label_basitkargo_text($latest, 'location');
 
     return array(
         'success'         => true,
         'reference'       => $id,
         'status'          => $status,
-        'status_at'       => ($time === false) ? 0 : max(0, $time),
+        'status_at'       => pg_label_basitkargo_time(pg_label_basitkargo_text($latest, 'time')),
         'tracking_number' => pg_label_basitkargo_number_of($data),
         'carrier'         => pg_label_basitkargo_carrier($data),
         'log'             => ($location !== '') ? array('Basit Kargo: ' . $location . '.') : array(),
