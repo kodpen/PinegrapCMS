@@ -213,7 +213,11 @@ $museum_css = implode("\n", array(
 
 return array(
     'name'        => lang('Museum'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // Publish switches these on in Site Settings, Features: the request
+    // forms and the volunteer form, the event calendar, the shop (tickets,
+    // membership, gifts) and the dated tickets an admission gives.
+    'features'    => array('forms', 'calendars', 'commerce', 'tickets'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
