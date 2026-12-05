@@ -8157,7 +8157,7 @@
 
             if (descRich) {
                 descRich.input.id = nextId('ws-task-desc-');
-                descRich.set(descStart, task ? task.description_labels : null);
+                descRich.set(descStart, task ? task.description_labels : (defaults.description_labels || null));
                 descWrap.appendChild(descRich.input);
                 descWrap.appendChild(descRich.tools(true));
                 f.description = descRich;
@@ -8480,6 +8480,11 @@
                 data.task_id = this.task.id;
             } else if (this.defaults && this.defaults.checklist_message_id) {
                 data.checklist_message_id = this.defaults.checklist_message_id;
+            }
+
+            // A duplicate keeps its source's chosen cover (ws_task_duplicate_cover()).
+            if (!this.task && this.defaults && this.defaults.cover_file_id) {
+                data.cover_file_id = this.defaults.cover_file_id;
             }
 
             return data;
@@ -9923,6 +9928,63 @@
                 window.PGWsTemplates.suggest(picked, { name: name, kind: kind, department: dept, colors: colors });
             });
             body.insertBefore(template.node, body.firstChild);
+        }
+
+        // "From a Trello board" after the templates
+        // (assets/js/workspace_board_import.js): the board comes in as this
+        // new channel, made with the fields above.
+        if (!channel && !defaults.note_id && window.PGWsBoardImport && window.PGWsBoardImport.ready) {
+            var importedId = 0;
+            var importRow = window.PGWsBoardImport.row({
+                token: function () { return CFG.token; },
+                fields: function () {
+                    var picked = kind.querySelector('input:checked');
+                    var fields = {
+                        name: name.value,
+                        topic: topic.value,
+                        kind: picked ? picked.value : 'public',
+                        department_id: parseInt(dept.value, 10) || 0,
+                        members: members ? members.value() : []
+                    };
+
+                    if (colors) {
+                        fields.color = colors.value();
+                    }
+
+                    if (icons) {
+                        fields.icon = icons.value();
+                    }
+
+                    if (defaults.group_id) {
+                        fields.group_id = defaults.group_id;
+                    }
+
+                    return fields;
+                },
+                created: function (channelId) {
+                    importedId = channelId;
+                },
+                done: function () {
+                    hideOffcanvas(node);
+
+                    if (onDone && importedId) {
+                        onDone(importedId);
+                    }
+                },
+                nameRefused: function (message) {
+                    toast(message, 'danger');
+                    name.focus();
+                }
+            });
+
+            if (template) {
+                template.node.insertBefore(importRow, template.node.lastChild);
+            } else {
+                var importBox = el('div', 'mb-5 ws-tpl-picker');
+
+                importBox.appendChild(importRow);
+                body.insertBefore(importBox, body.firstChild);
+            }
         }
 
         // The channel's memory (assets/js/workspace_memory.js): a channel

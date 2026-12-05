@@ -3,8 +3,9 @@
  *
  * The flow box "Complete with an assistant" on screen: the work card of a
  * job in a Workspace channel (includes/workspace/assist_card.php,
- * assets/js/workspace_assist.js) and the job record in a flow's run view
- * (assistRecord() in assets/js/workspace_flow.js). A source of
+ * assets/js/workspace_assist.js), the job record in a flow's run view
+ * (assistRecord() in assets/js/workspace_flow.js) and the box's Permissions
+ * tab (assets/js/workspace_flow_assist_perm.js). A source of
  * backend.min.css (includes/asset_lists/css/backend.txt).
  *
  * @author      Erdal Güral (Kodpen)
@@ -232,8 +233,86 @@
   .wsf-assist-record-foot {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     padding: 10px 14px 12px;
     border-top: 1px solid var(--pg-border-color-translucent);
   }
+
+  /* The Permissions tab: a row for each area, its label and help line at
+     the left, its level as a segmented choice at the right; in a narrow
+     panel the choice goes under the words. */
+  .wsf-assist-areas {
+    container: wsf-assist-areas / inline-size;
+    border-top: 1px solid var(--pg-border-color);
+  }
+
+  .wsf-assist-area {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .625rem 0;
+    border-bottom: 1px solid var(--pg-border-color);
+  }
+
+  .wsf-assist-area-words { min-width: 0; }
+
+  .wsf-assist-area-name { font-weight: var(--pg-weight-strong); }
+
+  .wsf-assist-area-help {
+    color: var(--pg-text-meta);
+    font-size: .8125rem;
+  }
+
+  .wsf-assist-area > .pg-seg { flex: none; }
+
+  /* Four levels stand under the area's name in the side panel. */
+  @container wsf-assist-areas (max-width: 28rem) {
+    .wsf-assist-area {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+
+  /* "Changes that cannot be undone": the switch, its help, the tier pill. */
+  .wsf-assist-tier3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+  }
+
+  .wsf-assist-tier3 > .ws-plan-switch { min-width: 0; }
+
+  .wsf-assist-tier3 > .pg-pill { flex: none; }
+
+  /* A chip's second word ("site", a record's kind) in the meta tone. */
+  .wsf-assist-chip-meta {
+    margin-inline-start: .375rem;
+    color: var(--pg-text-meta);
+    font-weight: 400;
+  }
+
+  /* Narrow: a form chip checked; the "Do not touch" search's results. */
+  .wsf-assist-narrow { padding: .875rem; }
+
+  .wsf-assist-narrow .pg-button[aria-pressed="true"] {
+    border-color: var(--pg-primary-border-subtle);
+    background: var(--pg-primary-bg-subtle);
+  }
+
+  .wsf-assist-never-found:not(:empty) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: .25rem;
+  }
+
+  .wsf-assist-never-item {
+    justify-content: flex-start;
+    max-width: 100%;
+  }
+
+  .wsf-assist-never-item > .text-truncate { min-width: 0; }
 }

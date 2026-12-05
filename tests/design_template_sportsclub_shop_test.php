@@ -152,3 +152,42 @@ function test_sportsclub_shop_links_and_words()
 		}
 	}
 }
+
+// A product's reviews: the page asks for stars from a signed-in buyer and
+// tells the club; the thread sits right under the product, in review
+// words, in a #reviews section that fades in.
+function test_sportsclub_shop_product_reviews()
+{
+	$d = _test_sps_load();
+	$product = $d['pages']['product'];
+	$c = $product['comments'];
+	pg_assert_same(lang('Review'), $c['label'], 'labelled Review');
+	pg_assert_true($c['rating'] && $c['login'] && $c['allow_new'] && $c['auto_publish'], 'stars, signed in, open, published at once');
+	pg_assert_false(isset($c['email_page']), 'no comment e-mail page: a product page shows a product');
+	pg_assert_same('{{site_email}}', $c['notify_email'], 'the club is told');
+
+	$nodes = array();
+	_test_spc_nodes($product['tree'], $nodes);
+	$order = array();
+	$section = null;
+	foreach ($nodes as $n) {
+		if (isset($n['props']['templateWidget'])) $order[] = $n['props']['templateWidget'];
+		if (($n['props']['id'] ?? '') === 'reviews') $section = $n;
+	}
+	pg_assert_same(array('account_bar', 'header', 'footer'), array_values(array_filter(array_map(function ($n) {
+		return $n['props']['templateShared'] ?? null;
+	}, $nodes))), 'the shared parts, no join band');
+	pg_assert_same(array('product_detail', 'product_reviews'), $order, 'the reviews right under the product');
+	pg_assert_true($section !== null, 'their section is #reviews');
+	pg_assert_same('fade', $section['props']['_fx']['effect'] ?? '', 'and fades in');
+	pg_assert_contains('"templateWidget":"product_reviews"', json_encode($section), 'the section holds the reviews');
+
+	$w = $d['widgets']['product_reviews'];
+	pg_assert_same('product', $w['page']);
+	pg_assert_same('ecommerce', $w['requires'], 'only with the shop');
+	pg_assert_same(array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10),
+		pg_comments_widget_options($w['config']), 'newest first, one answer deep');
+	$json = json_encode($w['tree'], JSON_UNESCAPED_UNICODE);
+	pg_assert_contains('"comment_rating_input"', $json, 'the stars to give');
+	pg_assert_contains('"comment_has_rating"', $json, 'and the stars given');
+}

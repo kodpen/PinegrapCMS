@@ -143,6 +143,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-calendar-plus', lang('New Event'), lang('Publish a reading club, an author talk, a story time or a workshop on the events page.'), '{{page:event_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Article'), lang('Write a post; it appears under News as soon as you send it.'), '{{page:blog_new}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Branch to the Map'), lang('Each branch is a card on the contact page, and a marker once the map is on.'), '{{page:place_entry}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory signed-in members see.'), '{{page:staff_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
@@ -250,6 +251,34 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+// The branches on the contact page's map: the Branches on the Map
+// collection, each branch of parts.php written in at Publish with its
+// hours, its place and the way there.
+$branch_records = array();
+foreach ($branches as $b) {
+    $branch_hours = array();
+    foreach ($b['hours'] as $h) $branch_hours[] = $h['days'] . ' ' . $h['hours'];
+    $branch_records[] = array(
+        'name'         => $b['title'],
+        'address'      => $b['address'],
+        'hours'        => implode(', ', $branch_hours),
+        'phone'        => $b['phone'],
+        'latitude'     => $b['lat'],
+        'longitude'    => $b['lng'],
+        'getting_here' => $b['way'],
+    );
+}
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-branch-to-the-map'), lang('Add a Branch to the Map'),
+    lang('Each branch is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Branches on the Map'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The branch is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => $branch_records,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -436,6 +465,12 @@ $account_widgets = array(
                                 $link(lang('My Bookings'), '{{page:my_bookings}}', 'btn btn-outline-primary px-4'),
                                 $link(lang('My Room Bookings'), '{{page:my_room_bookings}}', 'btn btn-outline-primary px-4'),
                             )),
+                        // A volunteer's shifts, once a volunteer programme
+                        // has taken them on.
+                        $el('div', 'mb-4', lang('My Shifts'), array(
+                            $heading('h2', lang('My Shifts'), 'h5 fw-semibold mb-3'),
+                            $el('div', '', lang('Volunteering'), array(), array('_bindings' => array('section' => 'volunteering'))),
+                        ), $show_when('has_volunteering')),
                         $el('div', 'p-4 rounded-3 bg-body-tertiary', lang('Inbox Card'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
                                 $icon('bi-inbox', 'text-primary'),
@@ -604,6 +639,30 @@ $account_widgets = array(
                 $col(array($field('lib-staff-phone', lang('Phone'), $input('lib-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('lib-staff-bio', lang('A few words'), $textarea('lib-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A branch on the map: its name, address, hours and phone as the map's
+    // cards show them, its latitude and longitude for the marker, and the
+    // way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('lib-place-name', lang('Name'), $input('lib-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('lib-place-phone', lang('Phone'), $input('lib-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('lib-place-address', lang('Address'), $input('lib-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('lib-place-hours', lang('Opening hours'), $input('lib-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('lib-place-lat', lang('Latitude'), $input('lib-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('lib-place-lng', lang('Longitude'), $input('lib-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('lib-place-way', lang('How to get here'), $textarea('lib-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

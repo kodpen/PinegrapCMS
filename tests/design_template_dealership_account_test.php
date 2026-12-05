@@ -66,11 +66,11 @@ function test_dealership_account_pages_load()
 	}
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), $keys);
+		'staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset'), $keys);
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', _test_dl_acc_page($key)['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		$p = _test_dl_acc_page($key);
 		pg_assert_same('private', $p['folder'], "$key: private");
 		pg_assert_same(true, $p['noindex'], "$key: noindex");
@@ -86,7 +86,7 @@ function test_dealership_account_links_and_widgets()
 	$template_keys = array(
 		'home', 'service', 'finance', 'about', 'visit', 'faq',
 		'vehicle_new', 'vehicles', 'new_cars', 'used_cars', 'vehicle',
-		'test_drive', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
+		'test_drive', 'book_online', 'test_drive_view', 'my_test_drives', 'staff_test_drives',
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins', 'privacy', 'email_reply',
 		'finance_apply', 'finance_view', 'my_finance', 'staff_finance',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
@@ -135,7 +135,7 @@ function test_dealership_account_emails_menu_and_staff()
 
 	// The staff area leads to every list the staff work from.
 	$staff = json_encode(_test_dl_acc_page('staff')['tree']);
-	foreach (array('vehicle_new', 'staff_test_drives', 'staff_tradeins', 'staff_finance', 'inbox', 'blog_new', 'staff_entry') as $key) {
+	foreach (array('vehicle_new', 'staff_test_drives', 'staff_tradeins', 'staff_finance', 'inbox', 'blog_new', 'staff_entry', 'place_entry') as $key) {
 		pg_assert_contains('{{page:' . $key . '}}', $staff, "staff area links $key");
 	}
 }

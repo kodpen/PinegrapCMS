@@ -6,8 +6,8 @@
  * in, up and out, My Account and its pages, the staff directory, the
  * staff area (shortcuts to the stock, the test drive, trade-in and finance
  * requests and the inbox), the Showroom News form with its first articles,
- * the directory's form, the account e-mails, and
- * the widgets that draw them (the account bar's login region and My
+ * the directory's form, the form of the showrooms on the contact page's
+ * map with the dealer's showroom, the account e-mails, and the widgets that draw them (the account bar's login region and My
  * Account included). Included after parts.php and mail.php in the same
  * scope; returns array('pages' => ..., 'widgets' => ...).
  *
@@ -137,6 +137,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Article'), lang('Write an article; it appears under Showroom News as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory customers see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Showroom to the Map'), lang('Add a showroom with its address and coordinates; it appears on the contact page\'s map.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -196,7 +197,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: the blog and the staff directory.
+// The staff's forms: the blog, the staff directory and the showrooms on
+// the contact page's map.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -243,6 +245,29 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+// The dealer's showrooms, the contact page's map (its Showroom Places
+// list): the coordinates come from the two number fields, the rest from the
+// fields' names (name, address, hours, phone). The showroom is written in
+// when the form is made, so the map does not open empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-showroom-to-the-map'), lang('Add a Showroom to the Map'),
+    lang('Each showroom is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Showroom Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The showroom is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => array(array(
+            'name'         => lang('Our Showroom'),
+            'address'      => $dealer['address'],
+            'hours'        => lang('Mon–Fri 09:00–19:00, Sat 10:00–16:00, Sun showroom only 11:00–15:00'),
+            'phone'        => $dealer['phone'],
+            'latitude'     => '38.4192',
+            'longitude'    => '27.1287',
+            'getting_here' => lang('On the coast road, with customer parking in front of the showroom and the workshop entrance at the back.'),
+        )),
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -572,6 +597,30 @@ $account_widgets = array(
                 $col(array($field('dl-staff-phone', lang('Phone'), $input('dl-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('dl-staff-bio', lang('A few words'), $textarea('dl-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A showroom of the dealer: its name, address, hours and phone as the
+    // map's cards show them, its latitude and longitude for the marker, and
+    // the way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('dl-place-name', lang('Name'), $input('dl-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('dl-place-phone', lang('Phone'), $input('dl-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('dl-place-address', lang('Address'), $input('dl-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('dl-place-hours', lang('Opening hours'), $input('dl-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('dl-place-lat', lang('Latitude'), $input('dl-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('dl-place-lng', lang('Longitude'), $input('dl-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('dl-place-way', lang('How to get here'), $textarea('dl-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

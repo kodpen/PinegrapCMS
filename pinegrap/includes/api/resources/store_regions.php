@@ -348,8 +348,19 @@ function api_store_state_prepare($params, $row) {
 
 	$id = ($row === null) ? 0 : (int)$row['id'];
 
+	// An update that sends no country keeps the stored one, which may be
+	// gone: the screen and the list's quick edit refuse that save too.
+	$errors = pg_state_form_required_errors($values);
+	$country_error = pg_state_form_country_error($values['country_id']);
+
+	if ($country_error !== '') {
+
+		$errors['country_id'] = $country_error;
+
+	}
+
 	api_store_region_refuse(
-		pg_state_form_required_errors($values),
+		$errors,
 		pg_state_form_code_error($values, ($row === null) ? null : array('code' => (string)$row['code'], 'country_id' => (int)$row['country_id']), ($row === null) ? null : $id)
 	);
 

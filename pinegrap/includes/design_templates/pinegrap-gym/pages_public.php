@@ -415,7 +415,7 @@ $public_pages[] = array(
 // ── Membership plans ────────────────────────────────────────────────────
 // The plans, what every plan includes and how joining works. Each plan
 // opens the join request with the plan chosen; the shop's membership
-// pages are linked from the shop pages only.
+// pages are linked from the footer while the shop is on.
 $public_pages[] = array(
     'key'              => 'plans',
     'name'             => lang('membership'),

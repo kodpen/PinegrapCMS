@@ -411,10 +411,14 @@ $account_widgets = array(
                                 $link(lang('Send a Sponsorship Enquiry'), '{{page:sponsor_enquiry}}', 'btn btn-outline-primary rounded-pill px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
                         $request_card(lang('Supporters Card'), 'bi-heart', lang('Supporters\' area'),
-                            lang('Supporters hear the bonus episodes here. Your support ends a month after its order; buy it again to keep going.'), array(
+                            lang('Supporters hear the bonus episodes here. A tier ends a month after its order; buy it again to keep going, or follow the tier renewed monthly under My Subscriptions.'), array(
                                 $link(lang('Supporters\' Area'), '{{page:supporters_home}}', 'btn btn-primary rounded-pill px-4'),
                                 $link(lang('Support Us'), '{{page:support}}', 'btn btn-outline-primary rounded-pill px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
+                        $el('div', 'mb-4', lang('Subscriptions'), array(
+                            $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
+                        ), $show_when('has_subscriptions')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),

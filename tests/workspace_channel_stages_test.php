@@ -246,3 +246,83 @@ function test_workspace_channel_stages_menu()
 	pg_assert_same('blue', $menu[1]['tone'], 'in its status\'s tone');
 	pg_assert_same(array('id' => 11, 'name' => 'To do', 'tone' => 'gray'), $menu[0]['stages'][0], 'a row: id, name, tone');
 }
+
+// The API gives a column with own false for the five a board that made none
+// draws; a task's stage is null there.
+function test_workspace_channel_stages_api_present()
+{
+	$board = ws_stages_test_board();
+	$shown = ws_api_stage_present($board[1]);
+
+	pg_assert_same(array('id' => 12, 'name' => 'Building', 'status' => 'doing', 'position' => 1, 'tone' => 'gray', 'work_limit' => 0, 'own' => true), $shown, 'an own column');
+	pg_assert_same(array_keys(ws_api_stage_schema()), array_keys($shown), 'every field the schema declares');
+	pg_assert_same(false, ws_api_stage_present(ws_channel_stages_defaults(ws_stages_test_statuses())[0])['own'], 'a default column');
+
+	pg_assert_same(array('id' => 13, 'name' => 'Review', 'status' => 'doing', 'tone' => 'gray'), ws_api_task_stage_present($board[2]), 'a task\'s column');
+	pg_assert_same(null, ws_api_task_stage_present(null), 'a channel that made no column');
+	pg_assert_same(null, ws_api_task_stage_present(array('id' => 0, 'name' => 'To do', 'status' => 'todo', 'tone' => 'gray')), 'a default column is no stage');
+
+	pg_assert_same(-1, ws_api_stage_direction('left'));
+	pg_assert_same(1, ws_api_stage_direction('right'));
+}
+
+// A template carries a whole board or none; a task keeps only a "To do"
+// column, and goes to the channel's column of the same name.
+function test_workspace_channel_stages_template_columns()
+{
+	$statuses = ws_stages_test_statuses();
+	$columns = array();
+
+	foreach (ws_stages_test_board() as $stage) {
+		$columns[] = array('name' => $stage['name'], 'status' => $stage['status'], 'tone' => 'nope', 'work_limit' => ($stage['status'] === 'doing') ? 3 : 0);
+	}
+
+	$clean = ws_template_columns_clean($columns, $statuses);
+
+	pg_assert_same(7, count($clean), 'every column kept');
+	pg_assert_same(array('name' => 'Building', 'status' => 'doing', 'tone' => ws_channel_stage_status_tone('doing'), 'work_limit' => 3), $clean[1], 'an unknown tone is the status\'s');
+
+	$shuffled = array_reverse($columns);
+	pg_assert_same('todo', ws_template_columns_clean($shuffled, $statuses)[0]['status'], 'put in the statuses\' order');
+
+	pg_assert_same(array(), ws_template_columns_clean(array_slice($columns, 0, 6), $statuses), 'a status without a column drops the list');
+	pg_assert_same(array(), ws_template_columns_clean(array_merge($columns, array(array('name' => 'Lost', 'status' => 'cancelled'))), $statuses), 'two cancelled columns');
+	pg_assert_same(array(), ws_template_columns_clean(array_merge($columns, array(array('name' => ' ', 'status' => 'doing'))), $statuses), 'a column with no name');
+	pg_assert_same(array(), ws_template_columns_clean('x', $statuses), 'not a list');
+	pg_assert_same(array(), ws_template_columns_clean(array_fill(0, WS_CHANNEL_STAGES_MAX + 1, $columns[1]), $statuses), 'more than a board holds');
+
+	$columns[] = array('name' => 'Ideas', 'status' => 'todo');
+	$clean = ws_template_columns_clean($columns, $statuses);
+
+	pg_assert_same('Ideas', $clean[1]['name'], 'a second "To do" column after the first');
+	pg_assert_same(1, ws_template_task_column(1, $clean), 'a "To do" column');
+	pg_assert_same(1, ws_template_task_column('1', $clean), 'a place written as text');
+	pg_assert_same(null, ws_template_task_column(2, $clean), 'a column of another status');
+	pg_assert_same(null, ws_template_task_column(99, $clean), 'no such column');
+	pg_assert_same(null, ws_template_task_column(null, $clean), 'none');
+	pg_assert_same(null, ws_template_task_column(true, $clean), 'not a place');
+
+	$channel = array(array('id' => 40, 'name' => 'To do', 'status' => 'todo'), array('id' => 41, 'name' => 'IDEAS', 'status' => 'todo'), array('id' => 42, 'name' => 'Ideas', 'status' => 'doing'));
+
+	pg_assert_same(41, ws_template_task_stage_id(1, $clean, $channel), 'the channel\'s "To do" column of the same name');
+	pg_assert_same(0, ws_template_task_stage_id(1, $clean, array()), 'a channel without columns: the first');
+	pg_assert_same(0, ws_template_task_stage_id(null, $clean, $channel), 'no column: the first');
+}
+
+// A template body keeps its columns and each task's column.
+function test_workspace_channel_stages_template_body()
+{
+	$columns = array();
+
+	foreach (ws_stages_test_board() as $stage) {
+		$columns[] = array('name' => $stage['name'], 'status' => $stage['status']);
+	}
+
+	$clean = ws_template_body_clean(array('tasks' => array(array('title' => 'A', 'column' => 0), array('title' => 'B', 'column' => 1)), 'columns' => $columns));
+
+	pg_assert_true($clean['ok']);
+	pg_assert_same(7, count($clean['body']['columns']));
+	pg_assert_same(0, $clean['body']['tasks'][0]['column'], 'a "To do" column kept');
+	pg_assert_same(null, $clean['body']['tasks'][1]['column'], 'an "In progress" column dropped');
+	pg_assert_same(array(), ws_template_body_clean(array('tasks' => array())) ['body']['columns'], 'a template without columns');
+}

@@ -1054,7 +1054,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
     $strings = array_merge($strings, ws_threads_js_strings(), ws_bulk_js_strings());
 
     // Channel templates (includes/workspace/templates.php).
-    $strings = array_merge($strings, ws_templates_js_strings());
+    $strings = array_merge($strings, ws_templates_js_strings(), ws_board_import_js_strings());
 
     // Colours and groups of channels, versions of a conversation.
     $strings = array_merge($strings, ws_groups_js_strings(), ws_channel_icon_js_strings(),ws_eras_js_strings(), ws_pins_js_strings(), ws_forward_js_strings(), ws_blocks_js_strings(), ws_customer_js_strings(), ws_quick_edit_js_strings());
@@ -1156,6 +1156,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'notes_export' => $base . 'workspace_notes_export.php',
             'channel_export' => $base . 'workspace_channel_export.php',
             'notes_import' => $base . 'workspace_notes_import.php',
+            'board_import' => $base . 'workspace_board_import.php',
             'file_save' => $base . 'workspace_file_save.php',
             // Where the site serves its files: a note line linking only to
             // one is drawn as the file (note_media.php, workspace_editor.js).
@@ -1189,6 +1190,13 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'types' => ws_note_import_extensions(),
             'limit' => WS_NOTE_LIMIT,
         ) : null,
+        // "From a Trello board" in the New channel window
+        // (workspace_board_import.php): a member's, once columns and labels
+        // are installed; the largest file it takes.
+        'board_import' => array(
+            'ready' => !empty($viewer['member']) && ws_channel_stages_ready() && ws_labels_ready(),
+            'max'   => ws_board_import_bytes_max(),
+        ),
         // A From Notion part in the import window: the site has a Notion
         // MCP server (notes_notion.php).
         'notes_notion' => function_exists('ws_note_notion_server') && (ws_note_notion_server() !== null),

@@ -51,10 +51,10 @@ function test_sportsclub_registrations_pages_and_widgets()
 {
 	$d = _test_spr_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('academy_register', 'registration_view', 'my_registrations', 'staff_registrations', 'trial', 'trial_view',
+	pg_assert_same(array('academy_register', 'registration_view', 'my_registrations', 'staff_registrations', 'trial', 'book_online', 'trial_view',
 		'staff_trials', 'privacy', 'email_registration_new', 'email_registration_received', 'email_trial_new', 'email_trial_received',
 		'email_reply'), array_keys($d['pages']));
-	foreach (array('academy_register', 'trial', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
+	foreach (array('academy_register', 'trial', 'book_online', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('registration_view', 'trial_view', 'my_registrations') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key is read signed in");
 	}

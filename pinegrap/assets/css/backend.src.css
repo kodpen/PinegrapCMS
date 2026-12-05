@@ -30998,6 +30998,155 @@ a.ws-tag-card-head:hover span {
     font-size: .8125rem;
     color: var(--pg-fg-2);
 }
+/* "From a Trello board" in the New channel window and its dialog
+   (assets/js/workspace_board_import.js): drawn on board G of the board
+   depth sheet. */
+.ws-tpl-picker > .ws-bi-start {
+    width: 100%;
+    margin-top: .5rem;
+    align-items: center;
+}
+.ws-bi-start > .bi-chevron-right {
+    margin-inline-start: auto;
+    color: var(--pg-fg-3);
+    font-size: .75rem;
+}
+@media (min-width: 768px) {
+    .ws-bi-dialog {
+        --bs-dialog-width: 560px;
+        --bs-dialog-border-radius: 20px;
+    }
+}
+.ws-bi-drop {
+    display: block;
+    width: 100%;
+    padding: 1.625rem .875rem;
+    border: 1.5px dashed var(--pg-border-color);
+    border-radius: 16px;
+    background: transparent;
+    color: var(--pg-fg-2);
+    text-align: center;
+}
+.ws-bi-drop:hover,
+.ws-bi-drop.is-over {
+    border-color: var(--pg-primary);
+}
+.ws-bi-drop > .bi {
+    display: block;
+    margin-bottom: .5rem;
+    font-size: 1.5rem;
+    color: var(--pg-fg-3);
+}
+.ws-bi-drop > b {
+    display: block;
+    color: var(--pg-fg-body);
+    font-weight: 650;
+}
+.ws-bi-how {
+    margin: .75rem 0 0;
+    color: var(--pg-fg-2);
+    font-size: .75rem;
+}
+.ws-bi-refusal {
+    margin-top: .5rem;
+    color: var(--pg-tone-rose-text);
+    font-size: .8125rem;
+}
+.ws-bi-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    margin: .25rem 0;
+}
+.ws-bi-pill {
+    padding: .2rem .625rem;
+    border-radius: 999px;
+    background: var(--pg-bg-2);
+    font-size: .75rem;
+    font-weight: 650;
+}
+.ws-bi-sect {
+    margin-top: 1rem;
+    color: var(--pg-fg-2);
+    font-size: .75rem;
+    font-weight: 650;
+}
+.ws-bi-rows {
+    max-height: calc(6 * 42px);
+    overflow-y: auto;
+}
+.ws-bi-row,
+.ws-bi-switch-row {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    min-height: 42px;
+    border-top: 1px solid var(--pg-border-color);
+}
+.ws-bi-switch-row {
+    min-height: 44px;
+    margin: .75rem 0 0;
+}
+.ws-bi-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 550;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ws-bi-name > small {
+    color: var(--pg-fg-3);
+    font-weight: 400;
+}
+.ws-bi-row > select.ws-bi-select {
+    width: auto;
+    min-width: 9rem;
+    max-width: 45%;
+    border-radius: 999px;
+}
+.ws-bi-more {
+    padding-inline-start: 0;
+}
+.ws-bi-warnings {
+    border-top: 1px solid var(--pg-border-color);
+    padding-top: .625rem;
+}
+.ws-bi-warnings > summary {
+    color: var(--pg-warning-fg-emphasis);
+    font-weight: 650;
+    cursor: pointer;
+}
+.ws-bi-warnings ul {
+    margin: .5rem 0 0;
+    padding-inline-start: 1.25rem;
+    color: var(--pg-fg-2);
+    font-size: .8125rem;
+}
+.ws-bi-bar {
+    height: 8px;
+    margin: .875rem 0 .5rem;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--pg-bg-2);
+}
+.ws-bi-bar > b {
+    display: block;
+    height: 100%;
+    border-radius: 6px;
+    background: var(--pg-primary);
+    transition: width .2s;
+}
+.ws-bi-done {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    font-weight: 650;
+}
+.ws-bi-done > .bi {
+    color: var(--pg-success-fg-emphasis);
+    font-size: 1.0625rem;
+}
 .ws-tpl-item {
     margin-bottom: .75rem;
     padding: .6rem;

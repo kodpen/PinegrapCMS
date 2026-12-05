@@ -526,8 +526,8 @@ $account_bar_tree = function () use ($el, $widget, $shared, $lang_switcher) {
 // The header: the planner's name, the menu and the way to enquire. The
 // links to the current page are marked active on the server (smart active
 // state), so one header serves every page. The deposits and gift cards
-// are the shop's and are linked from the shop pages only, so the header
-// stands on a site without the shop.
+// are the shop's and are linked from the footer only with the shop on, so
+// the header stands on a site without the shop.
 $header = function () use ($el, $link, $icon, $span, $attr) {
     $items = array();
     foreach (array(
@@ -574,10 +574,12 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 
 // The footer, on a dark band: the planner in a sentence, how to reach it
 // and its profiles, the Real Weddings by space and by season, the couple's
-// pages and the planner's pages; at the bottom the year, the site's name
-// and the promise.
+// pages (with the shop on, the deposits and gift cards too: the way to the
+// products and their reviews) and the planner's pages; at the bottom the
+// year, the site's name and the promise.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $spaces, $seasons, $planner, $query, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -626,14 +628,15 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $spaces, $
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('For Couples'), array(
                     $heading('h2', lang('For Couples'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Enquire'), '{{page:enquiry}}', $plain),
                         $link(lang('Book a Venue Visit'), '{{page:book_visit}}', $plain),
                         $link(lang('My Enquiries'), '{{page:my_enquiries}}', $plain),
+                    ), $shop_on ? array($link(lang('Deposits and Gift Cards'), '{{page:shop}}', $plain)) : array(), array(
                         $link(lang('Planning Timeline'), '{{page:timeline}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Planner'), 'h6 text-uppercase small fw-bold mb-3'),
