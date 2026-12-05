@@ -275,3 +275,36 @@ function test_calendar_event_all_day_off_restores_a_full_date_and_time()
 	pg_assert_contains("field.setAttribute('data-calendar-time', value.slice(11));", $script);
 	pg_assert_contains("pgDateTimeField.set(field, date + ' ' + (field.getAttribute('data-calendar-time') || pair[1]));", $script);
 }
+
+// A fake location check for pg_calendar_event_form_instance_conflicts():
+// records every window asked for and answers "taken" for the listed ones.
+function calendar_event_form_test_checker(&$calls, $taken)
+{
+	return function ($location, $start, $end) use (&$calls, $taken) {
+		$calls[] = $location['id'] . ' ' . $start . ' - ' . $end;
+
+		return in_array($location['id'] . ' ' . $start, $taken, true);
+	};
+}
+
+function test_calendar_event_form_repeating_overnight_event_is_checked_into_the_next_day()
+{
+	$calls = array();
+	$locations = array(array('id' => '7', 'name' => 'Hall'));
+
+	// Weekly, 22:00 to 02:00: each instance ended at 02:00 on its own start
+	// day, before it began, so a room booked that night was never found.
+	pg_calendar_event_form_instance_conflicts(array(0 => '2026-12-07', 1 => '2026-12-14'), array(), $locations, '2026-12-07 22:00', '2026-12-08 02:00', calendar_event_form_test_checker($calls, array()));
+
+	pg_assert_same(array('7 2026-12-07 22:00 - 2026-12-08 02:00', '7 2026-12-14 22:00 - 2026-12-15 02:00'), $calls);
+}
+
+function test_calendar_event_form_repeating_multi_day_event_is_checked_to_its_last_day()
+{
+	$calls = array();
+
+	// A two-day all-day monthly event: only its first day was checked.
+	pg_calendar_event_form_instance_conflicts(array(0 => '2026-01-30', 1 => '2026-02-28'), array(), array(array('id' => '3', 'name' => 'Room')), '2026-01-30 00:00', '2026-01-31 23:59', calendar_event_form_test_checker($calls, array()));
+
+	pg_assert_same(array('3 2026-01-30 00:00 - 2026-01-31 23:59', '3 2026-02-28 00:00 - 2026-03-01 23:59'), $calls);
+}

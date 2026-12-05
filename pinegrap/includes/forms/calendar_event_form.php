@@ -211,6 +211,42 @@ function pg_calendar_event_form_check_window($start_time, $end_time)
 }
 
 /**
+ * Walks the instances of a repeating event through the location check.
+ *
+ * Each instance starts on its own date at the event's start time and ends at
+ * the event's end time as many days later as the event's end is after its
+ * start (pg_calendar_occurrence_window()), so an overnight or multi-day
+ * event is checked to its real end. An instance cancelled on its own
+ * ($exceptions, instance numbers) is skipped.
+ *
+ * @param array    $dates      instance number => 'Y-m-d' (pg_calendar_event_recurrence_dates())
+ * @param array    $exceptions instance numbers to skip
+ * @param array    $locations  the chosen locations (id, name)
+ * @param string   $start      the event's start, 'Y-m-d H:i'
+ * @param string   $end        the event's end, 'Y-m-d H:i'
+ * @param callable $conflicts  function ($location, $start, $end): true when taken
+ * @return void
+ */
+function pg_calendar_event_form_instance_conflicts(array $dates, array $exceptions, array $locations, $start, $end, callable $conflicts)
+{
+    foreach ($dates as $i => $instance_date) {
+        if (in_array($i, $exceptions)) {
+            continue;
+        }
+
+        $window = pg_calendar_occurrence_window($instance_date, $start, $end);
+        $instance_start = date('Y-m-d H:i', $window[0]);
+        $instance_end = date('Y-m-d H:i', $window[1]);
+
+        foreach ($locations as $location) {
+            if ($conflicts($location, $instance_start, $instance_end)) {
+                break;
+            }
+        }
+    }
+}
+
+/**
  * Marks a location as taken when another event holds it during the given time.
  *
  * The other event is named only when the user may open it.
@@ -412,13 +448,9 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
             }
 
             $check_window = pg_calendar_event_form_check_window($start_time, $end_time);
-            $event_start_date_and_time_parts = explode(' ', $check_window['start']);
-            $event_end_date_and_time_parts = explode(' ', $check_window['end']);
-            $event_start_time = $event_start_date_and_time_parts[1];
-            $event_end_time = $event_end_date_and_time_parts[1];
 
             $dates = pg_calendar_event_recurrence_dates(
-                $event_start_date_and_time_parts[0],
+                substr($check_window['start'], 0, 10),
                 $liveform->get_field_value('total_recurrence_number'),
                 $liveform->get_field_value('recurrence_type'),
                 array(
@@ -432,17 +464,10 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
                 ),
                 $liveform->get_field_value('recurrence_month_type'));
 
-            foreach ($dates as $i => $event_start_date) {
-                if (in_array($i, $calendar_event_exceptions)) {
-                    continue;
-                }
-
-                foreach ($selected_locations as $calendar_event_location) {
-                    if (pg_calendar_event_form_check_location($liveform, $calendar_event_location, $event_start_date . ' ' . $event_start_time, $event_start_date . ' ' . $event_end_time, $calendar_event_id)) {
-                        break;
-                    }
-                }
-            }
+            pg_calendar_event_form_instance_conflicts($dates, $calendar_event_exceptions, $selected_locations, $check_window['start'], $check_window['end'],
+                function ($calendar_event_location, $start, $end) use ($liveform, $calendar_event_id) {
+                    return pg_calendar_event_form_check_location($liveform, $calendar_event_location, $start, $end, $calendar_event_id);
+                });
         }
     }
 
