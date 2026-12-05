@@ -70,3 +70,23 @@ function test_ws_guest_poll_reached_refuses_another_room_or_an_earlier_conversat
 	pg_assert_same(false, ws_guest_poll_reached(array('channel_id' => 7, 'message_id' => 150), array('id' => 151, 'channel_id' => 7, 'deleted_at' => 0), 7, 100));
 	pg_assert_same(false, ws_guest_poll_reached(null, array('id' => 150, 'channel_id' => 7, 'deleted_at' => 0), 7, 100));
 }
+
+function test_ws_guest_link_choice_error_takes_a_one_time_link_and_an_offered_time()
+{
+	$durations = array(3600 => '1 hour', 604800 => '7 days', 31536000 => '1 year');
+
+	pg_assert_same('', ws_guest_link_choice_error('once', 0, $durations));
+	pg_assert_same('', ws_guest_link_choice_error('anything', 0, $durations));
+	pg_assert_same('', ws_guest_link_choice_error('timed', 3600, $durations));
+	pg_assert_same('', ws_guest_link_choice_error('timed', '604800', $durations));
+}
+
+function test_ws_guest_link_choice_error_refuses_a_time_not_offered_or_too_long()
+{
+	$durations = array(3600 => '1 hour', 604800 => '7 days', 31536000 => '1 year');
+
+	pg_assert_true(ws_guest_link_choice_error('timed', 0, $durations) !== '');
+	pg_assert_true(ws_guest_link_choice_error('timed', 120, $durations) !== '');
+	// Offered for short links, longer than a guest's link is made for.
+	pg_assert_true(ws_guest_link_choice_error('timed', 31536000, $durations) !== '');
+}

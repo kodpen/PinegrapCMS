@@ -217,6 +217,29 @@ function ws_guest_link_url($token)
 }
 
 /**
+ * Why a guest's link cannot be made as chosen, '' when it can: a one-time
+ * link always can, a timed one only for a time the forms offer and no
+ * longer than WS_GUEST_LONGEST. Asked before anything is written, so a
+ * wrong choice leaves no room behind and opens no ended one. Pure but for
+ * lang().
+ *
+ * @param string $mode      once | timed
+ * @param int    $duration  seconds, for a timed link
+ * @param array  $durations pg_short_link_durations()
+ * @return string
+ */
+function ws_guest_link_choice_error($mode, $duration, $durations)
+{
+    $duration = (int) $duration;
+
+    if (($mode === 'timed') && (!isset($durations[$duration]) || ($duration > WS_GUEST_LONGEST))) {
+        return lang('Choose how long the link is valid.');
+    }
+
+    return '';
+}
+
+/**
  * Gives the guest a new way in. The links given before that are still open
  * are closed: one guest, one link.
  *
@@ -238,9 +261,10 @@ function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
 
     $mode = ($mode === 'timed') ? 'timed' : 'once';
     $duration = (int) $duration;
+    $refusal = ws_guest_link_choice_error($mode, $duration, pg_short_link_durations());
 
-    if (($mode === 'timed') && (!isset(pg_short_link_durations()[$duration]) || ($duration > WS_GUEST_LONGEST))) {
-        return $fail(lang('Choose how long the link is valid.'));
+    if ($refusal !== '') {
+        return $fail($refusal);
     }
 
     $now = time();
@@ -312,6 +336,13 @@ function ws_guest_start($viewer, $data)
         return $fail(lang('Write the name of the guest.'), 'guest_name');
     }
 
+    // The link's choice before the room is made: a refused one leaves no room.
+    $refusal = ws_guest_link_choice_error((string) ($data['mode'] ?? 'once'), (int) ($data['duration'] ?? 0), pg_short_link_durations());
+
+    if ($refusal !== '') {
+        return $fail($refusal, 'duration');
+    }
+
     // A name of its own among the open channels.
     $base = ws_channel_clean_name(lang('Guest') . ' · ' . $name . (($topic !== '') ? ' · ' . $topic : ''));
     $room = $base;
@@ -380,6 +411,13 @@ function ws_guest_relink($viewer, $channel, $mode, $duration)
 
     if (!$guest || !ws_can_host_guests($viewer) || !ws_channel_membership($channel['id'], $viewer['id'])) {
         return array('ok' => false, 'error' => lang('Only staff in this room can give its guest a link.'), 'url' => '');
+    }
+
+    // A refused choice opens no ended room.
+    $refusal = ws_guest_link_choice_error((string) $mode, (int) $duration, pg_short_link_durations());
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'url' => '');
     }
 
     if ((int) $guest['ended_at'] > 0) {
@@ -651,6 +689,13 @@ function ws_channel_share_change($viewer, $channel, $guest_id, $what, $mode = 'o
     if ($what === 'relink') {
         if ((int) $channel['archived_at'] > 0) {
             return array('ok' => false, 'error' => lang('This channel is archived. It can be read but not written in.'), 'url' => '');
+        }
+
+        // A refused choice opens no ended share.
+        $refusal = ws_guest_link_choice_error((string) $mode, (int) $duration, pg_short_link_durations());
+
+        if ($refusal !== '') {
+            return array('ok' => false, 'error' => $refusal, 'url' => '');
         }
 
         if ((int) $guest['ended_at'] > 0) {
