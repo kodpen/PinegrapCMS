@@ -893,6 +893,11 @@ function ws_wtable_row_create_write($viewer, $table, $input)
     }
 
     ws_ref_source_write('wtable_row', array($row_id => ws_wtable_row_ref_tokens($columns, $cells)));
+    // Its card in the channel draws it again (wtable_card.php).
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch($table_id);
+    }
+
     ws_wtable_row_announce('created', $table, $row_id, (int) $viewer['id']);
     ws_wtable_row_ask_tags($viewer, $table, $row_id, array(), $cells, ws_wtable_row_via_given($input));
 
@@ -1096,6 +1101,11 @@ function ws_wtable_row_delete($viewer, $table, $row, $input = array())
     db("UPDATE ws_wtables SET row_count = IF(row_count > 0, row_count - 1, 0), updated_at = '" . time() . "' WHERE id = '" . $table_id . "'");
     ws_ref_source_write('wtable_row', array((int) $row['id'] => array()));
     $check['links_cleared'] = ws_wtable_links_clear($table_id, (int) $row['id'], (int) $viewer['id']);
+    // Its card in the channel draws it again (wtable_card.php).
+    if (function_exists('ws_wtable_card_touch')) {
+        ws_wtable_card_touch($table_id);
+    }
+
     ws_wtable_row_announce('deleted', $table, $row, (int) $viewer['id']);
 
     return $check;
