@@ -184,3 +184,15 @@ function test_workspace_task_work_item_added_after_open_code_block()
 	pg_assert_same(array('Check the output'), $result['items'], $result['description']);
 	pg_assert_true(strpos($result['description'], "php tools/test.php\n```") !== false, 'the code keeps its lines');
 }
+
+// A checklist a guest wrote in a guest room is shown by the guest's name.
+function test_workspace_task_work_detail_names_a_guest_author()
+{
+	$result = workspace_task_work_hunt_run('detail_guest_author');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('Guest 12', $result['author'] ?? null, (string) ($result['error'] ?? ''));
+}

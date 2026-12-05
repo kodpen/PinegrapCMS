@@ -338,7 +338,14 @@ function ws_task_checklist_detail($viewer, $task, $can_edit)
 
         if (ws_can_read_channel($viewer, $channel)) {
             $checks = ws_checks_map(array($message['id']));
-            $author = ($message['sender_kind'] === 'user') ? ws_person_name($message['sender_id']) : ws_app_sender((int) $message['sender_id'])['name'];
+            if ($message['sender_kind'] === 'user') {
+                $author = ws_person_name($message['sender_id']);
+            } elseif (($message['sender_kind'] === 'guest') && function_exists('ws_guest_sender')) {
+                // A list written by the guest of a room (guests.php).
+                $author = ws_guest_sender((int) $message['sender_id'])['name'];
+            } else {
+                $author = ws_app_sender((int) $message['sender_id'])['name'];
+            }
 
             $detail['message'] = array(
                 'id'      => (int) $message['id'],
