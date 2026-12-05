@@ -8556,6 +8556,7 @@
     "The system could not write to the files directory ({var:1}). Please configure the files directory so it can be written to.  For Unix, set the permissions for the directory to 777.  For Windows, give the anonymous web user rights to write, delete, and \"Delete subfolders and files\".": "Sistem dosyalar dizinine ({var:1}) yazamadı. Lütfen dosya dizinini, yazılabilmesi için yapılandırın. Unix için, dizinin izinlerini 777 olarak ayarlayın. Windows için, anonim web kullanıcısına yazma, silme ve \"Alt klasörleri ve dosyaları silme\" haklarını verin.",
     "The system status widget can run a deep database check whenever you ask it to.": "Sistem durumu widget'ından istediğin an derin veritabanı denetimi başlatabilirsin.",
     "The tab order could not be saved.": "Sekme sırası kaydedilemedi.",
+    "The table belongs to that channel: its readers read it already.": "Tablo o kanala ait: kanalı okuyanlar tabloyu zaten okuyor.",
     "The table could not be read.": "Tablo okunamadı.",
     "The table has a header row but no rows under it.": "Tablonun başlık satırı var ama altında satır yok.",
     "The table has no column {var:1}.": "Tabloda {var:1} sütunu yok.",
