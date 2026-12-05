@@ -42,3 +42,12 @@ function test_workspace_channel_briefing_counts_a_new_members_unread()
 	pg_assert_contains('$recap = $membership ? ws_recap_channel(', $source, 'the recap, and with it the summary, for every member');
 	pg_assert_false(strpos($source, "\$first_visit ? 0 : \$new_count") !== false, 'a member in the channel for under a week is not silenced');
 }
+
+// Files sent together are one message: the recap counts a group by its head,
+// as the sidebar, the catch-up line and the greeting do, so the morning
+// e-mail does not say "5 new messages" for five photos sent at once and the
+// summary is not offered for one message.
+function test_workspace_recap_counts_a_file_group_once()
+{
+	pg_assert_contains('ws_file_group_counted_sql()', workspace_briefing_test_source('ws_recap_channel'), 'the recap counts a group of files once');
+}

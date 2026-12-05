@@ -691,7 +691,9 @@ function ws_recap_channel($viewer, $channel, $since_id)
 
     foreach ((array) db_items("SELECT sender_kind, sender_id, COUNT(*) AS written FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND id > '" . $since_id . "' AND deleted_at = 0
-        AND kind <> 'system' AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')
+        AND kind <> 'system' AND sender_kind <> 'system' AND NOT (sender_kind = 'user' AND sender_id = '" . $me . "')"
+        // A group of files is one message, as the sidebar counts it.
+        . ws_file_group_counted_sql() . "
         GROUP BY sender_kind, sender_id") as $row) {
         $written = (int) $row['written'];
         $out['messages'] += $written;
