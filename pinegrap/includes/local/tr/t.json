@@ -7602,6 +7602,7 @@
     "The revision and the page print the same HTML.": "Sürüm ile sayfa aynı HTML'i basıyor.",
     "The revision could not be found.": "Sürüm bulunamadı.",
     "The revision could not be read.": "Sürüm okunamadı.",
+    "The revisions could not be read.": "Sürümler okunamadı.",
     "The rhythm is being worked out from your orders: {var:1} of {var:2} orders read. It appears here when every order has been read.": "Ritim siparişlerinizden hesaplanıyor: {var:2} siparişin {var:1} tanesi okundu. Her sipariş okunduğunda burada görünür.",
     "The rhythm is worked out from your orders by the scheduled jobs. It appears here after the next run.": "Ritim, zamanlanmış görevler tarafından siparişlerinizden hesaplanır. Bir sonraki çalışmadan sonra burada görünür.",
     "The rhythm settings have been saved.": "Ritim ayarları kaydedildi.",

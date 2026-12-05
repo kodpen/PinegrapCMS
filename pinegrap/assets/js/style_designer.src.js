@@ -89041,7 +89041,7 @@ const StyleDesigner = (function () {
 
         // The revisions section: the rows the server answered, kept here so
         // "Show more" extends the same list.
-        var revState = { rows: [], more: false, ready: true, loading: false, pageId: _sdRevisionPageId() };
+        var revState = { rows: [], more: false, ready: true, loading: false, failed: false, pageId: _sdRevisionPageId() };
 
         function revisionsHtml() {
             var html = '<div class="sd-snap-sect"><span class="bi bi-clock-history me-1"></span>' + esc(_sdT('Published revisions')) + '</div>';
@@ -89053,6 +89053,10 @@ const StyleDesigner = (function () {
             }
             if (revState.loading && !revState.rows.length) {
                 return html + '<div class="sd-snap-empty"><span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading…')) + '</div>';
+            }
+            // A read that failed is not a page without revisions.
+            if (revState.failed && !revState.rows.length) {
+                return html + '<div class="sd-snap-empty">' + esc(_sdT('The revisions could not be read.')) + '</div>';
             }
             // No row yet: the page was published before revisions were kept
             // (or copied from another page); the server records the stored
@@ -89097,14 +89101,17 @@ const StyleDesigner = (function () {
             _pgApiPost('revisions_list', { page_id: revState.pageId, before_no: beforeNo || 0 }).then(function (res) {
                 revState.loading = false;
                 if (!res || res.status !== 'success') {
+                    revState.failed = true;
                     if (res && res.message) sdToast(esc(res.message), 'error');
+                    renderList();
                     return;
                 }
+                revState.failed = false;
                 revState.ready = res.ready !== false;
                 revState.rows  = beforeNo ? revState.rows.concat(res.revisions || []) : (res.revisions || []);
                 revState.more  = !!res.more;
                 renderList();
-            }, function () { revState.loading = false; renderList(); });
+            }, function () { revState.loading = false; revState.failed = true; renderList(); });
         }
 
         function renderList() {
@@ -89215,8 +89222,10 @@ const StyleDesigner = (function () {
             });
         }
 
-        renderList();
+        // Asked for first, so the panel opens on "Loading…" rather than on
+        // the line a page without revisions gets.
         loadRevisions(0);
+        renderList();
         document.body.appendChild(panel);
         _sdTipAsk('history', _sdT('Every save is kept here. Open one to look at it, or bring it back.'), panel.querySelector('.sd-snap-hdr'), panel);
         // History opens on "This page" every time.
