@@ -7,7 +7,8 @@
  * News; today's conditions with every slope and lift; the slopes with a
  * page each, filtered by difficulty and area, and the lifts, both open or
  * closed as the staff set them each morning; lift passes, season passes
- * and rental as words and, when the shop is on, as products; the ski
+ * and rental as words and, when the shop is on, as products with guests'
+ * reviews and stars; the resort's Google reviews on the home page; the ski
  * school with lesson requests by lesson, level and age group, and lodging
  * with stay and group enquiries, which the visitor follows from their
  * account with the status and the resort's answers; the events by date
@@ -219,7 +220,7 @@ $skiresort_css = implode("\n", array(
 
 return array(
     'name'        => lang('Ski Resort'),
-    'version'     => '1.0.3',
+    'version'     => '1.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 135,
     'icon'        => 'bi-snow',
@@ -234,11 +235,17 @@ return array(
     'palettes'    => array('nordic', 'royal', 'sky'),
     'looks'       => array('minimal', 'layered'),
 
+    // What Publish switches on when it is off: the designed forms (the
+    // slopes, lifts, events, lesson requests and enquiries) and the shop
+    // (the passes, rental and their reviews).
+    'features'    => array('forms', 'commerce'),
+
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('Today\'s conditions, and the slopes and lifts with their difficulty, area and status, kept by the staff from a form.'),
-        lang('Lift passes, season passes and rental as words, and as products with the shop on.'),
+        lang('Lift passes, season passes and rental as words, and as products with the shop on, with guests\' reviews and stars under each one.'),
+        lang('The resort\'s Google rating and reviews on the home page once Google Reviews is set up.'),
         lang('Ski school lesson requests and lodging and group enquiries with their own page, status and the resort\'s answers.'),
         lang('Events by date, News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
     ),

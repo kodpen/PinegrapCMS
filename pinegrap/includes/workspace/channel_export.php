@@ -257,10 +257,14 @@ function ws_channel_export_task_due($task)
 
 /**
  * A task posted to the channel as one line: its number, title and status,
- * then its due date and people when it has them. A task the reader may not
- * see is only its number, as its card on the screen.
+ * then its due date and people when it has them. On a board with its own
+ * columns the status reads as the column's name with the status after it,
+ * as the card's pill names the column. A task the reader may not see is
+ * only its number, as its card on the screen.
  *
- * @param array $task number, title, status (its label), due ('' for none),
+ * @param array $task number, title, status (its label), column (the
+ *                    column's name, '' when it says no more than the
+ *                    status: ws_channel_stage_chip()), due ('' for none),
  *                    people (names), hidden
  * @return string
  */
@@ -272,7 +276,14 @@ function ws_channel_export_task_line($task)
         return lang(array('string' => 'Task: {var:1}', 'vars' => $number));
     }
 
-    $parts = array($number, trim((string) ($task['title'] ?? '')), (string) ($task['status'] ?? ''));
+    $status = (string) ($task['status'] ?? '');
+    $column = trim((string) ($task['column'] ?? ''));
+
+    if ($column !== '') {
+        $status = ($status !== '') ? $column . ' (' . $status . ')' : $column;
+    }
+
+    $parts = array($number, trim((string) ($task['title'] ?? '')), $status);
 
     if ((string) ($task['due'] ?? '') !== '') {
         $parts[] = lang(array('string' => 'Due: {var:1}', 'vars' => (string) $task['due']));
@@ -611,6 +622,7 @@ function ws_channel_export_tasks($viewer, $messages)
             'number' => ws_task_number($task_id),
             'title'  => (string) $task['title'],
             'status' => ws_task_status_label((string) $task['status']),
+            'column' => ws_channel_stage_chip(ws_task_stage($task), ws_task_status_label((string) $task['status'])),
             'due'    => ws_channel_export_task_due($task),
             'people' => $names,
         );

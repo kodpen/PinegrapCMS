@@ -8,11 +8,12 @@
  * health checks, medicine reviews, travel health, home delivery), the
  * health checks with their prices, being on duty and how to find the
  * pharmacy on duty when this one is closed, the about page, the questions
- * and getting here; the pharmacists with a page each and a vaccination or
+ * and getting here with the pharmacy's places on a map; the pharmacists with a page each and a vaccination or
  * a health check booked at a free time; a prescription request and a
  * question to the pharmacist the customer follows from their account,
  * with the status and the pharmacists' answers; health products in the
- * shop when the shop is on, never prescription medicine; a contact page
+ * shop when the shop is on, never prescription medicine, each product with
+ * its reviews and stars; a contact page
  * whose messages become conversations, Health Advice (the blog) filtered
  * by health topic with its post page, a newsletter, the sign-in and
  * account pages, a staff area (the new pharmacist form, the prescription
@@ -212,7 +213,12 @@ $pharmacy_css = implode("\n", array(
 
 return array(
     'name'        => lang('Pharmacy'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // requests, the pharmacists, the places and the contact page are, the
+    // map of the getting here page, and the shop the health products and
+    // their reviews are sold in.
+    'features'    => array('forms', 'maps', 'commerce'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -249,10 +255,10 @@ return array(
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
-        lang('Services with a page each, health checks with their prices and the duty nights with the way to the pharmacy on duty.'),
+        lang('Services with a page each, health checks with their prices, the duty nights with the way to the pharmacy on duty, and the pharmacy\'s places on a map.'),
         lang('Pharmacists with a page each, filtered by service, and vaccinations and health checks booked at a free time.'),
         lang('Prescription requests and questions to the pharmacist followed from the account, with the status and the answers.'),
-        lang('Health products in the shop, Health Advice by topic, a newsletter, an inbox, a staff area and a help page.'),
+        lang('Health products in the shop, each with its customers\' reviews and stars, Health Advice by topic, a newsletter, an inbox, a staff area and a help page.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -291,7 +297,7 @@ return array(
     // The template's own look: the pharmacy blocks' rules its pages place
     // and its prx- rules in one User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('pharmacy-readings', 'pharmacy-vaccines', 'pharmacy-schedule'), $pharmacy_css),
+        'css'   => pg_design_template_user_styles(array('pharmacy-readings', 'pharmacy-vaccines', 'pharmacy-schedule', 'locations-map'), $pharmacy_css),
         'fonts' => json_encode($pharmacy_fonts),
     ),
 );

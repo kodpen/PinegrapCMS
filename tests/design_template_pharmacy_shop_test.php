@@ -171,8 +171,9 @@ function test_pharmacy_shop_ids_and_classes()
 			pg_assert_false(strpos($c, 'opacity-') === 0, "no faded text ($c)");
 		}
 		$id = (string)($n['props']['id'] ?? '');
-		// A search section's id is its node id, so this covers them too.
-		if ($id !== '') pg_assert_true(strpos($id, 'rx-') === 0, "id $id is the template's");
+		// A search section's id is its node id, so this covers them too;
+		// the Comments widget's form fields keep the ids its script reads.
+		if ($id !== '' && strpos($id, 'comment_') !== 0) pg_assert_true(strpos($id, 'rx-') === 0, "id $id is the template's");
 	}
 }
 

@@ -14,7 +14,8 @@ description: Gym template (pinegrap-gym): classes and a timetable, trainers, pla
 - Group class booking is a request, as the Hotel's booking: a Class Bookings record (class, day, time by `?class=`, `?day=`, `?time=`), an office-only status, messages on the record page's Comments widget, `submitter_only` view, My Class Bookings, a staff list. The booking widget is not used for classes: a booking service has capacity 1 (`commerce/bookings-model.md`).
 - Personal training: `book_online` places the booking widget's starter beside a link to the request form ([[booking-templates]]).
 - Trainers are a collection (the Rooms pattern), filtered by `?focus=`.
-- Membership: the plans page links the join request (`?plan=`, a free trial pass as one answer) and stands without the shop. With the shop, membership products (`membership_days`) renew the buyer's membership and the `members` folder (access `membership`) holds the members' area, as Courses ([[design-template-courses]]). Only shop pages and `address_book` carry `requires => ecommerce`; shared parts never link them; My Account links the members' area only with the shop on.
+- Membership: the plans page links the join request (`?plan=`, a free trial pass as one answer) and stands without the shop. With the shop, membership products (`membership_days`) renew the buyer's membership and the `members` folder (access `membership`) holds the members' area, as Courses ([[design-template-courses]]). Only shop pages and `address_book` need the shop; the footer's Buy a Membership and My Account's members' area link show only with it on.
+- Unlimited renewed monthly and member reviews: [[design-template-gym-renewal-reviews]].
 - Not built (new behaviour): class capacity and waiting lists, check-in, recurring bookings, freezing a membership, payments per class.
 
 ## What is the pgy- look?

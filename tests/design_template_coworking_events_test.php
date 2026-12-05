@@ -87,7 +87,7 @@ function test_coworking_events_pages_and_folders()
 	$part = _test_cwe_load()['part'];
 	pg_assert_same(array('pages', 'widgets'), array_keys($part), 'the part returns pages and widgets');
 	$folders = array(
-		'events' => 'public', 'event' => 'public', 'event_new' => 'private', 'event_signup' => 'public',
+		'events' => 'public', 'event_calendar' => 'public', 'calendar_event' => 'public', 'event' => 'public', 'event_new' => 'private', 'event_signup' => 'public',
 		'signup_view' => 'registration', 'my_signups' => 'registration', 'staff_signups' => 'private',
 		'email_signup_new' => 'private', 'email_signup_received' => 'private',
 	);
@@ -100,6 +100,7 @@ function test_coworking_events_pages_and_folders()
 		if ($folder !== 'public') pg_assert_false($pages[$key]['sitemap'] ?? true, "$key: not in the sitemap");
 	}
 	pg_assert_false($pages['event']['sitemap'], 'the event page is a record page');
+	pg_assert_false($pages['calendar_event']['sitemap'], 'the calendar event page is a record page');
 	pg_assert_same('{{tab:email_reply}}', $pages['signup_view']['comments']['email_page'], 'messages are mailed');
 }
 
@@ -228,13 +229,45 @@ function test_coworking_events_links_and_dates()
 	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', $trees, $m);
 	$known = array_flip(array('home', 'plans', 'spaces', 'space', 'space_new', 'book_online', 'tour', 'office_enquiry',
 		'privacy', 'contact', 'my_account', 'staff', 'staff_tours', 'staff_enquiries', 'blog_new', 'inbox', 'blog', 'newsletter',
-		'forgot_password', 'email_reply', 'events', 'event', 'event_new', 'event_signup', 'signup_view', 'my_signups',
+		'forgot_password', 'email_reply', 'events', 'event_calendar', 'calendar_event', 'event', 'event_new', 'event_signup', 'signup_view', 'my_signups',
 		'staff_signups', 'email_signup_new', 'email_signup_received'));
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "{{page:$key}} names a template page");
 	$widgets = _test_cwe_load()['part']['widgets'];
 	$pages = _test_cwe_pages();
 	unset($pages['event_new']['form']['sample_records']);
 	pg_assert_false((bool)preg_match('/\b20\d\d-\d\d-\d\d\b/', json_encode(array($pages, $widgets))), 'no fixed date in a tree');
+}
+
+// The event calendar: the coming dates of every calendar, each opening the
+// calendar event page, with motion; the events page, My Account and the
+// footer lead to it, and a date leads to a sign-up.
+function test_coworking_events_calendar()
+{
+	$w = _test_cwe_load()['part']['widgets'];
+	$pages = _test_cwe_pages();
+	$cal = $w['event_calendar_view'];
+	pg_assert_same('event_calendar', $cal['page'], 'the calendar sits on the event calendar');
+	pg_assert_same('calendar_view', $cal['config']['regionType'], 'a calendar view');
+	pg_assert_same(array(), $cal['config']['calendar_ids'], 'every calendar of the site');
+	pg_assert_same('upcoming', $cal['config']['default_view'], 'the coming dates');
+	pg_assert_same('{{tab:calendar_event}}', $cal['config']['event_page_id'], 'a date opens the calendar event page');
+	pg_assert_true($cal['config']['empty_message'] !== '', 'words while no date is set');
+	pg_assert_same('starter', $cal['tree'], 'the editor\'s layout');
+	$ev = $w['event_calendar_event'];
+	pg_assert_same('calendar_event', $ev['page'], 'the event sits on the calendar event page');
+	pg_assert_same('calendar_event_view', $ev['config']['regionType'], 'a calendar event view');
+	pg_assert_same('starter', $ev['tree'], 'the editor\'s layout');
+	foreach (array('event_calendar', 'calendar_event') as $key) {
+		$nodes = array();
+		_test_cwe_nodes($pages[$key]['tree'], $nodes);
+		$fx = 0;
+		foreach ($nodes as $n) if (!empty($n['props']['_fx'])) $fx++;
+		pg_assert_true($fx >= 1, "$key: motion from the interactions");
+	}
+	pg_assert_contains('{{page:event_signup}}', json_encode($pages['calendar_event']['tree']), 'a date leads to a sign-up');
+	pg_assert_contains('{{page:event_calendar}}', json_encode($pages['events']['tree']), 'the events lead to the calendar');
+	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-coworking/parts.php';
+	pg_assert_contains('{{page:event_calendar}}', json_encode($footer()), 'the footer links the calendar');
 }
 
 // Ids carry cw-, classes are Bootstrap's or the template's, no faded text.

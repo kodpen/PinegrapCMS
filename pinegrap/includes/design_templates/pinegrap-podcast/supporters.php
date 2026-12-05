@@ -18,6 +18,10 @@
  * episode's player is the page's own static audio element: the staff put
  * the recording's file in place in the designer.
  *
+ * The Friend tier renewed monthly ($monthly_support) is a subscription:
+ * the shop charges the card again each month until the supporter pauses or
+ * cancels it from My Account, and each paid month renews the membership.
+ *
  * The gift is a product without membership days: it would renew the
  * buyer's own membership, so the network opens the recipient's year by
  * hand from the order.
@@ -47,7 +51,7 @@ $su_groups = array(
     'supporters' => array(
         'parent'      => 'root',
         'title'       => lang('Supporters'),
-        'description' => lang('Monthly support for the network, with bonus episodes for supporters, and a year of support as a gift.'),
+        'description' => lang('Monthly support for the network, with bonus episodes for supporters, a tier renewed monthly, and a year of support as a gift.'),
         'products'    => array(),
     ),
 );
@@ -70,6 +74,25 @@ foreach ($tiers as $su_key => $t) {
         )),
     );
 }
+// The Friend tier renewed monthly, in a group of its own so that its buy
+// box lists that one product.
+$su_groups['support_monthly'] = array(
+    'parent'      => 'supporters',
+    'title'       => $monthly_support['title'],
+    'description' => $monthly_support['text'],
+    'sort_order'  => ++$su_n,
+    'products'    => array(array(
+        'sku'             => $monthly_support['sku'],
+        'title'           => $monthly_support['title'],
+        'description'     => $monthly_support['text'] . ' ' . implode(' · ', $tiers['friend']['perks']),
+        'price'           => $monthly_support['price'],
+        'shippable'       => false,
+        'membership_days' => $monthly_support['days'],
+        'recurring'       => array('period' => 'Monthly'),
+        'featured'        => false,
+        'keywords'        => lang('support the podcast, monthly subscription, auto-renew, pay monthly, supporter'),
+    )),
+);
 foreach ($gift_memberships as $su_key => $g) {
     $su_groups['support_' . $su_key] = array(
         'parent'      => 'supporters',
@@ -92,7 +115,7 @@ $catalog = array(
     // The Details tab of every product's page.
     'details' => array(
         lang('Your support starts as soon as the order is paid; sign in with the address you paid with to hear the bonus episodes.'),
-        lang('A tier runs for a month: buy it again before it ends to keep the bonus episodes. A gift is opened for the person you name within one working day.'),
+        lang('A tier runs for a month: buy it again before it ends to keep the bonus episodes, or choose the tier renewed monthly. A gift is opened for the person you name within one working day.'),
         lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $su_groups,
@@ -116,6 +139,33 @@ foreach (array_keys($tiers) as $su_key) {
         $link(lang('Questions? Write to us'), '{{page:contact}}', 'btn btn-link btn-sm'),
     )));
 }
+
+// The Friend tier renewed monthly: what it is, its price and its buy box,
+// beside how it is paused or cancelled. It fades in as it scrolls into
+// view; without the shop the buy box is left out and the contact link
+// stays.
+$su_monthly_box = $el('div', 'p-4 p-lg-5 rounded-4 border', lang('Renewed Monthly'), array(
+    $row(array(
+        $col(array(
+            $icon_tile($monthly_support['icon'], 'mb-3'),
+            $heading('h2', lang('Rather not buy every month?'), 'ppd-display h3 mb-2'),
+            $para($monthly_support['text'], 'mb-3'),
+            $check_list(array(
+                lang('Everything a Friend of the Network gets'),
+                lang('Charged on the same day each month, with a receipt by e-mail'),
+                lang('Pause, resume or cancel it under My Account, My Subscriptions'),
+            ), 'list-unstyled small mb-0'),
+        ), '', '8'),
+        $col(array(
+            $el('p', 'mb-3', lang('Price'), array(
+                $span($money($monthly_support['price']), 'ppd-price display-6 fw-bold', lang('Value')),
+                $span(lang('a month'), 'small ms-1', lang('Label')),
+            )),
+            $widget('buy_monthly'),
+            $link(lang('Questions? Write to us'), '{{page:contact}}', 'btn btn-link btn-sm px-0'),
+        ), '', '4', '', '12', 'text-lg-end'),
+    ), '4', '', 'align-items-center'),
+));
 
 // The gift: what it is, its price, and its buy box.
 $su_gift = $gift_memberships['gift'];
@@ -153,6 +203,9 @@ $supporter_pages[] = array(
                 $row($su_tier_cards, '4'),
             )),
         ), $searchable('pd-tiers', lang('support, supporter, membership, tier, price, monthly, bonus episodes'))),
+        $fx($el('section', 'pb-5', lang('Renewed Monthly'), array(
+            $container(array($su_monthly_box)),
+        ), $searchable('pd-monthly', lang('subscription, renewed monthly, auto-renew, monthly payment, pause, cancel'))), $fade_in),
         $el('section', 'py-5 bg-body-tertiary', lang('What Supporters Get'), array(
             $container(array(
                 $row(array(
@@ -185,7 +238,7 @@ $supporter_pages[] = array(
                     ), '', '4'),
                     $col(array(
                         $el('div', 'accordion', lang('Questions'), array(
-                            $faq(1, lang('Does my support renew by itself?'), lang('No. A tier runs for a month from the day the order is paid; buy it again to keep the bonus episodes.'), lang('renew, cancel, subscription, automatic'), 'pd-support'),
+                            $faq(1, lang('Does my support renew by itself?'), lang('Only if you choose the tier renewed monthly: your card is charged each month until you pause or cancel it under My Account. Any other tier runs for a month from the day the order is paid; buy it again to keep the bonus episodes.'), lang('renew, cancel, subscription, automatic'), 'pd-support'),
                             $faq(2, lang('Where do I hear the bonus episodes?'), lang('In the supporters\' area: sign in with the address you paid with and the bonus episodes play in the browser.'), lang('bonus episodes, where, listen, sign in'), 'pd-support'),
                             $faq(3, lang('Can I support without paying online?'), lang('Yes. Write to us and we send you our bank details; your support starts when it arrives.'), lang('bank transfer, pay, without card'), 'pd-support'),
                         ), array('id' => 'pd-support')),
@@ -267,7 +320,7 @@ $supporter_pages[] = array(
                 $el('div', 'p-4 rounded-4 bg-primary-subtle d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3', lang('Renewal'), array(
                     $el('div', '', lang('Text'), array(
                         $heading('h2', lang('Keep your support going'), 'ppd-display h5 mb-1'),
-                        $para(lang('A tier runs for a month. Buy it again before it ends and the bonus episodes stay open without a gap.'), 'small mb-0'),
+                        $para(lang('A tier runs for a month. Buy it again before it ends, or choose the tier renewed monthly, and the bonus episodes stay open without a gap.'), 'small mb-0'),
                     )),
                     $link(lang('Compare the tiers'), '{{page:support}}', 'btn btn-primary rounded-pill px-4 text-nowrap'),
                 )),
@@ -400,6 +453,7 @@ $supporter_widgets = array();
 foreach (array_keys($tiers) as $su_key) {
     $supporter_widgets['buy_' . $su_key] = $su_buy_box('support_' . $su_key, lang('Become a supporter'));
 }
+$supporter_widgets['buy_monthly'] = $su_buy_box('support_monthly', lang('Support monthly'));
 $supporter_widgets['buy_gift'] = $su_buy_box('support_gift', lang('Give a year'));
 
 $supporter_widgets += array(
