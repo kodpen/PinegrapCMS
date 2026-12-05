@@ -12,6 +12,7 @@ description: The site's MCP servers in the Workspace API (api_mcp.php, PR #1800)
 
 ## Which code do the card and the API share?
 - `ws_mcp_save_check()` / `ws_mcp_save()`, `ws_mcp_tools_check()` / `ws_mcp_tools_save()`, `ws_mcp_refresh_check()` (also the first step of `ws_mcp_refresh_tools()`), `ws_mcp_probe_check()` / `ws_mcp_probe_address()`, `ws_mcp_server_state()`.
+- A credential field left empty on the card's change keeps the stored one only while the kind of sign-in, the host and the port stay the same (`ws_mcp_credential_kept()` in `ws_mcp_save_check()`, 2026-12-05): a token is never sent to another address's server; otherwise the form asks for it again.
 - The form sends every tool (one missing is off); the API passes `ws_mcp_tool_rules()` as the start, so it changes only the named ones. `unknown` and `refused` names are 422 in the API; the form drops them, as before.
 - Every write has dry_run, stopped after its check; a rehearsal asks no server (no probe, no tool read, no OAuth registration). The writes log in the session's name, so the API calls them inside `ws_api_as_owner()`.
 
