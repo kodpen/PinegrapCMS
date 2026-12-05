@@ -1,6 +1,6 @@
 ---
 name: form-screen-names-escaping
-description: Form panel screens escape form names, field labels and pick list choice labels; liveform select option labels are printed raw, option values stay raw
+description: Form panel screens escape form names, field labels and pick list choice labels; liveform select option labels are printed raw, option values are passed raw and escaped by liveform
 ---
 
 ## Which form screens escape stored names, and where?
@@ -10,8 +10,8 @@ description: Form panel screens escape form names, field labels and pick list ch
 - Edit Form List View and Edit Form Item View: the form name in the "Displays submitted forms from" line. Edit Form List View also escapes field labels in the "show by default" option and the browse field label.
 - Pinned by `tests/form_screen_names_escaping_test.php` (#3491).
 
-## Why is the pick list option value left raw?
-- liveform compares the stored value with the raw option value to mark the selected choice; an escaped value would never match a value with an apostrophe or `&`.
-- Known gap: a value containing `"` breaks its `value` attribute (`12" Pizza` posts `12`). liveform is shared with site output (`includes/fn/content.php`), so changing its select printing is a separate change.
+## Why is the pick list option value passed raw?
+- liveform compares the stored value with the raw option value to mark the selected choice, and escapes the value itself when it prints it (`output-escaping.md`); a pre-escaped value would never match one with an apostrophe or `&` and would show entities.
+- Until #13721 the select printed values raw: `12" Pizza` posted `12`, and a stored value outside the list (API, import) reached the panel as markup.
 
 Related: docs/memory/core/output-escaping.md

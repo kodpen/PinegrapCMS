@@ -1230,8 +1230,8 @@ function pg_shipment_status_class($status)
  * Labels are escaped here, because the select prints them as they are.
  *
  * A carrier the row keeps as typed (one the store does not know) is offered
- * too, so saving the screen keeps it; its value is escaped like its label,
- * because the select prints values as they are as well.
+ * too, so saving the screen keeps it; its value stays raw, because the
+ * select escapes values itself.
  *
  * @param  string $automatic the carrier name "Automatic" resolves to, or ''
  * @param  string $typed     the row's carrier when it is no key, or ''
@@ -1253,7 +1253,7 @@ function pg_shipment_carrier_options($automatic, $typed = '')
     }
 
     if (($typed !== '') && !isset($carriers[$typed])) {
-        $options[h($typed)] = h($typed);
+        $options[h($typed)] = $typed;
     }
 
     return $options;
