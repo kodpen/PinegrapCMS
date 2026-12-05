@@ -755,7 +755,10 @@ function ws_channel_export_print_message($message, $time_format)
         . h(date($time_format, (int) $message['timestamp'])) . '</div>';
 
     if (!empty($message['poll'])) {
-        $html .= '<p>' . h(ws_channel_export_poll_line(trim(strip_tags((string) $message['html'])), $message['poll'])) . '</p>';
+        // The question as text: the drawn HTML's entities decoded, so h()
+        // escapes it once.
+        $question = html_entity_decode(trim(strip_tags((string) $message['html'])), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $html .= '<p>' . h(ws_channel_export_poll_line($question, $message['poll'])) . '</p>';
     } elseif (!empty($message['approval'])) {
         $html .= '<p>' . h(ws_channel_export_approval_line($message['approval'])) . '</p>';
     } else {

@@ -201,3 +201,15 @@ function test_workspace_channel_export_markdown_writes_a_task_message()
 	pg_assert_contains("if (!ws_can_see_task(\$viewer, \$task, \$on)) {\n            \$lines[\$task_id] = array('number' => ws_task_number(\$task_id), 'hidden' => true);", $source, 'a hidden task keeps its number only');
 	pg_assert_contains("\$html .= '<div class=\"body ws-body\">' . (string) \$message['task_html'] . '</div>';", $source, 'the print page draws the card');
 }
+
+function test_workspace_channel_export_print_poll_question_escaped_once()
+{
+	$message = workspace_channel_export_test_message(1, 'Erdal', mktime(10, 0, 0, 11, 12, 2026), 'R&D budget?', array(
+		'html' => '<p>R&amp;D budget &lt;2027&gt;?</p>',
+		'poll' => array('options' => array(array('label' => 'Yes', 'count' => 2))),
+	));
+	$html = ws_channel_export_print_message($message, 'H:i');
+
+	pg_assert_contains('Poll: R&amp;D budget &lt;2027&gt;? — Yes 2', $html, 'the question is escaped once');
+	pg_assert_false(strpos($html, '&amp;amp;') !== false, 'no entity is escaped twice');
+}
