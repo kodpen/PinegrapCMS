@@ -714,6 +714,24 @@ function pg_visitor_partition_due()
 }
 
 /**
+ * Whether a failed opening of the coming months is worth a line in the
+ * activity log: the job tries again every hour, so the same error comes back
+ * until somebody acts on it. Only a failure after a look that did not fail,
+ * or with another error, is new.
+ *
+ * No database access.
+ *
+ * @param array  $previous pg_visitor_partition_last() before this look
+ * @param string $error    this look's error
+ * @return bool
+ */
+function pg_visitor_partition_failure_new($previous, $error)
+{
+    return !((isset($previous['state']) && ($previous['state'] === 'failed'))
+        && (isset($previous['error']) && ((string) $previous['error'] === (string) $error)));
+}
+
+/**
  * Open the months `visitors` does not have yet, up to
  * PG_VISITOR_PARTITION_AHEAD months after the current one: pmax is
  * reorganized into those months and a new, empty pmax.
@@ -726,6 +744,9 @@ function pg_visitor_partition_due()
  *
  * Takes the cleanup's lock, so it never runs during the cleanup, the move or
  * the rebuild.
+ *
+ * 'text' is the line for the activity log, only for a failure that is new
+ * (pg_visitor_partition_failure_new()).
  *
  * @return array('state' => 'busy'|'none'|'ready'|'opened'|'waiting'|'failed',
  *               'opened' => array, 'text' => string)
@@ -743,6 +764,7 @@ function pg_visitor_partition_open_run()
     }
 
     $last = pg_visitor_partition_last();
+    $previous = $last;
     $last['checked_at'] = time();
     $last['reason'] = '';
     $last['error'] = '';
@@ -780,10 +802,12 @@ function pg_visitor_partition_open_run()
                 } else {
                     $last['state'] = 'failed';
                     $last['error'] = $run['error'];
-                    $result['text'] = lang(array(
-                        'string' => 'Opening the coming months of the visitors table stopped: {var:1}. Visits are recorded all the same, in the partition for later visits.',
-                        'vars' => array($run['error']),
-                    ));
+                    $result['text'] = pg_visitor_partition_failure_new($previous, $run['error'])
+                        ? lang(array(
+                            'string' => 'Opening the coming months of the visitors table stopped: {var:1}. Visits are recorded all the same, in the partition for later visits.',
+                            'vars' => array($run['error']),
+                        ))
+                        : '';
                 }
             }
         }
