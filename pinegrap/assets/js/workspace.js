@@ -6839,6 +6839,13 @@
             var at = new Date(due.getTime() - wanted * 60000);
             var now = Date.now();
 
+            // Whole days keep the clock time across a daylight saving change,
+            // as ws_task_remind_target() does.
+            if (wanted > 0 && wanted % 1440 === 0) {
+                at = new Date(due.getTime());
+                at.setDate(at.getDate() - wanted / 1440);
+            }
+
             if (due.getTime() <= now) {
                 note.classList.add('ws-when-warn');
                 note.appendChild(document.createTextNode(t('remind_past')));
