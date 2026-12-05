@@ -351,6 +351,8 @@
     // itself, and where its choice is kept.
     var MAP = { w: 172, h: 104, pad: 6, boxes: 12 };
     var MAP_KEY = 'pg_wsf_map';
+    // Under this canvas width the strip has its narrow shape (drawStrip()).
+    var STRIP_NARROW = 480;
     // How long the pointer rests on an arrow before its "+" shows (ms).
     var PLUS_REST = 250;
 
@@ -1493,61 +1495,197 @@
         ui.map.addEventListener('pointermove', mapMove);
         ui.stage.appendChild(ui.map);
         drawStrip();
+
+        // The strip takes its narrow shape by the canvas's own width, not
+        // the window's: drawn again when the stage crosses STRIP_NARROW.
+        if (window.ResizeObserver) {
+            new window.ResizeObserver(function () {
+                if (stripNarrow() !== !!ui.stripNarrow) {
+                    drawStrip();
+                } else {
+                    stripLift();
+                }
+            }).observe(ui.stage);
+        }
+    }
+
+    // Whether the canvas is narrower than the strip's whole shape: under
+    // STRIP_NARROW px, a stage not laid out (0 px) counted wide.
+    function stripNarrow() {
+        var width = ui.stage ? ui.stage.clientWidth : 0;
+
+        return !state.embed && (width > 0) && (width < STRIP_NARROW);
+    }
+
+    // The map stands above the strip when the strip reaches under it (the
+    // narrow shape always; the whole strip on a canvas of a tablet or
+    // beside the side card): the map's 16 px inset, its width and 8 px.
+    function stripLift() {
+        if (!ui.strip || !ui.stage || !ui.strip.getBoundingClientRect) {
+            return;
+        }
+
+        var stage = ui.stage.getBoundingClientRect();
+        var strip = ui.strip.getBoundingClientRect();
+
+        ui.strip.classList.toggle('wsf-strip-lift', (strip.width > 0) && (strip.left - stage.left < 16 + MAP.w + 8));
     }
 
     // The strip centred over the canvas's bottom: Undo and Redo while the
-    // draft is edited; zoom out, the percent, zoom in and Fit; the data
-    // threads on the screen. An embedded drawing has the zoom and Fit
+    // draft is edited; zoom out, the percent, zoom in and Fit; Tidy, the
+    // data threads, Note and Map. An embedded drawing has the zoom and Fit
     // alone. Icon buttons with their names as tooltips, a pressed one by
-    // its quiet fill.
+    // its quiet fill. On a canvas under STRIP_NARROW px the tools used less
+    // go under More (stripMore()): Undo, Redo, the percent, Fit and Tidy
+    // as an icon stay. The tools sit in a row that scrolls sideways
+    // (.wsf-strip-row); More stands after it, so its menu is not clipped.
     function drawStrip() {
+        var narrow = stripNarrow();
+        var row = el('div', 'wsf-strip-row');
+        var more = [];
+
         K.clear(ui.strip);
+        ui.stripNarrow = narrow;
+        ui.strip.classList.toggle('wsf-strip-narrow', narrow);
+        ui.strip.appendChild(row);
         ui.undo = null;
         ui.redo = null;
 
         if (state.edit && !state.embed) {
             ui.undo = stripButton('fl_undo', 'bi-arrow-counterclockwise', function () { undo(true); });
             ui.undo.setAttribute('data-refocus', 'undo redo');
-            ui.strip.appendChild(ui.undo);
+            row.appendChild(ui.undo);
             ui.redo = stripButton('fl_redo', 'bi-arrow-clockwise', function () { undo(false); });
             ui.redo.setAttribute('data-refocus', 'redo undo');
-            ui.strip.appendChild(ui.redo);
-            ui.strip.appendChild(stripDivider());
+            row.appendChild(ui.redo);
+            row.appendChild(stripDivider());
         }
 
-        ui.strip.appendChild(stripButton('fl_zoom_out', 'bi-dash-lg', function () { zoomBy(1 / 1.2); }));
-        ui.strip.appendChild(ui.zoomLabel);
-        ui.strip.appendChild(stripButton('fl_zoom_in', 'bi-plus-lg', function () { zoomBy(1.2); }));
-        ui.strip.appendChild(stripButton('fl_fit', 'bi-arrows-fullscreen', function () { fit(); }));
+        var zoomOut = function () { zoomBy(1 / 1.2); };
+        var zoomIn = function () { zoomBy(1.2); };
+
+        if (narrow) {
+            more.push(['fl_zoom_in', 'bi-plus-lg', zoomIn], ['fl_zoom_out', 'bi-dash-lg', zoomOut]);
+        } else {
+            row.appendChild(stripButton('fl_zoom_out', 'bi-dash-lg', zoomOut));
+        }
+
+        row.appendChild(ui.zoomLabel);
+
+        if (!narrow) {
+            row.appendChild(stripButton('fl_zoom_in', 'bi-plus-lg', zoomIn));
+        }
+
+        row.appendChild(stripButton('fl_fit', 'bi-arrows-fullscreen', function () { fit(); }));
 
         ui.tidy = null;
         ui.mapButton = null;
+        ui.threadsButton = null;
 
         // The threads are drawn on the canvas only; the list says in words
         // what each box reads.
         if (!state.embed && state.flow) {
-            ui.strip.appendChild(stripDivider());
+            if (!narrow || addable()) {
+                row.appendChild(stripDivider());
+            }
 
             if (addable()) {
-                ui.tidy = K.lookButton('pg-button pg-button-ghost pg-button-sm wsf-tidy', t('fl_tidy'), 'bi-magic');
-                ui.tidy.title = t('fl_tidy_hint');
+                if (narrow) {
+                    ui.tidy = stripButton('fl_tidy', 'bi-magic', tidy);
+                    ui.tidy.classList.add('wsf-tidy');
+                } else {
+                    ui.tidy = K.lookButton('pg-button pg-button-ghost pg-button-sm wsf-tidy', t('fl_tidy'), 'bi-magic');
+                    ui.tidy.title = t('fl_tidy_hint');
+                    ui.tidy.addEventListener('click', tidy);
+                }
+
                 ui.tidy.setAttribute('data-refocus', 'tidy');
-                ui.tidy.addEventListener('click', tidy);
-                ui.strip.appendChild(ui.tidy);
+                row.appendChild(ui.tidy);
             }
 
-            ui.strip.appendChild(threadsButton());
+            if (narrow) {
+                more.push(['fl_threads', 'bi-bezier2', threadsToggle, 'threads']);
 
-            if (addable()) {
-                ui.strip.appendChild(stripButton('fl_note_add', 'bi-sticky', addNote));
+                if (addable()) {
+                    more.push(['fl_note_add_row', 'bi-sticky', addNote]);
+                }
+
+                more.push(['fl_map', 'bi-map', mapToggle, 'map']);
+            } else {
+                row.appendChild(threadsButton());
+
+                if (addable()) {
+                    row.appendChild(stripButton('fl_note_add', 'bi-sticky', addNote));
+                }
+
+                ui.mapButton = stripButton('fl_map', 'bi-map', mapToggle);
+                ui.mapButton.setAttribute('data-refocus', 'map');
+                row.appendChild(ui.mapButton);
             }
-
-            ui.mapButton = stripButton('fl_map', 'bi-map', mapToggle);
-            ui.mapButton.setAttribute('data-refocus', 'map');
-            ui.strip.appendChild(ui.mapButton);
         }
 
+        if (more.length) {
+            ui.strip.appendChild(stripMore(more));
+        }
+
+        stripLift();
         drawMap();
+    }
+
+    // More on the narrow strip: the look's menu opening upwards over the
+    // strip, one row a tool ([key, icon, action, checked-row name]); the
+    // data threads and the map are checked rows. Esc closes it and gives
+    // the focus back to More (the menu's own keys).
+    function stripMore(rows) {
+        var wrap = el('div', 'pg-menu-wrap wsf-strip-more');
+        var button = stripButton('fl_strip_more', 'bi-three-dots');
+        var menu = el('ul', 'menu pg-menu-end');
+
+        button.setAttribute('data-bs-toggle', 'menu');
+        button.setAttribute('data-bs-placement', 'top-end');
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('data-refocus', 'strip-more');
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', t('fl_strip_more'));
+        rows.forEach(function (row) {
+            var item = K.button('menu-item pg-link-body-emphasis', t(row[0]), row[1]);
+            var line = el('li');
+
+            line.setAttribute('role', 'none');
+            item.setAttribute('role', 'menuitem');
+            item.setAttribute('data-strip-tool', row[0]);
+
+            if (row[3]) {
+                item.appendChild(K.icon('bi-check-lg', 'menu-item-check'));
+                item.setAttribute('role', 'menuitemcheckbox');
+
+                if (row[3] === 'threads') {
+                    ui.threadsButton = item;
+                    stripPressed(item, state.threads);
+                } else {
+                    ui.mapButton = item;
+                }
+            }
+
+            item.addEventListener('click', row[2]);
+            line.appendChild(item);
+            menu.appendChild(line);
+        });
+        wrap.appendChild(button);
+        wrap.appendChild(menu);
+
+        return wrap;
+    }
+
+    // A strip tool pressed or not: a button by aria-pressed (its quiet
+    // fill), a checked row of More by aria-checked and its tick.
+    function stripPressed(button, on) {
+        if (button.getAttribute('role') === 'menuitemcheckbox') {
+            button.setAttribute('aria-checked', on ? 'true' : 'false');
+            button.classList.toggle('selected', !!on);
+        } else {
+            button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
     }
 
     function stripButton(key, iconName, action) {
@@ -5105,23 +5243,31 @@
     }
 
     function threadsButton() {
-        var button = stripButton('fl_threads', 'bi-bezier2');
+        var button = stripButton('fl_threads', 'bi-bezier2', threadsToggle);
 
-        button.setAttribute('aria-pressed', state.threads ? 'true' : 'false');
+        ui.threadsButton = button;
+        stripPressed(button, state.threads);
         button.setAttribute('data-refocus', 'threads');
-        button.addEventListener('click', function () {
-            state.threads = !state.threads;
-            button.setAttribute('aria-pressed', state.threads ? 'true' : 'false');
-            drawData();
-
-            try {
-                window.localStorage.setItem('pg_wsf_threads', state.threads ? 'all' : 'focus');
-            } catch (error) {
-                // Not kept: not pressed again next time.
-            }
-        });
 
         return button;
+    }
+
+    // Data threads on the strip or in its More menu: shown or not, the
+    // choice kept.
+    function threadsToggle() {
+        state.threads = !state.threads;
+
+        if (ui.threadsButton) {
+            stripPressed(ui.threadsButton, state.threads);
+        }
+
+        drawData();
+
+        try {
+            window.localStorage.setItem('pg_wsf_threads', state.threads ? 'all' : 'focus');
+        } catch (error) {
+            // Not kept: not pressed again next time.
+        }
     }
 
     // What each box reads, in words under its heading in the outline: the
@@ -8438,7 +8584,7 @@
         ui.map.classList.toggle('d-none', !shown);
 
         if (ui.mapButton) {
-            ui.mapButton.setAttribute('aria-pressed', shown ? 'true' : 'false');
+            stripPressed(ui.mapButton, shown);
         }
 
         if (!shown) {
@@ -13433,7 +13579,10 @@
         } else if ((dot !== -1) || (comma !== -1)) {
             var mark = (dot !== -1) ? '.' : ',';
             var parts = digits.split(mark);
-            var grouped = parts.slice(1).every(function (part) { return part.length === 3; });
+            // The first group holds one to three digits and no leading
+            // nought, as on the server: 0.125 and 1234.567 group no
+            // thousands.
+            var grouped = /^[1-9][0-9]{0,2}$/.test(parts[0]) && parts.slice(1).every(function (part) { return part.length === 3; });
 
             decimal = (grouped && ((parts.length > 2) || (mark !== siteDecimal()))) ? ((mark === '.') ? ',' : '.') : mark;
 

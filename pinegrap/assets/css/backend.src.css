@@ -31827,7 +31827,7 @@ html.ws-flow-layer-on body {
     backdrop-filter: blur(16px);
   }
   .wsf-app.wsf-side-open .wsf-strip {
-    left: calc((100% - 334px) / 2);
+    right: 342px;
   }
   /* The List view beside an open card (a run's, a trial's): the rows end
      before it, so none lies under it. */
@@ -33024,6 +33024,23 @@ html.ws-flow-layer-on body {
 .pgc-stage.pg-look-tools {
   height: 380px;
 }
+/* The wide strip beside the narrow one (a phone's canvas, More open). */
+.pg-look-tools-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.pg-look-tools-pair > .pg-look-tools {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+.pg-look-tools-pair > .pg-look-tools-narrow {
+  flex: 0 1 320px;
+}
+.menu.pg-look-strip-menu {
+  inset: auto 0 calc(100% + 4px) auto;
+}
 .pg-look-tools .wsf-palette-panel {
   display: flex;
 }
@@ -33147,7 +33164,8 @@ html.ws-flow-layer-on body {
   position: absolute;
   top: 50%;
   left: 50%;
-  max-width: 26rem;
+  width: max-content;
+  max-width: min(26rem, calc(100% - 32px));
   padding: var(--ws-space-4);
   transform: translate(-50%, -50%);
   color: var(--pg-fg-2);
@@ -33571,19 +33589,58 @@ html.ws-flow-layer-on body {
   opacity: 0.5;
 }
 /* The bottom strip (drawStrip()): centred 16 px over the canvas's bottom,
-   44 px high; Undo and Redo, the zoom and Fit, the data threads. */
+   44 px high; Undo and Redo, the zoom and Fit, Tidy, the data threads,
+   Note and Map. Never wider than the canvas less 8 px a side: tools that
+   still do not fit (a long translated word) scroll sideways in their one
+   row (.wsf-strip-row) from the first tool, with no scrollbar drawn. On
+   a canvas under 480 px the tools used less go under More
+   (.wsf-strip-more), after the row so its menu is not clipped. The
+   buttons keep 28 px on a touch screen too: 40 px ones would not fit the
+   narrow shape on a 320 px phone, so the strip's 44 px height is the
+   finger's target. */
 .wsf-strip {
   position: absolute;
   z-index: 4;
+  right: 8px;
   bottom: 16px;
-  left: 50%;
+  left: 8px;
   display: flex;
   align-items: center;
   gap: 2px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
   height: 44px;
+  margin-inline: auto;
   padding: 0 8px;
-  transform: translateX(-50%);
+}
+.wsf-strip-row {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   white-space: nowrap;
+}
+.wsf-strip-row::-webkit-scrollbar {
+  display: none;
+}
+.wsf-strip-row > *,
+.wsf-strip-more {
+  flex: none;
+}
+/* More open: its menu over the map and the add card. */
+.wsf-strip:has(> .wsf-strip-more.show) {
+  z-index: 6;
+}
+/* The narrow shape, or a strip reaching under the map (stripLift()): the
+   map stands above the strip (its bottom at the strip's top plus 8 px),
+   so neither covers the other. */
+.wsf-strip-narrow ~ .wsf-map,
+.wsf-strip-lift ~ .wsf-map {
+  bottom: 68px;
 }
 /* The map (drawMap()): a 172 by 104 px card at the canvas's bottom left,
    the flow's boxes as small blocks, the part on screen framed. */
