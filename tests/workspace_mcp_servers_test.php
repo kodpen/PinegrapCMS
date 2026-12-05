@@ -68,3 +68,19 @@ function test_workspace_mcp_servers_read_with_own_account_keeps_the_sites_conver
 		'the site\'s own read keeps what it agreed on');
 }
 
+// A credential left empty on the form is kept. It was kept when the address
+// moved to another host too, so the token made for one service was sent to
+// whatever server the new address named. It is kept only while the kind of
+// sign-in and the host stay the same, as a server's OAuth sign-in already
+// ends when its address changes.
+function test_workspace_mcp_servers_credential_kept_only_for_the_same_host()
+{
+	$server = array('auth_kind' => 'bearer', 'url' => 'https://api.example.com/mcp');
+
+	pg_assert_true(ws_mcp_credential_kept($server, 'bearer', 'https://api.example.com/mcp'), 'the same address');
+	pg_assert_true(ws_mcp_credential_kept($server, 'bearer', 'https://API.example.com/v2/mcp'), 'another path on the same host');
+	pg_assert_true(!ws_mcp_credential_kept($server, 'bearer', 'https://other.example.net/mcp'), 'another host');
+	pg_assert_true(!ws_mcp_credential_kept($server, 'bearer', 'https://api.example.com:8443/mcp'), 'another port');
+	pg_assert_true(!ws_mcp_credential_kept($server, 'header', 'https://api.example.com/mcp'), 'another kind of sign-in');
+	pg_assert_true(!ws_mcp_credential_kept(null, 'bearer', 'https://api.example.com/mcp'), 'a new server keeps nothing');
+}

@@ -1243,6 +1243,33 @@ function ws_mcp_server_state($server)
 }
 
 /**
+ * May a server's stored credential stand for a field left empty? Only while
+ * the kind of sign-in and the server's host and port stay the same: a token
+ * made for one service is never sent to another address's server. Pure.
+ *
+ * @param array|null $server the server changed, null for a new one
+ * @param string     $kind   the kind of sign-in posted
+ * @param string     $url    the address posted
+ * @return bool
+ */
+function ws_mcp_credential_kept($server, $kind, $url)
+{
+    if (!$server || ((string) $server['auth_kind'] !== (string) $kind)) {
+        return false;
+    }
+
+    $origin = function ($address) {
+        $parts = parse_url(trim((string) $address));
+
+        return is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) . ':' . (int) ($parts['port'] ?? 443) : '';
+    };
+
+    $before = $origin($server['url'] ?? '');
+
+    return ($before !== ':443') && ($before === $origin($url));
+}
+
+/**
  * The checks a server meets before it is added or changed, and what is
  * written once it passes them. A credential left empty keeps the stored one
  * while the sign-in kind stays the same.
@@ -1293,8 +1320,8 @@ function ws_mcp_save_check($server, $post)
     }
 
     // The credential: what was typed, or what is kept when the field was
-    // left empty and the kind did not change.
-    $kept = ($server && ($server['auth_kind'] === $kind)) ? ws_mcp_secret_decode($server['secret'] ?? '') : array();
+    // left empty and neither the kind nor the host changed.
+    $kept = ws_mcp_credential_kept($server, $kind, $out['url']) ? ws_mcp_secret_decode($server['secret'] ?? '') : array();
     $secret = array();
 
     if ($problem === '') {
