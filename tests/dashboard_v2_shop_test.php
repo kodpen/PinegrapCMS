@@ -383,6 +383,70 @@ function test_dashboard_v2_shop_salesmap_free_orders_are_not_no_sales()
 	pg_assert_false(isset(((array) $data['shades'])['TR-06']), 'no step without revenue');
 }
 
+// A country the store's countries table does not list is collected under
+// its code alone (an imported order to Germany on a store listing only its
+// own country); its row and tip name the country, not "DE".
+function test_dashboard_v2_shop_salesmap_world_names_a_country_missing_from_the_table()
+{
+	$collect = array(
+		'status' => 'ok', 'home' => 'US', 'home_name' => 'United States', 'home_map' => '',
+		'periods' => array('d30' => array(
+			'total' => 30000, 'count' => 3,
+			'countries' => array(
+				'US' => array('code' => 'US', 'name' => 'United States', 'total' => 20000, 'count' => 2),
+				'DE' => array('code' => 'DE', 'name' => 'DE', 'total' => 10000, 'count' => 1),
+			),
+			'regions' => array(),
+		)),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
+	$name = pg_geo_country_label('', 'DE');
+
+	pg_assert_true($name !== 'DE', 'the code has a name');
+	pg_assert_same($name, $data['rows'][1]['text'], 'the row names the country');
+	pg_assert_same($name, explode("\n", $data['places'][1]['text'])[0], 'so does its tip');
+	parse_str((string) parse_url($data['rows'][1]['url'], PHP_URL_QUERY), $query);
+	pg_assert_same('DE', $query['billing_country_code'] ?? null, 'the link still opens that country');
+}
+
+// A two-letter value no country has ("EU" from a marketplace, a typo) is
+// kept as its own row but is no country of the world map: it took the
+// darkest step from the countries drawn, and alone it drew an empty map.
+function test_dashboard_v2_shop_salesmap_world_skips_codes_of_no_country()
+{
+	$collect = array(
+		'status' => 'ok', 'home' => 'US', 'home_name' => 'United States', 'home_map' => '',
+		'periods' => array('d30' => array(
+			'total' => 310000, 'count' => 6,
+			'countries' => array(
+				'EU' => array('code' => 'EU', 'name' => 'EU', 'total' => 200000, 'count' => 3),
+				'US' => array('code' => 'US', 'name' => 'United States', 'total' => 90000, 'count' => 2),
+				'DE' => array('code' => 'DE', 'name' => 'Germany', 'total' => 20000, 'count' => 1),
+			),
+			'regions' => array(),
+		)),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same(array('US' => 4, 'DE' => 2), (array) $data['shades'], 'only countries are ranked');
+	pg_assert_same(3, count($data['rows']), 'EU keeps its row');
+
+	unset($collect['periods']['d30']['countries']['US'], $collect['periods']['d30']['countries']['DE']);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same('', $data['map_url'], 'no empty world map');
+	pg_assert_same(array(), $data['places']);
+}
+
+// Greece is EL in EU VAT and customs data: an imported order carrying it is
+// Greece, not a country of its own beside GR.
+function test_dashboard_v2_shop_sales_map_greece_el()
+{
+	pg_assert_same('GR', pg_sales_map_iso_code('EL'));
+	pg_assert_same('GR', pg_sales_map_iso_code('el'));
+	pg_assert_same('GB', pg_sales_map_iso_code('UK'), 'the United Kingdom\'s UK as before');
+}
+
 // The cards read the widgets' own queries: one definition of an order, an
 // offer list and a currency list.
 function test_dashboard_v2_shop_cards_share_the_widget_queries()

@@ -64,9 +64,15 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
 
     // Only a place with a code can be shaded (a country on the world map, a
     // province on the home map), so sales without one do not move the steps.
-    $steps = pg_sales_map_steps(array_filter($entries, function ($entry) {
-        return (string) $entry['code'] !== '';
-    }));
+    // On the world map the code must be a country's: a two-letter value no
+    // country has ("EU", a typo) keeps its row only.
+    $countries = $on_map ? array() : pg_sales_map_iso_countries();
+    $drawn = function ($entry) use ($on_map, $countries) {
+        $code = (string) $entry['code'];
+
+        return $on_map ? ($code !== '') : isset($countries[$code]);
+    };
+    $steps = pg_sales_map_steps(array_filter($entries, $drawn));
     $shades = array();
     $rows = array();
     $places = array();
@@ -88,18 +94,22 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
                 $on_map ? (string) ($entry['country'] ?? '') : $code);
         }
 
+        // A country the store's table does not list was collected under its
+        // code alone; it is named from the code, never shown as "DE".
+        $label = $on_map ? (string) $entry['name'] : pg_geo_country_label(((string) $entry['name'] === $code) ? '' : (string) $entry['name'], $code);
+
         // A region by its tip with cities, a country by its name in the
         // panel language. A country the world file has no outline for keeps
         // its row; the renderer skips an id it cannot find.
         // A place whose orders came to nothing takes no step but still sold.
-        if ($code !== '') {
+        if ($drawn($entry)) {
             if (isset($steps[$key])) {
                 $shades[$code] = (int) $steps[$key];
             }
 
             $places[$code] = array(
                 'id'   => $code,
-                'text' => pg_dashboard_v2_salesmap_tip($on_map ? $entry : array('name' => pg_geo_country_label((string) $entry['name'], $code)) + $entry),
+                'text' => pg_dashboard_v2_salesmap_tip($on_map ? $entry : array('name' => $label) + $entry),
                 'url'  => $url);
         }
 
@@ -107,7 +117,7 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
             // A country row in the panel language unless the store renamed
             // it (pg_geo_country_label()); the link keeps the stored name.
             $row = array(
-                'text'  => $on_map ? (string) $entry['name'] : pg_geo_country_label((string) $entry['name'], $code),
+                'text'  => $label,
                 'value' => (float) $entry['total'],
                 'note'  => pg_dashboard_v2_money($entry['total']),
             );
