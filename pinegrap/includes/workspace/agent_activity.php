@@ -60,6 +60,46 @@ function ws_agent_activity_keys($agent)
 }
 
 /**
+ * The SQL condition over ws_ai_requests for the requests of registry
+ * agents: every value their rows may carry (ws_agent_activity_keys()), an
+ * older app:<id> row only on a message, as the API's agent filter reads it
+ * (ws_api_assistant_requests_registry_where()): an application's proposal
+ * carries app:<api app id> too, never on a message, and is no agent's
+ * request. Pure.
+ *
+ * @param array[] $agents kind, id
+ * @return string '' when none of them is a registry agent
+ */
+function ws_agent_activity_where($agents)
+{
+    $plain = array();
+    $older = array();
+
+    // The keys are built from integer ids, so they need no escaping.
+    foreach ((array) $agents as $agent) {
+        foreach (ws_agent_activity_keys($agent) as $key) {
+            if (strpos($key, 'app:') === 0) {
+                $older[] = "'" . $key . "'";
+            } else {
+                $plain[] = "'" . $key . "'";
+            }
+        }
+    }
+
+    $parts = array();
+
+    if (!empty($plain)) {
+        $parts[] = "(agent IN (" . implode(', ', $plain) . "))";
+    }
+
+    if (!empty($older)) {
+        $parts[] = "(agent IN (" . implode(', ', $older) . ") AND message_id > 0)";
+    }
+
+    return empty($parts) ? '' : '(' . implode(' OR ', $parts) . ')';
+}
+
+/**
  * The registry agent's id a ws_ai_requests.agent value names, in either
  * shape. Pure.
  *
@@ -351,9 +391,12 @@ function ws_agent_token_limit_text($used, $limit)
  * @param bool  $message_open false when the request's message was deleted or
  *                            is in an earlier version of the conversation
  *                            (ws_agent_request_message_refusal())
+ * @param bool  $can_post     false when the reader may no longer write in the
+ *                            request's channel (ws_can_post_channel()): asking
+ *                            again is asking there
  * @return array cancel, retry, knock (bool)
  */
-function ws_agent_activity_actions($viewer, $row, $agent, $message_open = true)
+function ws_agent_activity_actions($viewer, $row, $agent, $message_open = true, $can_post = true)
 {
     $none = array('cancel' => false, 'retry' => false, 'knock' => false);
 
@@ -366,9 +409,36 @@ function ws_agent_activity_actions($viewer, $row, $agent, $message_open = true)
 
     return array(
         'cancel' => in_array($status, array('queued', 'sent', 'running'), true),
-        'retry'  => ($status === 'failed') && $active && $message_open && ((int) ($row['message_id'] ?? 0) > 0) && ((int) ($row['channel_id'] ?? 0) > 0),
+        'retry'  => ($status === 'failed') && $active && $message_open && $can_post && ((int) ($row['message_id'] ?? 0) > 0) && ((int) ($row['channel_id'] ?? 0) > 0),
         'knock'  => ($status === 'queued') && $active && ((string) ($agent['kind'] ?? '') === 'app') && ((string) ($agent['door_kind'] ?? '') === 'push'),
     );
+}
+
+/**
+ * Whether a failed request was asked again already: a newer request of the
+ * same agent on the same message is still waiting or being answered. Its
+ * Ask again would queue a second one beside it. Pure.
+ *
+ * @param array   $row  ws_ai_requests: id, message_id
+ * @param array[] $rows the same agent's requests: id, status, message_id
+ * @return bool
+ */
+function ws_agent_activity_asked_again($row, $rows)
+{
+    $message_id = (int) ($row['message_id'] ?? 0);
+
+    if ($message_id <= 0) {
+        return false;
+    }
+
+    foreach ((array) $rows as $other) {
+        if (((int) ($other['message_id'] ?? 0) === $message_id) && ((int) ($other['id'] ?? 0) > (int) ($row['id'] ?? 0))
+            && (ws_agent_activity_bucket((string) ($other['status'] ?? '')) === 'waiting')) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -442,15 +512,9 @@ function ws_agent_activity_place($row, $channel_name, $can_read)
  */
 function ws_agent_activity_read_counts($agents)
 {
-    $keys = array();
+    $where = ws_agent_activity_where($agents);
 
-    foreach ((array) $agents as $agent) {
-        foreach (ws_agent_activity_keys($agent) as $key) {
-            $keys[] = "'" . e($key) . "'";
-        }
-    }
-
-    if (empty($keys) || !ws_ai_schema_ready()) {
+    if (($where === '') || !ws_ai_schema_ready()) {
         return array();
     }
 
@@ -458,7 +522,7 @@ function ws_agent_activity_read_counts($agents)
     $tokens = ws_ai_tokens_ready() ? ', SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out' : '';
     $rows = (array) db_items("SELECT agent, status, (created_at > '" . ($now - 7 * 86400) . "') AS week, COUNT(*) AS n" . $tokens . "
         FROM ws_ai_requests
-        WHERE agent IN (" . implode(', ', $keys) . ") AND created_at > '" . ($now - 30 * 86400) . "'
+        WHERE " . $where . " AND created_at > '" . ($now - 30 * 86400) . "'
         GROUP BY agent, status, week");
     $counts = ws_agent_activity_counts($rows);
 
@@ -741,10 +805,9 @@ function ws_agent_activity_cancel($viewer, $row, $agent)
 {
     $reason = lang(array('string' => 'Stopped by {var:1}.', 'vars' => ws_person_name((int) $viewer['id'])));
 
-    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(mb_substr($reason, 0, 250)) . "', ai_state = NULL, answered_at = '" . time() . "'
-        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
-
-    if ((int) mysqli_affected_rows(db::$con) <= 0) {
+    // The shared cancel also lets a flow's agent box waiting on the request
+    // go on now, not at its hourly look.
+    if (!ws_agent_request_cancel((int) $row['id'], $reason)) {
         return lang('The request had already ended.');
     }
 
@@ -779,7 +842,15 @@ function ws_agent_activity_retry($viewer, $row, $agent)
         return $refused;
     }
 
-    $rows = ws_agent_reach_rows(ws_channel((int) $row['channel_id']));
+    // Asking again is asking in the channel: one who left it, lost it or
+    // sees it archived may not.
+    $channel = ws_channel((int) $row['channel_id']);
+
+    if (!is_array($channel) || !ws_can_post_channel($viewer, $channel)) {
+        return lang('You cannot write in this channel.');
+    }
+
+    $rows = ws_agent_reach_rows($channel);
     $channel_row = null;
 
     foreach ($rows as $candidate) {
@@ -794,10 +865,16 @@ function ws_agent_activity_retry($viewer, $row, $agent)
         return lang('The channel no longer allows this agent.');
     }
 
-    $keys = array_map(function ($key) {
-        return "'" . e($key) . "'";
-    }, ws_agent_activity_keys($agent));
-    $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE agent IN (" . implode(', ', $keys) . ") AND created_at > '" . (time() - 3600) . "'");
+    // A second press, or a second person, while the first new request waits.
+    $newer = (array) db_items("SELECT id, status, message_id FROM ws_ai_requests
+        WHERE " . ws_agent_activity_where(array($agent)) . " AND message_id = '" . (int) $row['message_id'] . "' AND id > '" . (int) $row['id'] . "'
+            AND status IN ('queued', 'sent', 'running')");
+
+    if (ws_agent_activity_asked_again($row, $newer)) {
+        return lang('The agent is already being asked about this message again.');
+    }
+
+    $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE " . ws_agent_activity_where(array($agent)) . " AND created_at > '" . (time() - 3600) . "'");
     $apps = array_values(array_filter(array_map(function ($candidate) {
         return (int) $candidate['app_id'];
     }, $rows)));
@@ -889,12 +966,16 @@ function ws_agent_activity_block($self_url, $viewer, $agent, $counts, $form = nu
     }
 
     $lines = '';
+    $open = ws_agent_activity_open($agent);
 
-    foreach (ws_agent_activity_open($agent) as $row) {
+    foreach ($open as $row) {
         $state = ws_agent_request_state($row);
         $channel = ((int) $row['channel_id'] > 0) ? ws_channel((int) $row['channel_id']) : null;
         $place = ws_agent_activity_place($row, is_array($channel) ? (string) $row['channel_name'] : null, is_array($channel) && ws_can_read_channel($viewer, $channel));
-        $may = ws_agent_activity_actions($viewer, $row, $agent, ((string) $row['status'] !== 'failed') || (ws_agent_request_message_check($row) === ''));
+        $failed = ((string) $row['status'] === 'failed');
+        $may = ws_agent_activity_actions($viewer, $row, $agent, !$failed || (ws_agent_request_message_check($row) === ''),
+            !$failed || (is_array($channel) && ws_can_post_channel($viewer, $channel)));
+        $may['retry'] = $may['retry'] && !ws_agent_activity_asked_again($row, $open);
         $asker = ((int) $row['requested_by'] > 0) ? ws_person_name((int) $row['requested_by']) : '';
         $button = function ($action, $label, $theme) use ($form, $row) {
             return ($form !== null)

@@ -2353,6 +2353,7 @@
     "The agent did not take it within a day.": "Ajan bunu bir gün içinde almadı.",
     "The agent gave no answer within {var:1} hours.": "Ajan {var:1} saat içinde cevap vermedi.",
     "The agent gave no answer.": "Ajan cevap vermedi.",
+    "The agent is already being asked about this message again.": "Ajana bu mesaj zaten yeniden soruluyor.",
     "The agent may no longer answer in that channel.": "Ajan artık o kanalda yanıt veremez.",
     "The agent reads its instructions from the site; this text only tells it where to look.": "Ajan talimatlarını siteden kendisi okur; bu metin yalnız nereye bakacağını söyler.",
     "The agent waits on its request queue and answers as itself when its @handle is called in a channel.": "Ajan istek kuyruğunda bekler; bir kanalda @adı çağrılınca kendi adıyla yanıt verir.",
