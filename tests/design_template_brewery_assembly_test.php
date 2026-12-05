@@ -55,7 +55,7 @@ function test_brewery_assembly_template_offered()
 	pg_assert_same(129, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the shop\'s catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'club'), array_keys($tpl['folders']));
 	pg_assert_same('membership', $tpl['folders']['club']['access'], 'a Beer Club term opens the club folder');
 	pg_assert_same('organic', $tpl['look']);

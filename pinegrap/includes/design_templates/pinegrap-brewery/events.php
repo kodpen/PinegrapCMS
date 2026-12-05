@@ -20,6 +20,10 @@
  * leaves when an event has none. Featured is the brewery's own choice
  * (office use only): the home page shows the featured events to come.
  *
+ * The calendar page lays the month out from the site's Calendars: the
+ * tastings and events the brewery adds there, each opening the calendar's
+ * event page. Its two widgets keep the layout the editor gives them.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -52,8 +56,9 @@ $event_pages[] = array(
             $container(array(
                 $bw_filter_bar('events', lang('Event Kind'), 'kind', $event_kind_titles),
                 $widget('events_list'),
-                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                $el('p', 'd-flex flex-wrap column-gap-4 row-gap-2 mt-4 mb-0', lang('Text'), array(
                     $link(lang('See the events already held'), '{{page:past_events}}', 'fw-semibold link-primary'),
+                    $link(lang('See the month in the calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
                 )),
             )),
         )),
@@ -130,6 +135,52 @@ $event_pages[] = array(
         'event_form'),
 );
 
+// The month of tastings and events, read from the site's Calendars: what
+// the brewery adds there is laid out by day, each event opening the
+// calendar's event page.
+$event_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Tastings and Events Calendar'),
+    'meta_description' => lang('The month in the taproom at a glance: tastings, live music, quiz nights and beer releases by day.'),
+    'tree'             => $page(array(
+        $page_header(lang('Tastings and Events Calendar'), lang('The month in the taproom at a glance. Choose a day\'s event to see when it starts and what it costs to come in.')),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $fx($el('div', '', lang('Month'), array($widget('calendar'))), $fade_in),
+                $rise($el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 p-4 mt-4 rounded-4 bg-body-tertiary', lang('Private Tastings'), array(
+                    $el('div', '', lang('Text'), array(
+                        $heading('h2', lang('A tasting of your own?'), 'pbw-display h5 mb-1'),
+                        $para(lang('Private tastings are booked at a free time, for a group of friends or a team.'), 'text-body-secondary mb-0'),
+                    )),
+                    $link(lang('Book a Private Tasting'), '{{page:book_online}}', 'btn btn-primary rounded-pill px-4'),
+                ))),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the events as a list'), '{{page:events}}', 'fw-semibold link-primary'),
+                )),
+            )),
+        ), $searchable('bw-calendar', lang('calendar, dates, this month, tasting, live music, quiz, beer release'))),
+    )),
+);
+
+// One event of the calendar, the page its days link to.
+$event_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('A tasting or an event in the taproom: the date, the time, where and what is on.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Calendar Event'), array(
+            $container(array(
+                $fx($el('div', '', lang('Event Details'), array($widget('calendar_event'))), $fade_in),
+            )),
+        )),
+    )),
+);
+
 // ── Widgets ─────────────────────────────────────────────────────────────
 
 $event_widgets = array(
@@ -200,6 +251,31 @@ $event_widgets = array(
             ),
         )),
         'tree'   => $event_list(),
+    ),
+    // The calendar: the month of every calendar of the site, a day's
+    // events linking the calendar event page.
+    'calendar' => array(
+        'page'   => 'calendar',
+        'slug'   => lang('calendar'),
+        'config' => array(
+            'regionType'    => 'calendar_view',
+            'default_view'  => 'monthly',
+            'week_start'    => 'monday',
+            'event_page_id' => '{{tab:calendar_event}}',
+            'empty_message' => lang('Nothing is in the calendar this month yet. Join the newsletter to hear about the next tasting first.'),
+        ),
+        'tree'   => 'starter',
+    ),
+
+    // One event of the calendar, with the way back to the month.
+    'calendar_event' => array(
+        'page'   => 'calendar_event',
+        'slug'   => lang('calendar-event'),
+        'config' => array(
+            'regionType'        => 'calendar_event_view',
+            'not_found_message' => lang('This event could not be found. It may have been moved or called off.'),
+        ),
+        'tree'   => 'starter',
     ),
 );
 
