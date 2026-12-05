@@ -167,9 +167,10 @@ $public_pages[] = array(
             )),
         )),
 
-        // What every order comes with.
+        // What every order comes with, and after it the market's own Google
+        // reviews, which show once Google Reviews is set up.
         $el('section', 'py-5 border-top', lang('Promises'), array(
-            $container(array($promise_row())),
+            $container(array($promise_row(), $widget('google_reviews'))),
         )),
 
         // How it works, in four steps beside a picture.
@@ -298,7 +299,7 @@ $public_pages[] = array(
             $photo('returns', 1200, 900), lang('A parcel being taped shut for its return'), true, lang('returns, refund, exchange, money back'), 'py-5 bg-body-tertiary'),
         $market_band('reviews', lang('Reviews'), lang('Tell the maker what you think'),
             lang('Every maker\'s page carries the reviews of the people who bought from them; we read every one, and so do they.'),
-            array(lang('Stars and a few words on the maker\'s page'), lang('Photos of the piece at home are welcome'), lang('A problem goes to Help, not a review: we answer it faster')),
+            array(lang('Stars and a few words on the maker\'s page or under the piece you bought'), lang('Photos of the piece at home are welcome'), lang('A problem goes to Help, not a review: we answer it faster')),
             $photo('review', 1200, 900), lang('A handmade bowl of fruit on a kitchen table'), false, lang('reviews, ratings, feedback')),
         $market_strip(lang('Something wrong with an order?'), lang('Tell us from your account: we answer every request and you can follow it there.'), lang('Help with an Order'), '{{page:help}}'),
         $shared('maker_band'),
@@ -554,6 +555,67 @@ $public_pages[] = array(
 
 // The home page's lists (home_sellers, home_posts) belong to the parts
 // that build those lists; this part places no widget of its own.
-$public_widgets = array();
+$public_widgets = array(
+
+    // The market's Google rating and its newest reviews, under the promises
+    // of the home page. The widget draws nothing until a Places key and the
+    // market's Place ID are saved, and this layout shows only while Google
+    // returns reviews. Google asks for each review's author and its link,
+    // and for "Google Maps" beside what is shown without a map.
+    'google_reviews' => array(
+        'page'   => 'home',
+        'slug'   => lang('google-reviews'),
+        'config' => array('regionType' => 'google_reviews'),
+        'tree'   => $widget_root(array(
+            $el('div', 'mt-5 pt-5 border-top', lang('Google Reviews'), array(
+                $el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 mb-4', lang('Section Header'), array(
+                    $el('div', '', lang('Title'), array(
+                        $para(lang('What buyers say'), 'pmk-eyebrow text-uppercase fw-semibold text-primary mb-2'),
+                        $heading('h2', lang('Reviews on Google'), 'h3 fw-semibold mb-0'),
+                    )),
+                    $el('p', 'd-flex flex-wrap align-items-center gap-2 mb-0', lang('Rating'), array(
+                        $icon('bi-star-fill', 'text-warning'),
+                        $span('4.8', 'fs-5 fw-bold', lang('Average Rating'), $bind('__place_rating')),
+                        $el('span', 'small text-body-secondary', lang('Number of ratings'), array(
+                            $span('120', '', lang('Number'), $bind('__place_review_count')),
+                            $span(' ' . lang('ratings'), '', lang('Label')),
+                        )),
+                    )),
+                )),
+                $row(array($loop(array($col(array(
+                    $el('article', 'card h-100 border-0 shadow-sm rounded-4', lang('Review'), array(
+                        $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+                            $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Author'), array(
+                                $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '44', 'height' => '44',
+                                    '_attrs' => array($attr('referrerpolicy', 'no-referrer'), $attr('loading', 'lazy')),
+                                    '_bindings' => array('src' => '__review_author_photo', 'eo_visible_if' => 'review_has_photo'))),
+                                $el('div', '', lang('Name and time'), array(
+                                    $link(lang('Author name'), '#', 'd-block fw-semibold link-body-emphasis text-decoration-none', array(),
+                                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_author_url', 'text' => '__review_author_name'))),
+                                    $span(lang('2 weeks ago'), 'small text-body-secondary', lang('When'), $bind('__review_relative_time')),
+                                )),
+                            )),
+                            $el('p', 'small mb-2', lang('Review rating'), array(
+                                $icon('bi-star-fill', 'text-warning'),
+                                $span('5', 'ms-1 fw-semibold', lang('Rating'), $bind('__review_rating')),
+                                $span('/5', 'text-body-secondary', lang('Out of')),
+                            )),
+                            $el('p', 'mb-4 flex-grow-1', lang('Review text'), array(), array('text' => lang('Review text'),
+                                '_bindings' => array('text' => '__review_text', 'eo_visible_if' => 'review_has_text'))),
+                            $link(lang('Read on Google Maps'), '#', 'small link-body-emphasis', array(),
+                                array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_url'))),
+                        )),
+                    ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+                ), '6', '4')))), '4'),
+                $el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 small', lang('Attribution'), array(
+                    $link(lang('See all reviews on Google Maps'), '#', 'link-body-emphasis', array(),
+                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__place_maps_url'))),
+                    $span('Google Maps', 'text-body-secondary notranslate', lang('Google attribution'),
+                        array('_attrs' => array($attr('translate', 'no')), '_bindings' => array('text' => '__google_attribution'))),
+                )),
+            ), $show_when('has_reviews')),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);
