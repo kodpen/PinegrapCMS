@@ -714,8 +714,9 @@ function pg_label_kargonomi_time($data, $status)
 
 /**
  * The PDF in an answer of GET /shipments/{id}/barcode, which the reference
- * calls base64 without an example: the body as a PDF, as base64, or the
- * first text of its JSON that is either. Pure.
+ * calls base64 without an example: the body as a PDF, as base64, as a
+ * JSON string of base64, or the first text of its JSON that is either.
+ * Pure.
  *
  * @param string $body
  * @param array  $data the JSON answer, array() when it is none
@@ -724,6 +725,12 @@ function pg_label_kargonomi_time($data, $status)
 function pg_label_kargonomi_document($body, $data)
 {
     $texts = array((string) $body);
+    $string = json_decode((string) $body);
+
+    // A JSON string body ("JVBERi0…") is the base64 text in quotes.
+    if (is_string($string)) {
+        $texts[] = $string;
+    }
 
     array_walk_recursive($data, function ($value) use (&$texts) {
         if (is_string($value) && (strlen($value) > 20)) {

@@ -615,3 +615,13 @@ function test_carrier_label_kargonomi_province_found_by_its_code()
 
 	pg_assert_same(array('GET /states', 'GET /cities/3'), $sent, 'the districts of Afyonkarahisar are read');
 }
+
+// The label answer may be the base64 text as a JSON string.
+function test_carrier_label_kargonomi_label_as_a_json_string()
+{
+	$pdf = "%PDF-1.4\n" . str_repeat('label ', 20) . "\n%%EOF";
+
+	pg_assert_same($pdf, pg_label_kargonomi_document(json_encode(base64_encode($pdf)), array()));
+	pg_assert_same($pdf, pg_label_kargonomi_document(base64_encode($pdf), array()), 'a bare base64 body as before');
+	pg_assert_same('', pg_label_kargonomi_document(json_encode('not a label'), array()));
+}
