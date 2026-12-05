@@ -170,9 +170,12 @@ function ws_channel_briefing($viewer, $channel, $membership)
     // What happened since the last visit beyond the bare count of messages:
     // decisions, tasks handed over or finished, a customer who wrote, an
     // approval waiting. When there is any of that, it is said in one line
-    // in place of the count.
-    $recap = (!$first_visit && $membership) ? ws_recap_channel($viewer, $channel, $last_read) : null;
-    $recap_line = ($recap && ws_recap_says_more($recap)) ? ws_recap_sentence($recap) : '';
+    // in place of the count. Read for every member, a new one too: joining
+    // sets the read mark to the channel's newest message, so what came after
+    // it is news and Pinegrap AI's summary of it is offered; only the line is
+    // left to the welcome on a first visit.
+    $recap = $membership ? ws_recap_channel($viewer, $channel, $last_read) : null;
+    $recap_line = (!$first_visit && $recap && ws_recap_says_more($recap)) ? ws_recap_sentence($recap) : '';
 
     // ── the readings that are true now ──
 
@@ -319,9 +322,12 @@ function ws_channel_briefing($viewer, $channel, $membership)
         'recap'    => $offer ? array('since_id' => $last_read, 'messages' => $recap['messages']) : null,
         'key'      => $channel_id . ':' . $today,
         // What the channel screen shows: one line of what came while the
-        // reader was away.
+        // reader was away. A member in the channel for under a week who has
+        // not written yet is greeted as a newcomer, but what came after they
+        // joined is still unread: the sidebar counts it, and so does the
+        // line. A reader with no read mark has none counted ($new_count 0).
         'catchup'  => ws_channel_catchup(array(
-            'messages'      => $first_visit ? 0 : $new_count,
+            'messages'      => $new_count,
             'mentions'      => count($mention_ids),
             'overdue'       => $overdue,
             'first_unread'  => $first_unread,

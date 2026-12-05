@@ -1,0 +1,44 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the channel greeting and "while you were away"
+ * (includes/workspace/briefing.php): what the catch-up line and the recap
+ * count, who a count of messages names, and the handed-over tasks the
+ * dashboard greeting weighs. The functions read for their source here are
+ * not run: they read the database.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The module files hold functions and constants only; loading them runs nothing.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+// The source of one function, from its declaration to its closing brace.
+function workspace_briefing_test_source($function)
+{
+	$reflection = new ReflectionFunction($function);
+	$lines = file((string) $reflection->getFileName());
+
+	return implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+}
+
+// A member who joined a few days ago and has not written yet still reads
+// messages that came after joining (the join sets the read mark to the
+// channel's newest message): the catch-up line counts them and the summary is
+// offered. Only somebody with no read mark at all has nothing counted.
+function test_workspace_channel_briefing_counts_a_new_members_unread()
+{
+	$source = workspace_briefing_test_source('ws_channel_briefing');
+
+	pg_assert_contains("'messages'      => \$new_count,", $source, 'the catch-up line counts the unread of every member');
+	pg_assert_contains('$recap = $membership ? ws_recap_channel(', $source, 'the recap, and with it the summary, for every member');
+	pg_assert_false(strpos($source, "\$first_visit ? 0 : \$new_count") !== false, 'a member in the channel for under a week is not silenced');
+}
