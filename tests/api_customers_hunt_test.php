@@ -137,3 +137,46 @@ function test_api_customers_search_escapes_the_text()
 	pg_assert_true(strpos($sql, "LIKE '%O\\'Brien%'") !== false, 'the quote is escaped');
 	pg_assert_true(strpos($sql, "LIKE '%50\\\\%%'") !== false, 'the percent sign stands for itself');
 }
+
+// The lines of a function, to read which calls it makes.
+function api_customers_hunt_test_source($name)
+{
+	$function = new ReflectionFunction($name);
+	$lines = file($function->getFileName());
+
+	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+}
+
+// The opt-in a write sends, as the stored flag: null when it was not sent.
+function test_api_customers_opt_in_sent()
+{
+	pg_assert_same(null, api_customer_opt_in_sent(array()), 'not sent, not written');
+	pg_assert_same('1', api_customer_opt_in_sent(array('opt_in' => true)), 'true opts in');
+	pg_assert_same('0', api_customer_opt_in_sent(array('opt_in' => false)), 'false opts out');
+}
+
+// Every other writer (Create and Edit Contact, the e-mail preferences, the
+// sign-up, İYS) gives all contacts of an address one opt-in status, and the
+// campaigns read contacts.opt_in per record. An opt-out sent through the API
+// changed one record only, so the person kept getting campaigns through
+// another record of the same address. Both writes now pass the status sent on
+// to the address's other contacts, after the rehearsal's stop.
+function test_api_customers_opt_in_reaches_every_contact_of_the_address()
+{
+	$sync = api_customers_hunt_test_source('api_customer_sync_opt_in');
+
+	pg_assert_true(strpos($sync, "pg_audit_fetch_by('contacts', 'email_address'") !== false, 'the other records are read for the Audit Trail');
+	pg_assert_true(strpos($sync, 'UPDATE contacts SET opt_in') !== false, 'their opt-in is written');
+	pg_assert_true(strpos($sync, "pg_audit_record_many('update', 'contacts'") !== false, 'and recorded');
+
+	foreach (array('api_customers_create', 'api_customers_update') as $handler) {
+
+		$source = api_customers_hunt_test_source($handler);
+		$stop = strpos($source, 'api_dry_run_stop(');
+		$call = strpos($source, 'api_customer_sync_opt_in(');
+
+		pg_assert_true(($call !== false) && ($stop !== false) && ($call > $stop), $handler . ' passes the opt-in on after the rehearsal stop');
+		pg_assert_true(strpos($source, 'api_customer_opt_in_sent($params)') !== false, $handler . ' passes on only an opt-in that was sent');
+
+	}
+}
