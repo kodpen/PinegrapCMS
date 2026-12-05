@@ -29,6 +29,9 @@ description: A workflow table of a channel (ws_wtables.channel_id, 11.0.191): ri
 - "Belongs to" card (`#ws-wt-home`, `ws_wtable_home_card()`): the channel or "Your own table"; for a manager a "Move to" select (My own tables, channels from `ws_wtable_home_choices()`), `wt_action=table_home`. Under the name "Table of the channel x · Can edit" (`ws_wtable_home_note()`).
 - Shares card: the maker may be chosen, the home channel is not offered.
 
+## Does it show in the conversation?
+- Its card (`channel-table-card.md`): made with the table from Insert's "Add a table" window (`channel-table-window.md`); a table made or moved in Data gets one from its screen's "⋯" › "Show in the channel". The paperclip makes no table (owner 2026-12-04, `workflow/decisions-made-workspace-56.md`).
+
 ## API and webhooks?
 - `POST /workspace/tables/{id}/home` {`channel_id`} (`workspace.tables.home`): the person's own (team devices session, no MCP tool, no assistant), dry run. Create takes `channel_id`; the Claude app only where it may be asked (`ws_api_channel_or_404()`, `ws_api_wtable_reachable()`). `WorkspaceTable.channel_id`; list scope `channels`.
 - Row webhooks: a public unarchived home channel first (`ws_wtable_event_channels()`), then public shares.
