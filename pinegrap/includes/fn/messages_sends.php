@@ -417,9 +417,11 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             break;
 
         case 'automatic':
-            // One recipient per profile send: the first is the message.
+            // One recipient per profile send: the first is the message. A
+            // recipient who opted out is dropped before the send and the
+            // campaign completes with none: Completed, not waiting.
             $state = "(CASE WHEN r.failed = 1 THEN 'failed' WHEN r.complete = 1 THEN 'sent' WHEN c.status = 'paused' THEN 'paused'
-                WHEN c.status = 'cancelled' THEN 'cancelled' ELSE 'queued' END)";
+                WHEN c.status = 'cancelled' THEN 'cancelled' WHEN c.status = 'complete' THEN 'completed' ELSE 'queued' END)";
             $source = "'profile'";
             $select = "c.id AS rid, c.id * 8 + $number AS sid, c.created_timestamp AS at, 'email' AS channel, 'message' AS row_kind,
                 r.email_address AS recipient, c.subject AS what, 'profile' AS source, $state AS state,
