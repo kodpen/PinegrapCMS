@@ -62,6 +62,7 @@
 - bug-hunt-areas-api-calendars.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
 - bug-hunt-areas-api-customers.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left [decision: here]
 - bug-hunt-areas-api-folders.md: Bug hunt of the external API folders resource (includes/api/resources/folders.php, PR #13615): what was read, the three faults fixed, what read clean
+- bug-hunt-areas-api-menus.md: Bug hunt of the external API's menus (2026-12-05, #13645): includes/api/resources/menus.php, rights, item order and nesting, links; no fault fixed, what read clean, what was left
 - bug-hunt-areas-api-new-routes.md: The bug hunt of the API routes and MCP tools new in 2026.11.0 (VS8, WQ8, LJ6, SJ6, DV6, share links; PR of 2026-11-24): the two queue faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-api-shared-layer.md: The bug hunt of the external API's shared layer (fault, manners, response, router, preconditions, idempotency; channel message 10241, area c, PR #10615): three faults fixed, what was read clean
 - bug-hunt-areas-api-store.md: Bug hunt of the external API store reference data (includes/api/resources/store.php, PR #13613): four faults fixed, what read clean
