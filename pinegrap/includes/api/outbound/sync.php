@@ -1816,9 +1816,7 @@ function mp_sync_ship_pending($account) {
 				// pass, that pass must not send Picking for a package that is
 				// Picking already - they refuse it, and the refusal would stop
 				// the shipment.
-				db("UPDATE marketplace_order_map
-					SET remote_status = 'Picking', approved = 1, updated_timestamp = UNIX_TIMESTAMP()
-					WHERE id = '" . e($map_id) . "'");
+				db(mp_sync_accepted_sql($map_id));
 
 				$package['remote_status'] = 'Picking';
 
@@ -2013,9 +2011,7 @@ function mp_sync_approve($account, $package, $order_id) {
 
 	if ($result['ok']) {
 
-		db("UPDATE marketplace_order_map SET approved = 1, last_error = '',
-				updated_timestamp = UNIX_TIMESTAMP()
-			WHERE id = '" . e($map_id) . "'");
+		db(mp_sync_accepted_sql($map_id));
 
 		return;
 
@@ -2037,6 +2033,21 @@ function mp_sync_approve($account, $package, $order_id) {
 		SET last_error = '" . e(mb_substr((string)$result['error'], 0, 500)) . "',
 			updated_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . e($map_id) . "'");
+
+}
+
+// The map row of a package the marketplace accepted: approved, and Picking
+// (the word n11 and Trendyol both use for an accepted package) while the row
+// still reads Created, so the Imported orders card, the shipment report and
+// the invoice push (mp_invoice_push_plan() asks for Picking) read it as
+// accepted before the next pull brings the status. A status the row moved to
+// meanwhile is kept.
+function mp_sync_accepted_sql($map_id) {
+
+	return "UPDATE marketplace_order_map
+		SET remote_status = IF(remote_status = 'Created', 'Picking', remote_status),
+			approved = 1, last_error = '', updated_timestamp = UNIX_TIMESTAMP()
+		WHERE id = '" . e((int)$map_id) . "'";
 
 }
 

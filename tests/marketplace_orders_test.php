@@ -266,3 +266,26 @@ function test_marketplace_orders_parcel_is_announced_once_shipped()
 
 	pg_assert_contains('mp_order_apply_tracking($order_id, $package, $account, $stage);', $source);
 }
+
+// An accepted package reads Picking on its map row at once, whichever pass
+// accepted it: the automatic acceptance left it Created until the next pull,
+// so the invoice the ERP issued for it in the same pass never pushed
+// Invoiced (mp_invoice_push_plan() asks for Picking). A status the row moved
+// to meanwhile is kept.
+function test_marketplace_orders_an_accepted_package_reads_picking()
+{
+	$sql = mp_sync_accepted_sql(42);
+
+	pg_assert_contains("remote_status = IF(remote_status = 'Created', 'Picking', remote_status)", $sql);
+	pg_assert_contains('approved = 1', $sql);
+	pg_assert_contains("WHERE id = '42'", $sql);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
+
+	foreach (array('function mp_sync_approve(', 'function mp_sync_ship_pending(') as $name) {
+		$start = strpos($source, $name);
+		$end = strpos($source, "\nfunction ", $start + 10);
+
+		pg_assert_contains('db(mp_sync_accepted_sql($map_id));', substr($source, $start, $end - $start), $name);
+	}
+}
