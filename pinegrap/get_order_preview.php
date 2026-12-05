@@ -1386,12 +1386,19 @@ function get_order_preview_content($properties) {
             $output_billing_information .= h($billing_address_2) . '<br />';
         }
 
-        if ($billing_city) {
-            $output_billing_information .= h($billing_city) . ', ';
+        // The parts the address does not have leave no lone comma behind,
+        // as on the receipt.
+        $billing_city_line = pg_order_receipt_city_line($billing_city, $billing_state, $billing_zip_code);
+
+        if ($billing_city_line !== '') {
+            $output_billing_information .= h($billing_city_line) . '<br />';
         }
 
-        $output_billing_information .= h($billing_state) . ' ' . h($billing_zip_code) . '<br />
-            ' . h(pg_geo_country_label_site($billing_country)) . '<br />';
+        $billing_country_label = pg_geo_country_label_site($billing_country);
+
+        if ((string) $billing_country_label !== '') {
+            $output_billing_information .= h($billing_country_label) . '<br />';
+        }
 
         if ($billing_phone_number) {
             $output_billing_information .= h(lang('Phone')) . ': ' . h($billing_phone_number) . '<br />';
