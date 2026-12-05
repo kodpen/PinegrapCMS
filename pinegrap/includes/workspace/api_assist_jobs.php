@@ -406,15 +406,18 @@ function ws_assist_api_changes_propose($params)
         }
     }
 
-    // The job's limit of changes, as its own propose_change keeps it.
-    $config = ws_assist_job_settings($job);
+    // The job's limit of changes, counted as its own loop counts it
+    // (ws_assist_start()): the box's limit held to the site's day.
+    $config = json_decode((string) $job['config'], true);
     $held = array();
+    $proposed = 0;
 
     foreach ((array) db_items("SELECT record_type, action, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'") as $change) {
         $held[$change['record_type'] . ':' . $change['action'] . ':' . (int) $change['record_id']] = true;
+        $proposed++;
     }
 
-    $max = ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), count($held));
+    $max = ws_assist_changes_cap((int) (is_array($config) ? ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT) : WS_ASSIST_CHANGES_DEFAULT), $proposed);
 
     foreach ($checked['rows'] as $row) {
         $key = $row['type'] . ':' . $row['action'] . ':' . (int) $row['record_id'];
