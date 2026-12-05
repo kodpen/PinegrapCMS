@@ -90,3 +90,17 @@ function test_ws_guest_link_choice_error_refuses_a_time_not_offered_or_too_long(
 	// Offered for short links, longer than a guest's link is made for.
 	pg_assert_true(ws_guest_link_choice_error('timed', 31536000, $durations) !== '');
 }
+
+function test_ws_guest_clean_text_leaves_no_fence_title_or_command_at_a_line_start()
+{
+	// Each mark taken once left the rest of a doubled one behind.
+	pg_assert_same('hello', ws_guest_clean_text('``````hello'));
+	pg_assert_same('Warning', ws_guest_clean_text('::::::Warning'));
+	pg_assert_same('help', ws_guest_clean_text('//help'));
+	pg_assert_same("one\ntwo", ws_guest_clean_text("one\n``` ```two"));
+}
+
+function test_ws_guest_clean_text_keeps_marks_inside_a_line()
+{
+	pg_assert_same('see a/b and ```x```', ws_guest_clean_text('see a/b and ```x```'));
+}

@@ -1121,8 +1121,14 @@ function ws_guest_clean_text($text)
     $text = preg_replace('/<[@#!][a-z_]*:?\d*>/i', '', $text);
     $text = str_replace(array('<', '>'), array('‹', '›'), $text);
 
-    // Titled blocks, code fences and commands are not a guest's either.
-    $text = preg_replace('/^\s*(:::|```|\/)/mu', '', $text);
+    // Titled blocks, code fences and commands are not a guest's either. Taken
+    // until none is left: one pass left "```" of "``````" behind.
+    do {
+        $before = $text;
+        $text = preg_replace('/^\s*(:::|```|\/)/mu', '', $text);
+    } while (is_string($text) && ($text !== $before));
+
+    $text = (string) $text;
 
     return trim(mb_substr($text, 0, WS_GUEST_MESSAGE_MAX));
 }
