@@ -1671,6 +1671,7 @@
     "Brotli toggle failed": "Brotli ayarı değiştirilemedi",
     "Brotli updated to {var:1}.": "Brotli {var:1} olarak güncellendi.",
     "Brought back.": "Geri alındı.",
+    "Brought in from the Trello board {var:1}: {var:2}, {var:3} labels, {var:4} comments.": "{var:1} Trello panosundan içe aktarıldı: {var:2}, {var:3} etiket, {var:4} yorum.",
     "Brow & Lash Lift": "Kaş ve Kirpik Lifting",
     "Brow shaping": "Kaş şekillendirme",
     "Brown Butter Cookie": "Esmer Tereyağlı Kurabiye",

@@ -2420,6 +2420,7 @@
     "{var:1} tasks have nobody on them: the person they were meant for was not found (a department without a lead, or somebody no longer in the team).": "{var:1} görev kimseye verilmedi: verilecek kişi bulunamadı (lideri olmayan bir departman ya da artık ekipte olmayan biri).",
     "{var:1} tasks here are waiting on something.": "Buradaki {var:1} görev bir şey bekliyor.",
     "{var:1} tasks in this channel are due today.": "Bu kanalda {var:1} görevin son günü bugün.",
+    "{var:1} tasks in {var:2} columns": "{var:2} sütunda {var:1} görev",
     "{var:1} tasks were finished here in the last seven days.": "Son yedi günde burada {var:1} görev bitirildi.",
     "{var:1} tasks · written {var:2}": "{var:1} görev · yazıldı {var:2}",
     "{var:1} tasks · {var:2} notes": "{var:1} görev · {var:2} not",

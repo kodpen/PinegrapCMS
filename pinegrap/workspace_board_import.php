@@ -14,9 +14,16 @@
  *        the preview of the stage this session made, again
  *   POST JSON: { step: 'discard', token, stage }
  *        removes the stage, nothing written
+ *   POST JSON: { step: 'import', token, stage, lists, members, archived, channel }
+ *        the first call makes the channel (the New channel window's fields
+ *        in channel), its columns and labels; every call writes the next
+ *        cards for a few seconds and answers done, next, total
+ *   POST JSON: { step: 'finish', token, stage }
+ *        the summary line in the new channel; the stage goes
  *
- * Nothing is written to the workspace by these steps. The work is done in
- * includes/workspace/board_import.php and board_import_trello.php.
+ * Nothing is written before the import step. The work is done in
+ * includes/workspace/board_import.php, board_import_trello.php and
+ * board_import_write.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -77,7 +84,7 @@ if (!is_array($request)) {
 }
 
 // The keys read as text; one sent as a list or an object counts as not given.
-foreach (array('token', 'step', 'stage') as $import_key) {
+foreach (array('token', 'step', 'stage', 'archived') as $import_key) {
     if (isset($request[$import_key]) && !is_scalar($request[$import_key])) {
         unset($request[$import_key]);
     }
@@ -158,6 +165,46 @@ if ($step === 'discard') {
 
 if ($step === 'preview') {
     ws_board_import_answer(ws_board_import_preview($viewer, $stage, $stage_token));
+}
+
+if ($step === 'import') {
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(60);
+    }
+
+    // The first call makes the channel; a later one goes on where the
+    // progress file says, whatever choices it carries.
+    $progress = ws_board_import_progress($stage);
+
+    if ($progress === null) {
+        $begun = ws_board_import_begin($viewer, $stage, $request);
+
+        if (!$begun['ok']) {
+            echo encode_json(array('status' => 'error', 'message' => $begun['error'], 'field' => $begun['field']));
+            exit();
+        }
+
+        $progress = $begun['progress'];
+    }
+
+    $batch = ws_board_import_batch($viewer, $stage, $progress);
+
+    ws_board_import_answer(array(
+        'done'       => $batch['done'],
+        'next'       => $batch['next'],
+        'total'      => $batch['total'],
+        'channel_id' => (int) $progress['channel_id'],
+    ));
+}
+
+if ($step === 'finish') {
+    $progress = ws_board_import_progress($stage);
+
+    if (($progress === null) || ((int) $progress['next'] < count((array) $progress['order']))) {
+        ws_board_import_refuse(lang('Invalid request.'));
+    }
+
+    ws_board_import_answer(ws_board_import_finish($viewer, $stage, $progress));
 }
 
 ws_board_import_refuse(lang('Invalid request.'));

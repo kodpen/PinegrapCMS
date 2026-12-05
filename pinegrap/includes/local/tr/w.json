@@ -3900,6 +3900,7 @@
     "workspace approval request \"{var:1}\" was rejected by {var:2} ({var:3}) from outside the team, through the link {var:4}…": "Çalışma Alanı onay isteği \"{var:1}\", ekip dışından {var:2} ({var:3}) tarafından {var:4}… bağlantısıyla reddedildi",
     "workspace channel ({var:1}) is no longer shared with a guest ({var:2})": "Çalışma Alanı kanalı ({var:1}) artık bir misafirle paylaşılmıyor ({var:2})",
     "workspace channel ({var:1}) was created": "çalışma alanı kanalı ({var:1}) oluşturuldu",
+    "workspace channel ({var:1}) was made from a Trello board": "çalışma alanı kanalı ({var:1}) bir Trello panosundan oluşturuldu",
     "workspace channel ({var:1}) was made private": "çalışma alanı kanalı ({var:1}) özel yapıldı",
     "workspace channel ({var:1}) was opened to the team": "çalışma alanı kanalı ({var:1}) ekibe açıldı",
     "workspace channel ({var:1}) was shared with a guest ({var:2})": "Çalışma Alanı kanalı ({var:1}) bir misafirle paylaşıldı ({var:2})",
