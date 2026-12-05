@@ -46,6 +46,14 @@ function api_form_live_operators() {
 
 }
 
+// The dynamic values a stored filter row may name, as
+// pg_sw_form_list_filter_sql() knows them.
+function api_form_dynamic_values() {
+
+	return array('current date', 'current date and time', 'current time', 'days ago', 'viewer', 'viewers email address', 'url parameter', 'shown record', 'shown record rows');
+
+}
+
 // The conditions a record needs to show, from a view's (or the lists')
 // filters, as data and in words: {field, is, value, days, text}. A filter
 // against now (current date, date and time, or time, with "is less than
@@ -72,7 +80,16 @@ function api_form_live_when($filters) {
 		$field    = (string)$filter['field'];
 		$operator = isset($filter['operator']) ? (string)$filter['operator'] : '';
 		$value    = isset($filter['value']) && is_scalar($filter['value']) ? (string)$filter['value'] : '';
-		$dynamic  = isset($filter['dynamic_value']) ? (string)$filter['dynamic_value'] : '';
+		$dynamic  = isset($filter['dynamic_value']) && is_scalar($filter['dynamic_value']) ? (string)$filter['dynamic_value'] : '';
+
+		// As pg_sw_form_list_filter_sql() reads a row: a fixed value wins
+		// over every dynamic value, and a dynamic value it does not know is
+		// none, so the row compares the fixed value.
+		if (($value !== '') || !in_array($dynamic, api_form_dynamic_values(), true)) {
+
+			$dynamic = '';
+
+		}
 
 		if (!isset($operators[$operator])) {
 
