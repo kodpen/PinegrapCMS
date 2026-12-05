@@ -246,7 +246,8 @@ function ws_assist_diff_spaces($ops)
 
 /**
  * A value as the drawer lays it out: a text keeps its paragraphs (a break,
- * a closed paragraph or a line ends one), markup and runs of spaces go; any
+ * a closed paragraph or a line ends one, a blank line between them), markup
+ * and runs of spaces go; any
  * other kind is shown as the card shows it, uncut. Pure but for lang().
  *
  * @param string $type
@@ -273,7 +274,8 @@ function ws_assist_diff_text($type, $name, $field, $value)
         }
     }
 
-    return implode("\n", $lines);
+    // A blank line between paragraphs, as the site shows them apart.
+    return implode("\n\n", $lines);
 }
 
 /**
@@ -669,13 +671,19 @@ function ws_assist_diff_data($viewer, $change_id)
 
 /**
  * One side of a field as marked markup: the changed words in <del> on the
- * site's side and <ins> on the proposal's, every word escaped. Pure.
+ * site's side and <ins> on the proposal's, every word escaped; "(empty)"
+ * for a side with no value. Pure but for lang().
  *
  * @param array[] $segments ws_assist_diff_words() from or to
  * @return string
  */
 function ws_assist_diff_side_html($segments)
 {
+    // A side with no value says so rather than standing blank.
+    if (empty($segments)) {
+        return '<span class="pg-text-meta">' . h(lang('(empty)')) . '</span>';
+    }
+
     $html = '';
 
     foreach ((array) $segments as $segment) {

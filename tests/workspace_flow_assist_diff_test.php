@@ -93,7 +93,7 @@ function test_workspace_flow_assist_diff_text_keeps_paragraphs()
 {
 	$field = array('long', 60000, 'Full description', 'full_description');
 
-	pg_assert_same("First part\nSecond part", ws_assist_diff_text('product', 'full_description', $field, '<p>First   part</p><p>Second <b>part</b></p>'));
+	pg_assert_same("First part\n\nSecond part", ws_assist_diff_text('product', 'full_description', $field, '<p>First   part</p><p>Second <b>part</b></p>'));
 	pg_assert_same('One &amp; two', h(ws_assist_diff_text('product', 'full_description', $field, 'One &amp; two')));
 }
 
@@ -279,4 +279,10 @@ function test_workspace_flow_assist_diff_wiring()
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_assist.js');
 	pg_assert_contains("'ws_assist_diff'", $js);
 	pg_assert_contains("'ws_assist_change_edit'", $js);
+}
+
+// A side with no value says "(empty)".
+function test_workspace_flow_assist_diff_empty_side()
+{
+	pg_assert_same('<span class="pg-text-meta">(empty)</span>', ws_assist_diff_side_html(ws_assist_diff_words('', 'New text')['from']));
 }
