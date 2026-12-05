@@ -212,6 +212,95 @@ function test_office_docx_table_width_and_style()
 	office_docx_table_test_done($path);
 }
 
+// In a section of several text columns the text is one column wide.
+function test_office_docx_table_width_columns()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body><w:p/>'
+		. '<w:p><w:pPr><w:sectPr><w:pgSz w:w="11906"/><w:pgMar w:left="1440" w:right="1440"/><w:cols w:num="2" w:space="706"/></w:sectPr></w:pPr></w:p>'
+		. '<w:p/><w:p><w:pPr><w:sectPr><w:pgSz w:w="11906"/><w:pgMar w:left="1440" w:right="1440"/><w:cols w:num="3"/></w:sectPr></w:pPr></w:p>'
+		. '<w:p/><w:p><w:pPr><w:sectPr><w:pgSz w:w="11906"/><w:pgMar w:left="1440" w:right="1440"/><w:cols w:num="2" w:equalWidth="0"><w:col w:w="6000" w:space="720"/><w:col w:w="2306"/></w:cols></w:sectPr></w:pPr></w:p>'
+		. '<w:p/><w:sectPr><w:pgSz w:w="11906"/><w:pgMar w:left="1440" w:right="1440"/><w:cols w:space="720"/></w:sectPr></w:body></w:document>');
+	$paragraphs = pg_office_docx_paragraphs($document);
+
+	pg_assert_same(4160, pg_office_docx_table_text_width($paragraphs[0]), 'two columns: half the text less the space between');
+	pg_assert_same(2528, pg_office_docx_table_text_width($paragraphs[2]), 'three columns, Word\'s 720 between when not written');
+	pg_assert_same(2306, pg_office_docx_table_text_width($paragraphs[4]), 'columns of their own widths: the narrowest');
+	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[6]), 'one column: the whole text');
+}
+
+// A narrow cell gives its own width, not a guess wider than the cell.
+function test_office_docx_table_width_narrow_cell()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body><w:tbl><w:tr>'
+		. '<w:tc><w:tcPr><w:tcW w:w="900" w:type="dxa"/></w:tcPr><w:p/></w:tc>'
+		. '<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr><w:p/></w:tc>'
+		. '<w:tc><w:tcPr><w:tcW w:w="100" w:type="dxa"/></w:tcPr><w:p/></w:tc>'
+		. '</w:tr></w:tbl><w:p/></w:body></w:document>');
+	$paragraphs = pg_office_docx_paragraphs($document);
+
+	pg_assert_same(684, pg_office_docx_table_text_width($paragraphs[0]), 'a cell of 900 twips: 900 less its margins');
+	pg_assert_same(4000, pg_office_docx_table_text_width($paragraphs[1]), 'a cell of no set width: the guess');
+	pg_assert_same(4000, pg_office_docx_table_text_width($paragraphs[2]), 'a width hardly wider than the margins: the guess');
+}
+
+// A new table followed only by a paragraph the same save deletes gets a
+// paragraph of its own, so that delete is not refused.
+function test_office_docx_table_before_deleted_paragraph()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$body = array('<w:p><w:r><w:t>P</w:t></w:r></w:p>', '<w:p><w:r><w:t>Q</w:t></w:r></w:p>',
+		'<w:tbl><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr>' . '<w:tc><w:tcPr><w:tcW w:w="4000" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>C1</w:t></w:r></w:p><w:p><w:r><w:t>C2</w:t></w:r></w:p></w:tc>' . '</w:tr></w:tbl>',
+		'<w:p><w:r><w:t>S</w:t></w:r></w:p>');
+	list($path) = office_docx_table_test_file($body);
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('p' => 1, 'delete' => true),
+		array('after' => 0, 'table' => array('rows' => 1, 'columns' => 1, 'cells' => array(array('Yeni')))),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_contains('<w:p><w:r><w:t>P</w:t></w:r></w:p><w:tbl>', $xml, 'the table after its paragraph');
+	pg_assert_contains('</w:tbl><w:p/><w:tbl>', $xml, 'a paragraph of its own keeps it apart from the table of the file');
+	pg_assert_same(false, strpos($xml, '<w:t>Q</w:t>'), 'the paragraph deleted');
+
+	office_docx_table_test_done($path);
+}
+
+// A cell's second paragraph sent without an alignment is the cell's
+// plain kind, not a copy of the first one's alignment.
+function test_office_docx_table_cell_paragraphs_alone()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	list($path) = office_docx_table_test_file(office_docx_table_test_body());
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('after' => 0, 'table' => array('rows' => 1, 'columns' => 1, 'cells' => array(array(array(array('text' => 'Bir', 'align' => 'center'), array('text' => 'İki')))))),
+		array('cell' => 1, 'table' => 'row_after', 'cells' => array(array(array('text' => 'x', 'align' => 'end'), array('text' => 'y')))),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_contains('<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>Bir</w:t></w:r></w:p><w:p><w:r><w:t>İki</w:t></w:r></w:p>', $xml, 'a new table\'s cell: the second paragraph not centred');
+	pg_assert_contains('<w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p><w:p><w:r><w:t>y</w:t></w:r></w:p>', $xml, 'a new row\'s cell: the second paragraph not right-aligned');
+
+	office_docx_table_test_done($path);
+}
+
 function test_office_docx_table_refusal()
 {
 	$w = office_docx_table_test_w();
