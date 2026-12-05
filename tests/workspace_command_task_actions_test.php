@@ -67,3 +67,21 @@ function test_workspace_command_assign_people_reads_typed_usernames()
 	pg_assert_same(array('ids' => array(), 'unknown' => array('can')), ws_command_assign_people('@can', $team), 'a username two people share');
 	pg_assert_same(array('ids' => array(), 'unknown' => array()), ws_command_assign_people('', $team), 'nobody named');
 }
+
+// /postpone reads the day as /task does: "+2d" from the old due date, a day
+// word from today, and "next week" / "gelecek hafta" / "önümüzdeki hafta"
+// as seven days on, which it refused before.
+function test_workspace_command_postpone_due()
+{
+	$today = '2026-12-05';
+
+	pg_assert_same('2026-12-12', ws_command_postpone_due('+2g', '2026-12-10', $today), '+2g from the due date');
+	pg_assert_same('2026-12-07', ws_command_postpone_due('+2d', '', $today), '+2d from today without a due date');
+	pg_assert_same('2026-12-11', ws_command_postpone_due('cuma', '2027-01-20', $today), 'a weekday from today');
+	pg_assert_same('2026-12-06', ws_command_postpone_due('to tomorrow', '2026-12-01', $today), 'a word before the day');
+	pg_assert_same('2026-12-12', ws_command_postpone_due('next week', '2026-12-08', $today), 'next week');
+	pg_assert_same('2026-12-12', ws_command_postpone_due('gelecek hafta', '', $today), 'gelecek hafta');
+	pg_assert_same('2026-12-12', ws_command_postpone_due('Önümüzdeki hafta.', '', $today), 'önümüzdeki hafta');
+	pg_assert_same('', ws_command_postpone_due('later', '', $today), 'no day');
+	pg_assert_same('', ws_command_postpone_due('', '', $today), 'nothing');
+}

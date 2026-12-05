@@ -1736,20 +1736,7 @@ function ws_command_run_postpone($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
-    $new_due = '';
-
-    foreach (preg_split('/\s+/u', $rest_text) as $word) {
-        $new_due = ws_parse_date_word($word, (ws_task_date_value($task['due_date']) !== '') ? $task['due_date'] : date('Y-m-d'));
-
-        if (($new_due !== '') && (strpos($word, '+') !== 0)) {
-            // An absolute day is read from today, not from the old due date.
-            $new_due = ws_parse_date_word($word, date('Y-m-d'));
-        }
-
-        if ($new_due !== '') {
-            break;
-        }
-    }
+    $new_due = ws_command_postpone_due($rest_text, ws_task_date_value($task['due_date']), date('Y-m-d'));
 
     if ($new_due === '') {
         return array('type' => 'error', 'error' => lang('Say when: a day, a date or +2d.'));
@@ -1775,6 +1762,42 @@ function ws_command_run_postpone($viewer, $channel, $rest)
     )), $task_id);
 
     return array('type' => 'done');
+}
+
+/**
+ * The new due date /postpone reads: the first day in the text, "+2d" from
+ * the old due date (from today without one), any other day word from
+ * today, and "next week" (gelecek / önümüzdeki hafta) as seven days on, as
+ * /task reads it. Pure.
+ *
+ * @param string $text  the line after the task
+ * @param string $due   the task's due date as Y-m-d, '' for none
+ * @param string $today Y-m-d
+ * @return string Y-m-d, or '' when no day was read
+ */
+function ws_command_postpone_due($text, $due, $today)
+{
+    $words = array_values(array_filter(preg_split('/\s+/u', trim((string) $text)), 'strlen'));
+    $count = count($words);
+
+    for ($i = 0; $i < $count; $i++) {
+        $word = $words[$i];
+        $next = ($i + 1 < $count) ? ws_command_fold(rtrim($words[$i + 1], '.,;')) : '';
+
+        if (in_array(ws_command_fold($word), array('next', 'gelecek', 'onumuzdeki'), true) && in_array($next, array('week', 'hafta'), true)) {
+            return ws_parse_date_word('haftaya', $today);
+        }
+
+        // A relative day moves the old due date; an absolute one is read
+        // from today.
+        $new_due = ws_parse_date_word($word, ((strpos($word, '+') === 0) && ((string) $due !== '')) ? (string) $due : $today);
+
+        if ($new_due !== '') {
+            return $new_due;
+        }
+    }
+
+    return '';
 }
 
 /**
