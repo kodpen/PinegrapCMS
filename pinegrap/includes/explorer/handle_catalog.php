@@ -1019,10 +1019,13 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                 }
             }
 
+            // The full refresh scored the groups while binning held them
+            // off; the enabled state that comes back needs a fresh score.
             db(
                 "UPDATE product_groups
                 SET recycled = '0',
-                    enabled = recycled_enabled
+                    enabled = recycled_enabled,
+                    seo_analysis_current = '0'
                 WHERE id IN (" . $sql_ids . ")");
 
             // The descendants carry no record of their own, but one may

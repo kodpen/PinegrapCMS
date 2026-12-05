@@ -126,3 +126,27 @@ function test_catalog_enable_syncs_tag_cloud_keywords()
 	pg_assert_contains("pg_pb_sync_tag_cloud_keywords(\$item_id, \$product['keywords'], (\$enabled == '1'));", $body, 'the cloud follows');
 	pg_assert_contains("if ((string) \$product['enabled'] !== \$enabled) {", $body, 'only when the state changes');
 }
+
+// A group restored from the bin gets a fresh SEO score: the full refresh
+// scored it while it was switched off, as a restored product does.
+function test_catalog_group_restore_marks_seo_stale()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$start = strpos($source, 'function pg_explorer_handle_catalog_restore(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains("UPDATE product_groups\n                SET recycled = '0',\n                    enabled = recycled_enabled,\n                    seo_analysis_current = '0'\n                WHERE id IN (", $body, 'the restored groups are marked');
+}
+
+// A paste lists only a product that is still in the shop: one deleted or
+// binned since it was cut or copied is skipped, not listed in the target.
+function test_catalog_paste_skips_a_product_not_live()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$start = strpos($source, 'function pg_explorer_handle_catalog_paste(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	$live = strpos($body, "db_value(\"SELECT COUNT(*) FROM products WHERE id = '\" . e(\$item_id) . \"'\" . pg_catalog_live_filter('products'))");
+	pg_assert_true($live !== false, 'the product is looked up');
+	pg_assert_true($live < strpos($body, 'DELETE FROM products_groups_xref'), 'before its listing moves');
+}
