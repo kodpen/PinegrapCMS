@@ -117,9 +117,35 @@ function pg_payment_notify_order($answer)
 }
 
 /**
+ * Whether the payment a notify() answer reports is the one an order's
+ * transaction id names: the payment's own id, or the id of the service's
+ * order it belongs to (raw.order_id: PayPal's capture names its PayPal
+ * order, the id an order the visitor left incomplete keeps from the
+ * redirect). Pure.
+ *
+ * @param array  $answer            pg_payment_answer() of notify()
+ * @param string $order_transaction orders.transaction_id
+ * @return bool
+ */
+function pg_payment_notify_own_payment($answer, $order_transaction)
+{
+    $order_transaction = (string) $order_transaction;
+
+    if ($order_transaction === '') {
+        return false;
+    }
+
+    $related = (isset($answer['raw']['order_id']) && is_string($answer['raw']['order_id'])) ? $answer['raw']['order_id'] : '';
+
+    return ($order_transaction === (string) ($answer['transaction_id'] ?? ''))
+        || ($order_transaction === $related);
+}
+
+/**
  * Whether a payment a notify() answer reports is the incomplete order's own,
- * whole: the order keeps that payment id as its transaction id (written when
- * the visitor was sent to the service), the amount equals orders.total in
+ * whole: the order keeps that payment id, or the service's order id the
+ * payment belongs to, as its transaction id (written when the visitor was
+ * sent to the service; pg_payment_notify_own_payment()), the amount equals orders.total in
  * integer hundredths, or exceeds it by the installment difference of a
  * payment in two or more installments (pg_payment_paid_totals()), and the
  * currency is the one the order is kept in. Pure.
@@ -131,11 +157,9 @@ function pg_payment_notify_order($answer)
  */
 function pg_payment_notify_matches_order($answer, $order, $store_currency)
 {
-    $transaction_id = (string) ($answer['transaction_id'] ?? '');
     $currency = (isset($answer['raw']['currency']) && is_string($answer['raw']['currency'])) ? strtoupper($answer['raw']['currency']) : '';
 
-    return ($transaction_id !== '')
-        && ((string) ($order['transaction_id'] ?? '') === $transaction_id)
+    return pg_payment_notify_own_payment($answer, (string) ($order['transaction_id'] ?? ''))
         && (pg_payment_paid_totals($answer['amount'] ?? null, $answer['installments'] ?? 0, $order['total'] ?? null) !== null)
         && ($currency !== '')
         && ($currency === strtoupper((string) $store_currency));
@@ -203,7 +227,7 @@ function pg_payment_notify_outcome($key, $answer, $order, $store_currency = '')
     // A metadata order id from another shop on the same account names an
     // order of this one by chance; its payment id gives it away.
     if (!is_array($order)
-        || (($order_transaction !== '') && ($answer['transaction_id'] !== '') && ($order_transaction !== $answer['transaction_id']))) {
+        || (($order_transaction !== '') && ($answer['transaction_id'] !== '') && !pg_payment_notify_own_payment($answer, $order_transaction))) {
         $outcome['status'] = 'unknown_order';
 
         return $outcome;
@@ -557,7 +581,7 @@ function pg_payment_callback_receive()
     // order's number, another request completing it first (nothing), or a
     // refusal, which alerts like any payment that does not match its order.
     if ($outcome['complete']) {
-        $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand']));
+        $completion = pg_order_complete_from_payment((int) $order['id'], (string) $answer['status'], array('amount' => $answer['amount'], 'installments' => $answer['installments'], 'card_brand' => $answer['card_brand'], 'transaction_id' => $answer['transaction_id']));
 
         if ($completion['status'] === 'completed') {
             // The visitor may never come back from the payment page: the

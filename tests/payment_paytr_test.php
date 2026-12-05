@@ -343,7 +343,7 @@ function test_payment_paytr_notify_installments()
 	}
 
 	$receive = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
-	pg_assert_contains("array('amount' => \$answer['amount'], 'installments' => \$answer['installments'], 'card_brand' => \$answer['card_brand'])", $receive, 'the completion gets what was paid');
+	pg_assert_contains("array('amount' => \$answer['amount'], 'installments' => \$answer['installments'], 'card_brand' => \$answer['card_brand'], 'transaction_id' => \$answer['transaction_id'])", $receive, 'the completion gets what was paid');
 }
 
 function test_payment_paytr_notify_failed_payment_is_ignored()

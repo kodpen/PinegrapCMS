@@ -1010,6 +1010,10 @@ function pg_payment_paypal_notify_with($headers, $body, $settings, $http)
     $money = (isset($capture['amount']) && is_array($capture['amount'])) ? $capture['amount'] : array();
     $currency = (isset($money['currency_code']) && is_string($money['currency_code'])) ? strtoupper($money['currency_code']) : '';
     $value = (isset($money['value']) && is_scalar($money['value'])) ? (string) $money['value'] : '';
+    // The PayPal order the capture belongs to: the id an order the visitor
+    // left incomplete keeps from the redirect (pg_payment_notify_own_payment()).
+    $related = $capture['supplementary_data']['related_ids']['order_id'] ?? '';
+    $raw['order_id'] = pg_payment_paypal_id_valid($related) ? $related : '';
 
     if ($type === 'PAYMENT.CAPTURE.COMPLETED') {
         $line = pg_log_lang(array('string' => 'PayPal reports that capture {var:1} of {var:2} {var:3} completed', 'vars' => array($raw['id'], $value, $currency)));
