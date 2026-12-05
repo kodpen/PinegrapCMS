@@ -649,13 +649,15 @@ var PgDesignerPublish = (function () {
             var ic = document.createElement('span');
             // A switch turned on, a booking service made: the server names it.
             var icon = /^bi-[a-z0-9-]+$/.test(String(it.icon || '')) ? String(it.icon) : 'bi-toggle-on';
-            ic.className = 'bi ' + icon + ' fg-success flex-shrink-0';
+            // A page that could not be moved is a warning, the rest done.
+            ic.className = 'bi ' + icon + (it.tone === 'warning' ? ' fg-warning' : ' fg-success') + ' flex-shrink-0';
             ic.setAttribute('aria-hidden', 'true');
             var name = document.createElement('span');
             name.className = 'flex-grow-1 text-truncate';
             name.textContent = String(it.label || '');
             var line = document.createElement('span');
-            line.className = 'small fg-secondary text-nowrap';
+            // A reason may be a sentence: it wraps, a short note does not.
+            line.className = 'small fg-secondary' + (it.tone === 'warning' ? ' text-end' : ' text-nowrap');
             line.textContent = String(it.line || '');
             li.appendChild(ic);
             li.appendChild(name);

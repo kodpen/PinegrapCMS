@@ -414,6 +414,7 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+    $refused = array();
     $names = pg_design_template_page_names($tpl);
     // A page whose template tab the operator closed is replaced by nothing:
     // it stays on the site.
@@ -426,6 +427,7 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
             $out['binned'][] = (string) $row['page_name'];
         } elseif ($r['message'] !== '') {
             $out['kept'][] = (string) $r['message'];
+            $refused[] = array('name' => (string) $row['page_name'], 'message' => (string) $r['message']);
         }
     }
 
@@ -445,10 +447,7 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
     $out['map'] = $plan['map'];
     pg_design_template_replace_relink_rows($tpl, $row_ids, $plan['map']);
 
-    foreach ($out['binned'] as $name) {
-        $out['items'][] = array('setup' => 'replace', 'key' => 'bin:' . $name, 'icon' => 'bi-trash',
-            'label' => $name, 'line' => lang('Moved to the Recycle Bin'));
-    }
+    $out['items'] = pg_design_template_replace_items($out['binned'], $refused);
 
     if ($out['binned']) {
         log_activity(lang(array(
@@ -458,6 +457,32 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
     }
 
     return $out;
+}
+
+/**
+ * The result lines of "Make this the site's design": one a page moved to the
+ * Recycle Bin, then one a page that could not be moved, with the reason (its
+ * tab keeps the numbered name), drawn as a warning. Pure but for lang().
+ *
+ * @param string[] $binned  the names moved
+ * @param array    $refused list of array('name', 'message')
+ * @return array items as pg_design_template_publish_preview()
+ */
+function pg_design_template_replace_items($binned, $refused)
+{
+    $items = array();
+
+    foreach ((array) $binned as $name) {
+        $items[] = array('setup' => 'replace', 'key' => 'bin:' . $name, 'icon' => 'bi-trash',
+            'label' => (string) $name, 'line' => lang('Moved to the Recycle Bin'));
+    }
+
+    foreach ((array) $refused as $r) {
+        $items[] = array('setup' => 'replace', 'key' => 'kept:' . $r['name'], 'icon' => 'bi-exclamation-triangle',
+            'label' => (string) $r['name'], 'line' => (string) $r['message'], 'tone' => 'warning');
+    }
+
+    return $items;
 }
 
 /**

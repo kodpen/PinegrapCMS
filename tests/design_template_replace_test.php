@@ -227,3 +227,18 @@ function test_design_template_replace_bins_only_pages_a_tab_replaces()
 	pg_assert_same(array(), $none['pages'], 'no tab, no page of the same name');
 	pg_assert_true(!pg_design_template_clash_asks($none), 'and nothing to ask');
 }
+
+function test_design_template_replace_items_name_the_pages_not_moved()
+{
+	$items = pg_design_template_replace_items(array('anasayfa'),
+		array(array('name' => 'iletisim', 'message' => 'Access denied for iletisim.')));
+
+	pg_assert_same(2, count($items), 'one line a page moved, one a page not moved');
+	pg_assert_same('bin:anasayfa', $items[0]['key'], 'the page moved');
+	pg_assert_same('bi-trash', $items[0]['icon'], 'its icon');
+	pg_assert_same('kept:iletisim', $items[1]['key'], 'the page that stayed is listed too');
+	pg_assert_same('iletisim', $items[1]['label'], 'by its name');
+	pg_assert_same('Access denied for iletisim.', $items[1]['line'], 'with the reason it stayed');
+	pg_assert_same('warning', $items[1]['tone'], 'drawn as a warning');
+	pg_assert_same(array(), pg_design_template_replace_items(array(), array()), 'nothing moved, nothing refused');
+}
