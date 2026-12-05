@@ -203,13 +203,18 @@ function test_photo_page_links_name_template_pages()
 }
 
 // The shared parts stand on a site without the shop: none links a page
-// that only the shop makes, and the menu marks the current page itself.
+// that only the shop makes, but the footer's vouchers link, drawn only
+// while the shop is on, and the menu marks the current page itself.
 function test_photo_shared_parts_stand_without_the_shop()
 {
 	$json = json_encode(_test_ph_trees());
 	foreach (_test_ph_shop_keys() as $key) {
+		if ($key === 'vouchers') continue;
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
 	}
+	$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+	pg_assert_same($shop_on, strpos($json, '{{page:vouchers}}') !== false, 'the vouchers are linked only while the shop is on');
+	pg_assert_same($shop_on ? 1 : 0, substr_count($json, '{{page:vouchers}}'), 'once, from the footer');
 	$d = _test_ph_load();
 	pg_assert_contains('{{page:book}}', json_encode($d['header']), 'the header books a shoot');
 	pg_assert_contains('{{page:client_area}}', json_encode($d['header']), 'the header opens the client area');

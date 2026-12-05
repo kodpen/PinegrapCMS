@@ -316,6 +316,7 @@
 - share-image-size.md: Share pictures (og:image, Twitter card, record JSON-LD image) wider than 1,440 px go out at their ?w=1440 copy with its size; feeds keep the original
 - sheet-import-door-safety.md: The spreadsheet import door's guards from the bug hunt (#10619): reader by content, the CSV written row by row, waiting workbooks swept by age
 - sheet-import-upload.md: How the CSV-only importers take .xlsx, .ods and .xls (pg_sheet_import_upload(), OS2a #10523); the sheet question, also on Products > Import and the bank import (OS2c)
+- sheet-read-dates-numbers.md: How the sheet reader counts dates (1904 workbooks, Excel's days before 1900-03-01), writes an .xls number, and how the import CSV survives the importers' backslash escape (#13545)
 - sheet-reader-differences.md: The sheet reader's .xls fixes to excel_reader2.php (SST, memory), .xlsx parts found through the relationships, its deliberate differences from PHPExcel, its tests
 - sheet-reader-leading-zeros.md: Spreadsheet import keeps the leading zeros a number format shows (phone, post code, tax ID under 00000000000): which .xlsx, .ods, .xls formats count, what stays (#10622)
 - sheet-reader.md: The importers' own sheet reader (pg_sheet_rows(), includes/fn/sheet_read.php, #10466): .xlsx, .ods and .xls rows one at a time as typed cells, its limits, how it differs from PHPExcel [decision: here]

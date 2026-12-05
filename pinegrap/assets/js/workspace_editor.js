@@ -5124,9 +5124,17 @@
 
             range.selectNodeContents(this.node);
             range.collapse(false);
+            this.savedRange = range.cloneRange();
+
+            // A box filled before it is put on the page (a form's starting
+            // text) keeps the range only: the selection cannot take a range
+            // outside the document, and the browser warns about it.
+            if (!document.documentElement.contains(this.node)) {
+                return;
+            }
+
             selection.removeAllRanges();
             selection.addRange(range);
-            this.savedRange = range.cloneRange();
         },
 
         // Puts the caret back where it was before a button took the focus.

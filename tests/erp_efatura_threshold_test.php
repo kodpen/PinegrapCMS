@@ -104,3 +104,29 @@ function test_erp_efatura_threshold_reads_database_values()
 	pg_assert_same(0, $rows[0]['sales']);
 	pg_assert_same(0, $rows[0]['share']);
 }
+
+// An order charged in another currency (a marketplace order, a market's cart)
+// keeps its amounts in that currency: the year's sum takes it in base units
+// at the order's own rate, never its foreign figure as if it were base.
+function test_erp_efatura_threshold_sale_in_base_currency()
+{
+	$sql = erp_efatura_threshold_sale_sql('TRY', true);
+
+	pg_assert_contains("orders.charged_currency IN ('', 'TRY')", $sql);
+	pg_assert_contains('* orders.charged_rate', $sql);
+	pg_assert_contains('orders.total', $sql);
+
+	// Before the currency columns every order is base, as it was.
+	pg_assert_false(strpos(erp_efatura_threshold_sale_sql('TRY', false), 'charged_rate') !== false);
+}
+
+// The gift card part of a sale is what the cards really gave
+// (applied_gift_cards.amount), never orders.gift_card_discount, which keeps
+// what was asked of a card whose redemption failed at checkout.
+function test_erp_efatura_threshold_sale_counts_redeemed_gift_cards()
+{
+	$sql = erp_efatura_threshold_sale_sql('TRY', true);
+
+	pg_assert_contains(pg_order_gift_card_redeemed_sql('orders.id'), $sql);
+	pg_assert_false(strpos($sql, 'gift_card_discount') !== false);
+}

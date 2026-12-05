@@ -166,7 +166,9 @@ function pg_oauth_authorize() {
 
 	}
 
-	if (!pg_oauth_redirect_uri_matches($registered, $redirect_uri)) {
+	// Checked again here as well as at registration: a client registered
+	// before a rule was added still holds the address it registered then.
+	if (!pg_oauth_redirect_uri_matches($registered, $redirect_uri) || !pg_oauth_redirect_uri_is_acceptable($redirect_uri)) {
 
 		pg_oauth_authorize_page_error(lang('The return address does not belong to the application asking to connect.'));
 

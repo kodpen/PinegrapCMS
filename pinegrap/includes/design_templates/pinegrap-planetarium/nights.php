@@ -9,6 +9,13 @@
  * (home_nights). Included after parts.php, cards.php, pages_public.php and
  * shows.php in the same scope (it reads $ppm_filter and $ppm_record_list
  * from shows.php); returns array('pages' => ..., 'widgets' => ...).
+ * Also the planetarium's calendar by the month and its event page.
+ *
+ * The calendar shows the events of the site's calendars (Calendars in the
+ * control panel; Publish switches Calendars and Tickets on): talks, star
+ * parties, eclipse and meteor shower watches the staff add there. An event
+ * that takes reservations is booked from its page, and while Tickets is on
+ * each place booked comes as a ticket with its code.
  *
  * Every sample night is dated from the day the template opens ($show_on),
  * and the lists keep only the nights from today on, nearest first. The
@@ -85,6 +92,9 @@ $night_pages[] = array(
                 $section_header(lang('The coming nights'), lang('Each night with its start time and the object of the night. The status is set by our astronomers on the day.'),
                     lang('Tickets and Prices'), '{{page:tickets}}'),
                 $widget('nights_list'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('Talks, star parties and sky watches in the calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
+                )),
             )),
         ), $searchable('plm-nights', lang('telescope night, stargazing, eyepiece, observing, star party, dark-sky site, called off'))),
         $night(array(
@@ -279,6 +289,72 @@ $night_widgets['night_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// ── The calendar ────────────────────────────────────────────────────────
+
+// The planetarium's calendar: the month of the site's calendars, with the
+// way to the telescope nights and the dome shows under it. The section
+// fades in as it comes into view.
+$night_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('sky-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Sky Calendar'),
+    'meta_description' => lang('Talks, star parties, eclipse and meteor shower watches at the planetarium by the month, with places to book.'),
+    'tree'             => $page(array(
+        $page_header(lang('Sky Calendar'), lang('Talks, star parties, eclipse and meteor shower watches by the month. Open an event to book a place; each place comes as a ticket with its code.')),
+        $fade_in($el('section', 'py-5', lang('Sky Calendar'), array(
+            $container(array(
+                $widget('calendar'),
+                $el('p', 'd-flex flex-wrap column-gap-4 row-gap-2 mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the next telescope nights'), '{{page:nights}}', 'fw-semibold link-primary'),
+                    $link(lang('See every dome show'), '{{page:shows}}', 'fw-semibold link-primary'),
+                )),
+            )),
+        ), $searchable('plm-calendar', lang('calendar, events, talks, star party, eclipse, meteor shower, book a place')))),
+    )),
+);
+
+// One event of the calendar, with its reservation.
+$night_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Event Details'),
+    'meta_description' => lang('An event at the planetarium: the date, the time, the place and the way to book.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $fade_in($el('section', 'py-5', lang('Event'), array(
+            $container(array($widget('calendar_event'))),
+        ))),
+    )),
+);
+
+// The calendar by the month, every calendar of the site; its events open
+// on the event page. The editor's own layouts for both kinds.
+$night_widgets['calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('sky-calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'calendar_ids'  => array(),
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('No events this month. See the next telescope nights and the dome shows.'),
+    ),
+    'tree'   => 'starter',
+);
+$night_widgets['calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This event is not in the calendar.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $night_pages, 'widgets' => $night_widgets);

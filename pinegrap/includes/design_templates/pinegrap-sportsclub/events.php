@@ -8,9 +8,16 @@
  * collection, with the sample events written in when it is made) and the
  * list the home page places; the sponsorship enquiry with the package a
  * link chooses, the staff's list of enquiries and the two e-mails of the
- * enquiry. Included after parts.php, squad.php and mail.php in the same
- * scope (the $sp_* list helpers come from squad.php); returns
- * array('pages' => ..., 'widgets' => ...).
+ * enquiry; the club calendar by the month and its event page. Included
+ * after parts.php, squad.php and mail.php in the same scope (the $sp_* list
+ * helpers come from squad.php); returns array('pages' => ..., 'widgets' =>
+ * ...).
+ *
+ * The calendar shows the events of the site's calendars (Calendars in the
+ * control panel; Publish switches Calendars and Tickets on): training
+ * camps, tournaments and socials with places the staff add there. An event
+ * that takes reservations is booked from its page, and while Tickets is on
+ * each place booked comes as a ticket with its code.
  *
  * An event is a record of the Club Events form. Its kind is a pick list
  * whose answers are the words parts.php gives, so a link with ?kind=
@@ -65,6 +72,9 @@ $event_pages[] = array(
             $container(array(
                 $sp_filter_bar('events', lang('By kind'), 'kind', $event_kind_titles),
                 $widget('events_list'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the club calendar by the month, with places to book'), '{{page:calendar}}', 'fw-semibold link-primary'),
+                )),
             )),
         ), $searchable('sp-events', lang('events, social, quiz night, fundraiser, open day, camp, awards'))),
     )),
@@ -80,6 +90,43 @@ $event_pages[] = array(
     'sitemap'          => false,
     'tree'             => $page(array(
         $widget('event_detail'),
+    )),
+);
+
+// The club calendar: the month of the site's calendars, with the way to
+// the club events beside it. The section fades in as it comes into view.
+$ev_fade = array('_fx' => array('effect' => 'fade', 'trigger' => 'view'));
+$event_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('club-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Club Calendar'),
+    'meta_description' => lang('Training camps, tournaments and socials at the club by the month, with places to book.'),
+    'tree'             => $page(array(
+        $page_header(lang('Club Calendar'), lang('Training camps, tournaments and socials by the month. Open an event to book a place; each place comes as a ticket with its code.')),
+        $el('section', 'py-5', lang('Club Calendar'), array(
+            $container(array(
+                $widget('calendar'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See every club event'), '{{page:events}}', 'fw-semibold link-primary'),
+                )),
+            )),
+        ), array_merge($searchable('sp-calendar', lang('calendar, dates, camp, tournament, social, book a place, ticket')), $ev_fade)),
+    )),
+);
+
+// One event of the calendar, with its reservation.
+$event_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Event Details'),
+    'meta_description' => lang('An event at the club: the date, the time, the place and the way to book.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Event'), array(
+            $container(array($widget('calendar_event'))),
+        ), $ev_fade),
     )),
 );
 
@@ -426,6 +473,32 @@ $event_widgets['event_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// The calendar by the month, every calendar of the site; its events open
+// on the event page. The editor's own layouts for both kinds.
+$event_widgets['calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('club-calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'calendar_ids'  => array(),
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('No events this month. See every club event on the events page.'),
+    ),
+    'tree'   => 'starter',
+);
+$event_widgets['calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This event is not in the calendar.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $event_pages, 'widgets' => $event_widgets);

@@ -57,6 +57,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail_drafts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_saved_replies.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_labels.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_stages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_note_groups.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agents.php');
@@ -262,6 +263,7 @@ function ws_openapi_objects()
         'WorkspaceTaskLinks'  => 'ws_api_task_links_schema',
         'WorkspaceTaskLink'   => 'ws_api_task_link_schema',
         'WorkspaceLabel'      => 'ws_api_label_schema',
+        'WorkspaceBoardColumn' => 'ws_api_stage_schema',
         'WorkspaceRecurrence' => 'ws_api_recurrence_schema',
         'WorkspaceDepartment' => 'ws_api_department_schema',
         'WorkspaceRefs'       => 'ws_api_refs_schema',
@@ -2143,7 +2145,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceTaskDetail',
             'summary'     => 'One task',
             'description' => 'created_by_app is the application that created the task (id and name; name is null once it is deleted), null when a person did. delegate is the assistant the task was handed to (ai or claude; the people on it stay responsible), assistant_working the one on a run on it now, and waiting_changes how many changes the assistants proposed on it wait to be applied or set aside. links draws the tasks it waits for (blocked_by) and those waiting for it (blocks) with their number, status and open mark.',
-            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items.',
+            'details'     => 'In links, title is empty for a task the owner cannot see, status for one that no longer exists. links is null on a site whose links table is not there yet. parent is the task whose checklist item it was made of, children the ids of the sub-tasks made of its own items. stage is the column of its channel\'s board it stands in (id, name, status, tone; see GET /workspace/channels/{id}/columns), null when the channel made no column of its own; POST /workspace/tasks/{id}/column moves it.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -3387,5 +3389,5 @@ function ws_api_routes()
     // live call, read only (api_calls.php), and a note written in a channel
     // (api_channel_notes.php), and an agent channel's share links
     // (api_share_links.php).
-    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
+    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes());
 }

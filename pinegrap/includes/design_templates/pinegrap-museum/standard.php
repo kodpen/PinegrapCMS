@@ -5,11 +5,14 @@
  * Design template "Museum", the pages every template carries: contact and
  * the inbox (a message becomes a conversation), the newsletter, the blog
  * as "News" and its post page, the help center that searches the whole
- * site, the error page, the message and newsletter e-mails, the home
+ * site, the accessibility statement, the volunteering page with its form,
+ * the error page, the message, volunteer and newsletter e-mails, the home
  * page's news and Google Reviews, and the widgets that draw them. The privacy page and the
  * reply e-mail of the threads (email_reply, its widget email_comment) are
  * the events part's. Included after parts.php and mail.php in the same
- * scope; returns array('pages' => ..., 'widgets' => ...).
+ * scope (the events part's request pieces, $request_page, $request_aside
+ * and $contact_fields, draw the volunteer form's page); returns
+ * array('pages' => ..., 'widgets' => ...).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -255,8 +258,11 @@ $standard_pages[] = array(
                                 $help_topic('bi-easel', lang('Exhibitions'), '{{page:exhibitions}}'),
                                 $help_topic('bi-bank2', lang('Collection Highlights'), '{{page:collection}}'),
                                 $help_topic('bi-calendar-event', lang('Events'), '{{page:events}}'),
+                                $help_topic('bi-calendar3', lang('Museum Calendar'), '{{page:calendar}}'),
                                 $help_topic('bi-mortarboard', lang('Learning'), '{{page:learning}}'),
                                 $help_topic('bi-calendar-check', lang('Book Timed Entry'), '{{page:book_online}}'),
+                                $help_topic('bi-people', lang('Volunteer'), '{{page:volunteer}}'),
+                                $help_topic('bi-universal-access', lang('Accessibility Statement'), '{{page:accessibility}}'),
                                 $help_topic('bi-envelope', lang('Contact Us'), '{{page:contact}}'),
                             ), array('_attrs' => array($attr('aria-label', lang('Popular topics'))))),
                         )),
@@ -288,6 +294,95 @@ $standard_pages[] = array(
     )),
 );
 
+// The accessibility statement the footer links to: how the website is made
+// to be read by everyone, what is known not to work yet, how to ask for
+// another format and how to report a barrier; access in the building is
+// the visit page's. Sample text with a note to check it against the site
+// and the law that applies. Each part fades in as it scrolls into view.
+$a11y_part = function ($id, $name, $title, $children, $topics) use ($el, $heading, $searchable) {
+    return $el('section', 'mb-5', $name, array_merge(array($heading('h2', $title, 'pmz-display h4 mb-3')), $children),
+        array_merge($searchable($id, $topics), array('_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700))));
+};
+$standard_pages[] = array(
+    'key'              => 'accessibility',
+    'name'             => lang('accessibility-statement'),
+    'folder'           => 'public',
+    'title'            => lang('Accessibility Statement'),
+    'meta_description' => lang('How the museum\'s website is made to be used by everyone, what does not work well yet, and how to ask for help or another format.'),
+    'tree'             => $page(array(
+        $page_header(lang('Accessibility Statement'), lang('We want every visitor to use this website, whatever their sight, hearing, movement or way of reading.')),
+        $el('section', 'py-5', lang('Statement'), array(
+            $container(array($row(array($col(array(
+                $el('div', 'alert alert-secondary d-flex gap-2 small mb-5', lang('Sample Text Note'), array(
+                    $icon('bi-info-circle', 'mt-1'),
+                    $span(lang('Sample text: check it against your site and the accessibility rules that apply to your museum before you publish, and write the date of your last check.'), '', lang('Text')),
+                ), array('_attrs' => array($attr('role', 'note')))),
+                $a11y_part('mz-a11y-aim', lang('Our Aim'), lang('Our aim'), array(
+                    $para(lang('This website aims to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. Most pages do; where one does not yet, it is listed below.'), 'mb-0'),
+                ), lang('WCAG, accessibility, standard, level AA')),
+                $a11y_part('mz-a11y-works', lang('What Works'), lang('What you can do on this site'), array(
+                    $check_list(array(
+                        lang('Use every page with a keyboard alone, with a visible focus'),
+                        lang('Zoom the text to twice its size without losing anything'),
+                        lang('Use a screen reader: pages have headings, landmarks and pictures have descriptions'),
+                        lang('Read the site in a light or a dark theme, with enough contrast in both'),
+                        lang('Turn motion off: the site follows your device\'s reduced motion setting'),
+                    )),
+                ), lang('keyboard, screen reader, zoom, contrast, dark theme, reduced motion')),
+                $a11y_part('mz-a11y-gaps', lang('Known Gaps'), lang('What does not work well yet'), array(
+                    $para(lang('Some works in the collection highlights have no full description of the picture yet, and older exhibition guides are PDF files a screen reader may not read well. We add them as we go; ask us for any of them in another format.'), 'mb-0'),
+                ), lang('PDF, exhibition guide, image description, gaps, problems')),
+                $a11y_part('mz-a11y-formats', lang('Other Formats'), lang('Asking for another format'), array(
+                    $para(lang('Visitor services send any page or exhibition guide in large print, as plain text or read aloud. Step-free routes, the hearing loop and the quiet hours in the galleries are on the visit page.'), 'mb-3'),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('Contact Us'), '{{page:contact}}', 'btn btn-primary px-4'),
+                        $link(lang('Access and Facilities'), '{{page:visit}}', 'btn btn-outline-primary px-4'),
+                    )),
+                ), lang('large print, audio, easy read, step-free, hearing loop, wheelchair')),
+                $a11y_part('mz-a11y-report', lang('Report a Barrier'), lang('Reporting a barrier'), array(
+                    $para(lang('If something on this site stops you, tell us which page and what happened. We answer within five working days and tell you when it is fixed. If our answer does not satisfy you, you may contact the authority for accessibility in your country.'), 'mb-0'),
+                ), lang('report, complaint, barrier, problem, feedback')),
+                $para(sprintf(lang('This statement was last reviewed in %s.'), '{{year}}'), 'small text-body-secondary border-top pt-4 mb-0'),
+            ), '', '8'))))),
+        )),
+    )),
+);
+
+// Volunteering: what volunteers do, then the form that offers time. What
+// is sent reaches the museum's address; the sender gets a reply e-mail.
+// No account is opened: the volunteer team answers by e-mail or phone.
+$volunteer_roles = array(lang('Welcome desk'), lang('Gallery guide'), lang('Learning and family days'), lang('Shop and café'), lang('Wherever I am needed'));
+$volunteer_days = array(
+    array(lang('Weekdays'), lang('Weekdays')),
+    array(lang('Weekends'), lang('Weekends')),
+    array(lang('Either'), lang('Either')),
+);
+$standard_pages[] = array(
+    'key'              => 'volunteer',
+    'name'             => lang('volunteer'),
+    'folder'           => 'public',
+    'title'            => lang('Volunteer'),
+    'meta_description' => lang('Volunteer at the museum: welcome visitors, guide tours, help on family days. Training is given and no experience is needed.'),
+    'form'             => array(
+        'form_name'            => lang('Volunteer Offers'),
+        'confirmation_message' => lang('Thank you for offering your time. The volunteer team writes to you within a week.'),
+        'notify_email'         => '{{site_email}}',
+        'notify_subject'       => lang('New volunteer offer: ^^role^^'),
+        'notify_page_id'       => '{{tab:email_volunteer_new}}',
+        'confirm_email'        => 1,
+        'confirm_subject'      => lang('We received your offer to volunteer'),
+        'confirm_page_id'      => '{{tab:email_volunteer_received}}',
+    ),
+    'tree'             => $request_page(lang('Volunteer'),
+        lang('Welcome visitors, guide a tour or help on a family day, a few hours a week. Training is given and no experience is needed.'),
+        'volunteer_form',
+        $request_aside(array(
+            lang('The volunteer team reads every offer and writes to you within a week.'),
+            lang('You meet the team for a short talk and a walk round the galleries.'),
+            lang('A first training day, then your hours on a rota that suits you.'),
+        ), lang('Other ways to help'), '{{page:support}}')),
+);
+
 // The site's error page.
 $standard_pages[] = array(
     'key'     => 'error',
@@ -315,6 +410,21 @@ $standard_pages[] = array_merge($mail_settings, array(
     'tree'  => $mail_page(array($widget('email_message_sender'))),
 ));
 
+// The volunteer form's notification to the museum and its reply to the
+// sender.
+$standard_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_volunteer_new',
+    'name'  => lang('email-volunteer-new'),
+    'title' => lang('New Volunteer Offer E-mail'),
+    'tree'  => $mail_page(array($widget('email_volunteer_admin'))),
+));
+$standard_pages[] = array_merge($mail_settings, array(
+    'key'   => 'email_volunteer_received',
+    'name'  => lang('email-volunteer-received'),
+    'title' => lang('Volunteer Offer Received E-mail'),
+    'tree'  => $mail_page(array($widget('email_volunteer_sender'))),
+));
+
 // The newsletter's welcome, sent to a new subscriber.
 $standard_pages[] = array_merge($mail_settings, array(
     'key'   => 'email_welcome',
@@ -331,6 +441,88 @@ $standard_pages[] = array_merge($mail_settings, array(
 // ── Widgets ─────────────────────────────────────────────────────────────
 
 $standard_widgets = array(
+
+    // The volunteer form: the role and the days, a few words, how to reach
+    // the sender and the consent.
+    'volunteer_form' => array(
+        'page'   => 'volunteer',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $form_step(1, lang('Your time')),
+            $row(array(
+                $col(array($field('mz-vol-role', lang('I would like to help'), $select('mz-vol-role', 'role', '', $volunteer_roles, true, $volunteer_roles[0]))), '6'),
+                $col(array($radios('mz-vol-days', 'days', lang('Days'), $volunteer_days, $volunteer_days[2][0])), '6'),
+            ), '3'),
+            $field('mz-vol-about', lang('About you'), $textarea('mz-vol-about', 'about', 4, false), 'mb-3',
+                lang('What draws you to the museum, the languages you speak, anything we should know.')),
+            $form_step(2, lang('How to reach you')),
+            $contact_fields('mz-vol'),
+            $agree('mz-vol-consent', 'consent', lang('I agree that the museum keeps these details to answer my offer and plan the volunteers\' rota.'), true),
+            $captcha(),
+            $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
+                $submit(lang('Offer My Time'), 'btn btn-primary btn-lg px-4'),
+                $para(lang('The volunteer team writes to you within a week.'), 'small text-body-secondary mb-0'),
+            )),
+            $loop(array()),
+        )),
+    ),
+
+    // The offer in the museum's e-mail: the sender, the role, the days and
+    // their words.
+    'email_volunteer_admin' => array(
+        'page'   => 'email_volunteer_new',
+        'slug'   => lang('form-detail'),
+        'config' => array(
+            'regionType'          => 'form_item_view',
+            'custom_form_page_id' => '{{tab:volunteer}}',
+            'access_control'      => 'public',
+            'not_found_message'   => lang('The offer could not be found.'),
+        ),
+        'tree'   => $widget_root(array(
+            $mail_heading(lang('Someone offers to volunteer')),
+            $mail_para(lang('It came from the volunteering page. Answer the sender by e-mail or phone within a week.')),
+            $mail_box(array(
+                $mail_line(lang('Sender'), array(
+                    $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
+                    $span(' ', '', lang('Text')),
+                    $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                )),
+                $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
+                $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
+                $mail_line(lang('Role'), array($span($volunteer_roles[1], '', lang('Role'), $bind('role')))),
+                $mail_line(lang('Days'), array($span($volunteer_days[1][1], '', lang('Days'), $bind('days')))),
+            ), lang('Sender')),
+            $el('div', 'lh-lg', lang('About'), array(), array_merge(
+                array('text' => lang('I studied art history and speak French and Spanish; Saturdays suit me best.')), $bind('about'))),
+            $el('p', 'small text-body-secondary mt-4 mb-0', lang('Reference'), array(
+                $span(lang('Reference Code') . ': ', '', lang('Label')),
+                $span('ABC123', '', lang('Reference Code'), $bind('reference_code')),
+            ), $mail_style('font-size:13px;color:#4b5563;margin:24px 0 0')),
+        )),
+    ),
+    // The reply to the sender: thanks, what they offered and what comes
+    // next.
+    'email_volunteer_sender' => array(
+        'page'   => 'email_volunteer_received',
+        'slug'   => lang('form-detail'),
+        'config' => array(
+            'regionType'          => 'form_item_view',
+            'custom_form_page_id' => '{{tab:volunteer}}',
+            'access_control'      => 'public',
+            'not_found_message'   => lang('The offer could not be found.'),
+        ),
+        'tree'   => $widget_root(array(
+            $mail_heading(lang('Thank you for offering your time')),
+            $mail_greeting(),
+            $mail_para(lang('Your offer has reached the volunteer team. They write to you within a week to meet you for a short talk and a walk round the galleries.')),
+            $mail_box(array(
+                $mail_line(lang('Role'), array($span($volunteer_roles[1], '', lang('Role'), $bind('role')))),
+                $mail_line(lang('Days'), array($span($volunteer_days[1][1], '', lang('Days'), $bind('days')))),
+            ), lang('Your Offer')),
+            $mail_button(lang('Other ways to help'), '{{page:support}}'),
+        )),
+    ),
 
     // The newsletter's own form, on its page: the address and the consent.
     'newsletter_form' => array(

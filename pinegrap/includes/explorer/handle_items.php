@@ -102,6 +102,31 @@ function pg_explorer_new_presentation_title($typed)
     return ($name === '') ? lang('Untitled presentation') : mb_substr($name, 0, -5);
 }
 
+// Why "New File" does not make a file under this name, '' when it may: it
+// writes an empty text file, so only an ending the file window edits as
+// text (pg_explorer_editable_formats()) is made. Any other is refused with
+// the New menu row that makes that kind, or, without one, sent to upload.
+function pg_explorer_new_text_ending_refusal($name)
+{
+    $ending = mb_strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION));
+
+    if (in_array($ending, pg_explorer_editable_formats(), true)) {
+        return '';
+    }
+
+    $rows = array(
+        'docx' => lang('New Document'),
+        'xlsx' => lang('New Spreadsheet'),
+        'png' => lang('New Image'),
+        'pptx' => lang('New Presentation'));
+
+    if (isset($rows[$ending])) {
+        return lang(array('string' => 'Use {var:1} for a .{var:2} file.', 'vars' => array($rows[$ending], $ending)));
+    }
+
+    return lang(array('string' => 'New File makes a text file; upload the .{var:1} file instead.', 'vars' => array($ending)));
+}
+
 // A typed name as it will be stored, or the sentence that refuses it. File
 // names are addresses, so a name is taken when any file or page has it.
 //
@@ -118,6 +143,14 @@ function pg_explorer_new_name_check($kind, $typed)
 
     if (pg_upload_name_blocked($name)) {
         return array('name' => '', 'message' => pg_upload_blocked_message($name));
+    }
+
+    if ($kind === 'txt') {
+        $refusal = pg_explorer_new_text_ending_refusal($name);
+
+        if ($refusal !== '') {
+            return array('name' => '', 'message' => $refusal);
+        }
     }
 
     if (check_name_availability(array('name' => $name)) == false) {
@@ -307,8 +340,8 @@ function pg_explorer_handle_create_folder($type, $request, $user)
 }
 
 // "New File": an empty text file under the name the New menu's name window
-// asked for (pg_explorer_handle_new_name()), ".txt" unless another ending
-// was typed; a taken name is refused, not numbered. The screen opens it in
+// asked for (pg_explorer_handle_new_name()), ".txt" unless another text
+// ending was typed; a taken name is refused, not numbered. The screen opens it in
 // the file window.
 function pg_explorer_handle_create_file($type, $request, $user)
 {

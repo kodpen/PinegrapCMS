@@ -55,7 +55,10 @@ function test_school_assembly_template_offered()
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: the school takes no payment online');
 	pg_assert_same(4, count($tpl['highlights']));
-	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
+	pg_assert_same(array('root', 'public', 'registration', 'private', 'learning'), array_keys($tpl['folders']));
+	pg_assert_same('private', $tpl['folders']['learning']['access'], 'home learning is granted, never public');
+	pg_assert_same(array('forms', 'calendars', 'courses'), $tpl['features'], 'Publish switches on the forms, the calendars and the courses');
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'the calendar, home learning and the statement raised the version');
 	pg_assert_same('playful', $tpl['look']);
 	pg_assert_same('sunset', $tpl['palette'], 'the palette the e-mails\' orange is made for');
 	pg_assert_same(array('newsletter'), array_keys($tpl['contact_groups']), 'the newsletter is the only contact group');
@@ -73,6 +76,7 @@ function test_school_assembly_template_pages_and_widgets()
 		include $dir . '/events.php',
 		include $dir . '/admissions.php',
 		include $dir . '/standard.php',
+		include $dir . '/learning.php',
 		include $dir . '/account.php',
 	);
 	$expected = array();

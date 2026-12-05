@@ -666,7 +666,8 @@ function ws_assist_list_start($job, $actor, $config)
     $position = 0;
 
     ws_assist_log((int) $job['id'], 'started', array('assistant' => (string) $config['assistant'], 'mode' => 'list', 'source' => (string) $source['key'],
-        'taken' => count($pick['ids']), 'left_over' => (int) $pick['left_over'], 'again' => $pick['again']));
+        'taken' => count($pick['ids']), 'left_over' => (int) $pick['left_over'], 'again' => $pick['again'],
+        'preset' => ws_assist_preset_of(ws_assist_job_settings($job)['areas'], (string) ws_assist_site_settings()['ceiling'])));
 
     foreach ($pick['ids'] as $id) {
         $fields = $source['fields']($actor, $id);

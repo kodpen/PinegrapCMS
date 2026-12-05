@@ -203,7 +203,7 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Service Centre'), lang('Servicing and repairs for every make, by the people who sold you the car.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Book a Service'), '{{page:contact}}', 'btn btn-primary px-4'),
+                $link(lang('Book a Service'), '{{page:book_online}}', 'btn btn-primary px-4'),
                 $link($dealer['phone'], $phone_href, 'btn btn-outline-secondary px-4'),
             )),
         )),

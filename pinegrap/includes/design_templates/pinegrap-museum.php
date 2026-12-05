@@ -7,11 +7,15 @@
  * day's opening hours; the visit page (opening hours, admission as words,
  * getting there, access and facilities); the exhibitions, current,
  * upcoming and past, with a page each; collection highlights by department
- * with a page per object; events and talks with a page each and a place
- * request the visitor follows from their account; learning sessions and
+ * with a page per object and the visitors' rated reviews of each
+ * exhibition; events and talks with a page each, the museum calendar with
+ * a page per date, and a place request the visitor follows from their
+ * account; learning sessions and
  * school visit requests followed from the teacher's account; support and
- * membership as words, the about page and the questions; with the shop on,
- * admission tickets and membership tiers to buy online; a timed entry slot
+ * membership as words, the volunteering page with its form, the about
+ * page, the questions and the accessibility statement; with the shop on,
+ * admission tickets that give dated tickets, membership tiers that renew
+ * the buyer's membership and a gift of any amount to buy online; a timed entry slot
  * on the booking page; a contact page whose messages become conversations,
  * News (the blog) with its post page, a newsletter, the sign-in and account
  * pages, a staff area (the new exhibition, object and event forms, the
@@ -32,7 +36,8 @@
  *
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups') and, with the shop, the Admission and Membership
- * groups of the catalog with the tickets and the tiers as products
+ * groups of the catalog with the tickets and the tiers as products, and
+ * the Gifts group with its donation product
  * ('catalog'), made once and found again by their names the next time
  * (_pg_tpl_contact_groups(), _pg_tpl_catalog()). Only the shop pages need
  * the shop; the visit and support pages say the same prices as words.
@@ -213,7 +218,11 @@ $museum_css = implode("\n", array(
 
 return array(
     'name'        => lang('Museum'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // Publish switches these on in Site Settings, Features: the request
+    // forms and the volunteer form, the event calendar, the shop (tickets,
+    // membership, gifts) and the dated tickets an admission gives.
+    'features'    => array('forms', 'calendars', 'commerce', 'tickets'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -234,7 +243,7 @@ return array(
     'framework'   => 'bootstrap5',
     'order'       => 95,
     'icon'        => 'bi-bank2',
-    'description' => lang('A museum or an art gallery: the visit with opening hours and admission, exhibitions now on, coming and past with a page each, collection highlights by department with a page per object, events and talks with place requests, learning sessions and school visit requests followed from the account, support and membership, admission tickets and membership in the shop, a timed entry slot, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('A museum or an art gallery: the visit with opening hours and admission, exhibitions now on, coming and past with a page each and rated reviews, collection highlights by department with a page per object, events and talks with place requests and a museum calendar, learning sessions and school visit requests followed from the account, support, volunteering and membership, admission tickets, membership and gifts in the shop, a timed entry slot, an accessibility statement, News, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -253,6 +262,7 @@ return array(
         lang('Exhibitions now on, coming and past, and collection highlights by department, each with a page, and samples the staff replace from a form.'),
         lang('Events and talks with place requests, and school visit requests, followed from the account with the status and the museum\'s answers.'),
         lang('Admission tickets and membership with the shop on, support as words, News, a newsletter, an inbox, a staff area and a help center.'),
+        lang('A museum calendar with a page per date, dated admission tickets, a gift of any amount, star ratings on exhibitions, a volunteering form and an accessibility statement.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

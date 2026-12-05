@@ -51,8 +51,8 @@ function test_planetarium_nights_pages_and_widgets()
 {
 	$d = _test_pln_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('nights', 'night', 'night_new'), array_keys($d['pages']));
-	pg_assert_same(array('night_form', 'nights_list', 'home_nights', 'night_detail'), array_keys($d['widgets']));
+	pg_assert_same(array('nights', 'night', 'night_new', 'calendar', 'calendar_event'), array_keys($d['pages']));
+	pg_assert_same(array('night_form', 'nights_list', 'home_nights', 'night_detail', 'calendar', 'calendar_event'), array_keys($d['widgets']));
 	$known = array_flip(_test_planetarium_page_keys());
 	$names = array();
 	foreach (array_merge($d['public']['pages'], $d['shows_part']['pages']) as $p) $names[$p['name']] = true;

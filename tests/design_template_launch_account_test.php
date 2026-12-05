@@ -121,7 +121,7 @@ function test_launch_account_links_and_widgets()
 		'home', 'features', 'camera', 'specs', 'compare', 'about', 'faq',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'buy', 'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins',
-		'support', 'support_view', 'my_support', 'staff_support', 'privacy',
+		'support', 'support_email', 'support_view', 'my_support', 'staff_support', 'privacy',
 	), true);
 	$widgets = array();
 	foreach (array_merge(array($d['account']), array_values($d['others'])) as $part) {
@@ -258,4 +258,24 @@ function test_launch_account_blog_cover_takes_images_only()
 	foreach ($cover['props']['_attrs'] as $a) if ($a['name'] === 'accept') $accept = $a['value'];
 	pg_assert_same('image/*', $accept);
 	pg_assert_same('image', $cover['props']['_cf']['kind'] ?? null);
+}
+
+// My Account draws the platform's e-mail requests for a member who has any,
+// and the footer links the Support by E-mail page.
+function test_launch_account_email_requests()
+{
+	$d = _test_lxa_load();
+	$nodes = array();
+	_test_lxa_nodes($d['account']['widgets']['my_account']['tree'], $nodes);
+	$block = null;
+	foreach ($nodes as $n) {
+		if (($n['props']['_bindings']['eo_visible_if'] ?? '') === 'has_requests') $block = $n;
+	}
+	pg_assert_true($block !== null, 'the e-mail requests block shows only with has_requests');
+	$inner = array();
+	_test_lxa_nodes($block, $inner);
+	$sections = array();
+	foreach ($inner as $n) if (isset($n['props']['_bindings']['section'])) $sections[] = $n['props']['_bindings']['section'];
+	pg_assert_same(array('requests'), $sections, 'it holds the platform\'s requests section');
+	pg_assert_contains('{{page:support_email}}', json_encode($d['shared']), 'the footer links Support by E-mail');
 }

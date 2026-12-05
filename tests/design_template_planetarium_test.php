@@ -115,7 +115,7 @@ function _test_planetarium_page_keys()
 {
 	return array_merge(array(
 		'home', 'tonight', 'visit', 'tickets', 'memberships', 'observatory', 'faq',
-		'shows', 'show', 'show_new', 'nights', 'night', 'night_new',
+		'shows', 'show', 'show_new', 'nights', 'night', 'night_new', 'calendar', 'calendar_event',
 		'visit_request', 'visit_view', 'my_visits', 'staff_visits', 'privacy', 'email_reply',
 		'email_visit_new', 'email_visit_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
