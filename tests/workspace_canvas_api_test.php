@@ -216,3 +216,42 @@ function test_workspace_canvas_one_version_zero_adds()
 		pg_assert_true(strpos($route['description'], 'part_missing') === false, $id . ' no longer refuses a missing part');
 	}
 }
+
+// A part of the source, from a function's name to its closing brace.
+function ws_test_canvas_one_body($name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvases.php');
+	$from = strpos($source, 'function ' . $name . '(');
+
+	pg_assert_true($from !== false, $name . ' is there');
+
+	return substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+}
+
+// A bound table the caller does not reach is counted with no name.
+function test_workspace_canvas_one_table_row()
+{
+	$row = array('table_id' => '7', 'access' => 'write');
+
+	pg_assert_same(
+		array('id' => 7, 'name' => 'Leads', 'access' => 'write', 'reached' => true, 'row_count' => 12),
+		ws_api_canvas_one_table_row($row, array('name' => 'Leads', 'row_count' => '12')),
+		'a reached table with its name and rows'
+	);
+	pg_assert_same(
+		array('id' => 7, 'name' => '', 'access' => 'write', 'reached' => false, 'row_count' => null),
+		ws_api_canvas_one_table_row($row, null),
+		'an unreached table nameless'
+	);
+}
+
+// Claude's key reaches fewer tables than its owner: the canvas's line of
+// tables and a binding keep to what the key reaches, as the table routes do.
+function test_workspace_canvas_one_tables_keep_to_the_key()
+{
+	pg_assert_contains('ws_api_wtable_reachable($viewer, $table)', ws_test_canvas_one_body('ws_api_canvas_one_tables'), 'the canvas names only reached tables');
+
+	$bind = ws_test_canvas_one_body('ws_api_canvases_tables_bind');
+	$reach = strpos($bind, 'ws_api_wtable_reachable(');
+	pg_assert_true(($reach !== false) && ($reach < strpos($bind, 'api_dry_run_stop(')), 'a table the key does not reach is not bound, in a dry run too');
+}

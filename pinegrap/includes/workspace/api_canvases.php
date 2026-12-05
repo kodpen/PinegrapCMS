@@ -326,8 +326,29 @@ function ws_canvas_versions_merge($parts)
 }
 
 /**
+ * One bound table as the API gives it: its name and row count when the
+ * caller reaches it, else counted and nameless. Pure.
+ *
+ * @param array      $row   ws_canvas_tables() row
+ * @param array|null $table the table, null when the caller does not reach it
+ * @return array
+ */
+function ws_api_canvas_one_table_row($row, $table)
+{
+    return array(
+        'id'        => (int) $row['table_id'],
+        'name'      => $table ? (string) $table['name'] : '',
+        'access'    => (string) $row['access'],
+        'reached'   => (bool) $table,
+        'row_count' => $table ? (int) $table['row_count'] : null,
+    );
+}
+
+/**
  * The tables bound to the canvas as the API gives them: the name and the
- * row count of each the owner reaches, the rest counted and nameless.
+ * row count of each the caller reaches, the rest counted and nameless.
+ * Claude's key reaches only the tables of channels Claude may be asked in
+ * (ws_api_wtable_reachable()), as the table routes give them.
  *
  * @param array $viewer
  * @param int   $message_id
@@ -339,13 +360,12 @@ function ws_api_canvas_one_tables($viewer, $message_id)
 
     foreach (ws_canvas_tables($message_id) as $row) {
         $table = ws_wtable_for($viewer, $row['table_id'], 'view');
-        $out[] = array(
-            'id'        => (int) $row['table_id'],
-            'name'      => $table ? (string) $table['name'] : '',
-            'access'    => (string) $row['access'],
-            'reached'   => (bool) $table,
-            'row_count' => $table ? (int) $table['row_count'] : null,
-        );
+
+        if ($table && !ws_api_wtable_reachable($viewer, $table)) {
+            $table = null;
+        }
+
+        $out[] = ws_api_canvas_one_table_row($row, $table);
     }
 
     return $out;
@@ -473,6 +493,14 @@ function ws_api_canvases_tables_bind($params)
     $message = $found['message'];
     $table_id = (int) $params['table_id'];
     $access = (string) ($params['access'] ?? 'read');
+    $table = ws_wtable_for($viewer, $table_id, 'view');
+
+    // A table the key does not reach is not there for it, as GET
+    // /workspace/tables/{id} answers it.
+    if ($table && !ws_api_wtable_reachable($viewer, $table)) {
+        ws_api_canvas_table_fail('not_found');
+    }
+
     $code = ws_canvas_table_bind_check($viewer, $message, $table_id, $access);
 
     if ($code !== '') {
