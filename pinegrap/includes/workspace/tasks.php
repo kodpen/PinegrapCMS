@@ -1719,8 +1719,10 @@ function ws_tasks_list($viewer, $filters)
         $where[] = "t.updated_at >= '" . (int) $filters['updated_since'] . "'";
     }
 
+    // Case and the dotted or dotless i ignored, as the messages' search
+    // finds them (ws_text_like_sql()).
     if (!empty($filters['search'])) {
-        $where[] = "t.title LIKE '%" . e(escape_like((string) $filters['search'])) . "%'";
+        $where[] = ws_text_like_sql('t.title', (string) $filters['search']);
     }
 
     // How pressing: one priority, or "hot" for urgent and high together.
