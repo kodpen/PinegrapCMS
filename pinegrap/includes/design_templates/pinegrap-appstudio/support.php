@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Mobile App Developer", its support: the support
- * request, the request's own page with its messages, My Support Requests
- * and the staff's list; the privacy page the consent boxes link, the
+ * request, Support by E-mail, the request's own page with its messages,
+ * My Support Requests and the staff's list; the privacy page the consent boxes link, the
  * e-mails of the support form and the new message e-mail, and the widgets
  * that draw them. Included after parts.php and mail.php in the same scope;
  * returns array('pages' => ..., 'widgets' => ...).
@@ -61,6 +61,7 @@ $support_aside = function () use ($el, $heading, $para, $link, $icon, $span) {
             $para(lang('Many problems are gone after the newest update: check the version in the app\'s settings.'), 'small text-body-secondary mb-3'),
             $quick('bi-question-circle', lang('Frequently asked questions'), 'faq'),
             $quick('bi-stars', lang('What\'s New in each update'), 'releases'),
+            $quick('bi-envelope', lang('Write by e-mail instead'), 'support_email'),
             $quick('bi-shield-lock', lang('Privacy Policy'), 'privacy'),
         )),
     );
@@ -137,6 +138,77 @@ $support_pages[] = array(
             )),
         ), $searchable('support', lang('help, support, bug, crash, problem, refund, subscription'))),
     ), false),
+);
+
+// Support by e-mail: a mail to a support box of the Workspace (Workspace ›
+// Mail) becomes a request with a number, followed on the platform's signed
+// request page and under My Account's "My e-mail requests". The three steps
+// rise in one after another; the way back to the form and to My Account
+// fades in beside the list of what the request page allows.
+$email_steps = array(
+    array('bi-envelope-paper', lang('Write from your mail app'), lang('Send your question or the problem, with a screenshot if you have one, to the support address.')),
+    array('bi-hash', lang('Get your request number'), lang('An automatic answer comes back with your request\'s number and a link to its own page.')),
+    array('bi-chat-left-text', lang('Follow it and answer'), lang('Open the link at any time: it shows every mail about the request, and you can answer there or from your mail app.')),
+);
+$email_step_cards = array();
+foreach ($email_steps as $n => $s) {
+    $email_step_cards[] = $col(array(
+        $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Request Step'), array(
+            $el('div', 'd-flex align-items-center justify-content-between mb-3', lang('Step Top'), array(
+                $icon_tile($s[0]),
+                $span(sprintf('%02d', $n + 1), 'pma-mono fs-4 fw-bold text-body-tertiary', lang('Step Number')),
+            )),
+            $heading('h3', $s[1], 'h5 fw-semibold mb-2'),
+            $para($s[2], 'small text-body-secondary mb-0'),
+        )),
+    ), '', '4');
+}
+$email_step_row = $row($email_step_cards, '4');
+$email_step_row['props']['_fx'] = array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120);
+$support_pages[] = array(
+    'key'              => 'support_email',
+    'name'             => lang('support-by-email'),
+    'folder'           => 'public',
+    'title'            => lang('Support by E-mail'),
+    'meta_description' => lang('Write to the support address from your own mail app: your mail becomes a request with a number and a page of its own you can follow and answer.'),
+    'tree'             => $page(array(
+        $page_header(lang('Support by E-mail'),
+            lang('Rather write from your own mail app? Your mail becomes a support request with a number, and you follow it on a page of its own.'), array(
+                $link($developer['email'], 'mailto:' . $developer['email'], 'd-inline-block fw-semibold link-primary mt-3 text-break'),
+            )),
+        $el('section', 'py-5', lang('How It Works'), array(
+            $container(array(
+                $section_header(lang('Step by step'), lang('How an e-mail request works')),
+                $email_step_row,
+            )),
+        ), $searchable('email-request', lang('e-mail, mail, request number, support address, answer, follow'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Request Page'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $heading('h2', lang('What your request\'s page shows'), 'h4 fw-semibold mb-4'),
+                        $check_list(array(
+                            lang('Its number, its state (open, waiting for your answer or closed) and the date of the last answer.'),
+                            lang('Every mail you sent about it and every answer I sent you, oldest first.'),
+                            lang('A box to answer: your answer reaches me as a mail and opens a closed request again.'),
+                            lang('Only you have the link; nobody else\'s mail and none of my notes show on it.'),
+                        )),
+                    ), '', '7'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-4 bg-body shadow-sm', lang('Account Box'), array(
+                            $icon_tile('bi-person-circle', 'mb-3'),
+                            $heading('h2', lang('All your requests in one place'), 'h5 fw-semibold mb-2'),
+                            $para(lang('Write from the address of your account: My Account lists your e-mail requests with their state, beside the ones you sent with the form.'), 'small text-body-secondary mb-3'),
+                            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                                $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary rounded-pill px-4'),
+                                $link(lang('Use the form instead'), '{{page:support}}', 'btn btn-outline-primary rounded-pill px-4'),
+                            )),
+                        ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
+                    ), '', '5'),
+                ), '4', '', 'g-lg-5 align-items-center'),
+            )),
+        ), $searchable('request-page', lang('request page, state, answer, my requests, signed link'))),
+    )),
 );
 
 // One support request: the request, its status and the messages under it.
