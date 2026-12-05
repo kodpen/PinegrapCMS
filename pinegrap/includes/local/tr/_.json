@@ -2809,6 +2809,7 @@
     "{var:1}: the round ends in {var:2} days": "{var:1}: tur {var:2} gün içinde bitiyor",
     "{var:1}: the server cannot read the table's definition": "{var:1}: sunucu tablonun tanımını okuyamıyor",
     "{var:1}: the service code below, or the cheapest offer": "{var:1}: aşağıdaki servis kodu ya da en ucuz teklif",
+    "{var:1}: the table is marked as crashed and should be repaired": "{var:1}: tablo çökmüş olarak işaretli ve onarılmalı",
     "{var:1}: the tables stay on MyISAM: {var:2}": "{var:1}: tablolar MyISAM'da kalıyor: {var:2}",
     "{var:1}: the value is out of range.": "{var:1}: değer izin verilen aralığın dışında.",
     "{var:1}: there is no country with the code {var:2}.": "{var:1}: {var:2} kodlu bir ülke yok.",

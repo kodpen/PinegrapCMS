@@ -14,7 +14,7 @@ module: db_maintenance, innodb
 - Tests: `tests/db_maintenance_test.php`, `tests/innodb_test.php`.
 
 ## What was opened as an issue?
-- #13715: on MySQL 5.7 and MariaDB a crashed MyISAM table has ENGINE NULL, so it shows as unreadable, the hourly check never repairs it, the screen draws no Repair and `pg_db_repair_table()` refuses it with the InnoDB text. The fix spans `database_engine.php` and `system_status.php` and asks whether the sweep repairs unattended.
+- #13715: on MySQL 5.7 and MariaDB a crashed MyISAM table has ENGINE NULL and showed as unreadable with no Repair. The screen and `pg_db_repair_table()` now repair it (PR #13733, `data/crashed-myisam-table-repair.md`); whether the hourly sweep does was asked of the architect.
 
 ## What was left, and why?
 - The OPTIMIZE marker (`data/temp/db_optimize.json`) is one file: two OPTIMIZEs on different tables from two tabs overwrite and remove each other's record. It only feeds one "did not finish" notice, so it was not worth a change.
