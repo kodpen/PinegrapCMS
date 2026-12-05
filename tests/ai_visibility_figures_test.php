@@ -126,6 +126,29 @@ function test_ai_visibility_sitemap_listed_pages()
 	}, $listed));
 }
 
+// The site root is served by any page marked as home (get_page.php picks
+// one at random), so a fetch of any of them is a fetch of the one home the
+// unfetched list keeps.
+function test_ai_visibility_fetched_home()
+{
+	$rows = array(
+		array('page_id' => 1, 'page_home' => 'yes'),
+		array('page_id' => 2, 'page_home' => 'yes'),
+		array('page_id' => 4, 'page_home' => 'no'),
+	);
+
+	$fetched = pg_ai_fetched_with_home($rows, array('2', 7));
+	$pages = array(
+		array('page_id' => 1, 'page_name' => 'home-new'),
+		array('page_id' => 4, 'page_name' => 'about'),
+	);
+
+	pg_assert_same(array(array('page_id' => 4, 'page_name' => 'about')), pg_ai_unfetched_cut($pages, $fetched, 50)['pages']);
+
+	// No home fetched: nothing is added.
+	pg_assert_same(array(4), pg_ai_fetched_with_home($rows, array(4)));
+}
+
 // A referrer host is an assistant's with or without www., in any case.
 function test_ai_visibility_assistant_hosts()
 {

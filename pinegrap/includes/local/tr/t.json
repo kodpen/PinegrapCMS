@@ -4664,6 +4664,7 @@
     "The firewall is disabled. No requests are being filtered.": "Güvenlik duvarı kapalı. Hiçbir istek filtrelenmiyor.",
     "The firewall is enabled and blocking malicious requests.": "Güvenlik duvarı etkin ve zararlı istekleri engelliyor.",
     "The firewall is in monitor mode: it records attacks but does not block them.": "Güvenlik duvarı izleme modunda: saldırıları kaydediyor ama engellemiyor.",
+    "The firewall is off, so no AI fetch is counted.": "Güvenlik duvarı kapalı olduğu için yapay zekâ okumaları sayılmıyor.",
     "The firewall is off, so nothing is being watched or recorded.": "Güvenlik duvarı kapalı; hiçbir şey izlenmiyor ve kaydedilmiyor.",
     "The firewall is off: only sign-in lockouts are recorded.": "Güvenlik duvarı kapalı: yalnızca giriş kilitlemeleri kaydediliyor.",
     "The firewall is only watching at the moment, not blocking.": "Güvenlik duvarı şu an yalnızca izliyor, engellemiyor.",

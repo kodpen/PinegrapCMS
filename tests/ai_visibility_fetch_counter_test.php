@@ -72,6 +72,21 @@ function test_ai_fetch_counter_page()
 }
 
 // One bucket per day, bot and page.
+// A page the request did not draw is no page read: an archived page answers
+// 410, a page behind a login redirects to the sign-in screen, a missing one
+// 404. The fetch is still counted, filed under page 0. A 304 is the page
+// the bot already holds.
+function test_ai_fetch_counter_page_refused()
+{
+	pg_assert_same(12, waf_ai_fetch_page_for('Claude-User', 12, 200));
+	pg_assert_same(12, waf_ai_fetch_page_for('Claude-User', 12, 304));
+	pg_assert_same(12, waf_ai_fetch_page_for('Claude-User', 12, false));
+	pg_assert_same(0, waf_ai_fetch_page_for('Claude-User', 12, 410));
+	pg_assert_same(0, waf_ai_fetch_page_for('Claude-User', 12, 302));
+	pg_assert_same(0, waf_ai_fetch_page_for('Claude-User', 12, 404));
+	pg_assert_same(0, waf_ai_fetch_page_for('Claude-User', 12, 500));
+}
+
 function test_ai_fetch_counter_key()
 {
 	pg_assert_same(sha1('2026-11-02|Claude-User|12'), waf_ai_fetch_key('2026-11-02', 'Claude-User', 12));

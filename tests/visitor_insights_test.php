@@ -109,6 +109,24 @@ function test_visitor_ai_page_rows_give_a_row_a_bot()
 	pg_assert_same(array(), pg_visitor_ai_page_rows($bots, array()));
 }
 
+// The firewall counts the AI fetches and is off on a new site: with it off
+// no bot is turned away or counted, and the table says so instead of
+// "Allowed" or "Blocked by the firewall".
+function test_visitor_ai_bot_state_follows_the_firewall_mode()
+{
+	$allowed = array('bot' => 'ChatGPT-User', 'kind' => 'agent', 'fetches' => 0, 'firewall_allowed' => true);
+	$blocked = array('bot' => 'OAI-SearchBot', 'kind' => 'search', 'fetches' => 0, 'firewall_allowed' => false);
+	$unverified = array('bot' => 'unverified', 'kind' => 'unverified', 'fetches' => 0, 'firewall_allowed' => false);
+
+	pg_assert_contains(h(lang('Allowed')), pg_visitor_ai_bot_state($allowed, 'block'));
+	pg_assert_contains(h(lang('Blocked by the firewall')), pg_visitor_ai_bot_state($blocked, 'monitor'));
+	pg_assert_contains(h(lang('Counted only')), pg_visitor_ai_bot_state($unverified, 'block'));
+
+	foreach (array($allowed, $blocked, $unverified) as $bot) {
+		pg_assert_contains(h(lang('Firewall off')), pg_visitor_ai_bot_state($bot, 'off'));
+	}
+}
+
 function test_ai_fetch_summary_keeps_unverified_apart()
 {
 	$summary = pg_ai_fetch_summary(array(
