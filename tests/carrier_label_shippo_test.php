@@ -295,6 +295,22 @@ function test_carrier_label_shippo_refusals_are_plain()
 	pg_assert_false($nowhere['success']);
 }
 
+function test_carrier_label_shippo_error_list_and_form_errors_are_not_named_by_a_blank()
+{
+	// A refusal answered as a plain list, or with the form-wide error keys,
+	// reads as its sentences, not ": Invalid token" or "__all__: ...".
+	pg_assert_same(array('Invalid token.'), pg_label_shippo_error_texts(array('Invalid token.')));
+	pg_assert_same(array('The rate has expired.'), pg_label_shippo_error_texts(array('__all__' => array('The rate has expired.'))));
+	pg_assert_same(array('Weight is too low.'), pg_label_shippo_error_texts(array('non_field_errors' => array('Weight is too low.'))));
+	pg_assert_same(array('parcels.weight: Weight is too low.'), pg_label_shippo_error_texts(array('parcels' => array(array('weight' => array('Weight is too low.'))))));
+
+	carrier_label_shippo_test_stub(array('POST /shipments/' => array(array(400, '["Invalid token."]'))));
+	$bad = pg_label_call('shippo', 'create', array(carrier_label_shippo_test_shipment(), carrier_label_shippo_test_account()));
+	carrier_label_shippo_test_done();
+
+	pg_assert_contains('(Invalid token.)', $bad['error']);
+}
+
 function test_carrier_label_shippo_unclear_answers()
 {
 	// The purchase went out and no answer came.

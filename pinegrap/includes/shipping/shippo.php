@@ -272,14 +272,19 @@ function pg_label_shippo_error_texts($data, $path = '')
     $texts = array();
 
     foreach ($data as $name => $value) {
-        $where = ($path === '') ? (string) $name : $path . (is_int($name) ? '' : '.' . $name);
+        // A list answer and the form-wide keys (__all__, non_field_errors)
+        // name no field: their sentences stand alone.
+        $where = (($path === '') && (is_int($name) || in_array($name, array('__all__', 'non_field_errors'), true)))
+            ? ''
+            : (($path === '') ? (string) $name : $path . (is_int($name) ? '' : '.' . $name));
 
         if ($path === '' && in_array($name, array('detail', 'message', 'error'), true) && is_scalar($value)) {
             $texts[] = trim((string) $value);
         } elseif (($path === '') && ($name === 'messages')) {
             $texts = array_merge($texts, pg_label_shippo_message_texts($value));
         } elseif (is_scalar($value) && (trim((string) $value) !== '')) {
-            $texts[] = (is_int($name) ? $path : $where) . ': ' . trim((string) $value);
+            $named = is_int($name) ? $path : $where;
+            $texts[] = (($named !== '') ? $named . ': ' : '') . trim((string) $value);
         } elseif (is_array($value) && (count($texts) < 10)) {
             $texts = array_merge($texts, pg_label_shippo_error_texts($value, $where));
         }
