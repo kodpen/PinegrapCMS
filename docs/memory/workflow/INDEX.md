@@ -324,6 +324,7 @@
 - bug-hunt-areas-screen-workspace-tasks.md: Hunt of the screen area screen-workspace-tasks (bug-hunt-areas-11, 2026-11-29, PR #12430): My Tasks on a sandbox at 1,440 and 390 px, light and dark; what it fixed, what read clean, issue #12436
 - bug-hunt-areas-search-console.md: Bug hunt of the Google Search Console connection (2026-12-02): what was fixed, what read clean, the issue it opened
 - bug-hunt-areas-security-scan.md: The bug hunt in the Security Scan (built in #11425 to #11672, SC1 to SC9), PR #11777: the faults fixed, what was read clean and what was seen and left [decision: here]
+- bug-hunt-areas-sendcloud.md: Sendcloud label driver bug hunt (2026-12-05): label paper size, tracking event choice and recipient state code fixed; read clean against the v3 OpenAPI files; what was left
 - bug-hunt-areas-sends-calendar.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
@@ -363,6 +364,7 @@
 - bug-hunt-areas-task-delegation.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - bug-hunt-areas-task-read.md: The task-read bug hunt (2026-11-29, #12491): workspace_task_read.js and workspace_my_tasks_board.js; what it fixed, opened and read clean
 - bug-hunt-areas-task-reminders.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
+- bug-hunt-areas-task-work.md: Hunt of Workspace task checklist and notes (includes/workspace/task_work.php, PR #13640): what it fixed, what read clean
 - bug-hunt-areas-tax-automatic.md: Bug hunt of automatic tax (TX1-TX3, night of 2026-11-29): the EU rate list, its change notice, the switch, the One-Stop Shop Report; one fault fixed, one issue, what read clean
 - bug-hunt-areas-tax-rates-calculation.md: Bug hunt of tax rates calculation (area 50, 2026-11-24): zone and product rates, tax-inclusive prices, per-rate rounding; two cart widget faults fixed, what read clean
 - bug-hunt-areas-tax-zones-first-use.md: Bug hunt of tax zones after plan tax-zones-first-use TZ1-TZ3 (2026-12-03): the address lookup, the whole-country rule, the tax zone form, All Tax Zones, the ERP readers, the 11.0.301 notice
@@ -391,6 +393,7 @@
 - bug-hunt-areas-whatsapp.md: The bug hunt in WhatsApp messages (WA1–WA10, architect request 3055, 2026-11-26): what was fixed, what was read clean, what is left [decision: decisions-made-workspace-23.md]
 - bug-hunt-areas-widget-parts.md: Bug hunt of system widget default parts (includes/fn/widgets_parts.php), 2026-12-05, #13612: no fault found; what read clean and what was looked at and left
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
+- bug-hunt-areas-workload-plan.md: Bug hunt of the Workspace workload plan (includes/workspace/schedule.php, 2026-12-05, #13637): four faults fixed, what read clean
 - bug-hunt-areas-workspace-calc.md: Bug hunt of the Workspace formulas (includes/workspace/calc.php, 2026-12-05, PR #13602): four faults fixed, what read clean, issue #13604 for the flow canvas twin
 - bug-hunt-areas-workspace-calls.md: The bug hunt of Workspace voice and video calls (CL1-CL8, CN1-CN7), 2026-11-26, #11765: four faults fixed, the ring in a muted channel asked, what read clean [decision: here]
 - bug-hunt-areas-workspace-channel-phone.md: Bug hunt of the Workspace channel screen on a phone (2026-12-01): 390 and 1440 px, light and dark on a sandbox; the note window's Title fixed, issue #12699 for fields in held files, what read clean
