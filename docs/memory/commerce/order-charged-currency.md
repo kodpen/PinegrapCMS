@@ -21,7 +21,7 @@ module: order_currency
 
 ## Where does the rate come from?
 - `pg_order_charged_for($code, $order_date)`: the `currency_rates` row in force on the order's day (`pg_currency_rate()`), else today's (`1 / currencies.exchange_rate`, else the latest dated row), else 0. Returns null while the columns are missing.
-- A marketplace order (`mp_order_write()`, `includes/api/outbound/orders.php`) is written with both columns from its package currency and `placed_at`.
+- A marketplace order (`mp_order_write()`, `includes/api/outbound/orders.php`) is written with both columns from its package currency and its order date (`mp_order_date()`, `marketplace-order-date.md`).
 
 ## How do older marketplace orders get them?
 - `pg_order_currency_fill_run()` from the general job (`job.php`, `PG_ORDER_CURRENCY_FILL_SECONDS` = 5 of a tick): orders read by id, 1,000 a query; a marketplace order with `charged_currency = ''` and a non-base `currency_code` gets the pair of its day. The place is `config_text` `order_currency_fill` (`{"after":id}`, then `{"done":1}`); delete the row to run it again, which changes nothing that is filled.
