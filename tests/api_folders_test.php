@@ -176,3 +176,12 @@ function test_api_folders_a_folder_in_the_recycle_bin_is_served_as_private()
 	pg_assert_same('private', api_folder_access_walk($tree, 91, array(), array(90, 91)), 'a public folder carried into the bin keeps its type but serves nothing');
 	pg_assert_same('public', api_folder_access_walk($tree, 20, array(), array(90, 91)), 'a folder outside the bin');
 }
+
+function test_api_folders_a_folder_a_draft_returns_to_is_not_empty()
+{
+	$nothing = array('folders' => 0, 'pages' => 0, 'files' => 0);
+
+	pg_assert_same(true, api_folder_is_empty($nothing, 0), 'nothing in it and no draft to come back');
+	pg_assert_same(false, api_folder_is_empty($nothing, 1), 'a draft is published back into it');
+	pg_assert_same(false, api_folder_is_empty(array('folders' => 0, 'pages' => 1, 'files' => 0), 0), 'a page in it');
+}

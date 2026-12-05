@@ -526,6 +526,35 @@ function api_folder_counts($ids) {
 
 }
 
+// How many drafts are published back into a folder: a page taken off the
+// site waits in the drafts folder, and page_drafts keeps the folder it
+// returns to. With that folder gone it is published into the top folder
+// (pg_page_draft_publish_folder()), served to everyone whatever the folder
+// it came from let in.
+function api_folder_drafts_returning($folder_id) {
+
+	$drafts = api_folder_drafts_id();
+
+	if ($drafts <= 0) {
+
+		return 0;
+
+	}
+
+	return (int)api_value("SELECT COUNT(*) FROM page_drafts
+		INNER JOIN page ON page.page_id = page_drafts.page_id
+		WHERE page_drafts.folder_id = '" . (int)$folder_id . "' AND page.page_folder = '" . $drafts . "'");
+
+}
+
+// Whether a folder may be deleted as empty: no folder, page or file in it,
+// and no draft to be published back into it. Pure.
+function api_folder_is_empty($count, $drafts_returning) {
+
+	return (($count['folders'] + $count['pages'] + $count['files']) === 0) && ((int)$drafts_returning === 0);
+
+}
+
 function api_folder_present($row, $counts) {
 
 	$id = (int)$row['folder_id'];
@@ -1089,6 +1118,12 @@ function api_folders_delete($params) {
 	if (($counts[$id]['folders'] + $counts[$id]['pages'] + $counts[$id]['files']) > 0) {
 
 		api_fail(409, 'folder_not_empty', lang('Please delete all folders, pages, and files in this folder before deleting this folder.'));
+
+	}
+
+	if (!api_folder_is_empty($counts[$id], api_folder_drafts_returning($id))) {
+
+		api_fail(409, 'folder_not_empty', lang('A draft page is published back into this folder. Publish or delete the draft before deleting this folder.'));
 
 	}
 
