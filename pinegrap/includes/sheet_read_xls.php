@@ -819,9 +819,11 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
                 return array('t' => 'd', 'v' => pg_sheet_float_text($this->nineteenFour ? $number + 1462 : $number));
             }
 
-            // As the importers always took it: the float as PHP writes it;
-            // a whole number under a format of zeros as the sheet shows it.
-            $cell = array('t' => 'n', 'v' => (string) $number);
+            // The float to Excel's 15 significant digits, written as PHP
+            // writes a float otherwise ((string) keeps only 14, which cut a
+            // 15-digit whole number to 1.2345678901234E+14); a whole number
+            // under a format of zeros as the sheet shows it.
+            $cell = array('t' => 'n', 'v' => sprintf('%.15G', $number));
             $digits = ($xf >= 0) ? $this->pg_xf_zero_digits($xf) : 0;
 
             return ($digits > 0) ? pg_sheet_zero_pad($cell, $digits) : $cell;
