@@ -380,8 +380,10 @@ function pg_note_docx_levels($lines)
 }
 
 /**
- * A list's items as numbered paragraphs: bullets share one numbering, each
- * numbered list starts from 1 again.
+ * A list's items as numbered paragraphs: bullets share one numbering; a run
+ * of numbered items at one level starts from 1 again in each list, and under
+ * each item above it (an item at a shallower level, or a bullet at its own
+ * level, ends the run).
  *
  * @param array $doc
  * @param array $items kind (bullet | number), level, text
@@ -390,16 +392,25 @@ function pg_note_docx_levels($lines)
 function pg_note_docx_list(&$doc, $items)
 {
     $out = '';
-    $numbered = '';
+    // level => the num of the numbered run open at that level
+    $numbered = array();
 
     foreach ($items as $item) {
+        $level = (int) ($item['level'] ?? 0);
+
+        foreach (array_keys($numbered) as $open) {
+            if (($open > $level) || (($open === $level) && ($item['kind'] !== 'number'))) {
+                unset($numbered[$open]);
+            }
+        }
+
         if ($item['kind'] === 'number') {
-            if ($numbered === '') {
+            if (!isset($numbered[$level])) {
                 $doc['nums'][] = 'number';
-                $numbered = (string) (count($doc['nums']) + 1);
+                $numbered[$level] = (string) (count($doc['nums']) + 1);
             }
 
-            $num = $numbered;
+            $num = $numbered[$level];
         } else {
             $num = '1';
         }
@@ -762,7 +773,8 @@ function pg_note_docx_styles()
 
 /**
  * The list numbering: one bulleted list (num 1) and, for each numbered
- * list, a num of its own that starts from 1 again.
+ * run, a num of its own that starts from 1 again at every level (nums of
+ * one abstract numbering share their counters unless overridden).
  *
  * @param array $doc
  * @return string
@@ -774,7 +786,13 @@ function pg_note_docx_numbering($doc)
         . '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>';
 
     foreach (array_keys($doc['nums']) as $at) {
-        $xml .= '<w:num w:numId="' . ($at + 2) . '"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>';
+        $xml .= '<w:num w:numId="' . ($at + 2) . '"><w:abstractNumId w:val="1"/>';
+
+        for ($level = 0; $level <= 8; $level++) {
+            $xml .= '<w:lvlOverride w:ilvl="' . $level . '"><w:startOverride w:val="1"/></w:lvlOverride>';
+        }
+
+        $xml .= '</w:num>';
     }
 
     return $xml;

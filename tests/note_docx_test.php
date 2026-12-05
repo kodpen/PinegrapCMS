@@ -206,3 +206,29 @@ function test_note_docx_control_characters_never_break_the_file()
 	pg_assert_true($out['read']['ok'], 'characters XML refuses are dropped');
 	pg_assert_contains('<p data-p="1">ab<span class="office-tabchar"> </span>c</p>', $out['html'], 'a tab is Word\'s own');
 }
+
+// A numbered sub-list starts from 1 under each item above it, and in each
+// list: a level of a list Word continues unless the list says otherwise.
+function test_note_docx_numbered_sub_lists_start_again()
+{
+	$out = note_docx_test_read('T', "- a\n  1. x\n  2. y\n- b\n  1. z\n  2. w\n\nText\n\n- c\n  1. v");
+	preg_match_all('#<w:ilvl w:val="(\d)"/><w:numId w:val="(\d+)"/>#', $out['parts']['word/document.xml'], $found, PREG_SET_ORDER);
+	$sub = array();
+
+	foreach ($found as $match) {
+		if ($match[1] === '1') {
+			$sub[] = $match[2];
+		}
+	}
+
+	pg_assert_same(5, count($sub), 'five numbered sub-items');
+	pg_assert_same($sub[0], $sub[1], 'x and y count on in one list');
+	pg_assert_true($sub[2] !== $sub[0], 'z, under b, starts a list of its own');
+	pg_assert_same($sub[2], $sub[3], 'z and w count on in one list');
+	pg_assert_true(($sub[4] !== $sub[0]) && ($sub[4] !== $sub[2]), 'v, in the next list, starts a list of its own');
+
+	foreach (array_unique($sub) as $num) {
+		pg_assert_contains('<w:num w:numId="' . $num . '"><w:abstractNumId w:val="1"/>', $out['parts']['word/numbering.xml'], 'num ' . $num . ' is numbered');
+		pg_assert_true((bool) preg_match('#<w:num w:numId="' . $num . '">(?:(?!</w:num>).)*<w:lvlOverride w:ilvl="1"><w:startOverride w:val="1"/>#s', $out['parts']['word/numbering.xml']), 'num ' . $num . ' starts its second level from 1');
+	}
+}
