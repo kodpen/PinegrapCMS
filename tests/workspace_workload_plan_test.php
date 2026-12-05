@@ -62,3 +62,21 @@ function test_workspace_workload_day_verdicts_off_over_ok()
 	pg_assert_same('over', ws_assignment_day_verdict(workspace_workload_plan_test_cell(array('minutes' => 600, 'load' => 125))), 'over');
 	pg_assert_same('', ws_assignment_day_verdict(workspace_workload_plan_test_cell(array('minutes' => 400, 'load' => 83))), 'full is no warning');
 }
+
+function test_workspace_workload_meeting_while_away_is_a_leave_conflict()
+{
+	$cell = workspace_workload_plan_test_cell(array('leave' => true, 'capacity' => 0, 'minutes' => 60, 'load' => 999,
+		'events' => array(array('kind' => 'meeting', 'minutes' => 60))));
+
+	pg_assert_same('leave', ws_conflict_type($cell), 'a meeting on a leave day is work while away, never 999%');
+	pg_assert_same('leave', ws_conflict_type(array('holiday' => true) + $cell), 'the same on a holiday');
+}
+
+function test_workspace_workload_conflict_types()
+{
+	pg_assert_same('', ws_conflict_type(workspace_workload_plan_test_cell(array('leave' => true, 'capacity' => 0))), 'leave with nothing on it');
+	pg_assert_same('leave', ws_conflict_type(workspace_workload_plan_test_cell(array('leave' => true, 'capacity' => 0, 'minutes' => 60, 'load' => 999,
+		'tasks' => array(array('id' => 4, 'minutes' => 60))))), 'a task while away');
+	pg_assert_same('capacity', ws_conflict_type(workspace_workload_plan_test_cell(array('minutes' => 600, 'load' => 125))), 'over the day');
+	pg_assert_same('', ws_conflict_type(workspace_workload_plan_test_cell(array('minutes' => 480, 'load' => 100))), 'a full day');
+}

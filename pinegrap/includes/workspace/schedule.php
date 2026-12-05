@@ -731,6 +731,24 @@ function ws_assignment_check($viewer, $task, $user_ids)
 }
 
 /**
+ * How a day of the plan grid reads in the conflicts list: 'leave' when there
+ * is work on it - a task, or a meeting's or visit's hours - while the person
+ * is away or it is a holiday; 'capacity' when it is above 100%; '' else.
+ * Pure.
+ *
+ * @param array $cell a cell of ws_plan_grid()
+ * @return string
+ */
+function ws_conflict_type($cell)
+{
+    if (!empty($cell['leave']) || !empty($cell['holiday'])) {
+        return (!empty($cell['tasks']) || ((int) ($cell['minutes'] ?? 0) > 0)) ? 'leave' : '';
+    }
+
+    return ((int) ($cell['load'] ?? 0) > 100) ? 'capacity' : '';
+}
+
+/**
  * Everyone who is over their day, or has work while away, in a range - the
  * list a lead reads on Monday morning.
  *
@@ -749,7 +767,9 @@ function ws_conflicts($viewer, $from, $to)
 
     foreach ($grid as $user_id => $row) {
         foreach ($row['days'] as $date => $cell) {
-            if (($cell['leave'] || $cell['holiday']) && !empty($cell['tasks'])) {
+            $type = ws_conflict_type($cell);
+
+            if ($type === 'leave') {
                 $out[] = array(
                     'user_id' => $user_id,
                     'name'    => $people[$user_id]['name'] ?? '',
@@ -759,7 +779,7 @@ function ws_conflicts($viewer, $from, $to)
                     'load'    => $cell['load'],
                     'tasks'   => $cell['tasks'],
                 );
-            } elseif ($cell['load'] > 100) {
+            } elseif ($type === 'capacity') {
                 $out[] = array(
                     'user_id' => $user_id,
                     'name'    => $people[$user_id]['name'] ?? '',
