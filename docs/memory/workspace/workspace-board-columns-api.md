@@ -14,4 +14,4 @@ description: A channel's own board columns in the API and MCP (routes, stage on 
 ## How do channel templates carry columns?
 - `body.columns`: name, status, tone, work_limit (`ws_template_columns_clean()`), whole or not at all: every status needs a column, "Cancelled" one, at most 12; else dropped. A task's `column` is the place of a "To do" column (`ws_template_task_column()`), since a template's tasks start to do.
 - "Template from channel" copies the board's own columns and each open task's "To do" column. Applying writes the columns only on a board that made none, for who may manage the channel or a channel made from it a moment ago (`ws_template_apply_columns()`); a task goes to the channel's "To do" column of the same name (`ws_template_task_stage_id()`), else the first, with no event.
-- The template screen (`workspace_templates.js`) does not show them yet; it sends `columns` back as it came.
+- The template screen lists them in a "Board columns" card, read only (`ws_template_columns_rows()`, `workspace-board-columns-flows.md`); its script sends `columns` back as it came.

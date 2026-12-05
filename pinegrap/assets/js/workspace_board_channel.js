@@ -1942,17 +1942,24 @@
         }
     }
 
-    // The lines of the rules that are on and tied to a status column.
+    // The lines of the rules that are on and tied to a column: a status's
+    // rules under its first column, then the flows that wait for a task to
+    // come to this own column ('stage:<id>', its key).
     function ruleLines(self, column) {
         if (self.source || !self.rules || !self.data || (self.data.group_by !== 'status')) {
             return [];
         }
 
         var lines = self.rules.lines || {};
+        var keys = [(column.rule_key !== undefined) ? column.rule_key : column.key];
 
-        var key = (column.rule_key !== undefined) ? column.rule_key : column.key;
+        if (column.stage && column.stage.id && (keys[0] !== column.key)) {
+            keys.push(column.key);
+        }
 
-        return Object.prototype.hasOwnProperty.call(lines, key) ? lines[key] : [];
+        return keys.reduce(function (all, key) {
+            return (key && Object.prototype.hasOwnProperty.call(lines, key)) ? all.concat(lines[key]) : all;
+        }, []);
     }
 
     // The drawer from the right: the automations' tile, its title and one
