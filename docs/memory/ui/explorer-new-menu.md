@@ -11,6 +11,7 @@ description: File Manager New menu rows named one way (New File, New Page, New P
 ## What does New File do?
 - Asks the name in the window the other file rows use (`askNewFileName('txt', …)`, `ui/explorer-new-file-name.md`): title "New File", opened on "New file" made unique, ".txt" beside the field.
 - An ending typed for it is kept ("notes.md", `pg_explorer_new_typed_ending()`: letters and digits after the last dot, starting with a letter, so "Plan v1.2" becomes "Plan v1.2.txt"); ".txt" beside the field hides while one is typed. A blocked ending (".php") is refused by the upload rule.
+- A binary ending the upload rule allows (".docx", ".png", ".pdf") is kept too, and an empty file is written under it that nothing opens (the file window says "The file could not be read."). Keep, make as that kind, or refuse is an open behaviour question (#13121); the two ways asked are in that issue.
 - Create: `explorer_create_file` with the whole name, checked by `pg_explorer_new_name_check('txt', …)`: a taken name is refused, not numbered. The file is selected and opened in the file window to write in, as a new document is. It used to make "New_file.txt" at once and ask the name in place.
 - `create_file.php` stays at its own address.
 
