@@ -105,8 +105,9 @@ function pg_cloudflare_known_reason($code, $message, $status)
         return lang('Cloudflare does not know the API token. Check CLOUDFLARE_API_TOKEN in the site\'s config file (data/config.php).');
     }
 
-    // 10000: the token was read but may not do this, or was revoked.
-    if (($code === 10000) || ($message === 'authentication error')) {
+    // 10000, and 9109 when it is not the token unknown: the token was read
+    // but may not do this, or was revoked.
+    if (($code === 10000) || ($code === 9109) || ($message === 'authentication error')) {
         return lang('Cloudflare refused the API token: it has no permission for this, or it was revoked.');
     }
 
@@ -145,8 +146,9 @@ function pg_cloudflare_token_rejected($answer)
 
 /**
  * Whether an error code or message says Cloudflare does not know the token:
- * codes 1000, 6003, 6111 and 9109, or "Invalid access token" / "Invalid API
- * Token" (a GraphQL error has no code). Pure.
+ * codes 1000, 6003, 6111 and 9109 (unless its message names a missing
+ * permission), or "Invalid access token" / "Invalid API Token" (a GraphQL
+ * error has no code). Pure.
  *
  * @param int    $code
  * @param string $message
@@ -155,10 +157,17 @@ function pg_cloudflare_token_rejected($answer)
 function pg_cloudflare_token_unknown($code, $message)
 {
     $message = strtolower((string) $message);
-
-    return in_array((int) $code, array(1000, 6003, 6111, 9109), true)
-        || (strpos($message, 'invalid access token') !== false)
+    $invalid = (strpos($message, 'invalid access token') !== false)
         || (strpos($message, 'invalid api token') !== false);
+
+    // 9109 also comes with "Unauthorized to access requested resource" for
+    // a valid token without one permission: only its invalid-token message
+    // (or none) means the token itself.
+    if ((int) $code === 9109) {
+        return $invalid || ($message === '');
+    }
+
+    return in_array((int) $code, array(1000, 6003, 6111), true) || $invalid;
 }
 
 /**

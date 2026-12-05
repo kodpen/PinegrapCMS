@@ -173,6 +173,11 @@ function test_cloudflare_token_rejected_stops_the_reads()
 	pg_assert_true(pg_cloudflare_token_rejected(array('status' => 200, 'json' => array('errors' => array(array('message' => 'Invalid access token'))))), 'a GraphQL error has no code');
 	pg_assert_false(pg_cloudflare_token_rejected($answer(403, 10000, 'Authentication error')), 'a missing permission still lets the other reads run');
 	pg_assert_false(pg_cloudflare_token_rejected($answer(429, 971, 'Rate limited')), 'a rate limit');
+	// 9109 is also Cloudflare's code for a valid token without one permission
+	// (an audit log read with a zone-only token): it must not stop the reads.
+	pg_assert_true(pg_cloudflare_token_rejected($answer(403, 9109, 'Invalid access token')), '9109 for an unknown token');
+	pg_assert_false(pg_cloudflare_token_rejected($answer(403, 9109, 'Unauthorized to access requested resource')), '9109 for a missing permission');
+	pg_assert_same('Cloudflare refused the API token: it has no permission for this, or it was revoked.', pg_cloudflare_known_reason(9109, 'Unauthorized to access requested resource', 403), 'said as a missing permission');
 	pg_assert_false(pg_cloudflare_token_rejected(array('status' => 0, 'json' => null)), 'no answer');
 	pg_assert_false(pg_cloudflare_token_rejected(array('status' => 200, 'json' => array('success' => true))), 'a good answer');
 
