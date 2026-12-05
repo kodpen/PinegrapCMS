@@ -636,6 +636,32 @@ function ws_assignment_day_verdict($cell)
 }
 
 /**
+ * The people offered as somebody lighter: team members of the pool other
+ * than the assignees, each one the viewer may give work to. Somebody the
+ * viewer may not assign is left out alone, never the whole list. Pure.
+ *
+ * @param int[]    $pool
+ * @param int[]    $user_ids the assignees
+ * @param int[]    $team_ids ws_team_ids()
+ * @param callable $can      user id => may the viewer assign to them
+ * @return int[]
+ */
+function ws_assignment_pool($pool, $user_ids, $team_ids, $can)
+{
+    $out = array();
+
+    foreach (array_unique(array_map('intval', (array) $pool)) as $user_id) {
+        if (in_array($user_id, array_map('intval', (array) $team_ids), true)
+            && !in_array($user_id, array_map('intval', (array) $user_ids), true)
+            && $can($user_id)) {
+            $out[] = $user_id;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What handing a piece of work to these people would do to their days.
  *
  * @param array $viewer
@@ -759,9 +785,11 @@ function ws_assignment_check($viewer, $task, $user_ids)
             }
         }
 
-        $pool = array_values(array_diff(array_unique(array_intersect($pool, ws_team_ids())), $user_ids));
+        $pool = ws_assignment_pool($pool, $user_ids, ws_team_ids(), function ($user_id) use ($viewer) {
+            return ws_can_assign_to($viewer, array($user_id));
+        });
 
-        if (!empty($pool) && ws_can_assign_to($viewer, $pool)) {
+        if (!empty($pool)) {
             $candidates = ws_plan_grid($pool, $window[0], $window[1]);
             $ranked = array();
 

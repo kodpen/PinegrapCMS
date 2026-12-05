@@ -121,3 +121,14 @@ function test_workspace_workload_spread_skips_days_off_outside_the_view()
 	pg_assert_same(array('2026-12-13'), ws_task_spread(array('2026-12-12', '2026-12-13'), 31, $off), 'no working day: the due day');
 	pg_assert_same(array('2026-12-14'), ws_task_spread(array('2026-12-14', '2026-12-14'), 31, $off), 'due on the holiday itself');
 }
+
+function test_workspace_workload_pool_keeps_the_people_the_viewer_may_assign()
+{
+	$can = function ($user_id) {
+		return in_array($user_id, array(4, 5), true);
+	};
+
+	pg_assert_same(array(4, 5), ws_assignment_pool(array(3, 4, 5, 6, 4, 9), array(3), array(3, 4, 5, 6), $can),
+		'one person outside the led departments does not empty the list');
+	pg_assert_same(array(), ws_assignment_pool(array(6), array(3), array(3, 6), $can), 'nobody assignable');
+}
