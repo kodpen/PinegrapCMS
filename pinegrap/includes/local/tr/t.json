@@ -8605,6 +8605,7 @@
     "The table “{var:1}” has {var:2} rows, the most a table may have.": "“{var:1}” tablosunda {var:2} satır var; bir tabloda en fazla bu kadar satır olabilir.",
     "The table “{var:1}” is gone.": "“{var:1}” tablosu artık yok.",
     "The table “{var:1}” refused a value. {var:2}": "“{var:1}” tablosu bir değeri kabul etmedi. {var:2}",
+    "The table's card was posted in its channel.": "Tablonun kartı kanalına gönderildi.",
     "The table's key: filled in and different on every row": "Tablonun anahtarı: her satırda dolu ve farklı",
     "The table's order": "Tablonun sırası",
     "The tables cannot be moved to InnoDB on this database server: {var:1}": "Tablolar bu veritabanı sunucusunda InnoDB'ye taşınamıyor: {var:1}",

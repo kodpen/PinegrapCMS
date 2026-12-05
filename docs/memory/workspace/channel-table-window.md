@@ -4,7 +4,7 @@ description: The "Add a table" window of Insert › Table (OT3, workspace_table_
 ---
 
 ## What opens it?
-- Insert › "Table" in the channel's writing box opens "Add a table" in place of the old floating size picker (`tableWindow()` in workspace.js, `window.PGWsTableWindow.open()`). Drawing `channel-table-card-drawing.md`, board T1; plan `plans/workspace-one-table.md`.
+- Insert › "Table" in the channel's writing box opens "Add a table" in place of the old floating size picker (`tableWindow()` in workspace.js, `window.PGWsTableWindow.open()`). Drawing `channel-table-card-drawing.md`, board T1.
 - A dialog; under 576 px a `drawer drawer-bottom` sheet as tall as it needs (`.ws-tw-sheet`, max 90vh). Rules in `backend_ws_table_card.src.css`; texts `ws_wtable_window_js_strings()` (`tw_*`), config `CFG.table_window` from `ws_wtable_window_js_config()` (both `wtable_card.php`). Tests `tests/workspace_table_window_js_test.php`.
 
 ## Which choices does it offer?

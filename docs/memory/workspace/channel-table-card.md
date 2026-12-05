@@ -4,17 +4,18 @@ description: A channel Data table's card in the conversation (OT1): ws_wtables.c
 ---
 
 ## What ties a table to its card?
-- `ws_wtables.card_message_id` (2026.11.0, step 11.0.314): the message that carries the card, 0 for none; a table has one card, the newest. Plan `plans/workspace-one-table.md`, drawing `channel-table-card-drawing.md`, `workflow/decisions-made-workspace-56.md`.
-- The message also holds a `ws_refs` line (`source_type` message, `ref_type` `wtable_card`, `ref_id` the table), as a flow run card does: a table deleted for good leaves no row, and the line lets the card still say "gone".
+- `ws_wtables.card_message_id` (2026.11.0, step 11.0.314): the message that carries the card, 0 for none; a table has one card, the newest. Drawing `channel-table-card-drawing.md`, `workflow/decisions-made-workspace-56.md`.
+- The message also holds a `ws_refs` line (`ref_type` `wtable_card`, `ref_id` the table), as a flow run card does: a table deleted for good leaves no row, the line lets the card say "gone".
 - Code: `includes/workspace/wtable_card.php`; drawn by `workspace_table_card.js` (`channel-table-card-look.md`); tests `tests/workspace_table_card_test.php`. Before the step (`ws_wtable_card_ready()` false) no card is made or read.
 
 ## How is a channel's table made with its card?
 - Panel action `ws_wtable_channel_new` (`channel_id`, `name`, `starter`, `samples`): `ws_wtable_channel_new_check()` refuses a direct message or a group one (`channel_unwritable`), an unknown starter (`starter_unknown`), then the store's `ws_wtable_create_check()` with `channel_id` (name, 500 tables a channel), then `ws_message_send_check()`.
 - The table is made by `ws_wtable_create()` or `ws_wtable_starter_create(…, $channel_id)`; the card's message is posted as the person ("Added a table: <name>"); a message that fails takes the table back (`ws_wtable_delete_final()`).
-- Refusals are worded by `ws_wtable_card_refusal_text()`: the channel sentences of `ws_wtable_home_refusal_text()`, else the screen's words, as the Data list's "New table" gives them; the action answers `field` for the window to write under.
+- Refusals: `ws_wtable_card_refusal_text()` (the channel sentences of `ws_wtable_home_refusal_text()`, else the screen's words); the action answers `field` for the window.
 
 ## How does a table made in Data get a card?
-- Panel action `ws_wtable_card_post` (`table_id`), the table's "Show in the channel": a live channel table, by whoever may write in it (edit, so may post in the channel), with no card in a live message of its home channel (`card_exists` 409; `not_channel_table` for a person's own table). A card left in the channel a table moved from does not count (pure `ws_wtable_card_in_home()`). It posts one and moves the column.
+- The table screen's "⋯" › "Show in the channel" (`wt_action=card_post`, `workspace_wtables.php`), offered while `ws_wtable_card_post_check()` allows it; a notice, the screen stays.
+- Panel action `ws_wtable_card_post` (`table_id`) does the same: a live channel table, by whoever may write in it (edit, so may post in the channel), with no card in a live message of its home channel (`card_exists` 409; `not_channel_table` for a person's own table). A card left in the channel a table moved from does not count (pure `ws_wtable_card_in_home()`). It posts one and moves the column.
 - Both actions are `item` in `ws_direct_action_classes()`.
 
 ## What does a reader get?
