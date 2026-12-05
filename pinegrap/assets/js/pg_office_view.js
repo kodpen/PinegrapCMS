@@ -6374,6 +6374,28 @@
         return (total + size > DOC_PICTURE_LIMITS.all) ? 'doc_picture_room' : '';
     }
 
+    // Where a table or picture put in after a paragraph goes: after the
+    // paragraph itself, or after the whole list for a list item, where it
+    // is anchored on the list's last paragraph still shown (gone(position)
+    // true for a deleted one), so the save puts it where the page draws it
+    // and the list stays whole. {place: the element it is drawn after,
+    // after: the paragraph whose position it is saved after}.
+    function listSpot(node, gone) {
+        var list = node.parentNode;
+
+        if (node.tagName !== 'LI' || !list || !/^(UL|OL)$/.test(list.tagName)) {
+            return { place: node, after: node };
+        }
+
+        var last = list.lastElementChild;
+
+        while (last && last !== node && (!last.getAttribute('data-p') || gone(last.getAttribute('data-p')))) {
+            last = last.previousElementSibling;
+        }
+
+        return { place: list, after: last || node };
+    }
+
     // How many rows the size grid shows once a size of that many rows is
     // pointed at: eight, and one more than the size, up to the largest.
     function pickRows(rows) {
@@ -8372,11 +8394,12 @@
 
             closeEditor(true);
 
-            var position = node.getAttribute('data-p');
-            var anchor = isNew(position) ? node.getAttribute('data-after') : position;
+            var spot = listSpot(node, isGone);
+            var position = spot.after.getAttribute('data-p');
+            var anchor = isNew(position) ? spot.after.getAttribute('data-after') : position;
             var table = el('table', 'office-table office-added-table');
             var body = el('tbody');
-            var place = (node.tagName === 'LI' && node.parentNode && /^(UL|OL)$/.test(node.parentNode.tagName)) ? node.parentNode : node;
+            var place = spot.place;
             var row;
             var column;
 
@@ -8399,10 +8422,15 @@
             var next = table.nextElementSibling;
 
             if (!next || next.tagName === 'TABLE' || !(next.hasAttribute('data-p') || next.querySelector('[data-p]'))) {
-                addAfter(node, '', [], 'normal', table);
+                addAfter(spot.after, '', [], 'normal', table);
             }
 
             tableChanged(firstIn(table.rows[0].cells[0]));
+        }
+
+        // A paragraph deleted on the page, hidden till the save.
+        function isGone(position) {
+            return own(deletes, position);
         }
 
         // Pictures put in on the page: a .office-added-picture after a
@@ -8615,12 +8643,13 @@
         function insertPicture(node, type, data, name, size) {
             closeEditor(true);
 
-            var position = node.getAttribute('data-p');
+            var spot = listSpot(node, isGone);
+            var position = spot.after.getAttribute('data-p');
             var holder = el('div', 'office-added-picture');
             var image = el('img', 'office-img');
-            var place = (node.tagName === 'LI' && node.parentNode && /^(UL|OL)$/.test(node.parentNode.tagName)) ? node.parentNode : node;
+            var place = spot.place;
 
-            holder.setAttribute('data-after', isNew(position) ? node.getAttribute('data-after') : position);
+            holder.setAttribute('data-after', isNew(position) ? spot.after.getAttribute('data-after') : position);
             nameOf(holder, 'data-t', 'g');
             // It takes the alignment of the paragraph it follows.
             holder.style.textAlign = window.getComputedStyle(node).textAlign;
@@ -11843,6 +11872,7 @@
         docTable: {
             tableEntries: tableEntries,
             pickRows: pickRows,
+            listSpot: listSpot,
             limits: DOC_TABLE_LIMITS
         },
         // A picture's kind by its first bytes and why one is refused.

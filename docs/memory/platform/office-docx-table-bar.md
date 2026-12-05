@@ -29,4 +29,4 @@ module: office_docx_table
 - `tests/office_docx_table_bar_test.php`: `tableEntries()` and `pickRows()` in Node, the limits against the writer's, the strings.
 - Sandbox, Chromium, 1440 and 390 px. File Manager → New document: grid, a 3 by 2 table, typing with Tab and a row from the last cell, Insert column, Delete row, Undo and Redo, save; reopened: rows and columns put in and deleted in the file's table, a new row beside a deleted column, Delete table and its Undo, save. A channel's New document: grid by keyboard, Enter in a cell, Insert column, save. Each save read back with python-docx as shown. Not opened in Word.
 
-Related: docs/memory/platform/office-docx-tables.md, docs/memory/platform/office-docx-page-keys.md
+Related: docs/memory/platform/office-docx-list-anchor.md, docs/memory/platform/office-docx-tables.md, docs/memory/platform/office-docx-page-keys.md
