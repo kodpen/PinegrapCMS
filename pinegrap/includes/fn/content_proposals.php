@@ -343,6 +343,42 @@ function pg_content_proposals_hash($tree)
 }
 
 /**
+ * A placed shared component's values of its open fields (props._place), an
+ * empty list when it has none.
+ *
+ * @param array $node
+ * @return array
+ */
+function pg_content_proposals_place_values($node)
+{
+    return (isset($node['props']['_place']) && is_array($node['props']['_place'])) ? $node['props']['_place'] : array();
+}
+
+/**
+ * A place's values in words for Compare: a text as typed, a hidden element,
+ * a picture by its address. Pure.
+ *
+ * @param mixed $values props._place
+ * @return string
+ */
+function pg_content_proposals_place_text($values)
+{
+    $words = array();
+
+    foreach ((array) $values as $value) {
+        if ($value === false) {
+            $words[] = lang('Hidden');
+        } elseif (is_array($value)) {
+            $words[] = (string) ($value['src'] ?? '');
+        } elseif (is_scalar($value)) {
+            $words[] = (string) $value;
+        }
+    }
+
+    return implode(' · ', array_filter($words, 'strlen'));
+}
+
+/**
  * Walks the stored tree beside the gate's result, matching children by id
  * as the gate does, and adds an operation for each change.
  */
@@ -352,8 +388,17 @@ function _pg_cp_walk($stored, $merged, &$ops)
         return;
     }
 
-    // A shared component is never the page's to change.
+    // A shared component is never the page's to change; only this place's
+    // values of its open fields are (_pg_dm_take_place()).
     if ((isset($stored['type']) ? (string) $stored['type'] : '') === 'shared_ref') {
+        $id = isset($stored['_id']) ? (string) $stored['_id'] : '';
+        $was = pg_content_proposals_place_values($stored);
+        $now = pg_content_proposals_place_values($merged);
+
+        if (($id !== '') && (pg_content_proposals_field_value($now) !== pg_content_proposals_field_value($was))) {
+            $ops[] = array('op' => 'place', 'node' => $id, 'place' => $now, 'was' => $was);
+        }
+
         return;
     }
 
@@ -715,7 +760,7 @@ function pg_content_proposals_apply_ops($tree, $fields, $ops)
             continue;
         }
 
-        if (!in_array($name, array('text', 'src', 'note', 'area'), true)) {
+        if (!in_array($name, array('text', 'src', 'note', 'area', 'place'), true)) {
             return $fail('bad');
         }
 
@@ -726,7 +771,7 @@ function pg_content_proposals_apply_ops($tree, $fields, $ops)
         }
 
         $node = &_pg_cp_at($tree, $paths[$id]);
-        $was = isset($op['was']) ? (string) $op['was'] : '';
+        $was = (isset($op['was']) && !is_array($op['was'])) ? (string) $op['was'] : '';
 
         if ($name === 'text') {
             if (!isset($node['props']) || !is_array($node['props']) || !array_key_exists('text', $node['props']) || ((string) $node['props']['text'] !== $was)) {
@@ -742,6 +787,20 @@ function pg_content_proposals_apply_ops($tree, $fields, $ops)
             }
 
             pg_content_proposals_set_image_src($node, (string) $op['src']);
+        } elseif ($name === 'place') {
+            $was_place = (isset($op['was']) && is_array($op['was'])) ? $op['was'] : array();
+
+            if (((isset($node['type']) ? (string) $node['type'] : '') !== 'shared_ref')
+                || (pg_content_proposals_field_value(pg_content_proposals_place_values($node)) !== pg_content_proposals_field_value($was_place))) {
+                unset($node);
+                return $fail('changed');
+            }
+
+            if (isset($op['place']) && is_array($op['place']) && $op['place']) {
+                $node['props']['_place'] = $op['place'];
+            } else {
+                unset($node['props']['_place']);
+            }
         } elseif ($name === 'note') {
             if ((string) (isset($node['props']['_notes']) ? $node['props']['_notes'] : '') !== $was) {
                 unset($node);
@@ -817,11 +876,13 @@ function pg_content_proposals_reason($reason)
  *
  * @param mixed $ops        the row's operations (decoded)
  * @param array $now_fields the page's settings now (pg_content_proposals_stored_fields())
+ * @param mixed $after      the settings as the apply left them (steps.after_fields), null when not kept
  * @return bool
  */
-function pg_content_proposals_revert_fields_kept($ops, $now_fields)
+function pg_content_proposals_revert_fields_kept($ops, $now_fields, $after = null)
 {
     $now_fields = is_array($now_fields) ? $now_fields : array();
+    $after = is_array($after) ? $after : array();
 
     foreach ((array) $ops as $op) {
         if (!is_array($op) || (($op['op'] ?? '') !== 'fields') || !isset($op['fields']) || !is_array($op['fields'])) {
@@ -830,6 +891,8 @@ function pg_content_proposals_revert_fields_kept($ops, $now_fields)
 
         foreach ($op['fields'] as $key => $value) {
             $now = array_key_exists($key, $now_fields) ? $now_fields[$key] : null;
+            // The value as the apply's save wrote it, which may be tidied.
+            $value = array_key_exists($key, $after) ? $after[$key] : $value;
 
             if (pg_content_proposals_field_value($now) !== pg_content_proposals_field_value($value)) {
                 return false;
@@ -865,7 +928,10 @@ function pg_content_proposals_revert_check($row, $user_id, $now_hash, $now_field
         return 'saved';
     }
 
-    if (($now_fields !== null) && !pg_content_proposals_revert_fields_kept(json_decode((string) ($row['ops'] ?? ''), true), $now_fields)) {
+    $steps = json_decode((string) ($row['steps'] ?? ''), true);
+    $after = (is_array($steps) && isset($steps['after_fields'])) ? $steps['after_fields'] : null;
+
+    if (($now_fields !== null) && !pg_content_proposals_revert_fields_kept(json_decode((string) ($row['ops'] ?? ''), true), $now_fields, $after)) {
         return 'saved';
     }
 
@@ -1097,6 +1163,74 @@ function pg_content_proposals_steps_revision($steps_json, $revision_no)
 }
 
 /**
+ * The change's steps with the settings it wrote as the apply's save left
+ * them (steps.after_fields): the save tidies some values (a trimmed label,
+ * normalized meta tags), and take back compares the page with these. Pure.
+ *
+ * @param string $steps_json
+ * @param mixed  $ops        the change's operations (decoded)
+ * @param array  $now_fields the page's settings after the apply
+ * @return string
+ */
+function pg_content_proposals_steps_after($steps_json, $ops, $now_fields)
+{
+    $steps = json_decode((string) $steps_json, true);
+    $steps = is_array($steps) ? $steps : array();
+    $now_fields = is_array($now_fields) ? $now_fields : array();
+    $after = array();
+
+    foreach ((array) $ops as $op) {
+        if (is_array($op) && (($op['op'] ?? '') === 'fields') && isset($op['fields']) && is_array($op['fields'])) {
+            foreach (array_keys($op['fields']) as $key) {
+                $after[$key] = array_key_exists($key, $now_fields) ? $now_fields[$key] : null;
+            }
+        }
+    }
+
+    if ($after) {
+        $steps['after_fields'] = $after;
+    }
+
+    return (string) json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * The name of a change's lock, as SQL. GET_LOCK names belong to the whole
+ * database server, so the database is part of the name; hashed, so the name
+ * stays under 64 characters.
+ *
+ * @param int $id
+ * @return string an SQL expression
+ */
+function pg_content_proposals_lock_sql($id)
+{
+    return "CONCAT('pg_cp_', MD5(CONCAT(DATABASE(), ':', " . (int) $id . ")))";
+}
+
+/**
+ * Takes a change's lock: Apply and Dismiss hold it, so two presses of Apply
+ * (or Apply beside Dismiss, or a Workspace answer) decide the change once.
+ * Let go when the request ends, whatever happens.
+ *
+ * @param int $id
+ * @return bool
+ */
+function _pg_cp_lock($id)
+{
+    return (int) db_value("SELECT GET_LOCK(" . pg_content_proposals_lock_sql($id) . ", 10)") === 1;
+}
+
+/**
+ * Lets go of a change's lock.
+ *
+ * @param int $id
+ */
+function _pg_cp_unlock($id)
+{
+    db_value("SELECT RELEASE_LOCK(" . pg_content_proposals_lock_sql($id) . ")");
+}
+
+/**
  * Applies an editor's waiting change to the page: the operations on the
  * page as it is now, the result through the content gate again, one save
  * as the designer (one revision). A change that no longer fits is marked
@@ -1114,6 +1248,21 @@ function pg_content_proposals_apply($user, $id)
         return array('ok' => false, 'error' => lang('Only a Designer or an Administrator can apply a waiting change.'));
     }
 
+    if (!_pg_cp_lock($id)) {
+        return array('ok' => false, 'error' => lang('Somebody else is deciding this change. Try again in a moment.'));
+    }
+
+    $result = _pg_cp_apply_locked($user, $id);
+    _pg_cp_unlock($id);
+
+    return $result;
+}
+
+/**
+ * pg_content_proposals_apply() under the change's lock.
+ */
+function _pg_cp_apply_locked($user, $id)
+{
     $row = pg_content_proposals_get($id);
 
     if (!$row || ((string) $row['status'] !== 'pending')) {
@@ -1164,7 +1313,10 @@ function pg_content_proposals_apply($user, $id)
     }
 
     db_q("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = ?, after_hash = ?, steps = ?, decided_by = ?, decided_at = ?, error = '' WHERE id = ?",
-        array($before, pg_content_proposals_stored_hash((int) $row['page_id']), pg_content_proposals_steps_revision((string) $row['steps'], pg_page_revision_written((int) $row['page_id'])), (int) $user['id'], time(), (int) $row['id']));
+        array($before, pg_content_proposals_stored_hash((int) $row['page_id']),
+            pg_content_proposals_steps_after(pg_content_proposals_steps_revision((string) $row['steps'], pg_page_revision_written((int) $row['page_id'])),
+                $ops, pg_content_proposals_stored_fields($page['style_id'], (int) $row['page_id'])),
+            (int) $user['id'], time(), (int) $row['id']));
     pg_content_proposals_bell_editor($row, 'applied');
     pg_content_proposals_request_close($row, (int) $user['id']);
 
@@ -1192,6 +1344,21 @@ function pg_content_proposals_dismiss($user, $id, $reason)
         return array('ok' => false, 'error' => lang(array('string' => 'The reason can be at most {var:1} characters.', 'vars' => array(PG_CONTENT_PROPOSALS_REASON_MAX))));
     }
 
+    if (!_pg_cp_lock($id)) {
+        return array('ok' => false, 'error' => lang('Somebody else is deciding this change. Try again in a moment.'));
+    }
+
+    $result = _pg_cp_dismiss_locked($user, $id, $reason);
+    _pg_cp_unlock($id);
+
+    return $result;
+}
+
+/**
+ * pg_content_proposals_dismiss() under the change's lock, the reason checked.
+ */
+function _pg_cp_dismiss_locked($user, $id, $reason)
+{
     $row = pg_content_proposals_get($id);
 
     if (!$row || !in_array((string) $row['status'], array('pending', 'stale'), true)) {
@@ -1207,6 +1374,12 @@ function pg_content_proposals_dismiss($user, $id, $reason)
 
     if ($done === false) {
         return array('ok' => false, 'error' => lang('The change could not be dismissed. Try again.'));
+    }
+
+    // Withdrawn by its editor in the meantime (the editor takes no lock):
+    // nobody is told it was dismissed.
+    if (isset(db::$con) && db::$con && (mysqli_affected_rows(db::$con) < 1)) {
+        return array('ok' => false, 'error' => lang('This change is no longer waiting.'));
     }
 
     pg_content_proposals_bell_editor($row, 'dismissed');
@@ -1317,9 +1490,11 @@ function pg_content_proposals_order($rows, $now)
  */
 function pg_content_proposals_local_picture($src)
 {
-    $src = trim((string) $src);
+    // A browser drops tabs and line breaks anywhere in an address and reads
+    // a backslash as a slash, so "/\host" and "/<tab>/host" name another host.
+    $src = trim(str_replace(array("\t", "\n", "\r"), '', (string) $src));
 
-    return ($src !== '') && (strpos($src, '//') !== 0) && !preg_match('~^[a-z][a-z0-9+.-]*:~i', $src);
+    return ($src !== '') && !preg_match('~^[/\\\\]{2}~', $src) && !preg_match('~^[a-z][a-z0-9+.-]*:~i', $src);
 }
 
 /* ---------------------------------------------------------------------------
