@@ -169,14 +169,33 @@ function ws_mail_phone_channel_decide($posted, $channels, $kept)
 }
 
 /**
- * The card's Channel field: where customers' WhatsApp messages open their
- * conversations.
+ * Is the box's kept channel drawn on the card as archived: an archived
+ * open or private channel the person reads. A channel hidden from the
+ * person keeps "A channel you do not see". Pure.
  *
- * @param array $channels ws_mail_phone_channels()
- * @param int   $kept     the box's channel now, 0 for none
+ * @param array|null $channel ws_channel() of the kept channel
+ * @param bool       $reads   ws_can_read_channel() for the person
+ * @return bool
+ */
+function ws_mail_phone_archived_shown($channel, $reads)
+{
+    return is_array($channel) && $reads && ((int) ($channel['archived_at'] ?? 0) > 0)
+        && in_array((string) ($channel['kind'] ?? ''), array('public', 'private'), true);
+}
+
+/**
+ * The card's Channel field: where customers' WhatsApp messages open their
+ * conversations. A kept channel that was archived is named and the field
+ * marked, since ws_mail_phone_ingest() refuses every message while it stays.
+ *
+ * @param array      $channels ws_mail_phone_channels()
+ * @param int        $kept     the box's channel now, 0 for none
+ * @param string     $transport whatsapp or sms
+ * @param array|null $archived the kept channel's row when
+ *                             ws_mail_phone_archived_shown(), null otherwise
  * @return string HTML
  */
-function ws_mail_phone_channel_html($channels, $kept, $transport = 'whatsapp')
+function ws_mail_phone_channel_html($channels, $kept, $transport = 'whatsapp', $archived = null)
 {
     $name = ($transport === 'sms') ? 'sms_channel' : 'whatsapp_channel';
     $help = ($transport === 'sms')
@@ -185,7 +204,12 @@ function ws_mail_phone_channel_html($channels, $kept, $transport = 'whatsapp')
 
     $options = '<option value="0">' . h(lang('No channel: a notice and the contact\'s history only')) . '</option>';
 
-    if (((int) $kept > 0) && !isset($channels[(int) $kept])) {
+    $archived = (is_array($archived) && ((int) $kept > 0) && ((int) ($archived['id'] ?? 0) === (int) $kept)
+        && !isset($channels[(int) $kept])) ? $archived : null;
+
+    if ($archived) {
+        $options .= '<option value="' . (int) $kept . '" selected># ' . h((string) $archived['name']) . ' (' . h(lang('archived')) . ')</option>';
+    } elseif (((int) $kept > 0) && !isset($channels[(int) $kept])) {
         $options .= '<option value="' . (int) $kept . '" selected>' . h(lang('A channel you do not see')) . '</option>';
     }
 
@@ -197,8 +221,11 @@ function ws_mail_phone_channel_html($channels, $kept, $transport = 'whatsapp')
     return '
                                                         <div class="pg-f-md">
                                                             <label for="' . $name . '" class="form-label">' . lang('Channel') . '</label>
-                                                            <select name="' . $name . '" id="' . $name . '" class="form-control">' . $options . '</select>
-                                                            <div class="form-text">' . $help . '</div>
+                                                            <select name="' . $name . '" id="' . $name . '" class="form-control' . ($archived ? ' is-invalid' : '') . '"'
+                                                                . ' aria-describedby="' . ($archived ? $name . '-error ' : '') . $name . '-help">' . $options . '</select>'
+                                                            . ($archived ? '
+                                                            <div class="invalid-feedback" id="' . $name . '-error">' . h(lang('This channel is archived: messages are not brought into the Workspace until another channel is chosen.')) . '</div>' : '') . '
+                                                            <div class="form-text" id="' . $name . '-help">' . $help . '</div>
                                                         </div>';
 }
 
@@ -547,8 +574,11 @@ function ws_mail_phone_card_field($user_id, $transport = 'whatsapp')
     }
 
     $box = ws_mail_phone_box($transport);
+    $kept = $box ? (int) $box['channel_id'] : 0;
+    $channel = ($kept > 0) ? ws_channel($kept) : null;
+    $archived = ws_mail_phone_archived_shown($channel, $channel && ws_can_read_channel($viewer, $channel)) ? $channel : null;
 
-    return ws_mail_phone_channel_html(ws_mail_phone_channels($viewer), $box ? (int) $box['channel_id'] : 0, $transport);
+    return ws_mail_phone_channel_html(ws_mail_phone_channels($viewer), $kept, $transport, $archived);
 }
 
 /**
