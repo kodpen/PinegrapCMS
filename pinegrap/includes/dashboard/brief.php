@@ -283,20 +283,14 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             $greeting_map_recent += $greeting_map_count;
             $greeting_map_earlier += $greeting_map_before;
 
-            if ($greeting_map_count < 1) {
+            // The window this was counted over is carried along so the link
+            // under the sentence covers the same days the sentence is about.
+            $greeting_map_place = ($greeting_map_count < 1) ? null
+                : pg_dashboard_brief_map_place($greeting_map_row, $greeting_map_count, $greeting_map_month);
+
+            if ($greeting_map_place === null) {
                 continue;
             }
-
-            $greeting_map_place = array(
-                'name'    => pg_sales_map_label(
-                    pg_sales_map_country_code($greeting_map_row['billing_country'], $greeting_map_row['billing_state']),
-                    $greeting_map_row['billing_state']),
-                'state'   => trim((string) $greeting_map_row['billing_state']),
-                'country' => trim((string) $greeting_map_row['billing_country']),
-                'count'   => $greeting_map_count,
-                // The window this was counted over, carried along so the link under
-                // the sentence covers the same days the sentence is about.
-                'from'    => $greeting_map_month);
 
             if (($greeting_map_lead === null) || ($greeting_map_count > $greeting_map_lead['count'])) {
                 $greeting_map_lead = $greeting_map_place;
@@ -803,9 +797,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // reader this is a reading, not advice, and it is already in the pool below.
     if (($sig['map_new'] !== null) && (defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE)) {
 
-        $greeting_map_link = $greeting_link(
-            pg_sales_map_orders_url('', $sig['map_new']['state'], $sig['map_new']['from'], 0),
-            $sig['map_new']['name']);
+        $greeting_map_link = $greeting_link($sig['map_new']['url'], $sig['map_new']['name']);
 
         $greeting_options[] = array('tier' => 2, 'topic' => 'map', 'text' => lang(array(
             'string' => '{var:1} ordered for the first time this month, and that order is worth a look.',
@@ -1890,6 +1882,43 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         'strip'    => $output_greeting_ws,
         'next'     => ($sig['ws'] !== null) ? pg_dashboard_brief_next($sig['ws']['events_next'], time()) : '',
         'ws'       => $sig['ws'],
+    );
+}
+
+/**
+ * One row of the brief's sales-map pass as a place a sentence can name, with
+ * the link to the orders it counted. A row without a state has no place to
+ * name (pg_sales_map_label() calls it "Unknown") and no text to filter the
+ * orders list on, so it is left out of the leader and the newcomer; its
+ * orders still count in the totals. The link carries the country as the
+ * Sales Map card's does, so a state name two countries share opens only the
+ * one counted.
+ *
+ * @param array $row   billing_country and billing_state of the grouped row
+ * @param int   $count orders counted for it in the week
+ * @param int   $from  start of the window the link opens
+ * @return array|null name, state, country, count, from, url; null without a state
+ */
+function pg_dashboard_brief_map_place($row, $count, $from)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    $state = trim((string) ($row['billing_state'] ?? ''));
+    $country = trim((string) ($row['billing_country'] ?? ''));
+
+    if ($state === '') {
+        return null;
+    }
+
+    $code = pg_sales_map_country_code($country, $state);
+
+    return array(
+        'name'    => pg_sales_map_label($code, $state),
+        'state'   => $state,
+        'country' => $country,
+        'count'   => (int) $count,
+        'from'    => (int) $from,
+        'url'     => pg_sales_map_orders_url($country, $state, (int) $from, 0, $code),
     );
 }
 

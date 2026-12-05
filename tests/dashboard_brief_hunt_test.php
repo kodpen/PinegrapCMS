@@ -42,3 +42,25 @@ function test_dashboard_brief_traffic_order_reads()
 		pg_assert_same('orders', $row['topic'], 'topic');
 	}
 }
+
+// A sales-map row with no state has no place to name: the label would be
+// "Unknown" ("Unknown leads the week with 5 orders") and its link would list
+// the whole month. A named place links to its own country's orders, so a
+// state name two countries share opens only the one counted.
+function test_dashboard_brief_map_place()
+{
+	$from = 1700000000;
+
+	pg_assert_same(null, pg_dashboard_brief_map_place(array('billing_country' => 'DE', 'billing_state' => ''), 4, $from), 'no state');
+	pg_assert_same(null, pg_dashboard_brief_map_place(array('billing_country' => 'DE', 'billing_state' => '  '), 4, $from), 'blank state');
+
+	$place = pg_dashboard_brief_map_place(array('billing_country' => 'TR', 'billing_state' => 'Istanbul'), 4, $from);
+
+	pg_assert_true(is_array($place), 'a place with a state');
+	pg_assert_same(4, $place['count'], 'count');
+	pg_assert_same($from, $place['from'], 'window');
+	pg_assert_true($place['name'] !== lang('Unknown'), 'named');
+	pg_assert_true(strpos($place['url'], 'billing_country=TR') !== false, 'link carries the country');
+	pg_assert_true(strpos($place['url'], 'billing_country_code=TR') !== false, 'link carries the country code');
+	pg_assert_true(strpos($place['url'], 'billing_state=Istanbul') !== false, 'link carries the state');
+}
