@@ -366,3 +366,118 @@
 
   .wsf-assist-hours > .pg-input { flex: 1 1 0; min-width: 0; }
 }
+
+@layer custom {
+
+  /* The difference drawer of a proposal (includes/workspace/assist_diff.php):
+     a head with the record and the proposal's place, the field tabs, the
+     two columns side by side (one above the other in a narrow drawer) with
+     the changed words marked, the notes, and the foot. */
+  .ws-diff-drawer .drawer-header {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  /* In a narrow drawer the proposal's place and the arrows go under the
+     title rather than squeezing it. */
+  .ws-diff-head {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px 12px;
+    min-width: 0;
+  }
+  .ws-diff-head-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .ws-diff-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ws-diff-meta {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+  }
+  .ws-diff-head-side {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+  }
+  .ws-diff-drawer .drawer-body {
+    container: ws-diff / inline-size;
+    padding: 0;
+  }
+  /* A scroller of its own: kept whole when the drawer's body, a flex
+     column, is taller than the screen. */
+  .ws-diff-tabs {
+    display: flex;
+    flex: none;
+    overflow-x: auto;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--pg-border-color);
+  }
+  .ws-diff-tabs > .pg-seg {
+    flex: none;
+  }
+  .ws-diff-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ws-diff-col {
+    min-width: 0;
+    padding: 16px;
+  }
+  .ws-diff-col + .ws-diff-col {
+    border-left: 1px solid var(--pg-border-color);
+  }
+  .ws-diff-text {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+  .ws-diff-text del,
+  .ws-diff-text ins {
+    border-radius: 4px;
+    padding: 0 2px;
+    text-decoration-thickness: 1px;
+  }
+  .ws-diff-text del {
+    background: color-mix(in srgb, var(--pg-tone-rose) 18%, transparent);
+    color: var(--pg-tone-rose);
+    text-decoration-line: line-through;
+  }
+  .ws-diff-text ins {
+    background: color-mix(in srgb, var(--pg-tone-teal) 18%, transparent);
+    color: var(--pg-tone-teal);
+    text-decoration: none;
+  }
+  .ws-diff-input {
+    width: 100%;
+  }
+  .ws-diff-notes {
+    padding: 12px 16px;
+    border-top: 1px solid var(--pg-border-color);
+  }
+  .ws-diff-note {
+    margin: 0 0 4px;
+  }
+  .ws-diff-empty {
+    margin: 0;
+    padding: 16px;
+  }
+  .ws-diff-drawer .drawer-footer {
+    flex-wrap: wrap;
+  }
+
+  @container ws-diff (max-width: 36rem) {
+    .ws-diff-cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ws-diff-col + .ws-diff-col {
+      border-top: 1px solid var(--pg-border-color);
+      border-left: 0;
+    }
+  }
+}

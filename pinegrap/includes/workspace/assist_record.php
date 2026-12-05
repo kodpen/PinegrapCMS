@@ -40,6 +40,8 @@ function ws_assist_record_tile($kind, $values)
         'record_read' => array('bi-journal-text', ''),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
+        'rule'        => array('bi-bookmark-check', ''),
+        'edited'      => array('bi-pencil-square', 'amber'),
         'refused'     => array('bi-shield-x', 'rose'),
         'question'    => array('bi-question-lg', 'violet'),
         'waiting'     => array('bi-hourglass-split', ''),
@@ -160,6 +162,21 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
 
             return array('text' => lang('Change proposed'), 'detail' => $detail);
+
+        case 'rule':
+            return array('text' => lang('Rule followed'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0), (string) ($values['rule'] ?? '')));
+
+        // A person typed a proposed value again before deciding (assist_diff.php).
+        case 'edited':
+            $name = (string) (($context['names'] ?? array())[(int) ($values['by'] ?? 0)] ?? '');
+            $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
+            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+
+            if ($name !== '') {
+                $detail[] = $name;
+            }
+
+            return array('text' => lang('The proposal was edited'), 'detail' => $detail);
 
         case 'refused':
             $action = (string) ($values['action'] ?? '');
@@ -676,7 +693,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
             }
         }
 
-        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
+        if (in_array((string) $line['kind'], array('stopped', 'undone', 'approved', 'declined', 'edited'), true) && ((int) ($line['values']['by'] ?? 0) > 0)) {
             $names[(int) $line['values']['by']] = ws_person_name((int) $line['values']['by']);
         }
     }

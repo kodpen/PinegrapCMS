@@ -633,6 +633,7 @@
     "Editable": "Düzenlenebilir",
     "Editable area": "Düzenlenebilir alan",
     "Edited": "Düzenleme",
+    "Edited and approved by {var:1}": "{var:1} düzenleyip onayladı",
     "Edited by @{var:1}": "@{var:1} düzenledi",
     "Edited by hand": "Elle düzenleme",
     "Edited in the Options panel": "Seçenekler panelinden düzenlenir",

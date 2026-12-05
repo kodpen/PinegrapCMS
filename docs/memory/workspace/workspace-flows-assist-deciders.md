@@ -21,7 +21,7 @@ description: Who decides on an assistant job's proposals (flow's owner, chosen p
 - An approved row is held (pending) until every pending proposal of the job has its approvals; then all are written (`ws_assist_approval_next()` `apply_all`). One refusal sets every other pending proposal aside: "Set aside: another proposal of the job was refused.".
 
 ## What does the card show?
-- `ws_assist_decide_entries()` rewrites each pending entry for the reader: `can_apply` only for a decider who has not approved yet, `can_dismiss` only for a decider, and `approvals` "1 / 2 approvals (Ayşe)" or "Approved, waits for the other proposals"; `ws_assist_card_change_row()` adds it to the row's line. Who decides nothing sees View change and the pill "Proposal".
+- `ws_assist_decide_entries()` rewrites each pending entry for the reader: `can_apply` only for a decider who has not approved yet, `can_dismiss` only for a decider, and `approvals` "1 / 2 approvals (Ayşe)" or "Approved, waits for the other proposals"; `ws_assist_card_change_row()` adds it to the row's line. Who decides nothing sees See the difference and the pill "Proposal".
 
 ## What happens when the time ends?
 - The hourly look past `decide_until` calls `ws_assist_decide_close()` (no new clock). Close: every pending proposal "Closed unanswered.". Apply: each that the gate answers `apply` for now and that is not tier 3 (`ws_assist_change_tier()` < 3) is written as `applied_by_kind` assist (Undo on the card), log `decided` {applied_on_close}; the rest close (`ws_assist_close_plan()`); with Apply none one that may not be written closes them all.

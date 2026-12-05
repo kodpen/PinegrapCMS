@@ -42,6 +42,9 @@ define('WS_ASSIST_LOG_BYTES', 65536);
 define('WS_ASSIST_CHOICES_MAX', 4);
 define('WS_ASSIST_CHOICE_CHARS', 80);
 
+/** Characters of the rule a proposal names (propose_change's rule). */
+define('WS_ASSIST_RULE_MAX', 160);
+
 /** The characters of the assistant's answer a job keeps. */
 define('WS_ASSIST_ANSWER_MAX', 8000);
 
@@ -401,6 +404,7 @@ function ws_assist_tools($types, $changes = null)
             'field'  => array('type' => 'string', 'description' => 'The field to set.'),
             'value'  => array('type' => 'string', 'description' => 'The new value as text; a form\'s answers as a JSON object of field name => answer.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
+            'rule'   => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this change follows, when one does.'),
         ), array('type', 'action', 'id', 'field')),
         $tool('ask_question', 'Ask a person about one record when it needs their choice before anything is proposed for it.', array(
             'type'     => array('type' => 'string', 'enum' => $types),
@@ -1530,7 +1534,15 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return array('error' => $over);
             }
 
-            return ws_ai_propose_change($row, $state, $args);
+            $proposed = ws_ai_propose_change($row, $state, $args);
+            $rule = trim(mb_substr((string) ($args['rule'] ?? ''), 0, WS_ASSIST_RULE_MAX));
+
+            // The rule it followed is shown in the proposal's drawer (assist_diff.php).
+            if (!empty($proposed['ok']) && ($rule !== '')) {
+                ws_assist_log((int) $job['id'], 'rule', array('record_type' => $type, 'record_id' => $id, 'rule' => $rule), isset($state['item']) ? (int) $state['item'] : 0);
+            }
+
+            return $proposed;
 
         case 'ask_question':
             if (ws_assist_gate($job, $type, 'read', $id) === 'off') {

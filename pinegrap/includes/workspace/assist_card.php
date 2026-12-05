@@ -11,7 +11,7 @@
  * again with its tick while the job works.
  *
  * The card has four states: working (progress, the records touched so far,
- * Stop), waiting for a decision (each proposal with View change, approve
+ * Stop), waiting for a decision (each proposal with See the difference, approve
  * and dismiss, the questions, Approve all and Dismiss all, the time left),
  * done (each record with what became of it and the job's figures) and left
  * unfinished or failed (the reason and the rows so far). A job with nothing
@@ -258,6 +258,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     $sees = (array) ($reader['sees'] ?? array());
 
     $by_record = array();
+    // The proposals a person typed again before deciding (assist_diff.php).
+    $edited = ws_assist_diff_edited_ids(ws_assist_log_lines((string) ($job['log'] ?? '')));
 
     foreach ((array) $changes as $change) {
         $by_record[$change['record_type'] . ':' . (int) $change['record_id']][] = $change;
@@ -302,7 +304,13 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         }
 
         foreach ($by_record[$type . ':' . (int) $item['record_id']] ?? array() as $change) {
-            $card['rows'][] = ws_assist_card_change_row($state, $title, $type, $change, $entries[(int) $change['id']] ?? null, !empty($sees[$type]));
+            $entry = $entries[(int) $change['id']] ?? null;
+
+            if (is_array($entry) && isset($edited[(int) $change['id']])) {
+                $entry['edited'] = true;
+            }
+
+            $card['rows'][] = ws_assist_card_change_row($state, $title, $type, $change, $entry, !empty($sees[$type]));
         }
 
         if (!empty($by_record[$type . ':' . (int) $item['record_id']])) {
@@ -504,8 +512,9 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
 
     // A proposal still pending is decided on the card in every state but
     // working: also on a job its run left (cancelled while it waited).
+    // "See the difference" opens its drawer (assist_diff.php).
     if ($pending && ($state !== 'working')) {
-        $row['buttons'][] = 'view';
+        $row['buttons'][] = 'diff';
 
         if (($status === 'pending') && !empty($entry['can_apply'])) {
             $row['buttons'][] = 'apply';
@@ -537,6 +546,8 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             }
         } elseif (($state === 'working') || ($by === '')) {
             $row['pill'] = array('label' => lang('Applied'), 'tone' => 'teal');
+        } elseif (!empty($entry['edited'])) {
+            $row['line'] = lang(array('string' => 'Edited and approved by {var:1}', 'vars' => $by));
         } else {
             $row['line'] = lang(array('string' => 'Applied · approved by {var:1}', 'vars' => $by));
         }
@@ -665,8 +676,8 @@ function ws_assist_card_row_html($row, $pill)
     $side = $pill($row['pill']);
 
     foreach ($row['buttons'] as $button) {
-        if ($button === 'view') {
-            $side .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="view" data-change="' . (int) $row['change'] . '">' . h(lang('View change')) . '</button>';
+        if ($button === 'diff') {
+            $side .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="diff" data-change="' . (int) $row['change'] . '">' . h(lang('See the difference')) . '</button>';
             continue;
         }
 
@@ -694,7 +705,7 @@ function ws_assist_card_row_html($row, $pill)
 
 /**
  * The cards of a page of messages for one reader: message id => assist
- * payload (job_id, state, flow, open, html, changes by id for View change).
+ * payload (job_id, state, flow, open, html, changes by id).
  * The changes are the ones ws_changes_map() already read for the page.
  *
  * @param array $viewer
@@ -1100,7 +1111,7 @@ function ws_assist_card_stop($viewer, $job_id)
 function ws_assist_card_js_strings()
 {
     return array(
-        'assist_change'      => lang('Proposed change'),
+        'assist_edited'      => lang('The proposal was changed. It still waits for a decision.'),
         'assist_apply_all'   => lang('Approve all'),
         'assist_apply_ask'   => ws_js_template('Apply the {var:1} changes you may decide?', 1),
         'assist_stop_ask'    => lang('Stop the job? What is done stays; the records left wait for the next run.'),
