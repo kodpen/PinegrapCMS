@@ -688,7 +688,7 @@ function ws_task_note($note_id)
 }
 
 /**
- * A task's notes, oldest first, as the drawer draws them.
+ * A task's notes, oldest first, as the drawer draws them: the newest 500.
  *
  * @param array $viewer
  * @param array $task
@@ -700,10 +700,12 @@ function ws_task_notes($viewer, $task)
         return array();
     }
 
-    $rows = (array) db_items("SELECT * FROM ws_task_notes
+    // The newest 500, turned oldest first: a note just written is always
+    // among them, however long the task has run.
+    $rows = array_reverse((array) db_items("SELECT * FROM ws_task_notes
         WHERE task_id = '" . (int) $task['id'] . "' AND deleted_at = 0
-        ORDER BY created_at, id
-        LIMIT 500");
+        ORDER BY created_at DESC, id DESC
+        LIMIT 500"));
 
     $tokens = array();
     $user_ids = array();
