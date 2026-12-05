@@ -197,3 +197,16 @@ function test_smtp_tls_failed_sentence_unreached_sibling()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
 	pg_assert_contains("(\$sibling !== null) ? \$sibling['port'] : null, (\$tried !== null) && \$tried['reached'])", $source);
 }
+
+function test_smtp_tls_reply_line_with_code_alone_ends_the_reply()
+{
+	// RFC 5321 4.2: the text after a reply code is optional, so "220" with
+	// nothing after it is a whole last line; only "220-" continues.
+	pg_assert_same('220', pg_smtp_tls_reply_end("220\r\n"));
+	pg_assert_same('250', pg_smtp_tls_reply_end("250\n"));
+	pg_assert_same('220', pg_smtp_tls_reply_end("220 2.0.0 Ready to start TLS\r\n"));
+	pg_assert_same('', pg_smtp_tls_reply_end("250-mail.shop.test\r\n"));
+	pg_assert_same(null, pg_smtp_tls_reply_end("\r\n"));
+	pg_assert_same(null, pg_smtp_tls_reply_end("hello\r\n"));
+	pg_assert_same(null, pg_smtp_tls_reply_end(false));
+}

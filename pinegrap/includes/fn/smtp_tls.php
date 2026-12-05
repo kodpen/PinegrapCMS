@@ -384,6 +384,24 @@ function pg_smtp_tls_last_repair($set = null)
 }
 
 /**
+ * Reads one line of an SMTP reply. The text after the code is optional
+ * (RFC 5321 4.2), so "220" alone ends a reply as "220 Ready" does; only a
+ * hyphen after the code continues it.
+ *
+ * @param string|false $line fgets() of the reply
+ * @return string|null the code when the line ends the reply, '' when it
+ *                     continues, null when it is no reply line
+ */
+function pg_smtp_tls_reply_end($line)
+{
+    if (!is_string($line) || !preg_match('/^(\d{3})([ -]|\r?\n?$)/', $line, $match)) {
+        return null;
+    }
+
+    return ($match[2] === '-') ? '' : $match[1];
+}
+
+/**
  * One TLS handshake with an SMTP server, nothing signed in or sent: for
  * implicit TLS the handshake right after connecting; for STARTTLS the
  * greeting, EHLO and STARTTLS, then the handshake. The connection is closed
@@ -422,15 +440,16 @@ function pg_smtp_tls_handshake($host, $port, $secure, $ssl, $timeout)
 
         for ($i = 0; $i < 50; $i++) {
             $line = fgets($socket, 1024);
+            $code = pg_smtp_tls_reply_end($line);
 
-            if (($line === false) || (strlen($line) < 4)) {
+            if ($code === null) {
                 return array('code' => '', 'text' => '');
             }
 
             $text .= $line;
 
-            if ($line[3] === ' ') {
-                return array('code' => substr($line, 0, 3), 'text' => $text);
+            if ($code !== '') {
+                return array('code' => $code, 'text' => $text);
             }
         }
 
