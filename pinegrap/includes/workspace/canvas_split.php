@@ -287,6 +287,24 @@ function ws_canvas_split_number($value)
 }
 
 /**
+ * One length of a text's placement: a number, in px or unitless, or in ems
+ * of the given size; null for a list, a percentage or another unit, which
+ * the split cannot place. Pure.
+ *
+ * @param mixed $value
+ * @param float $size the font size an em is
+ * @return float|null
+ */
+function ws_canvas_split_length($value, $size)
+{
+    if (!preg_match('/^\s*([-+]?(?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:e[-+]?[0-9]+)?)\s*(px|em)?\s*$/i', (string) $value, $m)) {
+        return null;
+    }
+
+    return (float) $m[1] * ((strtolower($m[2] ?? '') === 'em') ? $size : 1);
+}
+
+/**
  * The bounds of a path's outline (its fill, as getBBox() gives it): lines,
  * curves to their turning points and arcs to their extremes. Pure.
  *
