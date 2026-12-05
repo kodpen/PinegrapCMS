@@ -141,6 +141,16 @@ function test_image_draw_data_spaces_as_the_browser()
 	pg_assert_same(5.0, (float) $read['series'][0]['values'][0], 'a figure with a no-break space after it is summed');
 }
 
+// A number cell is written as JavaScript's String() writes it, the
+// exponent forms and a negative zero included.
+function test_image_draw_data_numbers_as_the_browser()
+{
+	$in = array(1e21, 1e-7, -0.0, 1.5e-7, 123e20, 0.000001, 1e20, 12345678901234567890, -2.5e-9, 0.1 + 0.2, 900.5, 1200.0, -3);
+	$out = array('1e+21', '1e-7', '0', '1.5e-7', '1.23e+22', '0.000001', '100000000000000000000', '12345678901234567000', '-2.5e-9', '0.30000000000000004', '900.5', '1200', '-3');
+
+	pg_assert_same($out, array_map('pg_image_draw_data_text', $in));
+}
+
 // Rows grouped, averaged, sorted and cut as the model's (the same cases as its test).
 function test_image_draw_data_series()
 {
