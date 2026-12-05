@@ -46,3 +46,11 @@ function test_contact_list_hunt_duplicates_order_ignores_case()
 
 	pg_assert_same(array(2, 1, 3), array_column(pg_contact_list_duplicates_order($contacts), 'id'), 'the copy with a user account leads its address whatever its case');
 }
+
+function test_contact_list_hunt_user_role_may_not_read_duplicates()
+{
+	pg_assert_false(pg_contact_list_view_allowed(array('role' => 3), 'all_duplicate_contacts'), 'the duplicates view is not a user\'s');
+	pg_assert_true(pg_contact_list_view_allowed(array('role' => 2), 'all_duplicate_contacts'), 'a manager may');
+	pg_assert_true(pg_contact_list_view_allowed(array('role' => 3), 'default'), 'the default view');
+	pg_assert_true(pg_contact_list_view_allowed(array('role' => 3), 'my_subscribers'), 'a view of the menu');
+}
