@@ -553,3 +553,11 @@ function test_workspace_model_sampling_refused()
 	pg_assert_true(strpos($source, 'ws_model_sampling_refused(') !== false, 'the call is made again');
 	pg_assert_true(strpos($source, "unset(\$payload['temperature']") !== false, 'without temperature');
 }
+
+// An Azure address copied with its api-version keeps the query after the path.
+function test_workspace_model_endpoint_keeps_the_query()
+{
+	pg_assert_same('https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21'), 'a full address with its query');
+	pg_assert_same('https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/deployments/d/?api-version=2024-10-21'), 'a base with its query');
+	pg_assert_same('https://r.openai.azure.com/openai/deployments/d/models?api-version=2024-10-21', ws_model_endpoint('azure', 'https://r.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21', '/models'));
+}

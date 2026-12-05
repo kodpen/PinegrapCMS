@@ -155,7 +155,19 @@ function ws_model_endpoint($provider, $base, $path = '/chat/completions')
 {
     $providers = ws_model_providers();
     $fixed = isset($providers[$provider]) ? $providers[$provider]['base'] : '';
-    $base = rtrim(trim(($fixed !== '') ? $fixed : (string) $base), '/');
+    $base = trim(($fixed !== '') ? $fixed : (string) $base);
+
+    // A query given with the address (Azure's ?api-version=) goes after the
+    // path, never before it.
+    $query = '';
+    $mark = strpos($base, '?');
+
+    if ($mark !== false) {
+        $query = substr($base, $mark);
+        $base = substr($base, 0, $mark);
+    }
+
+    $base = rtrim($base, '/');
 
     if (substr($base, -17) === '/chat/completions') {
         $base = substr($base, 0, -17);
@@ -167,7 +179,7 @@ function ws_model_endpoint($provider, $base, $path = '/chat/completions')
         $path = '/messages';
     }
 
-    return $base . $path;
+    return $base . $path . $query;
 }
 
 /**
