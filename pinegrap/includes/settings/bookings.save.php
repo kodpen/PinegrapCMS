@@ -156,6 +156,12 @@ foreach ($booking_numbers['bad'] as $key => $range) {
     $liveform->mark_error('booking_' . $key, lang(array('string' => 'Type a whole number from {var:1} to {var:2}.', 'vars' => $range)));
 }
 
+// A Reminders figure the reader would drop is refused, not saved as fewer
+// reminders.
+if (pg_booking_settings_reminders_bad((string) post_value('booking_reminder_hours'))) {
+    $liveform->mark_error('booking_reminder_hours', lang('Type up to three whole numbers from 1 to 168, separated by commas.'));
+}
+
 $booking_policy = pg_booking_settings_policy_clean(array(
     'lead_minutes'   => $booking_numbers['values']['lead_minutes'],
     'horizon_days'   => $booking_numbers['values']['horizon_days'],

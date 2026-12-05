@@ -100,6 +100,56 @@ function test_booking_settings_texts_clean()
 	pg_assert_same(array('title', 'intro', 'done', 'taken'), array_keys(pg_booking_settings_text_fields()));
 }
 
+// A "<" that opens no tag is text: "We <3 you" and "Kids <12" keep it and
+// what follows; a real tag is still taken out.
+function test_booking_settings_lone_angle_bracket_kept()
+{
+	pg_assert_same(array('done' => 'We <3 you, see you soon', 'taken' => 'Under <5 min: a < b now'), pg_booking_settings_texts_clean(array(
+		'done'  => 'We <3 you, see you soon',
+		'taken' => 'Under <5 min: a < b <i><i>now</i>',
+	)));
+
+	$values = pg_booking_settings_service_clean(array('name' => 'Kids <12', 'description' => 'Price<100 <script>x</script>', 'length' => '30'))['values'];
+
+	pg_assert_same('Kids <12', $values['name']);
+	pg_assert_same('Price<100 x', $values['description']);
+	pg_assert_same('Book', pg_booking_settings_texts_clean(array('title' => '<b>Book</b><!-- x -->'))['title']);
+	pg_assert_same('Hialert(1)', pg_booking_settings_plain("Hi<<b>script>alert(1)</b>", 100), 'a tag left behind by taking one out is taken out too');
+	pg_assert_same('Hiscript>x', pg_booking_settings_plain("Hi\x01script>x", 100));
+}
+
+// The deposit picker lists the products a service's deposit already names
+// beside the first 2000: one past them was drawn as "No product", and the
+// pane's Save was refused with "Choose the product" on a product it could
+// not choose.
+function test_booking_settings_deposit_products_keep_named()
+{
+	$listed = array(3 => 'Apple', 1 => 'Banana');
+	$named = array(9 => 'Zucchini deposit', 1 => 'Banana');
+
+	pg_assert_same(array(3 => 'Apple', 1 => 'Banana', 9 => 'Zucchini deposit'), pg_booking_settings_deposit_merge($listed, $named));
+	pg_assert_same(array(2 => 'apple', 3 => 'Banana'), pg_booking_settings_deposit_merge(array(3 => 'Banana'), array(2 => 'apple')), 'by name, any case');
+	pg_assert_same(array(), pg_booking_settings_deposit_merge(array(), array()));
+}
+
+// The Reminders box as posted: a figure that is no whole number from 1 to
+// 168, or a fourth one, is refused rather than dropped, which saved "24. 2"
+// as a reminder 2 hours before only and "1 day" as no reminder at all.
+function test_booking_settings_reminders_bad()
+{
+	pg_assert_false(pg_booking_settings_reminders_bad(''), 'empty sends none');
+	pg_assert_false(pg_booking_settings_reminders_bad(' 24, 2 '));
+	pg_assert_false(pg_booking_settings_reminders_bad('168;1 24'));
+	pg_assert_false(pg_booking_settings_reminders_bad('24, 24, 2'), 'a repeat is one reminder');
+	pg_assert_true(pg_booking_settings_reminders_bad('24. 2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('1 day'));
+	pg_assert_true(pg_booking_settings_reminders_bad('0'));
+	pg_assert_true(pg_booking_settings_reminders_bad('200, 2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('-2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('48, 24, 2, 1'), 'up to three');
+	pg_assert_true(pg_booking_settings_reminders_bad(array('x')));
+}
+
 // A price box reads both ways of writing a decimal and stores minor units.
 function test_booking_settings_price()
 {
