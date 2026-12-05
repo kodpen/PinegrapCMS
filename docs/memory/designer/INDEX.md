@@ -193,6 +193,8 @@
 - design-template-blog-cover.md: A design template's blog or article Cover Image input takes image/* and carries _cf.kind = image; templates whose $file helper defaults to documents pass it explicitly (#7513)
 - design-template-booking.md: A template's `booking` key (TF2): sample services and weekly hours, Publish making them when Settings › Bookings has no service, the publisher as staff, the journey's "Booking hours" step
 - design-template-bookshop-events.md: Bookshop template (1.3.0) events as records of a collection form, the Café way: New Event page, sample events dated from today, home and events lists from today on, no fixed dates [decision: here]
+- design-template-bookshop.md: Bookshop template 1.4.0 (TR10): gift card products in a Gift Cards group linked from the band, shop and footer; the home page's Google reviews; its features
+- design-template-boutique.md: Boutique template 1.3.0 (TR9): gift cards in the shop (Gift Cards group, the gift guide's fourth tab, the footer link), the home page's Google reviews in a section the widget owns, its features
 - design-template-brewery-pages.md: Craft Brewery template 2.0.0: home, taproom and beer page on the Brewery blocks, motion on about: the builders, each page's composition, what could not be done, the test
 - design-template-brewery.md: Craft Brewery template (pinegrap-brewery): beers and taproom events as collections, tour booking requests, private tastings booked online, packs and Beer Club terms in the shop, pbw- look, tests.
 - design-template-cafe-booking-map.md: Cafe template 1.3.0 (TR2): the "Book a Table Online" page with the booking widget, the Map of places over the Café Places list on the contact page, features and booking key
