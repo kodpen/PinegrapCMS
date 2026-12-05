@@ -1601,14 +1601,43 @@ function ws_command_run_assign($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => $result['error']);
     }
 
-    ws_message_system($channel['id'], lang(array(
-        'string' => '{var:1} gave {var:2} to {var:3}',
-        'vars'   => array('<@user:' . (int) $viewer['id'] . '>', '<#task:' . $task_id . '>', implode(', ', array_map(function ($id) {
-            return '<@user:' . (int) $id . '>';
-        }, $people))),
-    )), $task_id);
+    $line = ws_command_assign_line($viewer['id'], $task_id, $result['added'] ?? array());
+
+    // Everybody named was on the task already: nothing changed, nothing is
+    // posted.
+    if ($line === '') {
+        return array('type' => 'ephemeral', 'html' => h(lang(array('string' => 'Everybody you named is already on {var:1}.', 'vars' => ws_task_number($task_id)))));
+    }
+
+    ws_message_system($channel['id'], $line, $task_id);
 
     return array('type' => 'done');
+}
+
+/**
+ * The line /assign posts: the writer gave the task to the people added
+ * now, never to those who were on it already; '' when nobody was added.
+ * Pure.
+ *
+ * @param int   $viewer_id
+ * @param int   $task_id
+ * @param int[] $added ws_task_update()'s added
+ * @return string
+ */
+function ws_command_assign_line($viewer_id, $task_id, $added)
+{
+    $added = array_values(array_unique(array_map('intval', (array) $added)));
+
+    if (empty($added)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => '{var:1} gave {var:2} to {var:3}',
+        'vars'   => array('<@user:' . (int) $viewer_id . '>', '<#task:' . (int) $task_id . '>', implode(', ', array_map(function ($id) {
+            return '<@user:' . $id . '>';
+        }, $added))),
+    ));
 }
 
 /**

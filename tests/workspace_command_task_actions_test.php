@@ -32,3 +32,18 @@ function test_workspace_command_done_answer()
 	pg_assert_same('line', ws_command_done_answer(array('status' => 'todo', 'channel_id' => 0), 3), 'open, no channel');
 	pg_assert_same('none', ws_command_done_answer(array('status' => 'waiting', 'channel_id' => 3), 3), 'open, this channel');
 }
+
+// /assign names in its line only the people it added: somebody already on
+// the task was not given it now, and with nobody new no line is posted.
+function test_workspace_command_assign_line_names_the_added_only()
+{
+	pg_assert_same('', ws_command_assign_line(4, 42, array()), 'nobody new');
+
+	$line = ws_command_assign_line(4, 42, array(9));
+
+	pg_assert_contains('<@user:4>', $line, 'the writer');
+	pg_assert_contains('<#task:42>', $line, 'the task');
+	pg_assert_contains('<@user:9>', $line, 'the person added');
+	pg_assert_false(strpos($line, '<@user:5>') !== false, 'one already on it is not named');
+}
+
