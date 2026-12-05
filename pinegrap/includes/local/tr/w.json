@@ -3317,6 +3317,7 @@
     "Write a message under your booking in My Visits. We answer there, and the booking shows its new status.": "Ziyaretlerim'de talebinizin altına bir mesaj yazın. Orada yanıtlarız, talep de yeni durumunu gösterir.",
     "Write a message under your booking request with the new day or sailing. The booking office answers there and sets the status again.": "Rezervasyon talebinizin altına yeni günü veya seferi yazın. Rezervasyon ofisi orada yanıt verir ve durumu yeniden belirler.",
     "Write a message…": "Bir mesaj yazın…",
+    "Write a name for the table.": "Tablo için bir ad yazın.",
     "Write a name in double braces to print it: {{seller.title}}. Triple braces print it without escaping. A block between {{#name}} and {{/name}} is shown when the value is set, and repeated for every line when the value is a list; a block between {{^name}} and {{/name}} is shown when it is empty.": "Bir adı basmak için çift küme parantezi içine yazın: {{seller.title}}. Üçlü parantez kaçırmadan basar. {{#ad}} ile {{/ad}} arasındaki blok değer doluysa gösterilir, değer bir listeyse her satır için yinelenir; {{^ad}} ile {{/ad}} arasındaki blok değer boşsa gösterilir.",
     "Write a news post; it appears on the news page as soon as you send it.": "Bir haber yazısı yazın; gönderdiğiniz anda haberler sayfasında görünür.",
     "Write a note": "Not yaz",

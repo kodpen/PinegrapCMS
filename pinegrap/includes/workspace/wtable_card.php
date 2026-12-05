@@ -701,3 +701,55 @@ function ws_wtable_card_js_strings()
         'tc_days_ago'     => ws_js_template('{var:1} days ago', 1),
     );
 }
+
+/**
+ * The texts of the "Add a table" window of the writing box's Insert menu
+ * (assets/js/workspace_table_window.js).
+ *
+ * @return array key => text
+ */
+function ws_wtable_window_js_strings()
+{
+    return array(
+        'tw_title'          => lang('Add a table'),
+        'tw_channel'        => lang('Channel table'),
+        'tw_channel_help'   => lang('The same table as in Data: typed columns, formulas, a board view. It belongs to this channel.'),
+        'tw_small'          => lang('Small table in the message'),
+        'tw_small_help'     => lang('A plain table inside your message.'),
+        'tw_excel'          => lang('Excel file'),
+        'tw_excel_help'     => lang('An empty .xlsx file, edited in its preview.'),
+        'tw_name'           => lang('Name'),
+        'tw_name_needed'    => lang('Write a name for the table.'),
+        'tw_start_with'     => lang('Start with'),
+        'tw_empty_table'    => lang('An empty table'),
+        'tw_samples'        => lang('Add sample rows'),
+        'tw_create_table'   => lang('Create the table'),
+        'tw_insert'         => lang('Insert'),
+        'tw_create_file'    => lang('Create the file'),
+    );
+}
+
+/**
+ * What the "Add a table" window needs from the server: whether a channel
+ * table may be made at all (the card's column is there and the person is a
+ * member; the channel itself is checked in the browser and again by the
+ * action), the starters with whether they have sample rows, and the
+ * longest name.
+ *
+ * @param array $viewer
+ * @return array channel, starters ([key, name, samples]), name_max
+ */
+function ws_wtable_window_js_config($viewer)
+{
+    $starters = array();
+
+    foreach (ws_wtable_starters() as $key => $starter) {
+        $starters[] = array('key' => (string) $key, 'name' => (string) $starter['name'], 'samples' => !empty($starter['rows']));
+    }
+
+    return array(
+        'channel'  => !empty($viewer['member']) && ws_wtables_ready() && ws_wtable_card_ready(),
+        'starters' => $starters,
+        'name_max' => (int) ws_wtable_limits()['name'],
+    );
+}
