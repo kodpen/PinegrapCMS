@@ -272,14 +272,19 @@ function pg_label_shippo_error_texts($data, $path = '')
     $texts = array();
 
     foreach ($data as $name => $value) {
-        $where = ($path === '') ? (string) $name : $path . (is_int($name) ? '' : '.' . $name);
+        // A list answer and the form-wide keys (__all__, non_field_errors)
+        // name no field: their sentences stand alone.
+        $where = (($path === '') && (is_int($name) || in_array($name, array('__all__', 'non_field_errors'), true)))
+            ? ''
+            : (($path === '') ? (string) $name : $path . (is_int($name) ? '' : '.' . $name));
 
         if ($path === '' && in_array($name, array('detail', 'message', 'error'), true) && is_scalar($value)) {
             $texts[] = trim((string) $value);
         } elseif (($path === '') && ($name === 'messages')) {
             $texts = array_merge($texts, pg_label_shippo_message_texts($value));
         } elseif (is_scalar($value) && (trim((string) $value) !== '')) {
-            $texts[] = (is_int($name) ? $path : $where) . ': ' . trim((string) $value);
+            $named = is_int($name) ? $path : $where;
+            $texts[] = (($named !== '') ? $named . ': ' : '') . trim((string) $value);
         } elseif (is_array($value) && (count($texts) < 10)) {
             $texts = array_merge($texts, pg_label_shippo_error_texts($value, $where));
         }
@@ -510,8 +515,10 @@ function pg_label_shippo_customs($shipment, $account)
 }
 
 /**
- * The rate to buy: the one of the service level asked for, else the
- * cheapest (by its amount in the account's currency). Pure.
+ * The rate to buy: the one of the service level asked for, or the cheapest
+ * (pg_label_shippo_rate_amount()) when none is asked. A service level asked
+ * for and not offered is no rate: the customer may have paid for it at
+ * checkout, so another service is never bought in its place. Pure.
  *
  * @param mixed  $rates   a shipment's rates
  * @param string $service a service level token, '' for the cheapest
@@ -529,12 +536,15 @@ function pg_label_shippo_rate_pick($rates, $service)
 
         $token = isset($rate['servicelevel']) ? strtolower(pg_label_shippo_text($rate['servicelevel'], 'token')) : '';
 
-        if (($service !== '') && ($token === $service)) {
-            return $rate;
+        if ($service !== '') {
+            if ($token === $service) {
+                return $rate;
+            }
+
+            continue;
         }
 
-        $amount = pg_label_shippo_text($rate, 'amount_local');
-        $amount = is_numeric($amount) ? (float) $amount : (float) pg_label_shippo_text($rate, 'amount');
+        $amount = (float) pg_label_shippo_rate_amount($rate)['amount'];
 
         if (($cheapest === null) || ($amount < $cheapest[0])) {
             $cheapest = array($amount, $rate);
@@ -545,9 +555,31 @@ function pg_label_shippo_rate_pick($rates, $service)
 }
 
 /**
+ * What a rate costs: amount in currency, the price in the sender's country's
+ * currency that Shippo charges; amount_local is the same price in the
+ * recipient's country's currency and is read only when amount is missing.
+ * Pure.
+ *
+ * @param mixed $rate
+ * @return array amount (string, '' when none), currency
+ */
+function pg_label_shippo_rate_amount($rate)
+{
+    $amount = pg_label_shippo_text($rate, 'amount');
+    $currency = pg_label_shippo_text($rate, 'currency');
+
+    if (!is_numeric($amount) || ($currency === '')) {
+        $amount = pg_label_shippo_text($rate, 'amount_local');
+        $currency = pg_label_shippo_text($rate, 'currency_local');
+    }
+
+    return array('amount' => $amount, 'currency' => $currency);
+}
+
+/**
  * The quotes of a shipment's rates: one per service level token (the lower
- * when a token is listed twice), cheapest first, in the account's currency
- * (amount_local) when Shippo gives it, else the carrier's. Pure.
+ * when a token is listed twice), cheapest first, in the sender's currency
+ * (pg_label_shippo_rate_amount()). Pure.
  *
  * @param mixed $rates a shipment's rates
  * @return array list of service, carrier, amount (minor units), currency
@@ -562,13 +594,9 @@ function pg_label_shippo_rate_quotes($rates)
         }
 
         $token = isset($rate['servicelevel']) ? strtolower(pg_label_shippo_text($rate['servicelevel'], 'token')) : '';
-        $amount = pg_label_shippo_text($rate, 'amount_local');
-        $currency = pg_label_shippo_text($rate, 'currency_local');
-
-        if (!is_numeric($amount) || ($currency === '')) {
-            $amount = pg_label_shippo_text($rate, 'amount');
-            $currency = pg_label_shippo_text($rate, 'currency');
-        }
+        $price = pg_label_shippo_rate_amount($rate);
+        $amount = $price['amount'];
+        $currency = $price['currency'];
 
         if (($token === '') || !is_numeric($amount) || ((float) $amount < 0)) {
             continue;
@@ -766,9 +794,8 @@ function pg_label_shippo_test($account)
 }
 
 /**
- * What a bought rate costs: in the account's currency (amount_local) when
- * Shippo gives it, else the carrier's, as Shippo wrote it. A test label is
- * charged nothing. Pure.
+ * What a bought rate costs (pg_label_shippo_rate_amount()), as Shippo wrote
+ * it. A test label is charged nothing. Pure.
  *
  * @param array $rate        the rate bought
  * @param array $transaction the transaction that bought it
@@ -780,15 +807,9 @@ function pg_label_shippo_price($rate, $transaction)
         return array();
     }
 
-    $amount = pg_label_shippo_text($rate, 'amount_local');
-    $currency = pg_label_shippo_text($rate, 'currency_local');
+    $price = pg_label_shippo_rate_amount($rate);
 
-    if (!is_numeric($amount) || ($currency === '')) {
-        $amount = pg_label_shippo_text($rate, 'amount');
-        $currency = pg_label_shippo_text($rate, 'currency');
-    }
-
-    return pg_label_price_normalize(array('value' => $amount, 'currency' => $currency));
+    return pg_label_price_normalize(array('value' => $price['amount'], 'currency' => $price['currency']));
 }
 
 function pg_label_shippo_create($shipment, $account)
@@ -831,7 +852,7 @@ function pg_label_shippo_create($shipment, $account)
 
         return array(
             'success' => false,
-            'error'   => lang('Shippo found no rate for this shipment.') . ($words ? ' (' . mb_substr(implode(' ', $words), 0, 300, 'UTF-8') . ')' : ''),
+            'error'   => (($service !== '') ? lang(array('string' => 'Shippo offers no rate of the service level {var:1} for this shipment.', 'vars' => array($service))) : lang('Shippo found no rate for this shipment.')) . ($words ? ' (' . mb_substr(implode(' ', $words), 0, 300, 'UTF-8') . ')' : ''),
             'log'     => array('Shippo shipment ' . $id . ' has no rate.'),
             'raw'     => $read['raw'],
         );
@@ -960,12 +981,11 @@ function pg_label_shippo_label($reference, $format, $account)
         return array('success' => false, 'error' => lang('Shippo has no label for this shipment: it was refunded or never made.'), 'raw' => $read['raw']);
     }
 
+    // Shippo cannot redraw a label: the one it made is given in its own
+    // format, which the answer names. A label row whose download failed at
+    // purchase has no format and asks for the first one (pdf), so a refusal
+    // here left a ZPL label unprintable for good.
     $made = pg_label_shippo_format($read['data']);
-
-    if ($format !== $made) {
-        return array('success' => false, 'error' => lang(array('string' => 'Shippo made this label as {var:1}.', 'vars' => array(strtoupper($made)))));
-    }
-
     $document = pg_label_shippo_download($read['data']);
 
     if ($document['label'] === '') {

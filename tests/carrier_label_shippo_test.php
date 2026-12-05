@@ -226,8 +226,10 @@ function test_carrier_label_shippo_create_gives_the_price_of_a_live_label()
 	pg_assert_true($answer['success'], $answer['error']);
 	pg_assert_same(array('value' => '11.90', 'currency' => 'EUR'), $answer['price'], 'the cheapest rate bought');
 
-	pg_assert_same(array('value' => '9.80', 'currency' => 'GBP'), pg_label_shippo_price(array('amount' => '11.90', 'currency' => 'EUR', 'amount_local' => '9.80', 'currency_local' => 'GBP'), array('test' => false)));
-	pg_assert_same(array('value' => '11.90', 'currency' => 'EUR'), pg_label_shippo_price(array('amount' => '11.90', 'currency' => 'EUR', 'amount_local' => '', 'currency_local' => ''), array()));
+	// amount is the sender's currency, the one Shippo charges; amount_local
+	// is the recipient's and is read only when amount is missing.
+	pg_assert_same(array('value' => '11.90', 'currency' => 'EUR'), pg_label_shippo_price(array('amount' => '11.90', 'currency' => 'EUR', 'amount_local' => '9.80', 'currency_local' => 'GBP'), array('test' => false)));
+	pg_assert_same(array('value' => '9.80', 'currency' => 'GBP'), pg_label_shippo_price(array('amount' => '', 'currency' => '', 'amount_local' => '9.80', 'currency_local' => 'GBP'), array()));
 	pg_assert_same(array(), pg_label_shippo_price(array('amount' => 'free', 'currency' => 'EUR'), array()));
 }
 
@@ -250,6 +252,25 @@ function test_carrier_label_shippo_create_takes_the_asked_service_and_zpl()
 	pg_assert_same(true, $sent[0]['body']['extra']['is_return'], 'a return label');
 	pg_assert_same('545ab0a1a6ea4c9f9adb2512a57d6d8b', $sent[1]['body']['rate'], 'the asked service level');
 	pg_assert_same('ZPLII', $sent[1]['body']['label_file_type']);
+}
+
+function test_carrier_label_shippo_asked_service_not_offered_buys_nothing()
+{
+	// The method the customer paid for is linked to usps_priority, which
+	// Shippo does not offer for this parcel: no other service is bought.
+	carrier_label_shippo_test_stub(array('POST /shipments/' => array('shipment.json')));
+	$shipment = carrier_label_shippo_test_shipment();
+	$shipment['service'] = 'usps_priority';
+	$answer = pg_label_call('shippo', 'create', array($shipment, carrier_label_shippo_test_account()));
+	$sent = carrier_label_shippo_test_sent();
+	carrier_label_shippo_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear'], 'nothing was bought');
+	pg_assert_contains('usps_priority', $answer['error']);
+	pg_assert_same(array('POST /shipments/'), $sent);
+
+	pg_assert_same(null, pg_label_shippo_rate_pick(array(array('object_id' => 'aaaa1111', 'amount' => '5.00', 'currency' => 'EUR', 'servicelevel' => array('token' => 'dpd_de_classic'))), 'usps_priority'));
 }
 
 function test_carrier_label_shippo_refusals_are_plain()
@@ -291,6 +312,22 @@ function test_carrier_label_shippo_refusals_are_plain()
 	pg_assert_same(array(), carrier_label_shippo_test_sent());
 	carrier_label_shippo_test_done();
 	pg_assert_false($nowhere['success']);
+}
+
+function test_carrier_label_shippo_error_list_and_form_errors_are_not_named_by_a_blank()
+{
+	// A refusal answered as a plain list, or with the form-wide error keys,
+	// reads as its sentences, not ": Invalid token" or "__all__: ...".
+	pg_assert_same(array('Invalid token.'), pg_label_shippo_error_texts(array('Invalid token.')));
+	pg_assert_same(array('The rate has expired.'), pg_label_shippo_error_texts(array('__all__' => array('The rate has expired.'))));
+	pg_assert_same(array('Weight is too low.'), pg_label_shippo_error_texts(array('non_field_errors' => array('Weight is too low.'))));
+	pg_assert_same(array('parcels.weight: Weight is too low.'), pg_label_shippo_error_texts(array('parcels' => array(array('weight' => array('Weight is too low.'))))));
+
+	carrier_label_shippo_test_stub(array('POST /shipments/' => array(array(400, '["Invalid token."]'))));
+	$bad = pg_label_call('shippo', 'create', array(carrier_label_shippo_test_shipment(), carrier_label_shippo_test_account()));
+	carrier_label_shippo_test_done();
+
+	pg_assert_contains('(Invalid token.)', $bad['error']);
 }
 
 function test_carrier_label_shippo_unclear_answers()
@@ -343,7 +380,7 @@ function test_carrier_label_shippo_label_reads_the_transaction()
 {
 	carrier_label_shippo_test_stub(array(
 		'GET /transactions/915d94940ea54c3a80cbfa328722f5a1' => array('transaction.json', 'transaction.json', 'transaction_refunded.json'),
-		'GET shippo-delivery-east.s3.amazonaws.com/915d94940ea54c3a80cbfa328722f5a1.pdf' => array('label.pdf'),
+		'GET shippo-delivery-east.s3.amazonaws.com/915d94940ea54c3a80cbfa328722f5a1.pdf' => array('label.pdf', 'label.pdf'),
 	));
 	$pdf = pg_label_call('shippo', 'label', array('915d94940ea54c3a80cbfa328722f5a1', 'pdf', carrier_label_shippo_test_account()));
 	$zpl = pg_label_call('shippo', 'label', array('915d94940ea54c3a80cbfa328722f5a1', 'zpl', carrier_label_shippo_test_account()));
@@ -354,10 +391,36 @@ function test_carrier_label_shippo_label_reads_the_transaction()
 
 	pg_assert_true($pdf['success'], $pdf['error']);
 	pg_assert_same('pdf', $pdf['label_format']);
-	pg_assert_false($zpl['success'], 'the label was made as a PDF');
+	// A label row without a format (its download failed when it was bought)
+	// is asked for the driver's first format: Shippo cannot redraw a label,
+	// so the one it made is given, never a refusal that leaves it unprintable.
+	pg_assert_true($zpl['success'], $zpl['error']);
+	pg_assert_same('pdf', $zpl['label_format'], 'the label was made as a PDF');
 	pg_assert_false($refunded['success']);
 	pg_assert_false($bad['success']);
-	pg_assert_same(4, count($sent), 'nothing sent for a reference that is no id');
+	pg_assert_same(5, count($sent), 'nothing sent for a reference that is no id');
+}
+
+function test_carrier_label_shippo_zpl_label_not_downloaded_at_purchase_is_printed_later()
+{
+	// The ZPL label could not be downloaded when it was bought: the store
+	// asks again for the driver's first format (pdf) and gets the ZPL one.
+	carrier_label_shippo_test_stub(array(
+		'POST /shipments/'                                => array('shipment.json'),
+		'POST /transactions/'                             => array('transaction_zpl.json'),
+		'GET shippo-delivery-east.s3.amazonaws.com/915d94940ea54c3a80cbfa328722f5a1.zpl' => array(array(503, ''), 'label.zpl'),
+		'GET /transactions/915d94940ea54c3a80cbfa328722f5a1' => array('transaction_zpl.json'),
+	));
+	$account = carrier_label_shippo_test_account(array('label_file_type' => 'ZPLII'));
+	$created = pg_label_call('shippo', 'create', array(carrier_label_shippo_test_shipment(), $account));
+	$again = pg_label_call('shippo', 'label', array($created['reference'], 'pdf', $account));
+	carrier_label_shippo_test_done();
+
+	pg_assert_true($created['success'], $created['error']);
+	pg_assert_same('', $created['label']);
+	pg_assert_true($again['success'], $again['error']);
+	pg_assert_same('zpl', $again['label_format']);
+	pg_assert_contains('^XA', $again['label']);
 }
 
 function test_carrier_label_shippo_label_address_off_shippo_hosts_is_not_fetched()
@@ -711,11 +774,15 @@ function test_carrier_label_shippo_rate_quotes_the_shipment_rates()
 	), $answer['quotes']);
 }
 
-function test_carrier_label_shippo_rate_quotes_take_the_local_amount_and_the_lower()
+function test_carrier_label_shippo_rate_quotes_take_the_sender_amount_and_the_lower()
 {
+	// A US shop shipping to Germany: amount is in USD (what Shippo charges,
+	// the shop's base currency), amount_local in EUR (the recipient's), which
+	// checkout drops when the shop keeps no EUR exchange rate.
 	$quotes = pg_label_shippo_rate_quotes(array(
 		array('servicelevel' => array('token' => 'usps_priority'), 'provider' => 'USPS', 'amount' => '9.00', 'currency' => 'USD', 'amount_local' => '8.30', 'currency_local' => 'eur'),
-		array('servicelevel' => array('token' => 'usps_priority'), 'provider' => 'USPS', 'amount' => '8.00', 'currency' => 'USD', 'amount_local' => '7.40', 'currency_local' => 'EUR'),
+		array('servicelevel' => array('token' => 'usps_priority'), 'provider' => 'USPS', 'amount' => '8.00', 'currency' => 'usd', 'amount_local' => '7.40', 'currency_local' => 'EUR'),
+		array('servicelevel' => array('token' => 'fedex_ground'), 'provider' => 'FedEx', 'amount_local' => '15.00', 'currency_local' => 'EUR'),
 		array('servicelevel' => array('token' => 'ups_ground'), 'provider' => 'UPS', 'amount' => '12.005', 'currency' => 'USD'),
 		array('servicelevel' => array('token' => ''), 'amount' => '1.00', 'currency' => 'USD'),
 		array('servicelevel' => array('token' => 'free_text'), 'amount' => 'free', 'currency' => 'USD'),
@@ -723,9 +790,17 @@ function test_carrier_label_shippo_rate_quotes_take_the_local_amount_and_the_low
 	));
 
 	pg_assert_same(array(
-		array('service' => 'usps_priority', 'carrier' => 'usps', 'amount' => 740, 'currency' => 'EUR'),
+		array('service' => 'usps_priority', 'carrier' => 'usps', 'amount' => 800, 'currency' => 'USD'),
 		array('service' => 'ups_ground', 'carrier' => 'ups', 'amount' => 1201, 'currency' => 'USD'),
+		array('service' => 'fedex_ground', 'carrier' => 'fedex', 'amount' => 1500, 'currency' => 'EUR'),
 	), $quotes);
+
+	// The cheapest is bought by what Shippo charges, not the local price.
+	$picked = pg_label_shippo_rate_pick(array(
+		array('object_id' => 'aaaa1111', 'amount' => '9.00', 'currency' => 'USD', 'amount_local' => '7.00', 'currency_local' => 'EUR'),
+		array('object_id' => 'bbbb2222', 'amount' => '8.00', 'currency' => 'USD', 'amount_local' => '8.50', 'currency_local' => 'EUR'),
+	), '');
+	pg_assert_same('bbbb2222', $picked['object_id']);
 }
 
 function test_carrier_label_shippo_rate_without_rates_or_answer()
