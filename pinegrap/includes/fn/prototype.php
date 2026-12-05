@@ -830,6 +830,7 @@ function pg_proto_link_target($href, $ctx)
             case 'host':
             case 'ftp':
             case 'data':
+            case 'scheme':
                 $out['kind'] = 'external';
                 return $out;
 
