@@ -231,3 +231,28 @@ function test_db_maintenance_check_summary()
 	pg_assert_same(array('issues' => 0, 'repaired' => 0), pg_db_check_summary(array('d' => array('healthy'))), 'all healthy');
 	pg_assert_same(array('issues' => 0, 'repaired' => 0), pg_db_check_summary(array()), 'nothing checked');
 }
+
+// The process list holds the statements of every database the user can see
+// (every one on the server with the PROCESS privilege). Only a statement run
+// in this site's own database holds this site's table; another site's ALTER
+// on its own `orders` neither blocks this one's nor greys out the screen.
+function test_db_maintenance_running_statement_only_in_this_database()
+{
+	$row = function ($id, $db, $info) {
+		return array('ID' => $id, 'TIME' => '42', 'STATE' => 'copy to tmp table', 'INFO' => $info, 'DB' => $db, 'CURRENT_DB' => 'site_a');
+	};
+
+	$elsewhere = $row('7', 'site_b', 'ALTER TABLE `orders` ENGINE=InnoDB');
+	$here = $row('8', 'site_a', 'ALTER TABLE `orders` ENGINE=InnoDB');
+
+	pg_assert_same(null, pg_db_running_statement_pick(array($elsewhere), 'orders', array('ALTER TABLE')), 'another database\'s ALTER');
+	pg_assert_same(null, pg_db_running_statement_pick(array($elsewhere), '', array('ALTER TABLE')), 'another database\'s ALTER, any table');
+	pg_assert_same(null, pg_db_running_statement_pick(array($row('9', null, 'CHECK TABLE `orders`')), '', array('CHECK TABLE')), 'a thread with no database');
+	pg_assert_same('8', pg_db_running_statement_pick(array($elsewhere, $here), 'orders', array('ALTER TABLE'))['ID'], 'this database\'s ALTER');
+	pg_assert_same('8', pg_db_running_statement_pick(array($elsewhere, $here), '', array('ALTER TABLE'))['ID'], 'this database, any table');
+
+	// The table matching itself is unchanged.
+	pg_assert_same(null, pg_db_running_statement_pick(array($here), 'order', array('ALTER TABLE')), 'a longer name');
+	pg_assert_same('10', pg_db_running_statement_pick(array($row('10', 'site_a', 'CHECK TABLE `page`, `orders` MEDIUM')), 'orders', array('CHECK TABLE'))['ID'], 'a name in a list');
+	pg_assert_same(null, pg_db_running_statement_pick(array($here), 'orders', array('OPTIMIZE TABLE')), 'another verb');
+}
