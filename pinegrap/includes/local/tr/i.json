@@ -1586,6 +1586,7 @@
     "It changes things on the other service. With one connection for everybody it stays off.": "Diğer hizmette değişiklik yapar. Herkes için tek bağlantı kullanıldığında kapalı kalır.",
     "It changes with every update that changes them. A run takes a request only with the version it read at its start.": "Talimatları değiştiren her güncellemeyle değişir. Bir çalışma isteği yalnızca başında okuduğu sürümle alır.",
     "It chooses the heading and text fonts from the fonts the site ships, and their weights.": "Sitenin getirdiği yazı tiplerinden başlık ve metin yazı tiplerini ve kalınlıklarını seçer.",
+    "It comes by e-mail": "E-postayla gelir",
     "It could be": "Şunlardan biri olabilir",
     "It could be {var:1} or {var:2}: both fit the words.": "{var:1} veya {var:2} olabilir: ikisi de metne uyuyor.",
     "It could not be loaded.": "Yüklenemedi.",
