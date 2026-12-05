@@ -17,7 +17,7 @@ module: walk_in_queue
 - W5, the person's page by a signed link, read every 15 seconds, "Leave the queue". #11108; its firewall bucket #11147 (`waf/waf-queue-status-bucket.md`).
 
 ## How is a person told? (W6)
-- W6, SMS, WhatsApp or e-mail when taken, when N are ahead (3 by default) and on the call; at most three, kind `queue` as a service message. #11108, `walk-in-queue-notices.md`.
+- W6, SMS, WhatsApp or e-mail when taken, when N are ahead (3 by default) and on each call (again after a move back or a transfer, #13709), kind `queue` as a service message. #11108, `walk-in-queue-notices.md`.
 
 ## How is the next person called? (W7, W8)
 - W7, "Call next", "Call again", "Not here", "Send to another service", "Finish", "Pause". #11153, `walk-in-queue-desk.md`.
