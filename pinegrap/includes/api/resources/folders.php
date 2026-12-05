@@ -256,6 +256,170 @@ function api_folder_readers_widen($before, $after) {
 
 }
 
+// Who may edit a folder, as pg_folder_edit_access() decides it for the user
+// role: edit rights on the folder or on any folder above it. The answer is
+// user id => '9999-12-31', the shape of api_folder_readers_walk(). Pure.
+function api_folder_editors_walk($tree, $acl, $folder_id, $overrides = array()) {
+
+	$editors = array();
+
+	$current = (int)$folder_id;
+
+	$visited = array();
+
+	while ($current > 0 && !isset($visited[$current])) {
+
+		$visited[$current] = true;
+
+		if (isset($acl[$current])) {
+
+			foreach ($acl[$current] as $user_id => $row) {
+
+				if ($row['rights'] === 2) {
+
+					$editors[$user_id] = '9999-12-31';
+
+				}
+
+			}
+
+		}
+
+		$node = isset($overrides[$current]) ? $overrides[$current] : (isset($tree[$current]) ? $tree[$current] : null);
+
+		if ($node === null) {
+
+			break;
+
+		}
+
+		$current = (int)$node['parent'];
+
+	}
+
+	ksort($editors);
+
+	return $editors;
+
+}
+
+// The user-role accounts that may open a folder, as check_view_access()
+// decides it: a private folder its reader list, a membership folder the
+// members whose membership runs and the folder's editors. null for the types
+// any visitor or account can reach (public, guest, registration), which have
+// no list; those are compared by api_folder_access_widens(). $members is user
+// id => last day of membership ('9999-12-31' for no end). Pure.
+function api_folder_viewers_walk($tree, $acl, $members, $folder_id, $today, $overrides = array()) {
+
+	$type = api_folder_access_walk($tree, $folder_id, $overrides);
+
+	if ($type === 'private') {
+
+		return api_folder_readers_walk($tree, $acl, $folder_id, $today, $overrides);
+
+	}
+
+	if ($type !== 'membership') {
+
+		return null;
+
+	}
+
+	$viewers = array();
+
+	foreach ($members as $user_id => $until) {
+
+		if ($until >= $today) {
+
+			$viewers[(int)$user_id] = $until;
+
+		}
+
+	}
+
+	foreach (api_folder_editors_walk($tree, $acl, $folder_id, $overrides) as $user_id => $until) {
+
+		$viewers[$user_id] = $until;
+
+	}
+
+	ksort($viewers);
+
+	return $viewers;
+
+}
+
+// Whether a change of who may open a folder lets in an account that could
+// not open it before, or for longer. A list turned open widens; an open type
+// turned into a list narrows; two open types are left to the type rank. A
+// membership folder turned private is not narrowed by type alone: someone
+// with a view row on a folder above it, a course buyer for one, reads it
+// without being a member. Pure.
+function api_folder_viewers_widen($before, $after) {
+
+	if ($after === null) {
+
+		return ($before !== null);
+
+	}
+
+	if ($before === null) {
+
+		return false;
+
+	}
+
+	return api_folder_readers_widen($before, $after);
+
+}
+
+// The user-role accounts whose membership runs: user id => last day.
+function api_folder_members() {
+
+	$members = array();
+
+	foreach (api_rows("SELECT user.user_id, contacts.expiration_date
+		FROM user
+		INNER JOIN contacts ON contacts.id = user.user_contact
+		WHERE user.user_role >= 3 AND contacts.member_id != ''") as $row) {
+
+		$until = (string)$row['expiration_date'];
+
+		$members[(int)$row['user_id']] = (($until === '') || ($until === '0000-00-00')) ? '9999-12-31' : $until;
+
+	}
+
+	return $members;
+
+}
+
+// api_folder_viewers_walk() over the site's tree and rows. The access rows
+// and the members are read once per request, the members only when a
+// membership folder is asked about.
+function api_folder_viewers($folder_id, $overrides = array()) {
+
+	static $acl = null;
+
+	static $members = null;
+
+	$tree = api_folder_tree();
+
+	if ($acl === null) {
+
+		$acl = api_folder_acl();
+
+	}
+
+	if (($members === null) && (api_folder_access_walk($tree, $folder_id, $overrides) === 'membership')) {
+
+		$members = api_folder_members();
+
+	}
+
+	return api_folder_viewers_walk($tree, $acl, ($members === null) ? array() : $members, $folder_id, date('Y-m-d'), $overrides);
+
+}
+
 // Whether $candidate is $folder_id itself or anywhere below it. Pure, like
 // the walk above.
 function api_folder_within($tree, $candidate, $folder_id) {
@@ -813,36 +977,24 @@ function api_folders_update($params) {
 
 		}
 
-		// A move also changes who reads the private folders in the branch:
-		// their aclfolder lists are inherited from above. Each folder of the
-		// branch that is private before and after must keep or narrow its
-		// readers; one that turns private from another type is narrowed.
-		if ($new_parent !== $parent) {
+		// The change also decides which accounts open the private and
+		// membership folders of the branch: reader lists and edit rights are
+		// inherited from above, and a membership folder turned private is
+		// opened by view rows instead of by membership. Each folder of the
+		// branch must keep or narrow the accounts that open it.
+		$change = array($id => array('parent' => $new_parent, 'access' => $new_own));
 
-			$change = array($id => array('parent' => $new_parent, 'access' => $new_own));
+		foreach (array_keys($tree) as $branch_id) {
 
-			$acl = api_folder_acl();
+			if (!api_folder_within($tree, $branch_id, $id)) {
 
-			$today = date('Y-m-d');
+				continue;
 
-			foreach (array_keys($tree) as $branch_id) {
+			}
 
-				if (!api_folder_within($tree, $branch_id, $id)
-					|| (api_folder_access_walk($tree, $branch_id) !== 'private')
-					|| (api_folder_access_walk($tree, $branch_id, $change) !== 'private')) {
+			if (api_folder_viewers_widen(api_folder_viewers($branch_id), api_folder_viewers($branch_id, $change))) {
 
-					continue;
-
-				}
-
-				if (api_folder_readers_widen(
-					api_folder_readers_walk($tree, $acl, $branch_id, $today),
-					api_folder_readers_walk($tree, $acl, $branch_id, $today, $change)
-				)) {
-
-					api_fail(409, 'access_widening_refused', lang('This change would let people open folders in this branch who cannot open them now. Change it on the folder screen.'), 'parent_id');
-
-				}
+				api_fail(409, 'access_widening_refused', lang('This change would let people open folders in this branch who cannot open them now. Change it on the folder screen.'), ($new_parent !== $parent) ? 'parent_id' : 'access');
 
 			}
 
