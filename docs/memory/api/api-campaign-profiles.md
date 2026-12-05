@@ -1,6 +1,6 @@
 ---
 name: api-campaign-profiles
-description: /campaigns/profiles CRUD (PR #6353): write path shared with the profile screens, owner-based access checks, profiles turned into flows (#13569), partial updates, schedule time, refusals, user-role rows
+description: /campaigns/profiles CRUD (#6353): shared write path, owner access checks, profiles turned into flows (#13569), partial updates, schedule time, refusals, user-role rows
 module: email_campaign_profiles
 ---
 
