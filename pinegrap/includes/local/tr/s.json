@@ -6953,6 +6953,7 @@
     "shipping-and-returns": "kargo-ve-iade",
     "shipping-method": "nakliye-yontemi",
     "shipping_cutoffs item {var:1}: name a shipping method that exists and no earlier item names, and a date and time between start_date and end_date.": "shipping_cutoffs öğesi {var:1}: var olan ve önceki bir öğede geçmeyen bir kargo yöntemi ile start_date ve end_date arasında bir tarih ve saat verin.",
+    "shipping_cutoffs item {var:1}: send shipping_method_id as a whole number and date_and_time as YYYY-MM-DDTHH:MM.": "shipping_cutoffs öğesi {var:1}: shipping_method_id değerini tam sayı, date_and_time değerini YYYY-MM-DDTHH:MM biçiminde gönderin.",
     "shipping_method_ids must be a list of ids.": "shipping_method_ids bir kimlik listesi olmalıdır.",
     "shop": "magaza",
     "shop, bread, cafe, pizza, breakfast": "market, ekmek, kafe, pizza, kahvaltı",
