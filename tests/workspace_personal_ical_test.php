@@ -537,3 +537,37 @@ function test_workspace_personal_ical_trim_keeps_nearest()
 	sort($sorted);
 	pg_assert_same($sorted, $starts, 'what is kept stays sorted by start');
 }
+
+// Outlook writes a monthly or yearly rule with the start's own day and month
+// (BYMONTHDAY, BYMONTH), and Google and Outlook a monthly meeting on the nth
+// weekday as BYDAY=2TU or BYDAY=TU;BYSETPOS=2: each occurrence is read, not
+// only the first.
+function test_workspace_personal_ical_outlook_monthly_rules()
+{
+	$read = function ($start, $rule) {
+		return ws_personal_ical_test_read(array(
+			'BEGIN:VEVENT', 'UID:m', 'SUMMARY:Review',
+			'DTSTART;TZID=Europe/Istanbul:' . $start . 'T100000',
+			'DTEND;TZID=Europe/Istanbul:' . $start . 'T110000',
+			'RRULE:' . $rule,
+			'END:VEVENT',
+		));
+	};
+
+	pg_assert_same(array('2026-10-15 10:00 -> 11:00 Review', '2026-11-15 10:00 -> 11:00 Review', '2026-12-15 10:00 -> 11:00 Review'),
+		$read('20260115', 'FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=15;WKST=SU'), 'BYMONTHDAY on the start\'s day');
+	pg_assert_same(array('2026-11-20 10:00 -> 11:00 Review'),
+		$read('20201120', 'FREQ=YEARLY;INTERVAL=1;BYMONTHDAY=20;BYMONTH=11'), 'BYMONTH and BYMONTHDAY on the start\'s date');
+	pg_assert_same(array('2026-10-13 10:00 -> 11:00 Review', '2026-11-10 10:00 -> 11:00 Review', '2026-12-08 10:00 -> 11:00 Review'),
+		$read('20260113', 'FREQ=MONTHLY;BYDAY=2TU'), 'the second Tuesday');
+	pg_assert_same(array('2026-10-13 10:00 -> 11:00 Review', '2026-11-10 10:00 -> 11:00 Review', '2026-12-08 10:00 -> 11:00 Review'),
+		$read('20260113', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2'), 'the second Tuesday as BYSETPOS');
+	pg_assert_same(array('2026-10-30 10:00 -> 11:00 Review', '2026-11-27 10:00 -> 11:00 Review', '2026-12-25 10:00 -> 11:00 Review'),
+		$read('20260130', 'FREQ=MONTHLY;BYDAY=-1FR'), 'the last Friday');
+	pg_assert_same(array('2026-10-29 10:00 -> 11:00 Review', '2026-12-31 10:00 -> 11:00 Review'),
+		$read('20260129', 'FREQ=MONTHLY;BYDAY=5TH'), 'a month without a fifth Thursday has none');
+	pg_assert_same(array('2026-10-13 10:00 -> 11:00 Review', '2026-12-08 10:00 -> 11:00 Review'),
+		$read('20260210', 'FREQ=MONTHLY;INTERVAL=2;BYDAY=2TU;COUNT=6'), 'every second month, counted from the first');
+	pg_assert_same(array('2026-10-15 10:00 -> 11:00 Review'),
+		$read('20261015', 'FREQ=MONTHLY;BYMONTHDAY=1,15'), 'a rule on other days than the start\'s still gives the first only');
+}
