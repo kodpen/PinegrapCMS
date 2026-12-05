@@ -237,6 +237,7 @@
     "Each block is its own form: a form element bound to the Account security form action, holding buttons bound to the action they take. A tree with no bound form is sent as one form.": "Her blok kendi formudur: Hesap güvenliği formu eylemine bağlı bir form öğesi ve içinde yaptıkları eyleme bağlı düğmeler. Bağlı formu olmayan ağaç tek form olarak gönderilir.",
     "Each bouquet is different, made from the best stems of that week.": "Her buket farklıdır; o haftanın en güzel dallarından hazırlanır.",
     "Each bundle item needs a product_id and a quantity.": "Her paket kaleminde product_id ve quantity olmalıdır.",
+    "Each café is a card on the contact page, and a marker once the map is on.": "Her şube iletişim sayfasında bir kart, harita açıldığında da bir işarettir.",
     "Each call carries an Idempotency-Key header, the same for one box of one run.": "Her çağrı, bir çalıştırmanın bir kutusu için aynı olan bir Idempotency-Key başlığı taşır.",
     "Each campaign has a goal, a place and a team in the field. Choose a cause to narrow the list, and follow a campaign to hear what it builds.": "Her kampanyanın bir hedefi, bir yeri ve sahada bir ekibi var. Listeyi daraltmak için bir amaç seçin; neler inşa ettiğini duymak için bir kampanyayı takip edin.",
     "Each card says how long the visit takes and what it costs.": "Her kart muayenenin ne kadar sürdüğünü ve ücretini gösterir.",
