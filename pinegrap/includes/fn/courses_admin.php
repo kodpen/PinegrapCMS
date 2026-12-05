@@ -333,6 +333,56 @@ function pg_course_quiz_pages()
 }
 
 /**
+ * The quizzes a lesson's select offers: the quiz forms, then each quiz the
+ * course's lessons already ask that is not one of them any more (its form's
+ * quiz was switched off, or its page deleted), so the select shows the
+ * stored quiz instead of "No quiz" and a save does not drop it unseen.
+ * Pure but for lang().
+ *
+ * @param array $quizzes  pg_course_quiz_pages()
+ * @param array $pages    page_id => page name of the kept pages that still exist
+ * @param array $keep_ids the quiz pages the lessons ask
+ * @return array page_id => name
+ */
+function pg_course_quiz_choices(array $quizzes, array $pages, array $keep_ids)
+{
+    $out = $quizzes;
+
+    foreach ($keep_ids as $page_id) {
+        $page_id = (int) $page_id;
+
+        if (($page_id > 0) && !isset($out[$page_id])) {
+            $out[$page_id] = isset($pages[$page_id]) ? (string) $pages[$page_id] : lang('a deleted page');
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The names of pages, for the quizzes kept on offer.
+ *
+ * @param array $page_ids
+ * @return array page_id => page name (a missing page is left out)
+ */
+function pg_course_page_names(array $page_ids)
+{
+    $page_ids = array_values(array_unique(array_filter(array_map('intval', $page_ids))));
+
+    if (!$page_ids) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT page_id, page_name FROM page WHERE page_id IN (" . implode(',', $page_ids) . ")") as $row) {
+        $out[(int) $row['page_id']] = (string) $row['page_name'];
+    }
+
+    return $out;
+}
+
+/**
  * The folder each page sits in.
  *
  * @param array $page_ids
