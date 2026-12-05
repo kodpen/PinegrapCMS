@@ -918,6 +918,7 @@
     "A draft is not a document yet; issue it first.": "Taslak henüz belge değil; önce kesin.",
     "A draft is not cancelled: it has no number and nothing was posted. Delete it instead.": "Taslak iptal edilmez: numarası yoktur ve hiçbir kayıt işlenmemiştir. Bunun yerine silin.",
     "A draft is not on the site: it can be a variant, not the page tested.": "Taslak sitede değildir: denenen sayfa olamaz, yalnızca varyant olabilir.",
+    "A draft leaves the Drafts folder only when it is published in the Page Design Studio.": "Taslak, Taslaklar klasöründen yalnızca Sayfa Tasarım Stüdyosu'nda yayımlandığında çıkar.",
     "A draft made from #{var:1}: its open tasks, the notes shared in it, its summary and its pinned message. Nothing is kept until it is saved.": "#{var:1} kanalından hazırlanan taslak: açık görevleri, kanalda paylaşılan notları, özeti ve sabitlenmiş mesajı. Kaydedilene kadar hiçbir şey saklanmaz.",
     "A draft of it is waiting at {var:1}: delete it there too.": "Taslağı {var:1} tarafında bekliyor: orada da silin.",
     "A draft of it is waiting at {var:1}: delete it there, then confirm here.": "Taslağı {var:1} tarafında bekliyor: orada silin, sonra burada onaylayın.",
