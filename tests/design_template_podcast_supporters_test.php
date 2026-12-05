@@ -120,6 +120,10 @@ function test_podcast_supporters_catalog()
 	pg_assert_same($d['monthly_support']['sku'], $m['sku'], 'the monthly tier\'s SKU');
 	pg_assert_same($d['tiers']['friend']['price'], $m['price'], 'charged at the Friend tier\'s prices');
 	pg_assert_same(array('period' => 'Monthly'), $m['recurring'], 'charged again every month until cancelled');
+	$cols = _pg_tpl_recurring_columns($m);
+	pg_assert_same('1', $cols['recurring'] ?? '', 'the catalog maker makes it a recurring product');
+	pg_assert_same('Monthly', $cols['payment_period'] ?? '', 'with the Monthly payment period');
+	pg_assert_same(0, $cols['number_of_payments'] ?? -1, 'charged until it is cancelled');
 	pg_assert_same(31, $m['membership_days'], 'each paid month renews the membership with no day between two charges');
 	pg_assert_false($m['shippable'], 'the monthly tier is not shipped');
 	$skus[] = $m['sku'];

@@ -139,7 +139,7 @@ function _test_th_page_keys()
 	return array(
 		'home', 'visit', 'support', 'about', 'faq',
 		'season', 'production', 'production_new',
-		'whats_on', 'past_performances', 'performance', 'performance_new',
+		'whats_on', 'past_performances', 'performance', 'performance_new', 'calendar', 'calendar_event',
 		'hire', 'hire_view', 'my_hire', 'staff_hire', 'privacy', 'email_hire_new', 'email_hire_received', 'email_reply',
 		'learning', 'school_group', 'school_group_view', 'my_school_groups', 'staff_school_groups',
 		'email_school_group_new', 'email_school_group_received',
@@ -274,15 +274,24 @@ function test_theatre_page_links_name_template_pages()
 }
 
 // Tickets and friends are the shop's: no shared part or card links a shop
-// page, so every part stands on a site without the shop (the account bar's
-// cart leaves by itself). The menu marks the current page itself.
+// page, but the footer's tickets, gift cards and gifts while the shop is on
+// when the template opens, so every part stands on a site without the shop
+// (the account bar's cart leaves by itself). The menu marks the current
+// page itself. The footer links the calendar on every site.
 function test_theatre_shared_parts_never_link_the_shop()
 {
+	$shop_on = defined('ECOMMERCE') && ECOMMERCE;
+	$d = _test_th_load();
+	$footer = json_encode($d['footer']);
 	$json = json_encode(_test_th_trees());
 	foreach (array('tickets', 'friends', 'product', 'cart', 'checkout', 'order', 'email_order') as $key) {
-		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "shared parts do not link to $key");
+		$in_footer = in_array($key, array('tickets', 'friends'), true) && $shop_on;
+		pg_assert_same($in_footer, strpos($json, '{{page:' . $key . '}}') !== false, "shared parts link to $key only from the footer while the shop is on");
+		if ($in_footer) pg_assert_contains('{{page:' . $key . '}}', $footer, "the footer links $key");
 	}
-	$d = _test_th_load();
+	pg_assert_contains('{{page:calendar}}', $footer, 'the footer links the calendar');
+	pg_assert_same($shop_on, strpos($footer, '{{page:tickets}}#th-gift-cards') !== false, 'the footer links the gift cards while the shop is on');
+	pg_assert_same($shop_on, strpos($footer, '{{page:friends}}#th-gifts') !== false, 'the footer links the gifts while the shop is on');
 	pg_assert_contains('"cart_link"', json_encode($d['shared'][0]), 'the account bar carries the cart');
 	pg_assert_contains('{{page:whats_on}}', json_encode($d['header']), 'the header finds a performance');
 	pg_assert_contains('{{page:visit}}', json_encode($d['shared'][2]), 'the band plans a visit');

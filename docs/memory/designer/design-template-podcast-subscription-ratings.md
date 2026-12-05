@@ -17,7 +17,7 @@ description: Podcast Network 2.1.0 (TR41): the Friend tier renewed monthly as a 
 - A listener rates what they hear. The tiers are support, not goods to review. `comments_rating` works on any page's comments (`pg_comments_settings()` reads it from the page row), so the episode record page needs no product.
 
 ## When does the monthly tier really renew?
-- The catalog's `recurring` key is read by `_pg_tpl_recurring_columns()` (`includes/fn/designer.php`, from the gym's TR19 and the magazine's TR12): `recurring`, `payment_period`, `number_of_payments` 0, `start` 0.
+- The catalog's `recurring` key is read by `_pg_tpl_recurring_columns()` (`includes/fn/designer.php`): `recurring`, `payment_period`, `number_of_payments` 0, `start` 0.
 - A real monthly charge needs a payment service with store-run renewals (iyzico, Stripe; [[commerce/subscriptions]]).
 
 ## Which tests cover it?
