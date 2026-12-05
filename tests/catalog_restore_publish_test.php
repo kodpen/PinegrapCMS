@@ -72,12 +72,13 @@ function test_catalog_delete_reports_bundle_components()
 	pg_assert_true(strpos($body, 'pg_bundle_bulk_delete_refusal($components)') !== false, 'refusal told');
 }
 
-// Publish/Unpublish marks groups and products stale and sends a product.
+// Publish/Unpublish marks a product stale and sends it; a group goes through
+// update_product_group_status(), which does both for its subtree.
 function test_catalog_enable_marks_seo_and_sends()
 {
 	$body = catalog_restore_publish_test_body('includes/explorer/handle_catalog.php', 'pg_explorer_handle_catalog_enable');
 
-	pg_assert_same(2, substr_count($body, "seo_analysis_current = '0'"), 'groups and products marked stale');
+	pg_assert_same(1, substr_count($body, "seo_analysis_current = '0'"), 'products marked stale; groups through update_product_group_status()');
 	pg_assert_true(strpos($body, 'pg_marketplace_product_changed(') !== false, 'product sent');
 }
 

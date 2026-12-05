@@ -1217,13 +1217,56 @@ function pg_explorer_handle_catalog_purge($type, $request, $user)
 
 // ── Publish or unpublish groups and products ─────────────────────
 //
-// 'enabled' is the gate the whole storefront already reads, so this is
-// the same switch the edit screens carry -- reachable from the grid and
-// the tree without opening a screen to flip one field.
+// 'enabled' is the gate the whole storefront already reads. A group goes
+// through update_product_group_status(), the Enabled switch of Edit Product
+// Group: its subgroups and products follow, with the SEO stale mark, the
+// tag cloud and the marketplace send, and the Recycle Bin stays out. A
+// product selected on its own keeps its own write.
 //
 // A row in the bin is left alone: binning switched it off and kept what
 // it was, and turning it back on here would put a deleted product on
 // sale while it still sits in the bin.
+
+// The selected groups that no other selected group holds, in the order they
+// were asked for: a group under a selected one is written by that one's
+// cascade, so it is written once. A group outside the live map (binned or
+// gone) is left out.
+function pg_explorer_catalog_enable_top_groups($group_ids, $map)
+{
+    $selected = array();
+
+    foreach ((array) $group_ids as $group_id) {
+
+        $group_id = (int) $group_id;
+
+        if (($group_id > 0) && isset($map[$group_id])) {
+            $selected[$group_id] = true;
+        }
+    }
+
+    $top = array();
+
+    foreach (array_keys($selected) as $group_id) {
+
+        $held = false;
+        $parent_id = (int) $map[$group_id]['parent_id'];
+
+        foreach (array_keys($selected) as $other_id) {
+
+            if (($other_id != $group_id) && ($parent_id > 0) && pg_catalog_group_is_within($map, $parent_id, $other_id)) {
+                $held = true;
+                break;
+            }
+        }
+
+        if ($held == false) {
+            $top[] = $group_id;
+        }
+    }
+
+    return $top;
+}
+
 function pg_explorer_handle_catalog_enable($type, $request, $user)
 {
     if (pg_catalog_access($user) == false) {
@@ -1240,6 +1283,52 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     $changed = 0;
     $map = pg_catalog_group_map();
 
+    // Groups first, so a product the cascade already wrote is not written a
+    // second time below.
+    $group_ids = array();
+
+    foreach ($items as $item) {
+
+        if ((isset($item['kind']) ? (string) $item['kind'] : '') == 'group') {
+            $group_ids[] = (int) (isset($item['id']) ? $item['id'] : 0);
+        }
+    }
+
+    $written_products = array();
+    $top_groups = pg_explorer_catalog_enable_top_groups($group_ids, $map);
+
+    if ($top_groups) {
+
+        if (!function_exists('update_product_group_status')) {
+            require_once(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+        }
+
+        foreach ($top_groups as $group_id) {
+
+            // It logs its own activity line for the group and its items.
+            $written_items = update_product_group_status(array(
+                'id' => $group_id,
+                'status' => ($enabled == '1') ? 'enabled' : 'disabled',
+                'user' => (int) $user['id']));
+
+            foreach ((array) $written_items as $written) {
+
+                if ($written['type'] == 'product') {
+                    $written_products[(int) $written['id']] = true;
+                }
+            }
+        }
+    }
+
+    // A selected group under another selected one was written by its cascade
+    // and still counts as published or unpublished.
+    foreach ($group_ids as $group_id) {
+
+        if (($group_id > 0) && isset($map[$group_id])) {
+            $changed++;
+        }
+    }
+
     foreach ($items as $item) {
 
         $item_id = (int) (isset($item['id']) ? $item['id'] : 0);
@@ -1249,30 +1338,13 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
             continue;
         }
 
-        if ($item_kind == 'group') {
+        if ($item_kind == 'product') {
 
-            // The map holds live groups only, so a binned one is not in
-            // it and is skipped without a second query.
-            if (isset($map[$item_id]) == false) {
+            // Written by a selected group's cascade already.
+            if (isset($written_products[$item_id])) {
+                $changed++;
                 continue;
             }
-
-            db(
-                "UPDATE product_groups
-                SET enabled = '" . e($enabled) . "',
-                    seo_analysis_current = '0',
-                    timestamp = UNIX_TIMESTAMP(),
-                    user = '" . e($user['id']) . "'
-                WHERE id = '" . e($item_id) . "'" . pg_catalog_live_filter('product_groups'));
-
-            log_activity(($enabled == '1')
-                ? lang(array('string' => 'product group ({var:1}) was enabled', 'vars' => array($map[$item_id]['name'])))
-                : lang(array('string' => 'product group ({var:1}) was disabled', 'vars' => array($map[$item_id]['name']))),
-                $_SESSION['sessionusername']);
-
-            $changed++;
-
-        } elseif ($item_kind == 'product') {
 
             $product = db_item("SELECT id, name, short_description, enabled, keywords FROM products WHERE (id = '" . e($item_id) . "')" . pg_catalog_live_filter('products'));
 
