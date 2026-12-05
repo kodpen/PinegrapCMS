@@ -133,6 +133,38 @@ function test_visitor_window_bounds_reads_days_and_moments()
 	pg_assert_same(null, pg_visitor_window_bounds('2026-13-01', '2026-10-07'), 'no such day');
 }
 
+// Where the clock springs forward at midnight (Cairo, 2025-04-25) a day
+// starts at 01:00: "+1 day" from there ended it at 01:00 of the next day, so
+// the next day's first hour was counted in both days.
+function test_visitor_days_end_at_the_next_midnight_across_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Africa/Cairo');
+
+	try {
+		$next = strtotime('2025-04-26 00:00:00');
+
+		$bounds = pg_visitor_window_bounds('2025-04-25', '2025-04-25');
+		pg_assert_same($next - 1, $bounds[1], 'window: the last moment is before the next midnight');
+
+		$bounds = pg_visitor_window_bounds('2025-04-24', '2025-04-26');
+		$parts = pg_visitor_day_split($bounds[0], $bounds[1], array('first' => '2025-04-24', 'last' => '2025-04-25'), '2025-05-01');
+		pg_assert_same(2, count($parts));
+		pg_assert_same('summary', $parts[0]['source']);
+		pg_assert_same($next - 1, $parts[0]['to'], 'split: the summary part ends before the next midnight');
+		pg_assert_same($next, $parts[1]['from'], 'split: the raw part starts at the next midnight');
+
+		$parts = pg_visitor_day_split($bounds[0], $bounds[1], array('first' => '2025-04-24', 'last' => '2025-04-26'), '2025-05-01');
+		$moved = pg_visitor_parts_move_days($parts, array('2025-04-25'));
+		pg_assert_same(3, count($moved));
+		pg_assert_same('raw', $moved[1]['source']);
+		pg_assert_same($next - 1, $moved[1]['to'], 'moved day: ends before the next midnight');
+		pg_assert_same($next, $moved[2]['from'], 'moved day: the next day starts at its midnight');
+	} finally {
+		date_default_timezone_set($zone);
+	}
+}
+
 // The two lists added up by value without regard to case; the rest row is
 // never listed; largest first, then by value.
 function test_visitor_merge_rows_adds_up_by_value()
