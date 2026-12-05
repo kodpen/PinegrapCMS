@@ -681,9 +681,40 @@ function test_privacy_erase_open_requests_query()
 	pg_assert_contains("(status = 'open') AND (received_at > 0)", $sql, 'open and proven');
 	pg_assert_contains("(id <> '9')", $sql, 'the one let through');
 	pg_assert_same(false, strpos(pg_privacy_erase_open_requests_query($scope), 'id <>'), 'none let through');
+	pg_assert_contains("(kind <> 'erasure')", $sql, 'an erasure request let through is not held by another erasure request');
+	pg_assert_same(false, strpos(pg_privacy_erase_open_requests_query($scope), 'kind <>'), 'none let through: an erasure request holds too');
 
 	$empty = array_map(function () { return array(); }, $scope);
 	pg_assert_same('', pg_privacy_erase_open_requests_query($empty, 0), 'nothing to match: no statement');
+}
+
+// The other open erasure requests of the person, answered with the one let
+// through: proven, open, erasure only, less that one.
+function test_privacy_erase_sibling_erasures_query()
+{
+	privacy_erase_test_db_stub();
+	$scope = privacy_erase_test_scope();
+	$sql = pg_privacy_erase_sibling_erasures_query($scope, 9);
+
+	pg_assert_contains('FROM privacy_requests WHERE (' . pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope) . ')', $sql, 'the erase entry\'s scope');
+	pg_assert_contains("(kind = 'erasure') AND (status = 'open') AND (received_at > 0)", $sql, 'open, proven erasure requests');
+	pg_assert_contains("(id <> '9')", $sql, 'less the one let through');
+	pg_assert_same('', pg_privacy_erase_sibling_erasures_query($scope, 0), 'none let through: none answered with it');
+
+	$empty = array_map(function () { return array(); }, $scope);
+	pg_assert_same('', pg_privacy_erase_sibling_erasures_query($empty, 9), 'nothing to match: no statement');
+}
+
+// "Erase and send" erases once and closes every other open erasure request
+// of the person as erased with the same answer, read before the erasure.
+function test_privacy_request_send_closes_sibling_erasures()
+{
+	$send = pg_test_function_source('pg_privacy_request_send');
+
+	pg_assert_contains('pg_privacy_erase_sibling_erasures(pg_privacy_erase_scope($dry[\'found\']), (int) $request[\'id\'])', $send, 'the siblings read from the dry run\'s person');
+	pg_assert_true(strpos($send, 'pg_privacy_erase_sibling_erasures(') < strpos($send, '$operator, true,'), 'read before the erasure anonymises them');
+	pg_assert_same(1, substr_count($send, '$operator, true,'), 'one erasure');
+	pg_assert_contains("foreach (\$siblings as \$sibling)", $send, 'each one closed');
 }
 
 // The engine refuses a person with an open request on the dry run and on the

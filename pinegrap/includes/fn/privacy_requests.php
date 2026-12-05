@@ -506,6 +506,9 @@ function pg_privacy_request_save(array $request, array $input)
  * Send the answer by e-mail and close the request; for an erasure, erase
  * the person after the mail has gone (the address is gone after it), then
  * keep the answer with the anonymised request. Refusing sends the reason.
+ * An erasure answers the person's other open erasure requests too: each is
+ * closed as erased with the same answer; the mail goes once, to this
+ * request's address.
  *
  * @param array  $request
  * @param string $text      the answer, plain text
@@ -513,7 +516,8 @@ function pg_privacy_request_save(array $request, array $input)
  * @param bool   $refuse
  * @return string  ok | open | unverified | empty | mail | refused (the
  *                 erasure or the export was refused) | request (the person
- *                 has another open request: it is answered first) | file
+ *                 has another open request that is not an erasure request:
+ *                 it is answered first) | file
  *                 (the export could not be written)
  */
 function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false)
@@ -591,16 +595,26 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         return 'mail';
     }
 
+    // The person's other open erasure requests are answered by this one
+    // erasure; they are read first, as the erasure anonymises them.
+    $siblings = $erase ? pg_privacy_erase_sibling_erasures(pg_privacy_erase_scope($dry['found']), (int) $request['id']) : array();
+
     if ($erase && ($dry['status'] === 'ok')) {
         pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, true, (int) $request['id']);
     }
 
-    _pg_privacy_request_write($request, array(
+    $closed = array(
         'status'    => $refuse ? 'refused' : 'answered',
         'result'    => $refuse ? 'refused' : ($erase ? 'erased' : 'sent'),
         'answer'    => mb_substr($text, 0, 60000, 'UTF-8'),
         'closed_at' => time(),
-    ), $refuse ? 'refuse' : 'answer');
+    );
+
+    _pg_privacy_request_write($request, $closed, $refuse ? 'refuse' : 'answer');
+
+    foreach ($siblings as $sibling) {
+        _pg_privacy_request_write($sibling, $closed, 'answer');
+    }
 
     if ($link !== null) {
         pg_privacy_link_record($request, $link);
