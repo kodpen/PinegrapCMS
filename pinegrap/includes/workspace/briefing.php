@@ -380,8 +380,8 @@ function ws_channel_task_counts($open, $people, $me, $today)
 /**
  * The channel's catch-up line: what came while the reader was away (new
  * messages, mentions) and the tasks past their date, or null when there is
- * none of that. A first visit counts no messages: the channel's info says
- * what it is for.
+ * none of that. A reader with no read mark (not a member) has no messages
+ * counted; a new member has those that came after they joined.
  *
  * @param array $signals messages, mentions, overdue (counts); first_unread,
  *                       first_mention (message ids)
@@ -532,13 +532,18 @@ function ws_dashboard_signals($viewer)
     // The newest task handed over and not looked at yet. Checked against the
     // same rule as the task screen, and dropped once it is no longer open: a
     // task finished before its assignee saw the notice is not news to them.
-    $out['new_tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox
-        WHERE user_id = '" . $me . "' AND kind = 'assigned' AND read_at = 0");
+    // Only open tasks count, as in the morning e-mail (ws_recap_person()): a
+    // finished one would keep "Your task list is clear." off the greeting and,
+    // as the newest line, hide an older handed-over task still open.
+    $out['new_tasks'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
+        INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')
+        WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0");
 
     if ($out['new_tasks'] > 0) {
-        $assigned = db_item("SELECT task_id, actor_id FROM ws_inbox
-            WHERE user_id = '" . $me . "' AND kind = 'assigned' AND read_at = 0
-            ORDER BY id DESC LIMIT 1");
+        $assigned = db_item("SELECT i.task_id, i.actor_id FROM ws_inbox i
+            INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')
+            WHERE i.user_id = '" . $me . "' AND i.kind = 'assigned' AND i.read_at = 0
+            ORDER BY i.id DESC LIMIT 1");
 
         $task = is_array($assigned) ? ws_task((int) $assigned['task_id']) : null;
 

@@ -72,3 +72,15 @@ function test_workspace_recap_most_from_is_used_by_the_greeting_and_the_recap()
 	pg_assert_contains('ws_recap_most_from($new_by, $new_count)', workspace_briefing_test_source('ws_channel_briefing'), 'the greeting');
 	pg_assert_contains('ws_recap_most_from(', workspace_briefing_test_source('ws_recap_channel'), 'the recap');
 }
+
+// The tasks handed to a person and not opened yet are the open ones, as the
+// morning e-mail counts them (ws_recap_person()): a task finished before its
+// assignee saw the notice neither keeps "Your task list is clear." off the
+// dashboard greeting nor hides an older handed-over task that is still open.
+function test_workspace_dashboard_signals_count_only_open_handed_over_tasks()
+{
+	$source = workspace_briefing_test_source('ws_dashboard_signals');
+
+	pg_assert_false(strpos($source, "SELECT COUNT(*) FROM ws_inbox\n        WHERE user_id = '\" . \$me . \"' AND kind = 'assigned'") !== false, 'the count is not of every unread line');
+	pg_assert_same(2, substr_count($source, "INNER JOIN ws_tasks t ON t.id = i.task_id AND t.status IN ('todo', 'doing', 'waiting')"), 'the count and the newest task both read open tasks only');
+}
