@@ -442,7 +442,7 @@ function pg_office_docx_table_close($table, $gone = null)
 {
     for ($node = $table->nextSibling; $node !== null; $node = $node->nextSibling) {
         if (($node instanceof DOMElement) && in_array($node->localName, array('p', 'tbl', 'sdt', 'customXml', 'altChunk', 'sectPr'), true)) {
-            if (($node->localName === 'p') && ($gone !== null) && $gone->contains($node)) {
+            if (($node->localName === 'p') && ($gone !== null) && isset($gone[$node])) {
                 continue;
             }
 

@@ -309,7 +309,7 @@ function pg_office_docx_paragraphs_add($paragraphs, $added, &$kinds, &$links = n
 
     foreach ($deletes as $position) {
         if (isset($paragraphs[$position])) {
-            $gone->attach($paragraphs[$position]);
+            $gone[$paragraphs[$position]] = true;
         }
     }
 
