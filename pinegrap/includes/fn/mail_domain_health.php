@@ -913,18 +913,36 @@ function pg_mail_domain_health_script()
         document.addEventListener("click", function (event) {
             var button = event.target.closest("[data-pg-copy-record]");
 
-            if (!button || !navigator.clipboard) {
+            if (!button) {
                 return;
             }
 
             var field = document.getElementById(button.getAttribute("data-pg-copy-record"));
             var label = button.querySelector(".pg-btn-label");
             var before = label.textContent;
-
-            navigator.clipboard.writeText(field.value).then(function () {
+            var copied = function () {
                 label.textContent = button.getAttribute("data-pg-copied");
                 setTimeout(function () { label.textContent = before; }, 1500);
-            });
+            };
+
+            // navigator.clipboard exists on HTTPS only: elsewhere, and when
+            // it refuses, the selected field is copied the old way and stays
+            // selected for a copy by hand.
+            var fallback = function () {
+                field.select();
+
+                try {
+                    if (document.execCommand("copy")) {
+                        copied();
+                    }
+                } catch (e) {}
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(field.value).then(copied, fallback);
+            } else {
+                fallback();
+            }
         });
         }
     </script>';

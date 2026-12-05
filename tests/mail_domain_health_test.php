@@ -308,3 +308,14 @@ function test_mail_spf_expected_reads_the_host_out_of_the_smtp_box()
 	pg_assert_same('', pg_mail_spf_expected('smtp', 'ssl://192.0.2.1:465')['host']);
 	pg_assert_same('v=spf1 a:mail.example.com ~all', pg_mail_spf_check(array(), pg_mail_spf_expected('smtp', 'ssl://mail.example.com:465'), 'example.com')['copy']);
 }
+
+// navigator.clipboard exists only on HTTPS: on a plain-HTTP panel the Copy
+// button selects the record and copies it the old way instead of doing nothing.
+function test_mail_domain_copy_works_without_the_async_clipboard()
+{
+	$script = pg_mail_domain_health_script();
+
+	pg_assert_true(strpos($script, '!button || !navigator.clipboard') === false, 'a missing clipboard API does not stop the button');
+	pg_assert_true(strpos($script, 'document.execCommand("copy")') !== false, 'the old copy is the fallback');
+	pg_assert_true(strpos($script, 'field.select()') !== false, 'the record is selected, so it can be copied by hand');
+}
