@@ -118,7 +118,8 @@ function pg_rec_new_asked($fields, $spots)
 
 /**
  * The window's values as the writer takes them: each asked field's value
- * as a string, trimmed for a line of text, a formatted text's lines as
+ * as a string, trimmed for a line of text, a number as the item screen
+ * stores it, a formatted text's lines as
  * paragraphs (the window asks plain text), anything sent for a field not
  * asked left out. Pure.
  *
@@ -138,6 +139,12 @@ function pg_rec_new_values($asked, $values)
 
         if ($field['control'] === 'rich') {
             $out[$id] = pg_rec_new_paragraphs($value);
+        } elseif ($field['control'] === 'number') {
+            // Stored as the item's screen stores it ('12,5' as '12.5'), so
+            // it sorts and filters as the number; the writer's own check
+            // refuses what is no number.
+            $number = pg_coll_number_value($value);
+            $out[$id] = ($number === null) ? $value : $number;
         } else {
             $out[$id] = (($field['control'] === 'text') && (($field['type'] ?? '') !== 'text area')) ? trim($value) : $value;
         }

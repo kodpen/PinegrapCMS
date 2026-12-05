@@ -321,3 +321,17 @@ function test_record_new_wiring()
 	pg_assert_true(strpos($core, "_pgApiPost('record_new_' + op, body || {})") !== false);
 	pg_assert_true(strpos($core, "return _sdPartLoad('recordedit').then(function () { return new Promise(") !== false, 'the spots\' module comes with the part recordedit');
 }
+
+// A number is written as the item's own screen writes it (pg_coll_number_value()):
+// the writer's check normalises it in a live form the write does not reuse,
+// so the window's values carry the normalised number themselves.
+function test_record_new_values_number()
+{
+	$asked = array(
+		array('id' => 7, 'type' => 'text box', 'control' => 'number'),
+		array('id' => 8, 'type' => 'text box', 'control' => 'number'),
+		array('id' => 9, 'type' => 'text box', 'control' => 'number'),
+	);
+
+	pg_assert_same(array(7 => '12.5', 8 => '7', 9 => 'ten'), pg_rec_new_values($asked, array(7 => '12,5', 8 => ' 7 ', 9 => 'ten')), 'a comma and spaces as the screen writes them; a word left to the writer\'s check');
+}
