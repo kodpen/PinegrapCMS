@@ -262,7 +262,6 @@ function pg_db_running_statement($table, $verbs = array('ALTER TABLE', 'OPTIMIZE
 
     $likes = array();
     $like_values = array();
-    $verb_patterns = array();
 
     foreach ((array) $verbs as $verb) {
         $verb = trim((string) $verb);
@@ -271,15 +270,16 @@ function pg_db_running_statement($table, $verbs = array('ALTER TABLE', 'OPTIMIZE
         }
         $likes[] = "(INFO LIKE ?)";
         $like_values[] = $verb . '%';
-        $verb_patterns[] = preg_replace('/\s+/', '\s+', preg_quote($verb, '/'));
     }
 
     if (count($likes) == 0) {
         return null;
     }
 
+    // DB is the thread's default database; the statements here name their
+    // table without a database, so it is the database the table is in.
     $result = db_q(
-        "SELECT ID, TIME, STATE, INFO
+        "SELECT ID, TIME, STATE, INFO, DB, DATABASE() AS CURRENT_DB
         FROM information_schema.PROCESSLIST
         WHERE
             (ID <> CONNECTION_ID())
@@ -287,6 +287,47 @@ function pg_db_running_statement($table, $verbs = array('ALTER TABLE', 'OPTIMIZE
             AND (" . implode(' OR ', $likes) . ")", $like_values);
 
     if (!$result) {
+        return null;
+    }
+
+    $rows = array();
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $rows[] = $row;
+    }
+
+    return pg_db_running_statement_pick($rows, $table, $verbs);
+}
+
+/**
+ * The first process list row of pg_db_running_statement() that runs one of
+ * the statements on the table ('' for any table) in this database.
+ *
+ * The list holds the threads of every database the user can see, and every
+ * one on the server with the PROCESS privilege: another site's ALTER on its
+ * own `orders`, or a host's nightly CHECK of all databases, is not a
+ * statement on this site's table.
+ *
+ * No database access.
+ *
+ * @param array  $rows  rows with ID, TIME, STATE, INFO, DB (the thread's
+ *                      database) and CURRENT_DB (this connection's)
+ * @param string $table
+ * @param array  $verbs
+ * @return array|null
+ */
+function pg_db_running_statement_pick($rows, $table, $verbs)
+{
+    $verb_patterns = array();
+
+    foreach ((array) $verbs as $verb) {
+        $verb = trim((string) $verb);
+        if ($verb !== '') {
+            $verb_patterns[] = preg_replace('/\s+/', '\s+', preg_quote($verb, '/'));
+        }
+    }
+
+    if (count($verb_patterns) == 0) {
         return null;
     }
 
@@ -299,7 +340,10 @@ function pg_db_running_statement($table, $verbs = array('ALTER TABLE', 'OPTIMIZE
             . preg_quote((string) $table, '/') . '`?(?![A-Za-z0-9_$])/i';
     }
 
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach ((array) $rows as $row) {
+        if (!isset($row['DB'], $row['CURRENT_DB']) || ((string) $row['DB'] !== (string) $row['CURRENT_DB'])) {
+            continue;
+        }
         if (preg_match($pattern, (string) $row['INFO'])) {
             return $row;
         }
