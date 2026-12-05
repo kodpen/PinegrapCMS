@@ -878,6 +878,20 @@ function ws_api_my_day_schema()
     );
 }
 
+/**
+ * What the day asks ws_tasks_list() for its due tasks: the owner's open ones
+ * due today or before, the earliest first. An undated task stored as
+ * 0000-00-00 sorts before every date, so the first day is set too, or such
+ * tasks would take the 50 places.
+ *
+ * @param string $today Y-m-d
+ * @return array
+ */
+function ws_api_my_day_due_filters($today)
+{
+    return array('scope' => 'mine', 'status' => 'open', 'from' => '0001-01-01', 'to' => $today, 'limit' => 50);
+}
+
 function ws_api_my_day_get($params)
 {
     $viewer = ws_api_viewer();
@@ -923,7 +937,7 @@ function ws_api_my_day_get($params)
         // Due today or before, the earliest first.
         $ids = array();
 
-        foreach (ws_tasks_list($viewer, array('scope' => 'mine', 'status' => 'open', 'to' => $today, 'limit' => 50)) as $brief) {
+        foreach (ws_tasks_list($viewer, ws_api_my_day_due_filters($today)) as $brief) {
             if ($brief['due_date'] !== null) {
                 $ids[] = (int) $brief['id'];
             }

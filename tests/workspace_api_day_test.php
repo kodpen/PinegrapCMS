@@ -55,3 +55,23 @@ function test_ws_api_plan_item_refusal_hands_the_request_over()
 	pg_assert_true(strpos($source, 'ws_api_plan_item_refused_field($result[\'field\'], $data)') !== false, 'the refusal reads the request');
 	pg_assert_same(2, $fn->getNumberOfParameters(), 'the routes hand the request over');
 }
+
+// Undated tasks stored as 0000-00-00 sort before every date: asked for
+// "due up to today" alone, they took the day's 50 places and the tasks due
+// today never came.
+function test_ws_api_my_day_due_filters_leave_undated_tasks_out()
+{
+	$filters = ws_api_my_day_due_filters('2026-12-05');
+
+	pg_assert_same('mine', $filters['scope'] ?? null);
+	pg_assert_same('open', $filters['status'] ?? null);
+	pg_assert_same('2026-12-05', $filters['to'] ?? null, 'up to today');
+	pg_assert_true(!empty($filters['from']) && (ws_date_or_null($filters['from']) !== false), 'a first day ws_tasks_list() reads');
+	pg_assert_true(strcmp($filters['from'], '0000-00-00') > 0, 'after the empty date');
+	pg_assert_true(strcmp($filters['from'], '1900-01-01') < 0, 'before any real due date');
+
+	$fn = new ReflectionFunction('ws_api_my_day_get');
+	$source = implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+
+	pg_assert_true(strpos($source, 'ws_tasks_list($viewer, ws_api_my_day_due_filters($today))') !== false, 'the day reads its due tasks so');
+}
