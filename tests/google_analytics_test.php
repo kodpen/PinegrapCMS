@@ -270,3 +270,24 @@ function test_google_analytics_failure_text()
 		pg_assert_true(substr_count($source, 'pg_ga_failure_text(') >= 2, $file . ': with and without a report');
 	}
 }
+
+// A reading saves its report only while the property it read is still the
+// chosen one: a property changed or let go while Google answered keeps
+// what that change wrote, and no report of another property is drawn.
+function test_google_analytics_state_merge_keeps_the_property()
+{
+	$report = pg_ga_report_parse(google_analytics_test_answer(), pg_ga_period('2026-10-29'));
+	$fresh = pg_ga_state_parse(array('connection_id' => 7, 'property' => '222', 'property_name' => 'shop.example'));
+	$changes = array('fetched_at' => 1800000000, 'fetch_error' => '', 'report' => $report);
+
+	$merged = pg_ga_state_merge($fresh, $changes, '222');
+	pg_assert_same($report, $merged['report'], 'the same property takes the report');
+	pg_assert_same('shop.example', $merged['property_name']);
+
+	pg_assert_same(null, pg_ga_state_merge(pg_ga_state_parse(array('connection_id' => 7, 'property' => '333')), $changes, '222'), 'another property chosen meanwhile');
+	pg_assert_same(null, pg_ga_state_merge(pg_ga_state_parse(array('connection_id' => 7)), $changes, '222'), 'the property let go meanwhile');
+
+	// Without an expected property (the settings' own saves) every change is written.
+	pg_assert_same('333', pg_ga_state_merge($fresh, array('property' => '333', 'unknown' => 1), null)['property']);
+	pg_assert_false(isset(pg_ga_state_merge($fresh, array('unknown' => 1), null)['unknown']));
+}
