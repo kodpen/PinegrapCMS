@@ -99,7 +99,7 @@ function test_museum_public_links_name_template_pages()
 	preg_match_all('/\{\{(?:page|tab):([a-z0-9_]+)\}\}/', $json, $m);
 	pg_assert_true(count(array_unique($m[1])) >= 8, 'links found');
 	foreach (array_unique($m[1]) as $key) pg_assert_true(isset($known[$key]), "page link {{page:$key}} names a template page");
-	foreach (array('tickets', 'membership', 'product', 'cart', 'checkout', 'order', 'email_order') as $key) {
+	foreach (array('tickets', 'membership', 'donate', 'product', 'cart', 'checkout', 'order', 'email_order') as $key) {
 		pg_assert_false(strpos($json, '{{page:' . $key . '}}') !== false, "no public page links $key");
 	}
 }
