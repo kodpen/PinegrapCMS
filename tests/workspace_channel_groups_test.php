@@ -53,3 +53,12 @@ function test_workspace_channel_groups_remove_order_inside_a_group()
 	pg_assert_same(array(5), ws_group_remove_order(workspace_channel_groups_test_rows(), 6), 'nothing inside it');
 	pg_assert_same(array(), ws_group_remove_order(workspace_channel_groups_test_rows(), 99), 'a group not there');
 }
+
+function test_workspace_channel_groups_added_by_each_group()
+{
+	// Access on "Istanbul" (5) brought 11; access on "Customers" above it (3)
+	// brought 12 and 13. The line named Istanbul for all three.
+	pg_assert_same(array(5 => array(11), 3 => array(12, 13)), ws_group_added_by(array(11, 12, 13), array(12 => 3, 11 => 5, 13 => 3)), 'one line a group');
+	pg_assert_same(array(3 => array(12)), ws_group_added_by(array(12, 14), array(12 => 3)), 'nobody without a group');
+	pg_assert_same(array(), ws_group_added_by(array(), array(12 => 3)), 'nobody added');
+}

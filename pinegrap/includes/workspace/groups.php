@@ -980,10 +980,12 @@ function ws_group_sync_channel($viewer, $channel, $group_id = null)
         return implode(', ', array_map(function ($id) { return '<@user:' . (int) $id . '>'; }, $ids));
     };
 
-    if (!empty($out['added'])) {
+    // One line for each group that brought somebody: access on a group above
+    // brings people as well as the channel's own group does.
+    foreach (ws_group_added_by($out['added'], $wanted) as $by => $ids) {
         ws_message_system($channel['id'], lang(array(
             'string' => 'Access on the group “{var:1}” brought {var:2} into this channel.',
-            'vars'   => array(ws_group_path($wanted[$out['added'][0]]), $name($out['added'])),
+            'vars'   => array(ws_group_path($by), $name($ids)),
         )));
     }
 
@@ -992,6 +994,29 @@ function ws_group_sync_channel($viewer, $channel, $group_id = null)
             'string' => '{var:1} left this channel: the access that brought them in has ended.',
             'vars'   => array($name($out['removed'])),
         )));
+    }
+
+    return $out;
+}
+
+/**
+ * The people let into a channel, by the group whose access brought each, in
+ * the order they came in.
+ *
+ * @param int[] $added  user ids
+ * @param int[] $wanted user_id => group_id (ws_group_wanted())
+ * @return array[] group_id => user ids
+ */
+function ws_group_added_by($added, $wanted)
+{
+    $out = array();
+
+    foreach ((array) $added as $user_id) {
+        $user_id = (int) $user_id;
+
+        if (isset($wanted[$user_id])) {
+            $out[(int) $wanted[$user_id]][] = $user_id;
+        }
     }
 
     return $out;
