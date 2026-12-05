@@ -91,7 +91,8 @@ function ws_mail_box_port_shown($stored, $provider, $key)
  *                     provider, host, port, user, password, folder,
  *                     after_fetch, move_folder, smtp_host, smtp_port,
  *                     reply_via, sent_copy, sent_folder, read_sent,
- *                     connection_id, reads_bounces, signature
+ *                     connection_id, google_way (gmail: connection |
+ *                     password), reads_bounces, signature
  *                     (ws_mail_signature_input())
  * @return array ok, error, field (the refused one, '' when ok), values (the
  *               same keys; password as typed, '' to keep)
@@ -114,6 +115,14 @@ function ws_mail_box_input($input)
     $port = (int) $line('port', (string) $preset['port']);
     $after_fetch = (($input['after_fetch'] ?? '') === 'move') ? 'move' : 'seen';
     $connection_id = max(0, (int) ($input['connection_id'] ?? 0));
+    // Gmail's "Sign in with: An app password" hides the account's select,
+    // which still posts its choice: the way chosen wins over it.
+    $google_way = is_scalar($input['google_way'] ?? null) ? (string) $input['google_way'] : '';
+
+    if (($provider === 'gmail') && ($google_way === 'password')) {
+        $connection_id = 0;
+    }
+
     $reply_via = in_array(($input['reply_via'] ?? ''), array('site', 'connection'), true) ? (string) $input['reply_via'] : 'box';
     $smtp_host = ($reply_via === 'box') ? strtolower($line('smtp_host', $preset['smtp_host'])) : '';
     $signature = ws_mail_signature_input($input['signature'] ?? '');
@@ -189,6 +198,12 @@ function ws_mail_box_input($input)
 
     if (($host !== '') && (!pg_imap_host_valid($host) || ($port < 1) || ($port > 65535))) {
         return $fail(lang('The IMAP server is a host name such as imap.gmail.com, with a port from 1 to 65535.'), 'host');
+    }
+
+    // Microsoft, and Gmail on its account way, show no user name field:
+    // what is missing there is the account.
+    if (($values['user'] === '') && (($provider === 'microsoft') || (($provider === 'gmail') && ($google_way === 'connection')))) {
+        return $fail(lang('Choose a connected account that serves Reading mailboxes.'), 'connection_id');
     }
 
     if (($values['user'] === '') || (strlen($values['user']) > 255)) {
