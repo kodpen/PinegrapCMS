@@ -89,7 +89,11 @@ function pg_mail_spf_expected($transport, $smtp_host)
         return array('includes' => $includes[$transport], 'host' => '');
     }
 
-    $host = strtolower(trim((string) $smtp_host));
+    // The box takes what PHPMailer takes: hosts apart by ";" (the first is
+    // tried first), each may carry a scheme (tls://) and a port.
+    $hosts = explode(';', strtolower((string) $smtp_host));
+    $host = preg_replace(array('#^[a-z0-9]+://#', '#:[0-9]+$#'), '', trim($hosts[0]));
+    $host = rtrim((string) $host, '.');
 
     // An address literal or a name without a dot (localhost) is not a host
     // an SPF record names.

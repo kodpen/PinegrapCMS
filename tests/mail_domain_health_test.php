@@ -296,3 +296,15 @@ function test_mail_spf_provider_smtp_host_is_covered_by_its_include()
 	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 include:_spf.yandex.net ~all'), pg_mail_spf_expected('smtp', 'smtp.yandex.com.tr'), 'example.com')['state'], 'Yandex');
 	pg_assert_same('v=spf1 include:_spf.google.com ~all', pg_mail_spf_check(array(), pg_mail_spf_expected('smtp', 'smtp-relay.gmail.com'), 'example.com')['copy']);
 }
+
+// The SMTP host box takes what PHPMailer takes: tls://host:port, or hosts
+// apart by ";" of which the first is tried first.
+function test_mail_spf_expected_reads_the_host_out_of_the_smtp_box()
+{
+	pg_assert_same('mail.example.com', pg_mail_spf_expected('smtp', 'tls://mail.example.com:587')['host']);
+	pg_assert_same('mail.example.com', pg_mail_spf_expected('smtp', 'mail.example.com:465')['host']);
+	pg_assert_same('mail.example.com', pg_mail_spf_expected('smtp', 'mail.example.com;backup.example.net')['host']);
+	pg_assert_same('mail.example.com', pg_mail_spf_expected('smtp', 'mail.example.com.')['host']);
+	pg_assert_same('', pg_mail_spf_expected('smtp', 'ssl://192.0.2.1:465')['host']);
+	pg_assert_same('v=spf1 a:mail.example.com ~all', pg_mail_spf_check(array(), pg_mail_spf_expected('smtp', 'ssl://mail.example.com:465'), 'example.com')['copy']);
+}
