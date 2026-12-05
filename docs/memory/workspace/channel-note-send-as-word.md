@@ -18,8 +18,8 @@ description: A channel's document as Word: Insert's "Document", the note window'
 ## What does Send as Word do on the server?
 - `ws_note_channel_word()` (notes.php), action `ws_note_channel_word` (channel_id, title, body), needs the right to post (`ws_action_channel(…, 'post')`); an item in a direct message (`direct.php`).
 - `ws_note_word_fields()` (pure): the title cleaned and cut to 200 as a note's is; both needed; a text over `WS_NOTE_MAX` refused, never cut.
-- The text's tags are written out for the writer (`ws_note_export_tokens()`), the file made by `pg_note_docx_document()` (DN1, `workspace-note-word-file.md`) with no pictures (a note not yet written has no files: a picture stands as its name), named by `ws_note_word_send_name($title, 0)`: the download's name, its dots made underscores when the upload checks would refuse it (a title "config.php" posts `config_php.docx`, not a refused `config.php.docx`; PR #13457).
-- Posted as the person's file message by `ws_message_send_file_bytes()`: the upload checks of any file. No note is kept. The file opens in the preview as any Word file.
+- The text's tags are written out for the writer (`ws_note_export_tokens()`), the file made by `pg_note_docx_document()` (DN1, `workspace-note-word-file.md`) with no pictures (a note not yet written has no files: a picture stands as its name), named by `ws_note_word_send_name($title, 0)` (a refused name's dots become `_`, PR #13457).
+- Posted as the person's file message by `ws_message_send_file_bytes()`: the upload checks of any file. No note is kept; the file opens in the preview.
 
 ## What does a note card's menu offer?
 - "Send as Word" right after Edit, for who may post in the channel, not in an earlier era (`hooks.canPost`): action `ws_note_card_word` (channel_id, note_id), the right to post (`ws_action_channel(…, 'post')`), the note by `ws_note_for(…, 'view')`, the file by DN1's `pg_note_docx_bytes()` read for the sender (its own pictures in; empty behind the notes lock), named by `ws_note_word_send_name()`, posted by `ws_message_send_file_bytes()`. The note is only read. An item in a direct message.
