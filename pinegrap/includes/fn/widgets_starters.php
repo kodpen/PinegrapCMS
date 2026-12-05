@@ -313,11 +313,23 @@ function _pg_st_comment_stars($class)
     return _pg_st_el('div', $class, lang('Stars'), pg_sw_part_comment_stars(), array('_bindings' => array('eo_visible_if' => 'comment_has_rating')));
 }
 
+// "Your comment is awaiting approval" or "Not Published", on a comment the
+// list shows before it is published (the visitor's own, or staff's list of
+// those awaiting approval); as the default layout draws it.
+function _pg_st_comment_status($class)
+{
+    return _pg_st_el('div', $class . ' pg-hide-if-empty', lang('Comment Status'), array(), array(
+        'text' => lang('Awaiting approval'),
+        '_bindings' => array('text' => '__comment_status', 'eo_visible_if' => 'comment_is_pending'),
+    ));
+}
+
 function _pg_st_comments_recent()
 {
     $card = _pg_st_el('div', 'col-12 col-md-6', lang('Comment'), array(
         _pg_st_el('div', 'card h-100', lang('Card'), array(
             _pg_st_el('div', 'card-body d-flex flex-column gap-2', lang('Card Body'), array(
+                _pg_st_comment_status('small text-danger'),
                 _pg_st_comment_stars('text-warning small'),
                 _pg_st_comment_excerpt('p', 'card-text mb-0'),
                 _pg_st_el('div', 'd-flex flex-wrap align-items-center gap-2 small text-body-secondary mt-auto', lang('Name Line'), array(
@@ -330,6 +342,7 @@ function _pg_st_comments_recent()
     ));
 
     $quote = _pg_st_el('figure', 'mb-0', lang('Comment'), array(
+        _pg_st_comment_status('small text-danger mb-1'),
         _pg_st_el('blockquote', 'blockquote fs-6 mb-2', lang('Quote'), array(
             _pg_st_comment_excerpt('p', 'mb-0'),
         )),

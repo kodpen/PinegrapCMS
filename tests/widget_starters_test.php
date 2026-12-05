@@ -337,3 +337,18 @@ function test_widget_starters_form_detail_frame_needs_a_record()
 			'form_item_view/' . $item['key'] . ': the record\'s frame is shown only when the record is');
 	}
 }
+
+// A recent comments list can show comments not published yet (Show: the
+// visitor's own, or those awaiting approval): each starter carries the
+// status line the default layout has, or such a comment reads as published.
+function test_widget_starters_recent_comments_say_awaiting_approval()
+{
+	foreach (pg_sw_starter_layouts('comments_recent') as $item) {
+		$has = false;
+		foreach (widget_starters_test_placed($item) as $node) {
+			$b = isset($node['props']['_bindings']) ? $node['props']['_bindings'] : array();
+			if (isset($b['text'], $b['eo_visible_if']) && $b['text'] === '__comment_status' && $b['eo_visible_if'] === 'comment_is_pending') $has = true;
+		}
+		pg_assert_true($has, 'comments_recent/' . $item['key'] . ': a comment not published yet says so');
+	}
+}
