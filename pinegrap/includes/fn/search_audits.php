@@ -487,6 +487,27 @@ function pg_search_audits_tables()
 }
 
 /**
+ * The tables a Run now of the HTML structure marks for a new pass: the
+ * audited kinds of pg_search_audits_tables(), and seo_record once the
+ * upgrade made it, since the structure pass audits each public record too
+ * and takes a marked one as stale (pg_seo_record_stale()). Pure.
+ *
+ * @param array $tables  pg_search_audits_tables()
+ * @param bool  $records seo_record exists
+ * @return string[] table names
+ */
+function pg_search_audits_structure_tables(array $tables, $records)
+{
+    $names = array_keys($tables);
+
+    if ($records) {
+        $names[] = 'seo_record';
+    }
+
+    return $names;
+}
+
+/**
  * One bounded tick of an engine's pass, as its job runs it (the index runs in
  * update_search_index.php, which the screen asks directly).
  *
@@ -552,13 +573,14 @@ function pg_search_audits_tick($key, $budget, $start)
 
         if ($start) {
             $queued = 0;
+            $marked = pg_search_audits_structure_tables(pg_search_audits_tables(), pg_schema_has('seo_record'));
 
-            foreach (pg_search_audits_tables() as $table => $columns) {
+            foreach ($marked as $table) {
                 $queued += (int) db_value("SELECT COUNT(*) FROM `" . $table . "` WHERE seo_struct_current = 0");
             }
 
             if (!$queued) {
-                foreach (pg_search_audits_tables() as $table => $columns) {
+                foreach ($marked as $table) {
                     db("UPDATE `" . $table . "` SET seo_struct_current = 0");
                 }
             }
@@ -768,11 +790,7 @@ function pg_search_audits_refuse($code, $message, $status)
  */
 function pg_search_audits_gate_allows($row)
 {
-    if (!is_array($row) || !isset($row['user_role']) || pg_user_is_disabled($row)) {
-        return false;
-    }
-
-    return (int) $row['user_role'] < 3;
+    return pg_user_row_runs_manager_tools($row);
 }
 
 /**
@@ -792,12 +810,7 @@ function pg_search_audits_json_gate()
 
     // The session outlives a disabled account (validate_user() ends it on the
     // next screen), so the account is read again here.
-    $row = db_item(
-        "SELECT user_role" . (pg_user_has_disabled_at() ? ', user_disabled_at' : '') . "
-        FROM user
-        WHERE user_id = '" . $user_id . "'");
-
-    if (!pg_search_audits_gate_allows($row)) {
+    if (!pg_search_audits_gate_allows(pg_session_manager_row($user_id))) {
         pg_search_audits_refuse('denied', lang('Access denied.'), 403);
     }
 

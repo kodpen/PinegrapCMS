@@ -1,6 +1,6 @@
 ---
 name: design-template-zoo
-description: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the day, zoo- blocks, animals and events as collections, visit requests, tickets/memberships/adoptions shop, pzo- look, tests.
+description: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the day, zoo- blocks, animals and events as collections, visit requests, tickets/memberships/adoptions/gifts shop, pzo- look, tests.
 ---
 
 ## What does it ship?
@@ -18,9 +18,9 @@ description: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the 
 ## Which shipped features does it reuse? (no new schema, module or behaviour)
 - Animals and events are collections ([[collection-fields]]): animals filter by `?habitat=` and `?class=`; events have a `date` counted from the day the template opens (`$event_on`) and list today on. Never `?view=`.
 - Today's schedule is words in the `zoo-today` block, the same every day of a season.
-- Tickets, memberships and adoptions are one price table in `parts.php` said as words on public pages and sold as products of three groups with the shop (`shippable => false`); only shop pages and `address_book` need the shop.
+- Tickets, memberships and adoptions are one price table in `parts.php` said as words on public pages and sold as products with the shop (`shippable => false`); only shop pages and `address_book` need the shop.
 - A school or group visit is a request: office-only status, messages as comments, `submitter_only` view, visit date `min_date` today, `?visit=`, `?group=`, `?age=` prefill.
-- Not built: timed entry slots, a live map or cams, adoption certificates, member pricing, feeding-time alerts, donations beyond products.
+- Not built: timed entry slots, a live map or cams, adoption certificates, member pricing, feeding-time alerts. Calendar, gifts and reviews: [[design-template-zoo-refresh]].
 
 ## What is the pzo- look?
 - `pzo-brand`, `pzo-display`, `pzo-hero` (a primary-colour wash from the lower left), `pzo-mark` (the tilted leaf by a section title), `pzo-price`, `pzo-stat` (tabular figures), `pzo-zone` (habitat card lift, still under reduced motion); field and section ids `zoo-`. Bricolage Grotesque headings, Rubik body. Look `organic`, palette `forest`, order 143 (141 is Podcast's, 145 Planetarium's), icon `bi-tree`. No `opacity-*` on text ([[design-template-text-contrast]]).

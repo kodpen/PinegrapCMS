@@ -278,3 +278,64 @@ function test_problem_report_card_html()
 	pg_assert_true(preg_match('/href="data:application\/json;charset=utf-8,([^"]*)"/', $html, $match) === 1, 'a data: link');
 	pg_assert_same(pg_problem_report_json($report), rawurldecode(html_entity_decode($match[1], ENT_QUOTES)));
 }
+
+// A query string goes whole, after a path or after a bare script name, and the
+// scrub catches one another source left in.
+function test_problem_report_fold_query_strings()
+{
+	$roots = array('/var/www/site/pinegrap');
+
+	pg_assert_same('Page not found <path>?<query>', pg_problem_report_fold_message('Page not found /shop/cart.php?email=ada&user=john', $roots));
+	pg_assert_same('GET view_log.php?<query> failed', pg_problem_report_fold_message('GET view_log.php?search=john+smith failed', $roots));
+	pg_assert_same(array('query'), pg_problem_report_leaks('edit_user.php?user=john', $roots));
+	pg_assert_same(array(), pg_problem_report_leaks('Is it ready? Yes', $roots));
+}
+
+// A token of letters and digits and a licence key go; a class name stays.
+function test_problem_report_fold_tokens_and_licence_keys()
+{
+	pg_assert_same('Invalid token X given', pg_problem_report_fold_message('Invalid token aZ9kQ2mN7pL4xR8tY1uW3vB6 given'));
+	pg_assert_same('Bearer X.X.abc refused', pg_problem_report_fold_message('Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abc refused'));
+	pg_assert_same('Licence <key> refused', pg_problem_report_fold_message('Licence ABCD-EFGH-JKMN-PQRS refused'));
+	pg_assert_same('Licence <key> refused', pg_problem_report_fold_message('Licence ABCDEFGHJKMNPQRS refused'));
+	pg_assert_same('Class PinegrapVendorApiClient not found', pg_problem_report_fold_message('Class PinegrapVendorApiClient not found'));
+}
+
+// A path with a non-ASCII folder name goes whole, not up to its first letter
+// outside ASCII; the leak check sees it.
+function test_problem_report_fold_non_ascii_path()
+{
+	pg_assert_same('fopen(<path>): failed', pg_problem_report_fold_message('fopen(/home/kullanıcı/public_html/x.csv): failed'));
+	pg_assert_same(array('path'), pg_problem_report_leaks('in /home/çağrı/x.csv'));
+}
+
+// The MySQL error number is the one before the colon, never a step file's line
+// or a year; a step that failed without MySQL gives 0.
+function test_problem_report_upgrade_mysql_error_number()
+{
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'Call to undefined function x() (step.php:1234)', 'time' => 1));
+	pg_assert_same(0, $failed['mysql_error'], 'a line number is no MySQL error');
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'Table holds rows from 2025, cannot convert', 'time' => 1));
+	pg_assert_same(0, $failed['mysql_error'], 'a year is no MySQL error');
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => "MySQL hatası 1146: Table 'x' doesn't exist", 'time' => 1));
+	pg_assert_same(1146, $failed['mysql_error'], 'translated message');
+}
+
+// A class and method of hexadecimal letters is no IPv6 address.
+function test_problem_report_fold_static_call_is_no_ip()
+{
+	pg_assert_same('Call to undefined method Feed::add()', pg_problem_report_fold_message('Call to undefined method Feed::add()'));
+	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to fe80::1 refused'));
+	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to ::1 refused'));
+}
+
+// An e-mail address with letters outside ASCII, in its name or its domain,
+// goes whole; the leak check sees it.
+function test_problem_report_fold_non_ascii_email()
+{
+	pg_assert_same('Mail to <email> failed', pg_problem_report_fold_message('Mail to ayşe.yılmaz@example.com failed'));
+	pg_assert_same('Mail to <email> failed', pg_problem_report_fold_message('Mail to ali@çiçek.com failed'));
+	pg_assert_same(array('email'), pg_problem_report_leaks('to ali@çiçek.com'));
+}

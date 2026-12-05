@@ -49,7 +49,9 @@ function test_veterinary_assembly_template_offered()
 	pg_assert_true(isset($all['pinegrap-veterinary']), 'the template is offered');
 	pg_assert_true(!isset($all['parts']) && !isset($all['vets']) && !isset($all['appointments']), 'the parts folder is not read as a template');
 	$tpl = _test_vt_asm_tpl();
-	pg_assert_true(version_compare($tpl['version'], '1.0.0', '>='), 'a version');
+	pg_assert_true(version_compare($tpl['version'], '1.1.0', '>='), 'raised for the product reviews');
+	pg_assert_same(array('forms', 'commerce'), pg_design_template_features($tpl), 'Publish switches on the forms and the shop');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-heart-pulse', $tpl['icon']);
 	pg_assert_same(125, $tpl['order']);
@@ -183,10 +185,10 @@ function test_veterinary_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-veterinary');
 	_tpl_threads_check_no_fixed_block('pinegrap-veterinary', array(
 		'appointment_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'plan_join_messages' => 'comments', 'post_comments' => 'comments',
+		'plan_join_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'appointment_view' => lang('Message'), 'plan_join_view' => lang('Message'),
-		'conversation' => lang('reply'));
+		'conversation' => lang('reply'), 'product' => lang('Review'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');

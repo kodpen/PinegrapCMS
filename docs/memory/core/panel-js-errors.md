@@ -15,7 +15,7 @@ module: js_errors
 
 ## What is kept, and what never is?
 - `pg_js_error_record()` (`includes/fn/js_errors.php`): kind, folded message, script, function of the first stack frame, line:column, the screen's script name.
-- The fold (`pg_js_error_fold_message()`): drops "Uncaught "; URLs, e-mail addresses, IPv4 and IPv6 addresses become `<url>`, `<email>`, `<ip>`; quoted values `'?'`; server paths `<path>`; numbers `N`; one line, 300 characters.
+- The fold (`pg_js_error_fold_message()`): drops "Uncaught "; URLs, query strings, e-mail addresses, IPv4 and IPv6 addresses (holding a digit) become `<url>`, `?<query>`, `<email>`, `<ip>`; quoted values `'?'`; server paths `<path>`; licence keys `<key>`; hex runs of 12+ and letter-digit runs of 16+ `X`; numbers `N`; one line, 300 characters.
 - The script (`pg_js_error_source()`): a path under the software directory without query (`assets/js/backend.min.js`, `view_log.php` for an inline script); another host as its host; elsewhere on the site `(site)`.
 - Never: a query string, a user, an IP address, a full path, the stack itself.
 

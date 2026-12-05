@@ -951,6 +951,25 @@
         // The labels as tone chips, three and "+n" (workspace_task_labels.js).
         var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(item.labels, 3, t('lb_labels')) : null;
 
+        // Outside its own column (My Tasks' Board, a source whose columns
+        // are the five statuses; "By person", "By date") the card names the
+        // channel's column it stands in, before the labels; never inside it
+        // (channel_stages.php).
+        if (item.stage_chip && (!board || board.source || (board.data.group_by !== 'status'))) {
+            var stage = k.el('span', 'ws-stage-chip');
+
+            stage.appendChild(k.el('span', 'ws-cb-dot ws-cb-tone-' + (item.stage_tone || 'gray')));
+            stage.appendChild(k.el('span', 'ws-stage-chip-name', item.stage_chip));
+            stage.title = item.stage_chip;
+
+
+            if (!labels) {
+                labels = k.el('span', 'ws-lb-chips');
+            }
+
+            labels.insertBefore(stage, labels.firstChild);
+        }
+
         if (labels) {
             labels.classList.add('ws-cb-labels');
             card.appendChild(labels);
