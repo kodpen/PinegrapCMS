@@ -131,6 +131,12 @@ function test_workspace_canvas_parts_pictures()
 	pg_assert_same(array('svg', 'svg', 'svg'), array($split['layers'][1]['type'], $split['layers'][2]['type'], $split['layers'][3]['type']), 'an outside address, a forged mark and a nested picture stay as before');
 	pg_assert_same(false, strpos($split['layers'][1]['markup'], 'elsewhere'), 'the outside address dropped by the sanitizer');
 
+	$styled = workspace_canvas_parts_svg('<image href="/logo.png" width="100" height="50" style="opacity:0.3"/><image href="/logo.png" width="100" height="50" style="display:none"/>');
+	$marked = ws_canvas_split_mark_pictures($styled, $resolve);
+	$split = ws_canvas_split_layers(pg_svg_sanitize($marked['svg']), array(), array('files' => $marked['files'], 'token' => $marked['token'], 'fonts' => array()));
+	pg_assert_same(array('image', 0.3), array($split['layers'][0]['type'], $split['layers'][0]['opacity']), 'a picture faded by its style');
+	pg_assert_same('svg', $split['layers'][1]['type'], 'a hidden picture is no picture layer');
+
 	$doc = json_decode(json_encode(ws_canvas_from_svg($svg, '', true, $resolve)['doc']), true);
 	pg_assert_same(array('l0', 'image', 7), array($doc['layers'][0]['id'], $doc['layers'][0]['type'], $doc['layers'][0]['fileId']), 'through a create');
 

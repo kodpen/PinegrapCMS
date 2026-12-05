@@ -412,7 +412,11 @@ function ws_canvas_split_picture_layer($node, $m, $file)
     $h = ws_canvas_split_number($node->getAttribute('height'));
     $fit = trim($node->getAttribute('preserveAspectRatio'));
 
-    if (($w <= 0) || ($h <= 0) || !ws_canvas_split_uniform($m) || ($node->getAttribute('class') !== '')) {
+    // Opacity and display as an attribute or in the style, its own or the
+    // root's, as a text layer reads them.
+    $opacity_text = ws_canvas_split_inherited($node, 'opacity');
+
+    if (($w <= 0) || ($h <= 0) || !ws_canvas_split_uniform($m) || ($node->getAttribute('class') !== '') || (strtolower(ws_canvas_split_inherited($node, 'display')) === 'none')) {
         return null;
     }
 
@@ -434,7 +438,7 @@ function ws_canvas_split_picture_layer($node, $m, $file)
     }
 
     $box = ws_canvas_split_place(array('x' => $x, 'y' => $y, 'w' => $w, 'h' => $h), $m);
-    $opacity = ($node->getAttribute('opacity') === '') ? 1 : ws_canvas_split_number($node->getAttribute('opacity'));
+    $opacity = ($opacity_text === '') ? 1 : ws_canvas_split_number($opacity_text);
 
     if (!$box || !empty($box['mirror'])) {
         return null;
