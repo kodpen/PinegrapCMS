@@ -64,3 +64,18 @@ function test_messages_sends_hunt_sms_campaign_delete_question_keeps_queued_text
 	pg_assert_true(strpos($sms, 'queue') !== false, 'it says what was queued stays');
 	pg_assert_same('The campaign and its recipients will be deleted.', $email, 'an e-mail campaign deletes its recipients');
 }
+
+// A campaign recipient the send gate stopped (the address bounced or
+// complained) is marked failed with no attempt (pg_email_campaign_suppressed_set());
+// the e-mail queue lists the same case as Blocked, the campaign fold and
+// the automatic row said Failed.
+function test_messages_sends_hunt_suppressed_campaign_recipient_is_blocked()
+{
+	pg_assert_same('blocked', pg_messages_sends_campaign_recipient_state(array('complete' => 1, 'failed' => 1, 'attempts' => 0)), 'stopped by the gate');
+	pg_assert_same('failed', pg_messages_sends_campaign_recipient_state(array('complete' => 1, 'failed' => 1, 'attempts' => 3)), 'given up after attempts');
+	pg_assert_same('sent', pg_messages_sends_campaign_recipient_state(array('complete' => 1, 'failed' => 0, 'attempts' => 1)), 'sent');
+	pg_assert_same('queued', pg_messages_sends_campaign_recipient_state(array('complete' => 0, 'failed' => 0, 'attempts' => 1)), 'waiting for a retry');
+
+	$sql = pg_messages_sends_branch_sql('automatic', pg_messages_sends_filters(array('state' => 'blocked')), array('id' => 4, 'role' => 2), 1700000000);
+	pg_assert_true(strpos($sql['sql'], "WHEN r.failed = 1 AND r.attempts = 0 THEN 'blocked'") !== false, 'an automatic send stopped by the gate reads Blocked');
+}

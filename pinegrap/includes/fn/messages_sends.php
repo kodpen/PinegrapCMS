@@ -419,8 +419,10 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
         case 'automatic':
             // One recipient per profile send: the first is the message. A
             // recipient who opted out is dropped before the send and the
-            // campaign completes with none: Completed, not waiting.
-            $state = "(CASE WHEN r.failed = 1 THEN 'failed' WHEN r.complete = 1 THEN 'sent' WHEN c.status = 'paused' THEN 'paused'
+            // campaign completes with none: Completed, not waiting. One the
+            // send gate stopped has no attempt: Blocked, as in the e-mail
+            // queue (pg_messages_sends_campaign_recipient_state()).
+            $state = "(CASE WHEN r.failed = 1 AND r.attempts = 0 THEN 'blocked' WHEN r.failed = 1 THEN 'failed' WHEN r.complete = 1 THEN 'sent' WHEN c.status = 'paused' THEN 'paused'
                 WHEN c.status = 'cancelled' THEN 'cancelled' WHEN c.status = 'complete' THEN 'completed' ELSE 'queued' END)";
             $source = "'profile'";
             // A profile's delay makes the campaign with a later start time,
@@ -1069,9 +1071,8 @@ function pg_messages_sends_recipients_html(array $user, $sid)
             return null;
         }
 
-        foreach (db_items("SELECT email_address, complete, failed, last_error FROM email_recipients WHERE email_campaign_id = '" . $id . "' ORDER BY id LIMIT 200") as $row) {
-            $state = ((int) $row['failed'] === 1) ? 'failed' : (((int) $row['complete'] === 1) ? 'sent' : 'queued');
-            $lines[] = array($row['email_address'], $state, (string) $row['last_error']);
+        foreach (db_items("SELECT email_address, complete, failed, attempts, last_error FROM email_recipients WHERE email_campaign_id = '" . $id . "' ORDER BY id LIMIT 200") as $row) {
+            $lines[] = array($row['email_address'], pg_messages_sends_campaign_recipient_state($row), (string) $row['last_error']);
         }
     } else {
         $owner = db_value("SELECT created_by FROM sms_campaigns WHERE id = '" . $id . "'");
@@ -1103,6 +1104,24 @@ function pg_messages_sends_recipients_html(array $user, $sid)
     }
 
     return '<ul class="list-unstyled mb-0">' . $html . '</ul>';
+}
+
+/**
+ * An e-mail campaign recipient's state: one the send gate stopped (the
+ * address bounced or complained) is failed with no attempt
+ * (pg_email_campaign_suppressed_set()) and reads Blocked, as the e-mail
+ * queue's suppressed rows do; given up after attempts is Failed. Pure.
+ *
+ * @param array $row complete, failed, attempts
+ * @return string blocked, failed, sent or queued
+ */
+function pg_messages_sends_campaign_recipient_state(array $row)
+{
+    if ((int) ($row['failed'] ?? 0) === 1) {
+        return ((int) ($row['attempts'] ?? 0) === 0) ? 'blocked' : 'failed';
+    }
+
+    return ((int) ($row['complete'] ?? 0) === 1) ? 'sent' : 'queued';
 }
 
 /* ---------------------------------------------------------------------------
