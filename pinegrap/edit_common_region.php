@@ -216,6 +216,18 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
     } else {
         list($name, $content) = pg_common_region_form_values($_POST);
 
+        // A form opened while the region was common, saved after it became a
+        // designer region (its type changed on the list or on its own
+        // screen): this screen would write it with the posted type and its
+        // code through the rich text filter. Nothing is written; its own
+        // screen opens with a message.
+        if (!$component_id && (db_value("SELECT cregion_designer_type FROM cregion WHERE cregion_id = '" . $id . "'") === 'yes')) {
+            $liveform_designer = new liveform('edit_designer_region');
+            $liveform_designer->add_error(h(lang('This region was made a designer region after the screen was opened, so your changes were not saved. It is edited here.')));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_designer_region.php?id=' . $id);
+            exit();
+        }
+
         // A blank or too long name, or a rename onto a name another region
         // already has (the site reads only one row per name), is refused. The
         // screen comes back with the posted values.
