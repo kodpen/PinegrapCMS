@@ -287,3 +287,17 @@ function test_currency_screens_write_through_the_shared_functions()
 	pg_assert_contains('UPDATE currencies SET base = 0 WHERE (base = 1) AND (id != ?)', $save, 'one base currency');
 	pg_assert_contains("pg_announce(\$created ? 'currency.created' : 'currency.updated'", $save);
 }
+
+// A currency with no rate above zero is hidden from visitors: the pickers
+// skip it and init.php falls back to the base (commerce/visitor-currency-zero-rate.md).
+// The list said every currency it gave could show prices, so a client
+// multiplied by 0 and showed every price as 0.
+function test_api_store_currency_says_whether_visitors_are_offered_it()
+{
+	$row = array('id' => 3, 'name' => 'Euro', 'code' => 'EUR', 'symbol' => '&euro;', 'exchange_rate' => '0.02800', 'base' => '0', 'last_modified_timestamp' => 0);
+
+	pg_assert_true(api_store_currency_present($row)['offered'], 'a rate above zero is offered');
+	pg_assert_false(api_store_currency_present(array_merge($row, array('exchange_rate' => '0.00000')))['offered'], 'a 0 rate is hidden');
+	pg_assert_true(api_store_currency_present(array_merge($row, array('exchange_rate' => '0.00000', 'base' => '1')))['offered'], 'the base is always offered');
+	pg_assert_same('boolean', api_store_currency_schema()['offered'], 'declared in the schema');
+}

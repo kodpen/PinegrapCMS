@@ -2345,7 +2345,7 @@ function api_schema() {
 			'handler' => 'api_store_currencies_list',
 			'returns' => array('list' => 'StoreCurrency'),
 			'summary' => 'Currencies',
-			'description' => 'The currencies a visitor can see prices in, the base currency first. exchange_rate is how much of the currency one unit of the base currency buys. Orders are always charged in the base currency. One page.',
+			'description' => 'The currencies of the store, the base currency first. exchange_rate is how much of the currency one unit of the base currency buys. offered is false for a currency with no rate above zero: visitors are never shown prices in it. Orders are always charged in the base currency. One page.',
 			'params'  => array()
 		),
 

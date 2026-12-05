@@ -586,6 +586,10 @@ function api_store_currency_present($row) {
 		// How much of this currency one unit of the base currency buys.
 		'exchange_rate' => (float)$row['exchange_rate'],
 		'base'          => ((int)$row['base'] === 1),
+		// Whether a visitor can see prices in it: the base always, another
+		// currency only with a rate above zero (a 0 rate hides it from the
+		// pickers, pg_visitor_currency_row()).
+		'offered'       => (((int)$row['base'] === 1) || (is_numeric($row['exchange_rate']) && ((float)$row['exchange_rate'] > 0))),
 		'updated_at'    => api_time($row['last_modified_timestamp'])
 	);
 
@@ -600,6 +604,7 @@ function api_store_currency_schema() {
 		'symbol'        => 'string',
 		'exchange_rate' => 'number',
 		'base'          => 'boolean',
+		'offered'       => 'boolean',
 		'updated_at'    => 'datetime?'
 	);
 
