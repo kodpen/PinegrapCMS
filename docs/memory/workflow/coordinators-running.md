@@ -8,7 +8,7 @@ description: Who gives out work since 2026-12-05: three coordinators of one kind
 - Three coordinators, all of one kind; memory names none (`memory-names-no-agent.md`). It replaces the two kinds of 2026-12-04 (15 workers on plan steps and `bug` issues, 8 on hunts).
 - Each keeps at most 10 workers working (`coordinator-workers.md`). Reading the 10 as each coordinator's, not the three together, is the architect's.
 - Order of work, the same at each: free plan steps (`php tools/free_work.php`), then open `bug` issues, then hunts in the places left (`bug-hunt.md`). The `bug` issues between the two are the architect's reading (CLAUDE.md, Working mode 9).
-- Why: on 2026-12-05 the queue held 9 of 40 and one chain of plan steps was left, so nearly every place is a `bug` issue or a hunt, and three coordinators picking areas apart would meet in the same files.
+- Why: on 2026-12-05 the queue held 9 open PRs and one chain of plan steps was left, so nearly every place is a `bug` issue or a hunt, and three coordinators picking areas apart would meet in the same files.
 
 ## What does an open PR hold?
 - Every product file it changes, from its first push, as a draft too, until it lands or is closed. No coordinator gives out work that changes a held file: the step, issue or hunt waits, or is cut so that it leaves the file out.
@@ -26,7 +26,7 @@ description: Who gives out work since 2026-12-05: three coordinators of one kind
 - The architect gives out no work itself and starts no worker.
 
 ## What else stands?
-- The queue limit is one for all (`queue-limit.md`: 40 open PRs); above 35 counted PRs no new hunt is started.
+- The queue limit is one for all, and so is the count above which no new hunt is started: `queue-limit.md` names both.
 - Earlier hunts: `bug-hunt-areas-*.md`. Design templates stay paused (`coordinator-no-plans.md`).
 - A decision question goes to the architect (`architect-asking.md`); the architect looks at landed screens where the owner assigned it (`architect-looks-at-landed-screen.md`).
 
