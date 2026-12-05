@@ -529,3 +529,31 @@ function test_carrier_label_basitkargo_in_progress_is_asked_again()
 	pg_assert_false($answer['success']);
 	pg_assert_same(2, count($sent));
 }
+
+// A create that went out without an answer may have opened the order: when
+// the second ask meets the rate limit, the failure is unclear, not a plain
+// refusal a merchant would answer by buying the label again.
+function test_carrier_label_basitkargo_rate_limit_after_a_lost_answer_is_unclear()
+{
+	carrier_label_basitkargo_test_stub(array(
+		'POST /v2/order/barcode' => array(array(0, ''), array(429, '', "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 34\r\n")),
+	));
+
+	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
+	carrier_label_basitkargo_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_true($answer['unclear'], 'the first request may have opened the order');
+
+	// A 429 to the first request opened nothing: still a plain refusal.
+	carrier_label_basitkargo_test_stub(array(
+		'POST /v2/order/barcode' => array(array(429, '', "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 34\r\n")),
+	));
+
+	$answer = pg_label_call('basitkargo', 'create', array(carrier_label_basitkargo_test_shipment(), carrier_label_basitkargo_test_account()));
+	carrier_label_basitkargo_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear']);
+	pg_assert_contains('34', $answer['error']);
+}

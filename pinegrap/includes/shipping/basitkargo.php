@@ -293,12 +293,14 @@ function pg_label_basitkargo_http($method, $path, $token, $payload = null, $key 
  *
  * @return array ok (a 2xx answer), reached, sent, status, data (the JSON
  *               answer, array), body, message (Basit Kargo's words or the
- *               transport's), retry_after, raw
+ *               transport's), retry_after, unanswered (an earlier ask went
+ *               out without an answer), raw
  */
 function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key = '')
 {
     $token = (string) $account['api_token'];
     $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
+    $unanswered = false;
     $retry_after = ($call['status'] === 429) ? pg_label_basitkargo_retry_after($call['headers'], time()) : 0;
 
     if (($call['status'] === 429) && ($retry_after <= 10)) {
@@ -306,6 +308,7 @@ function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key
         $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
         $retry_after = ($call['status'] === 429) ? pg_label_basitkargo_retry_after($call['headers'], time()) : 0;
     } elseif (($call['status'] === 0) && $call['sent'] && ($key !== '')) {
+        $unanswered = true;
         $call = pg_label_basitkargo_http($method, $path, $token, $payload, $key);
     }
 
@@ -329,6 +332,7 @@ function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key
         'body'        => $call['body'],
         'message'     => '',
         'retry_after' => $retry_after,
+        'unanswered'  => $unanswered,
         'raw'         => array('request' => $method . ' ' . $path, 'status' => $call['status'], 'answer' => $decoded ? $decoded : substr($call['body'], 0, 500)),
     );
 
@@ -357,7 +361,8 @@ function pg_label_basitkargo_api($method, $path, $account, $payload = null, $key
 /**
  * The failure of a request that did not succeed. A request that changes
  * something and went out without a readable answer, a server error, or an
- * order still being made (409) is unclear; a 429 is a plain refusal.
+ * order still being made (409) is unclear; a 429 is a plain refusal unless
+ * it answered the second ask after a lost answer.
  *
  * @param array $read     pg_label_basitkargo_api()
  * @param bool  $changing whether the request opens or cancels
@@ -375,9 +380,12 @@ function pg_label_basitkargo_failure($read, $changing)
         );
     }
 
+    // A 429 opened nothing, unless an earlier ask with the same key went out
+    // without an answer: that one may have opened the order.
     if ($read['status'] === 429) {
         return array(
             'success' => false,
+            'unclear' => $changing && !empty($read['unanswered']),
             'error'   => lang(array('string' => 'Basit Kargo is taking no more requests for now. Try again in {var:1} seconds.', 'vars' => array(max(1, $read['retry_after'])))),
             'log'     => array('Basit Kargo rate limit on ' . $read['raw']['request'] . '.'),
             'raw'     => $read['raw'],
