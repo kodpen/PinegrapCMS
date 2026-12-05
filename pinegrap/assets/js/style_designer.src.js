@@ -3002,8 +3002,8 @@ const StyleDesigner = (function () {
         before.forEach(function (b, i) {
             var was = String(b.value || ''), now = String(after[i].value || '');
             if (was === '' || now === '' || was === now) return;
-            _cfControls(w.tree).forEach(function (c) {
-                var rules = _cfRulesOf(c.node);
+            _cfRuleNodesOf(w.tree).forEach(function (n) {
+                var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameAnswer(rules[kind], field, was, now); });
             });
         });
@@ -3054,17 +3054,18 @@ const StyleDesigner = (function () {
         }).map(function (op) { return [op, names[op]]; });
     }
 
-    // The rows of one rule in the Form Field panel.
-    function _cfRuleRowsHtml(kind, rule, others) {
+    // The rows of one rule in the Form Field panel. `hint` replaces the
+    // line under the empty rule (a field group's or a step's own).
+    function _cfRuleRowsHtml(kind, rule, others, hint) {
         var shape = _cfRuleShape(rule);
         var picks = others.map(function (o) { return [o.name, o.label]; });
         var html = '<div class="sd-cf-rule" data-kind="' + esc(kind) + '">';
         if (!shape.conds.length) {
             html += _cfSel('sd-cf-rule-start', '', picks,
                 kind === 'shown_when' ? _sdT('— Always shown —') : _sdT('— Never required by a rule —'));
-            html += _cfHint(esc(kind === 'shown_when'
+            html += _cfHint(esc(hint || (kind === 'shown_when'
                 ? _sdT('Show the field only for some answers of another field.')
-                : _sdT('Make the field required only for some answers of another field.')));
+                : _sdT('Make the field required only for some answers of another field.'))));
             return html + '</div>';
         }
         if (shape.conds.length > 1) {
@@ -3126,12 +3127,16 @@ const StyleDesigner = (function () {
 
     // Wire the rows of both rules in the Form Field panel. Every change
     // writes the rule in the shape of conditions; an untouched rule stays.
-    function _cfBindRuleRows(host, node, w, commit) {
+    // `holder` ({node, others()}) writes onto a field group or a step
+    // instead of the field's first control.
+    function _cfBindRuleRows(host, node, w, commit, holder) {
+        var targetOf = function () { return holder ? holder.node : _cfFieldLeadOf(node, w.tree); };
+        var othersOf = function () { return holder ? holder.others() : _cfRuleOthers(w.tree, _cfFieldLeadOf(node, w.tree), node); };
         host.querySelectorAll('.sd-cf-rule').forEach(function (box) {
             var kind = box.getAttribute('data-kind');
             var change = function (fn) {
                 saveState();
-                var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+                var fl = targetOf(), r = _cfRulesOf(fl);
                 var shape = _cfRuleShape(r[kind]);
                 if (fn(shape) === false) return;
                 var stored = _cfRuleStore(shape);
@@ -3144,7 +3149,7 @@ const StyleDesigner = (function () {
                 return rowEl ? parseInt(rowEl.getAttribute('data-i'), 10) : -1;
             };
             var numericOf = function (name) {
-                var hit = _cfRuleOthers(w.tree, _cfFieldLeadOf(node, w.tree), node).filter(function (o) { return o.name.toLowerCase() === String(name).toLowerCase(); })[0];
+                var hit = othersOf().filter(function (o) { return o.name.toLowerCase() === String(name).toLowerCase(); })[0];
                 return !!(hit && hit.numeric);
             };
             box.addEventListener('change', function (e) {
@@ -3197,7 +3202,7 @@ const StyleDesigner = (function () {
                 } else if (btn.classList.contains('sd-cf-rule-add')) {
                     change(function (s) {
                         if (s.conds.length >= CF_RULE_MAX_CONDS) return false;
-                        var others = _cfRuleOthers(w.tree, _cfFieldLeadOf(node, w.tree), node);
+                        var others = othersOf();
                         var used = s.conds.map(function (c) { return c.field.toLowerCase(); });
                         var next = others.filter(function (o) { return used.indexOf(o.name.toLowerCase()) === -1; })[0] || others[0];
                         if (!next) return false;
@@ -3205,6 +3210,118 @@ const StyleDesigner = (function () {
                     });
                 }
             });
+        });
+    }
+
+    /* ── A rule on a field group and on a step (board C2) ────────────────
+       "Show this group if" / "Show this step if": `_cf.rules.shown_when` on
+       the group's node or on the step break. The design save writes it into
+       every field in it as `shown_with` (_pg_cf_controls()); the site hides
+       the whole group or step (pg_cf_validation_script()). */
+
+    // Every node of a tree that carries visitor rules: the controls, the
+    // field groups and the step breaks.
+    function _cfRuleNodesOf(root) {
+        var out = [];
+        (function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            if (n.props && n.props._cf && n.props._cf.rules) out.push(n);
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(root);
+        return out;
+    }
+
+    // The nodes a step break opens: its siblings after it, up to the next
+    // break (pg_cf_step_groups() on the site).
+    function _cfStepSpan(root, brk) {
+        var parent = null;
+        (function find(n) {
+            if (parent || !n || !Array.isArray(n.children)) return;
+            if (n.children.indexOf(brk) !== -1) { parent = n; return; }
+            n.children.forEach(find);
+        })(root);
+        if (!parent) return [];
+        var span = [];
+        for (var i = parent.children.indexOf(brk) + 1; i < parent.children.length; i++) {
+            if (_sdIsFormStepBreak(parent.children[i])) break;
+            span.push(parent.children[i]);
+        }
+        return span;
+    }
+
+    // What the subtrees `nodes` hold: the names of their fields (lower
+    // case) and whether a submit button is among them.
+    function _cfHolderContents(nodes) {
+        var names = {}, submit = false;
+        (function walk(list) {
+            list.forEach(function (n) {
+                if (!n || typeof n !== 'object') return;
+                if (_cfIsFormControl(n)) {
+                    var nm = String(_cfControlName(n) || '').toLowerCase();
+                    if (nm) names[nm] = true;
+                }
+                var t = _cfTagOf(n), it = String(_cfNodeAttr(n, 'type') || '').toLowerCase();
+                if ((t === 'button' && (it === '' || it === 'submit')) || (t === 'input' && it === 'submit')) submit = true;
+                if (Array.isArray(n.children)) walk(n.children);
+            });
+        })(nodes);
+        return { names: names, submit: submit };
+    }
+
+    // A selected node that may carry a rule of its own: a step break, or a
+    // box of the form holding two fields or more (or one that has a rule
+    // already). { kind: 'group'|'step', w, names, submit } or null.
+    function _cfRuleHolderOf(node) {
+        if (!node || node.type !== 'semantic' || !node.props || _cfIsFormControl(node)) return null;
+        var tag = _cfTagOf(node);
+        if (['form', 'label', 'legend', 'option', 'button', 'input', 'select', 'textarea'].indexOf(tag) !== -1) return null;
+        var w = _cfWidgetOf(node);
+        if (!w || !w.owns || !w.tree) return null;
+        var step = _sdIsFormStepBreak(node);
+        var got  = _cfHolderContents(step ? _cfStepSpan(w.tree, node) : [node]);
+        if (!step && !_cfRulesOf(node).shown_when && Object.keys(got.names).length < 2) return null;
+        return { kind: step ? 'step' : 'group', w: w, names: got.names, submit: got.submit };
+    }
+
+    // The fields a group's or a step's rule may name: those outside it.
+    function _cfHolderOthers(h) {
+        return _cfRuleOthers(h.w.tree, null, null).filter(function (o) { return !h.names[o.name.toLowerCase()]; });
+    }
+
+    // The section of a field group or a step: "Show this group if" or
+    // "Show this step if", the rows of board C1 without "Required when".
+    function _cfHolderSection(n) {
+        var h = _cfRuleHolderOf(n);
+        if (!h) return '';
+        var rule = _cfRulesOf(n).shown_when, others = _cfHolderOthers(h);
+        if (!others.length && !rule) return '';
+        var step = (h.kind === 'step');
+        var html = '<div class="sd-cf-holder-panel"><div class="sd-prop-row sd-row-stack"><label class="sd-prop-label">' +
+            esc(step ? _sdT('Show this step if') : _sdT('Show this group if')) + '</label><div class="sd-prop-control">' +
+            _cfRuleRowsHtml('shown_when', rule, others, step
+                ? _sdT('Show the step only for some answers of a field outside it. A hidden step is skipped, and its answers are not sent.')
+                : _sdT('Show the group only for some answers of a field outside it. The answers of a hidden group are not sent.'));
+        if (step && rule && h.submit) {
+            html += '<div style="font-size:.66rem;color:#b45309;margin-top:2px;line-height:1.4"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                esc(_sdT('This step holds the Submit button: while it is hidden the form cannot be sent.')) + '</div>';
+        }
+        html += '</div></div></div>';
+        return sect('bi-eye', step ? _sdT('Step') : _sdT('Field group'), html);
+    }
+
+    function _cfBindHolderSection() {
+        var host = document.querySelector('.sd-cf-holder-panel');
+        if (!host || !selectedNode) return;
+        var node = selectedNode, h = _cfRuleHolderOf(node);
+        if (!h) return;
+        var commit = function (redraw) {
+            _sharedDirty[h.w.sid] = true;
+            render();
+            if (redraw && typeof renderProperties === 'function') renderProperties();
+        };
+        _cfBindRuleRows(host, node, h.w, commit, {
+            node: node,
+            others: function () { return _cfHolderOthers(_cfRuleHolderOf(node) || h); }
         });
     }
 
@@ -3230,8 +3347,8 @@ const StyleDesigner = (function () {
         // (the server finds it by name, pg_cf_rule_other_field()): it moves
         // to the new name, else the rule would quietly stop holding.
         if (was && was !== name.toLowerCase()) {
-            _cfControls(root).forEach(function (c) {
-                var rules = _cfRulesOf(c.node);
+            _cfRuleNodesOf(root).forEach(function (n) {
+                var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
             });
         }
@@ -55847,6 +55964,8 @@ const StyleDesigner = (function () {
         // Form controls: dedicated input options panel — and, inside a custom
         // form widget, the field this control IS (label, name, role, rules).
         var cfSection        = (isFormInputTag && _cfFieldPanelApplies(n)) ? _cfFieldSection(n) : '';
+        // A field group or a step break: "Show this group if" / "Show this step if".
+        var cfHolderSection  = (!isFormInputTag && typeof _cfHolderSection === 'function') ? _cfHolderSection(n) : '';
         // Inside a registration widget: the sign-up field this control is.
         var memberSection    = (isFormInputTag && _memberFieldPanelApplies(n)) ? _memberFieldSection(n) : '';
         var formInputSection = isFormInputTag ? propsFormInputOptions(n) : '';
@@ -55908,6 +56027,7 @@ const StyleDesigner = (function () {
                navActiveSection +
                formSection +
                cfSection +
+               cfHolderSection +
                memberSection +
                formInputSection +
                labelSection +
@@ -68512,6 +68632,8 @@ const StyleDesigner = (function () {
         if (_splitLinkBtn) _splitLinkBtn.addEventListener('click', function () { _sdSplitTextLink(selectedNode); });
         // The Form Field panel of a control inside a custom form widget.
         if (typeof _cfBindFieldSection === 'function') _cfBindFieldSection();
+        // The rule of a field group or a step inside a custom form widget.
+        if (typeof _cfBindHolderSection === 'function') _cfBindHolderSection();
         // The Membership Field panel of a control inside a registration widget.
         if (typeof _memberBindFieldSection === 'function') _memberBindFieldSection();
     }

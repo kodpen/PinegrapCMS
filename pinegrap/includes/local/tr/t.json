@@ -11305,6 +11305,7 @@
     "This stay enquiry could not be found, or it is not yours to see.": "Bu konaklama talebi bulunamadı ya da onu görme izniniz yok.",
     "This stay request could not be found, or it is not yours to see.": "Bu konaklama talebi bulunamadı ya da onu görme yetkiniz yok.",
     "This step cannot be found.": "Bu adım bulunamadı.",
+    "This step holds the Submit button: while it is hidden the form cannot be sent.": "Gönder düğmesi bu adımda: adım gizliyken form gönderilemez.",
     "This step is not available for the order any more; the screen has been refreshed.": "Bu adım sipariş için artık uygulanamıyor; ekran yenilendi.",
     "This store creates a label only after the pack is checked. Check this address on the Pack screen first.": "Bu mağaza etiketi yalnızca paket kontrol edildikten sonra oluşturur. Önce bu adresi Paket ekranında kontrol edin.",
     "This story could not be found, or it is not yours to see.": "Bu yazı bulunamadı ya da görme yetkiniz yok.",
