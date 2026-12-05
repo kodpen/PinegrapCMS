@@ -589,3 +589,16 @@ function test_marketplace_n11_rejected_batch_reads_reasons_given_as_objects()
 	pg_assert_false($read['ok']);
 	pg_assert_same('Task expired', $read['error']);
 }
+
+// Their amounts come with a point or a comma for the decimals, and a
+// thousands mark beside it must not turn the amount into nothing.
+function test_marketplace_n11_amounts_keep_a_thousands_mark()
+{
+	pg_assert_same(19990, mp_n11_minor(array('p' => '199.90'), 'p'));
+	pg_assert_same(19990, mp_n11_minor(array('p' => '199,90'), 'p'));
+	pg_assert_same(19990, mp_n11_minor(array('p' => 199.9), 'p'));
+	pg_assert_same(123456, mp_n11_minor(array('p' => '1.234,56'), 'p'), 'Turkish thousands mark');
+	pg_assert_same(123456, mp_n11_minor(array('p' => '1,234.56'), 'p'), 'English thousands mark');
+	pg_assert_same(123456700, mp_n11_minor(array('p' => '1.234.567'), 'p'), 'thousands marks only');
+	pg_assert_same(0, mp_n11_minor(array('p' => 'abc'), 'p'));
+}

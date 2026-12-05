@@ -1068,9 +1068,7 @@ function mp_n11_minor($row, $key) {
 
 	}
 
-	// A comma is a decimal separator in their locale and would truncate the
-	// number to its whole part if it reached (float) unchanged.
-	$value = str_replace(',', '.', (string)$row[$key]);
+	$value = mp_n11_decimal($row[$key]);
 
 	if (!is_numeric($value)) {
 
@@ -1079,6 +1077,44 @@ function mp_n11_minor($row, $key) {
 	}
 
 	return (int) round(((float)$value) * 100);
+
+}
+
+// One of their decimal amounts with a point for the decimals and no
+// thousands mark. A comma is a decimal separator in their locale and would
+// truncate the number to its whole part if it reached (float) unchanged; with
+// both marks present the last one is the decimal one ("1.234,56",
+// "1,234.56"), and one mark written more than once is a thousands mark
+// ("1.234.567"). Without this a thousands mark left a string that is not
+// numeric, and the amount was read as 0. Pure.
+function mp_n11_decimal($value) {
+
+	$value = trim((string)$value);
+
+	$point = strrpos($value, '.');
+	$comma = strrpos($value, ',');
+
+	if (($point !== false) && ($comma !== false)) {
+
+		$thousands = ($point > $comma) ? ',' : '.';
+
+		$value = str_replace($thousands, '', $value);
+
+	} else {
+
+		foreach (array('.', ',') as $mark) {
+
+			if (substr_count($value, $mark) > 1) {
+
+				$value = str_replace($mark, '', $value);
+
+			}
+
+		}
+
+	}
+
+	return str_replace(',', '.', $value);
 
 }
 
