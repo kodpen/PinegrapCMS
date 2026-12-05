@@ -70,6 +70,8 @@ function test_workspace_agent_report_check_refuses_whole()
 	$refused('', null, 'model', 'an empty report');
 	$refused(str_repeat('m', 81), null, 'model', 'a model over 80 characters');
 	$refused("model\nx", null, 'model', 'a model over two lines');
+	$refused("model\u{2028}x", null, 'model', 'a model split by a line separator');
+	$refused("model\u{2029}x", null, 'model', 'a model split by a paragraph separator');
 	$refused(array('m'), null, 'model', 'a model that is no text');
 	$refused("\xC3\x28", null, 'model', 'a model that is not UTF-8');
 	$refused('m', 'weekly', 'windows', 'windows that are no list');
@@ -268,6 +270,7 @@ function test_workspace_agent_report_fields_refused()
 	$refused(array('context' => array('used' => 1, 'size' => 10000001)), 'context', 'a size over ten million');
 	$refused(array('project' => str_repeat('p', 81)), 'project', 'a project over 80 characters');
 	$refused(array('project' => "a\tb"), 'project', 'a project with a control character');
+	$refused(array('project' => "a\u{2028}b"), 'project', 'a project over two lines');
 	$refused(array('project' => 5), 'project', 'a project that is no text');
 	$refused(array('project' => "\xC3\x28"), 'project', 'a project that is not UTF-8');
 	$refused(array('branch' => str_repeat('b', 121)), 'branch', 'a branch over 120 characters');

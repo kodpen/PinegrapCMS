@@ -133,7 +133,8 @@ function ws_agent_context_size_check($raw)
 
 /**
  * Is a value one printable line of UTF-8 text of at most $max characters?
- * Pure.
+ * The line and paragraph separators (U+2028, U+2029) break a line as a
+ * newline does, though they are not control characters. Pure.
  *
  * @param string $text
  * @param int    $max
@@ -141,7 +142,7 @@ function ws_agent_context_size_check($raw)
  */
 function ws_agent_report_line_ok($text, $max)
 {
-    return (preg_match('//u', $text) === 1) && (mb_strlen($text) <= $max) && (preg_match('/[\p{C}]/u', $text) !== 1);
+    return (preg_match('//u', $text) === 1) && (mb_strlen($text) <= $max) && (preg_match('/[\p{C}\p{Zl}\p{Zp}]/u', $text) !== 1);
 }
 
 /**
