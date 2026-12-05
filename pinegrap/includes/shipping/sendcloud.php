@@ -863,7 +863,8 @@ function pg_label_sendcloud_shipment($id, $account)
 function pg_label_sendcloud_download($parcel, $format, $account)
 {
     $mime = ($format === 'zpl') ? 'application/zpl' : 'application/pdf';
-    $query = ($format === 'zpl') ? '' : '?paper_size=a6';
+    // The paper size is one of Sendcloud's upper-case values (A4, A5, A6).
+    $query = ($format === 'zpl') ? '' : '?paper_size=A6';
     $read = pg_label_sendcloud_api('GET', '/parcels/' . rawurlencode($parcel) . '/documents/label' . $query, $account, null, $mime);
 
     if (!$read['ok'] || !pg_label_document_valid($read['body'], $format)) {

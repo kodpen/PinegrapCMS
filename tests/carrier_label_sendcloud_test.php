@@ -350,7 +350,7 @@ function test_carrier_label_sendcloud_label_reads_the_parcel_document()
 	$id = 'f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b';
 	carrier_label_sendcloud_test_stub(array(
 		'GET /shipments/' . $id                            => array('shipment_get.json', 'shipment_cancelled.json'),
-		'GET /parcels/383707309/documents/label?paper_size=a6' => array('label.pdf'),
+		'GET /parcels/383707309/documents/label?paper_size=A6' => array('label.pdf'),
 	));
 	$answer = pg_label_call('sendcloud', 'label', array($id, 'pdf', carrier_label_sendcloud_test_account()));
 	$sent = $GLOBALS['carrier_label_sendcloud_test_sent'];
@@ -472,7 +472,7 @@ function test_carrier_label_sendcloud_return_announces_from_the_customer()
 		'POST /shipping-options'                              => array('shipping_options_return.json'),
 		'POST /returns/announce-synchronously'               => array(array(201, '{"return_id": 12345, "parcel_id": 67880, "multi_collo_ids": []}')),
 		'GET /returns/12345'                                  => array('return_pending.json', 'return.json'),
-		'GET /parcels/67880/documents/label?paper_size=a6'   => array('label.pdf'),
+		'GET /parcels/67880/documents/label?paper_size=A6'   => array('label.pdf'),
 	));
 	$shipment = carrier_label_sendcloud_test_shipment(array('return' => true));
 	$shipment['recipient']['state_code'] = 'DE-BE';
@@ -488,7 +488,7 @@ function test_carrier_label_sendcloud_return_announces_from_the_customer()
 		'POST /returns/announce-synchronously',
 		'GET /returns/12345',
 		'GET /returns/12345',
-		'GET /parcels/67880/documents/label?paper_size=a6',
+		'GET /parcels/67880/documents/label?paper_size=A6',
 	), carrier_label_sendcloud_test_sent());
 	pg_assert_same(array(2), $waits, 'asked again once while the number was missing');
 	pg_assert_same('r-12345-67880', $answer['reference']);
