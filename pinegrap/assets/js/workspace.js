@@ -2743,18 +2743,25 @@
                 return;
             }
 
-            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + (item.checked ? ' ws-ctx-checked' : ''));
+            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + ((item.checked && !item.tickEnd) ? ' ws-ctx-checked' : ''));
             entry.type = 'button';
             // One of a set of choices (a notification level): which one is on
             // is said, not only drawn.
-            entry.setAttribute('role', ('checked' in item) ? 'menuitemradio' : 'menuitem');
+            entry.setAttribute('role', ('checked' in item) ? (item.tickEnd ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');
 
             if ('checked' in item) {
                 entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');
             }
 
-            entry.appendChild(icon(item.checked ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
+            // tickEnd: an on/off entry keeps its icon and wears the tick at
+            // the right ("Use as cover"); otherwise the tick takes the icon's
+            // place, one of a set of choices.
+            entry.appendChild(icon((item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
             entry.appendChild(document.createTextNode(item.label));
+
+            if (item.tickEnd && item.checked) {
+                entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));
+            }
             entry.disabled = !!item.disabled;
             entry.addEventListener('click', function (event) {
                 event.preventDefault();
