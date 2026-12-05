@@ -16,6 +16,10 @@ description: An agent sizes a canvas and makes scenes (canvas_board.php): size b
 - The layer operations (add, text, box, style …) work on the open scene, so an agent chooses a scene before changing it.
 - At most 30 scenes (`ws_canvas_board_scene_max()`; the editor holds 50): a thirty-first is refused (`scenes`), which keeps a presentation well under the 1 MB document.
 
+## What do svg and chart do on a canvas of several scenes?
+- They draw only the open scene anew (`ws_canvas_edit_scene_redraw()`): its layers become the drawing's, fitted to the board (larger or smaller) and centred (`ws_canvas_edit_scene_box()`), its background the given one or kept; the board, `scenes` and `scene` stay. A canvas of one scene is replaced whole, at the drawing's size.
+- Architect (2026-12-05): so decided for #13694, where both replaced the whole document and lost every other scene. Tested in `tests/workspace_canvas_edit_scene_redraw_test.php`.
+
 ## What does a read give?
 - `GET /workspace/messages/{id}/canvas` and `read_canvas` add `scenes` (`ws_canvas_board_scenes_read()`): id, name (null when none), open, number of layers, background, duration, transition `{kind, ms}`, in playing order; an empty list for one scene. `layers` are the open scene's.
 
