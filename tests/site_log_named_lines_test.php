@@ -95,7 +95,16 @@ function test_site_log_named_lines_catalog_publish()
 	pg_assert_true(strpos($source, "'product group ({var:1}) was updated'") === false, 'handle_catalog.php: a group publish is not logged as a bare update');
 	pg_assert_true(strpos($source, "'product ({var:1}) was updated'") === false, 'handle_catalog.php: a product publish is not logged as a bare update');
 
-	foreach (array('product group ({var:1}) was enabled', 'product group ({var:1}) was disabled', 'product ({var:1} - {var:2}) was enabled', 'product ({var:1} - {var:2}) was disabled') as $key) {
+	foreach (array('product ({var:1} - {var:2}) was enabled', 'product ({var:1} - {var:2}) was disabled') as $key) {
 		pg_assert_true(strpos($source, "'" . $key . "'") !== false, 'handle_catalog.php: writes "' . $key . '"');
+	}
+
+	// A group goes through the Edit Product Group switch, which writes the
+	// group's line itself.
+	pg_assert_true(strpos($source, 'update_product_group_status(') !== false, 'handle_catalog.php: a group goes through update_product_group_status()');
+	$status = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_product_group_status.php');
+
+	foreach (array('product group ({var:1}) and all items in it were enabled', 'product group ({var:1}) and all appropriate items in it were disabled') as $key) {
+		pg_assert_true(strpos($status, "'" . $key . "'") !== false, 'update_product_group_status.php: writes "' . $key . '"');
 	}
 }
