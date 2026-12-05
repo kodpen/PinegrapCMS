@@ -19,12 +19,12 @@ module: booking_agenda
 - A choice change reloads the page; the typed details wait in sessionStorage `pg_booking_draft` (read once). No reschedule here.
 
 ## How do status changes and cancels work?
-- A change applies the same contact rule (`pg_booking_agenda_contact_error()`); the cancel reason shows only while Cancelled is chosen. Source label: `pg_booking_agenda_source_label()`.
+- A change keeps the name and contact rule (`pg_booking_agenda_change_errors()`; not for a hold without details cancelled, #13780). The cancel reason shows while Cancelled is chosen. Source label: `pg_booking_agenda_source_label()`.
 - Offered moves: `pg_booking_agenda_moves_now()` = `pg_booking_can_move()` limited to confirmed / cancelled / no-show / done; a hold past `hold_until` only cancels. A live hold confirmed here goes through `pg_booking_confirm()` with its id (stores the manage token).
 - Other changes are one UPDATE `WHERE id AND status = <status read>` (`pg_booking_agenda_status_write()`, shared with the API); false: "changed meanwhile". A cancel writes `slot_at = NULL` in the same UPDATE and appends "Cancelled: <reason>" to the notes (`pg_booking_cancel_notes()`): there is no reason column.
 
 ## What goes into the audit trail?
-- `pg_audit()` type `booking`, actions create / update / cancel, label `#id`, fields from `pg_booking_agenda_audit_fields()`: service, staff, start, end, status, source and `notes_length`. Name, e-mail, phone and notes stay out (erasure need not reach the trail). `audit_view.php` links the type to `edit_booking.php?id=`.
+- `pg_audit()` type `booking`, actions create / update / cancel, label `#id`, fields from `pg_booking_agenda_audit_fields()`: service, staff, start, end, status, source and `notes_length`. Name, e-mail, phone and notes stay out (erasure). `audit_view.php` links the type to `edit_booking.php?id=`.
 
 ## How does the panel search find a booking?
 - `includes/panel/search.php`: type `booking`, name or e-mail LIKE, holds left out, the viewer's scope applied, sub line = time and e-mail; last in the type order. `backend.src.js` `TYPE_META.booking` opens `edit_booking.php`.
