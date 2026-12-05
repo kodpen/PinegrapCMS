@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests that the list bars of Forms, Contacts, Users, the Accessibility report
- * and the Database engine are drawn by pg_screen_toolbar(), so below 768 px
+ * Tests that the list bars of Forms, Contacts, Users, the Accessibility report,
+ * the Database engine and Subscriptions are drawn by pg_screen_toolbar(), so below 768 px
  * they are its two rows (primary and search, then the scrolling tools) and
  * not a hand-written bar that wraps every control onto a line of its own.
  *
