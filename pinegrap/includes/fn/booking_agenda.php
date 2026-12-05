@@ -352,6 +352,56 @@ function pg_booking_agenda_contact_error($email, $phone)
 }
 
 /**
+ * Whether a booking has no customer yet: a visitor's hold is written before
+ * the details step, with no name, e-mail address or phone.
+ *
+ * @param array $booking the bookings row read before
+ * @return bool
+ */
+function pg_booking_agenda_without_customer($booking)
+{
+    foreach (array('name', 'email', 'phone') as $field) {
+        if (trim((string) ($booking[$field] ?? '')) !== '') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The errors of a change to a booking's customer fields: a name, and the
+ * contact rule of a new booking (pg_booking_agenda_contact_error()). A
+ * booking with no customer yet (a visitor's hold) that is kept or cancelled
+ * asks for neither, as there is nobody to write to; a typed address is still
+ * checked.
+ *
+ * @param array  $booking the bookings row read before
+ * @param string $status  the status it moves to (or keeps)
+ * @param string $name
+ * @param string $email
+ * @param string $phone
+ * @return array field => message
+ */
+function pg_booking_agenda_change_errors($booking, $status, $name, $email, $phone)
+{
+    $errors = array();
+    $spared = in_array((string) $status, array('held', 'cancelled'), true) && pg_booking_agenda_without_customer($booking);
+
+    if (!$spared && (trim((string) $name) === '')) {
+        $errors['name'] = lang('Enter the customer\'s name.');
+    }
+
+    $contact_error = pg_booking_agenda_contact_error($email, $phone);
+
+    if (($contact_error !== '') && (!$spared || (trim((string) $email) !== ''))) {
+        $errors['email'] = $contact_error;
+    }
+
+    return $errors;
+}
+
+/**
  * The label of where a booking was made (bookings.source): the site's
  * booking widget, the panel's agenda or the external API; an unknown value
  * shows as stored.

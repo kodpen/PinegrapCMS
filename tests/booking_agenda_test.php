@@ -199,7 +199,7 @@ function test_booking_agenda_contact_error()
 	pg_assert_same(lang('Enter an e-mail address or a phone number.'), pg_booking_agenda_contact_error(' ', ' '), 'neither');
 	pg_assert_same(lang('Enter a valid e-mail address.'), pg_booking_agenda_contact_error('ayse@', '555'), 'a bad address with a phone');
 
-	pg_assert_contains('pg_booking_agenda_contact_error($email, $phone)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php'), 'the edit screen applies it');
+	pg_assert_contains('pg_booking_agenda_contact_error($email, $phone)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php'), 'a change to a booking applies it (pg_booking_agenda_change_errors())');
 }
 
 function test_booking_agenda_source_label()
@@ -365,4 +365,25 @@ function test_booking_agenda_edit_loads_any_non_zero_id()
 
 	pg_assert_contains('if ($booking_id !== 0) {' . "\n" . '    $booking = db_item("SELECT * FROM bookings', $source, 'a negative id is looked up too');
 	pg_assert_false(strpos($source, '$booking_id > 0') !== false, 'no branch reads only the ids above zero');
+}
+
+// A visitor's hold has no customer yet (the widget holds the time before the
+// details step): cancelling it, or keeping it, asks for no name or contact.
+// Every other change keeps the rules of a new booking.
+function test_booking_agenda_change_errors_spare_a_hold_without_customer()
+{
+	$hold = array('status' => 'held', 'name' => '', 'email' => '', 'phone' => '');
+
+	pg_assert_same(array(), pg_booking_agenda_change_errors($hold, 'cancelled', '', '', ''), 'a hold is cancelled without details');
+	pg_assert_same(array(), pg_booking_agenda_change_errors($hold, 'held', '', '', ''), 'a hold kept as it is');
+	pg_assert_same(array('name', 'email'), array_keys(pg_booking_agenda_change_errors($hold, 'confirmed', '', '', '')), 'a hold confirmed needs the customer');
+	pg_assert_same(array('email'), array_keys(pg_booking_agenda_change_errors($hold, 'cancelled', '', 'ayse@', '')), 'a typed address is still checked');
+
+	$booked = array('status' => 'confirmed', 'name' => 'Ayşe', 'email' => 'ayse@example.com', 'phone' => '');
+
+	pg_assert_same(array('name', 'email'), array_keys(pg_booking_agenda_change_errors($booked, 'cancelled', ' ', '', '')), 'a booking with a customer keeps them');
+	pg_assert_same(array(), pg_booking_agenda_change_errors($booked, 'done', 'Ayşe', '', '555'));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	pg_assert_contains('pg_booking_agenda_change_errors($booking, $status, $name, $email, $phone)', $source, 'the edit screen applies it');
 }
