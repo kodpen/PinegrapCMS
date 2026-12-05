@@ -4082,7 +4082,7 @@ function api_schema() {
 			'handler' => 'api_users_list',
 			'returns' => array('list' => 'User'),
 			'summary' => 'Panel users',
-			'description' => 'The panel accounts as the users screen lists them, for an HR, single sign-on or audit system: role, the stored rights, the linked contact (customer_id), when it was last online, its second factor (two_step) and Google link. No password, hint, token, PIN, key or second-factor secret is ever answered. An administrator owner\'s application reaches every account, a designer\'s only managers and users. Cursor paged by id; there is no updated_since.',
+			'description' => 'The panel accounts as the users screen lists them, for an HR, single sign-on or audit system: role, the stored rights, the linked contact (customer_id), whether it is switched off (disabled), when it was last online, its second factor (two_step) and Google link. No password, hint, token, PIN, key or second-factor secret is ever answered. An administrator owner\'s application reaches every account, a designer\'s only managers and users. Cursor paged by id; there is no updated_since.',
 			'details' => 'role is administrator, designer, manager or user. customer_id is as under GET /customers/{id}. two_step says whether the account signs in with an authenticator app or passkeys and whether its role is required to have one. Roles 0 to 2 hold the module rights by their role; the permissions are what is stored for the user role, which they decide. The reach follows the users screen. There is no updated_since because a sign-in or a second-factor change does not move updated_at.',
 			'params'  => array(
 				array('name' => 'role',        'in' => 'query', 'type' => 'enum', 'values' => array('administrator', 'designer', 'manager', 'user')),

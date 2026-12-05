@@ -413,3 +413,16 @@ function test_api_users_write_checks_the_start_page_only_when_sent()
 	pg_assert_same(9, api_user_start_page_to_check(array('home_page' => '9'), array('start_page_id' => 9)), 'a sent page is');
 	pg_assert_same(0, api_user_start_page_to_check(array('home_page' => '0'), array('start_page_id' => '')), 'a cleared page needs no lookup');
 }
+
+// The update takes disabled (the Account enabled switch), so the User shows
+// it too: an HR or SSO sync reads back whether an account is switched off.
+function test_api_users_present_whether_the_account_is_disabled()
+{
+	pg_assert_true(array_key_exists('disabled', api_user_schema()), 'declared on the User');
+	pg_assert_true(strpos(api_users_select_sql(api_user_optional_columns(array())), 'user_disabled_at') === false, 'never named before the upgrade');
+	pg_assert_contains('user.user_disabled_at', api_users_select_sql(api_user_optional_columns(array('disabled' => true))));
+
+	pg_assert_same(true, api_user_present(api_users_test_row(array('user_disabled_at' => '1801213200')), null)['disabled']);
+	pg_assert_same(false, api_user_present(api_users_test_row(array('user_disabled_at' => '0')), null)['disabled']);
+	pg_assert_same(false, api_user_present(api_users_test_row(), null)['disabled'], 'a row read before the column existed is enabled');
+}

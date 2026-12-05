@@ -141,6 +141,7 @@ function api_user_optional_columns($present = null) {
 
 		$present = array(
 			'created'      => pg_auth_column_exists('user', 'user_created'),
+			'disabled'     => pg_user_has_disabled_at(),
 			'google'       => pg_auth_column_exists('user', 'user_google_id'),
 			'erp'          => pg_user_has_erp_columns(),
 			'erp_readonly' => pg_user_has_erp_readonly_column(),
@@ -152,6 +153,7 @@ function api_user_optional_columns($present = null) {
 
 	return array(
 		'created'      => !empty($present['created']),
+		'disabled'     => !empty($present['disabled']),
 		'google'       => !empty($present['google']),
 		'erp'          => !empty($present['erp']),
 		'erp_readonly' => !empty($present['erp_readonly']),
@@ -173,6 +175,13 @@ function api_users_select_sql($optional) {
 	if ($optional['created']) {
 
 		$columns[] = 'user.user_created';
+
+	}
+
+	// Whether the account is switched off (the Account enabled switch).
+	if ($optional['disabled']) {
+
+		$columns[] = 'user.user_disabled_at';
 
 	}
 
@@ -298,6 +307,7 @@ function api_user_schema() {
 		'customer_id'    => 'integer?',
 		'start_page_id'  => 'integer?',
 		'timezone'       => 'string?',
+		'disabled'       => 'boolean',
 		'permissions'    => 'UserPermissions',
 		'two_step'       => 'UserTwoStep',
 		'google_linked'  => 'boolean',
@@ -398,6 +408,7 @@ function api_user_present($row, $two_step) {
 		'customer_id'    => ((int)$row['user_contact'] > 0) ? (int)$row['user_contact'] : null,
 		'start_page_id'  => ((int)$row['user_home'] > 0) ? (int)$row['user_home'] : null,
 		'timezone'       => ((string)$row['timezone'] !== '') ? (string)$row['timezone'] : null,
+		'disabled'       => ((int)($row['user_disabled_at'] ?? 0) > 0),
 		'permissions'    => api_user_permissions_present($row),
 		'two_step'       => api_user_two_step_present($two_step),
 		'google_linked'  => !empty($row['google_linked']),
