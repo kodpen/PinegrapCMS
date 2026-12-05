@@ -321,3 +321,23 @@ function test_not_found_log_link_to_a_deleted_destination_does_not_answer()
 
 	pg_assert_same(array('g'), pg_not_found_log_pattern_open(array('g'), array('g' => $gone)), 'a pattern is asked for the name');
 }
+
+// A * pattern whose page or file was deleted, or sits in the Recycle Bin,
+// gives pg_short_link_location() no address: pg_short_link_not_found()
+// returns and the address answers 404. The row says the wildcard is broken,
+// not that it answers.
+function test_not_found_log_pattern_to_a_deleted_destination_does_not_answer()
+{
+	pg_assert_same(array('state' => 'pattern', 'id' => 3), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'page', 'page_id' => 5, 'page_name' => 'about')), 'a pattern to a page that is there');
+	pg_assert_same(array('state' => 'pattern', 'id' => 3), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'url', 'url' => '/new/$1')), 'a pattern to an address');
+	pg_assert_same(array('state' => 'gone', 'id' => 3, 'pattern' => true), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'page', 'page_id' => 5, 'page_name' => null)), 'its page was deleted');
+	pg_assert_same(array('state' => 'gone', 'id' => 3, 'pattern' => true), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'file', 'file_id' => 8, 'file_name' => '')), 'its file was deleted');
+	pg_assert_same(array('state' => 'gone', 'id' => 3, 'pattern' => true), pg_not_found_log_pattern_take(array('id' => 3, 'destination_type' => 'page', 'page_id' => 5, 'page_name' => 'pgbin_5_about')), 'its page is in the Recycle Bin');
+
+	$source = not_found_log_test_source('includes/fn/not_found_log.php');
+
+	pg_assert_contains('LEFT JOIN files ON short_links.file_id = files.id
+            WHERE short_links.is_pattern', $source, 'the patterns are read with their page and file');
+
+	pg_assert_contains("!empty(\$answer['pattern'])", not_found_log_test_source('view_not_found_log.php'), 'the screen names the broken wildcard');
+}
