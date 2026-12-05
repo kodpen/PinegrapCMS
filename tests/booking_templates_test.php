@@ -38,6 +38,7 @@ function _test_booking_tpl_list()
 		'pinegrap-brewery' => array('tour_booking', 'book_online'),
 		'pinegrap-cafe'   => array('reservation', 'book_online'),
 		'pinegrap-realestate' => array('viewing', 'book_online'),
+		'pinegrap-sportsclub' => array('trial', 'book_online'),
 	);
 }
 
