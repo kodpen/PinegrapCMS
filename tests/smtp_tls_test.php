@@ -43,15 +43,15 @@ function test_smtp_tls_reason_expired_other_name_issuer_fine()
 	pg_assert_same(array('*.natrohost.com', 'natrohost.com'), $reason['names'], 'and its names, since none covers the host');
 
 	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('mail.shop.test'), $expired), 'mail.shop.test', false, $now);
-	pg_assert_same(array('state' => 'expired', 'expired_on' => '2026-03-01', 'names' => array()), $reason, 'expired, right name');
+	pg_assert_same(array('state' => 'expired', 'expired_on' => '2026-03-01', 'valid_from' => '', 'names' => array()), $reason, 'expired, right name');
 
 	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('*.natrohost.com'), $valid), 'mail.shop.test', false, $now);
-	pg_assert_same(array('state' => 'name', 'expired_on' => '', 'names' => array('*.natrohost.com')), $reason, 'issued for another name');
+	pg_assert_same(array('state' => 'name', 'expired_on' => '', 'valid_from' => '', 'names' => array('*.natrohost.com')), $reason, 'issued for another name');
 
 	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('*.shop.test'), $valid), 'mail.shop.test', false, $now);
 	pg_assert_same('issuer', $reason['state'], 'in date, right name, still failed: the issuer');
 
-	pg_assert_same(array('state' => 'fine', 'expired_on' => '', 'names' => array()), pg_smtp_tls_reason(null, 'mail.shop.test', true, $now), 'verified');
+	pg_assert_same(array('state' => 'fine', 'expired_on' => '', 'valid_from' => '', 'names' => array()), pg_smtp_tls_reason(null, 'mail.shop.test', true, $now), 'verified');
 	pg_assert_same('unknown', pg_smtp_tls_reason(null, 'mail.shop.test', false, $now)['state'], 'no certificate read');
 
 	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array(), $valid, 'Mail.Shop.Test'), 'mail.shop.test', false, $now);
@@ -209,4 +209,27 @@ function test_smtp_tls_reply_line_with_code_alone_ends_the_reply()
 	pg_assert_same(null, pg_smtp_tls_reply_end("\r\n"));
 	pg_assert_same(null, pg_smtp_tls_reply_end("hello\r\n"));
 	pg_assert_same(null, pg_smtp_tls_reply_end(false));
+}
+
+function test_smtp_tls_certificate_not_valid_yet_is_no_issuer_fault()
+{
+	// A certificate whose validity starts after "now" (a fresh one, with this
+	// server's clock behind) fails verification: it is told as not valid
+	// yet, never as an unknown issuer with advice to update the CA bundle.
+	$now = gmmktime(12, 0, 0, 12, 2, 2026);
+	$cert = smtp_tls_test_cert(array('mail.shop.test'), gmmktime(0, 0, 0, 3, 1, 2027));
+	$cert['validFrom_time_t'] = gmmktime(0, 0, 0, 12, 4, 2026);
+
+	$reason = pg_smtp_tls_reason($cert, 'mail.shop.test', false, $now);
+	pg_assert_same('not_yet', $reason['state']);
+	pg_assert_same('2026-12-04', $reason['valid_from']);
+
+	$sentence = pg_smtp_tls_failed_sentence('mail.shop.test', 587, $reason, 465);
+	pg_assert_contains('its certificate is not valid before 2026-12-04', $sentence);
+	pg_assert_contains('Check the date and time of this server', $sentence);
+	pg_assert_false(strpos($sentence, 'CA bundle') !== false, 'not told as an issuer fault');
+
+	// Already valid: still an issuer fault.
+	$cert['validFrom_time_t'] = gmmktime(0, 0, 0, 3, 1, 2026);
+	pg_assert_same('issuer', pg_smtp_tls_reason($cert, 'mail.shop.test', false, $now)['state']);
 }

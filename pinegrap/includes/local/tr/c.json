@@ -1438,6 +1438,7 @@
     "Check that today's feeding times and keeper talks are right on the Today page.": "Bugün sayfasındaki besleme saatlerinin ve bakıcı sohbetlerinin doğru olduğunu kontrol edin.",
     "Check that {var:1} answers": "{var:1} adresinin yanıt verdiğini kontrol et",
     "Check the address": "Adresi denetle",
+    "Check the date and time of this server; if they are right, ask the mail provider when the certificate starts to be valid.": "Bu sunucunun tarih ve saatini kontrol edin; doğruysa posta sağlayıcısına sertifikanın ne zaman geçerli olmaya başladığını sorun.",
     "Check the domain": "Alanı denetleyin",
     "Check the fields marked in red.": "Kırmızıyla işaretli alanları kontrol edin.",
     "Check the fuel level and how to return it, and save the desk's phone number before you drive away.": "Yakıt seviyesine ve aracı hangi seviyede iade edeceğinize bakın, yola çıkmadan ofisin telefon numarasını kaydedin.",

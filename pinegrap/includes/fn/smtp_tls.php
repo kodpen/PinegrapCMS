@@ -195,12 +195,13 @@ function pg_smtp_tls_name_covers($host, $name)
  * @param string     $host
  * @param bool       $verified a handshake with full verification succeeded
  * @param int        $now
- * @return array state (fine | expired | name | issuer | unknown), expired_on (Y-m-d, '' when not expired),
+ * @return array state (fine | expired | not_yet | name | issuer | unknown), expired_on (Y-m-d, '' when not expired),
+ *               valid_from (Y-m-d when its validity has not begun, else ''),
  *               names (the certificate's names when none covers the host, else [])
  */
 function pg_smtp_tls_reason($cert, $host, $verified, $now)
 {
-    $reason = array('state' => 'fine', 'expired_on' => '', 'names' => array());
+    $reason = array('state' => 'fine', 'expired_on' => '', 'valid_from' => '', 'names' => array());
 
     if ($verified) {
         return $reason;
@@ -214,6 +215,12 @@ function pg_smtp_tls_reason($cert, $host, $verified, $now)
 
     if (isset($cert['validTo_time_t']) && ((int) $cert['validTo_time_t'] > 0) && ((int) $cert['validTo_time_t'] < (int) $now)) {
         $reason['expired_on'] = gmdate('Y-m-d', (int) $cert['validTo_time_t']);
+    }
+
+    // Not valid yet: a fresh certificate seen by a server whose clock is
+    // behind fails as surely as an expired one.
+    if (isset($cert['validFrom_time_t']) && ((int) $cert['validFrom_time_t'] > (int) $now)) {
+        $reason['valid_from'] = gmdate('Y-m-d', (int) $cert['validFrom_time_t']);
     }
 
     $names = pg_smtp_tls_cert_names($cert);
@@ -232,6 +239,8 @@ function pg_smtp_tls_reason($cert, $host, $verified, $now)
 
     if ($reason['expired_on'] !== '') {
         $reason['state'] = 'expired';
+    } elseif ($reason['valid_from'] !== '') {
+        $reason['state'] = 'not_yet';
     } elseif (!$covered) {
         $reason['state'] = 'name';
     } else {
@@ -258,6 +267,10 @@ function pg_smtp_tls_reason_text($reason, $host)
 
     if ($reason['state'] === 'expired') {
         return lang(array('string' => 'its certificate expired on {var:1}', 'vars' => array($reason['expired_on'])));
+    }
+
+    if ($reason['state'] === 'not_yet') {
+        return lang(array('string' => 'its certificate is not valid before {var:1}', 'vars' => array($reason['valid_from'])));
     }
 
     if ($reason['state'] === 'name') {
@@ -308,6 +321,10 @@ function pg_smtp_tls_failed_sentence($host, $port, $reason, $sibling_port, $sibl
         $sentence .= ' ' . lang(array('string' => 'Port {var:1} did not verify either.', 'vars' => array((int) $sibling_port)));
     } elseif ($sibling_port !== null) {
         $sentence .= ' ' . lang(array('string' => 'Port {var:1} could not be reached from this server.', 'vars' => array((int) $sibling_port)));
+    }
+
+    if ($reason['state'] === 'not_yet') {
+        return $sentence . ' ' . lang('Check the date and time of this server; if they are right, ask the mail provider when the certificate starts to be valid.');
     }
 
     if ($reason['state'] === 'issuer') {
