@@ -213,3 +213,18 @@ function test_workspace_channel_export_print_poll_question_escaped_once()
 	pg_assert_contains('Poll: R&amp;D budget &lt;2027&gt;? — Yes 2', $html, 'the question is escaped once');
 	pg_assert_false(strpos($html, '&amp;amp;') !== false, 'no entity is escaped twice');
 }
+
+function test_workspace_channel_export_range_last_day_on_a_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Berlin');
+
+	// 25 October 2026 has 25 hours there, 29 March 2026 has 23.
+	$long = ws_channel_export_range('2026-10-25', '2026-10-25');
+	$short = ws_channel_export_range('', '2026-03-29');
+
+	date_default_timezone_set($zone);
+
+	pg_assert_same(90000 - 1, $long['to'] - $long['from'], 'the 25-hour day counts to its end');
+	pg_assert_same('2026-03-29 23:59:59', (new DateTime('@' . $short['to']))->setTimezone(new DateTimeZone('Europe/Berlin'))->format('Y-m-d H:i:s'), 'the 23-hour day ends that day');
+}

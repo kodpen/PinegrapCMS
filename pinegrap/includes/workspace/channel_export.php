@@ -64,8 +64,9 @@ function ws_channel_export_range($from, $to)
             return array_merge($out, array('ok' => false, 'error' => lang('Enter the dates as day, month and year.')));
         }
 
-        // The last day of the range counts to its end.
-        $out[$key] = ($key === 'to') ? ((int) $date->format('U') + 86399) : (int) $date->format('U');
+        // The last day of the range counts to its end, read on the clock: a
+        // day the clocks change on is 23 or 25 hours long.
+        $out[$key] = ($key === 'to') ? (int) $date->setTime(23, 59, 59)->format('U') : (int) $date->format('U');
         $out[$key . '_date'] = $value;
     }
 
