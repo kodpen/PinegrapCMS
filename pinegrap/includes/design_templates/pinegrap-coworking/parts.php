@@ -615,6 +615,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $kinds, $h
                         $link(lang('Amenities'), '{{page:amenities}}', $plain),
                         $link(lang('Meeting Rooms'), '{{page:book_online}}', $plain),
                         $link(lang('Community Events'), '{{page:events}}', $plain),
+                        $link(lang('Event Calendar'), '{{page:event_calendar}}', $plain),
                         $link(lang('Blog'), '{{page:blog}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Contact Us'), '{{page:contact}}', $plain),
