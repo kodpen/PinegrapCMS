@@ -133,7 +133,7 @@
         });
     }
 
-    // A line in place of the conversation: opening, refused, ended.
+    // A line in place of the conversation: opening, refused, ended, asked.
     function note(message, kind) {
         log.textContent = '';
         log.setAttribute('aria-busy', 'false');
@@ -141,7 +141,7 @@
         var box = el('div', 'pg-guest-note' + (kind ? ' pg-guest-note-' + kind : ''));
 
         if (kind) {
-            box.appendChild(icon(kind === 'closed' ? 'bi-door-closed' : 'bi-info-circle'));
+            box.appendChild(icon(kind === 'closed' ? 'bi-door-closed' : (kind === 'ask' ? 'bi-signpost-split' : 'bi-info-circle')));
         }
 
         box.appendChild(el('div', '', message));
@@ -1089,6 +1089,13 @@
             return;
         }
 
+        // Another guest's link in a browser already in a room: the person
+        // chooses; nothing is spent until they open it.
+        if (data.status === 'ask') {
+            ask(data.message);
+            return;
+        }
+
         toast(data.message || t('error'));
     }
 
@@ -1226,18 +1233,51 @@
         window.history.replaceState(null, '', window.location.pathname);
     }
 
-    (token ? post('claim', { token: token }) : post('hello')).then(function (data) {
-        apply(data);
+    function enter(request) {
+        request.then(function (data) {
+            apply(data);
 
-        if (data && data.status === 'ok') {
-            log.scrollTop = log.scrollHeight;
-            schedule();
+            if (data && data.status === 'ok') {
+                log.scrollTop = log.scrollHeight;
+                schedule();
 
-            if (!touchScreen()) {
-                text.focus();
+                if (!touchScreen()) {
+                    text.focus();
+                }
             }
-        }
-    }).catch(function () {
-        close(t('error'));
-    });
+        }).catch(function () {
+            close(t('error'));
+        });
+    }
+
+    // The question, where a refused link's line stands: open the new link
+    // (the room this browser is in is left), or go on in that room and keep
+    // the new link unspent for later or another browser.
+    function ask(message) {
+        note(message, 'ask');
+
+        var actions = el('div', 'pg-guest-note-actions');
+        var open = button('pg-button pg-button-fill', t('switch_open'));
+        var stay = button('pg-button pg-button-quiet', t('switch_stay'));
+
+        actions.appendChild(open);
+        actions.appendChild(stay);
+        log.querySelector('.pg-guest-note').appendChild(actions);
+
+        open.addEventListener('click', function () {
+            open.disabled = true;
+            stay.disabled = true;
+            enter(post('claim', { token: token, switch: 1 }));
+        });
+
+        stay.addEventListener('click', function () {
+            open.disabled = true;
+            stay.disabled = true;
+            enter(post('hello'));
+        });
+
+        open.focus();
+    }
+
+    enter(token ? post('claim', { token: token }) : post('hello'));
 })();
