@@ -278,8 +278,9 @@ function pg_audit_view_value($value)
  *
  * @param mixed $before_json
  * @param mixed $after_json
- * @return array  list of field, before, after (pg_audit_view_value()), and
- *                names_only when either side kept only the names
+ * @return array  list of field, before, after (pg_audit_view_value()),
+ *                before_names_only / after_names_only when that side kept
+ *                only the names, and names_only when either side did
  */
 function pg_audit_view_changes($before_json, $after_json)
 {
@@ -294,6 +295,8 @@ function pg_audit_view_changes($before_json, $after_json)
             'field'      => (string) $field,
             'before'     => pg_audit_view_value(array_key_exists($field, $before['fields']) ? $before['fields'][$field] : null),
             'after'      => pg_audit_view_value(array_key_exists($field, $after['fields']) ? $after['fields'][$field] : null),
+            'before_names_only' => $before['names_only'],
+            'after_names_only'  => $after['names_only'],
             'names_only' => $before['names_only'] || $after['names_only'],
         );
     }
@@ -585,7 +588,7 @@ function pg_audit_view_labels($kind)
             'file'         => lang('File'),
             'offer'        => lang('Offer'),
             'contact'      => lang('Contact'),
-            'api_app'      => lang('Application'),
+            'api_app'      => lang('API application'),
             'api_key'      => lang('API key'),
             'api_device'   => lang('Device'),
             'oauth_client' => lang('OAuth client'),
@@ -593,6 +596,8 @@ function pg_audit_view_labels($kind)
             'privacy_rule' => lang('Retention rule'),
             'privacy_request' => lang('Privacy request'),
             'shipment_problem' => lang('Delivery problem'),
+            'order_pack'   => lang('Pack'),
+            'ws_channel'   => lang('Workspace channel'),
             'style'        => lang('Design'),
             'shared_component' => lang('Shared component'),
             'audit'        => lang('Audit trail'),
@@ -617,6 +622,22 @@ function pg_audit_view_labels($kind)
             'close'   => lang('Closed'),
             'link'    => lang('Download link sent'),
             'download' => lang('Downloaded'),
+            'pack'     => lang('Packed'),
+            // The application review desk (includes/fn/application_*.php).
+            'decision'        => lang('Decision changed'),
+            'waitlist_call'   => lang('Called from the waitlist'),
+            'mail'            => lang('Decision mail sent'),
+            'score'           => lang('Review sent'),
+            'conflict'        => lang('Conflict of interest declared'),
+            'shortlist'       => lang('Shortlist drawn'),
+            'consensus'       => lang('Consensus settled'),
+            'next_round'      => lang('Next round started'),
+            'reviewer_add'    => lang('Reviewer added'),
+            'reviewer_remove' => lang('Reviewer removed'),
+            'assign'          => lang('Reviews given out'),
+            'juror_link'      => lang('Juror link sent'),
+            'fix_link'        => lang('Correction link sent'),
+            'fix'             => lang('Entry corrected'),
         ),
         'source' => array(
             'panel' => lang('Panel'),
