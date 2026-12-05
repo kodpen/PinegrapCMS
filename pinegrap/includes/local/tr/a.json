@@ -7912,6 +7912,7 @@
     "Archived channels": "Arşivlenmiş kanallar",
     "Archived files": "Arşivlenmiş dosyalar",
     "Archived items": "Arşivlenmiş öğeler",
+    "Archived lists are left out: {var:1}.": "Arşivlenmiş listeler alınmaz: {var:1}.",
     "Archived on {var:1}.": "{var:1} üzerinde arşivde.",
     "Archived pages and pages in the Recycle Bin cannot be chosen.": "Arşivlenmiş sayfalar ve Geri Dönüşüm Kutusu'ndaki sayfalar seçilemez.",
     "Archived: closed to visitors (410)": "Arşivde: ziyaretçiye kapalı (410)",

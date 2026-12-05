@@ -214,6 +214,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_links.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/labels.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/board_import_trello.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/board_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/status.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/open_items.php');
