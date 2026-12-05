@@ -115,3 +115,20 @@ function test_common_region_form_type_labels_and_status_row()
 	pg_assert_contains('border-bottom', $row, 'a line under a row that is not the last');
 	pg_assert_false(strpos(pg_common_region_form_status_row('A', 'b'), 'border-bottom') !== false, 'no line under the last row');
 }
+
+// Delete skips the browser's form check and posts whatever the name field
+// holds: the activity log names the stored region, read before the DELETE,
+// never the posted name.
+function test_common_region_delete_logs_the_stored_name()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_common_region.php');
+	$branch = strpos($source, "if ((\$_POST['submit_delete'] ?? '') == 'Delete') {");
+	$end = strpos($source, "} else {", (int) $branch);
+	$delete = ($branch !== false && $end !== false) ? substr($source, $branch, $end - $branch) : '';
+
+	pg_assert_true($delete !== '', 'delete branch');
+	pg_assert_false(strpos($delete, "\$_POST['name']") !== false, 'the posted name is not logged');
+	$read = strpos($delete, "\$stored_name = (string) db_value(\"SELECT cregion_name FROM cregion WHERE cregion_id = '\" . \$id . \"'\");");
+	pg_assert_true($read !== false && $read < strpos($delete, 'pg_cregion_delete($id)'), 'the stored name is read before the DELETE');
+	pg_assert_contains("'vars'=>array(lang('common region'), \$stored_name)", $delete, 'and logged');
+}

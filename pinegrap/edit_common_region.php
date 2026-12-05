@@ -204,10 +204,14 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
             exit();
         }
 
+        // Delete skips the browser's form check, so the posted name may be
+        // blank or edited: the log names the stored one.
+        $stored_name = (string) db_value("SELECT cregion_name FROM cregion WHERE cregion_id = '" . $id . "'");
+
         // The region and the users' access to it.
         pg_cregion_delete($id) or output_error('Query failed');
         
-        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('common region'), $_POST['name']) )), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'{var:1} ({var:2}) was deleted','vars'=>array(lang('common region'), $stored_name) )), $_SESSION['sessionusername']);
         $notice = lang(array('string'=>'{var:1} was deleted successfully','vars'=>lang('Common Region') ));
     } else {
         list($name, $content) = pg_common_region_form_values($_POST);
