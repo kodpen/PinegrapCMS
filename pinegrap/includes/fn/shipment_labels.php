@@ -1906,8 +1906,9 @@ function pg_shipment_label_print_selection($rows, $order_ids)
  * makes its label now gets that one, for one box, read once without
  * waiting (mp_label_create_for_ship_to()); a carrier label service's would
  * be a second shipment of the parcel. An order not completed is not
- * selected; an address pg_shipment_label_create_check() refuses is
- * reported and passed over (pg_shipment_label_bulk_run()).
+ * selected; an address pg_shipment_label_create_check() refuses, or one
+ * with a tracking number already, is reported and passed over
+ * (pg_shipment_label_bulk_run()).
  *
  * @param array $order_ids
  * @param int   $user_id
@@ -1954,7 +1955,12 @@ function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
 
         $check = pg_shipment_label_create_check((int) $ship_to_id);
 
-        return $check['ok'] ? '' : (string) $check['error'];
+        if (!$check['ok']) {
+            return (string) $check['error'];
+        }
+
+        return pg_shipment_label_bulk_numbered_refusal((int) db_value(
+            "SELECT COUNT(*) FROM shipping_tracking_numbers WHERE ship_to_id = '" . (int) $ship_to_id . "'"));
     };
 
     $create = function ($ship_to_id) use (&$marketplaces, $user_id) {
@@ -1964,6 +1970,23 @@ function pg_shipment_label_bulk_create($order_ids, $user_id, $limit = 20)
     };
 
     return pg_shipment_label_bulk_run($addresses, $limit, $check, $create);
+}
+
+/**
+ * The refusal of Create Labels for an address that has a tracking number
+ * already (entered by hand, a CSV upload, an import): its parcel has gone,
+ * and a label would buy a second shipment. The automatic label and the Pack
+ * screen pass over the same addresses; Create Label on the order stays for
+ * a person who means it. Pure.
+ *
+ * @param int $numbers the address's shipping_tracking_numbers rows
+ * @return string '' when the address may go to a service
+ */
+function pg_shipment_label_bulk_numbered_refusal($numbers)
+{
+    return ((int) $numbers > 0)
+        ? lang('An address that has a tracking number already gets no label from Create Labels. Create it from its order if the parcel is to be sent again.')
+        : '';
 }
 
 /**
