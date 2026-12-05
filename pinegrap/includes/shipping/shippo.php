@@ -975,12 +975,11 @@ function pg_label_shippo_label($reference, $format, $account)
         return array('success' => false, 'error' => lang('Shippo has no label for this shipment: it was refunded or never made.'), 'raw' => $read['raw']);
     }
 
+    // Shippo cannot redraw a label: the one it made is given in its own
+    // format, which the answer names. A label row whose download failed at
+    // purchase has no format and asks for the first one (pdf), so a refusal
+    // here left a ZPL label unprintable for good.
     $made = pg_label_shippo_format($read['data']);
-
-    if ($format !== $made) {
-        return array('success' => false, 'error' => lang(array('string' => 'Shippo made this label as {var:1}.', 'vars' => array(strtoupper($made)))));
-    }
-
     $document = pg_label_shippo_download($read['data']);
 
     if ($document['label'] === '') {

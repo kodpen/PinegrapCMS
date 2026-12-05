@@ -361,7 +361,7 @@ function test_carrier_label_shippo_label_reads_the_transaction()
 {
 	carrier_label_shippo_test_stub(array(
 		'GET /transactions/915d94940ea54c3a80cbfa328722f5a1' => array('transaction.json', 'transaction.json', 'transaction_refunded.json'),
-		'GET shippo-delivery-east.s3.amazonaws.com/915d94940ea54c3a80cbfa328722f5a1.pdf' => array('label.pdf'),
+		'GET shippo-delivery-east.s3.amazonaws.com/915d94940ea54c3a80cbfa328722f5a1.pdf' => array('label.pdf', 'label.pdf'),
 	));
 	$pdf = pg_label_call('shippo', 'label', array('915d94940ea54c3a80cbfa328722f5a1', 'pdf', carrier_label_shippo_test_account()));
 	$zpl = pg_label_call('shippo', 'label', array('915d94940ea54c3a80cbfa328722f5a1', 'zpl', carrier_label_shippo_test_account()));
@@ -372,10 +372,36 @@ function test_carrier_label_shippo_label_reads_the_transaction()
 
 	pg_assert_true($pdf['success'], $pdf['error']);
 	pg_assert_same('pdf', $pdf['label_format']);
-	pg_assert_false($zpl['success'], 'the label was made as a PDF');
+	// A label row without a format (its download failed when it was bought)
+	// is asked for the driver's first format: Shippo cannot redraw a label,
+	// so the one it made is given, never a refusal that leaves it unprintable.
+	pg_assert_true($zpl['success'], $zpl['error']);
+	pg_assert_same('pdf', $zpl['label_format'], 'the label was made as a PDF');
 	pg_assert_false($refunded['success']);
 	pg_assert_false($bad['success']);
-	pg_assert_same(4, count($sent), 'nothing sent for a reference that is no id');
+	pg_assert_same(5, count($sent), 'nothing sent for a reference that is no id');
+}
+
+function test_carrier_label_shippo_zpl_label_not_downloaded_at_purchase_is_printed_later()
+{
+	// The ZPL label could not be downloaded when it was bought: the store
+	// asks again for the driver's first format (pdf) and gets the ZPL one.
+	carrier_label_shippo_test_stub(array(
+		'POST /shipments/'                                => array('shipment.json'),
+		'POST /transactions/'                             => array('transaction_zpl.json'),
+		'GET shippo-delivery-east.s3.amazonaws.com/915d94940ea54c3a80cbfa328722f5a1.zpl' => array(array(503, ''), 'label.zpl'),
+		'GET /transactions/915d94940ea54c3a80cbfa328722f5a1' => array('transaction_zpl.json'),
+	));
+	$account = carrier_label_shippo_test_account(array('label_file_type' => 'ZPLII'));
+	$created = pg_label_call('shippo', 'create', array(carrier_label_shippo_test_shipment(), $account));
+	$again = pg_label_call('shippo', 'label', array($created['reference'], 'pdf', $account));
+	carrier_label_shippo_test_done();
+
+	pg_assert_true($created['success'], $created['error']);
+	pg_assert_same('', $created['label']);
+	pg_assert_true($again['success'], $again['error']);
+	pg_assert_same('zpl', $again['label_format']);
+	pg_assert_contains('^XA', $again['label']);
 }
 
 function test_carrier_label_shippo_label_address_off_shippo_hosts_is_not_fetched()
