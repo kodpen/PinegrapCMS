@@ -308,3 +308,12 @@ function test_ws_table_card_links()
 	pg_assert_contains('ws_wtable_card_links(', $code);
 	pg_assert_contains('card_message_id IN (', $code, 'the column is read for the page');
 }
+
+// A row added, deleted or brought back from the bin changes the card's rows
+// and count: its message is touched as for a changed row.
+function test_ws_table_card_follows_row_count()
+{
+	foreach (array('ws_wtable_row_create_write', 'ws_wtable_row_delete', 'ws_wtable_row_restore_write') as $function) {
+		pg_assert_contains('ws_wtable_card_touch(', ws_table_card_test_code($function), $function);
+	}
+}
