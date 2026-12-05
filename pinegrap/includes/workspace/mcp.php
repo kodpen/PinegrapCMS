@@ -1043,6 +1043,27 @@ function ws_mcp_remember($server, $conn, $error)
 }
 
 /**
+ * The conversation a server's row keeps after its tools were read. A read
+ * with a person's own account opened a conversation of its own, which is not
+ * the site's: the row keeps the site's as it was, never that person's version
+ * without its session (the site's next call would skip the handshake and go
+ * out with no session). Pure.
+ *
+ * @param array $server the row before the read
+ * @param array $conn   the connection the read went with (protocol,
+ *                      session, person)
+ * @return array protocol, session_id
+ */
+function ws_mcp_read_conversation($server, $conn)
+{
+    if (!empty($conn['person'])) {
+        return array('protocol' => (string) ($server['protocol'] ?? ''), 'session_id' => (string) ($server['session_id'] ?? ''));
+    }
+
+    return array('protocol' => mb_substr((string) $conn['protocol'], 0, 20), 'session_id' => (string) $conn['session']);
+}
+
+/**
  * Asks a server for its tools again and keeps the list, with the name it
  * gives itself and its instructions. Rules for tools it no longer lists are
  * dropped. On the first read the tools the server marks as reading only are
@@ -1108,10 +1129,11 @@ function ws_mcp_refresh_tools($server, $user_id = 0)
 
     $info = trim(mb_substr(trim((string) ($open['server']['title'] ?? ($open['server']['name'] ?? ''))) . ' ' . trim((string) ($open['server']['version'] ?? '')), 0, 200));
 
-    // A session opened with a person's own account is not the site's.
+    $kept = ws_mcp_read_conversation($server, $conn);
+
     db("UPDATE ws_mcp_servers SET
-            protocol = '" . e(mb_substr($conn['protocol'], 0, 20)) . "',
-            session_id = '" . e($conn['person'] ? '' : $conn['session']) . "',
+            protocol = '" . e($kept['protocol']) . "',
+            session_id = '" . e($kept['session_id']) . "',
             server_info = '" . e($info) . "',
             instructions = '" . e(mb_substr((string) $open['instructions'], 0, 4000)) . "',
             tools = '" . e((string) json_encode($tools, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) . "',

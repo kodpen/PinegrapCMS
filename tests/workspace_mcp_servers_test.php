@@ -45,3 +45,26 @@ function test_workspace_mcp_servers_card_keeps_the_rows_that_ask()
 	pg_assert_same(array('$asks = array();'), $found[0], 'the list is set once, empty; only its rows are written after');
 	pg_assert_contains('$asks[$id] = ', $card, 'each row says whether it asks');
 }
+
+// An administrator who asks for the tools with their own account opens a
+// conversation of their own. The row once kept its version with no session:
+// the next call with the site's account skipped the handshake and went out
+// without a session, which a server that keeps sessions refuses, and every
+// such call failed until the tools were read again with the site's account.
+function test_workspace_mcp_servers_read_with_own_account_keeps_the_sites_conversation()
+{
+	$server = array('protocol' => '2025-06-18', 'session_id' => 'site-session');
+
+	pg_assert_same(array('protocol' => '2025-06-18', 'session_id' => 'site-session'),
+		ws_mcp_read_conversation($server, array('protocol' => '2025-11-25', 'session' => 'own-session', 'person' => true)),
+		'a person\'s conversation leaves the site\'s as it was');
+
+	pg_assert_same(array('protocol' => '', 'session_id' => ''),
+		ws_mcp_read_conversation(array('protocol' => '', 'session_id' => ''), array('protocol' => '2025-06-18', 'session' => 'own-session', 'person' => true)),
+		'never a version without its session');
+
+	pg_assert_same(array('protocol' => '2025-11-25', 'session_id' => 'new-session'),
+		ws_mcp_read_conversation($server, array('protocol' => '2025-11-25', 'session' => 'new-session', 'person' => false)),
+		'the site\'s own read keeps what it agreed on');
+}
+
