@@ -159,6 +159,12 @@ function test_workspace_channel_export_task_line()
 		'number' => 'T-45', 'title' => 'Call back', 'status' => 'Done', 'due' => '', 'people' => array(),
 	)), 'no due date and nobody on it');
 	pg_assert_same('Task: T-46', ws_channel_export_task_line(array('number' => 'T-46', 'hidden' => true)), 'a task the reader may not see');
+	pg_assert_same('Task: T-47 · Proofs · Copy (In progress)', ws_channel_export_task_line(array(
+		'number' => 'T-47', 'title' => 'Proofs', 'status' => 'In progress', 'column' => 'Copy', 'due' => '', 'people' => array(),
+	)), 'a board column of its own named before the status');
+	pg_assert_same('Task: T-48 · Proofs · In progress', ws_channel_export_task_line(array(
+		'number' => 'T-48', 'title' => 'Proofs', 'status' => 'In progress', 'column' => ' ', 'due' => '', 'people' => array(),
+	)), 'a column that says no more than the status adds nothing');
 
 	pg_assert_same('15.11.2026', ws_channel_export_task_due(array('due_date' => '2026-11-15', 'due_time' => '')), 'a day');
 	pg_assert_same('15.11.2026 09:30', ws_channel_export_task_due(array('due_date' => '2026-11-15', 'due_time' => '09:30:00')), 'a day and its time');

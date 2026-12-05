@@ -35,7 +35,7 @@ function ws_stage_api_routes()
     $name = array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => WS_CHANNEL_STAGE_NAME_MAX, 'description' => 'The column\'s name, ' . WS_CHANNEL_STAGE_NAME_MAX . ' characters at most; spaces are folded.');
     $tone = array('name' => 'tone', 'in' => 'body', 'type' => 'enum', 'values' => ws_channel_stage_tones(), 'description' => 'The colour of its dot: ' . $tones . '.');
     $limit = array('name' => 'work_limit', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => WS_CHANNEL_STAGE_LIMIT_MAX, 'description' => 'The open tasks the column should hold at most, shown as "7/5" over it; nothing is refused. 0 for none; a done or cancelled column takes none.');
-    $errors = ' The first change on a board that made no column writes its five columns first. Who may change the channel\'s settings manages its columns (403 forbidden otherwise); a discussion or a guest\'s room has no board (404). A refused value answers 422 validation_failed naming the field.';
+    $errors = ' A dry run\'s detail says what would change (for a delete, tasks_go_to names the column that takes the tasks). The first change on a board that made no column writes its five columns first. Who may change the channel\'s settings manages its columns (403 forbidden otherwise); a discussion or a guest\'s room has no board (404). A refused value answers 422 validation_failed naming the field.';
 
     $add_name = $name;
     $add_name['required'] = true;
@@ -63,7 +63,8 @@ function ws_stage_api_routes()
             'status'      => 201,
             'returns'     => 'WorkspaceBoardColumn',
             'summary'     => 'Add a board column',
-            'description' => 'Adds a column after the last column of its status, as "Add a column" on the Board tab does. cancelled keeps a single column; a board holds ' . WS_CHANNEL_STAGES_MAX . ' at most.' . $errors,
+            'description' => 'Adds a column after the last column of its status, as "Add a column" on the Board tab does. cancelled keeps a single column; a board holds ' . WS_CHANNEL_STAGES_MAX . ' at most.',
+            'details'     => trim($errors),
             'params'      => array(
                 $id,
                 $add_name,
@@ -83,7 +84,8 @@ function ws_stage_api_routes()
             'dry_run'      => true,
             'returns'      => 'WorkspaceBoardColumn',
             'summary'      => 'Change a board column',
-            'description'  => 'Renames a column, gives it another colour or a work limit; only the fields sent change. Its status never changes: add a column of the other status and delete this one. PATCH is accepted beside POST.' . $errors,
+            'description'  => 'Renames a column, gives it another colour or a work limit; only the fields sent change. Its status never changes: add a column of the other status and delete this one. PATCH is accepted beside POST.',
+            'details'     => trim($errors),
             'params'       => array($id, $column, $name, $tone, $limit),
         ),
 
@@ -96,7 +98,8 @@ function ws_stage_api_routes()
             'dry_run'     => true,
             'returns'     => array('list' => 'WorkspaceBoardColumn'),
             'summary'     => 'Move a board column',
-            'description' => 'Moves a column one place left or right among the columns of its own status (the statuses keep their order); answers with the board\'s columns. A column at the edge of its status is 422.' . $errors,
+            'description' => 'Moves a column one place left or right among the columns of its own status (the statuses keep their order); answers with the board\'s columns. A column at the edge of its status is 422.',
+            'details'     => trim($errors),
             'params'      => array($id, $column, array('name' => 'direction', 'in' => 'body', 'type' => 'enum', 'values' => array('left', 'right'), 'required' => true)),
         ),
 
@@ -109,7 +112,8 @@ function ws_stage_api_routes()
             'dry_run'     => true,
             'returns'     => array('list' => 'WorkspaceBoardColumn'),
             'summary'     => 'Delete a board column',
-            'description' => 'Deletes a column; its tasks go to the nearest column of the same status on its left (else on its right), keep their status and send no event. The last column of a status cannot be deleted (422). A dry run\'s detail names the column that takes the tasks. Answers with the board\'s columns.' . $errors,
+            'description' => 'Deletes a column; its tasks go to the nearest column of the same status on its left (else on its right), keep their status and send no event. The last column of a status cannot be deleted (422). Answers with the board\'s columns.',
+            'details'     => trim($errors),
             'params'      => array($id, $column),
         ),
 
