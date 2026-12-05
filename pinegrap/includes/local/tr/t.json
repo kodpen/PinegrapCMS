@@ -10279,6 +10279,7 @@
     "This channel follows the website from the first content to the training.": "Bu kanal web sitesini ilk içerikten eğitime kadar takip eder.",
     "This channel has no board.": "Bu kanalın panosu yok.",
     "This channel is archived. It can be read but not written in.": "Bu kanal arşivlendi. Okunabilir ama yazılamaz.",
+    "This channel is archived: messages are not brought into the Workspace until another channel is chosen.": "Bu kanal arşivlendi: başka bir kanal seçilene kadar mesajlar Workspace'e alınmaz.",
     "This channel is no longer open to you.": "Bu kanal artık size açık değil.",
     "This channel is not about a customer.": "Bu kanal bir müşteriyle ilgili değil.",
     "This channel is shared outside the team: {var:1}. They read everything written in the conversation.": "Bu kanal ekip dışıyla paylaşılıyor: {var:1}. Konuşmada yazılan her şeyi okurlar.",

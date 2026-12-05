@@ -9729,6 +9729,7 @@
     "architect, partner, team, contact": "mimar, ortak, ekip, iletişim",
     "architecture": "mimarlik",
     "archive": "arsiv",
+    "archived": "arşivlendi",
     "are the simple ones.": "en basit olanlardır.",
     "area must be one of the areas tools_find lists.": "area, tools_find'ın listelediği alanlardan biri olmalıdır.",
     "arguments must be an object of the tool's own arguments.": "arguments, aracın kendi argümanlarından oluşan bir nesne olmalıdır.",
