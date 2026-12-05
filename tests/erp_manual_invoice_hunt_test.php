@@ -76,3 +76,20 @@ function test_erp_manual_invoice_hunt_issue_checks_the_card()
 	pg_assert_contains('erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice))',
 		erp_manual_invoice_hunt_body('includes/erp/api_documents.php', 'erp_api_invoices_issue'));
 }
+
+// A delivery note is written only for a sale: a draft opened from one cannot
+// be turned into a purchase bill, which would owe the customer for the goods
+// the note sent out.
+function test_erp_manual_invoice_hunt_waybill_draft_stays_a_sale()
+{
+	$waybills = array(array('id' => 3, 'full_number' => 'PGS2026000000003', 'account_id' => 12, 'account_title' => 'Customer'));
+
+	pg_assert_same('', erp_invoice_waybill_direction_refusal($waybills, 'sales'));
+	pg_assert_same('', erp_invoice_waybill_direction_refusal(array(), 'purchase'), 'no note, no refusal');
+	pg_assert_contains('PGS2026000000003', erp_invoice_waybill_direction_refusal($waybills, 'purchase'));
+
+	pg_assert_contains('erp_invoice_waybill_direction_refusal(',
+		erp_manual_invoice_hunt_body('includes/erp/invoice_manual.php', 'erp_invoice_draft_save'));
+	pg_assert_contains('erp_invoice_waybill_direction_refusal(',
+		erp_manual_invoice_hunt_body('includes/erp/invoice_manual.php', 'erp_invoice_issue'));
+}

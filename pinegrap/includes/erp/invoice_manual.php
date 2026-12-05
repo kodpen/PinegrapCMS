@@ -469,6 +469,32 @@ function erp_invoice_due_date_redated($issue_date, $due_date, $stored_issue_date
 }
 
 /**
+ * Why a draft opened from a delivery note cannot be a purchase, or ''.
+ *
+ * A delivery note is written only for a sale (erp_waybill_invoice_refusal()):
+ * its goods went out to the account, which owes for them. Turned into a
+ * purchase bill, the draft would credit the account instead and move the
+ * goods into stock. Pure.
+ *
+ * @param array  $waybills   erp_waybills_for_invoice() rows
+ * @param string $direction  sales | purchase
+ * @return string
+ */
+function erp_invoice_waybill_direction_refusal($waybills, $direction)
+{
+    if (((string) $direction !== 'purchase') || empty($waybills)) {
+        return '';
+    }
+
+    $first = reset($waybills);
+
+    return lang(array(
+        'string' => 'This draft invoices delivery note {var:1}, which is written for a sale. Keep it a sales invoice, or delete the draft.',
+        'vars' => (string) ($first['full_number'] ?? ''),
+    ));
+}
+
+/**
  * Save a typed invoice as a draft, or rewrite an existing draft.
  *
  * A draft takes no number and posts nothing: it is the header and the lines,
@@ -509,10 +535,17 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         return $fail(lang('The invoice cannot fall due before its date.'), 'due_date');
     }
 
-    // A draft opened from a delivery note stays with the note's account.
-    if (($invoice_id > 0) && function_exists('erp_waybills_for_invoice')
-        && (($refusal = erp_waybill_account_refusal(erp_waybills_for_invoice($invoice_id), (int) $header['account_id'])) !== '')) {
-        return $fail($refusal, 'account_id');
+    // A draft opened from a delivery note stays with the note's account,
+    // and stays a sale.
+    if (($invoice_id > 0) && function_exists('erp_waybills_for_invoice')) {
+        $waybills = erp_waybills_for_invoice($invoice_id);
+
+        if (($refusal = erp_waybill_account_refusal($waybills, (int) $header['account_id'])) !== '') {
+            return $fail($refusal, 'account_id');
+        }
+        if (($refusal = erp_invoice_waybill_direction_refusal($waybills, $header['direction'])) !== '') {
+            return $fail($refusal, 'direction');
+        }
     }
 
     $built = erp_manual_lines_build($data['lines'] ?? array());
@@ -779,11 +812,19 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
         return $fail(lang('That account is passive. Make it active before invoicing it.'));
     }
 
-    // A draft opened from a delivery note goes to the note's account only.
-    if (function_exists('erp_waybills_for_invoice')
-        && (($refusal = erp_waybill_account_refusal(erp_waybills_for_invoice($invoice_id), (int) $invoice['account_id'])) !== '')) {
-        erp_tx_rollback();
-        return $fail($refusal);
+    // A draft opened from a delivery note goes to the note's account only,
+    // as a sale.
+    if (function_exists('erp_waybills_for_invoice')) {
+        $waybills = erp_waybills_for_invoice($invoice_id);
+        $refusal = erp_waybill_account_refusal($waybills, (int) $invoice['account_id']);
+
+        if ($refusal === '') {
+            $refusal = erp_invoice_waybill_direction_refusal($waybills, (string) $invoice['direction']);
+        }
+        if ($refusal !== '') {
+            erp_tx_rollback();
+            return $fail($refusal);
+        }
     }
 
     // A draft saved before the due date was checked against the date.
