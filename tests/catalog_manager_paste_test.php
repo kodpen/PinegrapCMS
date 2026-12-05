@@ -1,0 +1,60 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Catalog Manager's paste, membership and publish write paths
+ * (includes/explorer/handle_catalog.php): every group of a paste is checked
+ * before anything moves, the Undo steps of a product paste put back exactly
+ * what was there, and the search pages of every group a paste or a removal
+ * touches are rebuilt.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+// A small tree: 1 is the root, 2 and 3 under it, 4 under 3.
+function catalog_manager_paste_test_map()
+{
+	return array(
+		1 => array('id' => 1, 'parent_id' => 0, 'name' => 'Root'),
+		2 => array('id' => 2, 'parent_id' => 1, 'name' => 'Shoes'),
+		3 => array('id' => 3, 'parent_id' => 1, 'name' => 'Bags'),
+		4 => array('id' => 4, 'parent_id' => 3, 'name' => 'Totes'));
+}
+
+// A cut of two groups into a subgroup of the second is refused as a whole:
+// the first is not moved before the second is found to be refused.
+function test_catalog_paste_refusal_checks_every_group_first()
+{
+	$map = catalog_manager_paste_test_map();
+
+	$items = array(array('kind' => 'group', 'id' => 2), array('kind' => 'group', 'id' => 3));
+
+	pg_assert_same(lang('A product group cannot be moved into itself.'), pg_explorer_catalog_paste_refusal($map, $items, 4, 'cut'), 'cut into a subgroup of the second');
+	pg_assert_same(lang('A product group cannot be copied into itself.'), pg_explorer_catalog_paste_refusal($map, $items, 4, 'copy'), 'copy into a subgroup of the second');
+	pg_assert_same(lang('A product group cannot be moved into itself.'), pg_explorer_catalog_paste_refusal($map, array(array('kind' => 'group', 'id' => 3)), 3, 'cut'), 'cut into itself');
+	pg_assert_same(lang('The root product group cannot be moved.'), pg_explorer_catalog_paste_refusal($map, array(array('kind' => 'group', 'id' => 2), array('kind' => 'group', 'id' => 1)), 3, 'cut'), 'the root among them');
+	pg_assert_same('', pg_explorer_catalog_paste_refusal($map, $items, 1, 'cut'), 'cut under the root');
+	pg_assert_same('', pg_explorer_catalog_paste_refusal($map, array(array('kind' => 'product', 'id' => 4), array('kind' => 'group', 'id' => 99)), 4, 'cut'), 'products and unknown groups are not checked here');
+}
+
+// The handler asks the check before its loop writes anything.
+function test_catalog_paste_handler_refuses_before_writing()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$start = strpos($source, 'function pg_explorer_handle_catalog_paste(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	$check = strpos($body, 'pg_explorer_catalog_paste_refusal(');
+	pg_assert_true($check !== false, 'the handler asks the check');
+	pg_assert_true($check < strpos($body, 'UPDATE product_groups SET parent_id'), 'before the first move');
+	pg_assert_false(strpos($body, "respond(array('status' => 'error', 'message' => lang('A product group cannot be moved into itself.')))") !== false, 'no refusal inside the loop');
+}

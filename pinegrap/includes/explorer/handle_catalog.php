@@ -583,6 +583,43 @@ function pg_explorer_catalog_recycle_message($message, $binned, $errors)
     return $message;
 }
 
+// Why a paste of these items under the target group must be refused, or ''
+// when it may go ahead. Every group is checked before anything is written: a
+// refusal met halfway through the loop left the groups before it moved, with
+// no Undo step and no search page rebuilt.
+//
+// A cut moves a group, so the root (what everything else hangs from) is
+// refused, and so is a target inside the group itself, which would close the
+// tree into a ring. A copy into itself would find its own fresh copy among
+// the children it copies and nest until the depth cap.
+function pg_explorer_catalog_paste_refusal($map, $items, $target_id, $mode)
+{
+    foreach ((array) $items as $item) {
+
+        if ((is_array($item) == false) || (isset($item['kind']) == false) || ($item['kind'] != 'group')) {
+            continue;
+        }
+
+        $item_id = (int) (isset($item['id']) ? $item['id'] : 0);
+
+        if (($item_id <= 0) || (isset($map[$item_id]) == false)) {
+            continue;
+        }
+
+        if (($mode == 'cut') && ((int) $map[$item_id]['parent_id'] == 0)) {
+            return lang('The root product group cannot be moved.');
+        }
+
+        if (pg_catalog_group_is_within($map, $target_id, $item_id)) {
+            return ($mode == 'cut')
+                ? lang('A product group cannot be moved into itself.')
+                : lang('A product group cannot be copied into itself.');
+        }
+    }
+
+    return '';
+}
+
 // ── Cut / copy and paste ─────────────────────────────────────────
 //
 // The two kinds mean different things here, and the difference is the
@@ -617,18 +654,10 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
-    // A group copied into itself or into one of its subgroups would find its
-    // own fresh copy among the children it copies and nest until the depth
-    // cap, so every group is checked before anything is copied.
-    if ($mode == 'copy') {
+    $refusal = pg_explorer_catalog_paste_refusal($map, $items, $target_id, $mode);
 
-        foreach ($items as $item) {
-
-            if ((isset($item['kind'])) && ($item['kind'] == 'group')
-                && (pg_catalog_group_is_within($map, $target_id, (int) (isset($item['id']) ? $item['id'] : 0)))) {
-                respond(array('status' => 'error', 'message' => lang('A product group cannot be copied into itself.')));
-            }
-        }
+    if ($refusal != '') {
+        respond(array('status' => 'error', 'message' => $refusal));
     }
 
     $moved = 0;
@@ -669,17 +698,8 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
 
             if ($mode == 'cut') {
 
-                // A group cannot be put inside itself or inside one of
-                // its own descendants: the tree would close into a ring
-                // and every walk over it would run until its guard.
-                if (($item_id == $target_id) || (in_array($target_id, pg_catalog_subtree_ids($item_id)))) {
-                    respond(array('status' => 'error', 'message' => lang('A product group cannot be moved into itself.')));
-                }
-
-                if ((int) $map[$item_id]['parent_id'] == 0) {
-                    respond(array('status' => 'error', 'message' => lang('This product group could not be deleted because it is the root product group.')));
-                }
-
+                // The ring and the root were refused before the loop
+                // (pg_explorer_catalog_paste_refusal()).
                 $undo_steps[] = array(
                     'type' => 'paste',
                     'mode' => 'cut',
