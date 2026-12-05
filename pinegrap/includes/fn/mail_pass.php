@@ -148,9 +148,25 @@ function pg_mail_pass($html, $vars = array())
     $html = (string) preg_replace('#<(pre|textarea)\b[^>]*>.*?</\1\s*>(*SKIP)(*FAIL)|\n\s*\n+#is', "\n", $html);
     $bytes = strlen($html);
 
+    // The footer mark as an attribute of a tag: the same words in a
+    // sentence or in another attribute's value are no footer, and the
+    // campaign's own footer with its unsubscribe link must then stay.
+    $has_footer = false;
+
+    if (preg_match_all(pg_mail_pass_tag_pattern(), $html, $tags)) {
+        foreach ($tags[0] as $tag) {
+            $tag = (string) preg_replace('/"[^"]*"|\'[^\']*\'/', '""', $tag);
+
+            if (preg_match('#\sdata-pg-mail-footer[\s=/>]#i', $tag)) {
+                $has_footer = true;
+                break;
+            }
+        }
+    }
+
     return array(
         'html'       => $html,
-        'has_footer' => (bool) preg_match('/\sdata-pg-mail-footer[\s=>]/i', $html),
+        'has_footer' => $has_footer,
         'bytes'      => $bytes,
         'clipped'    => $bytes > pg_mail_pass_clip_bytes(),
     );

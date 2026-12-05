@@ -124,3 +124,11 @@ function test_mail_pass_keeps_blank_lines_of_a_code_block()
 	pg_assert_contains("<pre>line 1\n\nline 3</pre>", $out['html'], 'a code block keeps its blank line');
 	pg_assert_false(strpos($out['html'], "</p>\n\n") !== false, 'blank lines between tags go');
 }
+
+function test_mail_pass_footer_only_from_an_attribute()
+{
+	pg_assert_false(pg_mail_pass('<p>Mark a block with data-pg-mail-footer to keep it.</p>')['has_footer'], 'the words in a sentence are no block');
+	pg_assert_false(pg_mail_pass('<img alt="the data-pg-mail-footer block" src="x.png">')['has_footer'], 'nor in an attribute value');
+	pg_assert_true(pg_mail_pass('<div class="f" data-pg-mail-footer>Address</div>')['has_footer'], 'an attribute without a value');
+	pg_assert_true(pg_mail_pass('<div title="a > b" data-pg-mail-footer="">Address</div>')['has_footer'], 'after a value with a sign');
+}
