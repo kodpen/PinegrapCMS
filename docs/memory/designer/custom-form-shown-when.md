@@ -13,6 +13,7 @@ module: custom_form
 - A hidden field: value set to `''` in the liveform (an upload's `$_FILES` entry emptied), no required/type/rule check, nothing written to the contact (an unanswered question never clears a contact column). Its `form_data` row is stored empty. Submit and save for later alike.
 - `pg_cf_rule_verdict(..., $shown)` returns `hidden` when the rule does not hold (`pg_cf_rule_holds()`).
 - Cascade: a hidden field answers nothing, so a field shown by it is hidden too. Worked out from "all shown" and only ever hiding more, so two fields that show each other cannot flip.
+- A field group's or a step's rule reaches each field in it as `shown_with` and hides it the same way (`custom-form-group-rule.md`).
 - Decision #2450 (a value condition never hides a required control) stays the widgets' rule; a form field's own `required` yields to `shown_when`.
 
 ## And in the browser?
