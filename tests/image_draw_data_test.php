@@ -114,6 +114,43 @@ function test_image_draw_data_check()
 		array('legendAt' => 1, 'limit' => 1, 'size' => 1))), 'the legend under the plot, a row limit and a type size are kept');
 }
 
+// A title is measured as the browser measures it: in UTF-16 units, so a
+// letter outside the Basic Multilingual Plane counts two.
+function test_image_draw_data_title_length_as_the_browser()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+	$face = "\u{1F600}";
+
+	pg_assert_same('data_title', pg_image_draw_data_check(array('title' => str_repeat($face, 61)) + $base)['error'] ?? 'passed', '61 emoji are 122 units');
+	pg_assert_true(pg_image_draw_data_check(array('title' => str_repeat($face, 60)) + $base)['ok'], '60 emoji are 120 units');
+	pg_assert_true(pg_image_draw_data_check(array('title' => str_repeat('ş', 120)) + $base)['ok'], 'a Turkish letter counts one');
+}
+
+// Spaces are the ones JavaScript's \s and trim() know: a no-break space
+// around a figure still leaves a number, a next-line control is no space.
+function test_image_draw_data_spaces_as_the_browser()
+{
+	$base = array('table' => 1, 'label' => 'a', 'values' => array('b'));
+
+	pg_assert_same(array(5.0, 7.0, null), array(pg_image_draw_data_number("5\u{A0}"), pg_image_draw_data_number("\u{3000} 7"), pg_image_draw_data_number("\u{85}7")));
+	pg_assert_same(array('a b', 'x', "a\u{85}b"), array(pg_image_draw_data_text("a\u{A0}\u{A0}b "), pg_image_draw_data_text("\u{FEFF}x"), pg_image_draw_data_text("a\u{85}b")));
+	pg_assert_same('Sales', pg_image_draw_data_check(array('title' => "\u{FEFF}Sales\u{A0}") + $base)['data']['title'], 'the title is trimmed as trim() does');
+
+	$d = pg_image_draw_data_check(array('table' => 1, 'label' => 'a', 'values' => array('b'), 'group' => 'sum'))['data'];
+	$read = pg_image_draw_data_series($d, array(), array(array('cells' => array('a' => 'x', 'b' => "1\u{A0}250")), array('cells' => array('a' => 'x', 'b' => "5\u{A0}"))), array());
+	pg_assert_same(5.0, (float) $read['series'][0]['values'][0], 'a figure with a no-break space after it is summed');
+}
+
+// A number cell is written as JavaScript's String() writes it, the
+// exponent forms and a negative zero included.
+function test_image_draw_data_numbers_as_the_browser()
+{
+	$in = array(1e21, 1e-7, -0.0, 1.5e-7, 123e20, 0.000001, 1e20, 12345678901234567890, -2.5e-9, 0.1 + 0.2, 900.5, 1200.0, -3);
+	$out = array('1e+21', '1e-7', '0', '1.5e-7', '1.23e+22', '0.000001', '100000000000000000000', '12345678901234567000', '-2.5e-9', '0.30000000000000004', '900.5', '1200', '-3');
+
+	pg_assert_same($out, array_map('pg_image_draw_data_text', $in));
+}
+
 // Rows grouped, averaged, sorted and cut as the model's (the same cases as its test).
 function test_image_draw_data_series()
 {
