@@ -12,7 +12,7 @@ description: The WhatsApp and SMS cards' Channel field when the kept channel was
 
 ## What stays as it was?
 - A kept channel hidden from the person (not read, or not an open or private channel) still reads "A channel you do not see", unmarked; saving keeps it (`ws_mail_phone_channel_decide()`).
-- Choosing "No channel" or another channel clears the mark; nothing is saved by drawing the card.
+- Saving the card with "No channel" or another channel clears the mark on the next draw; drawing the card saves nothing.
 
 ## How is it tested?
 - `tests/workspace_mail_phone_test.php`, `test_workspace_mail_phone_channel_archived()`.
