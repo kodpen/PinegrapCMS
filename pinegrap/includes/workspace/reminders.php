@@ -362,7 +362,9 @@ function ws_task_due_at($task)
 }
 
 /**
- * When the task's reminder is to go, 0 for none.
+ * When the task's reminder is to go, 0 for none. A lead of whole days goes
+ * at the same clock time that many days before, so a daylight saving change
+ * in between does not move it an hour; minutes and hours are elapsed time.
  *
  * @param array $task
  * @return int
@@ -379,7 +381,17 @@ function ws_task_remind_target($task)
         return 0;
     }
 
-    return max(1, $due - ((int) $task['remind_minutes'] * 60));
+    $minutes = (int) $task['remind_minutes'];
+
+    if (($minutes > 0) && (($minutes % 1440) === 0)) {
+        $at = strtotime('-' . ($minutes / 1440) . ' days', $due);
+
+        if ($at !== false) {
+            return max(1, (int) $at);
+        }
+    }
+
+    return max(1, $due - ($minutes * 60));
 }
 
 /**
