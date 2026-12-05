@@ -24,22 +24,43 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Whether a feature reads the database: the language redirect when it looks
- * at the visitor's location, and the firewall's country restriction while
- * the firewall is on.
+ * at the visitor's location, the firewall's country restriction while the
+ * firewall is on, and an enabled market (includes/fn/markets_site.php), which
+ * prices a visitor by the country they are in.
  */
 function pg_geo_db_needed()
 {
-    if (defined('LANGUAGE_REDIRECT') && LANGUAGE_REDIRECT
-        && defined('LANGUAGE_REDIRECT_MODE') && (LANGUAGE_REDIRECT_MODE !== 'language')) {
+    $waf = function_exists('waf_setting');
+
+    return pg_geo_db_needed_by(
+        defined('LANGUAGE_REDIRECT') && LANGUAGE_REDIRECT,
+        defined('LANGUAGE_REDIRECT_MODE') ? (string) LANGUAGE_REDIRECT_MODE : 'both',
+        $waf ? waf_mode() : 'off',
+        $waf ? (string) waf_setting('waf_country_mode', 'off') : 'off',
+        function_exists('pg_markets_on') && pg_markets_on());
+}
+
+/**
+ * pg_geo_db_needed() from the settings it reads. Pure.
+ *
+ * @param bool   $redirect_on   the language redirect is on
+ * @param string $redirect_mode language | country | both
+ * @param string $waf_mode      off | monitor | block
+ * @param string $country_mode  off | allow | block
+ * @param bool   $markets_on    an enabled market prices the visitor
+ * @return bool
+ */
+function pg_geo_db_needed_by($redirect_on, $redirect_mode, $waf_mode, $country_mode, $markets_on)
+{
+    if ($redirect_on && ((string) $redirect_mode !== 'language')) {
         return true;
     }
 
-    if (function_exists('waf_setting') && (waf_mode() !== 'off')
-        && in_array((string) waf_setting('waf_country_mode', 'off'), array('allow', 'block'), true)) {
+    if (((string) $waf_mode !== 'off') && in_array((string) $country_mode, array('allow', 'block'), true)) {
         return true;
     }
 
-    return false;
+    return (bool) $markets_on;
 }
 
 /**

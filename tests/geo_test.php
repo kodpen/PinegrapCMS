@@ -253,3 +253,17 @@ function test_geo_edge_sources()
 	pg_assert_same(array('cloudflare'), pg_geo_edge_sources('', '173.245.48.1'));
 	pg_assert_same(array('cloudflare'), pg_geo_edge_sources('', '2400:cb00::1'));
 }
+
+// Every feature that reads the visitor's country asks for the database: the
+// language redirect by location, the firewall's country restriction while
+// the firewall runs, and an enabled market, which prices a visitor by the
+// country they are in.
+function test_geo_db_needed_by()
+{
+	pg_assert_false(pg_geo_db_needed_by(false, 'both', 'off', 'off', false), 'nothing reads it');
+	pg_assert_true(pg_geo_db_needed_by(true, 'country', 'off', 'off', false), 'language redirect by location');
+	pg_assert_false(pg_geo_db_needed_by(true, 'language', 'off', 'off', false), 'language redirect by browser language');
+	pg_assert_true(pg_geo_db_needed_by(false, 'both', 'monitor', 'block', false), 'country restriction');
+	pg_assert_false(pg_geo_db_needed_by(false, 'both', 'off', 'allow', false), 'country restriction, firewall off');
+	pg_assert_true(pg_geo_db_needed_by(false, 'both', 'off', 'off', true), 'an enabled market');
+}
