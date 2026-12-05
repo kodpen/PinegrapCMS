@@ -599,7 +599,7 @@ function erp_api_invoices_issue($params)
         api_fail_validation($refusal, 'account_id');
     }
 
-    $edoc_missing = erp_edoc_invoice_party_missing($invoice);
+    $edoc_missing = erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice));
 
     if (!empty($edoc_missing['fields'])) {
         api_fail_validation(lang(array(

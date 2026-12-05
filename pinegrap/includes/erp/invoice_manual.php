@@ -699,6 +699,32 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 }
 
 /**
+ * A draft as the e-document buyer check at issue reads it.
+ *
+ * A draft carries the copy of its account taken when it was last saved,
+ * and erp_edoc_invoice_party() reads that copy when it has a title. The
+ * issue copies the card as it is now, so the check drops the saved copy and
+ * the card is judged: a card completed after the draft was saved is issued,
+ * and a card emptied since is refused before a number is spent. Pure.
+ *
+ * @param array $invoice  The erp_invoices row
+ * @return array
+ */
+function erp_invoice_issue_party_row($invoice)
+{
+    $invoice = (array) $invoice;
+
+    foreach (array('account_title', 'account_tax_number', 'account_tax_office', 'account_address', 'account_district',
+        'account_city', 'account_state', 'account_postcode', 'account_country_code', 'account_email') as $column) {
+        $invoice[$column] = '';
+    }
+
+    $invoice['account_id'] = (int) ($invoice['account_id'] ?? 0);
+
+    return $invoice;
+}
+
+/**
  * Turn a draft into an issued invoice.
  *
  * Takes the next number of the series, rewrites the header with totals
@@ -768,10 +794,12 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
 
     // A buyer the e-document provider will refuse is caught here, where
     // nothing has happened yet, rather than at the moment of sending. The
-    // copy an invoice carries is taken a few lines below and never changes
-    // afterwards, so a card completed later would not reach a document that
-    // already exists - and the number would already be gone from the series.
-    $edoc_missing = erp_edoc_invoice_party_missing(array_merge($invoice, array('account_id' => (int) $invoice['account_id'])));
+    // copy an invoice carries is taken from the card a few lines below and
+    // never changes afterwards, so a card completed later would not reach a
+    // document that already exists - and the number would already be gone
+    // from the series. The card is what is judged, not the copy the draft
+    // was saved with: that one is replaced by the card at issue.
+    $edoc_missing = erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice));
 
     if (!empty($edoc_missing['fields'])) {
         erp_tx_rollback();

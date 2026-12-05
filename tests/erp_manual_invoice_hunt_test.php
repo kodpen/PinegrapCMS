@@ -1,0 +1,78 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for faults of the invoice typed in by hand
+ * (includes/erp/invoice_manual.php): the e-document buyer check at issue
+ * read the account copy saved with the draft instead of the card the issue
+ * copies.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/products.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
+
+// The body of one function in a source file, up to the next top-level function.
+function erp_manual_invoice_hunt_body($file, $function)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$start = strpos($source, 'function ' . $function . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($source, "\nfunction ", $start + 1);
+
+	return ($end === false) ? substr($source, $start) : substr($source, $start, $end - $start);
+}
+
+// A draft saved before the card was completed carries an empty copy of the
+// account; the check at issue drops the copy so the card is read, the card
+// the issue then copies onto the document.
+function test_erp_manual_invoice_hunt_issue_party_row_drops_the_copy()
+{
+	$row = erp_invoice_issue_party_row(array(
+		'id' => 7,
+		'account_id' => 12,
+		'direction' => 'sales',
+		'doc_type' => 'invoice',
+		'is_internet_sale' => 1,
+		'carrier_title' => 'Carrier',
+		'account_title' => 'Old title',
+		'account_tax_number' => '',
+		'account_tax_office' => '',
+		'account_address' => '',
+		'account_district' => '',
+		'account_city' => '',
+		'account_state' => '',
+		'account_postcode' => '',
+		'account_country_code' => 'TR',
+		'account_email' => '',
+	));
+
+	pg_assert_same('', $row['account_title'], 'the copy is dropped');
+	pg_assert_same('', $row['account_city']);
+	pg_assert_same(12, $row['account_id'], 'the account stays');
+	pg_assert_same('sales', $row['direction']);
+	pg_assert_same(1, $row['is_internet_sale'], 'the document fields stay');
+	pg_assert_same('Carrier', $row['carrier_title']);
+}
+
+// Both the issue and the API's rehearsal of it ask the card, not the copy.
+function test_erp_manual_invoice_hunt_issue_checks_the_card()
+{
+	pg_assert_contains('erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice))',
+		erp_manual_invoice_hunt_body('includes/erp/invoice_manual.php', 'erp_invoice_issue'));
+	pg_assert_contains('erp_edoc_invoice_party_missing(erp_invoice_issue_party_row($invoice))',
+		erp_manual_invoice_hunt_body('includes/erp/api_documents.php', 'erp_api_invoices_issue'));
+}
