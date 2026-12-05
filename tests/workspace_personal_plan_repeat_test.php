@@ -252,3 +252,19 @@ function test_workspace_personal_plan_repeat_time_in_the_skipped_hour()
 		pg_assert_same('03:00', date('H:i', ws_personal_plan_time($plan, 2)['ends_at']), 'the next day is back on its hours');
 	});
 }
+
+function test_workspace_personal_plan_repeat_series_left_without_a_time()
+{
+	$plan = workspace_personal_plan_repeat_row(array('repeat_frequency' => 'weekly', 'starts_at' => strtotime('2026-03-02 10:00:00'), 'ends_at' => strtotime('2026-03-02 11:00:00')));
+	pg_assert_true(ws_personal_plan_has_time($plan, array('2026-03-02')), 'a series without an end always has a time left');
+
+	// Cut before its second time ("This and the following"), the first skipped.
+	$cut = array_merge($plan, array('repeat_until' => ws_personal_plan_cut_until($plan, ws_personal_plan_time($plan, 1))));
+	pg_assert_true(ws_personal_plan_has_time($cut, array()), 'the first time is left');
+	pg_assert_true(!ws_personal_plan_has_time($cut, array('2026-03-02')), 'with it skipped no time is left');
+
+	$three = array_merge($plan, ws_personal_plan_repeat_clean($plan, array('repeat' => 'weekly', 'repeat_end' => 'count', 'repeat_count' => '3')));
+	pg_assert_true(ws_personal_plan_has_time($three, array('2026-03-02', '2026-03-09')), 'one of three times left');
+	pg_assert_true(!ws_personal_plan_has_time($three, array('2026-03-02', '2026-03-09', '2026-03-16')), 'all three taken out');
+	pg_assert_true(ws_personal_plan_has_time(array_merge($plan, array('repeat_frequency' => '')), array('2026-03-02')), 'a plan that does not repeat is its own time');
+}

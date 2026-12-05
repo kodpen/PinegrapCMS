@@ -197,6 +197,23 @@ function ws_personal_plan_times($plan, $from_ts, $to_ts, $skips = array(), $limi
 }
 
 /**
+ * Whether a series still has a time that is not skipped. A plan that does
+ * not repeat is its own time. Pure.
+ *
+ * @param array    $plan
+ * @param string[] $skips
+ * @return bool
+ */
+function ws_personal_plan_has_time($plan, $skips = array())
+{
+    if (!ws_personal_plan_repeats($plan)) {
+        return true;
+    }
+
+    return !empty(ws_personal_plan_times($plan, (int) $plan['starts_at'], PHP_INT_MAX, $skips, 1));
+}
+
+/**
  * The time of a plan that starts on a day, or null. Pure.
  *
  * @param array    $plan
@@ -588,7 +605,26 @@ function ws_personal_plan_series_cut($plan, $time, $to)
     }
 
     db("DELETE FROM ws_personal_plan_skips WHERE plan_id = '" . $plan_id . "' AND day >= '" . e($time['day']) . "'");
-    ws_personal_plan_rearm($plan_id);
+    ws_personal_plan_rearm($plan_id);    ws_personal_plan_drop_if_empty($plan_id);
+}
+
+/**
+ * Removes a series every time of which was taken out or cut off, so no
+ * plan without a time stays on the customer card, in the history or in the
+ * API's list. The times changed out of it before stay as plans of their own.
+ *
+ * @param int $plan_id
+ */
+function ws_personal_plan_drop_if_empty($plan_id)
+{
+    $plan = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $plan_id . "'");
+
+    if (!ws_personal_plan_repeats($plan) || ws_personal_plan_has_time($plan, ws_personal_plan_skips(array((int) $plan_id))[(int) $plan_id] ?? array())) {
+        return;
+    }
+
+    db("UPDATE ws_personal_plans SET repeat_of = 0 WHERE repeat_of = '" . (int) $plan_id . "' AND user_id = '" . (int) $plan['user_id'] . "'");
+    ws_personal_plans_remove(array((int) $plan_id));
 }
 
 /**
@@ -659,6 +695,7 @@ function ws_personal_plan_save_time($viewer, $plan, $data)
     if ($mode === 'one') {
         ws_personal_plan_skip((int) $plan['id'], $time['day']);
         ws_personal_plan_rearm((int) $plan['id']);
+        ws_personal_plan_drop_if_empty((int) $plan['id']);
     } else {
         ws_personal_plan_series_cut($plan, $time, $new_id);
     }
@@ -690,6 +727,7 @@ function ws_personal_plan_delete_time($plan, $mode, $day)
     if ($mode === 'one') {
         ws_personal_plan_skip((int) $plan['id'], $time['day']);
         ws_personal_plan_rearm((int) $plan['id']);
+        ws_personal_plan_drop_if_empty((int) $plan['id']);
     } else {
         ws_personal_plan_series_cut($plan, $time, 0);
     }
