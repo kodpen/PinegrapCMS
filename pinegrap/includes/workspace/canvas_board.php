@@ -162,7 +162,7 @@ function ws_canvas_board_shift($layer, $dx, $dy)
         $layer['x'] = ($layer['x'] + $w / 2 - $dx) - $w / 2;
         $layer['y'] = (($layer['y'] ?? 0) + $h / 2 - $dy) - $h / 2;
 
-        if (!in_array((string) ($layer['type'] ?? ''), array('text', 'sticker', 'image', 'glyph'), true)) {
+        if (!in_array((string) ($layer['type'] ?? ''), array('text', 'sticker', 'image', 'glyph', 'data'), true)) {
             $rot = ws_canvas_board_round((0 + (ws_canvas_board_is_number($layer['rot'] ?? null) ? $layer['rot'] : 0)) * 1e6) / 1e6;
             $rot = fmod(fmod($rot, 360) + 360, 360);
             $rot = ($rot > 180) ? $rot - 360 : $rot;
@@ -420,7 +420,9 @@ function ws_canvas_board_scene_add($doc, $copy)
 
     $doc['scenes'] = array_values($doc['scenes']);
     $at = ws_canvas_board_scene_index($doc, null);
-    $taken = array_column($doc['scenes'], 'id');
+    // An id a scene's name already holds is skipped too, so that name keeps
+    // naming its scene (a scene is found by its id first).
+    $taken = array_merge(array_column($doc['scenes'], 'id'), array_column($doc['scenes'], 'name'));
     $n = count($doc['scenes']) + 1;
 
     while (in_array('s' . $n, $taken, true)) {
@@ -512,14 +514,17 @@ function ws_canvas_board_scene($doc, $op)
             return 'scene';
         }
 
-        foreach ((array) ($doc['scenes'] ?? array()) as $scene) {
-            if (($name !== '') && ((($scene['id'] ?? null) === $name) || (($scene['name'] ?? null) === $name))) {
+        $doc = ws_canvas_board_scene_add($doc, !empty($op['copy']));
+        $at = ws_canvas_board_scene_index($doc, null);
+
+        // Checked once the scenes are made: a canvas of one scene has
+        // become s1 and the new scene has its own id, and no name may be
+        // any scene's id or another scene's name.
+        foreach ($doc['scenes'] as $i => $scene) {
+            if (($name !== '') && ((($scene['id'] ?? null) === $name) || (($i !== $at) && (($scene['name'] ?? null) === $name)))) {
                 return 'scene';
             }
         }
-
-        $doc = ws_canvas_board_scene_add($doc, !empty($op['copy']));
-        $at = ws_canvas_board_scene_index($doc, null);
         $doc['scenes'][$at]['name'] = $name;
 
         if ($duration !== null) {
