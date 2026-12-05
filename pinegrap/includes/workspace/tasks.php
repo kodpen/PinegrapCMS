@@ -1018,6 +1018,11 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         ws_task_progress_refresh($task['id']);
     }
 
+    // A sub-task's new words untie its item: the parent's count follows.
+    if (function_exists('ws_subtask_parent_to_count') && ws_task_work_ready() && (($parent_id = ws_subtask_parent_to_count($task, $clean)) > 0)) {
+        ws_task_progress_refresh($parent_id);
+    }
+
     if (array_key_exists('description', $clean) || array_key_exists('refs', $data)) {
         $tokens = ws_tokens($clean['description'] ?? $task['description']);
 
