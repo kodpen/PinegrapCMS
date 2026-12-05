@@ -101,7 +101,7 @@ function test_render_pass_audit_buttons_run_anonymously()
 	pg_assert_true(strpos($run, "define('PG_ANONYMOUS_RENDER', true);") < strpos($run, "include('init.php');"), 'flag set before init.php');
 	pg_assert_true(strpos($run, 'session_write_close();') < strpos($run, 'pg_seo_analyze_batch('), 'session closed before the structure pass');
 	pg_assert_true(strpos($run, 'session_write_close();') < strpos($run, 'pg_a11y_run('), 'session closed before the accessibility pass');
-	pg_assert_contains("AND (user_role < '3')", $run);
+	pg_assert_contains('pg_user_row_runs_manager_tools(pg_session_manager_row(', $run);
 	pg_assert_contains('validate_token_field();', $run);
 
 	// The screens send their buttons there instead of rendering in their own

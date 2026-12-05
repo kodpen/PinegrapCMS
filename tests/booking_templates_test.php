@@ -39,6 +39,8 @@ function _test_booking_tpl_list()
 		'pinegrap-cafe'   => array('reservation', 'book_online'),
 		'pinegrap-realestate' => array('viewing', 'book_online'),
 		'pinegrap-dealership' => array('test_drive', 'book_online'),
+		'pinegrap-architecture' => array('consultation', 'book_online'),
+		'pinegrap-cityhall' => array('meet', 'book_online'),
 	);
 }
 

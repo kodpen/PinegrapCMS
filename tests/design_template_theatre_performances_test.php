@@ -54,10 +54,10 @@ function test_theatre_performances_pages_and_widgets()
 {
 	$d = _test_thf_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('whats_on', 'past_performances', 'performance', 'performance_new'), array_keys($d['pages']));
-	pg_assert_same(array('performance_form', 'whats_on_list', 'past_performances_list', 'home_performances', 'production_performances', 'performance_detail'),
+	pg_assert_same(array('whats_on', 'past_performances', 'calendar', 'calendar_event', 'performance', 'performance_new'), array_keys($d['pages']));
+	pg_assert_same(array('performance_form', 'whats_on_list', 'past_performances_list', 'home_performances', 'production_performances', 'performance_detail', 'calendar', 'calendar_event'),
 		array_keys($d['widgets']));
-	foreach (array('whats_on', 'past_performances', 'performance') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
+	foreach (array('whats_on', 'past_performances', 'calendar', 'calendar_event', 'performance') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	pg_assert_same('private', $d['pages']['performance_new']['folder'], 'only the staff add a performance');
 	pg_assert_true(!empty($d['pages']['performance_new']['noindex']), 'the staff page is not indexed');
 	foreach ($d['pages'] as $key => $p) {
@@ -234,4 +234,32 @@ function test_theatre_performances_turkish_words()
 		if (preg_match('/\bProductions?\b/', $key)) pg_assert_true(mb_stripos($tr, 'oyun', 0, 'UTF-8') !== false || mb_stripos($tr, 'yapım', 0, 'UTF-8') !== false, "'$key' says oyun or yapım");
 		if (preg_match('/\bPerformances?\b/', $key)) pg_assert_true(mb_stripos($tr, 'temsil', 0, 'UTF-8') !== false, "'$key' says temsil");
 	}
+}
+
+// The theatre's calendar: every calendar of the site by the month, its
+// events opening on the event page, both pages public with a fading
+// section, the calendar linked from What's On and back.
+function test_theatre_performances_calendar()
+{
+	$d = _test_thf_load();
+	$cal = $d['widgets']['calendar'];
+	pg_assert_same('calendar', $cal['page']);
+	pg_assert_same('calendar_view', $cal['config']['regionType']);
+	pg_assert_same(array(), $cal['config']['calendar_ids'], 'every calendar of the site');
+	pg_assert_same('monthly', $cal['config']['default_view']);
+	pg_assert_same('{{tab:calendar_event}}', $cal['config']['event_page_id'], 'an event opens on the event page');
+	pg_assert_true($cal['config']['empty_message'] !== '', 'an empty month says so');
+	$event = $d['widgets']['calendar_event'];
+	pg_assert_same('calendar_event', $event['page']);
+	pg_assert_same('calendar_event_view', $event['config']['regionType']);
+	pg_assert_same('starter', $cal['tree'], 'the editor\'s own calendar layout');
+	pg_assert_same('starter', $event['tree'], 'the editor\'s own event layout, with the reservation');
+	pg_assert_true(!empty($d['pages']['calendar_event']['sitemap']) === false, 'the event page is not in the sitemap');
+	foreach (array('calendar', 'calendar_event') as $key) {
+		$tree = json_encode($d['pages'][$key]['tree']);
+		pg_assert_contains('"templateWidget":"' . $key . '"', $tree, "$key places its widget");
+		pg_assert_contains('"_fx":{"effect":"fade","trigger":"view"}', $tree, "$key: its section fades in");
+	}
+	pg_assert_contains('{{page:calendar}}', json_encode($d['pages']['whats_on']['tree']), 'What\'s On links the calendar');
+	pg_assert_contains('{{page:whats_on}}', json_encode($d['pages']['calendar']['tree']), 'the calendar links What\'s On');
 }

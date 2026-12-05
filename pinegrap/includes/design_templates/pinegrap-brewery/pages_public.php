@@ -396,6 +396,10 @@ $public_pages[] = array(
             )),
         ), $searchable('bw-home-reviews', lang('reviews, opinions, rating, guests'))),
 
+        // The taproom's rating and newest reviews on Google; nothing stands
+        // here until the Places key and the Place ID are saved.
+        $el('div', '', lang('Google Reviews'), array($widget('google_reviews'))),
+
         $el('section', 'py-5 bg-body-tertiary', lang('From the News'), array(
             $container(array(
                 $fx($section_header(lang('News'), lang('From the brewhouse'), lang('All News'), '{{page:blog}}'), $fade_in),
@@ -560,7 +564,69 @@ $public_pages[] = array(
 
 // The home page's lists: its beers (home_beers) and events (home_events)
 // come with the beers and events, its news (home_posts) with the standard
-// pages; this part places no widget of its own.
-$public_widgets = array();
+// pages. This part places the home page's Google reviews.
+$public_widgets = array(
+
+    // The taproom's rating and newest reviews on Google, after what the
+    // guests say. The widget draws nothing until a Places key and the
+    // taproom's Place ID are saved, and this layout shows only while Google
+    // returns reviews. Google asks for each review's author and its link,
+    // and for "Google Maps" beside what is shown without a map.
+    'google_reviews' => array(
+        'page'   => 'home',
+        'slug'   => lang('google-reviews'),
+        'config' => array('regionType' => 'google_reviews'),
+        'tree'   => $widget_root(array(
+            $el('section', 'py-5 border-top', lang('Google Reviews'), array(
+                $container(array(
+                    $fx($el('div', 'd-flex flex-wrap align-items-end justify-content-between gap-3 pb-3 mb-4 border-bottom', lang('Section Header'), array(
+                        $el('div', '', lang('Section Title'), array(
+                            $para(lang('On Google'), 'pbw-eyebrow text-uppercase fw-semibold text-primary mb-1'),
+                            $heading('h2', lang('What the taproom\'s guests rate us'), 'pbw-display h3 mb-0'),
+                        )),
+                        $el('p', 'd-flex align-items-baseline gap-2 mb-0', lang('Rating'), array(
+                            $span('4.8', 'pbw-display fs-2 lh-1', lang('Average Rating'), $bind('__place_rating')),
+                            $icon('bi-star-fill', 'text-warning'),
+                            $el('span', 'small text-body-secondary', lang('Number of ratings'), array(
+                                $span('240', '', lang('Number'), $bind('__place_review_count')),
+                                $span(' ' . lang('ratings'), '', lang('Label')),
+                            )),
+                        )),
+                    )), $fade_in),
+                    $rise($row(array($loop(array($col(array(
+                        $el('figure', 'card h-100 border-0 shadow-sm rounded-4 p-4 mb-0', lang('Review Card'), array(
+                            $el('p', 'd-flex align-items-center gap-1 text-warning mb-2', lang('Review rating'), array(
+                                $icon('bi-star-fill'),
+                                $span('5', 'fw-semibold text-body', lang('Rating'), $bind('__review_rating')),
+                                $span('/5', 'text-body-secondary', lang('Out of')),
+                            )),
+                            $el('blockquote', 'mb-4', lang('Quote'), array(
+                                $el('p', 'pbw-quote mb-0', lang('Review text'), array(), array('text' => lang('Review text'),
+                                    '_bindings' => array('text' => '__review_text', 'eo_visible_if' => 'review_has_text'))),
+                            )),
+                            $el('figcaption', 'd-flex align-items-center gap-2 mt-auto', lang('Source'), array(
+                                $image('', '', 'rounded-circle flex-shrink-0 object-fit-cover', array('width' => '40', 'height' => '40',
+                                    '_attrs' => array($attr('referrerpolicy', 'no-referrer')),
+                                    '_bindings' => array('src' => '__review_author_photo', 'eo_visible_if' => 'review_has_photo'))),
+                                $el('div', 'small', lang('Name and time'), array(
+                                    $link(lang('Author name'), '#', 'd-block fw-semibold link-body-emphasis text-decoration-none', array(),
+                                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_author_url', 'text' => '__review_author_name'))),
+                                    $link(lang('2 weeks ago'), '#', 'link-secondary text-decoration-none', array(),
+                                        array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__review_url', 'text' => '__review_relative_time'))),
+                                )),
+                            )),
+                        )),
+                    ), '6', '4')))), '4'), 120),
+                    $el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2 mt-4 small', lang('Attribution'), array(
+                        $link(lang('See all reviews on Google Maps'), '#', 'fw-semibold link-primary text-decoration-none', array(),
+                            array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__place_maps_url'))),
+                        $span('Google Maps', 'text-body-secondary notranslate', lang('Google attribution'),
+                            array('_attrs' => array($attr('translate', 'no')), '_bindings' => array('text' => '__google_attribution'))),
+                    )),
+                )),
+            ), $show_when('has_reviews')),
+        )),
+    ),
+);
 
 return array('pages' => $public_pages, 'widgets' => $public_widgets);

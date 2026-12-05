@@ -400,11 +400,57 @@ function pg_order_country_spellings($code, array $stored, callable $resolve)
 }
 
 /**
+ * The states of orders with no country that the Sales map credits to one
+ * country (pg_sales_map_country_code() places an empty country by a province
+ * of a country it has a region map for), so that country's link lists them.
+ *
+ * @param string   $code    the ISO code
+ * @param array    $states  the distinct billing_state values of orders with no country
+ * @param callable $resolve (country text, state) => ISO code
+ * @return array states
+ */
+function pg_order_country_empty_states($code, array $states, callable $resolve)
+{
+    $code = strtoupper(trim((string) $code));
+    $found = array();
+
+    foreach ($states as $state) {
+        $state = (string) $state;
+
+        if (($state !== '') && !in_array($state, $found, true) && (strtoupper((string) $resolve('', $state)) === $code)) {
+            $found[] = $state;
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * The condition for one exact billing country from its stored spellings and
+ * the states of its orders with no country.
+ *
+ * @param array $spellings pg_order_country_spellings()
+ * @param array $states    pg_order_country_empty_states()
+ * @return string ' AND (...)'
+ */
+function pg_order_billing_country_exact_where(array $spellings, array $states)
+{
+    $in = "orders.billing_country IN ('" . implode("', '", array_map('escape', $spellings)) . "')";
+
+    if (empty($states)) {
+        return " AND (" . $in . ")";
+    }
+
+    return " AND ((" . $in . ") OR ((orders.billing_country = '') AND (orders.billing_state IN ('" . implode("', '", array_map('escape', $states)) . "'))))";
+}
+
+/**
  * The orders list's condition for one exact billing country
- * (pg_order_country_spellings() over the stored values of orders.billing_country).
+ * (pg_order_country_spellings() over the stored values of orders.billing_country,
+ * and the orders with no country the Sales map credits to it).
  *
  * @param string $code the ISO code
- * @return string ' AND (orders.billing_country IN (...))'
+ * @return string ' AND (...)'
  */
 function pg_order_billing_country_exact_sql($code)
 {
@@ -412,8 +458,9 @@ function pg_order_billing_country_exact_sql($code)
 
     $stored = array_column((array) db_items("SELECT DISTINCT billing_country FROM orders"), 'billing_country');
     $spellings = pg_order_country_spellings($code, $stored, 'pg_sales_map_country_code');
+    $states = array_column((array) db_items("SELECT DISTINCT billing_state FROM orders WHERE billing_country = ''"), 'billing_state');
 
-    return " AND (orders.billing_country IN ('" . implode("', '", array_map('escape', $spellings)) . "'))";
+    return pg_order_billing_country_exact_where($spellings, pg_order_country_empty_states($code, $states, 'pg_sales_map_country_code'));
 }
 
 /**

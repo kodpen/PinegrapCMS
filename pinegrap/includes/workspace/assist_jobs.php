@@ -928,6 +928,13 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
         return;
     }
 
+    // The site may turn every job off (assist_site.php): the box leaves by
+    // its failed arrow and starts none.
+    if (!ws_assist_site_settings()['on']) {
+        $fail(lang('Assistant jobs are turned off in Site Settings'));
+        return;
+    }
+
     // A job of the box still open holds it while its run goes on; one its
     // run left open (cancelled, or ended while it worked) is ended here.
     foreach ((array) db_items("SELECT j.*, COALESCE(r.status, '') AS run_status FROM ws_assist_jobs j LEFT JOIN ws_flow_runs r ON r.id = j.run_id

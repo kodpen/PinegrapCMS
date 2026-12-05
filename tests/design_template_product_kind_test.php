@@ -63,6 +63,18 @@ function test_tpl_product_gift_card_columns()
 	// The catalog maker lays the columns over the product it builds, so the
 	// zones follow the card's own shipping column.
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_contains('_pg_tpl_gift_card_columns($p));', $src, 'the catalog maker applies the card columns');
+	pg_assert_contains('_pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p),', $src, 'the catalog maker applies the card and subscription columns');
+	pg_assert_contains('_pg_tpl_ticket_columns($p, ', $src, 'the catalog maker applies the ticket mark');
 	pg_assert_contains("\$ships = \$product['shippable'] === '1';", $src, 'zones follow the merged shipping column');
+}
+
+// 'gives_tickets' => true marks a product "Gives tickets" where the column
+// exists; nothing otherwise.
+function test_tpl_product_ticket_columns()
+{
+	pg_assert_same(array('gives_tickets' => '1'), _pg_tpl_ticket_columns(array('sku' => 'T', 'gives_tickets' => true), true), 'a ticket product');
+	pg_assert_same(array(), _pg_tpl_ticket_columns(array('sku' => 'T', 'gives_tickets' => true), false), 'no column, no mark');
+	pg_assert_same(array(), _pg_tpl_ticket_columns(array('sku' => 'T'), true), 'another product');
+	pg_assert_same(array(), _pg_tpl_ticket_columns(array('sku' => 'T', 'gives_tickets' => false), true), 'said no');
+	pg_assert_same(array(), _pg_tpl_ticket_columns('T', true), 'not a product');
 }

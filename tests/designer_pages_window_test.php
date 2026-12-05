@@ -267,6 +267,6 @@ function test_designer_pages_window_content_tab_wiring()
 	$host = designer_pages_window_fn($core, '_pgPagesHost');
 	pg_assert_true(strpos($host, "_pgApiPost('content_records', b)") !== false, 'the read');
 	pg_assert_true(strpos($host, '_sdPvAsChoose(c, true);') !== false, 'the record kept as the widget\'s choice');
-	pg_assert_true(strpos($host, "openPreview();\n                _sdRecEdit.want = { node: '' };") !== false, 'the Preview opens and the switch turns on');
+	pg_assert_true(strpos($host, "openPreview();\n") !== false && strpos($host, "_sdRecEdit.want = { node: '', record: parseInt(id, 10) || 0 };") > strpos($host, 'openPreview();'), 'the Preview opens and the switch turns on for that record');
 	pg_assert_true(strpos($host, '.holds(_sdPvAsChoice())') !== false, 'unsaved record changes are asked about first');
 }

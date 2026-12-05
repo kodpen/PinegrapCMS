@@ -6,6 +6,7 @@ module: custom_form
 
 ## Which fields does a duplicated page get?
 - A classic form page (custom form, shipping, billing, express order) copies its rows through `pg_cf_copy_page_fields()` (`includes/fn/custom_form.php`): every column of `form_fields` (quiz answer, RSS role, pattern, rules, translation switch), of `form_field_options` (administrator addresses, upload folder, pick list target moved to the copy's field) and the `target_options` of its choices (`pg_cf_copy_row()`, so a column a later step adds is copied too).
+- Choices and triggers go through `pg_cf_copy_field_choices()`, shared with the product copies and the variant set template (#13392).
 - Before #11453 a column list of its own dropped the quiz answers, RSS roles, patterns, option addresses and targets.
 - A field whose name the copy already has is not copied again: a designed widget on the page wrote it in the first sync. A W22b page (custom form type, widget beside the classic layout) got every field twice.
 

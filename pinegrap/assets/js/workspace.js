@@ -743,6 +743,41 @@
     var BAR_NARROW = window.matchMedia ? window.matchMedia('(max-width: 1099.98px)') : null;
     var BAR_PHONE = window.matchMedia ? window.matchMedia('(max-width: 575.98px)') : null;
 
+    // The timeline rail beside a conversation: shown or hidden as the
+    // person chose, kept in the browser for every channel; with no choice
+    // kept it is shown from 992 px and hidden under it.
+    var RAIL_KEY = 'pg_ws_ctl_rail';
+    var RAIL_NARROW = window.matchMedia ? window.matchMedia('(max-width: 991.98px)') : null;
+    var railKept = null;
+
+    function railShown() {
+        if (railKept !== null) {
+            return railKept;
+        }
+
+        try {
+            var kept = window.localStorage.getItem(RAIL_KEY);
+
+            if ((kept === 'on') || (kept === 'off')) {
+                return kept === 'on';
+            }
+        } catch (error) {
+            // Private mode: the width decides.
+        }
+
+        return !barMatches(RAIL_NARROW);
+    }
+
+    function keepRail(on) {
+        railKept = on;
+
+        try {
+            window.localStorage.setItem(RAIL_KEY, on ? 'on' : 'off');
+        } catch (error) {
+            // Private mode or a full store: the switch still holds for this page.
+        }
+    }
+
     function barMatches(query) {
         return !!(query && query.matches);
     }
@@ -2743,18 +2778,25 @@
                 return;
             }
 
-            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + (item.checked ? ' ws-ctx-checked' : ''));
+            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + ((item.checked && !item.tickEnd) ? ' ws-ctx-checked' : ''));
             entry.type = 'button';
             // One of a set of choices (a notification level): which one is on
             // is said, not only drawn.
-            entry.setAttribute('role', ('checked' in item) ? 'menuitemradio' : 'menuitem');
+            entry.setAttribute('role', ('checked' in item) ? (item.tickEnd ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');
 
             if ('checked' in item) {
                 entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');
             }
 
-            entry.appendChild(icon(item.checked ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
+            // tickEnd: an on/off entry keeps its icon and wears the tick at
+            // the right ("Use as cover"); otherwise the tick takes the icon's
+            // place, one of a set of choices.
+            entry.appendChild(icon((item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
             entry.appendChild(document.createTextNode(item.label));
+
+            if (item.tickEnd && item.checked) {
+                entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));
+            }
             entry.disabled = !!item.disabled;
             entry.addEventListener('click', function (event) {
                 event.preventDefault();
@@ -10580,22 +10622,6 @@
         }).catch(fail);
     }
 
-    // Whether a drawn message's words stand in a bubble: a message's own
-    // text (deleted too), never a card drawn in its place (a note, an
-    // assistant's job, a scheduled action, a mail) nor an empty body under
-    // a file.
-    function bubbleKind(message, body) {
-        if (message.deleted) {
-            return true;
-        }
-
-        if (message.note_card || message.note_group_card || message.assist || message.scheduled) {
-            return false;
-        }
-
-        return String(message.html || '').trim() !== '' && !body.querySelector('.ws-mail-card');
-    }
-
     function featureHelpers() {
         return {
             api: api, t: t, el: el, icon: icon, button: button, avatar: avatar, avatarStack: avatarStack, clear: clear,
@@ -13723,16 +13749,16 @@
             var center = clear(self.center);
 
             // Header, one line: the channel's sign and name, how its work
-            // stands, its department and its customer; then its people,
-            // search, its info, a new task, the workspace's tour and its
-            // menu. The purpose is in the info (showMembers()) and on the
-            // name's tooltip. On a phone the line keeps the way back, the
-            // name and the menu, which then holds the rest.
+            // stands, its department and its customer; then its people, a
+            // new task, search, its info, the calls, the workspace's tour
+            // and its menu. The purpose is in the info (showMembers()) and
+            // on the name's tooltip. On a phone the line keeps the way back,
+            // the name and the menu, which then holds the rest.
             //
-            // The header, the bars under it and the tabs are one card; the
-            // channel's colour is set on the card so every row of it (the
-            // tabs too) sees it: its border, a wash from the sign's side,
-            // the icon tile and the open tab.
+            // The header, the bars under it and the tabs are one block with
+            // no fill or line of its own; the channel's colour is set on it
+            // so every row (the tabs too) sees it: the icon tile and the
+            // open tab take two tones of it.
             var card = el('div', 'ws-channel-card pg-round');
             var head = el('div', 'ws-head ws-head-channel');
             head.appendChild(channelsToggle());
@@ -13766,6 +13792,10 @@
             faces.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(faces);
 
+            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
+            addTask.addEventListener('click', function () { self.newChannelTask(); });
+            actions.appendChild(addTask);
+
             var find = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-search', t('channel_search'));
             find.addEventListener('click', function () { self.searchChannel(); });
             actions.appendChild(find);
@@ -13775,10 +13805,6 @@
             info.classList.toggle('active', !!self.infoOpen);
             info.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(info);
-
-            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-check2-square');
-            addTask.addEventListener('click', function () { self.newChannelTask(); });
-            actions.appendChild(addTask);
 
             // A voice or video call, in a channel of two people or more.
             var callTools = window.PGWsCalls ? window.PGWsCalls.headButtons(channel, { calls: !!CFG.calls, era: !!self.era, thread: !!self.isThread }, callHooks()) : null;
@@ -13964,8 +13990,9 @@
             // conversation's right edge (workspace_conversation_timeline.js),
             // mounted once the pane beside it is made, whose scroll its
             // window follows. The current conversation only: none over an
-            // earlier version. Under 992 px and on the other tabs it stands
-            // in Channel info.
+            // earlier version. Under 992 px it is a thin rail; on the other
+            // tabs it stands in Channel info. The timeline's switch shows or
+            // hides it (railSwitch()).
             var timelineHolder = (window.PGWsConversationTimeline && !self.era && (self.tab === 'messages')) ? el('div', 'ws-ctl') : null;
 
             if (window.PGWsConversationTimeline && !timelineHolder) {
@@ -13974,6 +14001,8 @@
 
             self.root.classList.toggle('ws-ctl-narrow', !!window.PGWsConversationTimeline && !self.era && !timelineHolder);
             center.classList.toggle('ws-has-rail', !!timelineHolder);
+            center.classList.remove('ws-rail-off');
+            self.railPlace = null;
 
             window.requestAnimationFrame(function () {
                 var active = tabs.querySelector('.active');
@@ -14023,7 +14052,7 @@
             self.pane = pane;
             messageKeys(pane);
 
-            if (timelineHolder) {
+            var mountRail = function () {
                 window.PGWsConversationTimeline.mount(timelineHolder, channel, 'rail', {
                     root: self.root,
                     go: function (messageId) { self.timelineGo(messageId); },
@@ -14034,7 +14063,7 @@
                     marks: function () { return self.timelineMarks(); },
                     chips: function (messageId) { return self.timelineChips(messageId); }
                 });
-            }
+            };
 
             self.watchEnd(self.tab === 'messages' ? pane : null);
 
@@ -14045,9 +14074,10 @@
                 self.drawSelectBar();
                 self.fit();
 
-                // The timeline's frame, once the messages stand.
+                // The rail, or the switch alone at the corner; the
+                // timeline's frame once the messages stand.
                 if (timelineHolder) {
-                    window.requestAnimationFrame(function () { window.PGWsConversationTimeline.scrolled(); });
+                    self.railSwitch(center, timelineHolder, mountRail);
                 }
             } else if (self.tab === 'decisions') {
                 self.loadList('ws_channel_decisions', t('no_decisions'));
@@ -14912,9 +14942,9 @@
 
             // The conversation timeline at the foot, under "The
             // conversation", shown while the rail beside the conversation
-            // is not drawn (.ws-ctl-narrow on the screen: under 992 px, set
-            // by workspace_conversation_timeline.js, and on the other tabs,
-            // set by drawCenter()).
+            // is not drawn (.ws-ctl-narrow on the screen: on the other tabs,
+            // set by drawCenter(), or a rail measured at no width, set by
+            // workspace_conversation_timeline.js).
             if (window.PGWsConversationTimeline && !self.era) {
                 var timeline = el('div', 'ws-ctl-section');
                 var timelineHolder = el('div', 'ws-ctl');
@@ -14959,6 +14989,69 @@
         // The counts on the timeline's rail: where the "New" line stands,
         // and each discussion with replies the reader has not seen, among
         // the loaded messages.
+        // The timeline's switch (bi-distribute-vertical, pressed while the
+        // rail is shown). Shown from 992 px it is the last button at the
+        // rail's foot; hidden, and under 992 px in both states, it stands
+        // alone at the conversation's bottom right corner above the writing
+        // box. The choice is kept in the browser for every channel.
+        railSwitch: function (center, holder, mountRail) {
+            var self = this;
+            var button = el('button', 'pg-icon-button pg-icon-button-sm ws-ctl-toggle');
+
+            button.type = 'button';
+            button.appendChild(icon('bi-distribute-vertical'));
+
+            var place = function () {
+                var foot = (railShown() && !barMatches(RAIL_NARROW)) ? holder.querySelector('.ws-ctl-zoom') : null;
+                var to = foot || self.composerWrap;
+
+                button.classList.toggle('ws-ctl-toggle-float', !foot);
+
+                if (to && (button.parentNode !== to)) {
+                    to.appendChild(button);
+                }
+            };
+
+            var set = function (on) {
+                window.PGWsConversationTimeline.unmount('rail');
+                clear(holder);
+                holder.className = 'ws-ctl';
+                holder.hidden = !on;
+                center.classList.toggle('ws-rail-off', !on);
+                center.classList.toggle('ws-has-rail', on);
+                button.setAttribute('aria-pressed', on ? 'true' : 'false');
+                button.title = t(on ? 'ctl_rail_hide' : 'ctl_rail_show');
+                button.setAttribute('aria-label', button.title);
+
+                if (on) {
+                    mountRail();
+                    window.requestAnimationFrame(function () { window.PGWsConversationTimeline.scrolled(); });
+                }
+
+                place();
+            };
+
+            button.addEventListener('click', function () {
+                var on = !railShown();
+
+                keepRail(on);
+                set(on);
+                button.focus();
+            });
+
+            if (!self.railMedia) {
+                self.railMedia = true;
+                barOnMedia(RAIL_NARROW, function () {
+                    if (self.railPlace) {
+                        self.railPlace();
+                    }
+                });
+            }
+
+            self.railPlace = place;
+            set(railShown());
+        },
+
         timelineMarks: function () {
             var self = app;
             var out = [];
@@ -15749,16 +15842,12 @@
             }
 
             // A mail stands as its own card and names its kind ("E-mail",
-            // "Sender not verified") after the time; other words stand in a
-            // bubble as wide as they are (bubbleKind()).
+            // "Sender not verified") after the time; other words stand on
+            // the conversation's surface, with no bubble around them.
             var mailKind = body.querySelector('.ws-mail-card > .ws-mail-card-head > .ws-mail-card-kind');
 
             if (mailKind) {
                 metaTime.parentNode.insertBefore(mailKind, metaTime.nextSibling);
-            }
-
-            if (bubbleKind(message, body)) {
-                body.classList.add('ws-msg-bubble');
             }
 
             // Changed after it was sent: said at its end, where it shows
@@ -16548,7 +16637,35 @@
             var group = self.groupFiles(message);
             var everyone = group ? t('group_delete_confirm', group.length) : t('delete_confirm');
 
-            ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details).then(function (yes) {
+            // A file a task tags stays in the task: the server names the
+            // tasks that keep it, said under the question of a delete for
+            // everyone.
+            var kept = (message.can_delete && (message.file || group))
+                ? api('ws_delete_check', { message_id: message.id }).then(function (data) {
+                    return (data && data.kept) || '';
+                }).catch(function () {
+                    return '';
+                })
+                : Promise.resolve('');
+
+            kept.then(function (line) {
+                if (line) {
+                    var box = el('div', '');
+                    var note = el('p', 'small fg-secondary mb-0', line);
+
+                    note.setAttribute('data-ws-delete-kept', '');
+
+                    if (details) {
+                        box.appendChild(details);
+                        note.className = 'small fg-secondary mt-2 mb-0';
+                    }
+
+                    box.appendChild(note);
+                    details = box;
+                }
+
+                return ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details);
+            }).then(function (yes) {
                 if (!yes) {
                     return;
                 }
@@ -16627,7 +16744,9 @@
                 // No storage: the line simply shows.
             }
 
-            var box = el('div', 'ws-catchup');
+            // A quiet pill in the rounder scope: its buttons are the look's
+            // circles and pills.
+            var box = el('div', 'ws-catchup pg-round');
             var row = el('div', 'ws-catchup-row');
             var text = el('span', 'ws-catchup-text');
 
@@ -16706,7 +16825,7 @@
                 box.appendChild(row);
             }
 
-            var close = button('btn-close ws-catchup-close', '', '', t('close'));
+            var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));
             close.addEventListener('click', function () {
                 try {
                     window.localStorage.setItem(storeKey + ':' + brief.key, '1');
