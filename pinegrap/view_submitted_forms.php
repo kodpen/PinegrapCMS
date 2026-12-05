@@ -838,6 +838,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                     <input type="hidden" name="selection" />
                     ' . pg_list_table_html($list_source, $list_page, lang('Submitted Forms'), $output_bulk_buttons) . '
                 </form>
+                ' . (isset($list_source['columns']['seo']) ? pg_seo_render_run_script() : '') . '
             </div>
         </div>
 </main>

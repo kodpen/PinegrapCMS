@@ -48,8 +48,43 @@ $type = $_GET['type'] ?? '';
 // An id sent as an array counts as not given (it would read as record 1).
 $id = is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0;
 
-if (!in_array($type, array('page', 'product', 'product_group')) || !$id) {
+if (!in_array($type, array('page', 'product', 'product_group', 'record')) || !$id) {
     exit(lang('Sorry, we could not find that record.'));
+}
+
+// A record (a blog post or collection record, includes/fn/seo_record.php):
+// the edit screen's gate (a manager or above, or a user who manages forms
+// and may edit the form's folder), then its stored audit, or with
+// action=structure a fresh one, which renders its record page.
+if ($type == 'record') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+    $record = db_item(
+        "SELECT forms.id, page.page_folder
+        FROM forms
+        LEFT JOIN page ON page.page_id = forms.page_id
+        WHERE forms.id = '" . (int) $id . "'");
+
+    if (!$record) {
+        exit(lang('Sorry, we could not find that record.'));
+    }
+
+    if (($user['role'] > 2) && (!$user['manage_forms'] || !check_edit_access($record['page_folder']))) {
+        log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
+        exit(lang('Access denied.'));
+    }
+
+    if ((($_GET['action'] ?? '') === 'structure') && class_exists('DOMDocument') && pg_seo_structure_schema_ready()) {
+        require_once(dirname(__FILE__) . '/seo_links.php');
+        pg_seo_record_run($id);
+    }
+
+    // Only the checklist: the record's screen and the list's Details panel
+    // already name the record.
+    $seo_row = pg_seo_record_row($id);
+
+    echo pg_seo_record_panel($id) . ($seo_row ? pg_seo_render_fresh_indicators($seo_row, 'record', $id) : '');
+    exit;
 }
 
 // Authorization is per record, not per screen. Without this the id is an
