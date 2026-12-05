@@ -232,3 +232,27 @@ function test_erp_quote_template_events()
 	pg_assert_contains("erp_event('erp.quote_template.saved'", pg_test_function_source('erp_quote_template_save'), 'the save announces');
 	pg_assert_contains("erp_event('erp.quote_template.deleted'", pg_test_function_source('erp_quote_template_delete'), 'the delete announces');
 }
+
+// The template's currency on the wire: its code, or '' for one that names none.
+function test_erp_api_quote_template_currency()
+{
+	$row = array(
+		'id' => 4, 'name' => 'Pack', 'scope' => 'site', 'user_id' => 0, 'updated_at' => 1793404800,
+		'form_data' => json_encode(array('lines' => array(array('description' => 'Labour', 'unit_price' => 100)), 'currency' => 'TRY')),
+	);
+
+	pg_assert_same('TRY', erp_api_quote_template_present($row, 7)['currency'], 'the kept currency');
+	$row['form_data'] = json_encode(array('lines' => array(array('description' => 'Labour', 'unit_price' => 100))));
+	pg_assert_same('', erp_api_quote_template_present($row, 7)['currency'], 'none recorded');
+
+	$routes = erp_api_quote_templates_test_routes();
+	$names = array_column((array) ($routes['erp.quote_templates.save']['params'] ?? array()), 'name');
+	pg_assert_true(in_array('currency', $names, true), 'POST takes an optional currency');
+
+	$source = pg_test_function_source('erp_api_quote_templates_save');
+	pg_assert_contains('erp_quote_template_currency_known(', $source, 'an unknown code is refused');
+
+	pg_assert_true(erp_quote_template_currency_known('try', array('TRY' => 'Lira', 'USD' => 'Dollar')), 'a code the store has');
+	pg_assert_false(erp_quote_template_currency_known('XYZ', array('TRY' => 'Lira')), 'one it does not');
+	pg_assert_false(erp_quote_template_currency_known('', array('TRY' => 'Lira')), 'an empty code');
+}
