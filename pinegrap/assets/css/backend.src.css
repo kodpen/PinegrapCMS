@@ -15546,8 +15546,10 @@ html[data-bs-theme="dark"] .ws-group-icon {
   color: var(--ws-accent);
   font-size: .75rem;
 }
-/* Messages chosen together. */
-.ws-msg-choosable {
+/* Messages chosen together. The tick box has room of its own left of the
+   avatar, on every row: the selector outweighs .ws-msg's padding, which
+   comes later in this file and used to put the box under the avatar. */
+.ws-pane-selecting .ws-msg.ws-msg-choosable {
   cursor: pointer;
   border-radius: var(--ws-radius-sm);
   padding-left: 2rem;
@@ -15563,6 +15565,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
   height: 1rem;
   border: 2px solid var(--pg-border-color);
   border-radius: var(--ws-radius-xs);
+}
+/* A following message has no name line: its box stands level with its one
+   line of text. */
+.ws-pane-selecting .ws-msg-follow.ws-msg-choosable::before {
+  top: .2rem;
 }
 .ws-msg-selected {
   background: rgba(var(--ws-accent-rgb), .1);
@@ -16120,7 +16127,8 @@ html[data-bs-theme="dark"] .ws-group-icon {
    sight: below lg, where the menu is a drawer, and on the mini rail (the
    workspace never hides the menu: main-menu-navigator-screens); the open
    menu shows the list itself. A labelled back
-   arrow, so it is not taken for a second main menu button. */
+   arrow, so it is not taken for a second main menu button. It is the
+   look's quiet pill, with no violet. */
 .ws-channels-toggle {
   display: inline-flex;
   align-items: center;
@@ -16131,16 +16139,17 @@ html[data-bs-theme="dark"] .ws-group-icon {
   min-height: 2rem;
   padding: .25rem .6rem .25rem .35rem;
   border: 0;
-  border-radius: 999px;
-  background: rgba(var(--ws-accent-rgb), .12);
-  color: var(--ws-accent);
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent), inset 0 1px 0 var(--pg-surface-hi);
+  color: var(--pg-fg-body);
   font-size: .8rem;
   font-weight: 600;
   line-height: 1.2;
 }
 .ws-channels-toggle:hover,
 .ws-channels-toggle:focus-visible {
-  background: rgba(var(--ws-accent-rgb), .2);
+  background: var(--pg-hover);
 }
 @media (min-width: 1024px) {
   .software-container.expanded:not(.menu-hidden) .ws-channels-toggle {
@@ -16161,8 +16170,10 @@ html[data-bs-theme="dark"] .ws-group-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The channel's sign: its icon on a soft tile in its colour, and a thin
-   stripe of the colour along the top of the header. */
+/* The channel's sign: its icon on a round tile, gray with no colour
+   chosen. In a channel with a colour the tile is that colour's strongest
+   tone, on the smallest part, and its sign is the colour drawn toward the
+   text colour. */
 .ws-head-icon {
   display: inline-flex;
   align-items: center;
@@ -16171,18 +16182,15 @@ html[data-bs-theme="dark"] .ws-group-icon {
   height: 1.75rem;
   margin-right: .45rem;
   vertical-align: middle;
-  border-radius: var(--ws-radius-sm);
+  border-radius: var(--pg-radius-round);
   background: var(--pg-bg-2);
   color: var(--pg-fg-2);
   font-size: .95rem;
   font-weight: 400;
 }
 .ws-channel-card[data-ws-colored] .ws-head-icon {
-  background: color-mix(in srgb, var(--ws-ch) 16%, transparent);
-  color: var(--ws-ch);
-}
-html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-head-icon {
-  background: color-mix(in srgb, var(--ws-ch) 26%, transparent);
+  background: color-mix(in srgb, var(--ws-ch) var(--pg-tint-from), transparent);
+  color: color-mix(in srgb, var(--ws-ch) 75%, var(--pg-fg-emphasis));
 }
 .ws-head-title .ws-topic {
   font-size: .8rem;
@@ -16196,6 +16204,13 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-head-icon {
   gap: .25rem;
   flex-shrink: 0;
   align-items: center;
+}
+/* A head icon button is the rounder scope's circle with the look's quiet
+   fill at rest. */
+.ws-head-actions .pg-icon-button {
+  width: var(--pg-icon-button-round);
+  height: var(--pg-icon-button-round);
+  background: var(--pg-quiet);
 }
 /* The channel's More menu holds about twenty entries on a phone (the
    header's own buttons move into it) and .ws-app clips what runs past the
@@ -16311,35 +16326,19 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] .ws-head-icon {
   padding: var(--ws-space-3, .75rem) var(--ws-space-4, 1rem);
 }
 /* The channel's shell (drawCenter()): the header, the bars under it (audit
-   or join, guest, share, era) and the tabs are one card, with no rule
-   between its rows. A channel with a colour (--ws-ch, set on the card so
-   the tabs see it too) tints the border and lays a soft wash from the side
-   its sign stands on; one without keeps a plain card. The strengths are
-   custom properties so the dark theme and right to left change only them. */
+   or join, guest, share, era) and the tabs are one block standing on the
+   conversation's surface: no fill, line, shadow or wash of the channel's
+   colour. The colour (--ws-ch, set on the block so the tabs see it too)
+   comes in three tones only: the tile, the chosen tab and the chosen side
+   row; with none chosen they stay gray. The transparent line keeps the
+   block's size. */
 .ws-channel-card {
   flex-shrink: 0;
   margin: var(--ws-space-3, .75rem) var(--ws-space-3, .75rem) 0;
-  border: 1px solid var(--pg-border-color);
+  border: 1px solid transparent;
   border-radius: var(--pg-radius-card);
-  background: var(--pg-card-bg);
-}
-.ws-channel-card[data-ws-colored] {
-  --ws-wash-from: to right;
-  --ws-wash: 15%;
-  --ws-wash-mid: 5%;
-  --ws-edge: 26%;
-  border-color: color-mix(in srgb, var(--ws-ch) var(--ws-edge), var(--pg-border-color));
-  background:
-    linear-gradient(var(--ws-wash-from), color-mix(in srgb, var(--ws-ch) var(--ws-wash), transparent) 0%, color-mix(in srgb, var(--ws-ch) var(--ws-wash-mid), transparent) 38%, transparent 70%),
-    var(--pg-card-bg);
-}
-[dir="rtl"] .ws-channel-card[data-ws-colored] {
-  --ws-wash-from: to left;
-}
-html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
-  --ws-wash: 22%;
-  --ws-wash-mid: 8%;
-  --ws-edge: 40%;
+  background: none;
+  box-shadow: none;
 }
 .ws-channel-card > .ws-head {
   border-bottom: 0;
@@ -16365,6 +16364,12 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
    ring is drawn inside the pill. */
 .ws-channel-card .ws-tabs > .pg-seg-item:focus-visible {
   outline-offset: -2px;
+}
+/* The chosen tab of a channel with a colour: its soft tone and a thin line
+   of it. */
+.ws-channel-card[data-ws-colored] .ws-tabs > .pg-seg-item.active {
+  background: color-mix(in srgb, var(--ws-ch) var(--pg-tint-to), transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ws-ch) var(--pg-tint-line), transparent);
 }
 /* The conversation timeline (workspace_conversation_timeline.js) at the end
    of the tabs row: the card is a grid whose rows span both columns but the
@@ -16682,13 +16687,10 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
   flex-basis: 100%;
   color: var(--pg-fg-3);
 }
-/* The upright rail (board R3 of the rounder look): from 992 px one rail
-   28px wide at the conversation's right edge, in the place of the pane's
-   scrollbar, which is not drawn. It reads from top to bottom, oldest
-   first; each day's name stands upright at the day's start, the bars
-   beside it. Under 992 px it is not drawn: measured at no width, the
-   script marks the screen .ws-ctl-narrow and the timeline stands at the
-   foot of Channel info. A discussion pane, when open, stands to its
+/* The upright rail: one rail at the conversation's right edge, in the
+   place of the pane's scrollbar, which is not drawn. It reads from top to
+   bottom, oldest first. The timeline's switch shows or hides it
+   (.ws-center.ws-rail-off). A discussion pane, when open, stands to its
    right. */
 .ws-pane-row {
   display: flex;
@@ -16699,33 +16701,62 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
   flex: 1 1 auto;
   min-width: 0;
 }
+/* The rail stands at the conversation's right edge at every width, in the
+   pane's scrollbar's place; under 992 px it is the thin rail below. */
 .ws-ctl.ws-ctl-rail {
+  display: flex;
+  flex: none;
+  padding: 6px 6px 6px 0;
+}
+.ws-pane-row > .ws-pane {
+  scrollbar-width: none;
+}
+.ws-center:not(.ws-rail-off) .ws-pane-row > .ws-pane::-webkit-scrollbar {
   display: none;
 }
-@media (min-width: 992px) {
-  .ws-pane-row > .ws-pane {
-    scrollbar-width: none;
-  }
-  .ws-pane-row > .ws-pane::-webkit-scrollbar {
-    display: none;
-  }
-  .ws-ctl.ws-ctl-rail {
-    display: flex;
-    flex: none;
-    padding: 6px 6px 6px 0;
-  }
-  /* The jump to the newest message steps aside from the rail. */
-  .ws-center.ws-has-rail .ws-jump-end {
-    right: calc(1.5rem + 28px);
-  }
+/* With the rail hidden it is not drawn and the conversation draws the
+   browser's thin scrollbar again. */
+.ws-center.ws-rail-off .ws-pane-row > .ws-ctl {
+  display: none;
 }
+.ws-center.ws-rail-off .ws-pane-row > .ws-pane {
+  scrollbar-width: thin;
+}
+/* The timeline's switch: the look's small icon button. Shown, it is the
+   last button at the rail's foot, pressed; hidden, it stands alone at the
+   conversation's bottom right corner above the writing box, where the
+   jump to the newest message stands, and the jump steps aside. */
+.ws-composer-wrap .ws-ctl-toggle-float {
+  position: absolute;
+  right: 1.25rem;
+  bottom: calc(100% + .5rem);
+  z-index: 4;
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-quiet);
+}
+.ws-center.ws-rail-off .ws-jump-end {
+  right: calc(1.25rem + var(--pg-icon-button-size-sm) + .5rem);
+}
+/* A conversation whole on the screen: the strip fills the rail and the
+   window that marks the part on the screen is not drawn. */
+.ws-ctl.ws-ctl-rail.is-whole .ws-ctl-here {
+  display: none;
+}
+/* The jump to the newest message steps aside from the rail. */
+.ws-center.ws-has-rail .ws-jump-end {
+  right: calc(1.5rem + 34px);
+}
+/* The rail is no tube: no fill and no line; its bars stand on the
+   conversation's own surface. */
 .ws-ctl-rail .ws-ctl-bar {
   flex: none;
   flex-direction: column;
-  width: 28px;
+  width: 34px;
   min-width: 0;
   height: auto;
   border-radius: var(--pg-radius-round);
+  background: none;
+  box-shadow: none;
 }
 .ws-ctl-rail .ws-ctl-port {
   border-radius: var(--pg-radius-round) var(--pg-radius-round) 0 0;
@@ -16750,15 +16781,17 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
   min-height: 100%;
 }
 .ws-ctl-rail .ws-ctl-bar:has(.ws-ctl-track:focus-visible) {
-  box-shadow: inset 0 0 0 1px var(--ws-ctl-line), 0 0 0 2px var(--pg-accent);
+  box-shadow: 0 0 0 2px var(--pg-accent);
 }
-/* The zoom buttons: two round icon buttons at the rail's foot. */
+/* The zoom buttons: two round icon buttons at the rail's foot, with no
+   hairline once the tube is gone. */
 .ws-ctl-rail .ws-ctl-zoom {
   flex-direction: column;
+  align-items: center;
   gap: 2px;
   margin: 2px 0 0;
   padding: 3px 0;
-  border-top: 1px solid var(--ws-ctl-line);
+  border-top: 0;
   border-left: 0;
 }
 .ws-ctl-rail .ws-ctl-zoom .pg-icon-button {
@@ -16768,46 +16801,57 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
   top: 8px;
   right: auto;
   bottom: 8px;
-  left: 15px;
-  width: 6px;
+  left: 13px;
+  width: 8px;
   height: auto;
   background: linear-gradient(180deg, var(--pg-quiet) 0%, color-mix(in srgb, var(--pg-fg-2) 18%, transparent) 50%, var(--pg-quiet) 100%);
   background-size: 100% 200%;
 }
+/* A day's hairline is drawn under 992 px only; on the wide rail its name
+   takes its place. */
 .ws-ctl-rail .ws-ctl-day {
+  display: none;
   top: auto;
-  right: 4px;
+  right: 5px;
   bottom: auto;
-  left: 4px;
+  left: 5px;
   width: auto;
   height: 1px;
 }
-/* A day's name upright at its start, reading downwards. */
+/* A day's name reads flat, in the gap between two days. */
 .ws-ctl-rail .ws-ctl-date {
-  left: 2px;
-  writing-mode: vertical-rl;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  margin-top: -13px;
+  background: var(--pg-bg-body);
+  text-align: center;
+  writing-mode: horizontal-tb;
 }
+/* The bars stand in the rail's middle, 8 px wide, round at a run's two
+   ends. */
 .ws-ctl-rail .ws-ctl-turn {
-  left: 15px;
-  width: 6px;
+  left: 13px;
+  width: 8px;
 }
 .ws-ctl-rail .ws-ctl-turn.is-first {
-  border-radius: 3px 3px 0 0;
+  border-radius: 4px 4px 0 0;
 }
 .ws-ctl-rail .ws-ctl-turn.is-last {
-  border-radius: 0 0 3px 3px;
+  border-radius: 0 0 4px 4px;
 }
 .ws-ctl-rail .ws-ctl-turn.is-first.is-last {
-  border-radius: 3px;
+  border-radius: 4px;
 }
 .ws-ctl-rail .ws-ctl-turn[data-mark="decision"]::after {
   top: 50%;
-  left: 0;
+  left: 1px;
   margin: -3px 0 0;
+  box-shadow: 0 0 0 2px var(--pg-bg-body);
 }
 .ws-ctl-rail .ws-ctl-track.is-pointing .ws-ctl-turn.is-on {
-  left: 13px;
-  width: 10px;
+  left: 11px;
+  width: 12px;
 }
 .ws-ctl-rail .ws-ctl-cursor {
   right: 1px;
@@ -16817,23 +16861,23 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
   height: 2px;
   margin: -1px 0 0;
 }
-/* The part of the conversation on the screen: a rounded window across the
-   rail; dragging it moves the conversation. */
+/* The part of the conversation on the screen: a quiet thumb behind the
+   bars with the accent as its line; dragging it moves the conversation. */
 .ws-ctl-rail .ws-ctl-here {
   z-index: 1;
-  right: 2px;
+  right: 7px;
   bottom: auto;
-  left: 2px;
+  left: 7px;
   border-radius: var(--pg-radius-round);
-  background: color-mix(in srgb, var(--pg-accent) 12%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pg-accent) 70%, transparent);
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 55%, transparent);
   opacity: 1;
   cursor: grab;
   pointer-events: auto;
   touch-action: none;
 }
 .ws-ctl-rail .ws-ctl-here.is-held {
-  background: color-mix(in srgb, var(--pg-accent) 20%, transparent);
+  background: color-mix(in srgb, var(--pg-accent) 12%, transparent);
   cursor: grabbing;
 }
 /* A count: where unread messages begin, and a discussion's replies not yet
@@ -16859,6 +16903,73 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
 }
 .ws-ctl-count.is-replies {
   background: var(--pg-tone-amber);
+}
+/* On the rail the count stands on the conversation's surface. */
+.ws-ctl-rail .ws-ctl-count {
+  right: 0;
+  box-shadow: 0 0 0 2px var(--pg-bg-body);
+}
+/* Under 992 px the rail stays at the conversation's right edge, thin: 20 px,
+   bars 6 px, a day as its hairline, no names and no zoom buttons. Channel
+   info holds the timeline on the other tabs only. */
+@media (max-width: 991.98px) {
+  .ws-ctl.ws-ctl-rail {
+    padding: 6px 2px 6px 0;
+  }
+  .ws-ctl-rail .ws-ctl-bar {
+    width: 20px;
+  }
+  .ws-ctl-rail .ws-ctl-turn,
+  .ws-ctl-rail[data-ws-ctl-state="reading"] .ws-ctl-track::before {
+    left: 7px;
+    width: 6px;
+  }
+  .ws-ctl-rail .ws-ctl-turn.is-first {
+    border-radius: 3px 3px 0 0;
+  }
+  .ws-ctl-rail .ws-ctl-turn.is-last {
+    border-radius: 0 0 3px 3px;
+  }
+  .ws-ctl-rail .ws-ctl-turn.is-first.is-last {
+    border-radius: 3px;
+  }
+  .ws-ctl-rail .ws-ctl-track.is-pointing .ws-ctl-turn.is-on {
+    left: 5px;
+    width: 10px;
+  }
+  .ws-ctl-rail .ws-ctl-turn[data-mark="decision"]::after {
+    left: 0;
+  }
+  .ws-ctl-rail .ws-ctl-date {
+    display: none;
+  }
+  .ws-ctl-rail .ws-ctl-day {
+    display: block;
+  }
+  .ws-ctl-rail .ws-ctl-here {
+    right: 2px;
+    left: 2px;
+  }
+  .ws-ctl-rail .ws-ctl-cursor {
+    left: 3px;
+  }
+  .ws-ctl-rail .ws-ctl-zoom {
+    display: none;
+  }
+  .ws-center.ws-has-rail .ws-jump-end,
+  .ws-center.ws-rail-off .ws-jump-end {
+    right: calc(var(--pg-icon-button-touch) + .75rem);
+  }
+  /* The switch is finger-size and stands at the corner in both states;
+     a shown rail ends above it. */
+  .ws-composer-wrap .ws-ctl-toggle-float {
+    right: .25rem;
+    width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
+  }
+  .ws-ctl.ws-ctl-rail {
+    padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .ws-ctl-rail .ws-ctl-here {
@@ -17094,10 +17205,10 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
 .ws-center > .alert {
   flex-shrink: 0;
 }
+/* The catch-up line itself never scrolls: only a long summary does
+   (.ws-catchup-recap). */
 .ws-strip > .ws-catchup {
   flex-shrink: 0;
-  max-height: 40vh;
-  overflow-y: auto;
 }
 .ws-tabs::-webkit-scrollbar {
   display: none;
@@ -17298,22 +17409,6 @@ html[data-bs-theme="dark"] .ws-channel-card[data-ws-colored] {
 .ws-msg-deleted .ws-msg-body {
   font-style: italic;
   color: var(--pg-fg-2);
-}
-/* A message's words in the rounder look: a bubble as wide as its text up
-   to the column, at most 720 px (bubbleKind() in workspace.js). A mail is
-   a card instead. */
-.ws-pane-messages .ws-msg-body.ws-msg-bubble {
-  width: fit-content;
-  max-width: min(100%, 45rem);
-  padding: .35rem .75rem;
-  border-radius: var(--pg-radius-bubble);
-  background: var(--pg-bg-2);
-}
-.ws-pane-messages .ws-msg-bubble code {
-  background: var(--pg-bg-body);
-}
-.ws-pane-messages .ws-msg-bubble + .ws-reactions {
-  margin-top: .35rem;
 }
 /* A mail in a channel: one card with the card's corners, wide enough for
    its foot's five controls on one line. Its kind chip stands after the
@@ -25143,23 +25238,28 @@ button.ws-file-name {
 }
 
 /* The channel's catch-up line (catchupNode()): what came while the reader
-   was away, the way to it, the late tasks, Pinegrap AI's summary. */
+   was away, the way to it, the late tasks, Pinegrap AI's summary. A quiet
+   pill on the conversation's surface in the rounder scope, no line and no
+   colour of its own; with the summary open under it, a card. */
 .ws-catchup {
   margin: .5rem 1rem 0;
-  border: 1px solid color-mix(in srgb, var(--ws-accent) 24%, transparent);
-  border-radius: var(--ws-radius);
-  background: color-mix(in srgb, var(--ws-accent) 7%, var(--pg-bg-body));
+  border: 0;
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-quiet);
 }
+.ws-catchup:has(.ws-catchup-recap:not(:empty)) {
+  border-radius: var(--pg-radius-card);
+}
+/* The row is as high as its buttons, 5 px around them. */
 .ws-catchup-row {
   display: flex;
   align-items: center;
   gap: .5rem;
-  min-height: 2.5rem;
-  padding: .3rem .4rem .3rem .75rem;
+  padding: 5px 5px 5px 14px;
 }
 .ws-catchup-icon {
   flex: 0 0 auto;
-  color: var(--ws-accent);
+  color: var(--pg-fg-2);
 }
 .ws-catchup-text {
   flex: 1 1 auto;
@@ -25180,16 +25280,24 @@ button.ws-file-name {
   font-size: .78rem;
   white-space: nowrap;
 }
+/* As high as the look's icon button (Close beside it): past
+   .pg-button-sm's 28 px, which comes later in this file. */
+.ws-catchup .ws-catchup-action {
+  height: var(--pg-icon-button-size);
+}
+/* Close is the look's icon button (bi-x-lg). */
 .ws-catchup-close {
   flex: 0 0 auto;
-  margin-left: .1rem;
-  font-size: .6rem;
+  color: var(--pg-fg-2);
 }
-/* Pinegrap AI's summary of what was missed, under the line. */
+/* Pinegrap AI's summary of what was missed, under the line: the one part
+   that scrolls when it is long. */
 .ws-catchup-recap {
+  max-height: 40vh;
   margin: 0 .75rem .6rem 2.1rem;
   padding-left: .65rem;
-  border-left: 2px solid color-mix(in srgb, var(--ws-accent) 45%, transparent);
+  overflow-y: auto;
+  border-left: 2px solid var(--pg-field-line);
 }
 .ws-catchup-recap:empty {
   display: none;
@@ -26622,26 +26730,19 @@ button.ws-cal-more {
   }
   .ws-catchup-row {
     gap: .35rem;
-    min-height: 2.25rem;
-    padding: .2rem .3rem .2rem .6rem;
+    padding: 2px 2px 2px 12px;
   }
   .ws-catchup-label {
     display: none;
   }
-  /* Buttons a finger hits (2.5rem, like the composer's) inside the thin
-     line: the negative margins keep the row's height. */
+  /* An action keeps its icon only: the look's icon button size (the
+     rounder scope's 40 px touch circle here) with the quiet button's
+     fill. No negative margin: the row is as high as its buttons, so the
+     line never scrolls. */
   .ws-catchup-action {
-    min-width: 2.5rem;
-    min-height: 2.5rem;
-    margin-block: -.35rem;
+    width: var(--pg-icon-button-size);
     justify-content: center;
-    padding: .2rem .45rem;
-  }
-  .ws-catchup-close {
-    min-width: 2.5rem;
-    min-height: 2.5rem;
-    margin-block: -.35rem;
-    mask-size: .6rem;
+    padding: 0;
   }
   .ws-catchup-text strong {
     display: none;
@@ -27860,6 +27961,12 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   box-shadow: var(--pg-thumb-shadow);
   color: var(--pg-fg-emphasis);
   font-weight: inherit;
+}
+/* The open entry of a channel with a colour: that colour's softest tone,
+   no line. */
+.ws-menu-side .ws-channel-link.active[data-ws-colored] {
+  background: color-mix(in srgb, var(--ws-ch) var(--pg-tint-select), transparent);
+  box-shadow: none;
 }
 .ws-menu-side .ws-channel-link.ws-unread {
   color: var(--pg-fg-emphasis);

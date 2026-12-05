@@ -399,6 +399,22 @@ $public_pages[] = array(
                 $row($point_cols, '4'),
             )),
         ), $searchable('cy-points', lang('opening hours, address, office, citizen desk, branch'))),
+        // A free time at a desk instead of a wait, and the points on the
+        // contact page's map.
+        $el('section', 'py-5 border-top bg-body-tertiary', lang('Book a Desk Appointment'), array(
+            $container(array(
+                $fx($el('div', 'd-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Text'), array(
+                    $el('div', '', lang('Text'), array(
+                        $heading('h2', lang('Skip the wait at the desk'), 'pcy-display h4 mb-1'),
+                        $para(lang('Book a free time at the citizen desk, the civil registry or the permits desk, and a clerk is ready for you when you arrive.'), 'text-body-secondary mb-0'),
+                    )),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('Book a Desk Appointment'), '{{page:book_online}}', 'btn btn-primary px-4 text-nowrap'),
+                        $link(lang('See them on the map'), '{{page:contact}}#getting-here', 'btn btn-outline-primary px-4 text-nowrap'),
+                    )),
+                )), array('effect' => 'slide-up', 'trigger' => 'view')),
+            )),
+        )),
         $ask_band(lang('Cannot come in person?'), lang('Most requests can be sent online and followed from your account.')),
     )),
 );
