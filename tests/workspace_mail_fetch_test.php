@@ -29,13 +29,13 @@ function test_workspace_mail_fetch_plan()
 	$added = gmmktime(10, 0, 0, 10, 28, 2026);
 	$box = array('uidvalidity' => 0, 'last_uid' => 0, 'created_at' => $added, 'ok_at' => 0);
 
-	pg_assert_same(array('reset' => true, 'criteria' => 'SINCE 27-Oct-2026'), ws_mail_fetch_plan($box, array('uidvalidity' => 1700)), 'a first read from the day before the box was added');
+	pg_assert_same(array('reset' => true, 'criteria' => 'UNDELETED SINCE 27-Oct-2026'), ws_mail_fetch_plan($box, array('uidvalidity' => 1700)), 'a first read from the day before the box was added');
 
 	$box = array('uidvalidity' => 1700, 'last_uid' => 41, 'created_at' => $added, 'ok_at' => gmmktime(9, 0, 0, 11, 5, 2026));
 
-	pg_assert_same(array('reset' => false, 'criteria' => 'UID 42:*'), ws_mail_fetch_plan($box, array('uidvalidity' => 1700)), 'past the last UID');
-	pg_assert_same(array('reset' => true, 'criteria' => 'SINCE 4-Nov-2026'), ws_mail_fetch_plan($box, array('uidvalidity' => 1800)), 'a renumbered folder from the day before the last good read');
-	pg_assert_same('SINCE 27-Oct-2026', ws_mail_fetch_plan(array_merge($box, array('ok_at' => 0)), array('uidvalidity' => 1800))['criteria'], 'never read well: from the box\'s day');
+	pg_assert_same(array('reset' => false, 'criteria' => 'UNDELETED UID 42:*'), ws_mail_fetch_plan($box, array('uidvalidity' => 1700)), 'past the last UID');
+	pg_assert_same(array('reset' => true, 'criteria' => 'UNDELETED SINCE 4-Nov-2026'), ws_mail_fetch_plan($box, array('uidvalidity' => 1800)), 'a renumbered folder from the day before the last good read');
+	pg_assert_same('UNDELETED SINCE 27-Oct-2026', ws_mail_fetch_plan(array_merge($box, array('ok_at' => 0)), array('uidvalidity' => 1800))['criteria'], 'never read well: from the box\'s day');
 }
 
 function test_workspace_mail_fetch_candidates()

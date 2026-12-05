@@ -43,7 +43,10 @@ define('WS_MAIL_FETCH_MAX_BYTES', 26214400);
  * renumbered (UIDVALIDITY changed), reads by date from the day before it was
  * added (or before its last good read), so years of old mail are not brought
  * in; otherwise every mail past the last UID, read or not, so mail somebody
- * opened in a mail program still reaches the channel.
+ * opened in a mail program still reaches the channel. Mail marked \Deleted
+ * and not yet expunged is never read: a person deleted it in a mail program,
+ * or a move without UID MOVE and UIDPLUS left the original behind, which a
+ * renumbered folder's date search would bring in and move a second time.
  *
  * @param array $box      uidvalidity, last_uid, created_at, ok_at
  * @param array $selected pg_imap_select(): uidvalidity
@@ -56,10 +59,10 @@ function ws_mail_fetch_plan($box, $selected)
     if (($known === 0) || ($known !== (int) $selected['uidvalidity'])) {
         $from = (($known !== 0) && ((int) $box['ok_at'] > 0)) ? (int) $box['ok_at'] : (int) $box['created_at'];
 
-        return array('reset' => true, 'criteria' => 'SINCE ' . pg_imap_search_date(max(0, $from - 86400)));
+        return array('reset' => true, 'criteria' => 'UNDELETED SINCE ' . pg_imap_search_date(max(0, $from - 86400)));
     }
 
-    return array('reset' => false, 'criteria' => 'UID ' . ((int) $box['last_uid'] + 1) . ':*');
+    return array('reset' => false, 'criteria' => 'UNDELETED UID ' . ((int) $box['last_uid'] + 1) . ':*');
 }
 
 /**
