@@ -353,3 +353,26 @@ function test_record_new_without_title()
 	$js = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_newrecord.js'));
 	pg_assert_true(strpos($js, "if (S.set.title && !String(values[S.set.title] || '').trim()) {") !== false, 'the Title is asked for only when the window drew one');
 }
+
+// A choice shows its options' labels, as Add Submitted Form and the site do;
+// the value is what is sent and checked.
+function test_record_new_choice_labels()
+{
+	list($io) = pg_test_rec_new_io();
+	$fields = $io['fields'];
+	$io['fields'] = function ($form) use ($fields) {
+		$all = $fields($form);
+		$all[2]['labels'] = array('Latest news', '');
+
+		return $all;
+	};
+	$read = pg_rec_new_read(array('role' => '1'), array('form' => 11, 'page' => 7), $io);
+	pg_assert_same(array('News', 'Notes'), $read['fields'][2]['options'], 'the values');
+	pg_assert_same(array('Latest news', 'Notes'), $read['fields'][2]['labels'], 'a label, else the value');
+	pg_assert_same(array(), $read['fields'][0]['labels'], 'no choice, no labels');
+
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/record_new.php');
+	pg_assert_true(strpos($src, 'SELECT value, label, default_selected FROM form_field_options') !== false, 'the option rows\' labels are read');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_newrecord.js');
+	pg_assert_true(strpos($js, "'>' + esc((f.labels && f.labels[i]) || o) + '</option>'") !== false, 'the list shows the labels');
+}

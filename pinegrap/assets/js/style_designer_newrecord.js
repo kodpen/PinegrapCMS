@@ -74,7 +74,7 @@ StyleDesigner.definePart('newrecord', function (K) {
         var at = ' id="sd-nr-f' + f.id + '" data-field="' + f.id + '"' + (last ? ' data-last="1"' : '') + bad;
         if (f.control === 'choice') {
             return '<select class="sd-nc-input"' + at + '><option value="">' + esc(_sdT('Choose…')) + '</option>' +
-                   f.options.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+                   f.options.map(function (o, i) { return '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + esc((f.labels && f.labels[i]) || o) + '</option>'; }).join('') + '</select>';
         }
         if (f.control === 'rich' || f.multiline) {
             return '<textarea class="sd-nc-input sd-nr-area" rows="4"' + at + '>' + esc(v) + '</textarea>';
