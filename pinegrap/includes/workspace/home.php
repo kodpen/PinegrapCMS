@@ -65,7 +65,8 @@ function ws_home($viewer)
     // Due today or before, as the my-day route reads them (api_day.php):
     // the ones due today always among the six shown, the card tells how
     // many more there are.
-    $due = ws_home_due_pick(ws_tasks_list($viewer, array('scope' => 'mine', 'status' => 'open', 'to' => $today, 'limit' => 200)), $today, 6);
+    $due_filters = ws_home_due_filters($today, 6);
+    $due = ws_home_due_pick(array_merge(ws_tasks_list($viewer, $due_filters['today']), ws_tasks_list($viewer, $due_filters['overdue'])), $today, 6);
 
     // The pressing ones as the urgent list of My Tasks counts them (urgent
     // and high, due within a week or overdue), not only the five shown.
@@ -124,6 +125,30 @@ function ws_home($viewer)
         'newcomer'      => ($written === 0),
         'claude'        => function_exists('ws_claude_ready') && ws_claude_ready(),
         'ai'            => function_exists('ws_ai_ready') && ws_ai_ready(),
+    );
+}
+
+/**
+ * What the Today card asks ws_tasks_list() for: the ones due today and the
+ * overdue ones in two reads, each as many as the card shows. One read up to
+ * today is ordered by the due date, so a long overdue list (or undated tasks
+ * stored as 0000-00-00, which sort before every date) filled its places and
+ * left the ones due today out; the first day keeps those undated ones out.
+ *
+ * @param string $today Y-m-d
+ * @param int    $max   how many the card shows
+ * @return array today, overdue: ws_tasks_list() filters
+ */
+function ws_home_due_filters($today, $max)
+{
+    $base = array('scope' => 'mine', 'status' => 'open');
+    $limit = max(1, (int) $max);
+    // Noon UTC keeps the day arithmetic off any daylight saving change.
+    $yesterday = gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') - 86400);
+
+    return array(
+        'today'   => $base + array('from' => $today, 'to' => $today, 'limit' => $limit),
+        'overdue' => $base + array('from' => '0001-01-01', 'to' => $yesterday, 'limit' => $limit),
     );
 }
 
