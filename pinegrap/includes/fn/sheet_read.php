@@ -60,6 +60,13 @@ define('PG_SHEET_ODS_MAX_RANGE', 1024 * 1024);
 define('PG_SHEET_MAX_COLUMNS', 18278);
 
 /**
+ * The last row a .xlsx row may name (LibreOffice's largest sheets; Excel
+ * stops at 1,048,576): a row past it is a damaged file, not a gap of
+ * billions of empty rows for an importer to write out.
+ */
+define('PG_SHEET_MAX_ROWS', 16777216);
+
+/**
  * The reader for a file name: xlsx (also .xlsm), ods, xls, or ''.
  *
  * @param string $file_name
@@ -313,11 +320,12 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
             continue;
         }
 
-        // The attribute is optional (ECMA-376): a row without it is the one
-        // after the last.
+        // The attribute is optional (ECMA-376): a row without it is where
+        // its first cell's reference puts it (A3), else the one after the
+        // last.
         $given = $reader->getAttribute('r');
-        $number = (($given !== null) && ($given !== '')) ? (int) $given : ($last_number + 1);
-        $last_number = $number;
+        $numbered = ($given !== null) && ($given !== '');
+        $number = $numbered ? (int) $given : ($last_number + 1);
         $depth = $reader->depth;
         $has_cells = !$reader->isEmptyElement;
         $row = array();
@@ -334,6 +342,11 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
             $reference = $reader->getAttribute('r');
             $column = (($reference !== null) && ($reference !== '')) ? pg_office_xlsx_column((string) $reference) : $next_column;
             $next_column = $column + 1;
+
+            if (!$numbered && preg_match('/^\$?[A-Za-z]+\$?([1-9]\d*)$/', (string) $reference, $match)) {
+                $number = (int) $match[1];
+                $numbered = true;
+            }
 
             if ($column >= PG_SHEET_MAX_COLUMNS) {
                 $error = 'read';
@@ -358,6 +371,13 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
 
             $row[$column] = $cell;
         }
+
+        if (($number < 1) || ($number > PG_SHEET_MAX_ROWS)) {
+            $error = 'read';
+            break;
+        }
+
+        $last_number = $number;
 
         if (!empty($row)) {
             ksort($row);
