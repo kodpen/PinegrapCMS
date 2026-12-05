@@ -78,3 +78,23 @@ function test_workspace_mail_imap_hunt_bounce_read_again_is_not_counted_again()
 	pg_assert_false(ws_mail_fetch_bounce_known(array('kind' => 'soft', 'message_id' => ''), array('kind' => 'soft', 'original_id' => '')), 'a report naming no message is never taken for another');
 	pg_assert_true(ws_mail_fetch_bounce_known(array('kind' => 'hard', 'message_id' => str_repeat('a', 255)), array('kind' => 'hard', 'original_id' => str_repeat('a', 300))), 'a long id as its column keeps it');
 }
+
+function test_workspace_mail_imap_hunt_held_sender_is_not_downloaded_again()
+{
+	// One sender over the hourly limit: each of its mails was downloaded and
+	// held, so 25 of them spent the run and the mail behind them waited.
+	$head = array('UID' => 7, 'RFC822.SIZE' => 2048);
+	$held = array('flood@example.com' => true);
+	pg_assert_same('held', ws_mail_fetch_step($head, false, 'flood@example.com', $held, 3), 'a held sender\'s next mail waits without a download');
+	pg_assert_same('held', ws_mail_fetch_step($head, false, 'flood@example.com', $held, WS_MAIL_FETCH_MAX), 'and spends none of the run');
+	pg_assert_same('download', ws_mail_fetch_step($head, false, 'someone@example.com', $held, 3), 'another sender is downloaded');
+	pg_assert_same('download', ws_mail_fetch_step($head, false, '', $held, 3), 'no sender in the headers: downloaded');
+	pg_assert_same('end', ws_mail_fetch_step($head, false, 'someone@example.com', $held, WS_MAIL_FETCH_MAX), 'the run\'s downloads spent');
+	pg_assert_same('known', ws_mail_fetch_step($head, true, 'flood@example.com', $held, 3), 'a mail already in the box is still marked');
+	pg_assert_same('large', ws_mail_fetch_step(array('UID' => 7, 'RFC822.SIZE' => WS_MAIL_FETCH_MAX_BYTES + 1), false, '', array(), 0), 'over the limit');
+	pg_assert_same('gone', ws_mail_fetch_step(null, false, '', array(), 0), 'gone between the search and the fetch');
+
+	pg_assert_same(array('message_id' => 'a.1@example.com', 'from' => 'flood@example.com'),
+		ws_mail_fetch_head("Message-ID: <a.1@example.com>\r\nFrom: \"Flood\" <Flood@Example.com>\r\n"), 'the sender as the ingest counts it');
+	pg_assert_same(array('message_id' => '', 'from' => ''), ws_mail_fetch_head("\r\n"), 'none');
+}

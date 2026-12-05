@@ -134,6 +134,61 @@ function ws_mail_fetch_message_id($headers)
 }
 
 /**
+ * The Message-ID and the sender a header block names, as ws_mail_ingest()
+ * reads them: the ID without brackets, the address in lower case; '' for
+ * none.
+ *
+ * @param string $headers
+ * @return array message_id, from
+ */
+function ws_mail_fetch_head($headers)
+{
+    $parsed = pg_mail_parse(rtrim((string) $headers, "\r\n") . "\r\n\r\n");
+
+    return array(
+        'message_id' => (string) $parsed['message_id'],
+        'from'       => mb_substr(strtolower(trim((string) ($parsed['from']['email'] ?? ''))), 0, 255),
+    );
+}
+
+/**
+ * What a read does with one candidate, from its headers: gone (between the
+ * search and the fetch), known (already in the box: marked or moved, not
+ * downloaded), large (over the limit, left in the box), held (its sender
+ * is over the hourly limit in this run already: left as it is without a
+ * download, so one sender's flood does not spend every download of the run
+ * and keep the mail behind it waiting), end (the run's downloads are spent)
+ * or download. Pure.
+ *
+ * @param array|null $head          the header FETCH item, null when gone
+ * @param bool       $known
+ * @param string     $sender        ws_mail_fetch_head()'s from
+ * @param array      $held_senders  address => true, held in this run
+ * @param int        $downloads     done in this run
+ * @return string gone | known | large | held | end | download
+ */
+function ws_mail_fetch_step($head, $known, $sender, $held_senders, $downloads)
+{
+    if (!is_array($head)) {
+        return 'gone';
+    }
+
+    if ($known) {
+        return 'known';
+    }
+
+    if ((int) ($head['RFC822.SIZE'] ?? 0) > WS_MAIL_FETCH_MAX_BYTES) {
+        return 'large';
+    }
+
+    if (((string) $sender !== '') && isset($held_senders[(string) $sender])) {
+        return 'held';
+    }
+
+    return ((int) $downloads >= WS_MAIL_FETCH_MAX) ? 'end' : 'download';
+}
+
+/**
  * What one ws_mail_ingest() answer means for the mailbox: taken (marked or
  * moved, the position passes it), held (left untouched, the position stops
  * before it) or stop (the box itself is wrong: its channel is gone or
@@ -257,7 +312,7 @@ function ws_mail_fetch_box($box, $out)
     $stop = null;
 
     if ($candidates) {
-        $heads = pg_imap_uid_fetch($session, $candidates, '(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])');
+        $heads = pg_imap_uid_fetch($session, $candidates, '(UID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID FROM)])');
 
         if ($heads === null) {
             return $failed();
@@ -265,12 +320,14 @@ function ws_mail_fetch_box($box, $out)
 
         // Mails already in the box, by Message-ID, are not downloaded again.
         $hashes = array();
+        $senders = array();
 
         foreach ($heads as $uid => $head) {
-            $message_id = ws_mail_fetch_message_id((string) pg_imap_fetch_section($head, 'BODY[HEADER'));
+            $parsed = ws_mail_fetch_head((string) pg_imap_fetch_section($head, 'BODY[HEADER'));
+            $senders[$uid] = $parsed['from'];
 
-            if ($message_id !== '') {
-                $hashes[$uid] = ws_mail_hash($message_id, '');
+            if ($parsed['message_id'] !== '') {
+                $hashes[$uid] = ws_mail_hash($parsed['message_id'], '');
             }
         }
 
@@ -284,28 +341,30 @@ function ws_mail_fetch_box($box, $out)
         }
 
         $downloads = 0;
+        $held_senders = array();
 
         foreach ($candidates as $uid) {
-            if (!isset($heads[$uid])) {
-                // Gone between the search and the fetch (moved or expunged).
-                $outcomes[$uid] = 'done';
-                continue;
-            }
+            $step = ws_mail_fetch_step($heads[$uid] ?? null, isset($hashes[$uid], $known[$hashes[$uid]]), $senders[$uid] ?? '', $held_senders, $downloads);
 
-            if (isset($hashes[$uid], $known[$hashes[$uid]])) {
-                $outcomes[$uid] = 'done';
-                $taken[] = $uid;
-                continue;
-            }
-
-            if ((int) ($heads[$uid]['RFC822.SIZE'] ?? 0) > WS_MAIL_FETCH_MAX_BYTES) {
-                $outcomes[$uid] = 'done';
-                $out['skipped']++;
-                continue;
-            }
-
-            if ($downloads >= WS_MAIL_FETCH_MAX) {
+            if ($step === 'end') {
                 break;
+            }
+
+            if ($step === 'held') {
+                $outcomes[$uid] = 'held';
+                continue;
+            }
+
+            if ($step !== 'download') {
+                $outcomes[$uid] = 'done';
+
+                if ($step === 'known') {
+                    $taken[] = $uid;
+                } elseif ($step === 'large') {
+                    $out['skipped']++;
+                }
+
+                continue;
             }
 
             $body = pg_imap_uid_fetch($session, array($uid), '(UID BODY.PEEK[])');
@@ -337,6 +396,11 @@ function ws_mail_fetch_box($box, $out)
 
             if ($outcome === 'held') {
                 $outcomes[$uid] = 'held';
+
+                if (($senders[$uid] ?? '') !== '') {
+                    $held_senders[$senders[$uid]] = true;
+                }
+
                 continue;
             }
 
