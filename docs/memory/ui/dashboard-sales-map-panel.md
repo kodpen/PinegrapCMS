@@ -14,6 +14,7 @@ description: Dashboard sales map widget 1 panel behavior: corner menu with fixed
 
 ## How does the welcome brief line (`pg-brief-line`) use this data?
 - `welcome.php` signal block has two fields: `map_lead` (busiest place of the week) and `map_new` (place that ordered this week, not in the previous three weeks): one query, two windows. `map_new` also **requires other orders in the previous three weeks**, otherwise every place is "new" in a store's first week. Name resolution is shared with the card (`pg_sales_map_label()`).
+- A row without a billing state is never named (it would read "Unknown"); a named place links by country, code and state (`pg_dashboard_brief_map_place()`, #13616).
 - The two halves of the line pass two gates: the signal is collected with `USER_MANAGE_ECOMMERCE_REPORTS`; the suggestion half is **not produced at all** without `manage_ecommerce` (its value is the order-screen link). The reading half is wholly escaped with `h()`, so no link is placed there - the place name is plain text.
 
 ## Is it refreshed, and why does it have id 1?
