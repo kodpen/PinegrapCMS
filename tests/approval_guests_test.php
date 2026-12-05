@@ -186,6 +186,20 @@ function test_approval_guest_channel_frozen()
 	pg_assert_false(ws_approval_guest_channel_frozen(array('kind' => 'thread', 'archived_at' => 0), array('archived_at' => 0), false));
 }
 
+function test_approval_guest_resend_closed_refuses_a_request_no_link_opens()
+{
+	$now = 5000;
+	$open = array('closed_at' => 0, 'closes_at' => 0);
+
+	pg_assert_same(false, ws_approval_guest_resend_closed($open, $now, false));
+	pg_assert_same(false, ws_approval_guest_resend_closed(array('closed_at' => 0, 'closes_at' => $now + 60), $now, false));
+	pg_assert_true(ws_approval_guest_resend_closed(array('closed_at' => 10, 'closes_at' => 0), $now, false));
+	// The deadline passed but the clock has not settled it yet.
+	pg_assert_true(ws_approval_guest_resend_closed(array('closed_at' => 0, 'closes_at' => $now), $now, false));
+	// The request's message is gone or in an earlier version of the conversation.
+	pg_assert_true(ws_approval_guest_resend_closed($open, $now, true));
+}
+
 function test_approval_guest_token_shape()
 {
 	pg_assert_true(ws_approval_guest_token_shape(str_repeat('a', 40) . '-_9'));

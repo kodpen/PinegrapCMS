@@ -253,6 +253,22 @@ function ws_approval_guest_channel_frozen($channel, $parent, $in_past)
 }
 
 /**
+ * Is a request past taking an answer through a new link: closed, its
+ * deadline passed (settled or not yet), or its message deleted or in an
+ * earlier version of the conversation? Pure.
+ *
+ * @param array $approval ws_approvals row: closed_at, closes_at
+ * @param int   $now
+ * @param bool  $gone     the request's message is deleted or in the past
+ * @return bool
+ */
+function ws_approval_guest_resend_closed($approval, $now, $gone)
+{
+    return $gone || ((int) $approval['closed_at'] > 0)
+        || (((int) $approval['closes_at'] > 0) && ((int) $approval['closes_at'] <= (int) $now));
+}
+
+/**
  * Could this be a token of a link? Pure.
  *
  * @param string $token
@@ -394,7 +410,16 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
         return array('ok' => false, 'error' => lang('Only staff can ask people outside the team to approve.'));
     }
 
-    if ((int) $approval['closed_at'] > 0) {
+    // A link that would open as closed (ws_approval_guest_state()) is not
+    // mailed: a deadline that passed is settled here instead.
+    $message = ws_message($approval['message_id']);
+    $gone = !$message || ((int) $message['deleted_at'] > 0) || (function_exists('ws_message_in_past') && ws_message_in_past($message));
+
+    if (ws_approval_guest_resend_closed($approval, time(), $gone)) {
+        if (((int) $approval['closed_at'] === 0) && !$gone) {
+            ws_approval_evaluate($approval);
+        }
+
         return array('ok' => false, 'error' => lang('The approval request is closed.'));
     }
 
