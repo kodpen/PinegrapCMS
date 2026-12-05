@@ -78,6 +78,7 @@
 - bug-hunt-areas-blog-feeds.md: Bug hunt of posts, categories, tags and RSS feeds (area 39, 2026-11-24): two faults fixed in the hunt's PR, two issues, what was read clean [decision: decisions-made-product-109.md, decisions-made-schema-52.md]
 - bug-hunt-areas-blog-writing.md: Bug hunt of the blog writing path (2026-12-02): Write a post, the blog form, posts with a cover, the templates' blog pages, the schema type; one fault fixed, what read clean
 - bug-hunt-areas-board-labels-subtasks.md: Hunt of Workspace board labels, Duplicate task, sub-tasks from a task's checklist, files and cover (plan workspace-board-depth BD4, BD5, BD7, BD8, BD9, PR #13476): what it fixed, what read clean
+- bug-hunt-areas-board-trello-import.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - bug-hunt-areas-booking-visitor.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
 - bug-hunt-areas-calendar-events.md: Bug hunt 29 of calendar events, repeats and the calendar feeds (.ics, Workspace subscription): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-calendar-sync.md: Bug hunt of calendar sync (2026-12-01): tasks and plans written to a person's Google or Outlook calendar; three faults fixed, what was read clean, what was left
@@ -327,6 +328,7 @@
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - bug-hunt-areas-sms-codes.md: The bug hunt in the SMS one-time codes (2026-12-04, PR #13348): cash-on-delivery code and sign-in code, what was fixed and what was read clean
 - bug-hunt-areas-sms.md: The bug hunt in SMS sending (2026-12-01): the SMS layer, the Netgsm, İleti Merkezi and Twilio drivers, what was fixed, what was read clean, what is left
+- bug-hunt-areas-smtp-tls-mail-html.md: Bug hunt of the SMTP TLS layer (includes/fn/smtp_tls.php, 2026-12-05, PR #13580): the three faults fixed and what was read clean
 - bug-hunt-areas-social-signin-device-pairing.md: Code hunt of social sign-in (Google, Microsoft, Apple) and device pairing (2026-12-04, #13210): three faults fixed, what read clean, the pairing screen on a sandbox
 - bug-hunt-areas-stock-locations.md: The bug hunt of stock by location and the barcode stock screens (2026-11-20): the three faults fixed, the two issues opened, what was read clean [decision: decisions-made-product-19.md]
 - bug-hunt-areas-stock-planning.md: The second bug hunt of Stock Planning (2026-12-01, #12709): the screen, the API reader, the night job script and the record's unit count; four faults fixed, one issue opened, what was read clean
@@ -369,6 +371,7 @@
 - bug-hunt-areas-workspace-my-calendar.md: The bug hunt in My calendar (area 8 of the night of 2026-11-29, #12373): the two drawer faults fixed, what was read clean in the screen, the week and the plans, what is left
 - bug-hunt-areas-workspace-my-tasks.md: Hunt of the code area workspace-my-tasks (bug-hunt-areas-10, 2026-11-29, PR #12477): workspace_my_tasks.js and the task actions of includes/workspace/actions.php; what it fixed, what read clean
 - bug-hunt-areas-workspace-notice-counts.md: The bug hunt of the Workspace's notification places (2026-12-01): the menu's Workspace count that did not fall or lost its direct messages, what was read clean, the discussion question and its answer
+- bug-hunt-areas-workspace-one-table.md: Bug hunt of the Workspace one table (2026-12-05, PR #13583): the channel table card's store and read (OT1), Data table store, rows, bin, starters; three fixes, what read clean, what is left
 - bug-hunt-areas-workspace-phone.md: The bug hunt of a Workspace channel at phone width after the writing box change (#10495), 2026-11-20: what it fixed, the issues it opened, what read clean
 - bug-hunt-areas-workspace-tasks-time.md: Bug hunt 28, Workspace tasks and time (2026-11-24, PR #11413): timer in two tabs and over midnight, a task changed while its timer runs, totals, who edits another's time, a repeat made twice
 - bug-hunt-areas-workspace-voice.md: The bug hunt of Workspace voice messages (V3-V5, VA1-VA6), 2026-11-26, #11809: five faults fixed in the transcript job, the voice ask and the speech answer; what read clean and what was left [decision: here]
@@ -785,7 +788,7 @@
 - pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it [decision: here]
 - pre-push-checks.md: git push runs tools/pre_push.sh first (installed when a cloud session starts in the clone): which CI checks it runs on the pushed commit, why, installing it elsewhere, its blind spots, skipping
 - project-overview.md: What Pinegrap is, supported PHP range, stack, repo layout (pinegrap/ root), dev-only folders, files never in any branch
-- queue-limit.md: The queue limit: nobody starts a new task while more than 40 PRs are open (25 until 2026-12-05); raised for a time by the owner, why, where the number is written, when it goes back [decision: here]
+- queue-limit.md: The queue limit: nobody starts a new task while more than 60 PRs are open (40 earlier on 2026-12-05, 25 before); raised by the owner as a trial, why, where the number is written [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]
 - readme-screenshots.md: The README's screenshots in .github/readme/: which files, light and dark, why not docs/, how they are taken again before a release
 - sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written [decision: here]

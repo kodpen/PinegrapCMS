@@ -514,7 +514,7 @@ description: Generated from the module field of the memory files: each includes/
 - `sms_codes`: [[sms-codes]]
 - `sms_inbox`: [[sms-incoming]], [[sms-incoming-stop-words]]
 - `sms_reply`: [[mail-sms-reply]]
-- `smtp_tls`: [[smtp-certificate-repair]]
+- `smtp_tls`: [[bug-hunt-areas-smtp-tls-mail-html]], [[smtp-certificate-repair]]
 - `software_languages`: [[lang-pack-german]], [[software-language-setting]], [[software-languages]]
 - `speculation`: [[speculation-prefetch]], [[speculation-prefetch-left-out]]
 - `state_list_edit`: [[list-table-quick-edit-states]]
