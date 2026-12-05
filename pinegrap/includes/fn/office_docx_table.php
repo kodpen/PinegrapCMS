@@ -291,7 +291,9 @@ function pg_office_docx_table_text_width($paragraph)
         $properties = pg_office_docx_child($parent, 'tcPr');
         $width = ($properties !== null) ? pg_office_docx_child($properties, 'tcW') : null;
 
-        if (($width !== null) && in_array(pg_office_attr($width, 'type'), array('', 'dxa'), true) && ((int) pg_office_attr($width, 'w') > 1000)) {
+        // A narrow cell gives its own width too; 4000 only when the width
+        // is not set in twips or leaves nothing inside the margins.
+        if (($width !== null) && in_array(pg_office_attr($width, 'type'), array('', 'dxa'), true) && ((int) pg_office_attr($width, 'w') > 432)) {
             return (int) pg_office_attr($width, 'w') - 216;
         }
 

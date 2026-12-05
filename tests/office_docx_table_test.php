@@ -230,6 +230,23 @@ function test_office_docx_table_width_columns()
 	pg_assert_same(9026, pg_office_docx_table_text_width($paragraphs[6]), 'one column: the whole text');
 }
 
+// A narrow cell gives its own width, not a guess wider than the cell.
+function test_office_docx_table_width_narrow_cell()
+{
+	$w = office_docx_table_test_w();
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body><w:tbl><w:tr>'
+		. '<w:tc><w:tcPr><w:tcW w:w="900" w:type="dxa"/></w:tcPr><w:p/></w:tc>'
+		. '<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr><w:p/></w:tc>'
+		. '<w:tc><w:tcPr><w:tcW w:w="100" w:type="dxa"/></w:tcPr><w:p/></w:tc>'
+		. '</w:tr></w:tbl><w:p/></w:body></w:document>');
+	$paragraphs = pg_office_docx_paragraphs($document);
+
+	pg_assert_same(684, pg_office_docx_table_text_width($paragraphs[0]), 'a cell of 900 twips: 900 less its margins');
+	pg_assert_same(4000, pg_office_docx_table_text_width($paragraphs[1]), 'a cell of no set width: the guess');
+	pg_assert_same(4000, pg_office_docx_table_text_width($paragraphs[2]), 'a width hardly wider than the margins: the guess');
+}
+
 // A new table followed only by a paragraph the same save deletes gets a
 // paragraph of its own, so that delete is not refused.
 function test_office_docx_table_before_deleted_paragraph()
