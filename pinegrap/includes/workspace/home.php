@@ -47,18 +47,16 @@ function ws_home($viewer)
     $written = (int) db_value("SELECT id FROM ws_messages WHERE sender_kind = 'user' AND sender_id = '" . $me . "' LIMIT 1");
 
     // Coming up, the pressing first: urgent and high tasks due within a week
-    // (or overdue) lead, the rest follow by their due date.
-    $hot = ws_tasks_list($viewer, array('scope' => 'mine', 'status' => 'open', 'priority' => 'hot', 'soon' => 7, 'limit' => 5));
-    $tasks = $hot;
+    // (or overdue) lead, the rest follow by their due date, the undated last.
+    $coming = ws_home_coming_filters();
+    $hot = ws_tasks_list($viewer, $coming[0]);
+    $tasks = array();
     $shown = array();
 
-    foreach ($hot as $task) {
-        $shown[(int) $task['id']] = true;
-    }
-
-    foreach (ws_tasks_list($viewer, array('scope' => 'mine', 'status' => 'open', 'limit' => 10)) as $task) {
+    foreach (array_merge($hot, ws_tasks_list($viewer, $coming[1]), ws_tasks_list($viewer, $coming[2])) as $task) {
         if ((count($tasks) < 5) && !isset($shown[(int) $task['id']])) {
             $tasks[] = $task;
+            $shown[(int) $task['id']] = true;
         }
     }
 
@@ -128,6 +126,25 @@ function ws_home($viewer)
         'newcomer'      => ($written === 0),
         'claude'        => function_exists('ws_claude_ready') && ws_claude_ready(),
         'ai'            => function_exists('ws_ai_ready') && ws_ai_ready(),
+    );
+}
+
+/**
+ * What Coming up (the Today card with nothing due) asks ws_tasks_list()
+ * for, in order: the pressing ones, the dated ones by their day, then any.
+ * An undated task stored as 0000-00-00 sorts before every date, so the
+ * dated read starts at the first day, or such tasks took the five places.
+ *
+ * @return array[] ws_tasks_list() filters
+ */
+function ws_home_coming_filters()
+{
+    $base = array('scope' => 'mine', 'status' => 'open');
+
+    return array(
+        $base + array('priority' => 'hot', 'soon' => 7, 'limit' => 5),
+        $base + array('from' => '0001-01-01', 'limit' => 10),
+        $base + array('limit' => 10),
     );
 }
 
