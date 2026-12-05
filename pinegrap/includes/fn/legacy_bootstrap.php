@@ -400,11 +400,21 @@ function pg_lbs_data_attribute($name)
 function pg_lbs_html($html)
 {
     $acc = array('converted' => array(), 'kept' => array(), 'by_hand' => array());
-    $out = preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)[^<>]*>/', function ($tag) use (&$acc) {
+    // The class names the text's own scripts select or change: a state name
+    // stays alone, or a removeClass('hidden') would leave d-none behind; any
+    // other is written beside its 5.3.8 names.
+    $scripted = pg_lbs_layout_script_names((string)$html);
+    $scripted = $scripted ? $scripted['classes'] : array();
+    $out = preg_replace_callback('/<([a-zA-Z][a-zA-Z0-9-]*)[^<>]*>/', function ($tag) use (&$acc, $scripted) {
         // An element hidden at one width is shown again as its tag's display.
         $display = pg_lbs_layout_display(strtolower($tag[1]));
-        $t = preg_replace_callback('/(\sclass\s*=\s*)(["\'])(.*?)\2/s', function ($m) use (&$acc, $display) {
-            $c = pg_lbs_classes($m[3], array('display' => $display));
+        $t = preg_replace_callback('/(\sclass\s*=\s*)(["\'])(.*?)\2/s', function ($m) use (&$acc, $display, $scripted) {
+            $rules = array('display' => $display, 'keep' => array(), 'beside' => array());
+            foreach ($scripted ? preg_split('/\s+/', $m[3], -1, PREG_SPLIT_NO_EMPTY) : array() as $name) {
+                if (!isset($scripted[$name])) continue;
+                if ($name === 'in' || pg_lbs_is_visibility($name)) $rules['keep'][] = $name; else $rules['beside'][] = $name;
+            }
+            $c = pg_lbs_classes($m[3], $rules);
             pg_lbs_add_counts($acc, $c);
             return $m[1] . $m[2] . $c['class'] . $m[2];
         }, $tag[0]);

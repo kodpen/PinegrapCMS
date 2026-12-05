@@ -239,3 +239,20 @@ function test_lbs_visibility_keeps_the_tag_s_display_in_trees_and_html()
 	pg_assert_same('<tr><td class="d-none d-sm-table-cell">a</td></tr><a class="x d-none d-md-inline">b</a><Th class="d-none d-sm-table-cell">',
 		pg_lbs_html('<tr><td class="hidden-xs">a</td></tr><a class="x hidden-xs hidden-sm">b</a><Th class="hidden-xs">')['html'], 'HTML text');
 }
+
+// HTML text whose own script shows or hides an element by a Bootstrap 3
+// name: a state name stays alone, any other is written beside its 5.3.8
+// names, as in a page type's markup. Renamed, removeClass('hidden') left
+// d-none behind and the block never showed.
+function test_lbs_html_keeps_the_names_its_script_uses()
+{
+	$html = '<div id="more" class="hidden well">x</div><span class="pull-right label label-info">y</span>'
+		. '<script>$("#open").click(function () { $("#more").removeClass("hidden"); $(".pull-right").hide(); });</script>';
+	$r = pg_lbs_html($html);
+	pg_assert_same('<div id="more" class="hidden card card-body">x</div><span class="float-end pull-right badge text-bg-info">y</span>'
+		. '<script>$("#open").click(function () { $("#more").removeClass("hidden"); $(".pull-right").hide(); });</script>', $r['html']);
+	pg_assert_same(array('hidden' => 1), $r['kept']);
+	pg_assert_same($r['html'], pg_lbs_html($r['html'])['html'], 'a second pass');
+	// Without a script the names convert as before.
+	pg_assert_same('<div class="d-none card card-body">x</div>', pg_lbs_html('<div class="hidden well">x</div>')['html']);
+}
