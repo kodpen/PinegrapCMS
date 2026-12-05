@@ -55,7 +55,7 @@ function test_zoo_assembly_template_offered()
 	pg_assert_same(143, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the tickets, memberships and adoptions catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('private', $tpl['folders']['private']['access'], 'the private folder stays private');
 	pg_assert_same('organic', $tpl['look']);
@@ -152,8 +152,11 @@ function test_zoo_assembly_shop_links()
 			pg_assert_true(strpos($json, '{{page:' . $key . '}}') === false, $p['key'] . ': no link to ' . $key . ' without the shop');
 		}
 	}
+	// The footer's gift link is written only while the shop is on
+	// (design_template_zoo_cards_test.php reads its guard).
 	foreach ($tpl['shared'] as $key => $s) {
 		foreach (_test_zoo_shop_keys() as $page_key) {
+			if ($key === 'footer' && $page_key === 'donate') continue;
 			pg_assert_true(strpos(json_encode($s['tree']), '{{page:' . $page_key . '}}') === false, $key . ': no link to ' . $page_key);
 		}
 	}
@@ -218,14 +221,19 @@ function test_zoo_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-zoo');
 	_tpl_threads_check_no_fixed_block('pinegrap-zoo', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
-		'visit_messages' => 'comments',
+		'product_reviews' => 'comments', 'visit_messages' => 'comments',
 	));
-	$labels = array('blog_post' => lang('Comment'), 'visit_view' => lang('Message'), 'conversation' => lang('reply'));
+	$labels = array('blog_post' => lang('Comment'), 'visit_view' => lang('Message'), 'conversation' => lang('reply'), 'product' => lang('Review'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
 		pg_assert_true($c['login'] && $c['auto_publish'], $key . ': signed in, published at once');
 	}
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a product\'s reviews carry stars');
+	pg_assert_same('{{site_email}}', _tpl_threads_page($tpl, 'product')['comments']['notify_email'], 'the zoo is told of each review');
+	// A product's reviews are a shop page's: they name no e-mail page (a
+	// page naming the comment e-mail must show no product), so they are
+	// checked for their settings here and in the shop's test.
 	foreach ($threads as $key => $t) {
 		_tpl_threads_check_thread('pinegrap-zoo', $key, $t);
 		_tpl_threads_check_draws('pinegrap-zoo', $key, $t);
