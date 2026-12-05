@@ -140,6 +140,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-journal-medical', lang('New Article'), lang('Write for Health Advice; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory customers see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Pharmacy Place'), lang('Each place is a card on the getting here page, and a marker once the map is on.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -205,7 +206,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: Health Advice and the staff directory.
+// The staff's forms: Health Advice, the staff directory and the
+// pharmacy's places.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -252,6 +254,28 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+// The pharmacy's places, the getting here page's map (its Pharmacy Places
+// list): the coordinates come from the two number fields, the rest from
+// the fields' names (name, address, hours, phone). The pharmacy itself is
+// written in when the form is made, so the map does not open empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-pharmacy-place'), lang('Add a Pharmacy Place'),
+    lang('Each place is a card on the getting here page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Pharmacy Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the getting here page.'),
+        'confirmation_page_id' => '{{tab:location}}',
+        'sample_records'       => array(array(
+            'name'         => lang('The Pharmacy'),
+            'address'      => $pharmacy['address'],
+            'hours'        => lang('Mon–Fri 08:30–19:30, Sat 09:00–17:00'),
+            'phone'        => $pharmacy['phone'],
+            'latitude'     => '41.0082',
+            'longitude'    => '28.9784',
+            'getting_here' => lang('The Market Square stop is across the road; the entrance has no step.'),
+        )),
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -591,6 +615,30 @@ $account_widgets = array(
                 $col(array($field('rx-staff-phone', lang('Phone'), $input('rx-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('rx-staff-bio', lang('A few words'), $textarea('rx-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the pharmacy: its name, address, hours and phone as the
+    // map's cards show them, its latitude and longitude for the marker, and
+    // the way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('rx-place-name', lang('Name'), $input('rx-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('rx-place-phone', lang('Phone'), $input('rx-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('rx-place-address', lang('Address'), $input('rx-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('rx-place-hours', lang('Opening hours'), $input('rx-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('rx-place-lat', lang('Latitude'), $input('rx-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('rx-place-lng', lang('Longitude'), $input('rx-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('rx-place-way', lang('How to get here'), $textarea('rx-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),
