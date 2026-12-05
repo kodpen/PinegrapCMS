@@ -183,3 +183,26 @@ function test_store_credit_staff_last_day_is_the_earlier_end()
 	pg_assert_same('2026-12-20', pg_credit_staff_last_day(array('expires_at' => $end, 'expiration_date' => '2026-12-20')), 'moved earlier');
 	pg_assert_same('2026-12-31', pg_credit_staff_last_day(array('expires_at' => $end, 'expiration_date' => '2027-03-31')), 'a later date does not extend it');
 }
+
+/**
+ * A void line is recognised in every language the panel offers, whatever the
+ * panel speaks now: a card voided before the panel's language was changed
+ * used to read Used, without its reason.
+ */
+function test_store_credit_staff_void_lines_cover_every_panel_language()
+{
+	$lines = pg_credit_staff_void_lines();
+	$source = 'Store credit voided on {var:1}: {var:2}';
+
+	pg_assert_true(in_array($source, $lines, true), 'English');
+
+	foreach (array_keys(pg_software_languages()) as $code) {
+		$wording = lang(array('string' => $source, 'language' => $code, 'if_known' => true));
+
+		if (is_string($wording)) {
+			pg_assert_true(in_array($wording, $lines, true), 'the ' . $code . ' line');
+		}
+	}
+
+	pg_assert_same('Yanlış müşteri', pg_credit_staff_void_reason('Mağaza kredisi 2026-11-12 tarihinde iptal edildi: Yanlış müşteri', $lines), 'a Turkish void read under any panel language');
+}

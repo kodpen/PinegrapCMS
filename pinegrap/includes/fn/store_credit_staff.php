@@ -282,15 +282,26 @@ function pg_credit_staff_cards($user_id)
 
 /**
  * The forms the line pg_credit_void() adds to a card's notes can have: in
- * English and in the panel's language, the one it was written in.
+ * English, in the panel's language and in every other language the panel
+ * offers, since the line is written in the language the panel spoke at the
+ * time of the void, which may have been changed since.
  *
  * @return array line templates with {var:1} (the date) and {var:2} (the reason)
  */
 function pg_credit_staff_void_lines()
 {
     $line = 'Store credit voided on {var:1}: {var:2}';
+    $lines = array($line, (string) lang($line));
 
-    return array_values(array_unique(array($line, (string) lang($line))));
+    foreach (array_keys(pg_software_languages()) as $code) {
+        $wording = lang(array('string' => $line, 'language' => (string) $code, 'if_known' => true));
+
+        if (is_string($wording) && ($wording !== '')) {
+            $lines[] = $wording;
+        }
+    }
+
+    return array_values(array_unique($lines));
 }
 
 /**
