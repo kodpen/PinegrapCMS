@@ -143,8 +143,9 @@ function pg_mail_pass($html, $vars = array())
         $html = '<!DOCTYPE html><html><head><meta charset="utf-8">' . pg_mail_pass_head_style() . '</head><body>' . $html . '</body></html>';
     }
 
-    // Blank lines the removals left.
-    $html = (string) preg_replace("/\n\s*\n+/", "\n", $html);
+    // Blank lines the removals left; a code block or text area keeps its
+    // own, where a line break is content.
+    $html = (string) preg_replace('#<(pre|textarea)\b[^>]*>.*?</\1\s*>(*SKIP)(*FAIL)|\n\s*\n+#is', "\n", $html);
     $bytes = strlen($html);
 
     return array(

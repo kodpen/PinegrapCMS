@@ -116,3 +116,11 @@ function test_mail_pass_leaves_var_in_text_alone()
 	pg_assert_contains('<pre>a { color: var(--x, red); }</pre>', $out['html'], 'a code sample stays');
 	pg_assert_contains('title="a &gt; b" style="color:#111"', pg_mail_pass('<p title="a &gt; b" style="color:var(--c, #111)">x</p>')['html'], 'an escaped sign in another attribute');
 }
+
+function test_mail_pass_keeps_blank_lines_of_a_code_block()
+{
+	$out = pg_mail_pass("<body>\n\n<p>a</p>\n\n<pre>line 1\n\nline 3</pre>\n</body>");
+
+	pg_assert_contains("<pre>line 1\n\nline 3</pre>", $out['html'], 'a code block keeps its blank line');
+	pg_assert_false(strpos($out['html'], "</p>\n\n") !== false, 'blank lines between tags go');
+}
