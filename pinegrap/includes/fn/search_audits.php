@@ -283,7 +283,9 @@ function pg_search_audits_log_since($now, $state)
     $since = (int) $now - (8 * 86400);
 
     if (is_array($state)) {
-        $start = isset($state['last_started']) ? (int) $state['last_started'] : (isset($state['started']) ? (int) $state['started'] : 0);
+        // last_started is 0 until a pass has finished (pg_a11y_run()): the
+        // pass going is then the only one the card speaks of.
+        $start = !empty($state['last_started']) ? (int) $state['last_started'] : (isset($state['started']) ? (int) $state['started'] : 0);
         $since = max($since, $start);
     }
 
