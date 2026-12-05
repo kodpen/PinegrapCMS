@@ -666,7 +666,8 @@ function ws_calc_tokens($formula)
 
 /**
  * A value as one number: a range of one cell is that cell, a longer range is
- * a mistake, an error code stays what it is.
+ * a mistake (ws_calc_evaluate() marks one with the key "cells", since words
+ * left out of it may leave a single number), an error code stays what it is.
  *
  * @param float|array|string $value
  * @return float|string
@@ -678,7 +679,7 @@ function ws_calc_scalar($value)
     }
 
     if (is_array($value)) {
-        return (count($value) === 1) ? (float) reset($value) : 'value';
+        return (!isset($value['cells']) && (count($value) === 1)) ? (float) reset($value) : 'value';
     }
 
     return (float) $value;
@@ -884,9 +885,20 @@ function ws_calc_evaluate($formula, $resolve)
                 return $token[1];
 
             case 'ref':
-            case 'range':
             case 'var':
                 return $resolve($token);
+
+            case 'range':
+                $value = $resolve($token);
+                $cells = (abs($token[2][0] - $token[1][0]) + 1) * (abs($token[2][1] - $token[1][1]) + 1);
+
+                // More than one cell is no single number, even when words
+                // left out of it leave one figure.
+                if (is_array($value) && ($cells > 1)) {
+                    $value['cells'] = $cells;
+                }
+
+                return $value;
 
             case '(':
                 $value = $compare();
@@ -1010,8 +1022,11 @@ function ws_calc_call($name, $args)
 
     foreach ($args as $arg) {
         if (is_array($arg)) {
-            foreach ($arg as $value) {
-                $flat[] = (float) $value;
+            // The numbers of a range, without its "cells" mark.
+            foreach ($arg as $key => $value) {
+                if (is_int($key)) {
+                    $flat[] = (float) $value;
+                }
             }
         } else {
             $flat[] = (float) $arg;

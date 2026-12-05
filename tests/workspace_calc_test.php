@@ -379,3 +379,26 @@ function test_workspace_calc_block_passes_a_name_error_on()
 	$unknown = ws_calc_test_values(array('F = Nobody + 1'));
 	pg_assert_same('ref', $unknown['F'], 'a name nobody gave stays #REF!');
 }
+
+// A range of more than one cell is no single number, however many of its
+// cells hold one: =A2:A3*2 gave 2 when A3 held words, #VALUE! when it held
+// a figure. A function still reads the range's numbers.
+function test_workspace_calc_range_of_cells_is_no_number()
+{
+	$grid = ws_calc_grid(array(
+		array('a', 'b'),
+		array('1', '=A2:A3*2'),
+		array('x', '=SUM(A2:A3)*2'),
+		array('', '=A2:A2*3'),
+		array('', '=-A2:A3'),
+		array('', '=IF(1; A2:A3; 0)'),
+		array('', '=COUNT(A2:A3)'),
+	));
+
+	pg_assert_same('value', $grid[1][1]['error'], 'a range with one number among words');
+	pg_assert_same(2.0, $grid[2][1]['value'], 'a function reads its numbers');
+	pg_assert_same(3.0, $grid[3][1]['value'], 'a range of one cell is that cell');
+	pg_assert_same('value', $grid[4][1]['error'], 'a sign before a range');
+	pg_assert_same('value', $grid[5][1]['error'], 'IF answering a range');
+	pg_assert_same(1.0, $grid[6][1]['value'], 'COUNT counts its numbers');
+}
