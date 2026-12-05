@@ -151,6 +151,31 @@ function pg_image_draw_data_js_number($n)
 }
 
 /**
+ * The spaces JavaScript's \s and trim() know, as a class for a /u pattern:
+ * the no-break, ideographic and other Unicode spaces and the byte order
+ * mark, but not U+0085, which PCRE's \s takes under /u.
+ *
+ * @return string
+ */
+function pg_image_draw_data_js_space()
+{
+    return '[\t\n\x{0B}\f\r \x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]';
+}
+
+/**
+ * A string trimmed as JavaScript's trim() does.
+ *
+ * @param string $s UTF-8
+ * @return string
+ */
+function pg_image_draw_data_js_trim($s)
+{
+    $sp = pg_image_draw_data_js_space();
+
+    return (string) preg_replace('/^' . $sp . '+|' . $sp . '+$/u', '', $s);
+}
+
+/**
  * A string's length as JavaScript's .length gives it: in UTF-16 units, so
  * a letter outside the Basic Multilingual Plane (an emoji) counts two.
  *
@@ -278,7 +303,7 @@ function pg_image_draw_data_check($d)
         return $fail('data_title');
     }
 
-    $out['title'] = (string) preg_replace('/^\s+|\s+$/u', '', $out['title']);
+    $out['title'] = pg_image_draw_data_js_trim($out['title']);
     $colours = $has('colours') ? $d['colours'] : array();
 
     if (!pg_image_draw_data_list($colours) || (count($colours) > $max['colours'])) {
@@ -343,8 +368,10 @@ function pg_image_draw_data_number($v)
         return $v;
     }
 
-    if (is_string($v) && preg_match('/^\s*-?(\d+\.?\d*|\.\d+)\s*$/', $v)) {
-        return (float) trim($v);
+    $sp = pg_image_draw_data_js_space();
+
+    if (is_string($v) && preg_match('/^' . $sp . '*-?(\d+\.?\d*|\.\d+)' . $sp . '*$/u', $v)) {
+        return (float) pg_image_draw_data_js_trim($v);
     }
 
     return null;
@@ -373,7 +400,7 @@ function pg_image_draw_data_text($v)
         return $v ? '1' : '0';
     }
 
-    return is_string($v) ? (string) preg_replace('/^\s+|\s+$/u', '', (string) preg_replace('/\s+/u', ' ', $v)) : '';
+    return is_string($v) ? pg_image_draw_data_js_trim((string) preg_replace('/' . pg_image_draw_data_js_space() . '+/u', ' ', $v)) : '';
 }
 
 /**
