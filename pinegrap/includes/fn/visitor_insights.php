@@ -471,6 +471,7 @@ function pg_visitor_ai_section(array $window, array $user)
     $referrals = pg_ai_referrals($window['from'], $window['to']);
     $totals = $referrals['totals'];
     $shop = defined('ECOMMERCE') && (ECOMMERCE === true);
+    $waf_mode = function_exists('waf_mode') ? waf_mode() : 'off';
 
     $tiles = array(
         array('label' => lang('AI fetches'), 'text' => pg_format_number($summary['fetches'], 0), 'note' => lang(array('string' => '{var:1} bots fetched pages', 'vars' => array(pg_format_number($summary['bots'], 0)))), 'tone' => ''),
@@ -486,13 +487,7 @@ function pg_visitor_ai_section(array $window, array $user)
     $bot_rows = array();
 
     foreach ($bots as $bot) {
-        if ($bot['kind'] === 'unverified') {
-            $state = '<span class="fg-secondary">' . h(lang('Counted only')) . '</span>';
-        } elseif ($bot['firewall_allowed']) {
-            $state = '<span class="fg-success">' . h(lang('Allowed')) . '</span>';
-        } else {
-            $state = '<span class="fg-danger">' . h(lang('Blocked by the firewall')) . '</span>';
-        }
+        $state = pg_visitor_ai_bot_state($bot, $waf_mode);
 
         // The kind sits under the name, so the table fits a phone.
         $bot_rows[] = array(
@@ -503,7 +498,14 @@ function pg_visitor_ai_section(array $window, array $user)
         );
     }
 
+    // The firewall writes the counter: while it is off nothing is counted,
+    // and on a new site it is off.
     $policy_line = '<p class="pg-visitors-note">'
+        . (($waf_mode === 'off')
+            ? h(lang('The firewall is off, so no AI fetch is counted.'))
+                . (((int) $user['role'] < 3) ? ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_firewall.php#pgset-waf') . '">' . h(lang('Firewall settings')) . '</a>' : '')
+                . '</p><p class="pg-visitors-note">'
+            : '')
         . h(!empty($settings['rules']) ? lang('robots.txt carries the AI section.') : lang('robots.txt carries no AI section.')) . ' '
         . h(!empty($settings['llms']) ? lang('llms.txt is served.') : lang('llms.txt is not served.'))
         . (((int) $user['role'] < 3) ? ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_seo.php#pgset-ai') . '">' . h(lang('AI crawler settings')) . '</a>' : '')
@@ -604,6 +606,31 @@ function pg_visitor_ai_section(array $window, array $user)
             array(lang('Page')), $unfetched_rows, lang('Every sitemap page was fetched by an AI bot in this period.'), $unfetched_note,
             array('limit' => PG_VISITORS_LIST_ROWS, 'hide_first' => true)) . '
     </div>';
+}
+
+/**
+ * The Firewall cell of a bot in the AI bots table. With the firewall off no
+ * bot is turned away and none is counted, whatever its switch says. Pure.
+ *
+ * @param array  $bot      a pg_ai_fetch_bot_totals() row
+ * @param string $waf_mode waf_mode(): 'off', 'monitor' or 'block'
+ * @return string HTML
+ */
+function pg_visitor_ai_bot_state(array $bot, $waf_mode)
+{
+    if ($waf_mode === 'off') {
+        return '<span class="fg-secondary">' . h(lang('Firewall off')) . '</span>';
+    }
+
+    if ($bot['kind'] === 'unverified') {
+        return '<span class="fg-secondary">' . h(lang('Counted only')) . '</span>';
+    }
+
+    if ($bot['firewall_allowed']) {
+        return '<span class="fg-success">' . h(lang('Allowed')) . '</span>';
+    }
+
+    return '<span class="fg-danger">' . h(lang('Blocked by the firewall')) . '</span>';
 }
 
 /**
