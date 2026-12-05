@@ -485,6 +485,12 @@ function pg_label_basitkargo_order_body($shipment, $account, $handler)
         'orderPaymentStatus' => 'PAID',
     );
 
+    // orderTotal is in lira: an order in another currency sends none, since
+    // its amount read as lira would mislead Basit Kargo's order-total rules.
+    if (!in_array(strtoupper($text($shipment, 'currency')), array('', 'TRY'), true)) {
+        unset($body['orderTotal']);
+    }
+
     foreach (array('address_id' => 'addressId', 'brand_id' => 'brandId') as $field => $name) {
         if ($text($account, $field) !== '') {
             $body[$name] = $text($account, $field);

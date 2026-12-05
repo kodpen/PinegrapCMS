@@ -557,3 +557,22 @@ function test_carrier_label_basitkargo_rate_limit_after_a_lost_answer_is_unclear
 	pg_assert_false($answer['unclear']);
 	pg_assert_contains('34', $answer['error']);
 }
+
+// orderTotal is in lira (the reference): an order in another currency sends
+// none rather than its amount read as lira.
+function test_carrier_label_basitkargo_order_total_is_lira_only()
+{
+	$shipment = carrier_label_basitkargo_test_shipment();
+	$account = carrier_label_basitkargo_test_account();
+
+	pg_assert_same(349.9, pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')['orderTotal']);
+
+	$shipment['currency'] = '';
+	pg_assert_same(349.9, pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')['orderTotal'], 'TRY when empty');
+
+	$shipment['currency'] = 'try';
+	pg_assert_same(349.9, pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')['orderTotal']);
+
+	$shipment['currency'] = 'EUR';
+	pg_assert_false(array_key_exists('orderTotal', pg_label_basitkargo_order_body($shipment, $account, 'ECONOMIC')), 'EUR');
+}
