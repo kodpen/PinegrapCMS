@@ -33,3 +33,13 @@ function test_content_review_people_are_panel_users()
 	pg_assert_contains('(user_disabled_at IS NULL OR user_disabled_at = 0)', $disabled, 'a disabled account is left out');
 	pg_assert_contains('ORDER BY user_username', $disabled, 'by name');
 }
+
+function test_content_review_a11y_counts_checks()
+{
+	$sql = pg_content_review_list_a11y_sql(array(4, 9, 0));
+
+	pg_assert_contains('COUNT(DISTINCT code)', $sql, 'a check found by the nightly pass and in the editor counts once');
+	pg_assert_contains('entity_id IN (4, 9)', $sql, 'only the batch\'s pages');
+	pg_assert_contains("LEFT(code, 5) = 'a11y_'", $sql, 'only accessibility findings');
+	pg_assert_same('', pg_content_review_list_a11y_sql(array()), 'no pages, no read');
+}

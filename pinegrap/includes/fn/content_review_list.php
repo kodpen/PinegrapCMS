@@ -410,6 +410,29 @@ function pg_content_review_list_people()
 }
 
 /**
+ * The statement of the accessibility cell, pure: the checks with findings
+ * on each page. A check is counted once: the nightly pass and a save in the
+ * visual editor each keep their own row of the same check (by their
+ * source), and counting rows showed such a page one check too many.
+ *
+ * @param int[] $page_ids
+ * @return string '' without a page
+ */
+function pg_content_review_list_a11y_sql(array $page_ids)
+{
+    $ids = array_values(array_filter(array_map('intval', $page_ids), function ($id) {
+        return $id > 0;
+    }));
+
+    if (!$ids) {
+        return '';
+    }
+
+    return "SELECT entity_id, COUNT(DISTINCT code) AS found FROM seo_issue WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_')"
+        . ' AND entity_id IN (' . implode(', ', $ids) . ') GROUP BY entity_id';
+}
+
+/**
  * The batch's side facts in three reads: the names of the people, each
  * designer page's newest revision and each page's accessibility findings.
  *
@@ -461,7 +484,7 @@ function pg_content_review_list_facts(array $records)
             }
         }
 
-        foreach ((array) db_items("SELECT entity_id, COUNT(*) AS found FROM seo_issue WHERE (entity_type = 'page') AND (LEFT(code, 5) = 'a11y_') AND entity_id IN (" . $in . ') GROUP BY entity_id') as $row) {
+        foreach ((array) db_items(pg_content_review_list_a11y_sql(array_keys($page_ids))) as $row) {
             $facts['findings'][(int) $row['entity_id']] = (int) $row['found'];
         }
     }
