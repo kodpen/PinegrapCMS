@@ -28,6 +28,19 @@ function test_cloudflare_analytics_range_presets_cover_every_date()
 	pg_assert_same(31, pg_cloudflare_analytics_range(30, null, null, $now)['limit'], '30 days');
 }
 
+function test_cloudflare_analytics_range_counts_utc_dates()
+{
+	// Cloudflare's day groups are UTC dates. At 03:00 UTC on 5 December a
+	// site in Los Angeles is still on the 4th: the preset must still end on
+	// the 5th, or today's traffic is left out of every card.
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('America/Los_Angeles');
+	$range = pg_cloudflare_analytics_range(7, null, null, gmmktime(3, 0, 0, 12, 5, 2026));
+	date_default_timezone_set($zone);
+
+	pg_assert_same(array('start' => '2026-11-28', 'end' => '2026-12-05', 'limit' => 8), $range, 'UTC dates');
+}
+
 function test_cloudflare_analytics_range_custom_dates()
 {
 	$now = mktime(12, 0, 0, 11, 2, 2026);

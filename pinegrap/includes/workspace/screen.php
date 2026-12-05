@@ -297,7 +297,8 @@ function ws_js_strings()
         'tr_cover'               => lang('Cover'),
         'tr_use_cover'           => lang('Use as cover'),
         'tr_add_file'            => lang('Add a file'),
-        'tr_file_open'           => lang('Open the file'),
+        // The menu's verb; the shared lang('Open') is the state word.
+        'tr_file_open'           => lang('Open it'),
         'tr_file_menu'           => ws_js_template('What to do with {var:1}', 1),
         'tr_no_assistant'        => lang('Not handed to an assistant'),
         'tr_no_description'      => lang('No description'),

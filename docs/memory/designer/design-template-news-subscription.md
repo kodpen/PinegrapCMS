@@ -4,7 +4,7 @@ description: News Portal 1.3.0 (TR11): the paid subscription (recurring plans, S
 ---
 
 ## What did 1.3.0 add?
-- A Subscriptions group with two recurring plans, `PGN-1001` Monthly ($8 / ₺280) and `PGN-1002` Yearly ($80 / ₺2,800, featured), made with the catalog's `'subscription'` key ([[design-templates-catalog-and-look]]). Built in `includes/design_templates/pinegrap-news/subscription.php`, included by the main file before the search marks.
+- A Subscriptions group with two recurring plans, `PGN-1001` Monthly ($8 / ₺280) and `PGN-1002` Yearly ($80 / ₺2,800, featured), made with the catalog's `'recurring'` key, the helper Magazine's TR12 landed ([[design-templates-catalog-and-look]]). Built in `includes/design_templates/pinegrap-news/subscription.php`, included by the main file before the search marks.
 - The Subscribe page (`subscribe`, slug "subscribe"): what the money pays for (three points that fade in on view), the plans (a `catalog_listing` of the group, cards that slide up on view, Subscribe adds to the cart), then the free newsletter and the notifications. Product, cart, checkout and order pages and the `email_order` receipt use the starter trees.
 - The Listen block (`listen-buttons`, [[designer-blocks-listen]]) inside the article of `blog_post`, under the byline; its `pg-listen` rule ships in User Styles.
 - The Notify Me block (`newsletter-notify`, [[visitor-push-block]]) at the end of the newsletter page, `id="notify"`.
@@ -24,4 +24,4 @@ description: News Portal 1.3.0 (TR11): the paid subscription (recurring plans, S
 - Nothing: an installed design is never changed. Opening the template again makes the Subscriptions group when the shop is on.
 
 ## Which tests cover it?
-- `tests/design_template_news_subscription_test.php`: the recurring columns, the group, the Subscribe page and its motion, the links with and without the shop, the Listen block in the article, Notify Me and its links, the features and the version. `design_template_news_test.php` lists the new e-mail and preview pages with the shop.
+- `tests/design_template_news_subscription_test.php`: the group and its plans' recurring columns, the Subscribe page and its motion, the links with and without the shop, the Listen block in the article, Notify Me and its links, the features and the version. `design_template_news_test.php` lists the new e-mail and preview pages with the shop.

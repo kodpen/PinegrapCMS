@@ -59,14 +59,9 @@ if (isset($_SERVER['HTTP_HOST']) == true) {
     session_write_close();
     $_SESSION = array();
 
-    // Try to find a user with the same login info and has a role of manager or above.
-    // The session id is trusted; just confirm it is a manager-or-above account.
-    $user_id = db_value(
-        "SELECT user_id FROM user
-        WHERE (user_id = '" . (int) $userid . "') AND (user_role < '3')");
-
-    // If a user was not found, then output error.
-    if ($user_id == '') {
+    // The session's account must still be a manager or above and not
+    // disabled: the session outlives an account disabled meanwhile.
+    if (!pg_user_row_runs_manager_tools(pg_session_manager_row($userid))) {
         log_activity(lang('access denied to update search index'), $username);
         output_error(lang('Access denied') . '. <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }

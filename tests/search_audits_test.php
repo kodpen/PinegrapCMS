@@ -150,3 +150,14 @@ function test_search_audits_gate_allows()
 	pg_assert_same(false, pg_search_audits_gate_allows(null), 'deleted account');
 	pg_assert_same(false, pg_search_audits_gate_allows(array('user_role' => '0', 'user_disabled_at' => '1764000000')), 'disabled administrator');
 }
+
+// Run now on the HTML structure marks every audited kind for a new pass,
+// public records (seo_record) too once the table exists: else a record kept
+// its old audit for up to a week after Run now said everything was checked.
+function test_search_audits_structure_run_marks_records()
+{
+	$tables = array('page' => array('type' => 'page', 'timestamp' => 'page_timestamp'));
+
+	pg_assert_same(array('page', 'seo_record'), pg_search_audits_structure_tables($tables, true), 'records once the table exists');
+	pg_assert_same(array('page'), pg_search_audits_structure_tables($tables, false), 'before the upgrade step');
+}

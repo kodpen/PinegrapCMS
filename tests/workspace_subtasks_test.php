@@ -88,3 +88,13 @@ function test_workspace_subtasks_tag_and_followed_item()
 	pg_assert_contains('ws-check-make-pill', $html, 'in words, as a pill');
 	pg_assert_same(0, substr_count($html, 'ws-check-who'), 'no "who ticked" on the followed item');
 }
+
+function test_workspace_subtasks_parent_counts_again_when_the_words_change()
+{
+	$sub = array('id' => 152, 'parent_task_id' => 151, 'description' => 'Write the text');
+
+	pg_assert_same(151, ws_subtask_parent_to_count($sub, array('description' => 'Write the long text')), 'new words untie the item: the parent counts again');
+	pg_assert_same(0, ws_subtask_parent_to_count($sub, array('description' => 'Write the text')), 'the same words keep the tie');
+	pg_assert_same(0, ws_subtask_parent_to_count($sub, array('title' => 'Text')), 'the description unchanged');
+	pg_assert_same(0, ws_subtask_parent_to_count(array('id' => 151, 'parent_task_id' => 0, 'description' => 'a'), array('description' => 'b')), 'a task with no parent');
+}

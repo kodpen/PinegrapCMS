@@ -9,7 +9,7 @@
  * once the pages and widgets above exist; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
- * A plan is a recurring product ('subscription', _pg_tpl_recurring_columns()):
+ * A plan is a recurring product ('recurring', _pg_tpl_recurring_columns()):
  * the first order charges the first period and the store renews it each
  * period until the reader cancels it in My Account. The subscription pays
  * for the reporting; every article stays free to read, so the plans lock
@@ -66,7 +66,7 @@ foreach ($sub_plans as $p) {
         'description'  => $p['text'],
         'price'        => $p['price'],
         'shippable'    => false,
-        'subscription' => array('period' => $p['period']),
+        'recurring'    => array('period' => $p['period']),
         'featured'     => $p['featured'],
         'keywords'     => lang('subscription, subscribe, support, independent journalism'),
     );

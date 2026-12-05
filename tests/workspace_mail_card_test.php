@@ -343,7 +343,7 @@ function test_workspace_mail_card_rounder_order_and_foot()
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 
 	pg_assert_contains("@container ws-mail-card (max-width: 32rem) {", $css, 'a narrow card lays its foot on two lines');
-	pg_assert_contains("border-radius: var(--pg-radius-bubble);", $css, 'a message bubble reads its corner token');
+	pg_assert_false(strpos($css, '.ws-msg-bubble') !== false, 'a message has no bubble in a channel; the mail keeps its card');
 }
 
 function test_workspace_mail_sent_answer_is_drawn_as_sent()

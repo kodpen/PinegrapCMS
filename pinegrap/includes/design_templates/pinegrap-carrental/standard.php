@@ -374,6 +374,38 @@ $message_detail_config = function ($page_key, $missing, $access) {
 
 $standard_widgets = array(
 
+    // The desks under the locations page's map, with the way to each: the
+    // form list the map block reads its places from (places.php takes the
+    // page's first form list), public, every desk on one page.
+    'desk_places' => array(
+        'page'   => 'locations',
+        'slug'   => lang('form-list'),
+        'config' => array(
+            'regionType'          => 'form_list_view',
+            'custom_form_page_id' => '{{tab:place_entry}}',
+            'items_per_page'      => 50,
+            'order_by_field'      => 'name',
+            'order_by_direction'  => 'ASC',
+            'empty_message'       => lang('No desks yet.'),
+        ),
+        'tree'   => $widget_root(array(
+            $row(array($loop(array(
+                $col(array(
+                    $el('div', 'd-flex align-items-start gap-3 h-100 p-4 rounded-4 border bg-body', lang('Desk Card'), array(
+                        $icon('bi-signpost-split', 'fs-4 text-primary'),
+                        $el('div', 'min-w-0', lang('Details'), array(
+                            $heading('h3', $locations['airport']['title'], 'h6 fw-semibold mb-1', $bind('name')),
+                            $el('p', 'pg-hide-if-empty small text-body-secondary mb-0', lang('How to get here'), array(
+                                $span($locations['airport']['way'], 'pg-field-value', lang('Value'), $bind('getting_here')),
+                            )),
+                        )),
+                    )),
+                ), '6', '4'),
+            ))), '4', '', 'mt-4'),
+        )),
+    ),
+
+
     // The newsletter's own form, on its page: the address and the consent.
     'newsletter_form' => array(
         'page'   => 'newsletter',

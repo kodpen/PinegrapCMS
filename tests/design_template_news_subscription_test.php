@@ -39,25 +39,6 @@ function _test_news_sub_has_attr($node, $name)
 	return _test_news_sub_marked(array('type' => 'semantic', 'props' => isset($node['props']) ? $node['props'] : array(), 'children' => array()), $name) !== null;
 }
 
-// A subscription product's columns: recurring until cancelled, the period
-// asked for (Monthly for an unknown one), not shipped; nothing for any
-// other product.
-function test_news_recurring_columns()
-{
-	$cols = _pg_tpl_recurring_columns(array('sku' => 'X', 'subscription' => array('period' => 'Yearly')));
-	pg_assert_same('1', $cols['recurring']);
-	pg_assert_same('Yearly', $cols['payment_period']);
-	pg_assert_same(0, $cols['number_of_payments'], 'until cancelled');
-	pg_assert_same('0', $cols['recurring_schedule_editable_by_customer']);
-	pg_assert_same('0', $cols['shippable']);
-	pg_assert_true(in_array($cols['payment_period'], array_values(get_payment_period_options()), true), 'a period the product screen offers');
-
-	$cols = _pg_tpl_recurring_columns(array('subscription' => array('period' => 'Daily')));
-	pg_assert_same('Monthly', $cols['payment_period'], 'an unknown period falls back to Monthly');
-	pg_assert_same(array(), _pg_tpl_recurring_columns(array('sku' => 'X')), 'a plain product');
-	pg_assert_same(array(), _pg_tpl_recurring_columns('x'), 'not a product');
-}
-
 // The Subscriptions group: a monthly and a yearly recurring plan, each with
 // a USD and a TRY price, granting no folder (every article stays free).
 function test_news_subscription_catalog()

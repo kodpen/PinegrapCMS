@@ -601,17 +601,13 @@ function pg_submitted_form_list_filter($user)
         $conditions[] = pg_form_unread_condition((int) $user['id'], pg_notification_reads_available(), pg_notification_targets_available());
     }
 
-    // The Not answered filter and the dashboard's "last 24 hours" chip: with
-    // both on, the list shows the set the Next up card's Reply row counts
-    // (pg_submitted_form_list_waiting()).
-    // Narrowed to content forms, the filter is not offered and a kept one
-    // is not applied, or it would hide every row with no way to take it off.
-    if ((pg_submitted_form_list_value($state, 'answered') === 'no') && !pg_submitted_form_list_content_only($state)) {
-        $conditions[] = pg_submitted_form_list_unanswered_sql();
-    }
+    // The Not answered filter and the dashboard's "last 24 hours" chip
+    // (pg_submitted_form_list_reply_conditions()).
+    if ((pg_submitted_form_list_value($state, 'answered') === 'no') || (pg_submitted_form_list_value($state, 'recent') === '1')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
-    if (pg_submitted_form_list_value($state, 'recent') === '1') {
-        $conditions[] = pg_submitted_form_list_recent_sql(time());
+        $conditions = array_merge($conditions, pg_submitted_form_list_reply_conditions(
+            $state, pg_submitted_form_list_content_only($state), time(), pg_form_content_context()));
     }
 
     $access = pg_submitted_form_list_access($user);
@@ -712,6 +708,38 @@ function pg_submitted_form_list_unanswered_sql($context = null)
     }
 
     return "((forms.complete = '1') AND (NOT " . pg_form_answered_sql('forms') . ') AND (NOT ' . pg_form_content_sql('forms', $context) . '))';
+}
+
+/**
+ * The conditions of the Not answered filter and the dashboard's "last 24
+ * hours" chip: with both on, the list shows the set the Next up card's Reply
+ * row counts (pg_submitted_form_list_waiting()). Narrowed to content forms,
+ * neither button is shown (view_submitted_forms.php), so a kept one is not
+ * applied either, or it would hide rows with no way to take it off. Pure.
+ *
+ * @param array $state        the list's session filters
+ * @param bool  $content_only pg_submitted_form_list_content_only()
+ * @param int   $now
+ * @param array $context      pg_form_content_context()
+ * @return string[] SQL conditions without bound values
+ */
+function pg_submitted_form_list_reply_conditions($state, $content_only, $now, array $context)
+{
+    if ($content_only) {
+        return array();
+    }
+
+    $conditions = array();
+
+    if (pg_submitted_form_list_value($state, 'answered') === 'no') {
+        $conditions[] = pg_submitted_form_list_unanswered_sql($context);
+    }
+
+    if (pg_submitted_form_list_value($state, 'recent') === '1') {
+        $conditions[] = pg_submitted_form_list_recent_sql($now);
+    }
+
+    return $conditions;
 }
 
 /**
