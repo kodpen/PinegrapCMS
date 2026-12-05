@@ -10,11 +10,11 @@ module: page_facts
 
 ## What is the page's record? (W18b)
 - The record the address opens: the product of a product page, the event of an event page, the record of a form record page. Its widget publishes it while it draws (`pg_page_record_publish()` in the catalog item view, the event view, the form item view; the first one counts). Tokens (`pg_page_record_tokens()`): `__record_found` ('1' or '') and `__record` + each allow-listed token of [[widget-entity-fields]] (`__record__is_free_shipping`, `__record__event_reservations_open`, `__record__quiz_score`); no record: every one ''.
-- `get_page_content.php` starts each draw with no record and gives the earlier slot back after (`pg_page_record_begin()` / `_end()`), so an e-mail drawn meanwhile keeps neither's.
+- `get_page_content.php` starts each draw with no record (`pg_page_record_begin()`) and gives the earlier slot back as the pass ends (`_end()`), after the converted common regions and designed pop-ups, which read it too (#13420); an e-mail drawn meanwhile keeps neither's.
 - Its values printed outside the widget: [[page-record-values]] (W17).
 
 ## How is it drawn?
-- `_render_tree_node()` outside a widget scope writes `<!--pg-pf:ID:SPEC-->` node `<!--/pg-pf:ID-->` (`pg_page_fact_wrap()`, `includes/fn/page_facts.php`): SPEC is the rows as URL-safe base64 JSON, ID twelve hex characters of a hash of SPEC and the node, so a body drawn again from the same tree is the same bytes and the stored body and a shared component drawn now never share an id.
+- `_render_tree_node()` outside a widget scope writes `<!--pg-pf:ID:SPEC-->` node `<!--/pg-pf:ID-->` (`pg_page_fact_wrap()`, `includes/fn/page_facts.php`): SPEC is the rows as URL-safe base64 JSON, ID twelve hex characters of a hash of SPEC and the node, so a body drawn again is the same bytes and a stored body and a shared component never share an id.
 - The stored body keeps the markers (also the translated bodies). `get_page_content.php` decides them once every shared component and widget is drawn (`pg_page_facts_apply()`): the facts are read only when a marker is there; spans are found with `strpos()`, outermost first, a kept span read again for those inside it.
 - Inside a widget render the finish pass decides a node as any condition; the facts are not filled there (a fact reads empty).
 
@@ -35,4 +35,4 @@ module: page_facts
 - Facts inside a widget's tree; a canvas state for the facts.
 
 ## Tests?
-- `tests/page_facts_test.php`.
+- `tests/page_facts_test.php`, `tests/page_record_common_region_test.php`.
