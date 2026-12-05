@@ -3,3 +3,4 @@
 assets/css/backend.src.css
 assets/css/backend_health_flow.src.css
 assets/css/backend_ws_assist.src.css
+assets/css/backend_ws_table_card.src.css

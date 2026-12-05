@@ -15895,6 +15895,10 @@
 
             if (message.deleted) {
                 body.textContent = t('message_deleted');
+            } else if (message.table_card && window.PGWsTableCard && window.PGWsKit) {
+                // A channel's Data table: its card, as the table is now
+                // (workspace_table_card.js).
+                body.appendChild(self.tableCardNode(message.table_card));
             } else if (message.note_card) {
                 body.appendChild(self.shareMark(self.noteCardNode(message.note_card, message), message.note_card));
             } else if (message.note_group_card && window.PGWsNoteGroupShares && window.PGWsKit) {
@@ -15955,14 +15959,14 @@
 
             // Readers' highlights drawn into the text, the toolbar on a
             // selection and the card on one (workspace_highlights.js).
-            if (window.PGWsHighlights && !message.deleted && !message.note_card && !message.note_group_card && !message.scheduled && !message.assist) {
+            if (window.PGWsHighlights && !message.deleted && !message.note_card && !message.table_card && !message.note_group_card && !message.scheduled && !message.assist) {
                 window.PGWsHighlights.attach(message, body, featureHelpers(), function (fresh) {
                     self.replaceMessage(fresh);
                 }, senderTone);
             }
 
             // A translation this reader made shows again on a redraw.
-            if (window.PGWsTranslate && !message.deleted && !message.assist) {
+            if (window.PGWsTranslate && !message.deleted && !message.assist && !message.table_card) {
                 window.PGWsTranslate.apply(message, body, featureHelpers());
             }
 
@@ -17173,6 +17177,20 @@
             return window.PGWsChannelNotes.card(window.PGWsKit, card, Object.assign(self.noteHooks(), {
                 share: function () { return message ? self.shareItems(message) : []; }
             }));
+        },
+
+        // A channel's Data table in its message: the head, the first rows
+        // and the foot, with the screen's menu and clipboard
+        // (workspace_table_card.js).
+        tableCardNode: function (card) {
+            return window.PGWsTableCard.card(window.PGWsKit, card, {
+                menu: function (opener, x, y, items) {
+                    ctxFollow(opener);
+                    ctxMenu(x, y, items);
+                },
+                copy: copyText,
+                absolute: absoluteUrl
+            });
         },
 
         // What the note card and the Write a note window borrow from the
