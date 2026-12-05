@@ -143,3 +143,39 @@ function test_application_review_open_until_the_round_is_over()
 
 	pg_assert_contains("'open'     => pg_application_review_open(\$review, \$program, time()),", pg_test_function_source('_pg_application_review_context'), 'the scoring screen and its saves read it');
 }
+
+// A post on a review that can no longer be changed says why: sent, its
+// round over or no longer current, or not the reviewer's any more. The
+// typed scores are not kept, so the reviewer must not read "sent".
+function test_application_review_closed_message_names_the_reason()
+{
+	pg_assert_same(lang('This review was sent and can no longer be changed.'), pg_application_review_closed_message(array('review' => array('status' => 2))), 'sent');
+	pg_assert_same(lang('The round is over: this review can no longer be changed.'), pg_application_review_closed_message(array('review' => array('status' => 1))), 'round over');
+	pg_assert_same(lang('This review is not yours, or it was taken back.'), pg_application_review_closed_message(null), 'not theirs');
+
+	$post = pg_test_function_source('pg_application_review_post');
+	pg_assert_contains('$message = pg_application_review_closed_message($mr);', $post, 'one message for both answers');
+	pg_assert_contains('$liveform->add_error(h($message));', $post, 'the form post says it too');
+}
+
+// Previous, Next and Enter save the review on the way: a review nothing was
+// typed in stays To do instead of turning Started.
+function test_application_review_untouched_stays_to_do()
+{
+	pg_assert_true(pg_application_review_scores_blank(array('7' => array('score' => null, 'note' => ''), '8' => array('score' => null, 'note' => ''))), 'nothing typed');
+	pg_assert_false(pg_application_review_scores_blank(array('7' => array('score' => null, 'note' => ''), '8' => array('score' => 4, 'note' => ''))), 'a score');
+	pg_assert_false(pg_application_review_scores_blank(array('7' => array('score' => null, 'note' => 'Strong plan'))), 'a note');
+	pg_assert_true(pg_application_review_scores_blank(array()), 'no criteria');
+
+	pg_assert_contains("if (((int) \$review['status'] === 0) && pg_application_review_scores_blank(\$scores)) {", pg_test_function_source('pg_application_review_save'), 'an untouched To do is not written');
+}
+
+// A save that wrote nothing because the review was sent meanwhile (another
+// tab or device) fails instead of answering "Saved"; one whose scores were
+// already stored as they are (no row changed) still succeeds.
+function test_application_review_save_fails_once_the_review_was_sent()
+{
+	$save = pg_test_function_source('pg_application_review_save');
+
+	pg_assert_contains("if (mysqli_affected_rows(db::\$con) < 1) {\n            return in_array((int) db_value(\"SELECT status FROM application_reviews WHERE id = '\" . (int) \$review['id'] . \"'\"), array(0, 1), true);", $save, 'nothing written: still open?');
+}
