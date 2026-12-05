@@ -2050,7 +2050,11 @@ function ws_mail_box_check_line($box)
 
     $parts = explode('|', (string) $box['last_error'], 2);
 
-    return '<i class="bi bi-exclamation-triangle fg-danger me-1" aria-hidden="true"></i>'
+    // A read that left a mail over 25 MB in the server succeeded, as the
+    // state pill and ws_mail_fetch_health() have it: a warning, not an error.
+    $icon = ($parts[0] === 'too_large') ? 'bi-exclamation-circle fg-warning' : 'bi-exclamation-triangle fg-danger';
+
+    return '<i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>'
         . h(lang(array('string' => 'Checked {var:1}', 'vars' => $when)) . ': ' . ws_mail_error_text($parts[0], $parts[1] ?? '', (string) $settings['host']));
 }
 

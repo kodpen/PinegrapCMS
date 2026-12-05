@@ -98,3 +98,18 @@ function test_workspace_mail_imap_hunt_held_sender_is_not_downloaded_again()
 		ws_mail_fetch_head("Message-ID: <a.1@example.com>\r\nFrom: \"Flood\" <Flood@Example.com>\r\n"), 'the sender as the ingest counts it');
 	pg_assert_same(array('message_id' => '', 'from' => ''), ws_mail_fetch_head("\r\n"), 'none');
 }
+
+function test_workspace_mail_imap_hunt_check_line_too_large_is_no_error()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+
+	// The Workspace Settings card drew a read that left a mail over 25 MB
+	// in the server with the red error triangle; the read succeeded.
+	$box = array('settings' => json_encode(array('host' => 'imap.example.com')), 'checked_at' => 1764000000, 'last_error' => 'too_large|');
+	$line = ws_mail_box_check_line($box);
+	pg_assert_false(strpos($line, 'fg-danger') !== false, 'no error mark');
+	pg_assert_true(strpos($line, 'fg-warning') !== false, 'a warning mark');
+
+	$line = ws_mail_box_check_line(array_merge($box, array('last_error' => 'auth|Invalid credentials')));
+	pg_assert_true(strpos($line, 'fg-danger') !== false, 'a failed read keeps the error mark');
+}
