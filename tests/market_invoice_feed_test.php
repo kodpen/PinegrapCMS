@@ -112,8 +112,8 @@ function test_market_feed_market_for()
 	pg_assert_same(false, pg_product_feed_market_for(9, $markets, $rates, 'TRY'), 'a market that is not enabled fails the build');
 	pg_assert_same(false, pg_product_feed_market_for(5, $markets, $rates, 'TRY'), 'a currency without a rate fails the build');
 
-	pg_assert_same(array('id' => 3, 'currency' => 'EUR', 'rate' => 0.027, 'rounding' => 'end99'), pg_product_feed_market_for(3, $markets, $rates, 'TRY'));
-	pg_assert_same(array('id' => 4, 'currency' => 'TRY', 'rate' => 1.0, 'rounding' => 'whole'), pg_product_feed_market_for('4', $markets, $rates, 'try'), 'a market in the base currency still rounds');
+	pg_assert_same(array('id' => 3, 'currency' => 'EUR', 'rate' => 0.027, 'rounding' => 'end99', 'step' => 1), pg_product_feed_market_for(3, $markets, $rates, 'TRY'));
+	pg_assert_same(array('id' => 4, 'currency' => 'TRY', 'rate' => 1.0, 'rounding' => 'whole', 'step' => 1), pg_product_feed_market_for('4', $markets, $rates, 'try'), 'a market in the base currency still rounds');
 }
 
 // A price and a sale price as the market charges them.
