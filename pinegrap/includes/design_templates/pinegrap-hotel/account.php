@@ -135,6 +135,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the Hotel Journal; the article appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory customers see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Place'), lang('Add the hotel\'s address with the reception\'s hours and the way there; it appears on the getting-here page\'s map.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -195,7 +196,8 @@ $sample_posts = array(
     ),
 );
 
-// The staff's forms: the Hotel Journal and the staff directory.
+// The staff's forms: the Hotel Journal, the staff directory and the
+// hotel's places.
 $staff_form_page = function ($key, $name, $title, $lead, $widget_key, $form) use ($staff_page, $page_header, $el, $container, $row, $col, $widget) {
     return array(
         'key'     => $key,
@@ -242,6 +244,29 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+// The hotel's places, the getting-here page's map (its Hotel Places list):
+// the coordinates come from the two number fields, the rest from the
+// fields' names (name, address, hours, phone). The hotel itself is written
+// in when the form is made, so the map does not open empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-place'), lang('Add a Place'),
+    lang('Each place is a card on the getting-here page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Hotel Places'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The place is on the getting-here page.'),
+        'confirmation_page_id' => '{{tab:location}}',
+        'sample_records'       => array(array(
+            'name'         => lang('The Hotel'),
+            'address'      => $hotel['address'],
+            'hours'        => $hotel['reception'],
+            'phone'        => $hotel['phone'],
+            'latitude'     => '36.5434',
+            'longitude'    => '29.1262',
+            'getting_here' => lang('Follow the coast road to the Old Harbour and turn up Cove Road; the hotel\'s parking is under the pines.'),
+        )),
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -572,6 +597,30 @@ $account_widgets = array(
                 $col(array($field('ht-staff-phone', lang('Phone'), $input('ht-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('ht-staff-bio', lang('A few words'), $textarea('ht-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A place of the hotel: its name, address, hours and phone as the map's
+    // cards show them, its latitude and longitude for the marker, and the
+    // way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('ht-place-name', lang('Name'), $input('ht-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('ht-place-phone', lang('Phone'), $input('ht-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('ht-place-address', lang('Address'), $input('ht-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('ht-place-hours', lang('Opening hours'), $input('ht-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('ht-place-lat', lang('Latitude'), $input('ht-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('ht-place-lng', lang('Longitude'), $input('ht-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('ht-place-way', lang('How to get here'), $textarea('ht-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

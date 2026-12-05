@@ -49,7 +49,7 @@ function test_library_standard_pages_load()
 {
 	$d = _test_lbst_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['standard']), 'the part returns pages and widgets');
-	pg_assert_same(array('contact', 'newsletter', 'blog', 'blog_post', 'inbox', 'conversation', 'search', 'error',
+	pg_assert_same(array('contact', 'accessibility', 'volunteer', 'newsletter', 'blog', 'blog_post', 'inbox', 'conversation', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome'), array_keys($d['pages']));
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_true(isset($p['name'], $p['title'], $p['tree'], $p['folder']), "$key: name, title, tree, folder");

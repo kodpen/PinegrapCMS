@@ -368,6 +368,29 @@ $directions = array(
         'text' => lang('The town bus stops at the harbour gate every half hour from the morning to the evening.')),
 );
 
+// The places of the harbour a crew looks for on the arriving page's map:
+// 'lat' and 'lng' place the marker, 'way' is how to find it there. They are
+// the Harbour Places collection's sample records, which the staff change
+// afterwards.
+$places = array(
+    'office' => array('title' => lang('Harbour Office'), 'address' => $harbour['address'],
+        'hours' => lang('Every day, 8:00 to 20:00 in summer and 8:30 to 17:30 in winter'),
+        'lat' => '40.6512', 'lng' => '29.2741',
+        'way' => lang('At the head of the reception pontoon, beside the laundry: tie up on the reception pontoon and walk up the ramp.')),
+    'fuel' => array('title' => lang('Fuel dock'), 'address' => lang('Fuel pontoon, harbour entrance'),
+        'hours' => $services[0]['when'],
+        'lat' => '40.6506', 'lng' => '29.2752',
+        'way' => lang('Starboard side as you come in past the breakwater light; call the harbour office and come alongside.')),
+    'yard' => array('title' => lang('Boatyard and crane'), 'address' => lang('Boatyard, west quay'),
+        'hours' => $services[2]['when'],
+        'lat' => '40.6519', 'lng' => '29.2728',
+        'way' => lang('Along the west quay past the fishing boats; the travel lift dock is at the end, the yard gate behind it.')),
+    'parking' => array('title' => lang('Car park'), 'address' => lang('End of Harbour Road, Pine Bay'),
+        'hours' => lang('Open day and night'),
+        'lat' => '40.6524', 'lng' => '29.2745',
+        'way' => lang('At the end of Harbour Road; the pontoon gates are a two-minute walk down the quay.')),
+);
+
 // The harbour rules (the rules page), each with its icon.
 $rules = array(
     array('icon' => 'bi-speedometer', 'title' => lang('Speed in the harbour'),
@@ -727,6 +750,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $kinds, $b
                         $link(lang('About Us'), '{{page:about}}', $plain),
                         $link(lang('Services'), '{{page:services}}', $plain),
                         $link(lang('Facilities'), '{{page:facilities}}', $plain),
+                        $link(lang('Harbour Map'), '{{page:arriving}}#mn-harbour-map', $plain),
                         $link(lang('Events'), '{{page:events}}', $plain),
                         $link(lang('News'), '{{page:blog}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
@@ -1194,6 +1218,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('boat_new', lang('New Charter Boat')),
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place to the Map')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
