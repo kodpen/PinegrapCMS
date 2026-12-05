@@ -18,7 +18,7 @@ description: A Trello board's JSON export read as a new channel's board (BD6 fir
 - 20 MB (`WS_BOARD_IMPORT_BYTES_MAX`, or the server's upload limit when less), 2000 cards counted with archived ones (`WS_BOARD_IMPORT_CARDS_MAX`), 12 open lists (`WS_BOARD_IMPORT_LISTS_MAX` = `WS_CHANNEL_STAGES_MAX`; more refused with the count), 30 labels (the channel limit; the rest left out with a warning), 10 labels a card.
 
 ## What does the preview answer?
-- `ws_board_import_preview()`: name, topic, counts and `summary` ("6 lists, 84 cards, 9 labels, 5 people"), `lists` (key, name, status, cards), `statuses` (all but Cancelled), `members` (key, name, username, the person offered, cards), `people` (whom the importer may give tasks to, `ws_can_assign_to()`), `labels`, `archived`, `warnings` (sentences: archived lists, covers, custom fields, stickers, votes …).
+- `ws_board_import_preview()`: name, topic, counts and `summary` ("6 lists, 84 cards, 9 labels, 5 people"), `lists` (key, name, status, cards: open ones only, as an archived card never goes to its list), `statuses` (all but Cancelled), `members` (key, name, username, the person offered, cards), `people` (whom the importer may give tasks to, `ws_can_assign_to()`), `labels`, `archived`, `warnings` (sentences: archived lists, covers, custom fields, stickers, votes …).
 - A member is matched by `ws_board_import_member_guess()`: one team member of that name (Turkish letters folded), else one of that username, else nobody.
 
 ## Where is the stage?
