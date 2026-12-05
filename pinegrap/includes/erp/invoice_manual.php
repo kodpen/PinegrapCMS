@@ -538,12 +538,10 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
     // A draft opened from a delivery note stays with the note's account,
     // and stays a sale.
     if (($invoice_id > 0) && function_exists('erp_waybills_for_invoice')) {
-        $waybills = erp_waybills_for_invoice($invoice_id);
-
-        if (($refusal = erp_waybill_account_refusal($waybills, (int) $header['account_id'])) !== '') {
+        if (($refusal = erp_waybill_account_refusal(erp_waybills_for_invoice($invoice_id), (int) $header['account_id'])) !== '') {
             return $fail($refusal, 'account_id');
         }
-        if (($refusal = erp_invoice_waybill_direction_refusal($waybills, $header['direction'])) !== '') {
+        if (($refusal = erp_invoice_waybill_direction_refusal(erp_waybills_for_invoice($invoice_id), $header['direction'])) !== '') {
             return $fail($refusal, 'direction');
         }
     }
@@ -815,11 +813,10 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     // A draft opened from a delivery note goes to the note's account only,
     // as a sale.
     if (function_exists('erp_waybills_for_invoice')) {
-        $waybills = erp_waybills_for_invoice($invoice_id);
-        $refusal = erp_waybill_account_refusal($waybills, (int) $invoice['account_id']);
+        $refusal = erp_waybill_account_refusal(erp_waybills_for_invoice($invoice_id), (int) $invoice['account_id']);
 
         if ($refusal === '') {
-            $refusal = erp_invoice_waybill_direction_refusal($waybills, (string) $invoice['direction']);
+            $refusal = erp_invoice_waybill_direction_refusal(erp_waybills_for_invoice($invoice_id), (string) $invoice['direction']);
         }
         if ($refusal !== '') {
             erp_tx_rollback();
