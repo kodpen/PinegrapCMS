@@ -2664,6 +2664,7 @@
     "Rows of the table “{var:1}”: {var:2}.": "“{var:1}” tablosundaki satır sayısı: {var:2}.",
     "Rows of this record": "Bu kaydın satırları",
     "Rows of workflow tables": "İş akışı tablolarının satırları",
+    "Rows of {var:1}": "{var:1} tablosunun satırları",
     "Rows on this page": "Bu sayfadaki satır sayısı",
     "Rows shown": "Gösterilen satırlar",
     "Rows that link here": "Buraya bağlanan satırlar",

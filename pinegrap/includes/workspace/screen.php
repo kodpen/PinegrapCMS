@@ -1015,6 +1015,11 @@ function ws_screen_config($viewer, $mode, $extra = array())
         $strings = array_merge($strings, ws_notes_js_strings());
     }
 
+    // A channel's Data table card in the conversation (wtable_card.php).
+    if (function_exists('ws_wtable_card_js_strings')) {
+        $strings = array_merge($strings, ws_wtable_card_js_strings());
+    }
+
     // The notes lock on the My Notes screen (note_lock_screen.php).
     if (function_exists('ws_note_lock_js_strings')) {
         $strings = array_merge($strings, ws_note_lock_js_strings());
