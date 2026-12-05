@@ -30566,7 +30566,9 @@ const StyleDesigner = (function () {
 
     // The tab the third part shows in form `form`, from the one this browser
     // kept: a tab that is a part of its own in this form gives "styles".
+    // "console" is a tab in every form.
     function _sdBpTab(stored, form) {
+        if (stored === 'console') return stored;
         if (form === 1 && (stored === 'html' || stored === 'attrs')) return stored;
         if (form === 2 && stored === 'attrs') return stored;
         return 'styles';
