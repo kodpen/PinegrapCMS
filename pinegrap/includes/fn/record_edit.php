@@ -1087,6 +1087,119 @@ function pg_rec_edit_publish_locked($user, $form_id)
 }
 
 /**
+ * The fields with the unsaved values the Preview holds in place of the
+ * stored ones; a value sent for a field not edited in place is left out.
+ * Pure.
+ *
+ * @param array $fields   pg_rec_edit_fields()
+ * @param array $changes  pg_rec_edit_changes()
+ * @return array
+ */
+function pg_rec_edit_draft_fields($fields, $changes)
+{
+    foreach ((array) $changes as $id => $change) {
+        if (isset($fields[$id])) {
+            $fields[$id]['value'] = (string) $change['value'];
+        }
+    }
+
+    return $fields;
+}
+
+/**
+ * The text the first field of an RSS role gives the record's head (the
+ * description is the meta description), as plain text; null when the form
+ * has no field of that role. Pure.
+ *
+ * @param array  $fields  pg_rec_edit_fields()
+ * @param string $role    'title', 'description'
+ * @return string|null
+ */
+function pg_rec_edit_rss_text($fields, $role)
+{
+    foreach ((array) $fields as $field) {
+        if ((string) ($field['rss_field'] ?? '') === (string) $role) {
+            $text = html_entity_decode(strip_tags((string) $field['value']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+            return trim(preg_replace('~\s+~u', ' ', $text));
+        }
+    }
+
+    return null;
+}
+
+/**
+ * "Warnings for this post": the record's SEO issues checked on the record
+ * as the Preview holds it, its unsaved values in place
+ * (pg_seo_record_draft_check()). The body is the Preview's own markup, the
+ * framed edits in it; the head's title and description are those of the
+ * Preview with the record's unsaved title and description put in, since the
+ * head is drawn from the stored values (and a draft's head carries no
+ * description at all). Nothing is written.
+ *
+ * @param array $user
+ * @param int   $form_id
+ * @param array $request  body (the Preview's body markup), head_title,
+ *                        head_description, changes (field_id, value, base)
+ * @return array status (ok, missing, denied, invalid), warnings
+ */
+function pg_rec_edit_warnings($user, $form_id, $request)
+{
+    $record = pg_rec_edit_record($form_id);
+
+    if (!$record) {
+        return array('status' => 'missing', 'message' => lang('This item could not be found.'));
+    }
+
+    if (!pg_rec_edit_rights($user, $record)['may']) {
+        return array('status' => 'denied', 'message' => lang('Access denied.'));
+    }
+
+    $changes = array();
+
+    if (!empty($request['changes'])) {
+        $changes = pg_rec_edit_changes($request['changes']);
+
+        if (!is_array($changes)) {
+            return array('status' => 'invalid', 'message' => $changes);
+        }
+    }
+
+    $text = function ($key, $limit) use ($request) {
+        $value = (isset($request[$key]) && is_string($request[$key])) ? $request[$key] : '';
+
+        return (strlen($value) > $limit) ? substr($value, 0, $limit) : $value;
+    };
+
+    $fields = pg_rec_edit_fields($record);
+    $draft = pg_rec_edit_draft_fields($fields, $changes);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_draft.php');
+
+    $title = pg_seo_record_draft_title($text('head_title', 2000), pg_rec_edit_title($record, $fields), pg_rec_edit_title($record, $draft));
+    $description = pg_rec_edit_rss_text($draft, 'description');
+    // A record without an address name is reached by its reference code.
+    $address = ((string) $record['address_name'] !== '') ? (string) $record['address_name'] : (string) $record['reference_code'];
+
+    foreach ($draft as $field) {
+        if ($field['control'] === 'address') {
+            $address = (string) $field['value'];
+            break;
+        }
+    }
+
+    return array(
+        'status' => 'ok',
+        'warnings' => pg_seo_record_draft_check(
+            (int) $record['id'],
+            $text('body', 2000000),
+            $title,
+            ($description === null) ? $text('head_description', 2000) : $description,
+            $address),
+    );
+}
+
+/**
  * The panel screen a record of a "Preview as" source is opened on, relative
  * to the software directory; '' for no record or a kind with no screen.
  * Pure.

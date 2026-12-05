@@ -126,9 +126,11 @@
 - bug-hunt-areas-cloud-file-picker.md: Bug hunt of Upload File's cloud picker (2026-12-05): name extension from the MIME type and the Drive shortcut refusal fixed; what read clean, what was left
 - bug-hunt-areas-code-view.md: The bug hunt of the visual designer's Code view (style_designer_code.js, 2026-11-26, #12006): the five faults fixed, what was read clean, what was not run
 - bug-hunt-areas-collection-pages.md: Bug hunt of "New collection with pages" (2026-12-01, #12750) on a sandbox at 1,440 and 390 px; a card's second link and the phone sheet fixed, issue #12751 for the folder name
+- bug-hunt-areas-collection-rows.md: Bug hunt of collection rows (2026-12-05): the Record rows list, writer, site form, delete and History, outside writes; three fixes, what read clean, what is left
 - bug-hunt-areas-comments-recent.md: Bug hunt of the Comments widget's recent mode, kind comments_recent (2026-12-05): no fault found; the gates, statements, merge, links and renderer that read clean
 - bug-hunt-areas-comments-reviews.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
 - bug-hunt-areas-connections-merges.md: The bug hunt in Connections after the CX11 merges (area connections-merges): Claude's, the chat services' and the MCP connectors' pages; the faults fixed and what was read clean
+- bug-hunt-areas-contact-list.md: Bug hunt of the Contacts list (2026-12-05): filters, names, the view kept, groups and Hot Contacts; three faults fixed in #13754, what read clean, what was left and why
 - bug-hunt-areas-contacts-screens.md: Bug hunt of the Contacts list and Edit Contact (2026-12-02, PR #12961): what it fixed, what read clean, what was left
 - bug-hunt-areas-content-importers.md: Bug hunt of the WordPress, WooCommerce and Shopify content importers and their undo (2026-12-04, #13340): five faults fixed, what read clean, what was left
 - bug-hunt-areas-content-proposals.md: The bug hunt of waiting content changes (includes/fn/content_proposals.php, 2026-12-05, #13592): the four faults fixed, what was read clean, what was left and why
@@ -257,6 +259,7 @@
 - bug-hunt-areas-menus-navigation.md: The bug hunt of site menus and navigation (2026-11-24, hunt 36): the faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-merchant-center-push.md: Bug hunt of the Merchant Center push (2026-12-04): what was read, the three faults fixed (market currency, an ended offer kept, the update source left after stopping), what read clean
 - bug-hunt-areas-message-link-preview-translate.md: The bug hunt in a Workspace message's link preview and Translate (2026-11-28): what was fixed, what was read clean, what is left
+- bug-hunt-areas-messages-sends.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
 - bug-hunt-areas-migration-steps-11.md: Bug hunt of the 2026.11.0 migration steps (area 13, #11376): no fault; run twice, cut off at 57 points, paused, upgraded from a real 2026.4.10 install, tables of schema-46 to -49 matched
 - bug-hunt-areas-model-assistants.md: Bug hunt of Workspace model assistants (2026-12-05, #13654): model_agents.php, its calls to OpenAI-compatible and Anthropic APIs, settings and replies; four fixes, what read clean, what is left
 - bug-hunt-areas-multi-language-pages.md: Bug hunt 32, multi-language pages (#11423): the language lost on a payment's return and in the form sender's subject, what was read clean, what needs an order language column

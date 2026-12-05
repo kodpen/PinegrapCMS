@@ -2786,7 +2786,8 @@ const StyleDesigner = (function () {
         }
         // A star rating: how many and in what shape. The numbers are its
         // options, so the Options panel stays closed for it.
-        var ratingKind = _cfKindOf(ruleLead);
+        var fieldKind = _cfKindOf(ruleLead);
+        var ratingKind = (fieldKind && fieldKind.is === 'rating') ? fieldKind : null;
         if (ratingKind) {
             var counts = [];
             for (var rc = 3; rc <= 10; rc++) counts.push([rc, String(rc)]);
@@ -2795,6 +2796,21 @@ const StyleDesigner = (function () {
                 _cfSel('sd-cf-rating-shape', ratingKind.shape,
                     [['star', _sdT('Star')], ['heart', _sdT('Heart')], ['number', _sdT('Number')]], null) +
                 _cfHint(esc(_sdT('The answer is the number chosen; e-mails and record pages show it as 4 / 5. A second click on the chosen one clears a field that is not required.'))));
+        }
+        // A scale (board N2): its first and last number and the texts under
+        // the two ends. The numbers are its options, as for a rating.
+        var scaleKind = (fieldKind && fieldKind.is === 'scale') ? fieldKind : null;
+        if (scaleKind) {
+            var tos = [];
+            for (var st = 5; st <= 10; st++) tos.push([st, String(st)]);
+            var scaleEnds = _cfScaleEndsText(ruleLead, scaleKind);
+            html += row(_sdT('Lowest number'), _cfSel('sd-cf-scale-from', scaleKind.from, [[0, '0'], [1, '1']], null));
+            html += row(_sdT('Highest number'), _cfSel('sd-cf-scale-to', scaleKind.to, tos, null));
+            html += row(_sdT('Left text'),
+                '<input type="text" class="form-control form-control-sm sd-cf-scale-left" maxlength="80" value="' + esc(scaleEnds[0]) + '">');
+            html += row(_sdT('Right text'),
+                '<input type="text" class="form-control form-control-sm sd-cf-scale-right" maxlength="80" value="' + esc(scaleEnds[1]) + '">' +
+                _cfHint(esc(_sdT('The answer is the number chosen; e-mails and record pages show it as 7 / 10.'))));
         }
         // "Require this field if" and "Show this field if" (board C1): up to
         // three condition rows on the other fields of the form. On the site a
@@ -2852,14 +2868,57 @@ const StyleDesigner = (function () {
 
     var CF_RATING_SHAPES = ['star', 'heart', 'number'];
 
-    // The control's rating kind {is, count 3..10, shape}, or null.
+    // The control's kind: a rating {is, count 3..10, shape} or a scale
+    // {is, from 0|1, to 5..10, left, right}; null for any other control.
     function _cfKindOf(lead) {
         var k = _cfRulesOf(lead).kind;
-        if (!k || typeof k !== 'object' || k.is !== 'rating' || _cfInputType(lead) !== 'radio') return null;
+        if (!k || typeof k !== 'object' || _cfInputType(lead) !== 'radio') return null;
+        if (k.is === 'scale') {
+            var to = parseInt(k.to, 10);
+            if (isNaN(to)) to = 10;
+            return { is: 'scale', from: parseInt(k.from, 10) === 1 ? 1 : 0, to: Math.max(5, Math.min(10, to)),
+                     left: _cfScaleEndClean(k.left), right: _cfScaleEndClean(k.right) };
+        }
+        if (k.is !== 'rating') return null;
         var count = parseInt(k.count, 10);
         if (isNaN(count)) count = 5;
         return { is: 'rating', count: Math.max(3, Math.min(10, count)),
                  shape: CF_RATING_SHAPES.indexOf(k.shape) !== -1 ? k.shape : CF_RATING_SHAPES[0] };
+    }
+
+    // A scale's end text: plain, one line, at most 80 characters
+    // (pg_cf_scale_end_clean()).
+    function _cfScaleEndClean(v) {
+        if (typeof v !== 'string') return '';
+        return v.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    }
+
+    // The row a scale's radios stand in (class `pg-scale`), or null.
+    function _cfScaleRowOf(node) {
+        var found = _sdAnyParent(node);
+        var p = found && found.parent;
+        return (p && /(^|\s)pg-scale(\s|$)/.test(String((p.props && p.props.cssClass) || ''))) ? p : null;
+    }
+
+    // The two end texts of a scale's row: the nodes under the row (class
+    // `pg-scale-ends`), or [] when the design has none.
+    function _cfScaleEndNodes(lead) {
+        var sRow = _cfScaleRowOf(lead);
+        var found = sRow && _sdAnyParent(sRow);
+        var kids = (found && found.parent && found.parent.children) || [];
+        for (var i = 0; i < kids.length; i++) {
+            if (/(^|\s)pg-scale-ends(\s|$)/.test(String((kids[i].props && kids[i].props.cssClass) || ''))) {
+                return (kids[i].children || []).slice(0, 2);
+            }
+        }
+        return [];
+    }
+
+    // The end texts as drawn, falling back to the kind's copy.
+    function _cfScaleEndsText(lead, k) {
+        var ends = _cfScaleEndNodes(lead);
+        return [ends[0] ? String(ends[0].props.text || '') : k.left,
+                ends[1] ? String(ends[1].props.text || '') : k.right];
     }
 
     // The row a rating's radios stand in (class `pg-rating`), or null.
@@ -2870,13 +2929,15 @@ const StyleDesigner = (function () {
     }
 
     /**
-     * Give a rating's row its radios 1 to `count`, each a Bootstrap
-     * `.btn-check` and its numbered label: the radios already there are kept
-     * in order (the first carries the field's `_cf`), the rest are new.
-     * Returns the nodes taken out.
+     * Give a rating's or a scale's row `count` radios numbered from `from`
+     * (default 1), each a Bootstrap `.btn-check` and its numbered label (new
+     * labels get `labelClass`): the radios already there are kept in order
+     * (the first carries the field's `_cf`), the rest are new. Returns the
+     * nodes taken out.
      */
     /* @pg-site-output */
-    function _cfRatingFill(row, name, stem, count, required) {
+    function _cfRatingFill(row, name, stem, count, required, from, labelClass) {
+        if (typeof from !== 'number') from = 1;
         var kids = row.children || [];
         var inputs = kids.filter(function (k) { return _cfInputType(k) === 'radio'; });
         var labelOf = function (inp) {
@@ -2888,21 +2949,22 @@ const StyleDesigner = (function () {
         };
         var out = [];
         for (var i = 1; i <= count; i++) {
+            var num = from + i - 1;
             var inp = inputs[i - 1];
             if (!inp) {
-                var oid = stem + '_' + i;
+                var oid = stem + '_' + num;
                 inp = createNode('semantic', { tag: 'input', cssClass: 'btn-check', id: oid,
                     _attrs: [{ name: 'type', value: 'radio' }, { name: 'autocomplete', value: 'off' }] });
             }
             _cfSetAttr(inp, 'name', name);
-            _cfSetAttr(inp, 'value', String(i));
+            _cfSetAttr(inp, 'value', String(num));
             _cfSetAttr(inp, 'required', required ? '' : null);
             var lb = labelOf(inp);
             if (!lb) {
-                lb = createNode('semantic', { tag: 'label', cssClass: 'btn btn-outline-secondary rounded-circle', customName: _sdT('Label'),
+                lb = createNode('semantic', { tag: 'label', cssClass: labelClass || 'btn btn-outline-secondary rounded-circle', customName: _sdT('Label'),
                     _attrs: [{ name: 'for', value: _cfNodeAttr(inp, 'id') || '' }] });
             }
-            lb.props.text = String(i);
+            lb.props.text = String(num);
             out.push(inp, lb);
         }
         var gone = kids.filter(function (k) { return out.indexOf(k) === -1; });
@@ -3459,14 +3521,16 @@ const StyleDesigner = (function () {
             _cfWriteRules(fl, r);
             commit(false);
         });
-        var ratingSet = function (fn) {
+        // A text box redraws only the canvas: redrawing the panel while it
+        // loses focus would take the box out from under its own blur.
+        var ratingSet = function (fn, is, keepPanel) {
             var fl = _cfFieldLeadOf(node, w.tree), k = _cfKindOf(fl);
-            if (!k) return;
+            if (!k || k.is !== (is || 'rating')) return;
             fn(k, fl);
             var r = _cfRulesOf(fl);
             r.kind = k;
             _cfWriteRules(fl, r);
-            commit(true);
+            commit(!keepPanel);
         };
         on('sd-cf-rating-count', 'change', function (el) {
             ratingSet(function (k, fl) {
@@ -3483,6 +3547,32 @@ const StyleDesigner = (function () {
                 k.shape = CF_RATING_SHAPES.indexOf(el.value) !== -1 ? el.value : CF_RATING_SHAPES[0];
                 var rRow = _cfRatingRowOf(fl);
                 if (rRow) _cfSetAttr(rRow, 'data-pg-rating', k.shape);
+            });
+        });
+        // A scale: a new From or To redraws its buttons, the radios already
+        // there kept in order; an end text is written to the kind and to
+        // the text drawn under that end.
+        var scaleRange = function (k, fl) {
+            var sRow = _cfScaleRowOf(fl);
+            if (!sRow) return;
+            var gone = _cfRatingFill(sRow, _cfControlName(fl), _cfNodeAttr(fl, 'id') || ('f_' + Math.random().toString(36).slice(2, 7)),
+                k.to - k.from + 1, _cfHasAttr(fl, 'required'), k.from, 'btn btn-outline-primary');
+            if (gone.indexOf(selectedNode) !== -1) selectedNode = fl;
+        };
+        on('sd-cf-scale-from', 'change', function (el) {
+            ratingSet(function (k, fl) { k.from = el.value === '1' ? 1 : 0; scaleRange(k, fl); }, 'scale');
+        });
+        on('sd-cf-scale-to', 'change', function (el) {
+            ratingSet(function (k, fl) { k.to = Math.max(5, Math.min(10, parseInt(el.value, 10) || 10)); scaleRange(k, fl); }, 'scale');
+        });
+        ['left', 'right'].forEach(function (side, at) {
+            on('sd-cf-scale-' + side, 'change', function (el) {
+                ratingSet(function (k, fl) {
+                    k[side] = _cfScaleEndClean(el.value);
+                    var end = _cfScaleEndNodes(fl)[at];
+                    if (end) end.props.text = k[side];
+                    el.value = k[side];
+                }, 'scale', true);
             });
         });
         _cfBindRuleRows(host, node, w, commit);
@@ -3519,6 +3609,7 @@ const StyleDesigner = (function () {
         checkgroup: { label: _sdT('Checkbox group'),       control: 'group',    type: 'checkbox',       icon: 'bi-ui-checks',                name: 'secenekler' },
         radiogroup: { label: _sdT('Radio group'),      control: 'group',    type: 'radio',          icon: 'bi-record-circle',            name: 'tercih' },
         rating:     { label: _sdT('Star rating'),      control: 'rating',   type: 'radio',          icon: 'bi-star-half',                name: 'puan' },
+        scale:      { label: _sdT('Scale question'),   control: 'scale',    type: 'radio',          icon: 'bi-speedometer2',             name: 'olcek' },
         toggle:     { label: _sdT('Switch'),          control: 'check',    type: 'checkbox',       icon: 'bi-toggle-on',                name: 'anahtar', cssExtra: 'form-switch' },
         date:       { label: _sdT('Date'),            control: 'input',    type: 'date',           icon: 'bi-calendar-date',            name: 'tarih' },
         time:       { label: _sdT('Time'),             control: 'input',    type: 'time',           icon: 'bi-clock',                    name: 'saat' },
@@ -3539,7 +3630,7 @@ const StyleDesigner = (function () {
 
     // The palette's Form category, from the table above, in this order.
     var CF_PALETTE_ORDER = ['text', 'email', 'tel', 'number', 'url', 'password', 'textarea', 'select', 'multi',
-                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'toggle', 'date', 'time', 'datetime', 'file',
+                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'scale', 'toggle', 'date', 'time', 'datetime', 'file',
                             'color', 'range', 'hidden', 'floating', 'label', 'group', 'step', 'submit', 'reset', 'captcha', 'form'];
 
     /**
@@ -3629,6 +3720,24 @@ const StyleDesigner = (function () {
                 return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
                     createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
                     rRow
+                ]);
+            }
+            case 'scale': {
+                // A radio group of 0 to 10 in equal buttons (board N2): the
+                // kind sits on the first radio; the two end texts stand in a
+                // row of their own under the buttons.
+                var left = _sdT('Not at all likely'), right = _sdT('Extremely likely');
+                var sRow = createNode('semantic', { tag: 'div', cssClass: 'pg-scale', customName: def.label,
+                    _attrs: [{ name: 'data-pg-scale', value: '' }] }, []);
+                _cfRatingFill(sRow, def.name, id, 11, false, 0, 'btn btn-outline-primary');
+                _cfRec(sRow.children[0]).rules = { kind: { is: 'scale', from: 0, to: 10, left: left, right: right } };
+                return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
+                    createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
+                    sRow,
+                    createNode('semantic', { tag: 'div', cssClass: 'pg-scale-ends d-flex justify-content-between gap-3 small text-body-secondary mt-1', customName: _sdT('End texts') }, [
+                        createNode('semantic', { tag: 'span', text: left, customName: _sdT('Left text') }),
+                        createNode('semantic', { tag: 'span', cssClass: 'text-end', text: right, customName: _sdT('Right text') })
+                    ])
                 ]);
             }
             case 'check': {
@@ -7816,6 +7925,12 @@ const StyleDesigner = (function () {
         '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem;clear:left}.pg-rating .btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.pg-rating[data-pg-rating=number] .btn-check:checked+.btn,.pg-rating[data-pg-rating=number] .btn:has(~.btn-check:checked){color:#000;background-color:var(--bs-warning);border-color:var(--bs-warning)}.pg-rating[data-pg-rating=star] .btn,.pg-rating[data-pg-rating=heart] .btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}.pg-rating[data-pg-rating=star] .btn::before{content:"\\2606";font-size:28px;line-height:1}.pg-rating[data-pg-rating=star] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star] .btn:has(~.btn-check:checked)::before{content:"\\2605"}.pg-rating[data-pg-rating=heart] .btn::before{content:"\\2661";font-size:28px;line-height:1}.pg-rating[data-pg-rating=heart] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart] .btn:has(~.btn-check:checked)::before{content:"\\2665"}',
         // On the canvas every node stands in its own wrapper (.sd-wrap).
         '.pg-rating > .sd-wrap { display:inline-flex; align-items:center; }',
+        // A scale's row (board N2): the same text as the site's
+        // pg_cf_scale_css() (includes/fn/custom_form_kind.php).
+        '.pg-scale{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.25rem;clear:left}.pg-scale .btn{min-height:44px;min-width:0;padding-left:0;padding-right:0;display:inline-flex;align-items:center;justify-content:center}@media (max-width:479.98px){.pg-scale{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr))}}',
+        // On the canvas a label's wrapper is the grid cell and a radio's
+        // wrapper takes none, as the hidden radio takes none on the site.
+        '.pg-scale > .sd-wrap { display:flex; } .pg-scale > .sd-wrap > .btn { flex:1 1 auto; } .pg-scale > .sd-wrap:has(> .btn-check) { position:absolute; }',
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,
@@ -57380,7 +57495,7 @@ const StyleDesigner = (function () {
         var kind = _sdChoiceKind(n);
         if (!kind) return '';
         // A star rating's options are its numbers (Form Field: "How many").
-        if (kind === 'check' && _cfRatingRowOf(n)) return '';
+        if (kind === 'check' && (_cfRatingRowOf(n) || _cfScaleRowOf(n))) return '';
         var list = _sdReadChoices(n);
 
         var rows = '';

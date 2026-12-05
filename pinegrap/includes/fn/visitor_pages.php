@@ -320,6 +320,26 @@ function pg_visitor_pages_with_records(array $rows, array $records)
 }
 
 /**
+ * Rows of the join with their record's SEO score: a row naming a record
+ * shows the record's own score (pg_seo_record_scores()), null while it has
+ * none; the drawing page's score is never its record's. Pure.
+ *
+ * @param array $rows   pg_visitor_pages_with_records() rows
+ * @param array $scores record id => score
+ * @return array
+ */
+function pg_visitor_pages_with_record_scores(array $rows, array $scores)
+{
+    foreach ($rows as $key => $row) {
+        if (!empty($row['record_id'])) {
+            $rows[$key]['score'] = isset($scores[(int) $row['record_id']]) ? (int) $scores[(int) $row['record_id']] : null;
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * The pages of a window, joined, with their scores and the records their
  * addresses name.
  *
@@ -354,6 +374,12 @@ function pg_visitor_pages($from, $to, $google)
     $addresses = array_values(array_filter(array_map('strval', array_keys($rows)), 'pg_visitor_record_is_address'));
     $records = $addresses ? pg_visitor_record_keys($addresses, pg_visitor_record_key_map($views, $home_names)) : array();
     $rows = pg_visitor_pages_with_records($rows, $records);
+
+    if ($records) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+        $rows = pg_visitor_pages_with_record_scores($rows, pg_seo_record_scores(array_column($records, 'record_id')));
+    }
 
     return array(
         'rows'         => $rows,

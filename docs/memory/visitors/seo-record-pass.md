@@ -32,4 +32,4 @@ description: SEO pass over public records (blog posts, collections): which recor
 - On the next pass `pg_seo_record_clean()` deletes the `seo_record` row, findings and links (`pg_seo_record_delete()`, `seo-record-audit-rows.md`) of every stored record the sitemap no longer lists (`pg_seo_record_departed()`, pure).
 - The accessibility pass (`seo_a11y_job.php`) does not walk records.
 
-Related: docs/memory/visitors/seo-record-audit-rows.md, docs/memory/visitors/sitemap-listed-pages.md, docs/memory/plans/record-pages-measured-steps-2.md
+Related: docs/memory/visitors/seo-record-audit-rows.md, docs/memory/visitors/sitemap-listed-pages.md, docs/memory/visitors/seo-record-screens.md

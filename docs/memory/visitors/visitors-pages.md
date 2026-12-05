@@ -6,7 +6,7 @@ module: visitor_pages
 
 ## What does the section show?
 - `includes/visitors/pages.php`, `pg_visitors_section_pages()`, anchor `#pages`, heading "Pages and Google".
-- One table, 25 rows: page (linked to the site address; a record by its title with its form's name under it, `visitor-record-rows.md`), impressions, clicks, click rate, average position, visits (as landing page), page views, forms, orders (only with `ECOMMERCE`), SEO score in its band colour (`pg_seo_score_color()`), linked to `edit_page.php?id=…`, the screen with the page's SEO panel.
+- One table, 25 rows: page (linked to the site address; a record by its title with its form's name under it, `visitor-record-rows.md`), impressions, clicks, click rate, average position, visits (as landing page), page views, forms, orders (only with `ECOMMERCE`), SEO score in its band colour (`pg_seo_score_color()`), linked to `edit_page.php?id=…`, the screen with the page's SEO panel; a record's row shows the record's own score, linked to Edit Submitted Form (`seo-record-screens.md`).
 - Sort switch above the table: clicks (only when linked), visits or SEO score, as links carrying `pages_sort` with the period (`pg_visitor_period_query()`), anchor `#pages`. A row without the figure sorts last.
 - Rows one side alone knows stay in: a Google-only address shows 0 visits, a page Google never showed shows dashes in the Google columns (not 0).
 

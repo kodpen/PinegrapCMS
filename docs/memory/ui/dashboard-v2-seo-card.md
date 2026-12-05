@@ -1,6 +1,6 @@
 ---
 name: dashboard-v2-seo-card
-description: New dashboard SEO health card (DG7): staff only, the average score of the scored pages with its bar, a row per Pages filter with a count, the Pages screen's shared read
+description: New dashboard SEO health card (DG7): staff only, the average score of the scored pages and records with its bar, a row per Pages filter with a count, a Records row, the Pages screen's shared read
 module: seo
 ---
 
@@ -13,11 +13,12 @@ module: seo
 
 ## What does it read?
 - `pg_seo_pages_summary_rows()` (`includes/fn/seo.php`): the read `view_pages.php` did inline, made shared; the Pages screen now calls `pg_seo_pages_summary(pg_seo_pages_summary_rows())`, so both count alike. Archived folders and the Recycle Bin out, `public` per folder; it also reads `seo_score`, which the summary ignores.
-- Counts: `pg_seo_pages_summary()`. Average: `pg_seo_pages_average()`, the rounded mean of `seo_score` over the scored pages (`seo_checked_at` > 0 and not marked stale), with how many that is.
+- Counts: `pg_seo_pages_summary()`. Average: `pg_seo_pages_average()`, the rounded mean of `seo_score` over the scored pages (`seo_checked_at` > 0 and not marked stale) and the scored public records (`pg_seo_record_summary()`, `visitors/seo-record-screens.md`), with how many that is.
 
 ## What does it show?
-- Figure: the average, "average score of N pages"; none scored: "–" and "No page is scored yet". Under it a bar as long as the score (`--pgd-chart-1` on `--pgd-track`, the drawing's `d-hb`), `role="img"` named "Average SEO score: N of 100".
-- Rows, in the drawing's order, only those above 0 (as the strip leaves 0 out), so at most five: No description (`seo_sitemap_no_description`), No title (`seo_sitemap_no_title`), No H1 heading (`seo_no_h1`), Pictures without alt text (`seo_img_no_alt`), Not scored or out of date (`seo_not_calculated`). Each row is a link to `view_pages.php?filter=<filter>` with its count in bold. Title and description count site map pages only; the row's title says so.
+- Figure: the average, "average score of N pages" ("N pages and records" while a record is scored); none scored: "–" and "No page is scored yet". Under it a bar as long as the score (`--pgd-chart-1` on `--pgd-track`, the drawing's `d-hb`), `role="img"` named "Average SEO score: N of 100".
+- Rows, in the drawing's order, only those above 0 (as the strip leaves 0 out), so at most five filter rows: No description (`seo_sitemap_no_description`), No title (`seo_sitemap_no_title`), No H1 heading (`seo_no_h1`), Pictures without alt text (`seo_img_no_alt`), Not scored or out of date (`seo_not_calculated`). Each row is a link to `view_pages.php?filter=<filter>` with its count in bold. Title and description count site map pages only; the row's title says so.
+- After them "Records", the count of scored records, linking to Submitted Forms narrowed to their forms, where each shows its score.
 - "Not scored or out of date" and not the drawing's "Not scored yet": the count includes stale scores, as the filter lists them.
 - No row: "Nothing is missing on the pages." No foot, as drawn: the rows are the links.
 
