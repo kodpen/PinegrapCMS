@@ -423,9 +423,15 @@ function pg_messages_sends_branch_sql($branch, array $filters, array $user, $now
             $state = "(CASE WHEN r.failed = 1 THEN 'failed' WHEN r.complete = 1 THEN 'sent' WHEN c.status = 'paused' THEN 'paused'
                 WHEN c.status = 'cancelled' THEN 'cancelled' WHEN c.status = 'complete' THEN 'completed' ELSE 'queued' END)";
             $source = "'profile'";
+            // A profile's delay makes the campaign with a later start time,
+            // and the job sends nothing before it: a waiting send's next
+            // time is the later of that and the recipient's retry time
+            // (UNIX_TIMESTAMP() reads the session zone init.php sets).
+            $next = "(CASE WHEN r.complete = 1 THEN r.next_attempt_at
+                ELSE GREATEST(COALESCE(r.next_attempt_at, 0), COALESCE(UNIX_TIMESTAMP(c.start_time), 0)) END)";
             $select = "c.id AS rid, c.id * 8 + $number AS sid, c.created_timestamp AS at, 'email' AS channel, 'message' AS row_kind,
                 r.email_address AS recipient, c.subject AS what, 'profile' AS source, $state AS state,
-                0 AS done, 0 AS total, r.last_error AS error, r.attempts AS attempts, r.next_attempt_at AS next_at, c.created_user_id AS owner, 0 AS expires
+                0 AS done, 0 AS total, r.last_error AS error, r.attempts AS attempts, $next AS next_at, c.created_user_id AS owner, 0 AS expires
                 FROM email_campaigns c
                 LEFT JOIN email_recipients r ON r.id = (SELECT MIN(r2.id) FROM email_recipients r2 WHERE r2.email_campaign_id = c.id)";
             $where[] = "c.type = 'automatic'";
