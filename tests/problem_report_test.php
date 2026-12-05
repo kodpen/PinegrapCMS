@@ -360,3 +360,12 @@ function test_problem_report_leaks_compressed_ipv6()
 	pg_assert_same(array(), pg_problem_report_leaks('2026-12-05T10:00:00Z'));
 	pg_assert_same('connect to <ip> failed', pg_problem_report_scrub(array('m' => 'connect to fe80::1 failed'), array())['m']);
 }
+
+// An IPv6 address that ends in "::" goes whole, not number by number.
+function test_problem_report_fold_ipv6_ending_in_colons()
+{
+	pg_assert_same('allow <ip> denied', pg_problem_report_fold_message('allow 2a02:4780:12:: denied'));
+	pg_assert_same('route <ip>/N', pg_problem_report_fold_message('route 2001:db8::/32'));
+	pg_assert_same('Feed:: is abstract', pg_problem_report_fold_message('Feed:: is abstract'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('allow 2a02:4780:12:: denied'));
+}
