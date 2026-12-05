@@ -23,7 +23,7 @@ description: Work card of the flow box "Complete with an assistant": the one mes
 - Stop for who may edit the flow or cancel its run (`ws_flow_run_access()`); also for one-record jobs.
 
 ## What do the buttons call?
-- Approve / Dismiss: today's `ws_ai_change_apply` / `ws_ai_change_dismiss`. View change: today's change card in a drawer (`changesNode()`), redrawn with the card.
+- Approve / Dismiss: today's `ws_ai_change_apply` / `ws_ai_change_dismiss`. Undo and Undo this run: `workspace-flows-assist-applies.md`. View change: today's change card in a drawer (`changesNode()`), redrawn with the card.
 - Approve all / Dismiss all: one request `ws_assist_decide_all` (job_id, decision); decides only what the reader may, answers done/left/failed and a sentence naming what is left for others. Approve all asks first.
 - Stop: `ws_assist_stop` → `ws_assist_card_stop()` → `ws_assist_job_stop($job, 'person', $by)` then `ws_assist_job_advance()`; done work stays.
 

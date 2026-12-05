@@ -234,8 +234,21 @@ function ws_agent_undo_reverse($row, $types = null)
 }
 
 /**
- * Whether an applied change can still be undone: the agent's tier applied it,
- * it is applied and not undone, and it is less than 7 days old. Pure.
+ * Who applies a change at once so that it may be undone: an application's
+ * agent within its tier ('app'), an assistant's job as its box allows
+ * ('assist'). Pure.
+ *
+ * @return string[]
+ */
+function ws_agent_undo_kinds()
+{
+    return array('app', 'assist');
+}
+
+/**
+ * Whether an applied change can still be undone: an agent's tier or an
+ * assistant's job applied it, it is applied and not undone, and it is less
+ * than 7 days old. Pure.
  *
  * @param array $row ws_ai_changes
  * @param int   $now
@@ -243,7 +256,7 @@ function ws_agent_undo_reverse($row, $types = null)
  */
 function ws_agent_undo_open($row, $now)
 {
-    return ((string) ($row['applied_by_kind'] ?? 'user') === 'app')
+    return in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
         && ((string) ($row['status'] ?? '') === 'applied')
         && ((int) ($row['decided_at'] ?? 0) > 0)
         && (((int) $now - (int) $row['decided_at']) <= WS_AGENT_UNDO_SECONDS);
@@ -328,10 +341,11 @@ function ws_agent_apply_within_tier($viewer, $request_id, $agent_key, $channel)
 }
 
 /**
- * Puts a record back as it was before an agent's change: by a member who may
- * post in the channel and change that kind of record, within 7 days, and
- * only while the record still holds what the agent wrote. A locked decision
- * under the change says who undid it.
+ * Puts a record back as it was before a change an agent or an assistant's
+ * job applied at once: by a member who may post in the channel and change
+ * that kind of record, within 7 days, and only while the record still holds
+ * what was written. A locked decision under the change says who undid it;
+ * a job's log says so too.
  *
  * @param array $viewer
  * @param int   $change_id
@@ -377,7 +391,7 @@ function ws_agent_change_undo($viewer, $change_id)
 
     // Taken first, so two clicks cannot both write the record back.
     db("UPDATE ws_ai_changes SET status = 'undone', undone_by = '" . (int) $viewer['id'] . "', undone_at = '" . time() . "'
-        WHERE id = '" . (int) $change['id'] . "' AND status = 'applied' AND applied_by_kind = 'app'");
+        WHERE id = '" . (int) $change['id'] . "' AND status = 'applied' AND applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "')");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
         return $fail(lang('This change can no longer be undone.'));
@@ -432,6 +446,11 @@ function ws_agent_change_undo($viewer, $change_id)
     }
 
     ws_message_touch($change['message_id']);
+
+    if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_log')) {
+        ws_assist_log((int) $change['assist_job_id'], 'undone', array('change' => (int) $change['id'], 'record_type' => $type,
+            'record_id' => (int) $change['record_id'], 'by' => (int) $viewer['id']));
+    }
 
     return array('ok' => true, 'error' => '', 'decision_id' => $decision_id);
 }

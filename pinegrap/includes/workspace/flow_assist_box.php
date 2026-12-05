@@ -124,7 +124,7 @@ function ws_step_assist_outputs()
  * @param array $config
  * @return array assistant, mode, instruction, memory (kind, ids, tag),
  *               channel_id, source, filters, resume, per_run, skip_same,
- *               closes_in, areas, scope, never
+ *               closes_in, areas, scope, never, tier3
  */
 function ws_step_assist_normalize($config)
 {
@@ -183,6 +183,9 @@ function ws_step_assist_normalize($config)
         'areas'       => ws_assist_areas_normalize($config['areas'] ?? null),
         'scope'       => ws_assist_scope_normalize($config['scope'] ?? null),
         'never'       => ws_assist_never_normalize($config['never'] ?? null),
+        // "Changes that cannot be undone" (tier 3: a deletion, a price, an
+        // order's status): off unless chosen.
+        'tier3'       => $flag($config['tier3'] ?? null, false),
     );
 }
 

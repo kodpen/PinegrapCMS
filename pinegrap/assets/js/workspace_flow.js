@@ -16534,17 +16534,66 @@
             wrap.appendChild(log);
         }
 
+        var foot = el('div', 'wsf-assist-record-foot');
+        var footed = false;
+
+        // Undo this run: every change the job applied that the reader may
+        // still undo, newest first (assist_card.php).
+        if ((record.undo_run > 0) && (FL.workspace !== false)) {
+            var undo = el('button', 'pg-button pg-button-quiet pg-button-sm');
+
+            undo.type = 'button';
+            undo.appendChild(K.icon('bi-arrow-counterclockwise'));
+            undo.appendChild(document.createTextNode(t('fl_assist_undo_run')));
+            undo.setAttribute('data-refocus', 'assist-undo-' + node.id);
+            undo.addEventListener('click', function () {
+                assistUndoRun(undo, record);
+            });
+            foot.appendChild(undo);
+            foot.appendChild(el('span', 'pg-text-meta', t('fl_assist_undo_within')));
+            footed = true;
+        }
+
         if (record.card_url && (FL.workspace !== false)) {
-            var foot = el('div', 'wsf-assist-record-foot');
             var link = el('a', 'pg-button pg-button-ghost pg-button-sm', t('fl_assist_record_card'));
 
             link.href = record.card_url;
             link.setAttribute('data-refocus', 'assist-card-' + node.id);
             foot.appendChild(link);
+            footed = true;
+        }
+
+        if (footed) {
             wrap.appendChild(foot);
         }
 
         return wrap;
+    }
+
+    // Undo this run, asked first; the run is read again after, so the
+    // record and the figures show what was put back.
+    function assistUndoRun(button, record) {
+        var run = state.run;
+
+        K.ask(t('fl_assist_undo_ask', record.undo_run), t('fl_assist_undo_run'), true).then(function (yes) {
+            if (!yes || !run) {
+                return;
+            }
+
+            button.disabled = true;
+            K.api('ws_assist_undo_run', { job_id: record.job_id }).then(function (answer) {
+                K.toast(answer.text, answer.failed ? 'warning' : 'success');
+
+                return K.api('ws_flow_run_get', { run_id: run.id });
+            }).then(function (data) {
+                if (data && state.run && (state.run.id === run.id)) {
+                    applyRun(data.run);
+                }
+            }).catch(function (error) {
+                button.disabled = false;
+                K.fail(error);
+            });
+        });
     }
 
     // Back from the run to the draft on the failed box, its "When empty,

@@ -88,13 +88,18 @@ function ws_assist_job_settings($job)
  * the "Do not touch" lists of the site and the box, the box's areas and
  * their narrowing, and the site's highest level.
  *
- * @param array  $job         ws_assist_jobs row
- * @param string $record_type
- * @param string $action      read for a read, else the change's action
- * @param int    $record_id   0 for a kind as a whole or a new record
+ * A change's tier (agent_tiers.php) from its kind, action and the names
+ * of the fields it writes holds a tier 3 change to the box's and the
+ * site's "Changes that cannot be undone".
+ *
+ * @param array    $job         ws_assist_jobs row
+ * @param string   $record_type
+ * @param string   $action      read for a read, else the change's action
+ * @param int      $record_id   0 for a kind as a whole or a new record
+ * @param string[] $fields      the names of the fields a change writes
  * @return string off | read | propose | apply
  */
-function ws_assist_gate($job, $record_type, $action, $record_id)
+function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array())
 {
     $actor = ws_ai_viewer((int) ($job['actor_id'] ?? 0));
     $type = strtolower(trim((string) $record_type));
@@ -122,6 +127,9 @@ function ws_assist_gate($job, $record_type, $action, $record_id)
         'inside'       => !$change || ws_assist_scope_reaches($config['scope'], $type, $action, $id),
         'ceiling'      => (string) $site['ceiling'],
         'action'       => $change ? $action : 'read',
+        'tier'         => $change ? ws_assist_change_tier($type, $action, array_map('strval', (array) $fields), $types) : WS_TIER_READ,
+        'tier3_box'    => !empty($config['tier3']),
+        'tier3_site'   => !empty($site['tier3']),
     );
 
     return ws_assist_gate_answer($facts);
@@ -146,7 +154,7 @@ function ws_assist_job_tools($row, $types)
     $config = ws_assist_job_settings($job);
     $readable = ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $config['areas']);
 
-    return ws_assist_tools(array_keys($readable), ws_assist_proposable($config['areas'], (string) ws_assist_site_settings()['ceiling']));
+    return ws_assist_tools(array_keys($readable), ws_assist_proposable($config['areas'], (string) ws_assist_site_settings()['ceiling'], !empty($config['tier3'])));
 }
 
 /**
@@ -377,7 +385,7 @@ function ws_assist_tools($types, $changes = null)
             'type' => array('type' => 'string', 'enum' => $types),
             'id'   => array('type' => 'integer'),
         ), array('type', 'id')),
-        empty($changes) ? null : $tool('propose_change', 'Propose a new value for one field of a record (' . implode(', ', array_keys($changes)) . '). Call it once per field; a person applies it.', array(
+        empty($changes) ? null : $tool('propose_change', 'Propose a new value for one field of a record (' . implode(', ', array_keys($changes)) . '). Call it once per field; a person applies it, or the job applies it at once where its permissions allow.', array(
             'type'   => array('type' => 'string', 'enum' => array_keys($changes)),
             'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
@@ -549,15 +557,16 @@ function ws_assist_tokens_spent($agent_refusal, $quota)
  * @param array[] $items   ws_assist_items (status)
  * @param array[] $changes ws_ai_changes (status)
  * @return array looked (skipped and left out), proposed, applied, rejected,
- *               pending, questions, skipped, left
+ *               pending, questions, skipped, left, undone
  */
 function ws_assist_counts($items, $changes)
 {
-    $out = array('looked' => 0, 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0, 'skipped' => 0, 'left' => 0);
+    $out = array('looked' => 0, 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0, 'skipped' => 0, 'left' => 0, 'undone' => 0);
 
     foreach ((array) $changes as $change) {
         $status = (string) $change['status'];
-        $key = ($status === 'applied') ? 'applied' : (in_array($status, array('pending', 'applying'), true) ? 'pending' : 'rejected');
+        // An applied change put back later is neither applied nor rejected.
+        $key = ($status === 'applied') ? 'applied' : (in_array($status, array('pending', 'applying'), true) ? 'pending' : (($status === 'undone') ? 'undone' : 'rejected'));
         $out[$key]++;
     }
 
@@ -1292,7 +1301,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'propose_change':
             $action = strtolower(trim((string) ($args['action'] ?? 'update')));
 
-            if (!in_array(ws_assist_gate($job, $type, $action, $id), array('propose', 'apply'), true)) {
+            $field = strtolower(trim((string) ($args['field'] ?? '')));
+            $field = (strpos($field, '.') !== false) ? substr($field, strrpos($field, '.') + 1) : $field;
+
+            if (!in_array(ws_assist_gate($job, $type, $action, $id, ($field !== '') ? array($field) : array()), array('propose', 'apply'), true)) {
                 return $refused($action);
             }
 
@@ -1378,10 +1390,15 @@ function ws_assist_answered($row, $text)
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
-    foreach ((array) db_items("SELECT id, record_type, record_id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
         $ref = $actor ? ws_assist_record_ref($actor, (string) $change['record_type'], (int) $change['record_id']) : null;
         $item = ws_assist_item($job, (string) $change['record_type'], (int) $change['record_id'], $ref ? (string) $ref['label'] : '', 'proposed');
         ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
+
+        // Where the box's area applies, the change is written now.
+        if ($actor) {
+            ws_assist_apply_at_once($job, $actor, $change, $item);
+        }
     }
 
     // What the request cost goes onto its record and the job.
@@ -1397,6 +1414,75 @@ function ws_assist_answered($row, $text)
     }
 
     ws_assist_job_settle((int) $job['id']);
+}
+
+/**
+ * Whether a job is applying its own changes in this request: a change it
+ * applies is logged as decided, and the job is moved on once all of them
+ * are, not after each one.
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function ws_assist_applying($set = null)
+{
+    static $on = false;
+
+    if ($set !== null) {
+        $on = (bool) $set;
+    }
+
+    return $on;
+}
+
+/**
+ * The names of the fields a change writes. Pure.
+ *
+ * @param array $change ws_ai_changes (fields as JSON)
+ * @return string[]
+ */
+function ws_assist_change_fields($change)
+{
+    $fields = json_decode((string) ($change['fields'] ?? ''), true);
+    $names = array();
+
+    foreach (is_array($fields) ? $fields : array() as $field) {
+        $names[] = (string) ($field['name'] ?? '');
+    }
+
+    return $names;
+}
+
+/**
+ * A change the gate lets the job apply is written at once, in the name of
+ * the person the flow runs for, with every check of a person's approval
+ * (ws_change_apply_check()) and its journal line (applied_by_kind
+ * 'assist'), so it may be undone for 7 days. A refusal or a failed write
+ * leaves it proposed or not applied, its reason in the log.
+ *
+ * @param array $job    ws_assist_jobs
+ * @param array $actor  the person the flow runs for
+ * @param array $change ws_ai_changes, pending
+ * @param int   $item   its record's item
+ * @return bool whether it was applied
+ */
+function ws_assist_apply_at_once($job, $actor, $change, $item)
+{
+    if (!ws_agent_undo_ready() || ((string) $change['status'] !== 'pending')
+        || (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
+        return false;
+    }
+
+    ws_assist_applying(true);
+    $done = ws_change_apply($actor, (int) $change['id'], 'assist');
+    ws_assist_applying(false);
+
+    if (!$done['ok']) {
+        ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'],
+            'record_id' => (int) $change['record_id'], 'error' => mb_substr((string) $done['error'], 0, 255)), $item);
+    }
+
+    return (bool) $done['ok'];
 }
 
 /**
@@ -1500,7 +1586,11 @@ function ws_assist_job_changed($change)
 
     $status = (string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
     ws_assist_log($job_id, 'decided', array('change' => (int) $change['id'], 'status' => $status));
-    ws_assist_job_settle($job_id);
+
+    // A change the job applied itself: the answer moves the job on.
+    if (!ws_assist_applying()) {
+        ws_assist_job_settle($job_id);
+    }
 }
 
 /**

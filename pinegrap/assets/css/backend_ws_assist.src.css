@@ -233,6 +233,7 @@
   .wsf-assist-record-foot {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     padding: 10px 14px 12px;
     border-top: 1px solid var(--pg-border-color-translucent);
@@ -266,12 +267,25 @@
 
   .wsf-assist-area > .pg-seg { flex: none; }
 
-  @container wsf-assist-areas (max-width: 22rem) {
+  /* Four levels stand under the area's name in the side panel. */
+  @container wsf-assist-areas (max-width: 28rem) {
     .wsf-assist-area {
       flex-direction: column;
       align-items: stretch;
     }
   }
+
+  /* "Changes that cannot be undone": the switch, its help, the tier pill. */
+  .wsf-assist-tier3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+  }
+
+  .wsf-assist-tier3 > .ws-plan-switch { min-width: 0; }
+
+  .wsf-assist-tier3 > .pg-pill { flex: none; }
 
   /* A chip's second word ("site", a record's kind) in the meta tone. */
   .wsf-assist-chip-meta {
