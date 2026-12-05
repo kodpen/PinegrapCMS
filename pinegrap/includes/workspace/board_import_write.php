@@ -215,8 +215,19 @@ function ws_board_import_comment_text($comment, $when)
     }
 
     $text = trim((string) ($comment['text'] ?? ''));
+    $head = empty($head) ? '' : implode(' · ', $head) . "\n\n";
 
-    return empty($head) ? $text : implode(' · ', $head) . "\n\n" . $text;
+    // A task note takes WS_TASK_NOTE_MAX characters and refuses a longer
+    // one, while a Trello comment may be four times that: the words are cut
+    // to fit rather than the comment lost.
+    $max = defined('WS_TASK_NOTE_MAX') ? (int) WS_TASK_NOTE_MAX : 4000;
+    $room = $max - mb_strlen($head, 'UTF-8');
+
+    if (mb_strlen($text, 'UTF-8') > $room) {
+        $text = rtrim(mb_substr($text, 0, max(0, $room - 1), 'UTF-8')) . '…';
+    }
+
+    return $head . $text;
 }
 
 /**
