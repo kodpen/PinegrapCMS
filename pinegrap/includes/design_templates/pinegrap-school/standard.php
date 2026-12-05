@@ -5,7 +5,8 @@
  * Design template "Private School", the pages every template carries:
  * contact and the inbox (a message becomes a conversation), the
  * newsletter, the blog as "News" and its post page, the help center that
- * searches the whole site, the error page, the message and newsletter
+ * searches the whole site, the accessibility statement, the error page,
+ * the message and newsletter
  * e-mails, the home page's news and Google Reviews, and the widgets that
  * draw them. The privacy page and the reply e-mail of the threads
  * (email_reply, its widget email_comment) are the admissions part's. Included
@@ -254,6 +255,7 @@ $standard_pages[] = array(
                                 $help_topic('bi-backpack', lang('Programmes'), '{{page:programmes}}'),
                                 $help_topic('bi-sun', lang('A Day at School'), '{{page:day}}'),
                                 $help_topic('bi-calendar-event', lang('Events'), '{{page:events}}'),
+                                $help_topic('bi-calendar3', lang('School Calendar'), '{{page:calendar}}'),
                                 $help_topic('bi-pencil-square', lang('Apply Now'), '{{page:apply}}'),
                                 $help_topic('bi-folder2-open', lang('My Applications'), '{{page:my_applications}}'),
                                 $help_topic('bi-door-open', lang('Book a School Visit'), '{{page:visit}}'),
@@ -284,6 +286,57 @@ $standard_pages[] = array(
                     ), '', '9'),
                 ), '', 'center'),
             )),
+        )),
+    )),
+);
+
+// The accessibility statement the footer links to: how the site is made
+// to be read by everyone, what is known not to work yet, how to ask for
+// another format and how to report a barrier. Sample text with a note to
+// check it against the site and the law that applies. Each part comes in
+// as it scrolls into view.
+$a11y_part = function ($id, $name, $title, $children, $topics) use ($el, $heading, $searchable) {
+    return $el('section', 'mb-5', $name, array_merge(array($heading('h2', $title, 'psh-display h4 mb-3')), $children),
+        array_merge($searchable($id, $topics), array('_fx' => array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700))));
+};
+$standard_pages[] = array(
+    'key'              => 'accessibility',
+    'name'             => lang('accessibility-statement'),
+    'folder'           => 'public',
+    'title'            => lang('Accessibility Statement'),
+    'meta_description' => lang('How the school\'s website is made to be used by everyone, what does not work well yet, and how to ask for help or another format.'),
+    'tree'             => $page(array(
+        $page_header(lang('Accessibility Statement'), lang('We want every family to use this website, whatever their sight, hearing, movement or way of reading.')),
+        $el('section', 'py-5', lang('Statement'), array(
+            $container(array($row(array($col(array(
+                $el('div', 'alert alert-secondary d-flex gap-2 small mb-5', lang('Sample Text Note'), array(
+                    $icon('bi-info-circle', 'mt-1'),
+                    $span(lang('Sample text: check it against your site and the accessibility rules that apply to your school before you publish, and write the date of your last check.'), '', lang('Text')),
+                ), array('_attrs' => array($attr('role', 'note')))),
+                $a11y_part('sh-a11y-aim', lang('Our Aim'), lang('Our aim'), array(
+                    $para(lang('This website aims to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. Most pages do; where one does not yet, it is listed below.'), 'mb-0'),
+                ), lang('WCAG, accessibility, standard, level AA')),
+                $a11y_part('sh-a11y-works', lang('What Works'), lang('What you can do on this site'), array(
+                    $check_list(array(
+                        lang('Use every page with a keyboard alone, with a visible focus'),
+                        lang('Zoom the text to twice its size without losing anything'),
+                        lang('Use a screen reader: pages have headings, landmarks and pictures have descriptions'),
+                        lang('Read the site in a light or a dark theme, with enough contrast in both'),
+                        lang('Turn motion off: the site follows your device\'s reduced motion setting'),
+                    )),
+                ), lang('keyboard, screen reader, zoom, contrast, dark theme, reduced motion')),
+                $a11y_part('sh-a11y-gaps', lang('Known Gaps'), lang('What does not work well yet'), array(
+                    $para(lang('Some older documents, such as past newsletters and forms to print, are PDF files that a screen reader may not read well. Some photos of events have no description yet. We replace them as we go; ask us for any of them in another format.'), 'mb-0'),
+                ), lang('PDF, documents, photos, gaps, problems')),
+                $a11y_part('sh-a11y-formats', lang('Other Formats'), lang('Asking for another format'), array(
+                    $para(lang('The school office sends any page, form or letter in large print, as plain text or read aloud, and helps you fill in an application by phone. Write to us from the contact page and we answer within five school days.'), 'mb-3'),
+                    $link(lang('Contact the school office'), '{{page:contact}}', 'btn btn-primary rounded-pill px-4'),
+                ), lang('large print, easy read, audio, phone, help with a form')),
+                $a11y_part('sh-a11y-report', lang('Report a Barrier'), lang('Reporting a barrier'), array(
+                    $para(lang('If something on this site stops you, tell us which page and what happened. We answer within five school days and tell you when it is fixed. If our answer does not satisfy you, you may contact the authority for accessibility in your country.'), 'mb-0'),
+                ), lang('report, complaint, barrier, problem, feedback')),
+                $para(sprintf(lang('This statement was last reviewed in %s.'), '{{year}}'), 'small text-body-secondary border-top pt-4 mb-0'),
+            ), '', '8'))))),
         )),
     )),
 );

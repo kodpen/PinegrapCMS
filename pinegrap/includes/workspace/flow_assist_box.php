@@ -124,7 +124,7 @@ function ws_step_assist_outputs()
  * @param array $config
  * @return array assistant, mode, instruction, memory (kind, ids, tag),
  *               channel_id, source, filters, resume, per_run, skip_same,
- *               closes_in
+ *               closes_in, areas, scope, never, tier3
  */
 function ws_step_assist_normalize($config)
 {
@@ -178,6 +178,14 @@ function ws_step_assist_normalize($config)
         'per_run'     => $within($config['per_run'] ?? '', WS_ASSIST_RECORDS_DEFAULT, 1, WS_ASSIST_RECORDS_MAX),
         'skip_same'   => $flag($config['skip_same'] ?? null, true),
         'closes_in'   => $within($config['closes_in'] ?? '', WS_ASSIST_CLOSES_DEFAULT, 1, WS_ASSIST_CLOSES_MAX),
+        // The Permissions tab (assist_areas.php): a level for each area,
+        // what an area is narrowed to, the box's "Do not touch" records.
+        'areas'       => ws_assist_areas_normalize($config['areas'] ?? null),
+        'scope'       => ws_assist_scope_normalize($config['scope'] ?? null),
+        'never'       => ws_assist_never_normalize($config['never'] ?? null),
+        // "Changes that cannot be undone" (tier 3: a deletion, a price, an
+        // order's status): off unless chosen.
+        'tier3'       => $flag($config['tier3'] ?? null, false),
     );
 }
 
@@ -310,7 +318,8 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
  * jobs' tables, else the assistants and the memory entries to choose from.
  *
  * @param array $viewer
- * @return array|false assistants, memory, records_max, sources, filters
+ * @return array|false assistants, memory, records_max, sources, filters,
+ *                     look_days, permissions
  */
 function ws_step_assist_form($viewer)
 {
@@ -329,6 +338,8 @@ function ws_step_assist_form($viewer)
         'sources'     => $list['sources'],
         'filters'     => $list['filters'],
         'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,
+        // The Permissions tab: areas, levels, presets, the site's list.
+        'permissions' => ws_assist_areas_offer($viewer),
     );
 }
 
@@ -389,6 +400,11 @@ function ws_step_assist_check($viewer, $config)
 
     if ($records !== '') {
         return $fail($records);
+    }
+
+    // Nor an area the Permissions tab turns off.
+    if (($config['mode'] === 'list') && (ws_assist_area_level($config['areas'], (string) $sources[$config['source']]['type'], 'read') === 'off')) {
+        return $fail(lang('The records it goes through are in an area turned off on the Permissions tab.'));
     }
 
     $model = (strpos($config['assistant'], 'model:') === 0) && function_exists('ws_model_agent_row') ? ws_model_agent_row(ws_model_agent_id_of($config['assistant'])) : null;

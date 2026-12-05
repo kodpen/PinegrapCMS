@@ -55,7 +55,7 @@ function workspace_flow_assist_jobs_test_play($script, $failed = false, $stopped
 
 			case 'refused':
 				// The gate answered the tool: no item, no change.
-				pg_assert_same('off', ws_assist_gate_level(ws_assist_gate_table($step[1], 'read'), false, false));
+				pg_assert_same('off', ws_assist_gate_answer(array('may_read' => false, 'kind_level' => 'read', 'action' => 'read')));
 				break;
 		}
 	}
@@ -83,30 +83,35 @@ function workspace_flow_assist_jobs_test_play($script, $failed = false, $stopped
 	return array('counts' => $counts, 'outcome' => $outcome, 'data' => ws_assist_result_data($job, $ended));
 }
 
-function test_workspace_flow_assist_jobs_gate_table()
+// A box saved before its areas proposes what the first gate proposed: an
+// update of a submitted form's answers or of a page's information.
+function test_workspace_flow_assist_jobs_gate_default_areas()
 {
-	pg_assert_same('propose', ws_assist_gate_table('form', 'update'), 'a submitted form\'s answers are proposed');
-	pg_assert_same('propose', ws_assist_gate_table('page', 'update'), 'a page\'s information is proposed');
-	pg_assert_same('read', ws_assist_gate_table('page', 'delete'), 'nothing else is changed');
-	pg_assert_same('read', ws_assist_gate_table('product', 'update'));
-	pg_assert_same('read', ws_assist_gate_table('form', 'create'));
-	pg_assert_same('read', ws_assist_gate_table('order', 'read'));
+	$areas = ws_assist_areas_normalize(null);
+	$answer = function ($type, $action) use ($areas) {
+		return ws_assist_gate_answer(array('may_read' => true, 'may_change' => true, 'never' => false, 'kind_level' => ws_assist_area_level($areas, $type, 'read'),
+			'action_level' => ws_assist_area_level($areas, $type, $action), 'inside' => true, 'ceiling' => 'apply', 'action' => $action));
+	};
+
+	pg_assert_same('propose', $answer('form', 'update'), 'a submitted form\'s answers are proposed');
+	pg_assert_same('propose', $answer('page', 'update'), 'a page\'s information is proposed');
+	pg_assert_same('read', $answer('page', 'delete'), 'nothing else is changed');
+	pg_assert_same('read', $answer('product', 'update'));
+	pg_assert_same('read', $answer('form', 'create'));
+	pg_assert_same('read', $answer('order', 'read'));
 }
 
-// The actor's rights cap the table: without the record's right the job only
-// reads, without the right to read it the job is off.
+// The actor's rights, the lists and the site are read by the gate.
 function test_workspace_flow_assist_jobs_gate_actor_rights()
 {
-	pg_assert_same('propose', ws_assist_gate_level('propose', true, true));
-	pg_assert_same('read', ws_assist_gate_level('propose', true, false), 'an actor who may not change the record: read only');
-	pg_assert_same('off', ws_assist_gate_level('propose', false, true), 'an actor who may not read it: off');
-	pg_assert_same('read', ws_assist_gate_level('read', true, true), 'reading never becomes a proposal');
-	pg_assert_same('off', ws_assist_gate_level('read', false, false));
-
 	$gate = workspace_flow_assist_jobs_test_source('ws_assist_gate');
 	pg_assert_contains("ws_ai_viewer((int) (\$job['actor_id'] ?? 0))", $gate, 'with the run\'s actor\'s rights');
-	pg_assert_contains('ws_change_allowed($actor, $type, (int) $record_id)', $gate);
+	pg_assert_contains('ws_change_allowed($actor, $type, $id)', $gate);
 	pg_assert_contains('ws_ai_readable_types($actor)', $gate);
+	pg_assert_contains("ws_assist_never_has(array_merge((array) \$site['never'], \$config['never'])", $gate, 'the site\'s list and the box\'s');
+	pg_assert_contains('ws_assist_scope_reaches($config[\'scope\']', $gate);
+	pg_assert_contains("(string) \$site['ceiling']", $gate);
+	pg_assert_contains('ws_assist_gate_answer($facts)', $gate);
 }
 
 // Every tool of a job asks the gate; a refusal answers the assistant and
@@ -128,16 +133,26 @@ function test_workspace_flow_assist_jobs_tools()
 	$names = array_map(function ($tool) {
 		return $tool['function']['name'];
 	}, ws_assist_tools(array('form', 'page', 'order')));
+	$reads = array_map(function ($tool) {
+		return $tool['function']['name'];
+	}, ws_assist_tools(array('form'), array()));
 
 	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'propose_change', 'ask_question'), $names, 'no channel, task, flow, page design or MCP tool');
 
+	pg_assert_false(in_array('propose_change', $reads, true), 'a box that only reads gets no proposing tool');
+
 	$tools = ws_assist_tools(array('form'));
-	pg_assert_same(array('form', 'page'), $tools[4]['function']['parameters']['properties']->type['enum'], 'only the two kinds are proposed');
+	pg_assert_same(array('page', 'form'), $tools[4]['function']['parameters']['properties']->type['enum'], 'a box saved before its areas proposes the two kinds');
 	pg_assert_same(array('update'), $tools[4]['function']['parameters']['properties']->action['enum']);
+
+	$tools = ws_assist_tools(array('form'), array('product' => array('update'), 'file' => array('update', 'create')));
+	pg_assert_same(array('product', 'file'), $tools[4]['function']['parameters']['properties']->type['enum'], 'the kinds its areas propose');
+	pg_assert_same(array('update', 'create'), $tools[4]['function']['parameters']['properties']->action['enum']);
 
 	// The loop hands a job its own start, tools, tool runs and ends.
 	pg_assert_contains('ws_assist_start($row, $asker)', workspace_flow_assist_jobs_test_source('ws_ai_start'));
-	pg_assert_contains('ws_assist_tools($types)', workspace_flow_assist_jobs_test_source('ws_ai_tools'));
+	pg_assert_contains('ws_assist_job_tools($row, $types)', workspace_flow_assist_jobs_test_source('ws_ai_tools'));
+	pg_assert_contains('ws_assist_job_readable($row, $readable)', workspace_flow_assist_jobs_test_source('ws_ai_tool_run'), 'a job\'s search leaves out an area that is off');
 	pg_assert_contains('ws_assist_tool_run($row, $state, $name, $args)', workspace_flow_assist_jobs_test_source('ws_ai_tool_run'));
 	pg_assert_contains('ws_assist_turns($row)', workspace_flow_assist_jobs_test_source('ws_ai_step'));
 	pg_assert_contains('WS_ASSIST_STEPS_SINGLE', workspace_flow_assist_jobs_test_source('ws_assist_turns'));

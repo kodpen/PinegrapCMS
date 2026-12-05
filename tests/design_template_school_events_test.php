@@ -94,9 +94,9 @@ function test_school_events_pages_and_widgets()
 {
 	$d = _test_she_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('events', 'event', 'event_new'), array_keys($d['pages']));
-	pg_assert_same(array('event_form', 'events_list', 'home_events', 'event_detail'), array_keys($d['widgets']));
-	foreach (array('events', 'event') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
+	pg_assert_same(array('events', 'event', 'calendar', 'calendar_date', 'event_new'), array_keys($d['pages']));
+	pg_assert_same(array('event_form', 'events_list', 'home_events', 'school_calendar', 'calendar_event', 'event_detail'), array_keys($d['widgets']));
+	foreach (array('events', 'event', 'calendar', 'calendar_date') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	pg_assert_same('private', $d['pages']['event_new']['folder'], 'only the staff add an event');
 	pg_assert_true(!empty($d['pages']['event_new']['noindex']), 'the staff page is not indexed');
 	foreach ($d['pages'] as $key => $p) {

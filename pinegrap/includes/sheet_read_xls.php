@@ -816,12 +816,15 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
             $xf = isset($details['xfIndex']) ? (int) $details['xfIndex'] : -1;
 
             if (($xf >= 0) && $this->pg_xf_is_date($xf)) {
-                return array('t' => 'd', 'v' => pg_sheet_float_text($this->nineteenFour ? $number + 1462 : $number));
+                // A time alone (under one day) stays a fraction of a day.
+                return array('t' => 'd', 'v' => ($this->nineteenFour && ($number >= 1)) ? pg_sheet_float_text($number + 1462) : pg_sheet_excel_serial(pg_sheet_float_text($number)));
             }
 
-            // As the importers always took it: the float as PHP writes it;
-            // a whole number under a format of zeros as the sheet shows it.
-            $cell = array('t' => 'n', 'v' => (string) $number);
+            // The float to Excel's 15 significant digits, written as PHP
+            // writes a float otherwise ((string) keeps only 14, which cut a
+            // 15-digit whole number to 1.2345678901234E+14); a whole number
+            // under a format of zeros as the sheet shows it.
+            $cell = array('t' => 'n', 'v' => sprintf('%.15G', $number));
             $digits = ($xf >= 0) ? $this->pg_xf_zero_digits($xf) : 0;
 
             return ($digits > 0) ? pg_sheet_zero_pad($cell, $digits) : $cell;

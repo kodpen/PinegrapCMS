@@ -55,7 +55,7 @@ function test_planetarium_assembly_template_offered()
 	pg_assert_same(145, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the tickets\' and memberships\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('private', $tpl['folders']['private']['access'], 'the staff area stays private');
 	pg_assert_same('minimal', $tpl['look']);
@@ -212,7 +212,7 @@ function test_planetarium_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-planetarium');
 	_tpl_threads_check_no_fixed_block('pinegrap-planetarium', array(
 		'conversation_replies' => 'comments', 'email_comment' => 'comments', 'post_comments' => 'comments',
-		'visit_messages' => 'comments',
+		'visit_messages' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'visit_view' => lang('Message'), 'conversation' => lang('reply'));
 	foreach ($labels as $key => $label) {

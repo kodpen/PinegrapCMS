@@ -1925,15 +1925,18 @@ function ws_task_card_html($viewer, $task, $assignees)
  * "Create the task". The title, the description (its checklist unticked,
  * given by the caller), the people, the priority, the department, the
  * channel, the column and the labels come along; dates, notes, time spent,
- * the repeat and sub-tasks do not.
+ * the repeat and sub-tasks do not. The tags of the description come with
+ * their names, so the form draws them as chips and lists the records under
+ * "Tagged records"; the chosen cover comes along while the copy tags it.
  *
  * @param array $task        the ws_tasks row
  * @param string $description the description with its checklist unticked
  * @param int[] $assignees   the people on the task
  * @param int[] $labels      the task's label ids
+ * @param array $refs        ws_refs_resolve() of the description's tags
  * @return array the defaults the task drawer reads
  */
-function ws_task_duplicate_defaults($task, $description, $assignees, $labels = array())
+function ws_task_duplicate_defaults($task, $description, $assignees, $labels = array(), $refs = array())
 {
     $ids = function ($list) {
         $out = array();
@@ -1963,7 +1966,32 @@ function ws_task_duplicate_defaults($task, $description, $assignees, $labels = a
         'department_id' => max(0, (int) ($task['department_id'] ?? 0)),
         'channel_id'    => max(0, (int) ($task['channel_id'] ?? 0)),
         'labels'        => $ids($labels),
+        'description_labels' => array(),
+        'refs'          => array(),
     );
+
+    // The names of the tags, as ws_task_detail() gives them to the drawer;
+    // records only (not people) for "Tagged records", each once.
+    foreach (ws_tokens($defaults['description']) as $token) {
+        $key = $token['type'] . ':' . $token['id'];
+        $tag = '<' . $token['sigil'] . $key . '>';
+
+        if (!isset($refs[$key]) || isset($defaults['description_labels'][$tag])) {
+            continue;
+        }
+
+        $defaults['description_labels'][$tag] = (string) $refs[$key]['label'];
+
+        if ($token['sigil'] === '#') {
+            $defaults['refs'][] = $refs[$key] + array('token' => $tag);
+        }
+    }
+
+    $cover = ws_task_duplicate_cover($task['cover_file_id'] ?? 0, $defaults['description']);
+
+    if ($cover !== 0) {
+        $defaults['cover_file_id'] = $cover;
+    }
 
     // The column only counts in the channel the copy goes to.
     if ((int) ($task['stage_id'] ?? 0) > 0 && $defaults['channel_id'] > 0) {
@@ -1971,4 +1999,32 @@ function ws_task_duplicate_defaults($task, $description, $assignees, $labels = a
     }
 
     return $defaults;
+}
+
+/**
+ * The cover a duplicate starts with: -1 (none) as it was, a chosen picture
+ * only while the copy's description still tags that file, else 0
+ * (automatic). Pure.
+ *
+ * @param int    $cover_file_id the source's ws_tasks.cover_file_id
+ * @param string $description   the copy's description
+ * @return int
+ */
+function ws_task_duplicate_cover($cover_file_id, $description)
+{
+    $cover_file_id = (int) $cover_file_id;
+
+    if ($cover_file_id === -1) {
+        return -1;
+    }
+
+    if ($cover_file_id > 0) {
+        foreach (ws_tokens($description) as $token) {
+            if (($token['type'] === 'file') && ((int) $token['id'] === $cover_file_id)) {
+                return $cover_file_id;
+            }
+        }
+    }
+
+    return 0;
 }

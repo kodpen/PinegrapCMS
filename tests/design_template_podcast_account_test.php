@@ -105,6 +105,9 @@ function test_podcast_account_links()
 		foreach (array('my_enquiries', 'supporters_home', 'inbox') as $page) pg_assert_true(in_array($page, $links, true), "$key links $page");
 	}
 	pg_assert_contains('"eo_visible_if":"is_staff"', json_encode($d['widgets']['my_account']['tree']), 'the staff link only for the staff');
+	$account = json_encode($d['widgets']['my_account']['tree']);
+	pg_assert_contains('"section":"subscriptions"', $account, 'My Account lists the monthly tier to pause, resume or cancel');
+	pg_assert_contains('"eo_visible_if":"has_subscriptions"', $account, 'only for a supporter who has one');
 	$staff = _test_ppda_links($d['pages']['staff']['tree']);
 	foreach (array('staff_enquiries', 'staff_pitches', 'episode_new', 'podcast_new', 'blog_new', 'inbox', 'staff_entry') as $page) {
 		pg_assert_true(in_array($page, $staff, true), "the staff area links $page");

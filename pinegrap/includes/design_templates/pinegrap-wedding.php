@@ -11,7 +11,8 @@
  * season and a page each; a wedding enquiry the couple follows from their
  * account, with the status and the planner's answers; a venue visit or a
  * first consultation booked at a free time; date-hold deposits and gift
- * cards in the shop when the shop is on; a contact page whose messages
+ * cards in the shop when the shop is on, each product with its reviews
+ * and stars, the shop linked from the footer; a contact page whose messages
  * become conversations, the Wedding Journal (the blog) with its post page,
  * a newsletter, the sign-in and account pages, a staff area (the Real
  * Weddings form, the wedding enquiries, the blog and staff directory
@@ -32,7 +33,8 @@
  * (_pg_tpl_contact_groups()); the planner sends the newsletter to it by
  * hand. With the shop on it also gets the deposits and gift cards group
  * and its products ('catalog', _pg_tpl_catalog()); only the shop pages
- * need the shop, and the shared parts never link them.
+ * need the shop, and of the shared parts only the footer links the shop
+ * page, and only with the shop on.
  *
  * A Real Wedding is a record of the Real Weddings form, a collection: the
  * staff add one on its staff page and the lists show it at once, filtered
@@ -197,7 +199,7 @@ $wedding_css = implode("\n", array(
 
 return array(
     'name'        => lang('Wedding Planner and Venue'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -215,6 +217,10 @@ return array(
             7 => array(array('10:00', '19:00')),
         )),
     ),
+    // What Publish switches on when it is off: the shop (the deposits, the
+    // gift cards and their reviews with stars) and the designed forms (the
+    // enquiries and Real Weddings).
+    'features'    => array('commerce', 'forms'),
     'framework'   => 'bootstrap5',
     'order'       => 87,
     'icon'        => 'bi-balloon-heart',
@@ -236,7 +242,7 @@ return array(
         lang('Planning services and venue packages with their prices, and the venue\'s spaces with their capacity.'),
         lang('Real Weddings with a page each, filters by space and season, and sample stories the staff replace from a form.'),
         lang('Wedding enquiries with their own page, status and the planner\'s answers, and venue visits booked at a free time.'),
-        lang('Date-hold deposits and gift cards with the shop on, the Wedding Journal, a newsletter, an inbox, a staff area and a help.'),
+        lang('Date-hold deposits and gift cards with the shop on, each with reviews and stars, the Wedding Journal, a newsletter, an inbox, a staff area and a help.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

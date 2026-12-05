@@ -167,6 +167,7 @@
 - mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps [decision: decisions-made-workspace-22.md]
 - mail-area-shell.md: What incoming e-mail takes from the Workspace (MA10a census #9077, kept current): the gate, shell, script bundle, menu and job passes of the Incoming e-mail tab, the conversation and the card
 - mail-away.md: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11.0.211), the text once per sender, the stand-in for conversations given to an away person, the team plan [decision: decisions-made-workspace-29.md]
+- mail-background-pictures.md: E-mail pane: after Show pictures a set-aside background goes back as the background attribute on table parts and as a CSS background-image elsewhere, so the mail body's picture shows (#13536)
 - mail-blocks.md: A mailbox's block list (IB4, IB4b): Block sender under a mail, who may block where, what a blocked mail keeps, the list with Allow again on the Mailboxes card, the 30-day sweep, the schema step [decision: here]
 - mail-bounce-dev-check.md: Why conversation 48 on dev seemed to get no "Not delivered" line after an answer to a mistyped domain, and why mail_bounces has no row for a Workspace bounce (checked 2026-11-13) [decision: decisions-made-workspace-23.md]
 - mail-box-drawer.md: A mailbox's drawer in Site Settings › Mailboxes since #10934: head with the state pill, tabs General / Reading / Answers / Routing, the Advanced fold, routes as rows, the foot with Remove mailbox
@@ -364,9 +365,12 @@
 - workspace-assistant-reach.md: Claude and Pinegrap AI read and answer a discussion or allowed private channel their app owner is not in through the person who asked (PR #1085)
 - workspace-assistant-settings.md: Claude, Pinegrap AI and Bulk changes in Site Settings (Assistants and agents) and on Workspace Settings: names, shared saves, an unchanged pane Save, the secret drawer
 - workspace-attachment-uploads.md: How the Workspace screen sends channel and note attachments: a form part over XMLHttpRequest with a progress card and Cancel (#3745), the shared server check, base64 still taken, limits [decision: decisions-made-product-10.md, decisions-made-workspace-44.md]
+- workspace-board-columns-api.md: A channel's own board columns in the API and MCP (routes, stage on WorkspaceTask, dry runs) and in channel templates (columns in body, a task's "To do" column); BD3's second PR
 - workspace-board-columns-places.md: Where a task shows its channel's own board column outside the board (BD3): drawer status control and menu, task rows, My Tasks, cards outside their column, the task card message
 - workspace-board-columns.md: A channel's own Board columns (code stage, ws_channel_stages, ws_tasks.stage_id) over the five task statuses: the task's column, the column rules, workspace.task.column_changed
 - workspace-board-depth-drawing.md: The drawing of plan workspace-board-depth (BD2 to BD8): one sheet of eight boards, a numbered list of changes under each; columns, card, labels, task drawer, Trello import, phone [decision: decisions-made-workspace-54.md, decisions-made-workspace-55.md]
+- workspace-board-import-trello.md: A Trello board's JSON export read as a new channel's board (BD6 first part): the reader, the stage, the preview's answer, limits, what maps to what, what is left out
+- workspace-board-import-write.md: A staged Trello board written as a new channel (BD6 second part): the New channel window's row and dialog, the columns over the statuses and the 12-column count, the batches, finish, the summary line
 - workspace-booking-record.md: Booking as a Workspace record kind (tag <#booking:N>, the agenda's row rule, tag-only, bookings:read) and the four booking.* events of scheduled actions, checked against the creator's agenda
 - workspace-bookings.md: Confirmed bookings on a staff member's Workspace calendar (#6305, #6302): one reader, Work Calendar and Today, sync item ws-booking-<id>, refused move [decision: decisions-made-product-25.md]
 - workspace-bulk-create.md: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' card of up to 200 rows, checks, row place saved before the write, events, card, where a person's own rows come from [decision: decisions-made-workspace.md]
@@ -504,6 +508,8 @@
 - workspace-flows-approval-box.md: The approval box of a flow (F5c, PR #2142): asks, waits on approval:<id>, leaves on approved, rejected, expired, withdrawn or failed; deadline in hours, woken by approval.decided or the hourly look
 - workspace-flows-arrow-names.md: Flow canvas: an arrow's outcome name on a pill at its middle (edgeNamed(), edgePill(), FW5 #9251), which arrows carry one, the rose warning mark of a box with a problem
 - workspace-flows-arrows-always.md: Arrows on always in a flow (PR #2249): taken however the box ended, as a scheduled follow-up on always; which boxes have it, routing a failure, the timeout check, canvas
+- workspace-flows-assist-applies.md: Level "Applies" of the assistant box: a job's change written at once (applied_by_kind assist), tier 3 in box and site, Undo on the card, Undo this run
+- workspace-flows-assist-areas.md: The Permissions tab of the assistant box: areas and levels, presets, Scope narrowing, Do not touch, and the gate's five lines (assist_areas.php)
 - workspace-flows-assist-box.md: Flow box "Complete with an assistant" (kind assist): settings, checks, outcomes, outputs, Job and Outputs tabs, its tables (step 11.0.302)
 - workspace-flows-assist-card.md: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, View change
 - workspace-flows-assist-jobs.md: Jobs of the flow box "Complete with an assistant": start, gate, brief, tools, change limit, settling, outcomes, values, recheck

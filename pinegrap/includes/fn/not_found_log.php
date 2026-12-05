@@ -792,12 +792,18 @@ function pg_not_found_log_answers($names)
 
     // The live patterns, as pg_short_link_not_found() reads them: not in the
     // Recycle Bin, not expired, at most PG_SHORT_LINK_PATTERN_LIMIT.
-    $live = $recycled ? " AND recycled = '0'" : "";
-    $unexpired = pg_short_link_modes_ready() ? " AND (expires_at = '0' OR expires_at > '" . time() . "')" : "";
+    // The destination's page and file names, joined as the router's pattern
+    // pass reads them, tell a pattern that has no address to send to.
+    $live = $recycled ? " AND short_links.recycled = '0'" : "";
+    $unexpired = pg_short_link_modes_ready() ? " AND (short_links.expires_at = '0' OR short_links.expires_at > '" . time() . "')" : "";
     $patterns = pg_short_link_redirects_ready()
-        ? db_items("SELECT id, name FROM short_links
-            WHERE is_pattern = '1' AND destination_type <> 'workspace_guest'" . $live . $unexpired . "
-            ORDER BY id
+        ? db_items("SELECT short_links.id, short_links.name, short_links.destination_type,
+                short_links.page_id, short_links.file_id, page.page_name, files.name AS file_name
+            FROM short_links
+            LEFT JOIN page ON short_links.page_id = page.page_id
+            LEFT JOIN files ON short_links.file_id = files.id
+            WHERE short_links.is_pattern = '1' AND short_links.destination_type <> 'workspace_guest'" . $live . $unexpired . "
+            ORDER BY short_links.id
             LIMIT " . PG_SHORT_LINK_PATTERN_LIMIT)
         : array();
 
@@ -811,11 +817,31 @@ function pg_not_found_log_answers($names)
         $match = pg_short_link_match_in($name, $index, false);
 
         if ($match !== null) {
-            $out[$name] = array('state' => 'pattern', 'id' => (int) $match['link']['id']);
+            $out[$name] = pg_not_found_log_pattern_take($match['link']);
         }
     }
 
     return $out;
+}
+
+/**
+ * The state of a logged name the first matching * pattern takes
+ * (pg_not_found_log_answers()): 'pattern' when it sends the visitor on, or
+ * 'gone' with 'pattern' => true when its page or file was deleted or sits in
+ * the Recycle Bin. pg_short_link_location() has no address for such a link,
+ * so pg_short_link_not_found() gives up at that first match and the address
+ * keeps answering 404; the link is the one to edit. Pure.
+ *
+ * @param array $link id, destination_type, page_id, page_name, file_id, file_name
+ * @return array
+ */
+function pg_not_found_log_pattern_take($link)
+{
+    if (pg_short_link_destination_gone($link) || (pg_short_link_binned_original($link) !== '')) {
+        return array('state' => 'gone', 'id' => (int) $link['id'], 'pattern' => true);
+    }
+
+    return array('state' => 'pattern', 'id' => (int) $link['id']);
 }
 
 /**

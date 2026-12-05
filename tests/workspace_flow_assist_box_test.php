@@ -122,7 +122,13 @@ function test_workspace_flow_assist_box_settings()
 		'per_run'     => 20,
 		'skip_same'   => true,
 		'closes_in'   => 24,
+		'areas'       => ws_assist_area_defaults(),
+		'scope'       => array(),
+		'never'       => array(),
+		'tier3'       => false,
 	), ws_step_assist_normalize(array()), 'an empty box');
+	pg_assert_true(ws_step_assist_normalize(array('tier3' => true))['tier3'], '"Changes that cannot be undone" kept');
+	pg_assert_false(ws_step_assist_normalize(array('tier3' => 'yes'))['tier3'], 'only a true value turns it on');
 	pg_assert_same(ws_step_assist_normalize(array()), ws_step_config_normalize('assist', 'nothing'), 'read through its normalizer');
 
 	$config = ws_step_assist_normalize(array(
@@ -278,7 +284,7 @@ function test_workspace_flow_assist_box_canvas()
 	pg_assert_contains("['message', 'people', 'assist', 'logic', 'records', 'system']", $source, 'in Steps');
 	pg_assert_contains("((item[0] !== 'assist') || !!stepLists().assist)", $source, 'offered while the server offers it');
 	pg_assert_contains("assist: [['instruction', 'fl_assist_instruction', 4000]],", $source, 'the instruction takes values');
-	pg_assert_contains("var tabs = (kind === 'assist') ? ['settings', 'outputs', 'links'] : ['settings', 'links'];", $source, 'the Outputs tab');
+	pg_assert_contains("var tabs = (kind === 'assist') ? ['settings', 'perm', 'outputs', 'links'] : ['settings', 'links'];", $source, 'the Permissions and Outputs tabs');
 	pg_assert_contains("memory: { kind: 'none', ids: [], tag: '' },", $source, 'a new box hands no memory over');
 	pg_assert_contains('channel_id: homeChannelId(), source:', $source, 'and reports in the flow\'s channel');
 

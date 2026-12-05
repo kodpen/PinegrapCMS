@@ -108,7 +108,7 @@ function _test_mu_page_keys()
 {
 	return array_merge(array(
 		'home', 'about', 'videos', 'faq',
-		'discography', 'release', 'release_new', 'tour', 'past_shows', 'show', 'show_new',
+		'discography', 'release', 'release_new', 'tour', 'past_shows', 'show', 'show_new', 'calendar', 'calendar_event',
 		'press', 'press_file_new', 'booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy', 'email_reply',
 		'email_booking_new', 'email_booking_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

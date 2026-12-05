@@ -450,3 +450,31 @@ function test_share_card_root_is_the_software_folder()
 	pg_assert_same('https://example.com/pinegrap/get_share_card.php?k=page&i=4&s=' . str_repeat('a', 32),
 		pg_share_card_href(pg_share_card_root('https://example.com', '/', 'pinegrap'), 'page', 4, str_repeat('a', 32)));
 }
+
+function test_share_card_logo_stamp_stays_while_drawing_is_paused()
+{
+	$directory = sys_get_temp_dir() . '/pg_share_card_logo_' . bin2hex(random_bytes(4));
+	@mkdir($directory, 0755, true);
+	// A 1 x 1 PNG.
+	file_put_contents($directory . '/logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+
+	$drawing = pg_share_card_logo_file($directory, 'logo.png', array('pictures' => array('png'), 'paused' => 0));
+	$paused = pg_share_card_logo_file($directory, 'logo.png', array('pictures' => array(), 'paused' => time() + 600));
+
+	pg_assert_true(is_array($drawing) && $drawing['draw'], 'a host that reads PNG draws the logo');
+	pg_assert_true(is_array($paused), 'a paused host still knows the logo');
+	pg_assert_false($paused['draw'], 'but does not draw it');
+	pg_assert_same(pg_share_card_state($drawing)['logo'], pg_share_card_state($paused)['logo'], 'a pause keeps every drawn card\'s address');
+	pg_assert_same(null, pg_share_card_logo_file($directory, '../logo.png', array('pictures' => array('png'))), 'no path outside the file folder');
+	pg_assert_same(null, pg_share_card_logo_file($directory, 'missing.png', array('pictures' => array('png'))));
+
+	@unlink($directory . '/logo.png');
+	@rmdir($directory);
+}
+
+function test_share_card_custom_og_image_url_tag_wins()
+{
+	pg_assert_true(pg_share_card_meta_has_image(array(array('name' => 'og:image:url', 'content' => 'x.png'))), 'og:image:url is og:image itself');
+	pg_assert_true(pg_share_card_meta_has_image(array(), array(array('name' => ' OG:Image:URL ', 'content' => 'x.png'))));
+	pg_assert_false(pg_share_card_meta_has_image(array(array('name' => 'og:image:width', 'content' => '600'))), 'a picture\'s size is not a picture');
+}

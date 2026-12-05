@@ -122,6 +122,20 @@ function test_speculation_pick_leaves_out_pages_with_acting_widgets()
 	pg_assert_same(array('/about', '/menu'), pg_speculation_pick(array('/about', '/giris', '/cikis', '/menu'), '/', $pages, '', false));
 }
 
+// A page whose folder is archived answers every visitor with "no longer
+// available" and writes an "access denied to archived page" entry to the
+// activity log (get_page.php), so a menu link to it is not prefetched.
+function test_speculation_pick_leaves_out_archived_pages()
+{
+	$pages = array(
+		'about'   => array('type' => 'standard', 'public' => true, 'home' => false, 'archived' => false),
+		'old'     => array('type' => 'standard', 'public' => true, 'home' => false, 'archived' => true),
+		'news'    => array('type' => 'standard', 'public' => true, 'home' => false),
+	);
+
+	pg_assert_same(array('/about', '/news'), pg_speculation_pick(array('/about', '/old', '/news'), '/', $pages, '', false));
+}
+
 // The widgets that leave a page out follow the page types left out: the
 // widget standing in for each such type, every account widget and the
 // favourites list. Content widgets and the header's login region and cart

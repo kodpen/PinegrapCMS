@@ -340,8 +340,9 @@ function pg_share_card_target($facts)
 }
 
 /**
- * Whether a custom meta tag list (the design's, the page's) sets og:image;
- * that tag then wins over a card. Pure.
+ * Whether a custom meta tag list (the design's, the page's) sets og:image
+ * (or og:image:url, the same property); that tag then wins over a card.
+ * Pure.
  *
  * @param array ...$lists pg_meta_tags_normalize()
  * @return bool
@@ -350,7 +351,8 @@ function pg_share_card_meta_has_image(...$lists)
 {
     foreach ($lists as $list) {
         foreach ((array) $list as $row) {
-            if (is_array($row) && (strtolower((string) ($row['name'] ?? '')) === 'og:image')) {
+            // og:image:url is the same property as og:image.
+            if (is_array($row) && in_array(strtolower(trim((string) ($row['name'] ?? ''))), array('og:image', 'og:image:url'), true)) {
                 return true;
             }
         }
@@ -405,31 +407,49 @@ function pg_share_card_og_image($facts, $title, $language, $page_id)
 
 /**
  * The Organization Logo as the card draws it: a file of the site's file
- * folder in a format this host reads. An address of another site is never
- * fetched.
+ * folder. An address of another site is never fetched.
  *
  * @param array $can pg_image_draw_can()
- * @return array|null path, width, height, stamp (name, time and size, so a
- *                    replaced picture is a new card)
+ * @return array|null pg_share_card_logo_file()
  */
 function pg_share_card_logo($can)
 {
     $name = defined('ORGANIZATION_LOGO') ? trim((string) ORGANIZATION_LOGO) : '';
 
-    if (($name === '') || !defined('FILE_DIRECTORY_PATH') || preg_match('#[/\\\\]|^\.|^https?:#i', $name)) {
+    return defined('FILE_DIRECTORY_PATH') ? pg_share_card_logo_file(FILE_DIRECTORY_PATH, $name, $can) : null;
+}
+
+/**
+ * A logo file of a folder as the card signs and draws it. Its stamp does
+ * not depend on what the host reads now: while drawing is paused the host
+ * reads no picture, and a stamp that dropped the logo then would turn every
+ * drawn card's address into a 404 until the pause ended.
+ *
+ * @param string $directory the file folder
+ * @param string $name      the file's name
+ * @param array  $can       pg_image_draw_can()
+ * @return array|null path, width, height, stamp (name, time and size, so a
+ *                    replaced picture is a new card), draw (whether this
+ *                    host reads its format now)
+ */
+function pg_share_card_logo_file($directory, $name, $can)
+{
+    $name = trim((string) $name);
+
+    if (($name === '') || ((string) $directory === '') || preg_match('#[/\\\\]|^\.|^https?:#i', $name)) {
         return null;
     }
 
-    $path = FILE_DIRECTORY_PATH . '/' . $name;
+    $path = $directory . '/' . $name;
     $size = is_file($path) ? @getimagesize($path) : false;
     $formats = array(IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpeg', IMAGETYPE_WEBP => 'webp');
 
-    if (!$size || !isset($formats[$size[2]]) || !in_array($formats[$size[2]], (array) ($can['pictures'] ?? array()), true)
-        || ($size[0] < 1) || ($size[1] < 1) || ($size[0] * $size[1] > pg_image_draw_limits()['picture'])) {
+    if (!$size || !isset($formats[$size[2]]) || ($size[0] < 1) || ($size[1] < 1) || ($size[0] * $size[1] > pg_image_draw_limits()['picture'])) {
         return null;
     }
 
-    return array('path' => $path, 'width' => (int) $size[0], 'height' => (int) $size[1], 'stamp' => $name . '|' . (int) @filemtime($path) . '|' . (int) @filesize($path));
+    return array('path' => $path, 'width' => (int) $size[0], 'height' => (int) $size[1], 'stamp' => $name . '|' . (int) @filemtime($path) . '|' . (int) @filesize($path),
+        'draw' => in_array($formats[$size[2]], (array) ($can['pictures'] ?? array()), true));
 }
 
 /**
@@ -859,6 +879,8 @@ function pg_share_card_draw($path, $title, $state, $logo)
 {
     $limits = pg_share_card_limits();
     $directory = dirname($path);
+    // A logo this host cannot read is left out of the drawing.
+    $logo = ($logo && !empty($logo['draw'])) ? $logo : null;
 
     if (!is_dir($directory)) {
         @mkdir($directory, 0755, true);
