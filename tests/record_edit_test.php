@@ -250,7 +250,7 @@ function test_record_edit_panel_actions()
 {
 	$actions = pg_panel_actions();
 
-	foreach (array('record_edit_read' => false, 'record_edit_save' => true) as $name => $write) {
+	foreach (array('record_edit_read' => false, 'record_edit_save' => true, 'record_edit_warnings' => false) as $name => $write) {
 		pg_assert_true(isset($actions[$name]), $name . ' is listed');
 		pg_assert_same('record_edit.php', $actions[$name]['file']);
 		pg_assert_true(!empty($actions[$name]['any_role']) && empty($actions[$name]['exempt']), $name . ' asks for the session only');
@@ -485,4 +485,43 @@ function test_record_edit_publish_order()
 	}
 
 	pg_assert_false(strpos($locked, 'UPDATE forms') !== false, 'publish writes the status only through pg_submitted_form_complete()');
+}
+
+// The warnings check reads the record with its unsaved values: a sent value
+// replaces a field's stored one, a field the record does not edit in place
+// is not taken.
+function test_record_edit_draft_fields()
+{
+	$fields = array(
+		3 => array('id' => 3, 'rss_field' => 'title', 'control' => 'text', 'value' => 'Old'),
+		4 => array('id' => 4, 'rss_field' => 'description', 'control' => 'rich', 'value' => '<p>Old &amp; gone</p>'),
+	);
+
+	$draft = pg_rec_edit_draft_fields($fields, array(3 => array('value' => 'New', 'base' => 'Old'), 9 => array('value' => 'x', 'base' => '')));
+
+	pg_assert_same('New', $draft[3]['value']);
+	pg_assert_same('<p>Old &amp; gone</p>', $draft[4]['value']);
+	pg_assert_same(array(3, 4), array_keys($draft), 'an unknown field is not added');
+	pg_assert_same('Old', $fields[3]['value'], 'the stored fields stay');
+}
+
+// The text a record gives its head for an RSS role: the first such field, as plain text; null when the form has none.
+function test_record_edit_rss_text()
+{
+	$fields = array(
+		array('rss_field' => '', 'control' => 'text', 'value' => 'Body'),
+		array('rss_field' => 'description', 'control' => 'rich', 'value' => '<p>Fresh &amp; <b>roasted</b></p> '),
+	);
+
+	pg_assert_same('Fresh & roasted', pg_rec_edit_rss_text($fields, 'description'));
+	pg_assert_same(null, pg_rec_edit_rss_text($fields, 'title'));
+	pg_assert_same('', pg_rec_edit_rss_text(array(array('rss_field' => 'description', 'control' => 'text', 'value' => ' ')), 'description'));
+}
+
+// The warnings check writes nothing, so it leaves the page cache alone.
+function test_record_edit_warnings_action()
+{
+	$actions = pg_panel_actions();
+
+	pg_assert_false(pg_page_cache_panel_dirties('record_edit_warnings', $actions['record_edit_warnings']), 'the check does not dirty the cache');
 }

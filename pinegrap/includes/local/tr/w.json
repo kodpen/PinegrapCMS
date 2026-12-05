@@ -243,6 +243,7 @@
     "Warning: Missing or tampered files detected!": "Uyarı: Eksik veya değiştirilmiş dosyalar tespit edildi!",
     "Warning: The scan limit of {var:1} items has been reached.": "Uyarı: {var:1} öğelik tarama sınırına ulaşıldı.",
     "Warnings": "Uyarılar",
+    "Warnings for this post": "Bu gönderinin uyarıları",
     "Warnings: {var:1}": "Uyarılar: {var:1}",
     "Warns members before their membership expires and takes expired ones out of the group.": "Üyelikleri bitmeden üyeleri uyarır, süresi dolanları gruptan çıkarır.",
     "Warp": "Bükme",
