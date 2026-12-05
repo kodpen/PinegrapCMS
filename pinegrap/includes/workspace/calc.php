@@ -183,7 +183,7 @@ function ws_calc_figure_at($formula, $at, $top)
         return ($value === null) ? null : array($value, strlen($match[0]));
     }
 
-    if ($top && preg_match('/\G[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?(?![0-9])/', $formula, $match, 0, $at)) {
+    if ($top && preg_match('/\G[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\.[0-9]+)?(?![0-9])/', $formula, $match, 0, $at)) {
         return array((float) str_replace(',', '', $match[0]), strlen($match[0]));
     }
 
@@ -255,7 +255,9 @@ function ws_calc_number($text)
 
         // One mark: a group of three digits after each is thousands, unless
         // the language writes decimals with that mark and there is only one.
-        $grouped = (count($parts) > 1);
+        // The first group holds one to three digits and no leading nought
+        // (0.250 and 1234.567 group no thousands).
+        $grouped = (count($parts) > 1) && (bool) preg_match('/^[1-9][0-9]{0,2}$/', $parts[0]);
 
         for ($i = 1; $i < count($parts); $i++) {
             if (strlen($parts[$i]) !== 3) {
