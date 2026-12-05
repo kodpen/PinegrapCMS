@@ -7,7 +7,7 @@ description: Decisions list, product part 94 (2026-11-21 on): queue notices and 
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-93.md`.
 
 ## Under which consent do the queue's notices and the unfilled-shift call go? (owner, 2026-11-21, agent channel poll 207, channel message 11149)
-- "İkisi de hizmet iletisi": the queue's notices go to the number the person gave for the queue, at most three; the call for an unfilled shift goes to a volunteer who applied and chose the channel, once a shift. Neither needs marketing consent or İYS, neither holds promotion; a volunteer turns the calls off on their profile.
+- "İkisi de hizmet iletisi": the queue's notices go to the number the person gave for the queue, only for the number's own moves (how many: `decisions-made-product-169.md`); the call for an unfilled shift goes to a volunteer who applied and chose the channel, once a shift. Neither needs marketing consent or İYS, neither holds promotion; a volunteer turns the calls off on their profile.
 - Not chosen: "Sıra hizmet, vardiya çağrısı ticari", "İkisi de ticari".
 
 ## Is a volunteer's document kept as a file? (owner, 2026-11-21, agent channel poll 208, channel message 11150)
