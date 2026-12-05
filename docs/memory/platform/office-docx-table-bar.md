@@ -13,7 +13,7 @@ module: office_docx_table
 - A cell's paragraphs are typed as any: Enter adds one in the cell, Backspace joins inside it.
 
 ## How does the page hold a table change?
-- A new table is a `table.office-added-table` (data-after: the file's paragraph it follows; after a list item, drawn after its list) of `.office-new-row` / `.office-new-cell`, each cell one added paragraph with `data-like` ('' plain, else the file paragraph its cell copies, for its kind and alignment). Drawn at the text's width, as the writer saves it. A paragraph is drawn after it when none follows, as the writer adds one.
+- A new table is a `table.office-added-table` (data-after: the file's paragraph it follows; after a list item, the list's last paragraph, where it is drawn) of `.office-new-row` / `.office-new-cell`, each cell one added paragraph with `data-like` ('' plain, else the file paragraph its cell copies, for its kind and alignment). Drawn at the text's width, as the writer saves it. A paragraph is drawn after it when none follows, as the writer adds one.
 - Rows and columns put in a file table are new rows and cells the same way. A row, column or table of the file deleted is hidden with its paragraphs till the save; one put in simply goes. A file column deleted keeps a hidden cell in each new row.
 - Rows and cells carry `data-r` / `data-c` names; Undo keeps each table's rows and cells (`capture()`, `restore()`).
 
