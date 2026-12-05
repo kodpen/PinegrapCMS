@@ -162,3 +162,16 @@ function test_content_proposals_compare_different_values_never_print_the_same()
 		pg_assert_true($site !== $proposed, 'pair ' . $i);
 	}
 }
+
+// An entity in the HTML is shown as the character it stands for, not as its code.
+function test_content_proposals_compare_entities_read_as_characters()
+{
+	$line = pg_content_proposals_compare_line('Text', 'G&ouml;r&uuml;&#351; &amp; &ccedil;ay', 'Tea');
+	list($site, $proposed) = _content_proposals_compare_test_sides($line);
+
+	pg_assert_contains('<span class="text-break">Görüş &amp; çay</span>', $site);
+	pg_assert_false(strpos($site, '&amp;ouml;') !== false, 'no entity code is shown');
+
+	// The same words written once with entities, once without: the HTML differs.
+	pg_assert_same('markup', pg_content_proposals_compare_kind('Fish &amp; chips', 'Fish & chips'));
+}

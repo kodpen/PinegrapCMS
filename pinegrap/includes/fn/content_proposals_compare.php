@@ -32,7 +32,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
 define('PG_CONTENT_PROPOSALS_COMPARE_WIDTH', 600);
 
 /**
- * A value's words as Compare reads them: tags stripped and trimmed; an
+ * A value's words as Compare reads them: tags stripped, entities read as
+ * the characters they stand for (the line escapes them again), trimmed; an
  * array or object as JSON.
  *
  * @param mixed $value
@@ -41,7 +42,7 @@ define('PG_CONTENT_PROPOSALS_COMPARE_WIDTH', 600);
 function pg_content_proposals_compare_words($value)
 {
     if (is_scalar($value) || ($value === null)) {
-        return trim(strip_tags((string) $value));
+        return trim(html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     return (string) json_encode($value, JSON_UNESCAPED_UNICODE);
