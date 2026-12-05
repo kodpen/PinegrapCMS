@@ -187,7 +187,7 @@ function test_iys_sms_change_reaches_checkout_contacts()
 	$apply = iys_sms_test_function_source('includes/iys/client.php', 'pg_iys_apply_sms_changes');
 	pg_assert_contains("pg_sms_number_sql('mobile_phone')", $apply, 'contacts by their mobile number');
 	pg_assert_contains("pg_sms_number_sql('orders.billing_phone_number')", $apply, 'contacts by the billing phone of their latest order');
-	pg_assert_contains('SELECT MAX(latest.id) FROM orders AS latest WHERE latest.contact_id = orders.contact_id', $apply, 'the latest order only');
+	pg_assert_contains("pg_sms_checkout_order_sql('orders')", $apply, 'the latest placed order only');
 	pg_assert_contains("(consent_log.source = 'checkout')", $apply, 'only a contact who answered at a checkout');
 	pg_assert_contains('pg_iys_sms_contacts_by_number($found)', $apply);
 
@@ -195,4 +195,29 @@ function test_iys_sms_change_reaches_checkout_contacts()
 	$permission = iys_sms_test_function_source('includes/fn/sms.php', 'pg_sms_marketing_permission');
 	pg_assert_contains("pg_sms_number_sql('orders.billing_phone_number')", $permission);
 	pg_assert_contains("(consent_log.source = 'checkout')", $permission);
+}
+
+// The billing phone a checkout answer was about is the one of the contact's
+// latest placed order: a logged-in visitor's open basket (an incomplete order
+// linked to the contact) is passed over, and the push, the permission check
+// and the İYS changes read the same order.
+function test_iys_sms_checkout_order_skips_open_basket()
+{
+	$sql = pg_sms_checkout_order_sql('orders');
+	pg_assert_contains("(orders.status <> 'incomplete')", $sql, 'the order itself is placed');
+	pg_assert_contains("SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = orders.contact_id) AND (latest.status <> 'incomplete')", $sql, 'the latest placed order');
+	pg_assert_contains('(other.id = (SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = other.contact_id)', pg_sms_checkout_order_sql('other'), 'the alias is used');
+
+	$functions = array(
+		array('includes/fn/sms.php', 'pg_sms_marketing_permission'),
+		array('includes/iys/client.php', 'pg_iys_apply_sms_changes'),
+		array('includes/iys/client.php', 'pg_iys_push_rows'),
+	);
+
+	foreach ($functions as $function) {
+		$source = iys_sms_test_function_source($function[0], $function[1]);
+		pg_assert_contains("pg_sms_checkout_order_sql('orders')", $source, $function[1] . ' reads the latest placed order');
+		pg_assert_true(strpos($source, 'ORDER BY orders.id DESC') === false, $function[1] . ' has no own latest-order rule');
+		pg_assert_true(strpos($source, 'WHERE latest.contact_id = orders.contact_id)') === false, $function[1] . ' has no own latest-order rule');
+	}
 }
