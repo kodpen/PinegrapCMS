@@ -417,10 +417,13 @@ function pg_label_geliver_shipment_body($shipment, $account)
 }
 
 /**
- * The offer to accept: the service's own when one is asked for, else the
- * cheapest: Geliver's "cheapest", else the lowest priced offer of the list
- * (Geliver leaves "cheapest" empty on some answers, a test shipment's only
- * offer among them). An offer of the list without a price is never taken.
+ * The offer to accept: the service's own when one is asked for, the lower
+ * priced when Geliver offers it twice (the account's own carrier contract
+ * and Geliver's, as the price list quotes the lower), else the cheapest:
+ * Geliver's "cheapest", else the lowest priced offer of the list (Geliver
+ * leaves "cheapest" empty on some answers, a test shipment's only offer
+ * among them). An offer of the list without a price is never taken as the
+ * cheapest.
  *
  * @param array  $offers  the shipment's offers
  * @param string $service a service code, '' for the cheapest
@@ -430,14 +433,31 @@ function pg_label_geliver_offer($offers, $service)
 {
     $list = (isset($offers['list']) && is_array($offers['list'])) ? $offers['list'] : array();
 
-    if ($service !== '') {
-        foreach ($list as $offer) {
-            if (is_array($offer) && isset($offer['providerServiceCode'], $offer['id']) && (strcasecmp((string) $offer['providerServiceCode'], $service) === 0)) {
-                return $offer;
+    // totalAmount is the price with VAT; amount the one without.
+    $price = function ($offer) {
+        foreach (array('totalAmount', 'amount') as $name) {
+            if (isset($offer[$name]) && is_numeric($offer[$name])) {
+                return (float) $offer[$name];
             }
         }
 
         return null;
+    };
+
+    if ($service !== '') {
+        $chosen = null;
+
+        foreach ($list as $offer) {
+            if (!is_array($offer) || !isset($offer['providerServiceCode'], $offer['id']) || (strcasecmp((string) $offer['providerServiceCode'], $service) !== 0)) {
+                continue;
+            }
+
+            if (($chosen === null) || (($price($offer) !== null) && (($price($chosen) === null) || ($price($offer) < $price($chosen))))) {
+                $chosen = $offer;
+            }
+        }
+
+        return $chosen;
     }
 
     if (isset($offers['cheapest']['id']) && is_string($offers['cheapest']['id']) && ($offers['cheapest']['id'] !== '')) {
@@ -445,25 +465,14 @@ function pg_label_geliver_offer($offers, $service)
     }
 
     $cheapest = null;
-    $lowest = 0.0;
 
     foreach ($list as $offer) {
-        if (!is_array($offer) || !isset($offer['id']) || !is_string($offer['id']) || ($offer['id'] === '')) {
+        if (!is_array($offer) || !isset($offer['id']) || !is_string($offer['id']) || ($offer['id'] === '') || ($price($offer) === null)) {
             continue;
         }
 
-        // totalAmount is the price with VAT; amount the one without.
-        $price = null;
-
-        foreach (array('totalAmount', 'amount') as $name) {
-            if (($price === null) && isset($offer[$name]) && is_numeric($offer[$name])) {
-                $price = (float) $offer[$name];
-            }
-        }
-
-        if (($price !== null) && (($cheapest === null) || ($price < $lowest))) {
+        if (($cheapest === null) || ($price($offer) < $price($cheapest))) {
             $cheapest = $offer;
-            $lowest = $price;
         }
     }
 
@@ -718,8 +727,9 @@ function pg_label_geliver_create($shipment, $account)
     $offer = pg_label_geliver_offer($offers, $service);
 
     // Offers arrive one by one; the shipment is read again while some are
-    // still being collected.
-    for ($round = 0; ($round < PG_LABEL_GELIVER_OFFER_READS) && !pg_label_geliver_offers_complete($offers) && (($offer === null) || ($service === '')); $round++) {
+    // still being collected, also once the chosen service has one: Geliver
+    // can offer it a second time at a lower price.
+    for ($round = 0; ($round < PG_LABEL_GELIVER_OFFER_READS) && !pg_label_geliver_offers_complete($offers); $round++) {
         if (pg_label_geliver_transport() === null) {
             // The wait is counted against the time limit on Windows; each
             // read gets its own share of it, so a bulk run of several
