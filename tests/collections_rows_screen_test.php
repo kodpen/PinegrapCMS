@@ -27,3 +27,49 @@ function test_collections_rows_screen_refusal_counts_the_rows_kept()
 	pg_assert_same('', pg_coll_rows_screen_refusal(array(), array(), true, false, 'Steps'), 'saved for later asks no row');
 	pg_assert_same('', pg_coll_rows_screen_refusal(array(), array(), false, true, 'Steps'), 'an optional field may stay empty');
 }
+
+// A row's text box or plain text area keeps its field's Maximum length and
+// validation pattern, as the record's own field does on the site form and on
+// the record screens; a value stored before the rule came stays.
+function test_collections_rows_check_row_length_and_pattern()
+{
+	$fields = array(
+		array('id' => 61, 'name' => 'code', 'label' => 'Code', 'type' => 'text box', 'required' => 0, 'wysiwyg' => 0,
+			'multiple' => 0, 'collection_kind' => '', 'options' => array(), 'maxlength' => 4, 'validation_regex' => '[A-Z]+', 'validation_message' => ''),
+		array('id' => 62, 'name' => 'note', 'label' => 'Note & more', 'type' => 'text area', 'required' => 0, 'wysiwyg' => 0,
+			'multiple' => 0, 'collection_kind' => '', 'options' => array(), 'maxlength' => 3, 'validation_regex' => '', 'validation_message' => ''),
+	);
+
+	$check = pg_coll_rows_check_row($fields, array(61 => 'ABCDE', 62 => 'long'), true, true);
+	pg_assert_same(array(61, 62), array_keys($check['errors']), 'over the maximum length');
+	pg_assert_contains('Note & more', $check['errors'][62], 'the label as text');
+
+	$check = pg_coll_rows_check_row($fields, array(61 => 'ab', 62 => ''), true, true);
+	pg_assert_same(array(61), array_keys($check['errors']), 'outside the pattern');
+
+	$fields[0]['validation_message'] = 'Capitals only';
+	$check = pg_coll_rows_check_row($fields, array(61 => 'ab'), true, true);
+	pg_assert_same('Capitals only', $check['errors'][61], 'the designer\'s own message');
+
+	$check = pg_coll_rows_check_row($fields, array(61 => 'ABC', 62 => 'abc'), true, true);
+	pg_assert_same(array(), $check['errors']);
+
+	$check = pg_coll_rows_check_row($fields, array(61 => 'old value', 62 => 'kept long'), true, false, array(61 => 'old value', 62 => array('kept long')));
+	pg_assert_same(array(), $check['errors'], 'an existing row keeps what was stored before the rule');
+	$check = pg_coll_rows_check_row($fields, array(61 => 'new value'), true, false, array(61 => 'old value'));
+	pg_assert_same(array(61), array_keys($check['errors']), 'a changed value is checked');
+}
+
+function test_collections_rows_check_passes_the_kept_values()
+{
+	$fields = array(
+		array('id' => 61, 'name' => 'code', 'label' => 'Code', 'type' => 'text box', 'required' => 0, 'wysiwyg' => 0,
+			'multiple' => 0, 'collection_kind' => '', 'options' => array(), 'maxlength' => 4, 'validation_regex' => '', 'validation_message' => ''),
+	);
+	$spec = array('ok' => true, 'page_id' => 40, 'fields' => $fields, 'others' => array());
+	$posted = array(array('code' => 'a1', 'values' => array('61' => 'stored long')), array('code' => '', 'values' => array('61' => 'too long')));
+
+	$check = pg_coll_rows_check($spec, 'a1', $posted, true, array('a1' => array(61 => 'stored long')));
+	pg_assert_same(1, count($check['errors']), 'only the new row is refused');
+	pg_assert_same(1, $check['errors'][0]['row']);
+}
