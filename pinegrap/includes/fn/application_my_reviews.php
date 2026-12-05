@@ -437,7 +437,17 @@ function pg_application_review_save(array $context, array $scores, $send)
             return true;
         }
 
-        return (bool) db_q("UPDATE application_reviews SET scores = ?, status = 1 WHERE id = ? AND status IN (0, 1)", array($json, (int) $review['id']));
+        if (!db_q("UPDATE application_reviews SET scores = ?, status = 1 WHERE id = ? AND status IN (0, 1)", array($json, (int) $review['id']))) {
+            return false;
+        }
+
+        // No row changed: the scores were stored as they are, or the review
+        // was sent meanwhile and nothing was written.
+        if (mysqli_affected_rows(db::$con) < 1) {
+            return in_array((int) db_value("SELECT status FROM application_reviews WHERE id = '" . (int) $review['id'] . "'"), array(0, 1), true);
+        }
+
+        return true;
     }
 
     $ok = db_q("UPDATE application_reviews SET scores = ?, total = ?, status = 2, submitted_at = UNIX_TIMESTAMP() WHERE id = ? AND status IN (0, 1)", array($json, (int) round($total * 100), (int) $review['id']));

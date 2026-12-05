@@ -169,3 +169,13 @@ function test_application_review_untouched_stays_to_do()
 
 	pg_assert_contains("if (((int) \$review['status'] === 0) && pg_application_review_scores_blank(\$scores)) {", pg_test_function_source('pg_application_review_save'), 'an untouched To do is not written');
 }
+
+// A save that wrote nothing because the review was sent meanwhile (another
+// tab or device) fails instead of answering "Saved"; one whose scores were
+// already stored as they are (no row changed) still succeeds.
+function test_application_review_save_fails_once_the_review_was_sent()
+{
+	$save = pg_test_function_source('pg_application_review_save');
+
+	pg_assert_contains("if (mysqli_affected_rows(db::\$con) < 1) {\n            return in_array((int) db_value(\"SELECT status FROM application_reviews WHERE id = '\" . (int) \$review['id'] . \"'\"), array(0, 1), true);", $save, 'nothing written: still open?');
+}
