@@ -183,10 +183,11 @@ function pg_problem_report_fold_message($message, array $roots = array())
         '#\b[A-Z]:[\\\\/][^\s\'"<>(),;]*#i' => '<path>',
         '#\\\\\\\\[^\s\'"<>(),;]+#' => '<path>',
         '#(?<![\w.:/<>-])/[\w.~@+\-\x80-\xFF]+(?:/[\w.~@+\-\x80-\xFF]*)*#' => '<path>',
-        // IPv4, then IPv6 in full or compressed form.
+        // IPv4, then IPv6 in full or compressed form, holding a digit, so
+        // a static call such as Feed::add() stays.
         '#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#' => '<ip>',
-        '#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
-        '#(?<![\w:])(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i' => '<ip>',
+        '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
+        '#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i' => '<ip>',
         // A licence key, with its dashes or as saved without them.
         '#\b[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){3}\b#i' => '<key>',
         '#\b[0-9A-HJKMNP-TV-Z]{16}\b#' => '<key>',

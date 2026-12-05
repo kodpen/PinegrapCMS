@@ -322,3 +322,11 @@ function test_problem_report_upgrade_mysql_error_number()
 	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => "MySQL hatası 1146: Table 'x' doesn't exist", 'time' => 1));
 	pg_assert_same(1146, $failed['mysql_error'], 'translated message');
 }
+
+// A class and method of hexadecimal letters is no IPv6 address.
+function test_problem_report_fold_static_call_is_no_ip()
+{
+	pg_assert_same('Call to undefined method Feed::add()', pg_problem_report_fold_message('Call to undefined method Feed::add()'));
+	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to fe80::1 refused'));
+	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to ::1 refused'));
+}
