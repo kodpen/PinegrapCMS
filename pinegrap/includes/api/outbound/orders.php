@@ -270,7 +270,7 @@ function mp_order_apply_status($account, $package, $map) {
 
 	$stage = mp_order_stage($account, $package);
 
-	mp_order_apply_tracking($order_id, $package, $account);
+	mp_order_apply_tracking($order_id, $package, $account, $stage);
 
 	if ($stage === 'shipped' || $stage === 'delivered') {
 
@@ -398,7 +398,11 @@ function mp_order_cancellations_first($account, $packages) {
 // account is read again for that, not taken as the pass loaded it: an operator
 // who switches to the shop's own carrier during a long pull would otherwise
 // get the marketplace's carrier on packages imported after the switch.
-function mp_order_apply_tracking($order_id, $package, $account = null) {
+//
+// The number is recorded whatever the package's stage, but announced shipped
+// only once the package is (mp_order_tracking_announced()): Trendyol hands
+// its cargo number with a package still Created, for the label.
+function mp_order_apply_tracking($order_id, $package, $account = null, $stage = 'shipped') {
 
 	$tracking = isset($package['tracking']) ? (array)$package['tracking'] : array();
 
@@ -423,7 +427,19 @@ function mp_order_apply_tracking($order_id, $package, $account = null) {
 		'source'       => 'marketplace'
 	));
 
-	if (!$recorded['created']) {
+	if ($recorded['created']) {
+
+		mp_order_tracking_method($ship_to_id, $carrier, $account);
+
+	}
+
+	// The address's ship date before mp_order_mark_dates() fills it on this
+	// poll: still empty, the package has not been announced shipped yet.
+	$ship_date = $ship_to_id
+		? (string) db_value("SELECT ship_date FROM ship_tos WHERE id = '" . e((int)$ship_to_id) . "'")
+		: null;
+
+	if (!mp_order_tracking_announced($stage, !empty($recorded['created']), $ship_date)) {
 
 		return;
 
@@ -443,6 +459,43 @@ function mp_order_apply_tracking($order_id, $package, $account = null) {
 		'parcels'          => pg_shipment_api_parcels((int)$ship_to_id, null, $recorded['number'])
 	) + pg_shipment_event_values(pg_shipment_mail_fields(array((int)$ship_to_id))), array('listeners' => false));
 
+	// A new number is the order shipped, as on the order screen: the invoice
+	// the ERP issues on its own once an order is shipped, where the store
+	// invoices marketplace orders too (erp_auto_invoice_decision()). After
+	// the response, so a webhook delivery or a long pull is not held up.
+	pg_erp_auto_invoice((int)$order_id, 'order_shipped', true);
+
+}
+
+// Whether a marketplace parcel is announced shipped on this poll: the
+// order.shipped event and the ERP's "when shipped" invoice. Only a package
+// shipped or delivered, and then for a number new on this poll, or for one
+// recorded while the package was still open whose address has no ship date
+// yet ($ship_date '0000-00-00' or '': the first poll that sees it shipped,
+// before mp_order_mark_dates() fills the date). $ship_date is null for an
+// order without an address, which keeps no date to tell. Pure.
+function mp_order_tracking_announced($stage, $created, $ship_date) {
+
+	if (($stage !== 'shipped') && ($stage !== 'delivered')) {
+
+		return false;
+
+	}
+
+	if ($created) {
+
+		return true;
+
+	}
+
+	return ($ship_date !== null) && in_array((string)$ship_date, array('', '0000-00-00'), true);
+
+}
+
+// The marketplace's carrier as the address's shipping method code, once a new
+// number is recorded, unless the account ships with a carrier of its own.
+function mp_order_tracking_method($ship_to_id, $carrier, $account) {
+
 	$ships_itself = false;
 
 	if (($carrier !== '') && $ship_to_id && is_array($account)) {
@@ -459,12 +512,6 @@ function mp_order_apply_tracking($order_id, $package, $account = null) {
 			WHERE (id = '" . e($ship_to_id) . "') AND (shipping_method_code = '')");
 
 	}
-
-	// A new number is the order shipped, as on the order screen: the invoice
-	// the ERP issues on its own once an order is shipped, where the store
-	// invoices marketplace orders too (erp_auto_invoice_decision()). After
-	// the response, so a webhook delivery or a long pull is not held up.
-	pg_erp_auto_invoice((int)$order_id, 'order_shipped', true);
 
 }
 

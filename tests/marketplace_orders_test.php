@@ -243,3 +243,26 @@ function test_marketplace_orders_only_a_refusal_is_kept_on_the_row()
 
 	pg_assert_contains('if (!mp_sync_refusal_kept($result)) {', $body, 'the auto-accept asks before it writes the error');
 }
+
+// A marketplace's parcel number is announced shipped (order.shipped and the
+// ERP's "when shipped" invoice) only once the package has shipped. Trendyol
+// hands its cargo number with a package still Created: recorded then, it is
+// announced on the first poll that sees the package shipped, while the
+// address has no ship date yet, and never again.
+function test_marketplace_orders_parcel_is_announced_once_shipped()
+{
+	pg_assert_false(mp_order_tracking_announced('open', true, '0000-00-00'), 'a number handed with a Created package');
+	pg_assert_false(mp_order_tracking_announced('cancelled', true, '0000-00-00'));
+	pg_assert_true(mp_order_tracking_announced('shipped', true, '0000-00-00'), 'a new number of a shipped package');
+	pg_assert_true(mp_order_tracking_announced('delivered', true, '0000-00-00'));
+	pg_assert_true(mp_order_tracking_announced('shipped', true, '2026-12-01'), 'a second number later');
+	pg_assert_true(mp_order_tracking_announced('shipped', false, '0000-00-00'), 'recorded while open, shipped now');
+	pg_assert_true(mp_order_tracking_announced('delivered', false, ''), 'no date read');
+	pg_assert_false(mp_order_tracking_announced('shipped', false, '2026-12-01'), 'already announced');
+	pg_assert_false(mp_order_tracking_announced('shipped', false, null), 'no address to keep the date on');
+	pg_assert_true(mp_order_tracking_announced('shipped', true, null));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+
+	pg_assert_contains('mp_order_apply_tracking($order_id, $package, $account, $stage);', $source);
+}

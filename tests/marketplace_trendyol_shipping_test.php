@@ -335,7 +335,7 @@ function test_marketplace_trendyol_shipping_job_reads_and_calls_what_it_should()
 
 	$orders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
 
-	pg_assert_contains('mp_order_apply_tracking($order_id, $package, $account);', $orders);
+	pg_assert_contains('mp_order_apply_tracking($order_id, $package, $account, $stage);', $orders);
 	pg_assert_contains("if ((\$carrier !== '') && \$ship_to_id && !\$ships_itself) {",
 		$orders, 'an account that ships itself keeps their carrier out of the method code');
 	pg_assert_contains("\$current = isset(\$account['id']) ? mp_account((int)\$account['id']) : null;", $orders,
