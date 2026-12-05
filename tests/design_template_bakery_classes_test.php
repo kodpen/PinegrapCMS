@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the Bakery design template's baking classes
- * (includes/design_templates/pinegrap-bakery/classes.php): the three pages
+ * (includes/design_templates/pinegrap-bakery/classes.php): the five pages
  * in their folders, the Baking Classes form a collection whose sample
  * records fill every field (the level in the words of the Level list, the
  * photo an image kind, featured for the office only), the lists and the
@@ -77,8 +77,8 @@ function test_bakery_classes_pages_and_folders()
 	$part = _test_bkc_load()['part'];
 	pg_assert_same(array('pages', 'widgets'), array_keys($part), 'the part returns pages and widgets');
 	$pages = _test_bkc_pages();
-	pg_assert_same(array('classes', 'class', 'class_new'), array_keys($pages), 'the three pages');
-	foreach (array('classes' => 'public', 'class' => 'public', 'class_new' => 'private') as $key => $folder) {
+	pg_assert_same(array('classes', 'class', 'workshops', 'workshop', 'class_new'), array_keys($pages), 'the five pages');
+	foreach (array('classes' => 'public', 'class' => 'public', 'workshops' => 'public', 'workshop' => 'public', 'class_new' => 'private') as $key => $folder) {
 		pg_assert_same($folder, $pages[$key]['folder'], "$key folder");
 		pg_assert_false(isset($pages[$key]['requires']), "$key stands without the shop");
 		pg_assert_true(mb_strlen($pages[$key]['meta_description'] ?? '', 'UTF-8') <= 160, "$key: meta description fits");
@@ -124,7 +124,7 @@ function test_bakery_classes_form_is_a_collection()
 function test_bakery_classes_widgets_read_the_form()
 {
 	$w = _test_bkc_load()['part']['widgets'];
-	pg_assert_same(array('class_form', 'classes_list', 'home_classes', 'class_detail'), array_keys($w), 'the widgets');
+	pg_assert_same(array('class_form', 'classes_list', 'home_classes', 'workshop_calendar', 'workshop_event', 'class_detail'), array_keys($w), 'the widgets');
 	$fields = _test_bkc_form_fields();
 	$system = array('form_item_view', 'not_found', '__edit_url', 'can_edit', 'record_found', 'record_not_found', 'section', '__page_link');
 	foreach (array('classes_list', 'home_classes', 'class_detail') as $key) {
@@ -192,6 +192,40 @@ function test_bakery_classes_links()
 		$seen[$q['level']] = true;
 	}
 	pg_assert_same(count($d['level_titles']), count($seen), 'a filter link per level');
+}
+
+// The workshop calendar: the coming dates of every calendar, each opening
+// the workshop page, with motion; the classes, a class and the footer lead
+// to it, and the workshop page leads to a place request.
+function test_bakery_classes_workshop_calendar()
+{
+	$d = _test_bkc_load();
+	$w = $d['part']['widgets'];
+	$pages = _test_bkc_pages();
+	$cal = $w['workshop_calendar'];
+	pg_assert_same('workshops', $cal['page'], 'the calendar sits on the workshop calendar');
+	pg_assert_same('calendar_view', $cal['config']['regionType'], 'a calendar view');
+	pg_assert_same(array(), $cal['config']['calendar_ids'], 'every calendar of the site');
+	pg_assert_same('upcoming', $cal['config']['default_view'], 'the coming dates');
+	pg_assert_same('{{tab:workshop}}', $cal['config']['event_page_id'], 'a date opens the workshop page');
+	pg_assert_true($cal['config']['empty_message'] !== '', 'words while no date is set');
+	pg_assert_same('starter', $cal['tree'], 'the editor\'s layout');
+	$ev = $w['workshop_event'];
+	pg_assert_same('workshop', $ev['page'], 'the event sits on the workshop page');
+	pg_assert_same('calendar_event_view', $ev['config']['regionType'], 'a calendar event view');
+	pg_assert_same('starter', $ev['tree'], 'the editor\'s layout');
+	foreach (array('workshops', 'workshop') as $key) {
+		$nodes = array();
+		_test_bkc_nodes($pages[$key]['tree'], $nodes);
+		$fx = 0;
+		foreach ($nodes as $n) if (!empty($n['props']['_fx'])) $fx++;
+		pg_assert_true($fx >= 1, "$key: motion from the interactions");
+	}
+	pg_assert_true(strpos(json_encode($pages['workshop']['tree']), '{{page:class_booking}}') !== false, 'a date leads to a place request');
+	pg_assert_true(strpos(json_encode($pages['classes']['tree']), '{{page:workshops}}') !== false, 'the classes lead to the calendar');
+	pg_assert_true(strpos(json_encode($w['class_detail']['tree']), '{{page:workshops}}') !== false, 'a class leads to the calendar');
+	include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-bakery/parts.php';
+	pg_assert_true(strpos(json_encode($footer()), '{{page:workshops}}') !== false, 'the footer links the calendar');
 }
 
 // Ids carry bky-, classes are Bootstrap's or the template's, no faded text.

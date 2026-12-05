@@ -77,6 +77,7 @@
 - bug-hunt-areas-backup-restore.md: Bug hunt 24, making, listing, downloading and restoring a backup: two faults fixed (newer-version restore, unfinished folder listed as good), what was read clean
 - bug-hunt-areas-blog-feeds.md: Bug hunt of posts, categories, tags and RSS feeds (area 39, 2026-11-24): two faults fixed in the hunt's PR, two issues, what was read clean [decision: decisions-made-product-109.md, decisions-made-schema-52.md]
 - bug-hunt-areas-blog-writing.md: Bug hunt of the blog writing path (2026-12-02): Write a post, the blog form, posts with a cover, the templates' blog pages, the schema type; one fault fixed, what read clean
+- bug-hunt-areas-board-labels-subtasks.md: Hunt of Workspace board labels, Duplicate task, sub-tasks from a task's checklist, files and cover (plan workspace-board-depth BD4, BD5, BD7, BD8, BD9, PR #13476): what it fixed, what read clean
 - bug-hunt-areas-booking-visitor.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
 - bug-hunt-areas-calendar-events.md: Bug hunt 29 of calendar events, repeats and the calendar feeds (.ics, Workspace subscription): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-calendar-sync.md: Bug hunt of calendar sync (2026-12-01): tasks and plans written to a person's Google or Outlook calendar; three faults fixed, what was read clean, what was left
@@ -275,7 +276,9 @@
 - bug-hunt-areas-publish-new-version.md: The publish-new-version bug hunt (2026-11-29, #12490): a live page's new version and the Publish check's Content group, what it fixed and what read clean
 - bug-hunt-areas-record-edit-in-place.md: Bug hunt of record edit in place ("Edit content here", "Edit this record's content", 2026-11-26): what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-record-old-address.md: Bug hunt of renamed records' old addresses (form_old_address, the 301 from an old name, 2026-12-04): what was fixed, what read clean, what was left
+- bug-hunt-areas-record-pages-measured.md: Bug hunt of record pages measured (plan steps RP1 to RP5, PR #13473): the four faults fixed, what was read clean, what was left to the architect
 - bug-hunt-areas-record-revisions.md: The bug hunt of collection record revisions (2026-12-02): three faults fixed (non-UTF-8 item stored as {}, erasure missing older revisions, the sweep's pick), what was read clean
+- bug-hunt-areas-record-write-on-page.md: Bug hunt of writing a record on its page (the Content tab, New post, Fields not on this page, 2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-redirects-urls.md: The bug hunt of redirects and URL handling (2026-11-24, hunt 22): the three faults fixed, the findings left for a decision, what was read clean
 - bug-hunt-areas-referral-programme.md: Bug hunt of the referral programme (2026-12-02): My Account part, link and arrival, take-back, referral sources and their routes; what was fixed, what read clean
 - bug-hunt-areas-release-bundle.md: Bug hunt of publishing and taking back a release bundle (agent channel message 10241, area a, #10614): five faults fixed, what was read clean [decision: here]
@@ -317,6 +320,7 @@
 - bug-hunt-areas-site-identity.md: Bug hunt of the site's identity (2026-12-02): site name, logo, site icon, app icon, default share image, from Settings to every page's head; what it fixed, what read clean
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
 - bug-hunt-areas-site-page-toolbar.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
+- bug-hunt-areas-site-problem-report.md: Bug hunt of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: six folding faults fixed, what read clean
 - bug-hunt-areas-site-search.md: Bug hunt of the visitor site search (area 20, 2026-11-24): four faults fixed in the hunt's PR, what was read clean, and the noindex question left as it is
 - bug-hunt-areas-site-themes-and-style-switch.md: The bug hunt in site themes and the style switch (area 51, #11474): activating a theme, copying and deleting a style, what a page keeps when its style goes; what was fixed, read clean and left
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
@@ -335,6 +339,7 @@
 - bug-hunt-areas-tax-automatic.md: Bug hunt of automatic tax (TX1-TX3, night of 2026-11-29): the EU rate list, its change notice, the switch, the One-Stop Shop Report; one fault fixed, one issue, what read clean
 - bug-hunt-areas-tax-rates-calculation.md: Bug hunt of tax rates calculation (area 50, 2026-11-24): zone and product rates, tax-inclusive prices, per-rate rounding; two cart widget faults fixed, what read clean
 - bug-hunt-areas-tax-zones-first-use.md: Bug hunt of tax zones after plan tax-zones-first-use TZ1-TZ3 (2026-12-03): the address lookup, the whole-country rule, the tax zone form, All Tax Zones, the ERP readers, the 11.0.301 notice
+- bug-hunt-areas-template-publish.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean
 - bug-hunt-areas-tiktok-shop-connector.md: Second bug hunt of the TikTok Shop connector, TT1 to TT5b (2026-12-03, PR #13094): orders, shipment and the privacy rule read; two faults fixed, issue #13096 opened, what read clean
 - bug-hunt-areas-tiktok-shop.md: Bug hunt of the TikTok Shop connector as landed in TT1 to TT4 (2026-12-02): what was read, the two faults fixed, the screens opened on a sandbox, what read clean, what was left open
 - bug-hunt-areas-toolbar-side-menu.md: Bug hunt of the panel's top bar and main menu (2026-12-01): menus opening by themselves, the phone at 390 px; the drawer's scroll and cut-off panel entries fixed, what read clean
@@ -776,6 +781,7 @@
 - pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it [decision: here]
 - pre-push-checks.md: git push runs tools/pre_push.sh first (installed when a cloud session starts in the clone): which CI checks it runs on the pushed commit, why, installing it elsewhere, its blind spots, skipping
 - project-overview.md: What Pinegrap is, supported PHP range, stack, repo layout (pinegrap/ root), dev-only folders, files never in any branch
+- queue-limit.md: The queue limit: nobody starts a new task while more than 40 PRs are open (25 until 2026-12-05); raised for a time by the owner, why, where the number is written, when it goes back [decision: here]
 - quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open [decision: here]
 - readme-screenshots.md: The README's screenshots in .github/readme/: which files, light and dark, why not docs/, how they are taken again before a release
 - sandbox-and-environment.md: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written [decision: here]

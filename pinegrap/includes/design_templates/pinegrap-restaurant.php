@@ -33,8 +33,16 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the restaurant sends the newsletter to it by
  * hand. With the shop on it also gets the Gift Vouchers group and its
- * products ('catalog', _pg_tpl_catalog()); only the shop pages need the
- * shop, and the shared parts never link them.
+ * products ('catalog', _pg_tpl_catalog()): two gift cards whose code the
+ * recipient gets by e-mail, the tasting menu and the cooking class. Only
+ * the shop pages need the shop; the footer links the vouchers page while
+ * the shop is on. A voucher's page carries its reviews with stars, written
+ * by the guests who bought it.
+ *
+ * The getting-here page shows the restaurant's places (the Restaurant
+ * Places collection) as cards with a search box, on a map once the Maps
+ * feature is on. Publish switches on what the template needs ('features'):
+ * the forms, the shop and the map.
  *
  * A dish and an event are records of the Menu and Events forms,
  * collections: the staff add one on the new dish or new event page and
@@ -209,7 +217,11 @@ $restaurant_css = implode("\n", array(
 
 return array(
     'name'        => lang('Restaurant'),
-    'version'     => '1.0.3',
+    'version'     => '1.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // reservation, private dining and contact pages are, the shop the gift
+    // cards are sold in, and the map of the getting-here page.
+    'features'    => array('forms', 'commerce', 'maps'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -230,7 +242,7 @@ return array(
     'framework'   => 'bootstrap5',
     'order'       => 109,
     'icon'        => 'bi-egg-fried',
-    'description' => lang('A chef-led restaurant: the menu by course with a page per dish, tasting menus and the wine list, table reservation requests the guest follows from their account, the chef\'s table, events, private dining enquiries, gift vouchers with the shop on, the Kitchen Journal, a newsletter, an inbox, a staff area and a guest help that searches the whole site.'),
+    'description' => lang('A chef-led restaurant: the menu by course with a page per dish, tasting menus and the wine list, table reservation requests the guest follows from their account, the chef\'s table, events, private dining enquiries, gift cards and vouchers with their reviews when the shop is on, the restaurant on a map, the Kitchen Journal, a newsletter, an inbox, a staff area and a guest help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -249,6 +261,7 @@ return array(
         lang('Table reservation requests with their own page, status and the restaurant\'s answers, and the chef\'s table booked at a free time.'),
         lang('Tasting menus, the wine list, events, and private dining enquiries followed from the account.'),
         lang('Gift vouchers with the shop on, the Kitchen Journal, a newsletter, an inbox, a staff area and a guest help.'),
+        lang('Gift cards sent by e-mail with their code, guest reviews with stars on each voucher, and the restaurant on a map on the getting-here page.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().
@@ -285,9 +298,10 @@ return array(
     ),
 
     // The template's own look: its prt- rules in one User Styles entry, and
-    // its two fonts.
+    // its two fonts. The Map of places block's rules (the cards' grid, the
+    // picture) come from the block's own family.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $restaurant_css),
+        'css'   => pg_design_template_user_styles(array('locations-map'), $restaurant_css),
         'fonts' => json_encode($restaurant_fonts),
     ),
 );

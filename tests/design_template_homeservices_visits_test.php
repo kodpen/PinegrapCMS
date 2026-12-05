@@ -107,8 +107,8 @@ function _test_hsv_book_params($tree, $name)
 function test_homeservices_visits_pages_and_widgets()
 {
 	$d = _test_hsv_load();
-	pg_assert_same(array('book', 'visit_view', 'my_visits', 'staff_visits', 'privacy', 'email_visit_new', 'email_visit_received', 'email_reply'), array_keys($d['pages']));
-	pg_assert_same(array('book_form', 'visit_detail', 'visit_messages', 'my_visits_list', 'staff_visits_list', 'email_visit_admin', 'email_visit_client', 'email_comment'), array_keys($d['widgets']));
+	pg_assert_same(array('book', 'book_online', 'visit_view', 'my_visits', 'staff_visits', 'privacy', 'email_visit_new', 'email_visit_received', 'email_reply'), array_keys($d['pages']));
+	pg_assert_same(array('visit_slots', 'book_form', 'visit_detail', 'visit_messages', 'my_visits_list', 'staff_visits_list', 'email_visit_admin', 'email_visit_client', 'email_comment'), array_keys($d['widgets']));
 	pg_assert_same('public', $d['pages']['book']['folder']);
 	pg_assert_same('public', $d['pages']['privacy']['folder']);
 	pg_assert_same('registration', $d['pages']['visit_view']['folder'], 'a booking is read signed in');

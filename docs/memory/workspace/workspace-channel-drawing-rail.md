@@ -29,6 +29,6 @@ description: Boards 5 and 6 of the Workspace channel drawing (2026-12-05): the t
 
 ## Who decided, and where is it built?
 - Owner (2026-12-05): `workflow/decisions-made-workspace-59.md`.
-- Issue #13399 builds both boards with the rest of the channel screen. Not built yet.
+- Built by #13438 (issue #13399) with the rest of the channel screen: `railSwitch()` in workspace.js, `timelineFitScale()` and the `is-whole` state in workspace_conversation_timeline.js (`workspace-channel-timeline-rail.md`).
 
 Related: docs/memory/workspace/workspace-channel-drawing.md, docs/memory/workflow/decisions-made-workspace-59.md, docs/memory/workspace/workspace-channel-timeline-rail.md, docs/memory/workspace/workspace-channel-timeline-zoom.md

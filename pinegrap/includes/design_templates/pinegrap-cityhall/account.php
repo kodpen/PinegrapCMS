@@ -5,7 +5,8 @@
  * Design template "City Hall", the account and staff part: signing
  * in, up and out, My Account and its pages, the staff directory, the staff
  * area (the newest citizen requests, the News form with its first posts,
- * the directory's form), the account e-mails, and the widgets that draw
+ * the directory's form, the form of the service points on the contact
+ * page's map with the city hall itself), the account e-mails, and the widgets that draw
  * them (the account bar's login region and My Account included). Included
  * after parts.php, mail.php, notices.php, requests.php and standard.php in
  * the same scope (the staff area's list is requests.php's staff list);
@@ -141,6 +142,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-journal-plus', lang('New Article'), lang('Write a post; it appears under News as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-person-plus', lang('Add to the Staff Directory'), lang('Add a colleague to the directory residents see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Service Point to the Map'), lang('Each service point is a card on the contact page, and a marker once the map is on.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -247,6 +249,30 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+// The city hall's service points, the contact page's map (its Service
+// Points list): the coordinates come from the two number fields, the rest
+// from the fields' names (name, address, hours, phone). The city hall
+// itself is written in when the form is made, so the map does not open
+// empty.
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-service-point-to-the-map'), lang('Add a Service Point to the Map'),
+    lang('Each service point is a card on the contact page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Service Points'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The service point is on the contact page.'),
+        'confirmation_page_id' => '{{tab:contact}}',
+        'sample_records'       => array(array(
+            'name'         => lang('City Hall'),
+            'address'      => $city['address'],
+            'hours'        => $city['hours'],
+            'phone'        => $city['phone'],
+            'latitude'     => '41.0082',
+            'longitude'    => '28.9784',
+            'getting_here' => lang('On Republic Square, next to the Old Town tram stop; step-free entrance on the square side.'),
+        )),
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -594,6 +620,30 @@ $account_widgets = array(
                 $col(array($field('cy-staff-phone', lang('Phone'), $input('cy-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('cy-staff-bio', lang('A few words'), $textarea('cy-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add')),
+            $loop(array()),
+        )),
+    ),
+
+    // A service point of the city hall: its name, address, hours and phone
+    // as the map's cards show them, its latitude and longitude for the
+    // marker, and the way there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('cy-place-name', lang('Name'), $input('cy-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('cy-place-phone', lang('Phone'), $input('cy-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('cy-place-address', lang('Address'), $input('cy-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('cy-place-hours', lang('Opening Hours'), $input('cy-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('cy-place-lat', lang('Latitude'), $input('cy-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('cy-place-lng', lang('Longitude'), $input('cy-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('cy-place-way', lang('How to get here'), $textarea('cy-place-way', 'getting_here', 2, false)),
             $submit(lang('Add')),
             $loop(array()),
         )),

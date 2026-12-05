@@ -219,3 +219,30 @@ function test_workspace_channel_stages_event_fields()
 	pg_assert_true(array_key_exists('stage_id', $payload) && array_key_exists('stage_name', $payload), 'every task event carries the column');
 	pg_assert_same('tasks:read', ws_webhook_event_scopes()['workspace.task.column_changed'] ?? '', 'the column event is read with tasks:read');
 }
+
+function test_workspace_channel_stages_chip()
+{
+	$board = ws_stages_test_board();
+
+	pg_assert_same('Building', ws_channel_stage_chip($board[1], 'In progress'), 'a column named apart from its status');
+	pg_assert_same('', ws_channel_stage_chip($board[0], 'To do'), 'a column named as its status adds nothing');
+	pg_assert_same('', ws_channel_stage_chip(array('id' => 11, 'name' => 'to do ', 'status' => 'todo'), 'To do'), 'letter case and spaces aside');
+	pg_assert_same('', ws_channel_stage_chip($board[0], 'Yapılacak'), 'a column written in English read in Turkish');
+	pg_assert_same('', ws_channel_stage_chip(null, 'To do'), 'a channel that made no column');
+	pg_assert_same('', ws_channel_stage_chip(array('id' => 0, 'name' => 'Backlog', 'status' => 'todo'), 'To do'), 'a default column is the status');
+}
+
+function test_workspace_channel_stages_menu()
+{
+	pg_assert_same(array(), ws_channel_stage_menu(ws_channel_stages_defaults(ws_stages_test_statuses()), ws_stages_test_statuses()), 'no own columns: the five statuses as before');
+	pg_assert_same(array(), ws_channel_stage_menu(array(), ws_stages_test_statuses()), 'no board');
+
+	$board = array_reverse(ws_stages_test_board());
+	$menu = ws_channel_stage_menu($board, ws_stages_test_statuses());
+
+	pg_assert_same(array('todo', 'doing', 'waiting', 'done', 'cancelled'), array_column($menu, 'status'), 'one group a status, in their order');
+	pg_assert_same(array(12, 13), array_column($menu[1]['stages'], 'id'), 'its columns in the board\'s order');
+	pg_assert_same('In progress', $menu[1]['label'], 'the group named as its status');
+	pg_assert_same('blue', $menu[1]['tone'], 'in its status\'s tone');
+	pg_assert_same(array('id' => 11, 'name' => 'To do', 'tone' => 'gray'), $menu[0]['stages'][0], 'a row: id, name, tone');
+}
