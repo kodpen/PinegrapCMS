@@ -90,7 +90,8 @@ function pg_panel_explorer_side($request, $action)
 
 /**
  * A folder of the Pinned or Recent list, if this person sees it (the
- * explorer's rule; never the bin).
+ * explorer's rule; never the bin, nor a folder deleted into it: a deleted
+ * folder is moved under the bin folder, pg_folder_binned()).
  *
  * @return array|null id, name
  */
@@ -98,7 +99,7 @@ function pg_explorer_side_folder_shortcut($id, $folders_that_user_has_access_to)
 {
     $map = pg_explorer_folder_map();
 
-    if (($id < 1) || !isset($map[$id]) || ($id === (int) pg_recycle_folder_id(false)) || !pg_explorer_folder_visible($id, $folders_that_user_has_access_to)) {
+    if (($id < 1) || !isset($map[$id]) || pg_folder_binned($id) || !pg_explorer_folder_visible($id, $folders_that_user_has_access_to)) {
         return null;
     }
 

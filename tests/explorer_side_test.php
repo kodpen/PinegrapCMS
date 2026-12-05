@@ -218,7 +218,10 @@ function test_explorer_side_pinned_and_recent_are_checked_by_the_server()
 	$folder = substr($folder, 0, (int) strpos($folder, "\n}\n"));
 	$group = substr($handler, (int) strpos($handler, 'function pg_explorer_side_group_shortcut('));
 	pg_assert_contains('!pg_explorer_folder_visible($id, $folders_that_user_has_access_to)', $folder, 'a folder only if visible');
-	pg_assert_contains('pg_recycle_folder_id(false)', $folder, 'never the bin');
+	// A deleted folder is moved under the bin folder, so the whole chain is
+	// walked: the bin itself and every folder in it are left out.
+	pg_assert_contains('pg_folder_binned($id)', $folder, 'never the bin nor a folder in it');
+	pg_assert_false(strpos($folder, '($id === (int) pg_recycle_folder_id(false))') !== false, 'not the bin folder alone');
 	pg_assert_contains('$map = pg_catalog_group_map();', $group, 'a live group only');
 
 	// The links tree draws them only from that answer, under its names.
