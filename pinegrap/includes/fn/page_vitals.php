@@ -476,7 +476,8 @@ function pg_vitals_sweep($seconds = 5)
  * runs from 0 and needs work over its thresholds; the open poor bucket gets
  * the mean the sum leaves for it (the other buckets taken at their middles)
  * as an exponential tail above its threshold. A bucket that holds every
- * sample takes its mean from the sum directly. Exact at the bucket edges,
+ * sample takes its mean from the sum directly; without poor samples the good
+ * bucket's spread follows the mean the sum leaves it. Exact at the bucket edges,
  * close inside them.
  * Pure.
  *
@@ -515,6 +516,11 @@ function pg_vitals_p75($metric, $good, $needs, $poor, $sum)
 
     if (($needs === 0) && ($poor === 0)) {
         $good_high = min($t1, 2 * ($sum / $good));
+    } elseif (($poor === 0) && ($good > 0)) {
+        // No open bucket: the sum less the needs-work samples at their
+        // middle leaves the good samples' mean, so a site whose views mostly
+        // have no layout shift does not read close to the good threshold.
+        $good_high = min($t1, max(0, 2 * (($sum - $needs * ($t1 + $t2) / 2) / $good)));
     } elseif (($good === 0) && ($poor === 0)) {
         $mean = min($t2, max($t1, $sum / $needs));
         $half = min($mean - $t1, $t2 - $mean);
