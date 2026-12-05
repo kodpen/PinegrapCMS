@@ -33,6 +33,9 @@
     // The shares of Pinegrap AI's daily allowance a token budget offers.
     var SHARES = [10, 20, 30, 50, 75, 100];
 
+    // The day chips' words, Monday (1) first.
+    var DAY_WORDS = ['fl_assist_day_mon', 'fl_assist_day_tue', 'fl_assist_day_wed', 'fl_assist_day_thu', 'fl_assist_day_fri', 'fl_assist_day_sat', 'fl_assist_day_sun'];
+
     // A whole number held between min and max, the default for anything else.
     function within(value, fallback, min, max) {
         var number = parseInt(value, 10);
@@ -184,11 +187,14 @@
         }
 
         grid.appendChild(field(h, id('time'), t('fl_assist_time'),
-            number(h, Math.round((config.time || 1800) / 60), bounds.time_min, bounds.time_max, 30, function (value) { config.time = value * 60; }),
-            t('fl_assist_minutes')));
+            number(h, Math.round((config.time || 1800) / 60), bounds.time_min, bounds.time_max, 30, function (value) { config.time = value * 60; })));
         grid.appendChild(field(h, id('steps'), t((config.mode === 'list') ? 'fl_assist_steps_record' : 'fl_assist_steps'),
             number(h, config.steps || stepsDefault(config), 2, bounds.steps_max, stepsDefault(config), function (value) { config.steps = value; })));
-        grid.appendChild(tokensField(node, h, id('tokens')));
+        var tokens = tokensField(node, h, id('tokens'));
+
+        // The two choices take the row: their words are longer than a number.
+        tokens.classList.add('wsf-assist-limit-wide');
+        grid.appendChild(tokens);
 
         var overlap = K.select([['skip', t('fl_assist_overlap_skip')], ['queue', t('fl_assist_overlap_queue')]], (config.overlap === 'queue') ? 'queue' : 'skip', true);
 
@@ -196,7 +202,10 @@
             config.overlap = overlap.value;
             h.changed();
         });
-        grid.appendChild(field(h, id('overlap'), t('fl_assist_overlap'), overlap));
+        var overlapField = field(h, id('overlap'), t('fl_assist_overlap'), overlap);
+
+        overlapField.classList.add('wsf-assist-limit-wide');
+        grid.appendChild(overlapField);
         part.appendChild(grid);
         box.appendChild(part);
     }
@@ -251,7 +260,7 @@
         [1, 2, 3, 4, 5, 6, 7].forEach(function (day) {
             var on = config.hours.days.indexOf(day) !== -1;
             var key = 'assist-day-' + day + '-' + node.id;
-            var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_assist_day_' + day), '');
+            var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', t(DAY_WORDS[day - 1]), '');
 
             chip.setAttribute('aria-pressed', on ? 'true' : 'false');
             chip.setAttribute('data-refocus', key);
@@ -296,12 +305,21 @@
         var part = K.el('div', 'wsf-assist-group mb-5');
         var report = h.channelPick(config);
 
+        report.classList.add('pg-input-sm');
+
         part.appendChild(heading(h, t('fl_assist_report_group')));
         report.addEventListener('change', function () {
             config.channel_id = parseInt(report.value, 10) || 0;
             h.changed();
         });
-        part.appendChild(field(h, 'assist-report-' + node.id, t('fl_assist_report'), report, t('fl_assist_report_help')));
+        // The group's heading names the field, as drawn; the select keeps
+        // "Report to" as its name.
+        report.id = 'assist-report-' + node.id;
+        report.setAttribute('aria-label', t('fl_assist_report'));
+        report.setAttribute('data-refocus', report.id);
+        report.disabled = !h.edit;
+        part.appendChild(report);
+        part.appendChild(K.el('div', 'pg-field-help mb-2', t('fl_assist_report_help')));
 
         [['live', 'fl_assist_live', true], ['quiet_nothing', 'fl_assist_quiet', false]].forEach(function (row) {
             var on = (typeof config[row[0]] === 'boolean') ? config[row[0]] : row[2];

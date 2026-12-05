@@ -339,6 +339,8 @@
 
   .wsf-assist-limit { min-width: 0; }
 
+  .wsf-assist-limit-wide { grid-column: 1 / -1; }
+
   .wsf-assist-limit + .wsf-assist-switch,
   .wsf-assist-switch + .wsf-assist-switch { margin-top: .5rem; }
 
