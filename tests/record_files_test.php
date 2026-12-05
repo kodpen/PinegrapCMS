@@ -841,3 +841,91 @@ function test_record_files_anonymous_access_fails_closed()
 	pg_assert_true($folder < $flag && $flag < $comment && $comment < $record && $record < $classic && $classic < $designed, 'in that order');
 	pg_assert_contains('pg_record_file_designed_access($form_page_id, $form_id, $field_name, true)', $body, 'for a visitor who is not signed in');
 }
+
+// A classic list view keeps naming its item view after that page is
+// deleted (form_item_view_page_id is not cleared and the
+// form_item_view_pages row stays). get_file.php skips such a row: a
+// missing page has no folder, and a missing folder reads as public. The
+// answer for a visitor who is not signed in skips it too, or og:image and
+// the feed's enclosure named a file get_file.php refuses.
+function test_record_files_classic_item_needs_its_page()
+{
+	pg_assert_same(null, pg_record_file_classic_item(array('layout' => '^^cover^^', 'submitter_security' => '0', 'folder_id' => null)), 'a deleted item view page');
+	pg_assert_same(null, pg_record_file_classic_item(null));
+	pg_assert_same(null, pg_record_file_classic_item(array()));
+
+	$get_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	pg_assert_contains("&& (\$form_item_view['folder_id'] !== null)", $get_file, 'the rule of get_file.php');
+	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	pg_assert_contains("\$view['item'] = \$item ? pg_record_file_classic_item(\$item[0]) : null;", $copy);
+}
+
+// A video's poster bound to an upload prints the file's address
+// (_apply_bindings() turns every bound prop into its token,
+// pg_media_bound_attrs() prints poster on a video), so it counts as
+// printing the field. The props the copy reads are the renderable props of
+// _apply_bindings().
+function test_record_files_poster_binding_prints()
+{
+	$tree = array('type' => 'div', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'video', '_bindings' => array('poster' => 'cover'))),
+	));
+	pg_assert_true(pg_record_file_tree_binds($tree, pg_record_file_field_identifiers('cover')), 'a bound poster');
+
+	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$copy     = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	pg_assert_same(1, preg_match('/static \$renderable_props = array\(([^;]*)\);/', $designer, $original));
+	pg_assert_same(1, preg_match('/\$renderable = array\(([^;]*)\);/', $copy, $ours));
+	preg_match_all("/'([a-z]+)'/", $original[1], $want);
+	preg_match_all("/'([a-z]+)'/", $ours[1], $have);
+	pg_assert_same($want[1], $have[1], 'the renderable props of _apply_bindings()');
+}
+
+// A collection's reference field compared with "is (not) equal to" and a
+// value: pg_sw_form_list_filter_sql() looks the value up among the target
+// form's records (address name or code, old addresses too) and, for a text
+// box holding several codes, asks whether the list holds it. The copy has
+// neither lookup, and comparing the raw text let "is not equal to news"
+// pass a record holding "news, sport" that the page keeps out: it closes.
+function test_record_files_filter_sql_closes_reference_equality()
+{
+	$fields = _record_files_fields();
+	$fields['topic'] = array('id' => '47', 'name' => 'topic', 'type' => 'text box', 'multiple' => '0', 'collection_kind' => 'reference', 'reference_page_id' => '30');
+	$fields['kind']  = array('id' => '48', 'name' => 'kind', 'type' => 'pick list', 'multiple' => '0', 'collection_kind' => 'Reference', 'reference_page_id' => '30');
+	$fields['loose'] = array('id' => '49', 'name' => 'loose', 'type' => 'text box', 'multiple' => '0', 'collection_kind' => 'reference', 'reference_page_id' => '0');
+	$fields['size']  = array('id' => '50', 'name' => 'size', 'type' => 'date', 'multiple' => '0', 'collection_kind' => 'reference', 'reference_page_id' => '30');
+	$filter = function ($field, $operator, $value = 'news') {
+		return array(array('field' => $field, 'operator' => $operator, 'value' => $value, 'dynamic_value' => '', 'dynamic_value_attribute' => ''));
+	};
+
+	pg_assert_true(pg_record_file_filter_sql($filter('topic', 'is not equal to'), $fields)['closed'], 'a text box reference, not equal');
+	pg_assert_true(pg_record_file_filter_sql($filter('topic', 'is equal to'), $fields)['closed'], 'a text box reference, equal');
+	pg_assert_true(pg_record_file_filter_sql($filter('kind', 'is equal to'), $fields)['closed'], 'a pick list reference');
+	pg_assert_false(pg_record_file_filter_sql($filter('topic', 'contains'), $fields)['closed'], 'another operator compares the text, as there');
+	pg_assert_false(pg_record_file_filter_sql($filter('topic', 'is equal to', ''), $fields)['closed'], 'no value: no lookup there');
+	pg_assert_false(pg_record_file_filter_sql($filter('loose', 'is equal to'), $fields)['closed'], 'a reference to no form');
+	pg_assert_false(pg_record_file_filter_sql($filter('size', 'is equal to', '2024-01-01'), $fields)['closed'], 'a type the reference kind does not take');
+	pg_assert_false(pg_record_file_filter_sql($filter('status', 'is equal to'), $fields)['closed'], 'a field of no kind');
+
+	// The kinds' types are those of pg_coll_kinds().
+	pg_assert_same(pg_coll_kinds()['reference'], pg_record_file_reference_types());
+}
+
+// "shown record rows" takes only reference_code compared with "is equal
+// to"; on any other field or operator pg_sw_form_list_filter_sql() counts
+// the filter invalid and the list shows nothing. The copy left it out like
+// an address value and opened the uploads of records no list shows.
+function test_record_files_filter_sql_closes_bad_shown_rows()
+{
+	$fields = _record_files_fields();
+	$rows = function ($field, $operator) {
+		return array(array('field' => $field, 'operator' => $operator, 'value' => '', 'dynamic_value' => 'shown record rows', 'dynamic_value_attribute' => 'items'));
+	};
+	pg_assert_true(pg_record_file_filter_sql($rows('status', 'is equal to'), $fields)['closed'], 'another field');
+	pg_assert_true(pg_record_file_filter_sql($rows('reference_code', 'contains'), $fields)['closed'], 'another operator');
+	pg_assert_true(pg_record_file_filter_sql($rows('Reference_Code', 'contains'), $fields)['closed'], 'without case');
+	$ok = pg_record_file_filter_sql($rows('reference_code', 'is equal to'), $fields);
+	pg_assert_false($ok['closed'], 'a list leaves the valid one out');
+	pg_assert_same('', $ok['where']);
+	pg_assert_true(pg_record_file_filter_sql($rows('reference_code', 'is equal to'), $fields, true)['closed'], 'a record view reads no address');
+}
