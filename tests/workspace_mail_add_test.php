@@ -272,3 +272,13 @@ function test_workspace_mail_add_result_hidden_not_removed()
 	pg_assert_contains("line.hidden = true;", $script, 'hidden when opened by hand');
 	pg_assert_contains("line.hidden = false;", $script, 'shown again by Continue');
 }
+
+// Return in a stored box's drawer presses that drawer's Save, not the
+// settings form's plain save, which left the drawer's changes unsaved.
+function test_workspace_mail_box_drawer_return_presses_its_save()
+{
+	$script = ws_mail_settings_script();
+
+	pg_assert_contains("control.closest('[data-ws-mail-tabs]')", $script, 'a stored box\'s form');
+	pg_assert_contains("drawer.querySelector('[name=\"ws_mail_box_save\"]')", $script, 'its own Save');
+}
