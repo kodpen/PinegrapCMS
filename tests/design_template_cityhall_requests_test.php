@@ -85,11 +85,11 @@ function test_cityhall_requests_pages_and_widgets()
 	$d = _test_cyr_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('request', 'request_view', 'my_requests', 'staff_requests', 'meet', 'meeting_view', 'my_meetings', 'staff_meetings',
-		'privacy', 'email_request_new', 'email_request_received', 'email_meeting_new', 'email_meeting_received', 'email_reply'), array_keys($d['pages']));
+		'book_online', 'privacy', 'email_request_new', 'email_request_received', 'email_meeting_new', 'email_meeting_received', 'email_reply'), array_keys($d['pages']));
 	pg_assert_same(array('request_form', 'request_detail', 'request_messages', 'my_requests_list', 'staff_requests_list',
-		'meeting_form', 'meeting_detail', 'meeting_messages', 'my_meetings_list', 'staff_meetings_list',
+		'booking_slots', 'meeting_form', 'meeting_detail', 'meeting_messages', 'my_meetings_list', 'staff_meetings_list',
 		'email_request_admin', 'email_request_resident', 'email_meeting_admin', 'email_meeting_resident', 'email_comment'), array_keys($d['widgets']));
-	foreach (array('request', 'meet', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
+	foreach (array('request', 'meet', 'book_online', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('request_view', 'my_requests', 'meeting_view', 'my_meetings') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key is read signed in");
 	}

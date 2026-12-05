@@ -46,7 +46,9 @@ function test_events_template_offered()
 	pg_assert_same('bootstrap5', $tpl['framework']);
 	pg_assert_same('bi-calendar2-event', $tpl['icon']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '2.1.0', '>='), 'version 2.1.0: the calendar and tickets');
+	pg_assert_same(array('forms', 'commerce', 'calendars', 'tickets'), $tpl['features'], 'Publish switches on the forms, the shop, Calendars and Tickets');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_true(!empty($tpl['contact_groups']['newsletter']['subscription']), 'the newsletter contact group');
 }

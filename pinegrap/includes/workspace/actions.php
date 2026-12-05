@@ -6000,7 +6000,13 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_task_set_status($viewer, $task, (string) ($request['status'] ?? ''));
+            // The task drawer's status menu names a column of the channel's
+            // own board (channel_stages.php): the column's status through the
+            // same door, the task in that column.
+            $stage_ref = (string) ($request['stage'] ?? '');
+            $result = (ctype_digit($stage_ref) && ((int) $stage_ref > 0))
+                ? ws_task_set_stage($viewer, $task, $stage_ref)
+                : ws_task_set_status($viewer, $task, (string) ($request['status'] ?? ''));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);

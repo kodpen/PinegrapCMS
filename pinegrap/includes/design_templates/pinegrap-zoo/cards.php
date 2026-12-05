@@ -123,8 +123,11 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // The footer on the palette's soft green: the zoo in a sentence, how to
 // reach it and its profiles, the animals by habitat, the visit's pages,
 // the ways to help and the zoo's pages; at the bottom the year, the site's
-// name and the zoo's membership.
+// name and the zoo's membership. The shop's gift to conservation is linked
+// only while the shop is on when the template opens, so a site without the
+// shop has no dead link.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $zoo, $habitat_titles, $query, $attr) {
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -172,17 +175,21 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $zoo, $hab
                         $link(lang('Park Map'), '{{page:map}}', $plain),
                         $link(lang('Tickets'), '{{page:tickets}}', $plain),
                         $link(lang('Events'), '{{page:events}}', $plain),
+                        $link(lang('Zoo Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                     )),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Support Links'), array(
                     $heading('h2', lang('Get Involved'), 'pzo-display h6 fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Adopt an Animal'), '{{page:adopt}}', $plain),
                         $link(lang('Memberships'), '{{page:memberships}}', $plain),
+                    ), $shop_on ? array(
+                        $link(lang('Give to Conservation'), '{{page:donate}}', $plain),
+                    ) : array(), array(
                         $link(lang('School and Group Visits'), '{{page:visit_request}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Zoo'), 'pzo-display h6 fw-bold mb-3'),

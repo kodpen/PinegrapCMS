@@ -136,3 +136,35 @@ function test_workspace_labels_routes()
 
 	pg_assert_same('tasks:write', $routes['workspace.tasks.labels.set']['scope'], 'a task\'s labels are a task write');
 }
+
+function test_workspace_labels_kept_on_a_move()
+{
+	$labels = array(
+		array('id' => 3, 'channel_id' => 0),
+		array('id' => 8, 'channel_id' => 5),
+		array('id' => 9, 'channel_id' => 7),
+		array('id' => 4, 'channel_id' => null),
+	);
+
+	pg_assert_same(array(3, 9, 4), ws_task_labels_kept_in($labels, 7), 'the team\'s and the new channel\'s stay, the old channel\'s go');
+	pg_assert_same(array(3, 4), ws_task_labels_kept_in($labels, 0), 'a task taken out of every channel keeps the team\'s');
+	pg_assert_same(array(), ws_task_labels_kept_in(array(), 5), 'no label');
+}
+
+function test_workspace_labels_known_to_a_reader_outside_the_channel()
+{
+	$rows = array(
+		array('id' => 3, 'channel_id' => 0, 'archived_at' => 0),
+		array('id' => 8, 'channel_id' => 5, 'archived_at' => 0),
+		array('id' => 9, 'channel_id' => 5, 'archived_at' => 0),
+	);
+	$reads = function ($channel_id) { return (int) $channel_id !== 5; };
+
+	pg_assert_same(array(3, 8), array_keys(ws_task_labels_known($rows, array(8), $reads)), 'a label the task carries stays known to who may change the task without reading its channel');
+	pg_assert_same(array(3), array_keys(ws_task_labels_known($rows, array(), $reads)), 'one it does not carry counts as missing');
+	pg_assert_same(array(3, 8, 9), array_keys(ws_task_labels_known($rows, array(), function () { return true; })), 'a reader of the channel knows them all');
+
+	// The whole set sent back with a team label added is let through.
+	$pick = ws_task_labels_pick(array(8, 3), ws_task_labels_known($rows, array(8), $reads), array(8), 5);
+	pg_assert_true($pick['ok'], 'a team label added beside the channel\'s');
+}

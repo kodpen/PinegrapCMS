@@ -225,7 +225,7 @@ function test_appstudio_project_pages_and_widgets()
 	$known = array_flip(array(
 		'home', 'services', 'process', 'about', 'faq', 'press',
 		'app_new', 'apps', 'app', 'release_new', 'releases', 'beta', 'beta_view', 'staff_beta',
-		'support', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
 		'hire', 'project_view', 'my_projects', 'staff_projects', 'email_project_new', 'email_project_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'forgot_password',
