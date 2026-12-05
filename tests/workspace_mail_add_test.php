@@ -232,3 +232,16 @@ function test_workspace_mail_add_return_never_presses_a_drawer_button()
 	pg_assert_true($guard !== false, 'a nameless submit joined to the settings form');
 	pg_assert_true(($guard !== false) && ($modals !== false) && ($guard < $modals), 'it stands before the drawers');
 }
+
+// Return in a field of the sheet presses the step's own fill (Continue, Test
+// connection or Finish), never the settings form's plain save, which stored
+// nothing of the new box and closed the sheet.
+function test_workspace_mail_add_return_presses_the_step_button()
+{
+	$script = ws_mail_add_script();
+
+	pg_assert_contains("document.addEventListener('keydown', function (event) {", $script);
+	pg_assert_contains("(event.key !== 'Enter')", $script, 'Return only');
+	pg_assert_contains("['next', 'test', 'finish']", $script, 'the step\'s fill buttons');
+	pg_assert_contains('event.preventDefault();', $script);
+}

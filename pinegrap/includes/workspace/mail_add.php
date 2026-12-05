@@ -746,6 +746,33 @@ function ws_mail_add_script()
                 }
             });
 
+            // Return in a field of the sheet presses the step\'s own fill:
+            // the form\'s implicit submit would be a plain Site Settings save,
+            // which stores nothing of the new box and closes the sheet.
+            document.addEventListener(\'keydown\', function (event) {
+                var root = sheet();
+                var control = event.target;
+
+                if (!root || (event.key !== \'Enter\') || event.defaultPrevented || event.isComposing || !control || (control.tagName !== \'INPUT\')
+                    || /^(button|submit|reset|file|image)$/.test(control.type) || !root.contains(control)) {
+                    return;
+                }
+
+                var drawer = root.closest(\'.pg-sm-drawer, .drawer\') || document;
+                var button = null;
+
+                [\'next\', \'test\', \'finish\'].forEach(function (key) {
+                    var candidate = drawer.querySelector(\'[data-ws-mail-add-\' + key + \']\');
+
+                    button = button || ((candidate && !candidate.hidden) ? candidate : null);
+                });
+                event.preventDefault();
+
+                if (button) {
+                    button.click();
+                }
+            });
+
             window.pgWsMailAdd = {
                 // A field the save refused, or the browser found invalid,
                 // shows its step; Gmail\'s refused password its card.
