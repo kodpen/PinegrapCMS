@@ -2254,6 +2254,13 @@ function ws_mail_box_state($box)
     // The code's own sentence, without what the server added after it.
     $first = ws_mail_error_text($error, '', '');
 
+    // A read that left a mail over 25 MB in the server succeeded
+    // (ws_mail_fetch_health() counts it so too): the box reads, and its
+    // line says what was left.
+    if ($error === 'too_large') {
+        return array('key' => 'reading', 'words' => lang('Reading'), 'tone' => 'pg-tone-teal', 'error' => $first);
+    }
+
     if (in_array($error, array('auth', 'auth_disabled', 'no_password', 'no_account'), true)) {
         return array('key' => 'sign_in', 'words' => lang('Sign-in needed'), 'tone' => 'pg-tone-amber', 'error' => $first);
     }

@@ -136,3 +136,18 @@ function test_workspace_mail_settings_changed_service_with_an_account_answers_th
 	pg_assert_same('outlook.office365.com', $checked['values']['host'], 'Microsoft\'s server');
 	pg_assert_same('connection', $checked['values']['reply_via'], 'answers through the account');
 }
+
+// A read that left one mail over 25 MB in the server succeeds (too_large|,
+// mail-fetch.md) and the box goes on reading: its pill read Error and the
+// Mailboxes row opened as needing a look.
+function test_workspace_mail_settings_too_large_mail_is_no_error()
+{
+	$box = array('id' => 3, 'enabled' => 1, 'checked_at' => 1764900000, 'last_error' => 'too_large|',
+		'settings' => json_encode(array('host' => 'imap.example.com')));
+	$state = ws_mail_box_state($box);
+
+	pg_assert_same('reading', $state['key'], 'the box reads');
+	pg_assert_same(lang('An e-mail is larger than 25 MB.'), $state['error'], 'the line still says what was left');
+	pg_assert_false(ws_mail_settings_boxes_face(array($box))['attention'], 'the row does not ask for a look');
+	pg_assert_same('error', ws_mail_box_state(array_merge($box, array('last_error' => 'connect|')))['key'], 'a failed read is still an error');
+}
