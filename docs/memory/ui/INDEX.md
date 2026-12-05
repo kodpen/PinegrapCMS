@@ -70,6 +70,7 @@
 - calendar-event-form-checks.md: Calendar event form checks: whole numbers, repeat types, text lengths, the all day switch keeping times, the location check time window, the time suffix ids, the reservations row
 - calendar-event-form-day-and-dates.md: The calendar event form's day from the grid (?date), its default times, the required calendar list and its error, the width of the date cards, the notes label
 - calendar-event-location-shared-form.md: The calendar event location create and edit screens share includes/forms/calendar_event_location_form.php: what it holds, what stays in the screens
+- calendar-event-max-repeats.md: A calendar event repeats at most 999 times ("Up To"); a larger count is refused, stored ones stay; the repeating room check reads each location once (#13619) [decision: here]
 - calendar-event-shared-form.md: add_calendar_event.php and edit_calendar_event.php draw and check the event form through includes/forms/calendar_event_form.php; what differs between the two calls
 - calendar-grid-day-link.md: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, the unpublished star is named and explained under the grid, the filter row's widths and its two phone rows
 - calendar-location-availability.md: How check_calendar_event_location_availability() finds a room already booked, including recurring, overnight and multi-day events

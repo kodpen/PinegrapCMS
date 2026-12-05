@@ -55,6 +55,7 @@
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
 - bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left [decision: here]
 - bug-hunt-areas-agent-page-words.md: Bug hunt of an agent changing a page's words without the canvas (2026-12-04): replace_text, an application applying its own words-only proposal, the guide; fixed and clean
+- bug-hunt-areas-agent-report.md: Bug hunt of the Workspace application agent's report about itself (includes/workspace/agent_report.php, #13681): the two faults fixed and what read clean
 - bug-hunt-areas-agent-requests.md: The bug hunt in the agents' request queue and wakes (architect, 2026-11-26, request 3016): what was fixed, what was read clean, what is asked and left [decision: here]
 - bug-hunt-areas-ai-connections.md: The bug hunt in the AI provider connections (agent channel message 10241, area b, #10616): the faults fixed, the issues opened and what was read clean
 - bug-hunt-areas-ai-writing.md: The bug hunt of "Write with AI" (product descriptions, browser title and description), 2026-12-01: the area, what it fixed, what read clean [decision: here]
@@ -64,6 +65,7 @@
 - bug-hunt-areas-api-contact-groups.md: Bug hunt of the external API contact groups resource (includes/api/resources/contact_groups.php, #13643): the delete of a group filled by rules fixed, what read clean
 - bug-hunt-areas-api-customers.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left [decision: here]
 - bug-hunt-areas-api-folders.md: Bug hunt of the external API folders resource (includes/api/resources/folders.php, PR #13615): what was read, the three faults fixed, what read clean
+- bug-hunt-areas-api-inbox.md: Bug hunt of the Workspace inbox in the external API (GET /workspace/inbox, its line, POST /workspace/inbox/read, 2026-12-05): what was fixed for Claude's application, what read clean, what was left
 - bug-hunt-areas-api-menus.md: Bug hunt of the external API's menus (2026-12-05, #13645): includes/api/resources/menus.php, rights, item order and nesting, links; no fault fixed, what read clean, what was left
 - bug-hunt-areas-api-new-routes.md: The bug hunt of the API routes and MCP tools new in 2026.11.0 (VS8, WQ8, LJ6, SJ6, DV6, share links; PR of 2026-11-24): the two queue faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-api-offers.md: Bug hunt of the External API offer read and update (2026-12-05): what was fixed, what read clean, what became an issue
@@ -282,6 +284,7 @@
 - bug-hunt-areas-payment-order-currency.md: Bug hunt of the payment drivers charging and refunding in the order's currency (area 49, 2026-12-04, PR #13262): three faults fixed, one issue, what read clean
 - bug-hunt-areas-paypal-driver.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean
 - bug-hunt-areas-personal-ical.md: Bug hunt of the Workspace personal iCal feed (includes/workspace/personal_ical.php, workspace_calendar_feed.php), PR #13576: what it fixed and what read clean
+- bug-hunt-areas-personal-plan-repeat.md: The bug hunt of Workspace repeating personal plans (2026-12-05, PR #13673): three faults fixed around clock changes and empty series, what read clean
 - bug-hunt-areas-phone-dark-new-screens.md: Bug hunt 15 (2026-11-24): the 2026.11.0 screens at 390 px and in the dark theme on a sandbox; the five faults fixed in #11382, what read clean, what was not reached
 - bug-hunt-areas-phone-preview.md: Bug hunt in "Preview on a phone" (2026-11-26): failing asks that never stopped and a found link opening on the lock note, fixed; what was read clean and left [decision: here]
 - bug-hunt-areas-phone-width-fixes.md: Screen hunt of the phone-width fixes (PW1-PW5) at 390 and 1440 px, light and dark (2026-12-03, #13122): four faults fixed; what was opened and read clean
