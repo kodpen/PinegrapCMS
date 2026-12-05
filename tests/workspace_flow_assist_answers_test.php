@@ -58,6 +58,8 @@ function test_workspace_flow_assist_answers_request()
 	// again; the card is the message it answers.
 	$answer = workspace_flow_assist_answers_test_source('ws_assist_answer');
 	pg_assert_contains('ws_assist_followup_add($job, (int) $job[\'message_id\']', $answer);
+	pg_assert_contains("case 'ws_assist_answer':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	pg_assert_true(isset(pg_panel_actions()['ws_assist_answer']));
 	pg_assert_contains("\$input['leave'] ? 'nothing' : 'answered'", $answer);
 	pg_assert_contains('request_id = ?', $answer);
 	pg_assert_contains('ws_assist_answer_brief(', workspace_flow_assist_answers_test_source('ws_assist_followup_brief'));
