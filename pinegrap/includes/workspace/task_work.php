@@ -1185,7 +1185,9 @@ function ws_checklist_tasks_detach($message)
         $description = rtrim((string) $task['description']);
         $description = mb_substr((($description !== '') ? $description . "\n\n" : '') . implode("\n", $lines), 0, 8000);
 
-        db("UPDATE ws_tasks SET description = '" . e($description) . "', checklist_message_id = 0 WHERE id = '" . (int) $task_id . "'");
+        // updated_at moves with the new words, so the task list's
+        // updated_since and an open screen see them.
+        db("UPDATE ws_tasks SET description = '" . e($description) . "', checklist_message_id = 0, updated_at = '" . time() . "' WHERE id = '" . (int) $task_id . "'");
         ws_task_progress_refresh($task_id);
     }
 }

@@ -209,3 +209,17 @@ function test_workspace_task_work_detail_past_message_is_read_only()
 
 	pg_assert_same(0, strpos((string) ($result['html'] ?? ''), '[read-only]'), (string) ($result['error'] ?? $result['html']));
 }
+
+// The deleted message's list written into the task moves the task's
+// updated_at, so the task list's updated_since and open screens see it.
+function test_workspace_task_work_detach_moves_updated_at()
+{
+	$result = workspace_task_work_hunt_run('detach_moves_updated_at');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(strpos((string) ($result['update'] ?? ''), 'updated_at') !== false, (string) ($result['error'] ?? $result['update']));
+	pg_assert_same(array('Bring the form', 'Call ahead', 'Take the spare parts with you'), $result['items']);
+}
