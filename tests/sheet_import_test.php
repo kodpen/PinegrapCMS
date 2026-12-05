@@ -198,6 +198,39 @@ function test_sheet_import_csv_separator_avoids_the_headings()
 	pg_assert_same(';', erp_import_detect_delimiter($line));
 }
 
+// Every importer reads the CSV with fgetcsv()'s backslash escape: a cell
+// ending in a backslash (a Windows folder, C:\temp\) swallowed the closing
+// quote, ran into the next cell and shifted the rest of the row; a quote
+// after a backslash came back doubled.
+function test_sheet_import_csv_line_survives_the_importers_backslash_escape()
+{
+	$rows = array(
+		array('C:\\temp\\', 'b', 'c'),
+		array('say \\"hi\\"', 'x'),
+		array('\\', '\\\\', 'a\\\\\\'),
+		array('end \\'),
+		array('two\\' . "\n" . 'lines\\', '"quoted"', 'ü\\ğ'),
+	);
+
+	foreach (array(',', ';', "\t") as $separator) {
+		$handle = fopen('php://memory', 'w+');
+
+		foreach ($rows as $row) {
+			fwrite($handle, pg_sheet_import_csv_line($row, $separator));
+		}
+
+		rewind($handle);
+		$read = array();
+
+		while (($cells = fgetcsv($handle, 100000, $separator, '"', '\\')) !== false) {
+			$read[] = $cells;
+		}
+
+		fclose($handle);
+		pg_assert_same($rows, $read, 'separator ' . json_encode($separator));
+	}
+}
+
 function test_sheet_import_question_posts_the_form_back()
 {
 	$html = pg_sheet_import_hidden_fields(array(
