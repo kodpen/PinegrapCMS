@@ -4,7 +4,7 @@ description: Long-Read Magazine template (pinegrap-magazine): what it ships, the
 ---
 
 ## What does it ship?
-- 47 pages: home, 6 sections (Culture, Ideas, Travel, Food, Design & Home, Wellbeing), `blog` (Every story), `blog_post` (the story), `issues` (`?issue=`), `author` (Contributors, `?author=`), search, about, write for us, contact, newsletter, privacy, terms, accessibility, error; 12 account pages; the author desk (`blog_new`, `my_articles`, `submission`) in `contributors`; `staff`, `staff_directory`, `staff_entry` in `private`; 9 e-mail pages.
+- 53 pages: home, 6 sections, `blog`, `blog_post` (the story), `issues` (`?issue=`), `author` (`?author=`), search, about, write for us, contact, newsletter, subscribe, privacy, terms, accessibility, error; 12 account pages; the author desk (`blog_new`, `my_articles`, `submission`) in `contributors`; `staff`, `staff_directory`, `staff_entry` in `private`; 10 e-mails; the shop's 4 ([[design-template-magazine-refresh]]).
 - Shared: masthead (drawer inside: not sticky), footer, staff_bar, email_header/footer. Order 80, look `editorial`, palette `sage`, thumbnail `_pg_design_thumb_magazine()`. Tests: `tests/design_template_magazine_test.php`. Shapes: [[design-template-magazine-layout]]; issues: [[design-template-magazine-issues]]; publishing: [[design-template-magazine-publishing]]; access: [[design-template-magazine-a11y]].
 
 ## Which contract does it share with the news template?
