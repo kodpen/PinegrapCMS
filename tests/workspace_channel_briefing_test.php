@@ -51,3 +51,24 @@ function test_workspace_recap_counts_a_file_group_once()
 {
 	pg_assert_contains('ws_file_group_counted_sql()', workspace_briefing_test_source('ws_recap_channel'), 'the recap counts a group of files once');
 }
+
+// "Most from Ayşe" is said only when Ayşe wrote more than half of the
+// messages counted: agents', applications' and e-mails' messages are in the
+// count and never named, and three writers of nearly the same share have no
+// "most". Pure.
+function test_workspace_recap_most_from_names_only_a_majority()
+{
+	pg_assert_same(4, ws_recap_most_from(array(4 => 1), 1), 'the one message, from a person');
+	pg_assert_same(4, ws_recap_most_from(array(4 => 3, 9 => 1), 4), 'three of four');
+	pg_assert_same(0, ws_recap_most_from(array(4 => 2), 12), 'two of twelve, the other ten from an agent');
+	pg_assert_same(0, ws_recap_most_from(array(4 => 4, 9 => 3, 6 => 3), 10), 'four of ten is not most');
+	pg_assert_same(0, ws_recap_most_from(array(4 => 2, 9 => 2), 4), 'half is not most');
+	pg_assert_same(0, ws_recap_most_from(array(), 5), 'nobody named');
+}
+
+// The greeting and the recap both name the writer through it.
+function test_workspace_recap_most_from_is_used_by_the_greeting_and_the_recap()
+{
+	pg_assert_contains('ws_recap_most_from($new_by, $new_count)', workspace_briefing_test_source('ws_channel_briefing'), 'the greeting');
+	pg_assert_contains('ws_recap_most_from(', workspace_briefing_test_source('ws_recap_channel'), 'the recap');
+}
