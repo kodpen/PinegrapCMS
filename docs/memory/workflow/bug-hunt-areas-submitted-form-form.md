@@ -13,7 +13,7 @@ description: The bug hunt of the shared Add / Edit Submitted Form form (2026-12-
 - Add Submitted Form sent back with an error elsewhere ticked an unticked default check box again (also a default radio and a multiple pick list's default) and saved it so: a group left empty posts nothing and had no liveform entry. A hidden field before the group now keeps it in the post.
 
 ## What became an issue?
-- liveform's select prints an option's value raw (`<option value="$option_value">`, `liveform.class.php`); a value with `"` breaks the option and a stored value outside the list (the API, an import) reaches the panel unescaped. Shared by every select, the site's forms included, so it was left to its own PR.
+- liveform's select printed an option's value raw (a value with `"` broke the option, a stored value outside the list reached the panel unescaped); fixed in its own PR, #13721.
 
 ## What was read clean?
 - Office use only fields skipped without access; the file upload frame, Recycle Bin and deleted notes, the image thumbnail by its stored name; the choose-again note.

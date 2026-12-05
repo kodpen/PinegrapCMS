@@ -21,7 +21,7 @@ description: A channel's one Board tab (BM1 #11555, BM2): Tasks and Board as one
 ## What does the toolbar hold?
 - One `pg-toolbar ws-bar ws-cb-bar` drawn once a mount (`toolbar()` in workspace_board_channel.js), so the search keeps focus: the Segmented control "Board" / "List"; the grouping chips (Board) or open / closed / all (List); the search (`barSearch()`); "Only mine"; "Filter" (`barFilter()`: urgency, person, "Show the cancelled ones" only while grouped by status); the filled "New task".
 - The bar parts come from workspace.js through `PGWsKit.bar` (views, search, filter, label, selectedText).
-- It wraps, unlike the other screen bars: at phone width three lines (Segmented control with New task; grouping or status; search with "Only mine" and "Filter" as icons).
+- From 768 px it is one wrapping bar; under 768 px two rows (RL6, `workspace-board-rounder-look.md`): the search with "New task", then one tools row that scrolls sideways.
 
 ## How does the List view filter?
 - `ws_channel_tasks` reads `q` (title search), `priority`, `person` (0 all, -1 nobody, a user id) and `mine`; `ws_tasks_for_person()` (tasks.php) narrows by person, tested in `tests/workspace_channel_board_tab_test.php`.
