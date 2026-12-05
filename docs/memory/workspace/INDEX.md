@@ -141,6 +141,7 @@
 - channel-table-card-drawing.md: Drawing in words of a table added to a channel from one place: board T1 the "Table" window of the Insert menu, T2 the channel table's card in the conversation, T3 the paperclip's menu after it [decision: decisions-made-workspace-56.md]
 - channel-table-card-look.md: How a channel Data table's card is drawn in the conversation (OT2, workspace_table_card.js): head, rows, empty, binned, gone, foot, menu, where each button goes
 - channel-table-card.md: A channel Data table's card in the conversation (OT1): ws_wtables.card_message_id, actions ws_wtable_channel_new and ws_wtable_card_post, table_card live/binned/gone
+- channel-table-window.md: The "Add a table" window of Insert › Table (OT3, workspace_table_window.js): Channel table, Small table in the message, Excel file; direct messages, phone sheet, refusals
 - channel-tools-list.md: The one list of what an agent makes in a channel (ws_channel_tools()): routes, guide, assistant twins, Claude's lines; Claude's canvas, live page, agent question and voice held to its request
 - claude-code-channel-check.md: Claude Code channels tried on 2026-10-28 (Claude Code 2.1.309): a stdio MCP server with the claude/channel capability pushes into a running CLI session; start flag, handshake, what is open
 - claude-draft-decide-once.md: A task Claude or Pinegrap AI proposes in a channel (ws_ai_drafts) is decided once: conditional claim checked by affected rows; a claim left with no task opens again after 10 minutes, never twice
@@ -517,8 +518,9 @@
 - workspace-flows-assist-applies.md: Level "Applies" of the assistant box: a job's change written at once (applied_by_kind assist), tier 3 in box and site, Undo on the card, Undo this run
 - workspace-flows-assist-areas.md: The Permissions tab of the assistant box: areas and levels, presets, Scope narrowing, Do not touch, and the gate's five lines (assist_areas.php)
 - workspace-flows-assist-box.md: Flow box "Complete with an assistant" (kind assist): settings, checks, outcomes, outputs, Job and Outputs tabs, its tables (step 11.0.302)
-- workspace-flows-assist-card.md: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, View change
+- workspace-flows-assist-card.md: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, See the difference
 - workspace-flows-assist-deciders.md: Who decides on an assistant job's proposals (flow's owner, chosen people one or all, everyone in the channel), When the time ends (Close / Apply), Partial approval
+- workspace-flows-assist-diff.md: Difference drawer of an assistant job's proposal ("See the difference"): head, field tabs, marked word diff, Why / Where it looked / Rule followed, Edit by a decider
 - workspace-flows-assist-jobs.md: Jobs of the flow box "Complete with an assistant": start, gate, brief, tools, change limit, settling, outcomes, values, recheck
 - workspace-flows-assist-limits.md: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
