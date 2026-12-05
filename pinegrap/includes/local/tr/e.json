@@ -2419,6 +2419,7 @@
     "Exemption code for zero-rated lines": "%0 KDV'li satırların istisna kodu",
     "Exemption code {var:1} needs its reason in words: write it in the invoice note (it goes to GİB as the exemption reason), or choose the specific exemption code.": "{var:1} istisna kodu gerekçenin yazıyla verilmesini ister: gerekçeyi fatura notuna yazın (GİB'e istisna gerekçesi olarak gider) ya da özel istisna kodunu seçin.",
     "Exhibition": "Sergi",
+    "Exhibition Calendar": "Sergi Takvimi",
     "Exhibition Card": "Sergi Kartı",
     "Exhibition Catalogues": "Sergi Katalogları",
     "Exhibition Facts": "Sergi Bilgileri",
