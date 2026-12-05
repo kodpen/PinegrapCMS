@@ -17,7 +17,7 @@ module: carrier_webhook
 
 ## Why?
 - A webhook can keep posting an old address: a removal at the service that failed ("could not remove the status webhook… Remove it in its panel"), or a by-hand address (Basit Kargo) left in the service's panel after the driver was switched off and on again.
-- Before, each of its posts was a wrong key, an offence of 5; the firewall's auto ban (5 in 10 minutes) then banned the service's sending address for an hour, which refused its messages to the new address as well. Fixed in the carrier webhook bug hunt (#PR).
+- Before, each of its posts was a wrong key, an offence of 5; the firewall's auto ban (5 in 10 minutes) then banned the service's sending address for an hour, which refused its messages to the new address as well. Fixed in the carrier webhook bug hunt (#13428).
 
 ## How is it tested?
 - `tests/carrier_webhook_test.php`: `test_carrier_webhook_switched_off_address_stays_refused_without_an_offence`, `test_carrier_webhook_new_keys_register_under_a_new_address`.
