@@ -140,6 +140,7 @@
 - content-proposals-compare-markup.md: Compare on Waiting Content Changes when a text's HTML changes (link address, bold, style), alone or with its words, or past the 600-character cut: differing values never print the same [decision: here]
 - content-proposals-deleted-page.md: An editor's waiting change whose page is deleted or in the Recycle Bin: stale and told on Apply, or refused and still waiting; the count skips a gone page; "Deleted page" in the list (#10219)
 - content-proposals-designer-side.md: Waiting content changes, the designer's side: the list screen, Compare, apply through the gate with one revision, stale, dismiss with a reason, take back
+- content-proposals-dismiss-take-back.md: Waiting content changes: Dismiss with a reason, Take back by the designer who applied it, and the change's lock that Apply and Dismiss hold so a double press decides it once (#13592)
 - content-proposals-editor-side.md: Waiting content changes, the editor's side in the Page Design Studio: the tab's mark, the waiting change laid on the canvas, the answer shown to the editor, the designers' tab count
 - content-proposals-editor-strip.md: Waiting content changes on the Page Design Studio's page strip: the tab's mark, its sizes, a folded page's mark climbing to a chip or the Pages button, the mark in every list of pages
 - content-proposals-overview.md: Start file of waiting content changes (publish approval, card "Content Approval"): what it is, the owner's and architect's decisions that bind it, what is left out, which file holds each part [decision: here]

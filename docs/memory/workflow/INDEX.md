@@ -51,6 +51,7 @@
 - bug-hunt-areas-address-autocomplete.md: Bug hunt of address autocomplete (2026-12-02): what was read, the four faults fixed (state match, stale state, İl in the İlçe box, stale list), what read clean, issue #12866
 - bug-hunt-areas-ads-ad-regions.md: The bug hunt in Ads and ad regions (2026-12-04): what was fixed, what was read clean, the issue it opened, what is left
 - bug-hunt-areas-affiliates-points.md: Bug hunt of affiliates and reward points (2026-12-01): faults fixed, the recurring-commission issue, what read clean
+- bug-hunt-areas-agent-activity.md: Bug hunt of the Workspace Agents card activity (2026-12-05, #13598): four fixes to Ask again, Cancel and the counts, what read clean, what is left
 - bug-hunt-areas-agent-channel-tools.md: The bug hunt in the agent channel's tools (plan agents-channel-tools CT1-CT4), 2026-12-01: the fault fixed, the screen check, what was read clean
 - bug-hunt-areas-agent-guide.md: The bug hunt in the AI agent guide and the refused calls (built in #10709 to #11236), PR #11805: the faults fixed, what was read clean and what was seen and left [decision: here]
 - bug-hunt-areas-agent-page-words.md: Bug hunt of an agent changing a page's words without the canvas (2026-12-04): replace_text, an application applying its own words-only proposal, the guide; fixed and clean
@@ -92,6 +93,7 @@
 - bug-hunt-areas-carrier-pickup.md: Bug hunt of carrier pickup requests from the panel (2026-12-02, #12952): six faults fixed, what was read clean, the screens opened on a sandbox, what was left
 - bug-hunt-areas-cart-quotes.md: The bug hunt of cart quotes (2026-12-02, #12837): four faults fixed on the link and the list, what was read clean, what was not run
 - bug-hunt-areas-channel-board.md: Bug hunt of a channel's Board tab (2026-11-26, PR #11743): who sees and moves a card, the four figures against the lists, moves, the board's rules, the kept view and ?view=board/list
+- bug-hunt-areas-channel-export-customer-history.md: Bug hunt of the Workspace channel export and the channel's customer history (2026-12-05, #13579): the three export faults fixed, what read clean, what was left
 - bug-hunt-areas-channel-file-groups.md: Bug hunt of files sent together in a channel (area 9, 2026-11-29, PR #12370): six faults fixed, one issue opened for the guest page, what read clean
 - bug-hunt-areas-channel-memory.md: Bug hunt of the channel memory (2026-11-26, PR #11790): who reads and writes, Claude's application and the general memory, a Turkish tag, the brief's size bound; what read clean and what is asked [decision: decisions-made-workspace-9.md]
 - bug-hunt-areas-channel-notes-share.md: Bug hunt of channel notes (CN1-CN3) and the share door (SL1-SL6): six faults fixed, what was read clean, what was left
@@ -106,6 +108,7 @@
 - bug-hunt-areas-connections-merges.md: The bug hunt in Connections after the CX11 merges (area connections-merges): Claude's, the chat services' and the MCP connectors' pages; the faults fixed and what was read clean
 - bug-hunt-areas-contacts-screens.md: Bug hunt of the Contacts list and Edit Contact (2026-12-02, PR #12961): what it fixed, what read clean, what was left
 - bug-hunt-areas-content-importers.md: Bug hunt of the WordPress, WooCommerce and Shopify content importers and their undo (2026-12-04, #13340): five faults fixed, what read clean, what was left
+- bug-hunt-areas-content-proposals.md: The bug hunt of waiting content changes (includes/fn/content_proposals.php, 2026-12-05, #13592): the four faults fixed, what was read clean, what was left and why
 - bug-hunt-areas-cookie-consent.md: The bug hunt of the cookie notice (area 46, 2026-11-24): the four faults fixed, what was read clean, what is no fault, the embedded-video question left for the architect
 - bug-hunt-areas-counter-sale-2.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
 - bug-hunt-areas-coupons-discounts.md: The bug hunt of coupons and discounts (area 31, 2026-11-24): offer dates, usage limits under two checkouts, a gift of a deleted product; what it fixed, what was read clean
@@ -241,6 +244,7 @@
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
 - bug-hunt-areas-page-versions-publish.md: The bug hunt of page drafts, scheduled publishing and revisions (2026-11-24, hunt 35): the three faults fixed, the finding left as an issue, what was read clean
+- bug-hunt-areas-page-vitals.md: Bug hunt of real-user page speed (page_vitals.php, pg_vitals.src.js, Speed section, reports/vitals) on 2026-12-05: two faults fixed, what read clean
 - bug-hunt-areas-panel-dialogs.md: Bug hunt of the panel's dialogs (2026-12-02, #12946): tall bodies and the data-confirm-content question; three faults fixed, what was opened on a sandbox and read clean, what was left
 - bug-hunt-areas-panel-language-packs.md: Bug hunt of the panel's language packs (2026-12-04): the language list, the Software Language select and its save, lang()'s fallback; read clean, nothing fixed, no issue
 - bug-hunt-areas-panel-phone.md: Bug hunt of the list screens on a 390 px phone (2026-12-01): iOS zoom, popovers left by a tap, the selection bar jump, the cut order status select; what read clean
@@ -338,6 +342,7 @@
 - bug-hunt-areas-stock-locations.md: The bug hunt of stock by location and the barcode stock screens (2026-11-20): the three faults fixed, the two issues opened, what was read clean [decision: decisions-made-product-19.md]
 - bug-hunt-areas-stock-planning.md: The second bug hunt of Stock Planning (2026-12-01, #12709): the screen, the API reader, the night job script and the record's unit count; four faults fixed, one issue opened, what was read clean
 - bug-hunt-areas-store-currencies.md: The store currencies bug hunt (2026-12-02, PR #12920): six faults fixed (rate refresh, visitor's pick, names, price sign, two screen faults), what read clean, what was left
+- bug-hunt-areas-store-lookups-offers-api.md: Bug hunt of the store lookup endpoints and the offer create API (2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-structured-data-feed-quality.md: Bug hunt of the ?rss=true feeds after plan structured-data-feed-quality (2026-12-03): three faults fixed, what read clean, what is left
 - bug-hunt-areas-structured-data.md: Bug hunt of the JSON-LD site pages write after plan structured-data-feed-quality (2026-12-02): three faults fixed, what was read clean, what is left as it is
 - bug-hunt-areas-subscriptions-recurring.md: The bug hunt of subscriptions and recurring orders (area 33, 2026-11-24): renewals, retries, pause and cancel dates, price changes, card tokens, mails; what it fixed, what was read clean
@@ -370,10 +375,12 @@
 - bug-hunt-areas-wishlist-2.md: Second wishlist (Favourites) bug hunt, 2026-12-01 (PR #12762): the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
 - bug-hunt-areas-workspace-calls.md: The bug hunt of Workspace voice and video calls (CL1-CL8, CN1-CN7), 2026-11-26, #11765: four faults fixed, the ring in a muted channel asked, what read clean [decision: here]
 - bug-hunt-areas-workspace-channel-phone.md: Bug hunt of the Workspace channel screen on a phone (2026-12-01): 390 and 1440 px, light and dark on a sandbox; the note window's Title fixed, issue #12699 for fields in held files, what read clean
+- bug-hunt-areas-workspace-commands.md: Bug hunt of the task commands in a Workspace channel (/task, /assign, /done, /postpone, /timer): five faults fixed in #13590, what was read clean, what was left and why
 - bug-hunt-areas-workspace-data-grid.md: Bug hunt of a Data table's grid (2026-11-29): workspace_wtables.php, the store wtables.php, the grid and bar screens, workspace_wtable_grid.js; what it fixed, the issues it opened, what read clean
 - bug-hunt-areas-workspace-files-sharing.md: Bug hunt 48, Workspace files sharing (2026-11-24, PR #11476): file addresses after leaving, shares, deletes, replaces, guests, limits, previews; four faults fixed
 - bug-hunt-areas-workspace-look-regressions.md: Hunt 16, 2026-11-24: what the Workspace's move to the panel look (WL2-WL7) broke, what was fixed, what read clean
 - bug-hunt-areas-workspace-mail-send.md: The bug hunt of sending Workspace e-mail through the mail queue (mail_send.php and New e-mail), 2026-12-01, #12706: three faults fixed, what read clean
+- bug-hunt-areas-workspace-mail-settings.md: The bug hunt of the Workspace mailboxes card and blocked senders (mail_settings.php, mail_blocks.php), 2026-12-05, #13574: four faults fixed in a box's save and state pill; what read clean
 - bug-hunt-areas-workspace-my-calendar.md: The bug hunt in My calendar (area 8 of the night of 2026-11-29, #12373): the two drawer faults fixed, what was read clean in the screen, the week and the plans, what is left
 - bug-hunt-areas-workspace-my-tasks.md: Hunt of the code area workspace-my-tasks (bug-hunt-areas-10, 2026-11-29, PR #12477): workspace_my_tasks.js and the task actions of includes/workspace/actions.php; what it fixed, what read clean
 - bug-hunt-areas-workspace-notice-counts.md: The bug hunt of the Workspace's notification places (2026-12-01): the menu's Workspace count that did not fall or lost its direct messages, what was read clean, the discussion question and its answer
