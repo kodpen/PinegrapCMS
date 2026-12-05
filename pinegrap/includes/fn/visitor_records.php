@@ -442,7 +442,8 @@ function pg_visitor_record_top_content($first, $last, $limit)
 
 /**
  * The record rows of the content rollup in a window, to find the record of
- * an address key.
+ * an address key: the most viewed first, so the limit keeps the addresses
+ * a ranked list shows.
  *
  * @param string $first     Y-m-d
  * @param string $last      Y-m-d
@@ -462,6 +463,7 @@ function pg_visitor_record_views_read($first, $last, $last_hour = 23)
            AND stat_date >= ?
            AND (stat_date < ? OR (stat_date = ? AND stat_hour <= ?))
          GROUP BY page_name, item_type, item_id
+         ORDER BY SUM(views) DESC
          LIMIT 5000",
         array((string) $first, (string) $last, (string) $last, (int) $last_hour)
     );

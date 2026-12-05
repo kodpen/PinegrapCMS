@@ -188,3 +188,15 @@ function test_visitor_record_merge_rows_adds_up_one_record()
 	pg_assert_same('about', $rows[1]['page_name'], 'a page keeps its row');
 	pg_assert_same(32, (int) $rows[2]['item_id'], 'another record stays apart');
 }
+
+// The record rows read to name the landing pages stop at 5000: a big blog
+// has more record addresses in a month, and the ones kept must be the most
+// viewed, the ones the short landing list shows, not whichever came first.
+function test_visitor_record_views_read_keeps_the_most_viewed()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+	$start = strpos($source, 'function pg_visitor_record_views_read');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('ORDER BY SUM(views) DESC', $body, 'most viewed first before the limit');
+}
