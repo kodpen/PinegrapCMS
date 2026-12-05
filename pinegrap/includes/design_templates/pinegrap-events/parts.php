@@ -398,6 +398,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $venue, $a
                     $heading('h2', lang('Attendees'), 'h6 text-uppercase small fw-bold mb-3'),
                     $list(array(
                         $link(lang('Register'), '{{page:registration}}', $plain),
+                        $link(lang('Events Calendar'), '{{page:calendar}}', $plain),
                         $link(lang('My Registrations'), '{{page:my_registrations}}', $plain),
                         $link(lang('Inbox'), '{{page:inbox}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),

@@ -6,10 +6,19 @@
  * requests: the join page (the Membership form), the request's own page
  * with its messages, My Library Card and the staff's list; the item
  * reservation (the Reservations form), its own page with its messages, My
- * Reserved Titles and the staff's list; the e-mails of both requests.
+ * Reserved Titles and the staff's list; the e-mails of both requests; the
+ * Friends of the Library, a supporter's membership sold in the shop, with
+ * its product, cart, checkout and order pages and the receipt e-mail.
  * Included after parts.php, mail.php, catalogue.php and events.php in the
  * same scope (it uses the request pieces of events.php); returns
- * array('pages' => ..., 'widgets' => ...).
+ * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
+ *
+ * The library card stays free and is never sold. A Friend's membership is
+ * a gift to the library that lasts a year (membership_days), is not
+ * shipped and needs the shop: every Friends page and widget carries
+ * 'requires' => 'ecommerce', and the only way to it outside them is the
+ * about page's Friends band, a widget that needs the shop too, so a site
+ * without the shop shows no dead link.
  *
  * A library card is a request: a record of the Membership form with the
  * reader's birth date, address, home branch, the kind of card and a proof
@@ -427,4 +436,299 @@ $membership_widgets = array(
     ),
 );
 
-return array('pages' => $membership_pages, 'widgets' => $membership_widgets);
+// ── Friends of the Library ──────────────────────────────────────────────
+
+// The two Friend memberships: a year each, the price the base currency's
+// figure (USD's for a currency not listed), the same on the page and in
+// the cart.
+$friend_plans = array(
+    'friend' => array('sku' => 'LIB-FRIEND', 'icon' => 'bi-heart', 'title' => lang('Friend of the Library'),
+        'text'  => lang('A year as a Friend: your gift buys new books for the children\'s library and keeps the reading clubs free.'),
+        'price' => array('USD' => 25, 'EUR' => 23, 'GBP' => 20, 'TRY' => 900)),
+    'family' => array('sku' => 'LIB-FRIEND-FAMILY', 'icon' => 'bi-people', 'title' => lang('Family Friends of the Library'),
+        'text'  => lang('A year for two adults and the children at home, with a place for each at the Friends\' evenings.'),
+        'price' => array('USD' => 40, 'EUR' => 37, 'GBP' => 32, 'TRY' => 1450)),
+);
+$friend_perks = array(
+    lang('First pick at the twice-yearly book sale'),
+    lang('An invitation to the Friends\' evening with an author'),
+    lang('Your name on the Friends\' board at the Central Library'),
+    lang('A say in which new titles the library buys'),
+);
+$friend_base = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
+$friend_price = function ($key) use ($friend_plans, $friend_base) {
+    $prices = $friend_plans[$key]['price'];
+    $amount = isset($prices[$friend_base]) ? $prices[$friend_base] : $prices['USD'];
+    return sprintf(lang('%s a year'), pg_money_text($amount, defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$'));
+};
+
+// The catalog, made once when the template is first opened
+// (_pg_tpl_catalog()): the Friends group under the site's top group, each
+// product found again by its SKU.
+$friend_products = array();
+$n = 0;
+foreach ($friend_plans as $key => $f) {
+    $friend_products[] = array(
+        'sku'             => $f['sku'],
+        'title'           => $f['title'],
+        'description'     => $f['text'] . ' ' . implode(' · ', $friend_perks),
+        'price'           => $f['price'],
+        'shippable'       => false,
+        'membership_days' => 365,
+        'featured'        => $key === 'friend',
+        'sort_order'      => ++$n,
+        'keywords'        => lang('friends of the library, support, membership, donation'),
+    );
+}
+$catalog = array(
+    'folder'  => 'pinegrap_library_catalog',
+    // The Details tab of every product's page.
+    'details' => array(
+        lang('Your year as a Friend starts as soon as the order is paid; the receipt comes by e-mail.'),
+        lang('Borrowing stays free: a Friend\'s membership is a gift to the library, not a library card.'),
+        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
+    ),
+    'groups'  => array(
+        'friends' => array(
+            'parent'      => 'root',
+            'title'       => lang('Friends of the Library'),
+            'description' => lang('Support the library for a year and be the first to hear about its book sales and author evenings.'),
+            'products'    => $friend_products,
+        ),
+    ),
+);
+
+$membership_pages[] = array(
+    'key'              => 'friends',
+    'requires'         => 'ecommerce',
+    'name'             => lang('friends-of-the-library'),
+    'folder'           => 'public',
+    'title'            => lang('Friends of the Library'),
+    'meta_description' => lang('Support your library for a year: new books for children, free reading clubs, and first pick at the book sale.'),
+    'tree'             => $page(array(
+        $page_header(lang('Friends of the Library'), lang('Borrowing is free and always will be. Friends give a little each year so the library can do more: new books, free clubs and author evenings.')),
+        $el('section', 'py-5', lang('Memberships'), array(
+            $container(array($widget('friends_catalog'))),
+        ), array_merge($searchable('lib-friends', lang('friends, support, donate, membership, book sale, give')), array('_fx' => $fade_in))),
+        $el('section', 'py-5 bg-body-tertiary', lang('What Friends Get'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $section_header(lang('Friends'), lang('A thank-you for every Friend')),
+                        $rise($check_list($friend_perks)),
+                    ), '', '6'),
+                    $col(array(
+                        $el('div', 'p-4 rounded-3 bg-body border', lang('Box'), array(
+                            $heading('h3', lang('Looking for a library card?'), 'plb-display h5 mb-2'),
+                            $para(lang('The card is free for everyone who lives, works or studies in town. Ask for one online and collect it at any branch.'), 'text-body-secondary mb-3'),
+                            $link(lang('Join the Library'), '{{page:join}}', 'btn btn-outline-primary px-4'),
+                        )),
+                    ), '', '6'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        )),
+    )),
+);
+
+// The shop's own pages: a product's page, the cart, the checkout and the
+// order.
+$shop_page = function ($key, $name, $title, $widget_key) use ($page, $widget) {
+    return array(
+        'key'      => $key,
+        'requires' => 'ecommerce',
+        'name'     => $name,
+        'folder'   => 'public',
+        'title'    => $title,
+        'search'   => false,
+        'sitemap'  => false,
+        'noindex'  => true,
+        'tree'     => $page(array($widget($widget_key)), false),
+    );
+};
+$membership_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('Product'), 'product_detail'),
+    array('search' => true, 'sitemap' => true, 'noindex' => false, 'meta_description' => lang('Product details, options and price.')));
+$membership_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');
+$membership_pages[] = $shop_page('checkout', lang('checkout'), lang('Checkout'), 'checkout');
+$membership_pages[] = $shop_page('order', lang('order-summary'), lang('Order Summary'), 'order_view');
+
+// The order receipt, sent to the billing address when an order is placed.
+$membership_pages[] = array_merge($mail_settings, array(
+    'key'      => 'email_order',
+    'requires' => 'ecommerce',
+    'name'     => lang('email-order-receipt'),
+    'title'    => lang('Order Receipt E-mail'),
+    'tree'     => $mail_page(array($widget('email_order'))),
+));
+
+// A Friend's card of the listing: its icon, its name (the link to its
+// page), its price and Add to cart, a Bootstrap button the listing wraps
+// in the form that adds the product.
+$friend_card = function ($key) use ($el, $link, $span, $col, $bind, $icon_tile, $friend_plans, $friend_price) {
+    $f = $friend_plans[$key];
+    return $col(array(
+        $el('article', 'card h-100 border-0 shadow-sm plb-lift', lang('Product Card'), array(
+            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+                $icon_tile($f['icon'], 'align-self-start mb-3'),
+                $el('h3', 'plb-display h5 mb-2 position-static', lang('Product Name'), array(
+                    $link($f['title'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
+                        array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
+                )),
+                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $span($friend_price($key), 'plb-stat fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
+                    array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
+                        'variant' => 'primary', 'text' => lang('Add to cart'), 'cssClass' => 'position-relative z-2 text-nowrap', 'size' => 'sm',
+                        '_bindings' => array('action' => 'catalog_add_to_cart')), 'children' => array()),
+                )),
+            )),
+        )),
+    ), '6');
+};
+
+$membership_widgets['friends_catalog'] = array(
+    'page'     => 'friends',
+    'requires' => 'ecommerce',
+    'slug'     => lang('catalog'),
+    'config'   => array(
+        'regionType'               => 'catalog_listing',
+        'product_group_id'         => '{{product_group:friends}}',
+        'group_navigation'         => 'none',
+        'items_per_page'           => 12,
+        'order_by_field'           => 'sort_order',
+        'order_by_direction'       => 'ASC',
+        'detail_page_id'           => '{{tab:product}}',
+        'add_to_cart_stay_on_page' => false,
+        'add_to_cart_next_page_id' => '{{tab:cart}}',
+        'empty_message'            => lang('No Friend memberships on sale right now. Ask at any branch how to support the library.'),
+    ),
+    'tree'     => $widget_root(array(
+        $row(array($loop(array($friend_card('friend')))), '4', 'center'),
+    )),
+);
+
+// The way to the Friends from the about page: a band drawn by a listing of
+// the Friends group's first product (its price), so it needs the shop and
+// leaves with the Friends pages.
+$membership_widgets['friends_band'] = array(
+    'page'     => 'about',
+    'requires' => 'ecommerce',
+    'slug'     => lang('friends-band'),
+    'config'   => array(
+        'regionType'         => 'catalog_listing',
+        'product_group_id'   => '{{product_group:friends}}',
+        'group_navigation'   => 'none',
+        'items_per_page'     => 1,
+        'order_by_field'     => 'sort_order',
+        'order_by_direction' => 'ASC',
+        'detail_page_id'     => '{{tab:product}}',
+        'empty_message'      => '',
+    ),
+    'tree'     => $widget_root(array(
+        $el('section', 'py-5 border-top', lang('Friends of the Library'), array(
+            $container(array(
+                $el('div', 'p-4 p-lg-5 rounded-3 bg-primary-subtle d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3', lang('Text'), array(
+                    $el('div', '', lang('Text'), array(
+                        $heading('h2', lang('Become a Friend of the Library'), 'plb-display h4 mb-1'),
+                        $para(lang('A small gift each year buys new books for children and keeps the reading clubs free.'), 'mb-0'),
+                        $loop(array(
+                            $el('p', 'small fw-semibold mt-2 mb-0', lang('Price'), array(
+                                $span(lang('From') . ' ', '', lang('Text')),
+                                $span($friend_price('friend'), 'plb-stat', lang('Price'), $bind('__price_formatted')),
+                            )),
+                        )),
+                    )),
+                    $link(lang('Support the Library'), '{{page:friends}}', 'btn btn-primary px-4 text-nowrap'),
+                )),
+            )),
+        ), array('_fx' => $fade_in)),
+    )),
+);
+
+// The shop's pages draw the editor's own layouts for their kinds.
+$membership_widgets['product_detail'] = array(
+    'page'     => 'product',
+    'requires' => 'ecommerce',
+    'slug'     => lang('product-detail'),
+    'config'   => array(
+        'regionType'              => 'catalog_item_view',
+        'product_group_id'        => 0,
+        'next_page_id'            => '{{tab:cart}}',
+        'catalog_listing_page_id' => '{{tab:friends}}',
+        'not_found_message'       => lang('Product not found.'),
+    ),
+    'tree'     => 'starter',
+);
+$membership_widgets['cart'] = array(
+    'page'     => 'cart',
+    'requires' => 'ecommerce',
+    'slug'     => lang('cart'),
+    'config'   => array(
+        'regionType'                    => 'shopping_cart',
+        'next_page_id_with_shipping'    => '{{tab:checkout}}',
+        'next_page_id_without_shipping' => '{{tab:checkout}}',
+        'detail_page_id'                => '{{tab:product}}',
+    ),
+    'tree'     => 'starter',
+);
+$membership_widgets['checkout'] = array(
+    'page'     => 'checkout',
+    'requires' => 'ecommerce',
+    'slug'     => lang('checkout'),
+    'config'   => array(
+        'regionType'                  => 'express_order',
+        'next_page_id'                => '{{tab:order}}',
+        'order_receipt_email_page_id' => '{{tab:email_order}}',
+        'order_receipt_email_subject' => lang('Order Receipt #'),
+        'cart_section_label'          => lang('Your cart'),
+        'purchase_button_label'       => lang('Complete Order'),
+        'update_button_label'         => lang('Update'),
+    ),
+    'tree'     => 'starter',
+);
+$membership_widgets['order_view'] = array(
+    'page'     => 'order',
+    'requires' => 'ecommerce',
+    'slug'     => lang('order'),
+    'config'   => array('regionType' => 'order_view', 'date_format' => ''),
+    'tree'     => 'starter',
+);
+
+// The receipt: the order's number and date, the Friend memberships, the
+// total and a thank-you.
+$membership_widgets['email_order'] = array(
+    'page'     => 'email_order',
+    'requires' => 'ecommerce',
+    'slug'     => lang('order'),
+    'config'   => array('regionType' => 'order_view', 'date_format' => ''),
+    'tree'     => $widget_root(array(
+        $mail_heading(lang('Thank you for becoming a Friend')),
+        $el('p', 'mb-3', lang('Order Details'), array(
+            $span(lang('Order Number') . ': ', 'text-body-secondary', lang('Label')),
+            $span('PG-12345', 'fw-semibold', lang('Order Number'), $bind('__order_no')),
+            $span(' · ', 'text-body-secondary', lang('Text')),
+            $span(lang('Date'), '', lang('Date'), $bind('__order_date')),
+        ), $mail_style('margin:0 0 16px')),
+        $el('table', 'table align-middle mb-3', lang('Order Items'), array(
+            $el('tbody', '', lang('Rows'), array(
+                $loop(array(
+                    $el('tr', '', lang('Row'), array(
+                        $el('td', 'ps-0', lang('Product'), array(
+                            $span($friend_plans['friend']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
+                            $span(' × ', 'text-body-secondary', lang('Text')),
+                            $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                        ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
+                        $el('td', 'pe-0 text-end', lang('Total'), array(
+                            $span('$25.00', '', lang('Amount'), $bind('__item_total')),
+                        ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb;text-align:right')),
+                    )),
+                )),
+            )),
+        ), $mail_style('width:100%;border-collapse:collapse;margin:0 0 16px')),
+        $mail_line(lang('Total'), array($span('$25.00', '', lang('Amount'), $bind('__order_total')))),
+        $mail_box(array(
+            $mail_para(lang('Your year as a Friend starts once the payment is confirmed. We write before each book sale and Friends\' evening.'), 'mb-0', 'margin:0'),
+        ), lang('Next Step')),
+        $mail_button(lang('View your order'), '{{page:order}}?order_id=^^__order_id^^'),
+    )),
+);
+
+return array('pages' => $membership_pages, 'widgets' => $membership_widgets, 'catalog' => $catalog);

@@ -20,6 +20,12 @@
  * Registration cancelled, Attended); the messages under it are the page's
  * comments, mailed to the attendee and to the organiser.
  *
+ * The calendar page shows the events of the site's calendars (Calendars in
+ * the control panel; Publish switches Calendars and Tickets on) by the
+ * month: talks, workshops and evenings the staff add there. An event that
+ * takes reservations is booked from its own page, and while Tickets is on
+ * each place booked comes as a ticket with its code.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -130,7 +136,12 @@ $event_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Events'), lang('Meetups, workshops and webinars all year round. Most are free; every one needs a registration so we can plan the room.')),
         $el('section', 'py-5', lang('Coming Events'), array(
-            $container(array($widget('events_list'))),
+            $container(array(
+                $widget('events_list'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the month in the events calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
+                )),
+            )),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Host an Event'), array(
             $container(array(
@@ -159,6 +170,45 @@ $event_pages[] = array(
     'tree'    => $page(array(
         $widget('event_detail'),
         $shared('register_band'),
+    )),
+);
+
+// The events calendar: the month of the site's calendars, with the way
+// back to the coming events. A section that fades in as it comes into
+// view.
+$ev_fade = array('_fx' => array('effect' => 'fade', 'trigger' => 'view'));
+$event_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('events-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Events Calendar'),
+    'meta_description' => lang('Meetups, workshops and evenings by the month, with places to book and a ticket for each.'),
+    'tree'             => $page(array(
+        $page_header(lang('Events Calendar'), lang('Meetups, workshops and evenings by the month. Open an event to book a place; each place comes as a ticket with its code.')),
+        $el('section', 'py-5', lang('Events Calendar'), array(
+            $container(array(
+                $widget('calendar'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See the coming events'), '{{page:events}}', 'fw-semibold link-primary'),
+                )),
+            )),
+        ), array_merge($searchable('events-calendar', lang('calendar, month, events, meetups, workshops, book a place, tickets')), $ev_fade)),
+        $shared('register_band'),
+    )),
+);
+
+// One event of the calendar, with its reservation.
+$event_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Event Details'),
+    'meta_description' => lang('An event in the calendar: the date, the time, the place and the way to book a place.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Event'), array(
+            $container(array($widget('calendar_event'))),
+        ), $ev_fade),
     )),
 );
 
@@ -810,6 +860,32 @@ $event_widgets = array(
         ),
         'tree'   => $mail_comment_tree,
     ),
+);
+
+// The calendar by the month, every calendar of the site; its events open
+// on the calendar's event page. The editor's own layouts for both kinds.
+$event_widgets['calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('events-calendar'),
+    'config' => array(
+        'regionType'    => 'calendar_view',
+        'calendar_ids'  => array(),
+        'default_view'  => 'monthly',
+        'week_start'    => 'monday',
+        'event_page_id' => '{{tab:calendar_event}}',
+        'empty_message' => lang('No events this month. See the coming meetups and workshops on the Events page.'),
+    ),
+    'tree'   => 'starter',
+);
+$event_widgets['calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This event is not in the calendar.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $event_pages, 'widgets' => $event_widgets);

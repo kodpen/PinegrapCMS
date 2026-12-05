@@ -4,7 +4,8 @@ description: Phone Launch Site template (pinegrap-launch, 2.0.0): the Orbit in t
 ---
 
 ## What does it ship?
-- Dark home, `features`, `camera`, `specs`, `compare`, `about`, `faq`; `buy` (always), `accessories`, product, cart, checkout, order, `email_order` (shop only); `tradein`, `tradein_view`, `my_tradeins`, `staff_tradeins`, the same four for `support`, `privacy`; the standard pages with the blog called Newsroom and the newsletter page as the launch list ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff`, `blog_new` (press release), `staff_directory`, `staff_entry`; the e-mail pages.
+- Dark home, `features`, `camera`, `specs`, `compare`, `about`, `faq`; `buy` (always), `accessories`, product, cart, checkout, order, `email_order` (shop only); `tradein`, `tradein_view`, `my_tradeins`, `staff_tradeins`, the same four for `support`, `support_email`, `privacy`.
+- The standard pages with the blog called Newsroom and the newsletter page as the launch list ([[design-templates-standard-pages]]); sign-in and My Account pages, `staff`, `blog_new` (press release), `staff_directory`, `staff_entry`; the e-mail pages.
 - Shared: account_bar, notice, header, footer, staff_bar, launch_band, email_header/footer. Order 74, icon `bi-phone`, look `minimal`, palette `lavender` (the e-mails' inline violet `#7c3aed`). Contact group `launch_list`.
 
 ## Why a main file plus a folder?

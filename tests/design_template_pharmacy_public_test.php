@@ -111,10 +111,11 @@ function test_pharmacy_public_links_name_template_pages()
 }
 
 // The home places the team list, the Google reviews and the articles, the
-// widgets the team and the standard parts define; this part defines none.
+// widgets the team and the standard parts define; this part defines only
+// the getting here page's list of places.
 function test_pharmacy_public_home_widgets()
 {
-	pg_assert_same(array(), _test_rxp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('pharmacy_places'), array_keys(_test_rxp_load()['part']['widgets']), 'only the places list of its own');
 	$widgets = array();
 	foreach (_test_rxp_pages() as $key => $p) {
 		$nodes = array();
@@ -123,7 +124,7 @@ function test_pharmacy_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_team', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_team', 'google_reviews', 'home_posts'), 'location' => array('pharmacy_places')), $widgets, 'the home and the getting here page place widgets');
 }
 
 // Each service page takes the service's next step (a prescription request

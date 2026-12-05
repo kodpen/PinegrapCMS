@@ -7,17 +7,16 @@ description: Jobs of the flow box "Complete with an assistant": start, gate, bri
 - `includes/workspace/assist_jobs.php` (prefix `ws_assist_`), loaded after `flow_assist_box.php`; tests `tests/workspace_flow_assist_jobs_test.php`. The box: `workspace-flows-assist-box.md`; a list: `workspace-flows-assist-list.md`; the card: `workspace-flows-assist-card.md`.
 
 ## How does a job start?
-- `ws_step_run()` (steps.php) calls `ws_assist_job_start()`. It refuses without the tables or with an assistant not allowed in the report channel (also `ws_step_assist_check()`); it ends `nothing` with a note while a job of the same box (flow, node) is `queued`/`running`/`waiting` (`ws_assist_busy_settlement()`).
+- `ws_step_run()` (steps.php) calls `ws_assist_job_start()`. It refuses without the tables or with an assistant not allowed in the report channel; it ends `nothing` with a note while a job of the same box (flow, node) is `queued`/`running`/`waiting` (`ws_assist_busy_settlement()`).
 - It writes the job (`config`: settings as filled + `changes_max`, `steps`, `time`, `memory_max`, `box_title`, `flow_name`), posts the work card (`message_id`), one `ws_ai_requests` row (`assist_job_id`, asked by the run's actor in the report channel, `message_id` 0), puts the step waiting on `assist:<job id>`.
 
 ## What does the gate answer?
-- `ws_assist_gate($job, $type, $action, $id)`: `ws_assist_gate_table()` (propose for `update` of `form` and `page`, read otherwise) capped by `ws_assist_gate_level()`: off without the actor's read (`ws_ai_readable_types()`), read without `ws_change_allowed()`. Never `apply` yet.
-- A refusal answers the model, logs `refused`.
+- `ws_assist_gate($job, $type, $action, $id)`: the actor's rights, the "Do not touch" lists, the box's areas and narrowing (`ws_assist_job_settings()`) and the site's `ceiling`, by `ws_assist_gate_answer()` (`workspace-flows-assist-areas.md`). `apply` is still only proposed. A refusal answers the model, logs `refused`.
 
 ## What does the loop do for a job? (`ai.php` branches on `assist_job_id`)
 - `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory as data), `state.changes_max`. Turns `ws_assist_turns()`.
 - Memory: `ws_assist_memory_entries()` (live entries the actor reads) cut by `ws_assist_memory_text()`: whole entries headed `## title` while they fit.
-- Tools `ws_assist_tools()`: answer, fail, search_records, read_record, propose_change (form/page, update), ask_question (`ws_assist_tool_run()`). A read writes the record's item; ask_question marks it `question`, `{text, choices}` JSON in `question`.
+- Tools (`ws_assist_job_tools()`): answer, fail, search_records, read_record, propose_change (what the areas propose; none, no tool), ask_question (`ws_assist_tool_run()`). A read writes the record's item; ask_question marks it `question`, `{text, choices}` JSON in `question`.
 - Limit: `ws_assist_change_refusal()` against `changes_max` (`WS_ASSIST_CHANGES_DEFAULT` 20) (logs `stopped`); `ws_ai_propose_change()` reads `state.changes_max`, `ws_ai_deliver()` checks them ten at a time (`ws_assist_changes_input()`).
 - `ws_ai_deliver()` hands a job's answer to `ws_assist_deliver()`: no reply; proposals stored under the card (`ws_changes_store()` writes `assist_job_id`), the request answered with the card's id, `ws_assist_answered()` (answer → `summary`), card touched. A failure: `ws_ai_finish_fail()` posts nothing → `ws_assist_request_failed()`. Both put its tokens on its item and job (`ws_assist_request_tokens()`).
 

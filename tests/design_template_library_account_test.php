@@ -54,7 +54,7 @@ function test_library_account_pages_load()
 	$d = _test_lba_load();
 	pg_assert_same(array('login', 'register', 'forgot_password', 'set_password', 'logout',
 		'my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory',
-		'staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset'), array_keys($d['pages']));
+		'staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset'), array_keys($d['pages']));
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_true(isset($p['name'], $p['title'], $p['tree'], $p['folder']), "$key: name, title, tree, folder");
 		pg_assert_same('root', $p['tree']['type'], "$key: root tree");
@@ -63,7 +63,7 @@ function test_library_account_pages_load()
 	foreach (array('my_account', 'profile', 'change_password', 'email_preferences', 'address_book', 'staff_directory') as $key) {
 		pg_assert_same('registration', $d['pages'][$key]['folder'], "$key: signed in");
 	}
-	foreach (array('staff', 'blog_new', 'staff_entry', 'email_account_welcome', 'email_password_reset') as $key) {
+	foreach (array('staff', 'blog_new', 'staff_entry', 'place_entry', 'email_account_welcome', 'email_password_reset') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key: private");
 		pg_assert_same(true, $d['pages'][$key]['noindex'], "$key: noindex");
 	}

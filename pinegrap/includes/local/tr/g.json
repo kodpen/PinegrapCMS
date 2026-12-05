@@ -235,6 +235,7 @@
     "Gift Card Details": "Hediye Kartı Bilgileri",
     "Gift Card Options": "Hediye Kartı Seçenekleri",
     "Gift Card for Dinner": "Akşam Yemeği Hediye Kartı",
+    "Gift Card for a Stay": "Konaklama Hediye Kartı",
     "Gift Cards": "Hediye Kartları",
     "Gift Cards & Rewards": "Hediye Kartı ve Ödüller",
     "Gift Card{suffix:1}": "Hediye Kartı",
@@ -293,6 +294,7 @@
     "Gift cards paid {var:1} of order(s) {var:2}. Return the amounts to the cards; the site log names them.": "{var:2} numaralı sipariş(ler)in {var:1} tutarındaki kısmı hediye kartlarıyla ödendi. Tutarları kartlara geri yükleyin; kartlar site günlüğünde yazılı.",
     "Gift cards paid {var:1} of this order. Return the amounts to the cards; the site log names them.": "Bu siparişin {var:1} tutarındaki kısmı hediye kartlarıyla ödendi. Tutarları kartlara geri yükleyin; kartlar site günlüğünde yazılı.",
     "Gift cards pay part of the order": "Siparişin bir kısmını hediye kartları ödüyor",
+    "Gift cards sent by e-mail with their code, guest reviews with stars on each voucher, and the hotel on a map on the getting-here page.": "Koduyla e-postayla gönderilen hediye kartları, her çekte yıldızlı misafir yorumları ve ulaşım sayfasında haritada otel.",
     "Gift cards sent by e-mail with their code, guest reviews with stars on each voucher, and the restaurant on a map on the getting-here page.": "Koduyla e-postayla gönderilen hediye kartları, her çekte yıldızlı misafir yorumları ve ulaşım sayfasında haritada restoran.",
     "Gift cards sold online with the shop on, their code sent by e-mail; the salon's places on a map on the contact page.": "Mağaza açıkken çevrimiçi satılan, kodu e-postayla gönderilen hediye kartları; iletişim sayfasında haritada salonun şubeleri.",
     "Gift cards: a card can belong to a customer as store credit, with where it came from, why it was issued and when it expires.": "Hediye kartları: bir kart, nereden geldiği, neden verildiği ve ne zaman sona erdiğiyle birlikte bir müşteriye mağaza kredisi olarak ait olabilir.",
@@ -1056,6 +1058,7 @@
     "gift card, voucher, present, birthday, gift": "hediye kartı, hediye çeki, armağan, doğum günü, hediye",
     "gift subscription, present": "hediye abonelik, hediye",
     "gift voucher, gift card, gift, dinner, tasting menu, cooking class": "hediye çeki, hediye kartı, hediye, akşam yemeği, tadım menüsü, yemek kursu",
+    "gift voucher, gift card, gift, hotel stay, spa, dinner": "hediye çeki, hediye kartı, hediye, otel konaklaması, spa, akşam yemeği",
     "gift voucher, gift, dinner, tasting menu, cooking class": "hediye çeki, hediye, akşam yemeği, tadım menüsü, yemek kursu",
     "gift voucher, gift, hotel stay, spa, dinner": "hediye çeki, hediye, otel konaklaması, spa, akşam yemeği",
     "gift voucher, gift, photo shoot, portrait, family photos": "hediye çeki, hediye, fotoğraf çekimi, portre, aile fotoğrafları",
@@ -1137,5 +1140,6 @@
     "guidelines": "yonergeler",
     "guidelines, length, photos, rights": "yönergeler, uzunluk, fotoğraflar, haklar",
     "gull-island-cedar-island": "marti-adasi-sedir-adasi",
-    "gym membership, monthly pass, classes, weights": "spor salonu üyeliği, aylık giriş, dersler, ağırlık"
+    "gym membership, monthly pass, classes, weights": "spor salonu üyeliği, aylık giriş, dersler, ağırlık",
+    "gym membership, monthly subscription, auto-renew, pay monthly": "spor salonu üyeliği, aylık abonelik, otomatik yenileme, aylık ödeme"
 }

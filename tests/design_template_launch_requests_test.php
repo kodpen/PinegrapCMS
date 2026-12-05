@@ -94,7 +94,7 @@ function _test_lxr_page_keys()
 		'home', 'features', 'camera', 'specs', 'compare', 'about', 'faq',
 		'buy', 'accessories', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins',
-		'support', 'support_view', 'my_support', 'staff_support', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_support', 'staff_support', 'privacy', 'email_reply',
 		'email_tradein_new', 'email_tradein_received', 'email_support_new', 'email_support_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
@@ -110,7 +110,7 @@ function test_launch_request_pages_and_widgets()
 	foreach ($r['pages'] as $p) $keys[] = $p['key'];
 	pg_assert_same(array(
 		'tradein', 'tradein_view', 'my_tradeins', 'staff_tradeins',
-		'support', 'support_view', 'my_support', 'staff_support', 'privacy',
+		'support', 'support_email', 'support_view', 'my_support', 'staff_support', 'privacy',
 		'email_tradein_new', 'email_tradein_received', 'email_support_new', 'email_support_received', 'email_reply',
 	), $keys, 'the request pages in order');
 
@@ -266,4 +266,30 @@ function test_launch_request_turkish_words()
 			if (strpos($key, 'Orbit') !== false && isset($map[$key])) pg_assert_contains('Orbit', $map[$key], "'$key' keeps the name Orbit");
 		}
 	}
+}
+
+// Support by E-mail: a public page that gives the support address, the
+// steps rising in one after another, what the request page shows, and the
+// way to My Account and back to the form.
+function test_launch_support_by_email_page()
+{
+	$d = _test_lxr_load();
+	$page = null;
+	foreach ($d['requests']['pages'] as $p) if ($p['key'] === 'support_email') $page = $p;
+	pg_assert_true($page !== null, 'the page is there');
+	pg_assert_same('public', $page['folder'], 'public');
+	$json = json_encode($page['tree']);
+	pg_assert_contains('mailto:', $json, 'the support address is a mail link');
+	pg_assert_contains('{{page:my_account}}', $json, 'it links My Account');
+	pg_assert_contains('{{page:support}}', $json, 'it links the form');
+	$nodes = array();
+	_test_lxr_nodes($page['tree'], $nodes);
+	$fx = array();
+	$sections = array();
+	foreach ($nodes as $n) {
+		if (isset($n['props']['_fx']['effect'])) $fx[] = $n['props']['_fx']['effect'];
+		if (!empty($n['props']['searchSection'])) $sections[] = $n['props']['id'];
+	}
+	pg_assert_same(array('slide-up', 'fade', 'fade'), $fx, 'the steps rise in, the boxes fade in');
+	pg_assert_same(array('email-request', 'request-page'), $sections, 'its search sections');
 }

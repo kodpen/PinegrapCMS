@@ -53,7 +53,10 @@ function test_gym_assembly_template_offered()
 	pg_assert_same(79, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the memberships\' catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_true(version_compare($tpl['version'], '1.2.0', '>='), 'raised for the monthly renewal and the reviews');
+	pg_assert_same(array('commerce', 'forms'), pg_design_template_features($tpl), 'Publish switches on the shop and the forms');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every name known');
 	pg_assert_same(array('root', 'public', 'registration', 'private', 'members'), array_keys($tpl['folders']));
 	pg_assert_same('membership', $tpl['folders']['members']['access'], 'a membership opens the members folder');
 	pg_assert_same('bold', $tpl['look']);
@@ -175,19 +178,32 @@ function test_gym_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-gym');
 	_tpl_threads_check_no_fixed_block('pinegrap-gym', array(
 		'booking_messages' => 'comments', 'conversation_replies' => 'comments', 'email_comment' => 'comments',
-		'join_messages' => 'comments', 'post_comments' => 'comments',
+		'join_messages' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'booking_view' => lang('Message'), 'join_view' => lang('Message'),
-		'conversation' => lang('reply'));
+		'conversation' => lang('reply'), 'product' => lang('Review'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
 		pg_assert_true($c['login'] && $c['auto_publish'], $key . ': signed in, published at once');
 	}
+	pg_assert_true(!empty(_tpl_threads_page($tpl, 'product')['comments']['rating']), 'a membership\'s reviews carry stars');
 	foreach ($threads as $key => $t) {
 		_tpl_threads_check_thread('pinegrap-gym', $key, $t);
 		_tpl_threads_check_draws('pinegrap-gym', $key, $t);
 	}
+	// A membership's reviews need the shop and take one answer (the gym's);
+	// the page tells the gym of each, with no e-mail page (one naming the
+	// comment e-mail must show no product).
+	$reviews = $tpl['widgets']['product_reviews'];
+	pg_assert_same('product', $reviews['page'], 'the reviews sit on a membership\'s page');
+	pg_assert_same('ecommerce', $reviews['requires'], 'only with the shop');
+	foreach (array('order' => 'newest', 'featured' => 'none', 'layout' => 'threaded', 'max_depth' => 1, 'per_page' => 10) as $k => $v) {
+		pg_assert_same($v, $reviews['config'][$k], 'product_reviews: ' . $k);
+	}
+	$product = _tpl_threads_page($tpl, 'product');
+	pg_assert_same('{{site_email}}', $product['comments']['notify_email'], 'the gym is told of each review');
+	pg_assert_true(empty($product['comments']['email_page']), 'no comment e-mail page on a product page');
 	foreach (array('booking_detail', 'join_detail', 'conversation') as $view) {
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the member\'s own');
 	}

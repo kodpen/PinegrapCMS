@@ -808,6 +808,11 @@ function test_news_email_pages()
 	sort($keys);
 	$want = array('email_account_welcome', 'email_article_new', 'email_article_received', 'email_desk_message', 'email_message_received',
 		'email_new_message', 'email_password_reset', 'email_reply', 'email_tip_new', 'email_tip_received', 'email_welcome');
+	// The subscription's order receipt comes with the shop.
+	if (defined('ECOMMERCE') && ECOMMERCE) {
+		$want[] = 'email_order';
+		sort($want);
+	}
 	pg_assert_same($want, $keys, 'the e-mail pages');
 	foreach ($want as $key) {
 		pg_assert_same('private', $pages[$key]['folder'], $key . ' folder');
@@ -877,6 +882,11 @@ function test_news_preview_html()
 	sort($preview);
 	$want = array('about', 'accessibility', 'arts', 'author', 'blog', 'contact', 'economy', 'health', 'home', 'newsletter', 'opinion',
 		'politics', 'privacy', 'science', 'search', 'sports', 'standards', 'tech', 'terms', 'tips', 'us', 'world');
+	// The Subscribe page comes with the shop.
+	if (defined('ECOMMERCE') && ECOMMERCE) {
+		$want[] = 'subscribe';
+		sort($want);
+	}
 	pg_assert_same($want, $preview, 'the preview pages');
 
 	$html = pg_design_template_preview_html('pinegrap-news', 'home');

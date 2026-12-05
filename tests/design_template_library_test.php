@@ -140,15 +140,16 @@ function _test_lb_page_keys()
 	$keys = array(
 		'home', 'visit', 'children', 'digital', 'spaces', 'about', 'faq',
 		'catalogue', 'item', 'item_new',
-		'events', 'event', 'event_new', 'event_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
+		'events', 'calendar', 'calendar_event', 'event', 'event_new', 'event_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy',
 		'email_booking_new', 'email_booking_received', 'email_reply',
 		'join', 'membership_view', 'my_memberships', 'staff_memberships', 'email_membership_new', 'email_membership_received',
 		'reserve', 'reservation_view', 'my_reservations', 'staff_reservations', 'email_reservation_new', 'email_reservation_received',
+		'friends', 'product', 'cart', 'checkout', 'order', 'email_order',
 		'room_booking', 'room_booking_view', 'my_room_bookings', 'staff_room_bookings', 'email_room_booking_new', 'email_room_booking_received',
-		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
+		'contact', 'accessibility', 'volunteer', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome', 'email_account_welcome', 'email_password_reset',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
-		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
+		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'place_entry', 'forgot_password',
 	);
 	foreach (array('central', 'riverside', 'hillside') as $key) $keys[] = 'branch_' . $key;
 	return $keys;
