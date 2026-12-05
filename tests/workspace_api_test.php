@@ -2510,15 +2510,16 @@ function test_ws_api_rehearsal_stops_before_the_write()
 		}
 	}
 
-	// An answer to Claude's request stops in each of its four places (the
-	// editor, a note, a task, a channel), before what that place writes.
+	// An answer to Claude's request stops in each of its five places (a
+	// flow job, the editor, a note, a task, a channel), before what that
+	// place writes.
 	$answer = preg_replace('~^\s*//.*$~m', '', ws_api_test_handler_source('ws_api_claude_answer'));
 
-	pg_assert_same(4, substr_count($answer, 'api_dry_run_stop('), 'every kind of request rehearses');
+	pg_assert_same(5, substr_count($answer, 'api_dry_run_stop('), 'every kind of request rehearses');
 
 	// The answer in a channel is written through ws_assistant_writer(): the
 	// owner of the application, or the person who asked.
-	foreach (array('pg_design_ai_request_answer(', "UPDATE ws_ai_requests", 'ws_task_delegation_answer(', 'ws_message_send($place[\'writer\']') as $write) {
+	foreach (array('ws_assist_claude_answer(', 'pg_design_ai_request_answer(', "UPDATE ws_ai_requests", 'ws_task_delegation_answer(', 'ws_message_send($place[\'writer\']') as $write) {
 		$before = substr($answer, 0, (int) strpos($answer, $write));
 
 		pg_assert_true(strrpos($before, 'api_dry_run_stop(') > (int) strrpos($before, 'api_fail_validation('), $write . ' follows its own stop');

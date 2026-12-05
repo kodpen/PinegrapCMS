@@ -114,7 +114,11 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $types = ws_change_types();
     $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : $type;
 
-    if (!$actor || (($tag !== '') && !isset(ws_ai_readable_types($actor)[$tag]))) {
+    // The kinds the assistant's application reads: Claude's own for its
+    // job (assist_claude.php).
+    $readable = $actor ? ((((string) ($job['assistant'] ?? '') === 'claude') && function_exists('ws_assist_claude_readable')) ? ws_assist_claude_readable($actor) : ws_ai_readable_types($actor)) : array();
+
+    if (!$actor || (($tag !== '') && !isset($readable[$tag]))) {
         return 'off';
     }
 

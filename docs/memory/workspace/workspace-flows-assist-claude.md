@@ -18,15 +18,6 @@ description: Claude as the assistant of the "Complete with an assistant" box (as
 ## What is the hand-over?
 - `GET /workspace/claude/requests/{id}/brief` answers `ws_assist_claude_brief()`: `ws_assist_brief()` (instruction plain, memory as a data block), a list's record by `ws_assist_record_brief()` (data) or a further request's text (`ws_assist_followup_brief()`), then `ws_assist_claude_handover_text()`.
 - It gives the job token (`ws_assist_job_token()` for Claude's application; no `ENCRYPTION_KEY`, 409), header `X-Pinegrap-Job` or MCP argument `job`, the kinds it reads (`ws_assist_claude_kinds()`: the box's areas and the site's `outside` applied), the kinds and actions it writes (`ws_assist_proposable()` over the outside-filtered areas), the changes left, and that changes go only through `POST /workspace/assist-jobs/{id}/changes`.
+- `ws_assist_gate()` checks a Claude job's kinds against Claude's application (`ws_assist_claude_readable()`), not Pinegrap AI's: on a site without Pinegrap AI the sandbox run refused every read with "Outside its permission" before.
 - A list's record outside the site's `outside` areas answers 409 "Site Settings do not let this record be sent to an outside assistant."
-
-## How does the job end?
-- `answer`: text only (`ws_assist_claude_answer_refusal()`: no tasks, changes or `no_answer`, 422); the request is answered with the card as its reply and `ws_assist_answered($row, $text, true)` moves the job on, without logging the changes again (the route logged them).
-- `fail`: `ws_ai_finish_fail()`, nothing posted in the channel; the card shows it.
-- Not answered: Claude's watchdog (15 min silent, or a day queued) and the hourly look past the job's Longest time log `stopped` (time), so the job ends "Left unfinished" (`partial`), never `failed`. A Pinegrap AI day used up never stops Claude's job (`ws_assist_request_failed()` reads the quota for `agent = 'ai'` only).
-
-## Who writes the card?
-- `ws_assist_card_writer()` hands Claude's job to `ws_assist_claude_card_writer()`: Claude's application, through its owner or the person the flow runs for. The job record names it "Claude".
-
-## What was not tried?
-- No live claude.ai routine ran a job; the routes were run only with a stub caller.
+- How it ends, who writes its card, what the sandbox run showed: `workspace-flows-assist-claude-end.md`.
