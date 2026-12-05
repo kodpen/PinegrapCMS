@@ -137,6 +137,24 @@ function test_api_shipping_method_window_and_partial_update()
 	pg_assert_same('1000-01-01 00:00:00', $always['start_time'], 'null is always');
 }
 
+// The other money fields stop at 2147483647; a tier above the unsigned column
+// was cut in silence, and two tiers from one subtotal kept only the last.
+function test_api_shipping_method_base_rates_refuse_what_cannot_be_kept()
+{
+	list(, $error) = api_store_shipping_methods_test_columns(array('name' => 'A', 'base_rates' => array(array('from_subtotal' => 0, 'rate' => 5000000000))));
+	pg_assert_same('base_rates', $error[0], 'a rate the column cannot hold is refused');
+
+	list(, $error) = api_store_shipping_methods_test_columns(array('name' => 'A', 'base_rates' => array(array('from_subtotal' => 0, 'rate' => 100), array('from_subtotal' => 2147483648, 'rate' => 0))));
+	pg_assert_same('base_rates', $error[0], 'a subtotal past the money limit is refused');
+
+	list(, $error) = api_store_shipping_methods_test_columns(array('name' => 'A', 'base_rates' => array(array('from_subtotal' => 0, 'rate' => 1500), array('from_subtotal' => 0, 'rate' => 900))));
+	pg_assert_same('base_rates', $error[0], 'two tiers from one subtotal are refused');
+
+	list($columns, $error) = api_store_shipping_methods_test_columns(array('name' => 'A', 'base_rates' => array(array('from_subtotal' => 0, 'rate' => 2147483647))));
+	pg_assert_same(null, $error, 'the limit itself is taken');
+	pg_assert_same('2147483647', $columns['base_rate'], 'and kept');
+}
+
 // A pickup method (a stock location set on the screen) is never charged or
 // hidden by the address (commerce/stock-locations-pickup.md); a write through
 // the API kept the rates, live rate and address limits it was sent.

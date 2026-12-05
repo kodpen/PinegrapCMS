@@ -1272,9 +1272,17 @@ function api_store_shipping_method_columns($row, $params) {
 
 		foreach ((array)$params['base_rates'] as $tier) {
 
-			if (!is_array($tier) || !isset($tier['from_subtotal'], $tier['rate']) || !is_int($tier['from_subtotal']) || !is_int($tier['rate']) || ($tier['from_subtotal'] < 0) || ($tier['rate'] < 0)) {
+			// The same ceiling as the other money fields: the unsigned
+			// columns would cut a larger amount in silence.
+			if (!is_array($tier) || !isset($tier['from_subtotal'], $tier['rate']) || !is_int($tier['from_subtotal']) || !is_int($tier['rate']) || ($tier['from_subtotal'] < 0) || ($tier['rate'] < 0) || ($tier['from_subtotal'] > 2147483647) || ($tier['rate'] > 2147483647)) {
 
 				return $fail('base_rates', lang('base_rates must be a list of objects with from_subtotal and rate, whole minor units of 0 or more.'));
+
+			}
+
+			if (isset($tiers[$tier['from_subtotal']])) {
+
+				return $fail('base_rates', lang('base_rates holds two tiers from the same from_subtotal.'));
 
 			}
 
