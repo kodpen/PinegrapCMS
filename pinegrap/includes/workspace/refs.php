@@ -2100,6 +2100,25 @@ function ws_record_ref_where($channel, $other_name)
 }
 
 /**
+ * The namers ws_record_ref_sender() reads a message's writer with, one per
+ * sender kind; an e-mail's are read once for all the messages given.
+ *
+ * @param array $messages ws_messages rows (id, sender_kind, sender_id)
+ * @return callable[] sender kind => function (int id): string
+ */
+function ws_record_ref_senders($messages)
+{
+    $mails = function_exists('ws_mail_items_map') ? ws_mail_items_map($messages) : array();
+
+    return array(
+        'user'  => 'ws_person_name',
+        'app'   => function ($id) { return function_exists('ws_app_sender') ? ws_app_sender($id)['name'] : ''; },
+        'guest' => function ($id) { return function_exists('ws_guest_sender') ? ws_guest_sender($id)['name'] : ''; },
+        'mail'  => function ($id) use ($mails) { return function_exists('ws_mail_sender') ? ws_mail_sender($mails[$id] ?? null)['name'] : ''; },
+    );
+}
+
+/**
  * Who the record's Workspace drawer says wrote a message: sender_id is a
  * user's id only for a user's message; an application's, a guest's and an
  * e-mail's name their own rows, and a system line names nobody. Pure.
@@ -2154,13 +2173,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
             ORDER BY m.id DESC");
 
         $channels = array();
-        $mails = function_exists('ws_mail_items_map') ? ws_mail_items_map($messages) : array();
-        $senders = array(
-            'user'  => 'ws_person_name',
-            'app'   => function ($id) { return function_exists('ws_app_sender') ? ws_app_sender($id)['name'] : ''; },
-            'guest' => function ($id) { return function_exists('ws_guest_sender') ? ws_guest_sender($id)['name'] : ''; },
-            'mail'  => function ($id) use ($mails) { return function_exists('ws_mail_sender') ? ws_mail_sender($mails[$id] ?? null)['name'] : ''; },
-        );
+        $senders = ws_record_ref_senders($messages);
 
         foreach ($messages as $message) {
             $channel_id = (int) $message['channel_id'];

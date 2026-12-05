@@ -91,3 +91,17 @@ function test_workspace_record_tags_search_number()
 	pg_assert_same('16212575071234', ws_ref_search_number('16212575071234'), 'a long order number');
 	pg_assert_same('', ws_ref_search_number('123456789012345678901'), 'longer than an order number');
 }
+
+// The file manager's "Where used" names the messages that carry a file as
+// the record's drawer does: a direct message by the other person, not by its
+// row's empty name, and the writer by sender_kind, not by sender_id alone.
+function test_workspace_record_tags_file_usage_names_like_the_drawer()
+{
+	$source = pg_test_function_source('ws_file_usage');
+
+	pg_assert_true(strpos($source, 'ws_record_ref_where(') !== false, 'the carrying messages are named by ws_record_ref_where()');
+	pg_assert_true(strpos($source, "\$channels[\$channel_id]['name']") === false, 'no channel row name read directly');
+	pg_assert_true(strpos($source, 'ws_record_ref_sender(') !== false, 'the writer is read by sender kind');
+	pg_assert_true(strpos($source, 'sender_kind') !== false, 'sender_kind is selected');
+	pg_assert_same(array('user', 'app', 'guest', 'mail'), array_keys(ws_record_ref_senders(array())), 'one namer per sender kind');
+}
