@@ -805,10 +805,9 @@ function ws_agent_activity_cancel($viewer, $row, $agent)
 {
     $reason = lang(array('string' => 'Stopped by {var:1}.', 'vars' => ws_person_name((int) $viewer['id'])));
 
-    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(mb_substr($reason, 0, 250)) . "', ai_state = NULL, answered_at = '" . time() . "'
-        WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
-
-    if ((int) mysqli_affected_rows(db::$con) <= 0) {
+    // The shared cancel also lets a flow's agent box waiting on the request
+    // go on now, not at its hourly look.
+    if (!ws_agent_request_cancel((int) $row['id'], $reason)) {
         return lang('The request had already ended.');
     }
 

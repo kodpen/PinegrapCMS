@@ -228,3 +228,15 @@ function test_workspace_agent_activity_asked_again()
 	pg_assert_true(!ws_agent_activity_asked_again($failed, array($failed)), 'itself');
 	pg_assert_true(!ws_agent_activity_asked_again(array('message_id' => 0) + $failed, array(array('id' => 31, 'status' => 'queued', 'message_id' => 0))), 'wakes have no message');
 }
+
+function test_workspace_agent_activity_cancel_settles_flow_box()
+{
+	// The card's Cancel closes the request through the shared cancel, which
+	// lets a flow's agent box waiting on it go on at once
+	// (ws_step_agent_request_closed()), as every other cancel does.
+	$fn = new ReflectionFunction('ws_agent_activity_cancel');
+	$source = implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
+
+	pg_assert_true(strpos($source, 'ws_agent_request_cancel(') !== false, 'Cancel goes through ws_agent_request_cancel()');
+	pg_assert_true(strpos($source, 'UPDATE ws_ai_requests') === false, 'no update of its own that skips the flow box');
+}
