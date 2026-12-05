@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-legacy-to-designer
-description: The bug hunt in the move to the visual designer and Back to classic (2026-11-27): what was fixed, what was read clean, what is left
+description: The bug hunt in the move to the visual designer and Back to classic (2026-11-27, again 2026-12-05): what was fixed, what was read clean, what is left
 ---
 
 ## Which area was it?
