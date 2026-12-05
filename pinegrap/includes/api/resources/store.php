@@ -718,25 +718,44 @@ function api_store_feeds_list($params) {
 
 /* ----- Zone and tax zone writes -------------------------------------------- */
 
-// The country ids of ISO codes, in the order sent; an unknown code is 422
-// naming the field.
+// A country code as sent, trimmed and in capitals, or null when it cannot
+// be one. A country's code is any text up to its 50-character column (the
+// countries screen, POST /store/countries), not only an ISO code.
+function api_store_zone_country_code_clean($code) {
+
+	if (!is_string($code)) {
+
+		return null;
+
+	}
+
+	$code = strtoupper(trim($code));
+
+	return (($code === '') || (mb_strlen($code) > 50)) ? null : $code;
+
+}
+
+// The country ids of country codes, in the order sent; an unknown code is
+// 422 naming the field.
 function api_store_zone_country_ids($codes, $field) {
 
 	$ids = array();
 
 	foreach ((array)$codes as $code) {
 
-		if (!is_string($code) || !preg_match('/^[A-Za-z]{2,3}$/', trim($code))) {
+		$code = api_store_zone_country_code_clean($code);
+
+		if ($code === null) {
 
 			api_fail_validation(lang(array('string' => '{var:1} must be a list of country codes.', 'vars' => $field)), $field);
 
 		}
 
-		$id = (int)api_value("SELECT id FROM countries WHERE code = '" . escape(strtoupper(trim($code))) . "' LIMIT 1");
+		$id = (int)api_value("SELECT id FROM countries WHERE code = '" . escape($code) . "' ORDER BY id ASC LIMIT 1");
 
 		if ($id <= 0) {
 
-			api_fail_validation(lang(array('string' => '{var:1}: there is no country with the code {var:2}.', 'vars' => array($field, strtoupper(trim($code))))), $field);
+			api_fail_validation(lang(array('string' => '{var:1}: there is no country with the code {var:2}.', 'vars' => array($field, $code))), $field);
 
 		}
 
