@@ -539,7 +539,8 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
  * @param string   $touchpoint
  * @param string   $grouping
  * @param string[] $months
- * @return array cells (pg_feedback_report_fold()), open
+ * @return array cells (pg_feedback_report_fold()), whole (every send's
+ *               cells, null when the grouping keeps every send), open
  */
 function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $months)
 {
@@ -553,9 +554,37 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
         $cells[] = $row;
     }
 
+    // A grouping that keeps only some sends (service, staff…) has the
+    // report's figures counted over every send all the same.
+    $whole = null;
+
+    if ($group['where'] !== '') {
+        $whole = array();
+        $result = db_q("SELECT '' AS k, r.score AS s, (r.status = " . PG_FEEDBACK_ANSWERED . ') AS a, COUNT(*) AS n' . $from . ' GROUP BY s, a', $where['params']);
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $whole[] = $row;
+        }
+    }
+
     $open = db_q('SELECT COUNT(*)' . $from . ' AND r.band = ' . PG_FEEDBACK_BAND_LOW . ' AND r.task_id <> 0 AND r.outcome = 0', $where['params']);
 
-    return array('cells' => $cells, 'open' => $open ? (int) mysqli_fetch_row($open)[0] : 0);
+    return array('cells' => $cells, 'whole' => $whole, 'open' => $open ? (int) mysqli_fetch_row($open)[0] : 0);
+}
+
+/**
+ * The report's figures: the total of every send it counts, not only of the
+ * sends its grouping keeps (a service grouping keeps the bookings). Pure.
+ *
+ * @param int   $kind
+ * @param array $report pg_feedback_report_read()
+ * @return array pg_feedback_report_fold() total
+ */
+function pg_feedback_report_total($kind, array $report)
+{
+    $cells = isset($report['whole']) && is_array($report['whole']) ? $report['whole'] : (array) $report['cells'];
+
+    return pg_feedback_report_fold($kind, $cells)['total'];
 }
 
 /**
