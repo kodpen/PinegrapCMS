@@ -81,6 +81,18 @@ function pg_layout_own_file($dir, $page_id, $modified, $hosted)
     return is_file($path) ? $path : '';
 }
 
+// The SET part that marks a page unmodified when its type changes, '' when
+// the type stays: a layout edited for one page type is that type's template
+// with its variables, and included for another type it draws the wrong
+// markup and PHP warnings. The page follows its new type's generated layout;
+// the file stays until a save writes or removes it.
+function pg_layout_type_change_sql($current_type, $new_type)
+{
+    $new_type = (string) $new_type;
+
+    return (($new_type !== '') && ($new_type !== (string) $current_type)) ? "layout_modified = '0'," : '';
+}
+
 function pg_layout_generated($page_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php');

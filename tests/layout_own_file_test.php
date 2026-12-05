@@ -75,3 +75,25 @@ function test_layout_own_file_missing_file_falls_back()
 
 	layout_own_file_test_clean($dir);
 }
+
+// A page whose type changes stops drawing the layout edited for its old
+// type: a custom form's layout included as a form list view's drew the
+// wrong markup and PHP warnings. The same type keeps its edited layout.
+function test_layout_type_change_resets_modified()
+{
+	pg_assert_same("layout_modified = '0',", pg_layout_type_change_sql('custom form', 'form list view'));
+	pg_assert_same("layout_modified = '0',", pg_layout_type_change_sql('shopping cart', 'express order'));
+	pg_assert_same('', pg_layout_type_change_sql('custom form', 'custom form'), 'type kept');
+	pg_assert_same('', pg_layout_type_change_sql('catalog', ''), 'no new type sent');
+}
+
+// Both places that change a page's type write it: the page screen and the
+// Pages list's quick edit.
+function test_layout_type_change_written_by_both_type_writers()
+{
+	$edit_page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php');
+	pg_assert_true(strpos($edit_page, 'pg_layout_type_change_sql($current_page_type, $_POST[\'type\']') !== false, 'edit_page.php');
+
+	$quick = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
+	pg_assert_true(strpos($quick, 'pg_layout_type_change_sql($current, $type)') !== false, 'list_table_edit.php');
+}
