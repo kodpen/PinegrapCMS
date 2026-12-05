@@ -185,6 +185,85 @@ function ws_canvas_fit_box($w, $h, $board)
 }
 
 /**
+ * The box a drawing of w x h takes when it draws one scene of a canvas of
+ * several anew: as large as the board holds it, larger or smaller, and
+ * centred. Pure.
+ *
+ * @param int|float $w the drawing's size
+ * @param int|float $h
+ * @param array     $board width, height
+ * @return array x, y, w, h
+ */
+function ws_canvas_edit_scene_box($w, $h, $board)
+{
+    $bw = max(1, (int) ($board['width'] ?? 1));
+    $bh = max(1, (int) ($board['height'] ?? 1));
+    $k = min($bw / max(1, $w), $bh / max(1, $h));
+    $number = function ($n) {
+        $n = round($n, 2);
+
+        return ($n == floor($n)) ? (int) $n : $n;
+    };
+    $fw = $number($w * $k);
+    $fh = $number($h * $k);
+
+    return array('x' => $number(($bw - $fw) / 2), 'y' => $number(($bh - $fh) / 2), 'w' => $fw, 'h' => $fh);
+}
+
+/**
+ * The open scene of a canvas of several scenes drawn anew from an SVG: its
+ * layers become the drawing's, fitted to the board and centred
+ * (ws_canvas_edit_scene_box()), its background the one given; the board,
+ * the other scenes and which one is open are kept. The drawing's ids keep
+ * clear of those every scene uses. Pure but for parsing.
+ *
+ * @param array         $doc        decoded as arrays, with doc.scenes
+ * @param string        $svg        checked by ws_canvas_from_svg() already
+ * @param string        $background #rrggbb or transparent
+ * @param bool          $split      a layer per top-level element
+ * @param callable|null $resolve    ws_canvas_split_file()
+ * @return array|string the document, or the refusal (empty)
+ */
+function ws_canvas_edit_scene_redraw($doc, $svg, $background, $split, $resolve = null)
+{
+    $doc['layers'] = array();
+    $doc['artboard']['background'] = $background;
+    $board = (array) $doc['artboard'];
+
+    $every = $doc;
+
+    foreach ((array) ($doc['scenes'] ?? array()) as $scene) {
+        if (isset($scene['layers']) && is_array($scene['layers'])) {
+            $every['layers'] = array_merge($every['layers'], array_values($scene['layers']));
+        }
+    }
+
+    $taken = ws_canvas_taken_ids($every);
+
+    if ($split) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
+        $parts = ws_canvas_split_svg($svg, $taken, $resolve);
+
+        if ($parts === null) {
+            return 'empty';
+        }
+
+        return ws_canvas_split_into($doc, $parts, ws_canvas_edit_scene_box($parts['w'], $parts['h'], $board) + array('rot' => 0));
+    }
+
+    $clean = pg_svg_sanitize($svg);
+    $made = ($clean === '') ? null : ws_canvas_svg_layer($clean, $taken);
+
+    if ($made === null) {
+        return 'empty';
+    }
+
+    $doc['layers'][] = array_merge(array('id' => ws_canvas_new_layer_id($doc)), $made['layer'], ws_canvas_edit_scene_box($made['w'], $made['h'], $board));
+
+    return $doc;
+}
+
+/**
  * The layers word of an add or svg operation; null when it is neither
  * split nor one. Pure.
  *
@@ -207,7 +286,9 @@ function ws_canvas_edit_split_mode($op)
  *   remove   layer
  *   text     layer, text; color #rrggbb optional: a text layer's words
  *   box      layer; x, y, w, h, rot: move, resize or turn a layer
- *   svg      svg; background optional: the whole canvas anew
+ *   svg      svg; background optional: the whole canvas anew, or on a
+ *            canvas of two scenes or more the open scene alone, fitted
+ *            to its board and centred
  *
  *   style    layer; a text's, shape's or icon's look, any layer's opacity
  *   order    layer, to (front, back, above, below), target
@@ -267,34 +348,46 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
             return $fail('layers', $i);
         }
 
-        // A chart is drawn by the guide and laid in as the whole canvas anew, its layers split.
-        if ($kind === 'chart') {
-            $checked = ws_canvas_chart_check($op);
+        // A chart is drawn by the guide and laid in as the whole canvas anew,
+        // its layers split; an svg likewise. On a canvas of two scenes or
+        // more only the open scene is drawn anew, on the board it has.
+        if (in_array($kind, array('chart', 'svg'), true)) {
+            if ($kind === 'chart') {
+                $checked = ws_canvas_chart_check($op);
 
-            if ($checked['error'] !== '') {
-                return $fail($checked['error'], $i);
+                if ($checked['error'] !== '') {
+                    return $fail($checked['error'], $i);
+                }
+
+                $drawn = ws_canvas_chart_svg($checked['chart'], $tone);
+                $svg = $drawn['svg'];
+                $split = true;
+                $made = ws_canvas_from_svg($svg, $drawn['background'], true, $resolve);
+            } else {
+                $current = (string) ($doc['artboard']['background'] ?? '#ffffff');
+                $svg = $op['svg'] ?? '';
+                $split = ($mode === 'split');
+                $made = ws_canvas_from_svg($svg, array_key_exists('background', $op) ? $op['background'] : $current, $split, $resolve);
             }
-
-            $drawn = ws_canvas_chart_svg($checked['chart'], $tone);
-            $made = ws_canvas_from_svg($drawn['svg'], $drawn['background'], true, $resolve);
 
             if ($made['error'] !== '') {
                 return $fail($made['error'], $i);
             }
 
-            $doc = json_decode(json_encode($made['doc']), true);
-            continue;
-        }
+            $made = json_decode(json_encode($made['doc']), true);
 
-        if ($kind === 'svg') {
-            $current = (string) ($doc['artboard']['background'] ?? '#ffffff');
-            $made = ws_canvas_from_svg($op['svg'] ?? '', array_key_exists('background', $op) ? $op['background'] : $current, $mode === 'split', $resolve);
-
-            if ($made['error'] !== '') {
-                return $fail($made['error'], $i);
+            if (ws_canvas_board_scene_count($doc) < 2) {
+                $doc = $made;
+                continue;
             }
 
-            $doc = json_decode(json_encode($made['doc']), true);
+            $redrawn = ws_canvas_edit_scene_redraw($doc, $svg, $made['artboard']['background'], $split, $resolve);
+
+            if (!is_array($redrawn)) {
+                return $fail($redrawn, $i);
+            }
+
+            $doc = $redrawn;
             continue;
         }
 
