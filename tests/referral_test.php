@@ -609,3 +609,19 @@ function test_referral_account_totals_wrap_whole()
 	pg_assert_contains('<p class="mb-2 d-flex flex-wrap column-gap-3">', $twin, 'the designer canvas draws the same');
 	pg_assert_true(strpos($twin, '·') === false, 'the canvas has no separator either');
 }
+
+// A cancellation that voided the payment (or whose refund staff marked as
+// processed) writes refund_status 'refunded' but no refunded_amount and no
+// refund row: the whole payment went back all the same.
+function test_referral_refunded_amount_counts_a_cancellation_refund()
+{
+	$order = array('total' => 9000, 'refunded_amount' => 0, 'refund_status' => '');
+
+	pg_assert_same(0, pg_referral_refunded_amount(0, $order), 'nothing refunded');
+	pg_assert_same(3000, pg_referral_refunded_amount(3000, $order), 'the refund rows');
+	pg_assert_same(4000, pg_referral_refunded_amount(3000, array('refunded_amount' => 4000) + $order), 'at least the payment total the order keeps');
+	pg_assert_same(9000, pg_referral_refunded_amount(0, array('refund_status' => 'refunded') + $order), 'a voided payment: all of it went back');
+	pg_assert_same(10500, pg_referral_refunded_amount(10500, array('refund_status' => 'refunded') + $order), 'refund rows above the payment (a gift card part) still count');
+	pg_assert_same(0, pg_referral_refunded_amount(0, array('refund_status' => 'manual_required') + $order), 'a refund still owed is no refund');
+	pg_assert_same(1500, pg_referral_order_value(array('total' => 9000, 'gift_card_discount' => 1500, 'surcharge' => 0), pg_referral_refunded_amount(0, array('refund_status' => 'refunded') + $order)), 'a restored order whose payment was voided keeps only what the gift cards paid');
+}
