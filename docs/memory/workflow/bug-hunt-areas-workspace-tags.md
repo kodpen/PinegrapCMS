@@ -20,7 +20,7 @@ description: Bug hunt of Workspace tags (refs.php, 2026-12-05, PR #13591): five 
 - The drawer's channel, task, note and table row gates.
 
 ## What was left, and why?
-- File manager "Where used" (`ws_file_usage()`, files.php) names a direct message's group with an empty name too: outside the hunt's file, issue #13594.
+- File manager "Where used" (`ws_file_usage()`, files.php) named a direct message's group with an empty name too: outside the hunt's file, fixed under issue #13594 (`workspace/workspace-file-where-used.md`).
 - A file tag pointing at a private channel's attachment shows staff its name with a link the address gate (`workspace-file-address-gate.md`) refuses; the writer chose to name it, so not changed.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/workspace-tag-card.md
