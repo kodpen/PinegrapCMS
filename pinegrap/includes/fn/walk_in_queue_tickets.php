@@ -539,9 +539,27 @@ function pg_waiting_ticket_status($ticket, $place, $now = null)
     return array(
         'number' => pg_waiting_number($ticket['letter'], $ticket['number']),
         'place'  => (string) $place['name'],
-        'note'   => (($state === 'waiting') && !empty($ticket['moved_back'])) ? lang('You were not here when called, so you wait again, once.') : '',
+        'note'   => pg_waiting_ticket_note($state, $ticket),
         'on_way' => pg_waiting_on_way_offered(array('state' => $state) + $ticket),
     ) + pg_waiting_status_view($state, $ahead, $minutes, $desk);
+}
+
+/**
+ * The note under a waiting number moved back by Not here. Not here keeps
+ * the moment of the move as its call time; Send to another service clears
+ * it, and the number then waits in the other service as any other. Pure.
+ *
+ * @param string $state  the state as the page shows it
+ * @param array  $ticket moved_back, called_at
+ * @return string
+ */
+function pg_waiting_ticket_note($state, $ticket)
+{
+    if (($state !== 'waiting') || empty($ticket['moved_back']) || ((int) ($ticket['called_at'] ?? 0) <= 0)) {
+        return '';
+    }
+
+    return lang('You were not here when called, so you wait again, once.');
 }
 
 /**

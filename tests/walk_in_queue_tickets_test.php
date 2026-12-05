@@ -308,3 +308,14 @@ function test_walk_in_queue_tickets_page_opened_while_called_still_has_leave_and
 	pg_assert_contains('data-pg-queue-leave="\' . h(lang(\'Leave the queue? Your number is given up.\')) . \'"\' . (($qu_status[\'state\'] === \'waiting\') ? \'\' : \' hidden\')', $page, 'Leave the queue is drawn hidden while the number is not waiting');
 	pg_assert_contains('data-pg-queue-on-way\' . ($qu_status[\'on_way\'] ? \'\' : \' hidden\')', $page, 'I\'m on my way is drawn hidden while not offered');
 }
+
+function test_walk_in_queue_tickets_moved_back_note_not_after_a_transfer()
+{
+	// Not here moves a number back with its call time kept as the moment of
+	// the move; Send to another service clears the call time. The note read
+	// "You were not here when called" after a transfer too.
+	pg_assert_true(pg_waiting_ticket_note('waiting', array('moved_back' => 1, 'called_at' => 1764000000)) !== '', 'moved back by Not here');
+	pg_assert_same('', pg_waiting_ticket_note('waiting', array('moved_back' => 1, 'called_at' => 0)), 'sent to another service afterwards');
+	pg_assert_same('', pg_waiting_ticket_note('called', array('moved_back' => 1, 'called_at' => 1764000000)), 'called again');
+	pg_assert_same('', pg_waiting_ticket_note('waiting', array('moved_back' => 0, 'called_at' => 0)));
+}
