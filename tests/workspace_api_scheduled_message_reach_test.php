@@ -56,3 +56,16 @@ function test_ws_api_scheduled_message_mine_or_404_hides_direct_messages()
 
 	pg_assert_contains('ws_api_scheduled_message_channel_hidden(', $source, 'delete, update and send skip a direct message');
 }
+
+// Delete refuses a row the run has claimed with 422; its dry run meets
+// that refusal before it stops, rather than promise a deletion.
+function test_ws_api_scheduled_messages_delete_checks_running_before_the_rehearsal()
+{
+	$source = ws_api_scheduled_reach_test_source('ws_api_scheduled_messages_delete');
+	$running = strpos($source, 'running_at');
+	$busy = strpos($source, "lang('It is being posted right now.')");
+	$stop = strpos($source, 'api_dry_run_stop(');
+
+	pg_assert_true($running !== false, 'delete looks at running_at');
+	pg_assert_true(($busy !== false) && ($stop !== false) && ($busy < $stop), 'the refusal comes before the rehearsal stops');
+}

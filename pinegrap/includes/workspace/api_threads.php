@@ -784,6 +784,14 @@ function ws_api_scheduled_messages_delete($params)
     ws_api_scheduled_messages_ready();
 
     $row = ws_api_scheduled_message_mine_or_404($viewer, $params['id']);
+
+    // A row the run has claimed is not deleted (ws_scheduled_message_delete()
+    // matches running_at = 0); said before the rehearsal stops, so a dry
+    // run meets the same refusal.
+    if ((int) ($row['running_at'] ?? 0) > 0) {
+        api_fail_validation(lang('It is being posted right now.'));
+    }
+
     $before = ws_api_scheduled_message_present($viewer, $row);
 
     api_dry_run_stop('deleted', 'workspace_scheduled_message', array('id' => (int) $row['id']));
