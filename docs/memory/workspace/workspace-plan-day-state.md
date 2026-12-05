@@ -12,6 +12,8 @@ description: How a plan grid day reads (ws_plan_day_state(): away, holiday, off,
 
 ## Where is a day off named?
 - `ws_assignment_check()` (the /task preview card and the task drawer's assignment warning): `off` days go to their own item, type `day_off`, level warning, "Not a working day for {name}: Sun 01.11." — never into the "over their day" percentage list.
+- A holiday in the task's window is no hard stop (#13637): the work is spread past it like a weekend; only when the new work still lands on it is the day listed under `day_off`. Leave in the window stays a hard stop (`ws_assignment_day_verdict()`).
+- `ws_conflicts()` lists a leave or holiday day with a task or a meeting's hours on it as type `leave` ("away"), never as a `capacity` 999 (`ws_conflict_type()`, #13637).
 - `/plan` (`ws_command_plan()`): the day's state reads "Not a working day", styled as away.
 - `ws_conflicts()` (plan board conflicts list) keeps type `capacity` and adds `day_off: true`; the list shows "Not a working day".
 
