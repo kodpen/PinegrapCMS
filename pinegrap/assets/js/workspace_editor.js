@@ -7390,11 +7390,19 @@
         return found ? found.name : canonical;
     }
 
-    // Where "Name = expression" splits: the first = that is not part of a
-    // comparison (as ws_calc_assignment_at() reads it).
+    // Where "Name = expression" splits: the first = outside brackets that is
+    // not part of a comparison (as ws_calc_assignment_at() reads it).
     function calcAssignmentAt(line) {
+        var depth = 0;
+
         for (var i = 0; i < line.length; i++) {
-            if (line.charAt(i) !== '=') {
+            if (line.charAt(i) === '(') {
+                depth++;
+            } else if (line.charAt(i) === ')' && depth > 0) {
+                depth--;
+            }
+
+            if (line.charAt(i) !== '=' || depth > 0) {
                 continue;
             }
 

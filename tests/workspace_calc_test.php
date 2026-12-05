@@ -340,3 +340,20 @@ function test_workspace_calc_plain_leaves_code_blocks_as_written()
 	pg_assert_same("```php\n\$a = 1 + 2 =\n```\n1 + 2 = 3", ws_calc_plain("```php\n\$a = 1 + 2 =\n```\n1 + 2 ="), 'the line after the block is worked out');
 	pg_assert_same("```\n2 + 2 =", ws_calc_plain("```\n2 + 2 ="), 'an unclosed fence runs to the end');
 }
+
+// An = inside brackets is a comparison, never the line's "Name =": a bare
+// IF(a = b; …) line was split into the name "IF(a" and a syntax error.
+function test_workspace_calc_assignment_not_inside_brackets()
+{
+	pg_assert_same(false, ws_calc_assignment_at('IF(2 = 1; 5; 6)'), 'a bare line with a comparison');
+	pg_assert_same(9, ws_calc_assignment_at('Net (TL) = 5'), 'a name with brackets still splits');
+	pg_assert_same(7, ws_calc_assignment_at('Result = IF(a = 1; 2; 3)'), 'the first = outside brackets');
+
+	$values = array();
+
+	foreach (ws_calc_block(array('IF(2 = 1; 5; 6)')) as $line) {
+		$values[] = array($line['label'], $line['error'], $line['value']);
+	}
+
+	pg_assert_same(array(array('', '', 6.0)), $values, 'worked out as one expression');
+}

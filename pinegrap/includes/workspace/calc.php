@@ -1527,8 +1527,9 @@ function ws_calc_block_language($language)
 }
 
 /**
- * Where a line's "Name = expression" splits: the first = that is not part of
- * a comparison (<=, >=, ==, !=).
+ * Where a line's "Name = expression" splits: the first = outside brackets
+ * that is not part of a comparison (<=, >=, ==, !=). An = inside brackets
+ * compares (IF(a = b; 1; 0) is a bare expression).
  *
  * @param string $line
  * @return int|false
@@ -1537,9 +1538,16 @@ function ws_calc_assignment_at($line)
 {
     $line = (string) $line;
     $length = strlen($line);
+    $depth = 0;
 
     for ($i = 0; $i < $length; $i++) {
-        if ($line[$i] !== '=') {
+        if ($line[$i] === '(') {
+            $depth++;
+        } elseif (($line[$i] === ')') && ($depth > 0)) {
+            $depth--;
+        }
+
+        if (($line[$i] !== '=') || ($depth > 0)) {
             continue;
         }
 
