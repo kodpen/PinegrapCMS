@@ -285,7 +285,9 @@ function ws_thread_start($viewer, $message, $title = '')
 
 /**
  * May this person join a discussion they are not in? Staff who read its
- * channel, while it is open.
+ * channel, while it is open. A private channel opened only for inspection
+ * (ws_audit_open()) is read, not taken part in, so it lets nobody into its
+ * discussions: the channel must be one the person writes in.
  *
  * @param array $viewer
  * @param array $channel the discussion
@@ -298,7 +300,7 @@ function ws_thread_can_join($viewer, $channel)
     return $parent && !empty($viewer['member']) && ((int) $viewer['role'] < 3)
         && ((int) $channel['archived_at'] === 0) && ((int) $parent['archived_at'] === 0)
         && !ws_channel_membership($channel['id'], $viewer['id'])
-        && ws_can_read_channel($viewer, $parent);
+        && ws_can_post_channel($viewer, $parent);
 }
 
 /**

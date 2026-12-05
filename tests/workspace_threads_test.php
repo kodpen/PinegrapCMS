@@ -37,3 +37,14 @@ function test_ws_threads_reply_count_counts_a_file_group_once()
 	pg_assert_true(($start !== false) && ($end !== false) && ($end > $start), 'the reply count query is found');
 	pg_assert_true(strpos(substr($source, $start, $end - $start), 'ws_file_group_counted_sql()') !== false, 'the reply count counts a file group by its head');
 }
+
+// Join is for staff who take part in the channel: a private channel opened
+// only for inspection (ws_audit_open()) is read, not taken part in, so it
+// lets nobody into its discussions, where they could read and write.
+function test_ws_threads_join_needs_a_part_in_the_channel()
+{
+	$source = ws_threads_test_source('ws_thread_can_join');
+
+	pg_assert_true(strpos($source, 'ws_can_post_channel($viewer, $parent)') !== false, 'joining asks whether the person writes in the channel');
+	pg_assert_true(strpos($source, 'ws_can_read_channel($viewer, $parent)') === false, 'reading the channel, which inspection grants, is not enough');
+}
