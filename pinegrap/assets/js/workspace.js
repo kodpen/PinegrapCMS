@@ -16555,7 +16555,35 @@
             var group = self.groupFiles(message);
             var everyone = group ? t('group_delete_confirm', group.length) : t('delete_confirm');
 
-            ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details).then(function (yes) {
+            // A file a task tags stays in the task: the server names the
+            // tasks that keep it, said under the question of a delete for
+            // everyone.
+            var kept = (message.can_delete && (message.file || group))
+                ? api('ws_delete_check', { message_id: message.id }).then(function (data) {
+                    return (data && data.kept) || '';
+                }).catch(function () {
+                    return '';
+                })
+                : Promise.resolve('');
+
+            kept.then(function (line) {
+                if (line) {
+                    var box = el('div', '');
+                    var note = el('p', 'small fg-secondary mb-0', line);
+
+                    note.setAttribute('data-ws-delete-kept', '');
+
+                    if (details) {
+                        box.appendChild(details);
+                        note.className = 'small fg-secondary mt-2 mb-0';
+                    }
+
+                    box.appendChild(note);
+                    details = box;
+                }
+
+                return ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details);
+            }).then(function (yes) {
                 if (!yes) {
                     return;
                 }

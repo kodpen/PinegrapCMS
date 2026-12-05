@@ -1,6 +1,6 @@
 ---
 name: workspace-task-files-card
-description: The task drawer's "Files" cards (BD7): the binned file left out, the name as sent, the size line with "Cover", the "⋯" menu with its tick at the right, "Add a file"
+description: The task drawer's "Files" cards (BD7): the binned file left out, the name as sent, the size line with "Cover", the "⋯" menu with its tick at the right, "Add a file", a message deleted for everyone
 module: ws_task_files
 ---
 
@@ -20,5 +20,9 @@ module: ws_task_files
 
 ## How is a file added?
 - "Add a file" (dashed, as high as a card) sends the file as the channel's writing box does (`ws_attach`, words `<#task:N>`, so the channel shows it), takes the `file_id` that `ws_attach` now answers and saves the task with `<#file:N>` added at the description's end. A task whose channel the reader cannot read offers no "Add a file".
+
+## What does deleting the file's message for everyone do to the task?
+- It takes only the message (`ws_message_delete()`): the task keeps the file, its `<#file:N>` tag and its cover; no task text is rewritten. Owner (2026-12-05): the task keeps the file (decisions part 58, PR 13459).
+- The delete confirmation says so under its question: "The task T-12 keeps this file." (Turkish "G-12 görevi bu dosyayı korur."), several tasks listed, a task the deleter may not see counted as "A task keeps this file." (`ws_task_files_kept_line()`, pure). `ws_message_delete_check()` answers it as `kept` (`ws_task_files_kept_by()`, a group's head with its files); the panel asks `ws_delete_check` before the dialog for a message with a file. Since #13431.
 
 Related: docs/memory/workspace/workspace-task-files-cover.md

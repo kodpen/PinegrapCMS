@@ -486,3 +486,79 @@ function ws_task_cover_set($viewer, $task, $file_id)
 
     return array('ok' => true, 'error' => '', 'cover_file_id' => $value);
 }
+
+/**
+ * The line a delete confirmation adds when tasks tag the message's file: a
+ * delete for everyone takes only the message, the tasks keep the file, its
+ * tag and their cover. Pure.
+ *
+ * @param string[] $numbers the numbers of the tasks the deleter may see ("T-12")
+ * @param int      $hidden  how many other tasks tag the file
+ * @return string '' when no task tags it
+ */
+function ws_task_files_kept_line($numbers, $hidden)
+{
+    $numbers = array_values(array_unique(array_filter(array_map('strval', (array) $numbers), 'strlen')));
+
+    if (count($numbers) === 1) {
+        return lang(array('string' => 'The task {var:1} keeps this file.', 'vars' => $numbers[0]));
+    }
+
+    if ($numbers) {
+        return lang(array('string' => 'The tasks {var:1} keep this file.', 'vars' => implode(', ', $numbers)));
+    }
+
+    return ((int) $hidden > 0) ? lang('A task keeps this file.') : '';
+}
+
+/**
+ * The tasks that tag the file of a message, or of a group's files when the
+ * message heads one, as the delete confirmation names them
+ * (ws_task_files_kept_line()): a task the person may not see is counted,
+ * not named.
+ *
+ * @param array $viewer
+ * @param array $message the ws_messages row
+ * @return string
+ */
+function ws_task_files_kept_by($viewer, $message)
+{
+    $file_ids = array((int) ($message['file_id'] ?? 0));
+
+    if (((int) ($message['file_group'] ?? 0) === (int) ($message['id'] ?? 0)) && function_exists('ws_file_group_ids')) {
+        $members = ws_file_group_ids((int) $message['id']);
+
+        if ($members) {
+            $file_ids = array_merge($file_ids, array_map('intval', (array) db_values("SELECT file_id FROM ws_messages
+                WHERE id IN (" . implode(',', array_map('intval', $members)) . ")")));
+        }
+    }
+
+    $file_ids = array_values(array_unique(array_filter($file_ids)));
+
+    if (!$file_ids) {
+        return '';
+    }
+
+    $task_ids = array_map('intval', (array) db_values("SELECT DISTINCT source_id FROM ws_refs
+        WHERE source_type = 'task' AND ref_type = 'file' AND ref_id IN (" . implode(',', $file_ids) . ")
+        ORDER BY source_id"));
+    $numbers = array();
+    $hidden = 0;
+
+    foreach ($task_ids as $task_id) {
+        $task = ws_task($task_id);
+
+        if (!$task) {
+            continue;
+        }
+
+        if (ws_can_see_task($viewer, $task)) {
+            $numbers[] = ws_task_number($task_id);
+        } else {
+            $hidden++;
+        }
+    }
+
+    return ws_task_files_kept_line($numbers, $hidden);
+}

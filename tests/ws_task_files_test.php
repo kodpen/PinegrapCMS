@@ -154,3 +154,12 @@ function test_ws_task_files_list_names_a_file_as_it_was_sent()
 	pg_assert_same('offer.pdf', $files[1]['name'], 'never sent: the stored name');
 	pg_assert_same('File', $files[2]['name'], 'a file the reader may not open keeps its plain label');
 }
+
+function test_ws_task_files_kept_line_names_the_tasks_that_keep_the_file()
+{
+	pg_assert_same('', ws_task_files_kept_line(array(), 0), 'no task tags the file');
+	pg_assert_same('The task T-12 keeps this file.', ws_task_files_kept_line(array('T-12'), 0), 'one task');
+	pg_assert_same('The tasks T-12, T-40 keep this file.', ws_task_files_kept_line(array('T-12', 'T-40', 'T-12'), 0), 'two tasks, each once');
+	pg_assert_same('A task keeps this file.', ws_task_files_kept_line(array(), 2), 'only tasks the deleter may not see: unnamed');
+	pg_assert_same('The task T-12 keeps this file.', ws_task_files_kept_line(array('T-12'), 1), 'a task the deleter may not see is not named');
+}
