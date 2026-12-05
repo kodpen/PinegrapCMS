@@ -1263,7 +1263,7 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
 
         } elseif ($item_kind == 'product') {
 
-            $product = db_item("SELECT id, name, short_description FROM products WHERE (id = '" . e($item_id) . "')" . pg_catalog_live_filter('products'));
+            $product = db_item("SELECT id, name, short_description, enabled, keywords FROM products WHERE (id = '" . e($item_id) . "')" . pg_catalog_live_filter('products'));
 
             if (is_array($product) == false) {
                 continue;
@@ -1278,6 +1278,18 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
                     user = '" . e($user['id']) . "'
                 WHERE id = '" . e($item_id) . "'");
             pg_audit_record('update', 'products', $item_id, $audit_before);
+
+            // The tag cloud drops an unpublished product's keywords and takes
+            // them back when it is published, as the group switch does
+            // (update_product_group_status()).
+            if ((string) $product['enabled'] !== $enabled) {
+
+                if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
+                    require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+                }
+
+                pg_pb_sync_tag_cloud_keywords($item_id, $product['keywords'], ($enabled == '1'));
+            }
 
             // A disabled product is listed with quantity 0, so the
             // marketplaces hear of either change.

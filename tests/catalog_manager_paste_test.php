@@ -113,3 +113,16 @@ function test_catalog_membership_remove_rebuilds_search_pages()
 	pg_assert_true($pages < strpos($body, 'DELETE FROM products_groups_xref'), 'before the listing goes');
 	pg_assert_contains('pg_catalog_rebuild_search_tag_clouds(', $body, 'and rebuilt');
 }
+
+// Publish and Unpublish of a product keep the tag cloud in step, as the
+// group switch does: an unpublished product's keywords leave the cloud.
+function test_catalog_enable_syncs_tag_cloud_keywords()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_catalog.php');
+	$start = strpos($source, 'function pg_explorer_handle_catalog_enable(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('SELECT id, name, short_description, enabled, keywords FROM products', $body, 'the state and keywords are read first');
+	pg_assert_contains("pg_pb_sync_tag_cloud_keywords(\$item_id, \$product['keywords'], (\$enabled == '1'));", $body, 'the cloud follows');
+	pg_assert_contains("if ((string) \$product['enabled'] !== \$enabled) {", $body, 'only when the state changes');
+}
