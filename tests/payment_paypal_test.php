@@ -604,3 +604,45 @@ function test_payment_paypal_refund_unclear_when_paypal_does_not_say()
 		pg_assert_false($answer['unclear'], $label);
 	}
 }
+
+/* ---------------------------------------------------------------------------
+   A capture PayPal says was made already
+   --------------------------------------------------------------------------- */
+
+// Two returns at once: the second capture hears ORDER_ALREADY_CAPTURED while
+// the first took the money. The order is read again and its capture
+// answered; it never reads as a refusal that ends the wait.
+function test_payment_paypal_complete_reads_an_order_already_captured()
+{
+	$already = array('name' => 'UNPROCESSABLE_ENTITY', 'details' => array(array('issue' => 'ORDER_ALREADY_CAPTURED', 'description' => 'Order already captured.')), 'message' => 'The requested action could not be performed.');
+	$reads = array(payment_paypal_test_fixture('order_approved'), payment_paypal_test_fixture('order_captured'));
+
+	$http = function ($method, $url, $headers, $body) use (&$reads, $already) {
+		$path = (string) preg_replace('#^https://[^/]+#', '', $url);
+		$GLOBALS['payment_paypal_test_calls'][] = array('method' => $method, 'path' => $path, 'headers' => $headers, 'body' => $body);
+
+		if ($path === '/v1/oauth2/token') {
+			return array('status' => 200, 'body' => payment_paypal_test_fixture('token'), 'error' => '');
+		}
+
+		if ($method === 'GET') {
+			return array('status' => 200, 'body' => array_shift($reads), 'error' => '');
+		}
+
+		return array('status' => 422, 'body' => $already, 'error' => '');
+	};
+
+	$GLOBALS['payment_paypal_test_calls'] = array();
+	$answer = pg_payment_answer('complete', pg_payment_paypal_complete_with(payment_paypal_test_order(), 12345, array(), payment_paypal_test_state(), payment_paypal_test_settings(), $http));
+
+	pg_assert_true($answer['success'], $answer['error']);
+	pg_assert_same('paid', $answer['status']);
+	pg_assert_same('3C679366HH908993F', $answer['transaction_id']);
+
+	// Read again and still not captured: the wait goes on.
+	$reads = array(payment_paypal_test_fixture('order_approved'), payment_paypal_test_fixture('order_approved'));
+	$answer = pg_payment_answer('complete', pg_payment_paypal_complete_with(payment_paypal_test_order(), 12345, array(), payment_paypal_test_state(), payment_paypal_test_settings(), $http));
+
+	pg_assert_false($answer['success']);
+	pg_assert_same(payment_paypal_test_state(), $answer['state']);
+}
