@@ -64,3 +64,17 @@ function test_workspace_mail_imap_hunt_move_refused_is_the_runs_error()
 	pg_assert_same('', ws_mail_fetch_after($session, 'move', 'Processed', array()), 'nothing taken, nothing sent');
 	pg_assert_same('', workspace_mail_imap_hunt_sent($out));
 }
+
+function test_workspace_mail_imap_hunt_bounce_read_again_is_not_counted_again()
+{
+	// A box that reads bounces read the same soft report again behind a held
+	// mail every minute; each record counted one more soft bounce until the
+	// customer's address was blocked.
+	$dsn = array('kind' => 'soft', 'original_id' => 'pg.c7.abc@example.com');
+	pg_assert_true(ws_mail_fetch_bounce_known(array('kind' => 'soft', 'message_id' => 'pg.c7.abc@example.com'), $dsn), 'the record already holds this report');
+	pg_assert_false(ws_mail_fetch_bounce_known(array('kind' => 'soft', 'message_id' => 'pg.c8.def@example.com'), $dsn), 'another returned message counts');
+	pg_assert_false(ws_mail_fetch_bounce_known(array('kind' => 'hard', 'message_id' => 'pg.c7.abc@example.com'), $dsn), 'another kind counts');
+	pg_assert_false(ws_mail_fetch_bounce_known(null, $dsn), 'no record yet');
+	pg_assert_false(ws_mail_fetch_bounce_known(array('kind' => 'soft', 'message_id' => ''), array('kind' => 'soft', 'original_id' => '')), 'a report naming no message is never taken for another');
+	pg_assert_true(ws_mail_fetch_bounce_known(array('kind' => 'hard', 'message_id' => str_repeat('a', 255)), array('kind' => 'hard', 'original_id' => str_repeat('a', 300))), 'a long id as its column keeps it');
+}

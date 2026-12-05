@@ -426,7 +426,34 @@ function ws_mail_fetch_records_bounce($box, $raw)
         return false;
     }
 
-    return pg_mail_bounce_record_dsn(pg_mail_parse_dsn($raw));
+    $dsn = pg_mail_parse_dsn($raw);
+    $match = pg_mail_bounce_dsn_match($dsn, pg_mail_bounce_key());
+
+    // The same report read again (a held mail before it keeps the position,
+    // or a renumbered folder's date search finds it) is taken without a
+    // second record: each soft one counted again blocked the address.
+    if (($match !== null) && ws_mail_fetch_bounce_known(pg_mail_bounce_row($match['address']), $dsn)) {
+        return true;
+    }
+
+    return pg_mail_bounce_record_dsn($dsn);
+}
+
+/**
+ * Whether a bounce report is the one the address's record already holds:
+ * the same returned message and the same kind. Pure.
+ *
+ * @param array|null $row mail_bounces row (kind, message_id), null for none
+ * @param array      $dsn pg_mail_parse_dsn() (kind, original_id)
+ * @return bool
+ */
+function ws_mail_fetch_bounce_known($row, $dsn)
+{
+    // Kept cut to its column (pg_mail_bounce_record()).
+    $original = substr(trim((string) ($dsn['original_id'] ?? '')), 0, 255);
+
+    return is_array($row) && ($original !== '') && ((string) ($row['message_id'] ?? '') === $original)
+        && ((string) ($row['kind'] ?? '') === (string) ($dsn['kind'] ?? ''));
 }
 
 /**
