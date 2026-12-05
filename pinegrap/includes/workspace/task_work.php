@@ -353,7 +353,10 @@ function ws_task_checklist_detail($viewer, $task, $can_edit)
                 'author'  => $author,
                 'count'   => count(ws_checklist_items($message['body'])),
                 'url'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $message['id'],
-                'html'    => ws_checklist_only_html($viewer, $message['body'], $checks[(int) $message['id']] ?? array(), ws_can_post_channel($viewer, $channel) && ws_interact_ready()),
+                // Ticked where ws_check_check() lets it be: not in an earlier
+                // version of the conversation.
+                'html'    => ws_checklist_only_html($viewer, $message['body'], $checks[(int) $message['id']] ?? array(),
+                    ws_can_post_channel($viewer, $channel) && ws_interact_ready() && !(function_exists('ws_message_in_past') && ws_message_in_past($message))),
             );
         } else {
             // The count still includes it; the reader only cannot open it.

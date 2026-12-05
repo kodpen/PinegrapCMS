@@ -196,3 +196,16 @@ function test_workspace_task_work_detail_names_a_guest_author()
 
 	pg_assert_same('Guest 12', $result['author'] ?? null, (string) ($result['error'] ?? ''));
 }
+
+// A list in an earlier version of the conversation cannot be ticked
+// (ws_check_check()), so the drawer draws it without tick boxes.
+function test_workspace_task_work_detail_past_message_is_read_only()
+{
+	$result = workspace_task_work_hunt_run('detail_past_message');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(0, strpos((string) ($result['html'] ?? ''), '[read-only]'), (string) ($result['error'] ?? $result['html']));
+}
