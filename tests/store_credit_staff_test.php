@@ -148,3 +148,20 @@ function test_store_credit_staff_money_shows_the_symbol_once()
 	pg_assert_same('&lt;b&gt;TL&lt;/b&gt;' . pg_format_number(1, 2), pg_credit_staff_money(100, '<b>TL</b>'), 'markup shows as text');
 	pg_assert_same('&lt;i&gt;' . pg_format_number(1, 2), pg_credit_staff_money(100, '&lt;i&gt;'), 'an escaped tag stays text');
 }
+
+/**
+ * Every credit kind keeps its own name: a referral reward used to read
+ * "Gift card" on the customer's screen and on the gift card screen.
+ */
+function test_store_credit_staff_kind_label_names_every_credit_kind()
+{
+	pg_assert_same(lang('Referral'), pg_credit_staff_kind_label('referral'), 'referral reward');
+	pg_assert_same(lang('Reward points'), pg_credit_staff_kind_label('points'));
+	pg_assert_same(lang('Refund'), pg_credit_staff_kind_label('refund'));
+	pg_assert_same(lang('Issued by staff'), pg_credit_staff_kind_label('manual'));
+	pg_assert_same(lang('Gift card'), pg_credit_staff_kind_label('gift'));
+	pg_assert_same(lang('Gift card'), pg_credit_staff_kind_label(''), 'no kind');
+
+	$html = pg_credit_staff_gift_card_info_html(array('kind' => 'referral', 'reason' => '', 'expires_at' => 0), '#9');
+	pg_assert_contains(h(lang('Referral')), $html, 'the gift card screen names it too');
+}

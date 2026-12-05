@@ -332,6 +332,8 @@ function pg_credit_staff_kind_label($kind)
             return lang('Refund');
         case 'manual':
             return lang('Issued by staff');
+        case 'referral':
+            return lang('Referral');
     }
 
     return lang('Gift card');
