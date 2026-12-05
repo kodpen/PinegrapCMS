@@ -397,7 +397,7 @@ function ws_highlight_stamps($before, $after)
  * @param array   $people    user id => name, tone
  * @param array   $rights    message id => can_react, writer, may_delete
  * @return array message id => [ id, quote, occurrence, scope, note, user_id,
- *               name, tone, mine, can_remove ]
+ *               name, tone, mine, can_remove, can_note ]
  */
 function ws_highlights_map_rows($rows, $viewer_id, $people, $rights)
 {
@@ -425,6 +425,7 @@ function ws_highlights_map_rows($rows, $viewer_id, $people, $rights)
             'tone'       => (int) ($person['tone'] ?? 0),
             'mine'       => $mine,
             'can_remove' => ws_highlight_can_remove($viewer_id, array('scope' => $scope) + $row, (array) ($rights[$message_id] ?? array())),
+            'can_note'   => ws_highlight_can_note($viewer_id, array('scope' => $scope) + $row, !empty($rights[$message_id]['can_react'])),
         );
     }
 

@@ -45,3 +45,27 @@ function test_workspace_highlights_hunt_read_only_all_keeps_its_scope()
 	pg_assert_true(ws_highlight_make_check(array('same' => null) + $base)['ok'], 'a new "me" one');
 	pg_assert_true(ws_highlight_make_check(array('same' => $everyone, 'can_react' => true) + $base)['ok'], 'where he may react, "all" becomes "me"');
 }
+
+// The card offers Add note / Edit note only where the server writes it:
+// never on his "For everyone" one where he may no longer react.
+function test_workspace_highlights_hunt_card_offers_a_note_only_where_written()
+{
+	$rows = array(
+		array('id' => 1, 'message_id' => 50, 'user_id' => 10, 'scope' => 'all', 'quote' => 'cat', 'occurrence' => 0, 'note' => ''),
+		array('id' => 2, 'message_id' => 50, 'user_id' => 10, 'scope' => 'me', 'quote' => 'dog', 'occurrence' => 0, 'note' => ''),
+		array('id' => 3, 'message_id' => 51, 'user_id' => 10, 'scope' => 'all', 'quote' => 'cat', 'occurrence' => 0, 'note' => ''),
+		array('id' => 4, 'message_id' => 51, 'user_id' => 12, 'scope' => 'all', 'quote' => 'dog', 'occurrence' => 0, 'note' => ''),
+	);
+	$rights = array(
+		50 => array('can_react' => false, 'writer' => false, 'may_delete' => false),
+		51 => array('can_react' => true, 'writer' => false, 'may_delete' => false),
+	);
+	$map = ws_highlights_map_rows($rows, 10, array(), $rights);
+
+	pg_assert_same(array(false, true), array_column($map[50], 'can_note'), 'read-only "all", his own "me"');
+	pg_assert_same(array(true, false), array_column($map[51], 'can_note'), 'his "all" where he reacts, another person\'s');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_highlights.js');
+	pg_assert_contains('if (one.can_note) {', $script, 'the card reads can_note');
+	pg_assert_false(strpos($script, 'if (one.mine) {') !== false, 'not every highlight of his');
+}

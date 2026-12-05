@@ -440,7 +440,9 @@
 
             var tools = h.el('div', 'ws-hl-card-tools');
 
-            if (one.mine) {
+            // Only where the server writes it (ws_highlight_can_note()):
+            // his own, and an "all" one only where he may still react.
+            if (one.can_note) {
                 tools.appendChild(press('pg-button pg-button-quiet pg-button-sm', one.note ? h.t('hl_edit_note') : h.t('hl_add_note'), '', function () {
                     noteForm(row, tools, one, body);
                 }));
