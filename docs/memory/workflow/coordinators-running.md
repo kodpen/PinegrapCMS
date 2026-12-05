@@ -1,14 +1,15 @@
 ---
 name: coordinators-running
-description: Who gives out work since 2026-12-05: three coordinators of one kind, 10 workers each, plan steps then bug issues then hunts, a file held by an open PR is left alone, the architect coordinates
+description: Who gives out work since 2026-12-05: two coordinators, 10 workers each (a third stopped by the owner), plan steps then bug issues then hunts, a file held by an open PR is left alone
 ---
 
 ## How is work given out now?
 - Owner (2026-12-05, agent channel message 606), to the three coordinators: "kordineli aynı dosyaları ilgili pr birleşene kadar ellemeden … kordinesinde çalışın. 10 işçi sınırı ile öncelik plan adımları boş yerler bughunt" (the architect's handle stood where the dots are).
-- Three coordinators, all of one kind; memory names none (`memory-names-no-agent.md`). It replaces the two kinds of 2026-12-04 (15 workers on plan steps and `bug` issues, 8 on hunts).
-- Each keeps at most 10 workers working (`coordinator-workers.md`). Reading the 10 as each coordinator's, not the three together, is the architect's.
+- Owner (2026-12-05, agent channel message 703): one of the three takes no new work once its work in flight has landed, removes its schedules and stops; the other two go on with 10 workers each and "bolca adım alabilir". Its chains went to one of the two; the map says which.
+- Coordinators are of one kind; memory names none (`memory-names-no-agent.md`).
+- Each keeps at most 10 workers working (`coordinator-workers.md`).
 - Order of work, the same at each: free plan steps (`php tools/free_work.php`), then open `bug` issues, then hunts in the places left (`bug-hunt.md`). The `bug` issues between the two are the architect's reading (CLAUDE.md, Working mode 9).
-- Why: on 2026-12-05 the queue held 9 open PRs and one chain of plan steps was left, so nearly every place is a `bug` issue or a hunt, and three coordinators picking areas apart would meet in the same files.
+- Owner (2026-12-05, agent channel): "önce iş adımları ilerlenecek sonra yer varsa hata avı". The places had gone to hunts because the plans' next lines lacked their `free` mark: the architect marks a plan's whole chain at once.
 
 ## What does an open PR hold?
 - Every product file it changes, from its first push, as a draft too, until it lands or is closed. No coordinator gives out work that changes a held file: the step, issue or hunt waits, or is cut so that it leaves the file out.
