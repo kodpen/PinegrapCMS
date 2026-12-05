@@ -97,7 +97,7 @@ function test_construction_public_links_name_template_pages()
 {
 	$keys = array(
 		'home', 'services', 'sectors', 'process', 'safety', 'about', 'team', 'faq',
-		'projects', 'project', 'project_new', 'quote', 'quote_view', 'my_quotes', 'privacy',
+		'projects', 'project', 'project_new', 'quote', 'book_online', 'quote_view', 'my_quotes', 'privacy',
 		'careers', 'job', 'application', 'my_applications',
 		'contact', 'newsletter', 'blog', 'blog_post', 'search', 'my_account', 'login', 'register',
 	);

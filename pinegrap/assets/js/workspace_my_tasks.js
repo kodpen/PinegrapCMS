@@ -170,6 +170,17 @@
             head.appendChild(noticeDot(h, h.t('mt_notices', notice), 'ws-mt-dot'));
         }
 
+        // The channel's own column, named apart from its status, as a quiet
+        // chip (channel_stages.php).
+        if (task.stage_chip) {
+            var stage = h.el('span', 'ws-stage-chip');
+
+            stage.appendChild(h.el('span', 'ws-cb-dot ws-cb-tone-' + (task.stage_tone || 'gray')));
+            stage.appendChild(h.el('span', 'ws-stage-chip-name', task.stage_chip));
+            stage.title = task.stage_chip;
+            meta.appendChild(stage);
+        }
+
         if (task.due_date) {
             meta.appendChild(h.el('span', 'ws-mt-due' + (late ? ' is-late' : ''), task.due_label));
         }

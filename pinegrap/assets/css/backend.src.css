@@ -21807,6 +21807,11 @@ button.ws-mt-done:focus-visible,
   .ws-mt-row.is-noticed .ws-mt-head > .ws-mt-name {
     flex-basis: calc(100% - 18px);
   }
+  /* A long column chip shrinks instead of pushing the line out. */
+  .ws-mt-meta {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 /* "Add a task…" above the groups of the Mine view: the field of the
    Design examples (a .pg-input label holding its icon and a bare input),
@@ -21896,6 +21901,33 @@ button.ws-mt-done:focus-visible,
 }
 .ws-tr-caret {
   font-size: var(--pg-text-count);
+}
+/* A channel's own column (channel_stages.php): the dot in its tone. */
+.ws-tr-status-dot[class*="ws-cb-tone-"],
+.ws-tr-dot[class*="ws-cb-tone-"]::before {
+  background: var(--ws-cb-tone);
+}
+/* A long column name is cut, so the head keeps its buttons. */
+.ws-tr-anchor {
+  display: inline-flex;
+  min-width: 0;
+}
+.ws-tr-status {
+  max-width: 100%;
+  min-width: 0;
+}
+.ws-tr-status-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A status holding two or more columns, named over their rows. */
+.ws-tr-group {
+  padding: 8px 10px 4px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  text-transform: uppercase;
 }
 .ws-tr-status[aria-expanded="true"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone, var(--pg-tone-gray)) 45%, transparent), 0 0 0 3px color-mix(in srgb, var(--pg-tone, var(--pg-tone-gray)) 16%, transparent);
@@ -22619,6 +22651,36 @@ a.ws-tr-file-name:hover {
 }
 .ws-lb-more {
   --ws-lb-tone: var(--pg-tone-gray);
+}
+/* A channel's own column named where a task shows outside it
+   (channel_stages.php): a gray chip with the column's dot. */
+.ws-stage-chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  max-width: min(100%, 16rem);
+  min-width: 0;
+  height: 20px;
+  overflow: hidden;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pg-tone-gray) 16%, transparent);
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  line-height: 20px;
+  white-space: nowrap;
+}
+.ws-stage-chip > .ws-cb-dot {
+  width: 7px;
+  height: 7px;
+  margin: 0;
+}
+.ws-stage-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ws-cb-labels {
   margin-top: 6px;

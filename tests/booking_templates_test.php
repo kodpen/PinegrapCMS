@@ -41,6 +41,7 @@ function _test_booking_tpl_list()
 		'pinegrap-dealership' => array('test_drive', 'book_online'),
 		'pinegrap-architecture' => array('consultation', 'book_online'),
 		'pinegrap-cityhall' => array('meet', 'book_online'),
+		'pinegrap-construction' => array('quote', 'book_online'),
 	);
 }
 
