@@ -329,3 +329,16 @@ function test_api_form_record_view_max_width_caps_width()
 	pg_assert_same(600, api_form_node_px_width(array('width' => '600', 'maxWidth' => '680')), 'within the cap');
 	pg_assert_same(680, api_form_node_px_width(array('width' => '100%', 'maxWidth' => '680')), 'only the cap in pixels');
 }
+
+// A record view whose own filters close it (an operator outside the list, a
+// value from the address, a field the form lacks) shows no record on its
+// page: visible answers false for every record, though live_when describes
+// only the rows it can.
+function test_api_form_record_view_closed_view_shows_nothing()
+{
+	$source = api_forms_record_view_test_source('api_form_visible_ids');
+	pg_assert_contains("pg_sw_record_filter_clause((int)\$form_page_id, \$frame['view_filters'], ", $source, 'the view\'s own filters, every row');
+
+	pg_assert_contains("'view_filters' => array()", api_forms_record_view_test_source('api_form_frame'), 'the frame keeps them');
+	pg_assert_contains("\$frame['view_filters'] = \$view_filters;", api_forms_record_view_test_source('api_form_frame'), 'from the designed view');
+}
