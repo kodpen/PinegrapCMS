@@ -141,7 +141,7 @@ function pg_visitor_days_from_input($value, $min, $max)
  * $days days before the day of $now. Rows that started earlier are removed.
  *
  * Whole days, so a day is either summarized and removed whole or left whole,
- * and the summary never holds half a day. Counted with strtotime() rather
+ * and the summary never holds half a day. Counted in calendar days rather
  * than 86400-second steps so a daylight saving change does not move the
  * boundary off midnight.
  *
@@ -157,9 +157,11 @@ function pg_visitor_retention_cutoff($days, $now)
         return 0;
     }
 
-    $midnight = strtotime(date('Y-m-d', (int) $now) . ' 00:00:00');
-
-    return (int) strtotime('-' . $days . ' days', $midnight);
+    // Counted on the calendar first, then turned into that day's first
+    // moment: counted back from today's first moment, a day that begins at
+    // 01:00 (the clock springs forward at midnight) moved the boundary to
+    // 01:00 of the day $days back.
+    return (int) strtotime(pg_visitor_day_add(date('Y-m-d', (int) $now), -$days) . ' 00:00:00');
 }
 
 /**

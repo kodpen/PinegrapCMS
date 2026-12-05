@@ -74,6 +74,30 @@ function test_visitor_retention_cutoff_is_midnight_across_dst()
 	}
 }
 
+// Where the clock springs forward at midnight, today starts at 01:00; the
+// boundary counted back from there landed at 01:00 of the day N days back,
+// so without the summary the first hour of that day went a day early.
+function test_visitor_retention_cutoff_is_midnight_after_a_midnight_clock_change()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Africa/Cairo');
+
+	try {
+		// Summer time began at midnight on 25 April 2025.
+		$cutoff = pg_visitor_retention_cutoff(7, mktime(12, 0, 0, 4, 25, 2025));
+
+		pg_assert_same('2025-04-18 00:00', date('Y-m-d H:i', $cutoff), '7 days before 25 April');
+
+		// The day N days back is the one that starts at 01:00.
+		$cutoff = pg_visitor_retention_cutoff(7, mktime(12, 0, 0, 5, 2, 2025));
+
+		pg_assert_same('2025-04-25 01:00', date('Y-m-d H:i', $cutoff), 'its first moment');
+		pg_assert_same('2025-04-24', date('Y-m-d', $cutoff - 1), 'the second before is the day before');
+	} finally {
+		date_default_timezone_set($zone);
+	}
+}
+
 // What the top values do not cover becomes one remainder row, figure by
 // figure.
 function test_visitor_retention_summary_rest_row()
