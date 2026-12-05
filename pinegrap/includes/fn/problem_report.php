@@ -758,6 +758,9 @@ function pg_problem_report_rows(array $report)
         $line = $unreadable;
     } elseif (empty($upgrade['failed'])) {
         $line = lang('No step failed');
+    } elseif (empty($upgrade['failed']['mysql_error'])) {
+        // A timeout, a fatal error or a server the schema cannot be built on.
+        $line = lang(array('string' => '{var:1} stopped', 'vars' => array($upgrade['failed']['version'])));
     } else {
         $line = lang(array('string' => '{var:1} stopped with MySQL error {var:2}', 'vars' => array($upgrade['failed']['version'], $upgrade['failed']['mysql_error'])));
     }

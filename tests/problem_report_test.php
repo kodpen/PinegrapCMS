@@ -369,3 +369,25 @@ function test_problem_report_fold_ipv6_ending_in_colons()
 	pg_assert_same('Feed:: is abstract', pg_problem_report_fold_message('Feed:: is abstract'));
 	pg_assert_same(array('ip'), pg_problem_report_leaks('allow 2a02:4780:12:: denied'));
 }
+
+// A step that stopped without a MySQL error (a timeout, a fatal error) is not told as "MySQL error 0".
+function test_problem_report_card_upgrade_without_mysql_error()
+{
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'The upgrade stopped before it finished.'));
+	$lines = array();
+
+	foreach (pg_problem_report_rows(array('upgrade' => array('failed' => $failed))) as $row) {
+		$lines[$row['name']] = $row['line'];
+	}
+
+	pg_assert_same('2026.11.0 stopped', $lines['Database upgrade']);
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'MySQL error 1062: Duplicate entry'));
+	$lines = array();
+
+	foreach (pg_problem_report_rows(array('upgrade' => array('failed' => $failed))) as $row) {
+		$lines[$row['name']] = $row['line'];
+	}
+
+	pg_assert_same('2026.11.0 stopped with MySQL error 1062', $lines['Database upgrade']);
+}
