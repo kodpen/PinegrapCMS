@@ -835,7 +835,7 @@ function pg_mail_domain_health_card(array $health, $wrap_column = true, array $d
             <div class="pg-list-row"><span class="pg-icon-tile pg-tone-team" aria-hidden="true"><span class="bi bi-' . $name[2] . '"></span></span>
                 <div class="pg-list-row-main">
                     <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($name[0]) . '</span>' . pg_mail_health_badge($line['state']) . '</div>
-                    <div class="pg-text-meta text-break"><code>' . h($name[1]) . '</code></div>
+                    ' . (($health['domain'] !== '') ? '<div class="pg-text-meta text-break"><code>' . h($name[1]) . '</code></div>' : '') . '
                     <div class="pg-text-2 mt-1">' . h(pg_mail_dns_line_text($record, $line)) . '</div>'
             . (($line['found'] !== '') ? '
                     <div class="pg-text-meta text-break mt-1"><span class="me-1">' . h(lang('Found:')) . '</span><code>' . h($line['found']) . '</code></div>' : '')

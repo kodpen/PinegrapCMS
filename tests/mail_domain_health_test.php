@@ -319,3 +319,19 @@ function test_mail_domain_copy_works_without_the_async_clipboard()
 	pg_assert_true(strpos($script, 'document.execCommand("copy")') !== false, 'the old copy is the fallback');
 	pg_assert_true(strpos($script, 'field.select()') !== false, 'the record is selected, so it can be copied by hand');
 }
+
+// Without a sending domain no DNS name exists to show: the card does not
+// print "_dmarc." or "pinegrap._domainkey." as if they were one.
+function test_mail_domain_card_without_a_domain_names_no_record()
+{
+	$line = pg_mail_dns_line('unknown', 'no_domain');
+	$card = pg_mail_domain_health_card(array(
+		'domain' => '', 'selector' => 'pinegrap', 'transport' => 'smtp',
+		'spf' => $line, 'dkim' => $line, 'dmarc' => $line,
+		'rates' => pg_mail_reputation_rates(0, 0, 0),
+	), false);
+
+	pg_assert_true(strpos($card, '<code>_dmarc.</code>') === false, 'no bare _dmarc.');
+	pg_assert_true(strpos($card, '<code>pinegrap._domainkey.</code>') === false, 'no bare selector name');
+	pg_assert_true(strpos($card, '<code></code>') === false, 'no empty name');
+}
