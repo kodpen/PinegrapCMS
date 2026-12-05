@@ -1195,6 +1195,42 @@ function pg_content_proposals_steps_after($steps_json, $ops, $now_fields)
 }
 
 /**
+ * The name of a change's lock, as SQL. GET_LOCK names belong to the whole
+ * database server, so the database is part of the name; hashed, so the name
+ * stays under 64 characters.
+ *
+ * @param int $id
+ * @return string an SQL expression
+ */
+function pg_content_proposals_lock_sql($id)
+{
+    return "CONCAT('pg_cp_', MD5(CONCAT(DATABASE(), ':', " . (int) $id . ")))";
+}
+
+/**
+ * Takes a change's lock: Apply and Dismiss hold it, so two presses of Apply
+ * (or Apply beside Dismiss, or a Workspace answer) decide the change once.
+ * Let go when the request ends, whatever happens.
+ *
+ * @param int $id
+ * @return bool
+ */
+function _pg_cp_lock($id)
+{
+    return (int) db_value("SELECT GET_LOCK(" . pg_content_proposals_lock_sql($id) . ", 10)") === 1;
+}
+
+/**
+ * Lets go of a change's lock.
+ *
+ * @param int $id
+ */
+function _pg_cp_unlock($id)
+{
+    db_value("SELECT RELEASE_LOCK(" . pg_content_proposals_lock_sql($id) . ")");
+}
+
+/**
  * Applies an editor's waiting change to the page: the operations on the
  * page as it is now, the result through the content gate again, one save
  * as the designer (one revision). A change that no longer fits is marked
@@ -1212,6 +1248,21 @@ function pg_content_proposals_apply($user, $id)
         return array('ok' => false, 'error' => lang('Only a Designer or an Administrator can apply a waiting change.'));
     }
 
+    if (!_pg_cp_lock($id)) {
+        return array('ok' => false, 'error' => lang('Somebody else is deciding this change. Try again in a moment.'));
+    }
+
+    $result = _pg_cp_apply_locked($user, $id);
+    _pg_cp_unlock($id);
+
+    return $result;
+}
+
+/**
+ * pg_content_proposals_apply() under the change's lock.
+ */
+function _pg_cp_apply_locked($user, $id)
+{
     $row = pg_content_proposals_get($id);
 
     if (!$row || ((string) $row['status'] !== 'pending')) {
@@ -1293,6 +1344,21 @@ function pg_content_proposals_dismiss($user, $id, $reason)
         return array('ok' => false, 'error' => lang(array('string' => 'The reason can be at most {var:1} characters.', 'vars' => array(PG_CONTENT_PROPOSALS_REASON_MAX))));
     }
 
+    if (!_pg_cp_lock($id)) {
+        return array('ok' => false, 'error' => lang('Somebody else is deciding this change. Try again in a moment.'));
+    }
+
+    $result = _pg_cp_dismiss_locked($user, $id, $reason);
+    _pg_cp_unlock($id);
+
+    return $result;
+}
+
+/**
+ * pg_content_proposals_dismiss() under the change's lock, the reason checked.
+ */
+function _pg_cp_dismiss_locked($user, $id, $reason)
+{
     $row = pg_content_proposals_get($id);
 
     if (!$row || !in_array((string) $row['status'], array('pending', 'stale'), true)) {
@@ -1308,6 +1374,12 @@ function pg_content_proposals_dismiss($user, $id, $reason)
 
     if ($done === false) {
         return array('ok' => false, 'error' => lang('The change could not be dismissed. Try again.'));
+    }
+
+    // Withdrawn by its editor in the meantime (the editor takes no lock):
+    // nobody is told it was dismissed.
+    if (isset(db::$con) && db::$con && (mysqli_affected_rows(db::$con) < 1)) {
+        return array('ok' => false, 'error' => lang('This change is no longer waiting.'));
     }
 
     pg_content_proposals_bell_editor($row, 'dismissed');
