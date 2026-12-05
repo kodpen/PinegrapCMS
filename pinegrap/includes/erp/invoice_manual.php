@@ -864,14 +864,16 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
 
     $totals = $built['totals'];
 
+    $direction = ((string) $invoice['direction'] === 'purchase') ? 'purchase' : 'sales';
+
     // A Turkish e-document knows VAT and the taxes GİB lists, not a second
-    // tax of the store's naming; a sale that carries one stays on paper.
-    if (((int) ($totals['tax2_total'] ?? 0) > 0) && (erp_edoc_active() !== '')) {
+    // tax of the store's naming; a sale that carries one stays on paper. A
+    // supplier's bill never goes to the provider, so it is recorded as it is.
+    if (($direction === 'sales') && ((int) ($totals['tax2_total'] ?? 0) > 0) && (erp_edoc_active() !== '')) {
         erp_tx_rollback();
         return $fail(lang(array('string' => 'The {var:1} on the lines cannot go on an e-document. Take it off, or switch the e-document provider off first.', 'vars' => erp_tax2_name())));
     }
 
-    $direction = ((string) $invoice['direction'] === 'purchase') ? 'purchase' : 'sales';
     $issue_date = (string) $invoice['issue_date'];
     $issue_year = (int) substr($issue_date, 0, 4);
     $series = erp_invoice_series($direction);

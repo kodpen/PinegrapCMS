@@ -104,3 +104,15 @@ function test_erp_manual_invoice_hunt_issue_refuses_a_currency_taken_off()
 	pg_assert_contains('!erp_fx_currency_allowed($currency)', $body);
 	pg_assert_true(strpos($body, '!erp_fx_currency_allowed($currency)') < strpos($body, 'erp_next_number('), 'refused before a number is taken');
 }
+
+// A supplier's bill never goes to the e-document provider, so a second tax on
+// it is recorded while a provider is active; only a sale stays on paper.
+function test_erp_manual_invoice_hunt_second_tax_limit_is_for_sales()
+{
+	$issue = erp_manual_invoice_hunt_body('includes/erp/invoice_manual.php', 'erp_invoice_issue');
+	$api = erp_manual_invoice_hunt_body('includes/erp/api_documents.php', 'erp_api_invoices_issue');
+
+	pg_assert_contains("(\$direction === 'sales') && ((int) (\$totals['tax2_total'] ?? 0) > 0)", $issue);
+	pg_assert_true(strpos($issue, "\$direction = ((string) \$invoice['direction'] === 'purchase')") < strpos($issue, "\$totals['tax2_total']"), 'the direction is read first');
+	pg_assert_contains("((string) \$invoice['direction'] === 'sales') && ((int) (\$built['totals']['tax2_total'] ?? 0) > 0)", $api);
+}
