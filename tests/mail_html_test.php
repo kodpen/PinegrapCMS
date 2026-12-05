@@ -184,6 +184,18 @@ function test_mail_html_at_rule_written_without_a_space_stays()
 	pg_assert_same('', pg_mail_html_sheet('@media-foo (x){p{color:red}} @mediascreen{p{color:red}}'), 'another at-rule whose name only starts with media is still left out');
 }
 
+function test_mail_html_style_element_keeps_its_media()
+{
+	$clean = pg_mail_html_clean('<style media="print">.screen-only{display:none}</style><style media="ALL">.a{color:red}</style>'
+		. '<style media="">.b{color:blue}</style><style media="x{">.c{color:green}</style><p class="screen-only">Read me</p>');
+
+	pg_assert_contains('@media print {.screen-only {display: none}}', $clean, 'a print sheet stays a print sheet: its rules never hide the mail on screen');
+	pg_assert_contains('.a {color: red}', $clean, 'media all: a plain sheet');
+	pg_assert_contains('.b {color: blue}', $clean, 'an empty media: a plain sheet');
+	mail_html_test_absent('green', $clean, 'a media list that does not pass the CSS check leaves its sheet out');
+	mail_html_test_absent('}.screen-only', $clean, 'no print rule outside its @media');
+}
+
 function test_mail_html_nested_at_rules_stop_at_three()
 {
 	$sheet = pg_mail_html_sheet('@media a { @media b { @media c { p { color: red } } } }');

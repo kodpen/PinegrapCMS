@@ -463,7 +463,15 @@ function pg_mail_html_walk($node, $depth, &$state)
         $name = strtolower($child->nodeName);
 
         if ($name === 'style') {
-            $state['sheets'][] = $child->textContent;
+            // A sheet for other media (print) keeps its media list as an
+            // @media block, or its rules would apply on screen too.
+            $media = trim(preg_replace('/\s+/', ' ', (string) $child->getAttribute('media')));
+
+            if (($media === '') || (strtolower($media) === 'all')) {
+                $state['sheets'][] = $child->textContent;
+            } elseif (pg_mail_html_css_ok($media) && (strpos($media, ';') === false)) {
+                $state['sheets'][] = '@media ' . $media . ' {' . $child->textContent . '}';
+            }
 
             continue;
         }
