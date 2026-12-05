@@ -717,15 +717,18 @@ class WsCanvasChartDraw
             }
 
             $b = $a + 2 * M_PI * $value / $total;
-            $gap = (count(array_filter($values)) > 1) ? 0.012 : 0;
-            $large = (($b - $a) > M_PI) ? 1 : 0;
 
             if ($b - $a >= 2 * M_PI - 1e-6) {
                 $b = $a + 2 * M_PI - 0.0001;
             }
 
-            $this->path('slice', 'M' . $point($R, $a + $gap) . 'A' . $R . ' ' . $R . ' 0 ' . $large . ' 1 ' . $point($R, $b - $gap)
-                . 'L' . $point($r, $b - $gap * $R / $r) . 'A' . $r . ' ' . $r . ' 0 ' . $large . ' 0 ' . $point($r, $a + $gap * $R / $r) . 'Z', $colour($i));
+            // The gap between slices, never more than a quarter of a thin slice's inner arc so its arcs keep running forward.
+            $gap = (count(array_filter($values)) > 1) ? min(0.012, ($b - $a) * $r / $R / 4) : 0;
+            $inner = $gap * $R / $r;
+
+            // Each arc's large flag by the turn it draws once the gap is taken off.
+            $this->path('slice', 'M' . $point($R, $a + $gap) . 'A' . $R . ' ' . $R . ' 0 ' . ((($b - $a - 2 * $gap) > M_PI) ? 1 : 0) . ' 1 ' . $point($R, $b - $gap)
+                . 'L' . $point($r, $b - $inner) . 'A' . $r . ' ' . $r . ' 0 ' . ((($b - $a - 2 * $inner) > M_PI) ? 1 : 0) . ' 0 ' . $point($r, $a + $inner) . 'Z', $colour($i));
             $a = $b;
         }
 

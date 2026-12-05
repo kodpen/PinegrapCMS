@@ -371,3 +371,44 @@ function workspace_canvas_chart_plot_top($svg)
 
 	return min(array_map('floatval', $grid[1]));
 }
+
+// The two angles (from the donut's centre) an SVG arc between two points sweeps through, by its flags.
+function workspace_canvas_chart_slice_arcs($d)
+{
+	preg_match_all('/A([\d.]+) [\d.]+ 0 (\d) (\d) ([-\d.]+) ([-\d.]+)/', $d, $arcs, PREG_SET_ORDER);
+
+	return array_map(function ($a) {
+		return array('large' => (int) $a[2], 'sweep' => (int) $a[3]);
+	}, $arcs);
+}
+
+function test_workspace_canvas_chart_donut_slices_keep_their_shape()
+{
+	$v = ws_canvas_guide_values();
+
+	foreach (array(array(1000, 1), array(502, 498), array(498, 502), array(1, 1, 1000)) as $values) {
+		$labels = array_slice(array('A', 'B', 'C'), 0, count($values));
+		$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'donut', 'title' => 'Share', 'labels' => $labels, 'values' => $values))['chart'])['svg'];
+		preg_match_all('/<path id="slice(?:-\d+)?" d="M([-\d.]+) ([-\d.]+)A[^L]* ([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)A[^Z]* ([-\d.]+) ([-\d.]+)Z/', $svg, $slices, PREG_SET_ORDER);
+		preg_match('/<text id="total" x="([\d.]+)" y="([\d.]+)"/', $svg, $total);
+		$cx = (float) $total[1];
+		$cy = (float) $total[2] - 20;
+		pg_assert_same(count($values), count($slices), implode('/', $values) . ': one slice each');
+
+		foreach ($slices as $k => $slice) {
+			$share = $values[$k] / array_sum($values);
+			$turn = function ($x1, $y1, $x2, $y2) use ($cx, $cy) {
+				$t = atan2($y2 - $cy, $x2 - $cx) - atan2($y1 - $cy, $x1 - $cx);
+
+				return ($t < 0) ? $t + 2 * M_PI : $t;
+			};
+			$outer = $turn($slice[1], $slice[2], $slice[3], $slice[4]);
+			$inner = $turn($slice[7], $slice[8], $slice[5], $slice[6]);
+			$arcs = workspace_canvas_chart_slice_arcs($slice[0]);
+
+			pg_assert_true(abs($outer - 2 * M_PI * $share) < 0.05, implode('/', $values) . ' slice ' . $k . ': the outer arc runs forward through its share');
+			pg_assert_true(abs($inner - 2 * M_PI * $share) < 0.08, implode('/', $values) . ' slice ' . $k . ': the inner arc runs back through its share');
+			pg_assert_same(array((int) ($outer > M_PI), (int) ($inner > M_PI)), array($arcs[0]['large'], $arcs[1]['large']), implode('/', $values) . ' slice ' . $k . ': each arc\'s large flag fits its turn');
+		}
+	}
+}
