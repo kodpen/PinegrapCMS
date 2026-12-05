@@ -93,6 +93,26 @@ function test_vitals_p75_inside_one_bucket_reads_the_mean()
 	pg_assert_true(abs($estimate - $true) <= 15, 'within 0.015 of ' . $true . ', got ' . $estimate);
 }
 
+function test_vitals_p75_of_good_and_needs_work_reads_the_good_mean()
+{
+	// Most views without any layout shift, a few with some: the p75 is 0,
+	// not the 0.08 a blind spread over the good bucket's 0-0.1 gives.
+	$values = array_merge(array_fill(0, 85, 0), array_fill(0, 10, 50), array_fill(0, 5, 150));
+
+	list($estimate, $true) = vitals_figures_test_estimate('cls', $values);
+
+	pg_assert_same(0, $true);
+	pg_assert_true($estimate <= 15, 'within 0.015 of 0, got ' . $estimate);
+
+	// Fast pages around 1 s with a fifth needing work.
+	$values = array_merge(range(800, 1200, 5), array_fill(0, 20, 3000));
+
+	list($estimate, $true) = vitals_figures_test_estimate('lcp', $values);
+
+	pg_assert_true(abs($estimate - $true) <= 700, 'within 700 ms of ' . $true . ', got ' . $estimate);
+	pg_assert_true($estimate <= 2500, 'good');
+}
+
 function test_vitals_p75_in_the_poor_bucket_uses_the_sum()
 {
 	// Mostly very slow pages: 8-12 s.
