@@ -460,3 +460,30 @@ function test_workspace_canvas_chart_tile_reads_every_minus_as_a_fall()
 		pg_assert_true(preg_match('/<text id="delta"[^>]*fill="' . $p[$way] . '"/', $svg) === 1, json_encode($delta) . ': written in the ' . $way . ' colour');
 	}
 }
+
+function test_workspace_canvas_chart_axis_labels_never_overlap()
+{
+	$labels = array();
+	$values = array();
+
+	for ($i = 1; $i <= 30; $i++) {
+		$labels[] = 'Day ' . $i;
+		$values[] = 100 + $i;
+	}
+
+	foreach (array('bar', 'line') as $kind) {
+		foreach (array('card', 'square') as $board) {
+			$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => $kind, 'board' => $board, 'title' => 'Orders', 'labels' => $labels, 'values' => $values))['chart'])['svg'];
+			preg_match_all('/<text id="label(?:-\d+)?" x="([\d.]+)"[^>]*font-size="(\d+)"[^>]*>([^<]*)</', $svg, $found, PREG_SET_ORDER);
+			$right = -1;
+
+			pg_assert_true(count($found) >= 2, $kind . ' on ' . $board . ': labels are written');
+
+			foreach ($found as $t) {
+				$half = mb_strlen($t[3]) * $t[2] * 0.56 / 2;
+				pg_assert_true($t[1] - $half > $right, $kind . ' on ' . $board . ': ' . $t[3] . ' clear of the label before it');
+				$right = $t[1] + $half;
+			}
+		}
+	}
+}

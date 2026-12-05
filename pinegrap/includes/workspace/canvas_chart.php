@@ -539,6 +539,16 @@ class WsCanvasChartDraw
         return $h - $m - $this->v['type']['axis']['size'] - 14 - (($chart['note'] !== '') ? $this->v['type']['note']['size'] + $this->v['spacing']['plot_note'] : 0);
     }
 
+    // Whether the label at $i is written: every so many, by the widest label and the room between two, and always the last.
+    private function shown($labels, $i, $room, $least = 1)
+    {
+        $n = count($labels);
+        $widest = max(array_map('mb_strlen', $labels)) * $this->v['type']['axis']['size'] * 0.56;
+        $every = max($least, (int) ceil(($widest + 12) / max($room, 1e-9)));
+
+        return ($i === $n - 1) || (($i % $every === 0) && ($n - 1 - $i >= $every));
+    }
+
     // Gridlines and value labels; returns the top value of the axis.
     private function axis($x0, $x1, $top, $bot, $max)
     {
@@ -628,7 +638,9 @@ class WsCanvasChartDraw
                 }
             }
 
-            $this->text('label', $cx, $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
+            if ($this->shown($chart['labels'], $i, $band)) {
+                $this->text('label', $cx, $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
+            }
 
             if ($i === $mark) {
                 $this->text('value', $cx, $y($totals[$i]) - 14, ws_canvas_chart_number($totals[$i], $this->format), 'label', $this->p['ink'], 'middle');
@@ -668,7 +680,7 @@ class WsCanvasChartDraw
         $every = max(1, (int) ceil($n / 12));
 
         for ($i = 0; $i < $n; $i++) {
-            if (($i % $every === 0) || ($i === $n - 1)) {
+            if ($this->shown($chart['labels'], $i, $X(1) - $X(0), $every)) {
                 $this->text('label', $X($i), $bot + 32, $chart['labels'][$i], 'axis', null, 'middle');
             }
         }
