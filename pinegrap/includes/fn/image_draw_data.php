@@ -151,6 +151,18 @@ function pg_image_draw_data_js_number($n)
 }
 
 /**
+ * A string's length as JavaScript's .length gives it: in UTF-16 units, so
+ * a letter outside the Basic Multilingual Plane (an emoji) counts two.
+ *
+ * @param string $s UTF-8
+ * @return int
+ */
+function pg_image_draw_data_js_length($s)
+{
+    return mb_strlen($s, 'UTF-8') + (int) preg_match_all('/[\x{10000}-\x{10FFFF}]/u', $s);
+}
+
+/**
  * Is a value a column id (a string or number of letters, digits, _ and -)?
  *
  * @param mixed $v
@@ -262,7 +274,7 @@ function pg_image_draw_data_check($d)
 
     $out['title'] = $has('title') ? $d['title'] : '';
 
-    if (!is_string($out['title']) || (mb_strlen($out['title']) > $max['title']) || preg_match('/[\n\r]/', $out['title'])) {
+    if (!is_string($out['title']) || (pg_image_draw_data_js_length($out['title']) > $max['title']) || preg_match('/[\n\r]/', $out['title'])) {
         return $fail('data_title');
     }
 
