@@ -87,10 +87,11 @@ function test_hotel_public_links_name_template_pages()
 }
 
 // The home places the rooms list, the Google reviews and the journal, the
-// widgets the rooms and the standard parts define; this part defines none.
+// widgets the rooms and the standard parts define; this part defines only
+// the getting-here page's places.
 function test_hotel_public_home_widgets()
 {
-	pg_assert_same(array(), _test_htp_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('hotel_places'), array_keys(_test_htp_load()['part']['widgets']), 'only the places list of its own');
 	$widgets = array();
 	foreach (_test_htp_pages() as $key => $p) {
 		$nodes = array();
@@ -99,7 +100,8 @@ function test_hotel_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_rooms', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_rooms', 'google_reviews', 'home_posts'), 'location' => array('hotel_places')),
+		$widgets, 'the home places widgets, the getting-here page its places');
 }
 
 // A row of the rates table for each sample room, its button opening the
