@@ -1377,6 +1377,7 @@
     "{var:1} has no picture. TikTok Shop lists a product only with one.": "{var:1} ürününün resmi yok. TikTok Shop bir ürünü yalnızca resmiyle listeler.",
     "{var:1} has no picture. n11 will not list a product without one.": "{var:1} için görsel yok. n11 görselsiz ürün açmıyor.",
     "{var:1} has no price, so Trendyol is not sent its stock and price.": "{var:1} ürününün fiyatı yok, bu yüzden stoğu ve fiyatı Trendyol'a gönderilmiyor.",
+    "{var:1} has no price, so n11 is not sent its stock and price.": "{var:1} ürününün fiyatı yok, bu yüzden n11'e stoğu ve fiyatı gönderilmedi.",
     "{var:1} has no price.": "{var:1} ürününün fiyatı yok.",
     "{var:1} has no title.": "{var:1} ürününün başlığı yok.",
     "{var:1} has no value for an option the other products of the article have.": "{var:1} ürününde, ürün grubunun diğer ürünlerinde olan bir seçeneğin değeri yok.",

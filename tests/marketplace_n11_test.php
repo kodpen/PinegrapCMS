@@ -546,3 +546,68 @@ function test_marketplace_import_writes_the_district_when_the_column_is_ready()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
 	pg_assert_contains('mp_order_ship_to_district_sql($address)', $source, 'mp_order_ship_to() writes it');
 }
+
+// A product without a price is never sent as 0.00: n11 would sell it for
+// nothing. The product is refused on its own, stock included, like Trendyol
+// refuses it, and the rest of the batch goes.
+function test_marketplace_n11_product_without_a_price_is_refused_not_sent_at_zero()
+{
+	$rows = array(
+		array('product_id' => 7, 'remote_code' => 'FREE-1', 'tracked' => 1, 'quantity' => 3, 'price_major' => 0),
+		array('product_id' => 8, 'remote_code' => 'PAID-1', 'tracked' => 1, 'quantity' => 5, 'price_major' => 12.5),
+	);
+
+	$built = mp_n11_stock_price_skus(array('push_stock' => 1, 'push_price' => 1), $rows);
+
+	pg_assert_same(array('PAID-1'), array_map(function ($sku) { return $sku['stockCode']; }, $built['skus']),
+		'no 0.00 price leaves for n11');
+	pg_assert_true(isset($built['refused'][7]), 'the product is refused with a reason');
+	pg_assert_false(isset($built['refused'][8]), 'the priced product is not refused');
+
+	$stock = mp_n11_stock_price_skus(array('push_stock' => 1, 'push_price' => 0), $rows);
+
+	pg_assert_same(2, count($stock['skus']), 'an account that sends no price sends the stock of both');
+	pg_assert_same(array(), $stock['refused']);
+}
+
+// n11 writes its reasons as strings on some services and as objects on
+// others; a refused batch shows the words, never "Array".
+function test_marketplace_n11_rejected_batch_reads_reasons_given_as_objects()
+{
+	$submitted = mp_n11_task_handle(array('status' => 'REJECT', 'reasons' => array(
+		array('message' => 'Integrator name is missing'),
+		'Too many skus',
+	)), 3);
+
+	pg_assert_false($submitted['ok']);
+	pg_assert_same('Integrator name is missing; Too many skus', $submitted['error']);
+
+	$calls = array();
+	$read = mp_n11_read_task(n11_test_account(), '42', n11_test_fixed_transport(200,
+		json_encode(array('status' => 'REJECT', 'reasons' => array(array('errorMessage' => 'Task expired')))), $calls));
+
+	pg_assert_false($read['ok']);
+	pg_assert_same('Task expired', $read['error']);
+}
+
+// Their amounts come with a point or a comma for the decimals, and a
+// thousands mark beside it must not turn the amount into nothing.
+function test_marketplace_n11_amounts_keep_a_thousands_mark()
+{
+	pg_assert_same(19990, mp_n11_minor(array('p' => '199.90'), 'p'));
+	pg_assert_same(19990, mp_n11_minor(array('p' => '199,90'), 'p'));
+	pg_assert_same(19990, mp_n11_minor(array('p' => 199.9), 'p'));
+	pg_assert_same(123456, mp_n11_minor(array('p' => '1.234,56'), 'p'), 'Turkish thousands mark');
+	pg_assert_same(123456, mp_n11_minor(array('p' => '1,234.56'), 'p'), 'English thousands mark');
+	pg_assert_same(123456700, mp_n11_minor(array('p' => '1.234.567'), 'p'), 'thousands marks only');
+	pg_assert_same(0, mp_n11_minor(array('p' => 'abc'), 'p'));
+}
+
+// A pull that reads to the end of its feed moves the cursor to the end of the
+// window it asked for, never past it: a pass that outlived its window would
+// otherwise step over what changed after the window closed.
+function test_marketplace_n11_cursor_never_passes_the_window_asked_for()
+{
+	pg_assert_same(1000, mp_n11_read_to(1000 * 1000 + 999, 1000), 'a short pass reads to now');
+	pg_assert_same(1060, mp_n11_read_to(1060 * 1000, 2000), 'a slow pass reads to the end of its window');
+}
