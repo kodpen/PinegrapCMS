@@ -60,7 +60,8 @@ function test_workspace_assist_area_of_kind()
 {
 	pg_assert_same('page_info', ws_assist_area_of('page', 'update'));
 	pg_assert_same('page_info', ws_assist_area_of('page', 'read'));
-	pg_assert_same('', ws_assist_area_of('page', 'delete'), 'a deletion is in no area');
+	pg_assert_same('page_info', ws_assist_area_of('page', 'delete'), 'a deletion is the area of its kind');
+	pg_assert_same('', ws_assist_area_of('order', 'delete'), 'a kind in no area has no deletion either');
 	pg_assert_same('records', ws_assist_area_of('form', 'update'));
 	pg_assert_same('products', ws_assist_area_of('stock', 'update'));
 	pg_assert_same('products', ws_assist_area_of('offer', 'update'));
@@ -78,7 +79,7 @@ function test_workspace_assist_levels()
 	pg_assert_same('read', ws_assist_level_min('propose', 'read'));
 	pg_assert_same('propose', ws_assist_level_min('apply', 'propose'));
 	pg_assert_same('off', ws_assist_level_min('apply', 'nonsense'), 'an unknown level counts as off');
-	pg_assert_same(array('off', 'read', 'propose'), ws_assist_levels_offered(), '"Applies" is not offered yet');
+	pg_assert_same(array('off', 'read', 'propose', 'apply'), ws_assist_levels_offered(), '"Applies" is offered');
 }
 
 function test_workspace_assist_presets()
@@ -94,7 +95,8 @@ function test_workspace_assist_presets()
 	pg_assert_same('read', $editor['products']);
 	pg_assert_same('read', $editor['workspace']);
 
-	pg_assert_same('propose', ws_assist_preset_levels('full', 'apply')['products'], 'the highest level offered');
+	pg_assert_same('apply', ws_assist_preset_levels('full', 'apply')['products'], '"Full" reaches "Applies"');
+	pg_assert_same('propose', ws_assist_preset_levels('full', 'propose')['products'], 'as far as the site allows');
 	pg_assert_same('read', ws_assist_preset_levels('full', 'read')['products'], 'no more than the site\'s highest');
 	pg_assert_same('read', ws_assist_preset_levels('editor', 'read')['page_info']);
 	pg_assert_same(array(), ws_assist_preset_levels('other', 'apply'));
@@ -187,13 +189,28 @@ function test_workspace_assist_gate_answer_lines()
 	pg_assert_same('read', ws_assist_gate_answer(array('action_level' => 'apply', 'ceiling' => 'propose', 'never' => true) + $all), 'no later line raises it');
 }
 
+function test_workspace_assist_gate_answer_tier3()
+{
+	$all = array('may_read' => true, 'may_change' => true, 'never' => false, 'kind_level' => 'apply', 'action_level' => 'apply', 'inside' => true, 'ceiling' => 'apply', 'action' => 'update');
+	$three = array('tier' => 3) + $all;
+
+	pg_assert_same('read', ws_assist_gate_answer($three), 'six: tier 3 off in the box is refused');
+	pg_assert_same('read', ws_assist_gate_answer(array('tier3_site' => true) + $three), 'six: the site\'s switch alone does not open it');
+	pg_assert_same('propose', ws_assist_gate_answer(array('tier3_box' => true) + $three), 'six: on in the box only: proposed');
+	pg_assert_same('apply', ws_assist_gate_answer(array('tier3_box' => true, 'tier3_site' => true) + $three), 'six: on in both: applied at once');
+	pg_assert_same('propose', ws_assist_gate_answer(array('tier3_box' => true, 'tier3_site' => true, 'action_level' => 'propose') + $three), 'six raises nothing');
+	pg_assert_same('read', ws_assist_gate_answer(array('action' => 'delete') + $all), 'a deletion is tier 3 when the tier is not given');
+	pg_assert_same('apply', ws_assist_gate_answer(array('tier' => 2, 'tier3_box' => false) + $all), 'tier 2 is not held');
+}
+
 function test_workspace_assist_area_level_and_proposable()
 {
 	$areas = ws_assist_areas_normalize(array('files' => 'off', 'products' => 'propose', 'comments' => 'propose'));
 
 	pg_assert_same('off', ws_assist_area_level($areas, 'file', 'read'));
 	pg_assert_same('propose', ws_assist_area_level($areas, 'stock', 'update'));
-	pg_assert_same('read', ws_assist_area_level($areas, 'page', 'delete'), 'an action in no area');
+	pg_assert_same('read', ws_assist_area_level($areas, 'page', 'add'), 'an action in no area');
+	pg_assert_same('propose', ws_assist_area_level($areas, 'product', 'delete'), 'a deletion takes its kind\'s area level; the gate\'s line six holds it');
 	pg_assert_same('read', ws_assist_area_level($areas, 'order', 'update'), 'a kind in no area');
 
 	$proposable = ws_assist_proposable($areas, 'apply');
@@ -204,6 +221,13 @@ function test_workspace_assist_area_level_and_proposable()
 	pg_assert_false(isset($proposable['task']), 'an area that reads');
 	pg_assert_false(isset($proposable['variant_set']), 'no action yet');
 	pg_assert_same(array(), ws_assist_proposable($areas, 'read'), 'a site that only reads');
+
+	$catalogue = array('product' => array('actions' => array('update', 'delete')), 'page' => array('actions' => array('update')), 'stock' => array('actions' => array('update')));
+	$deleting = ws_assist_proposable($areas, 'apply', true, $catalogue);
+	pg_assert_same(array('update', 'delete'), $deleting['product'], 'tier 3 on: a deletion where the catalogue has one');
+	pg_assert_same(array('update'), $deleting['stock'], 'not where it has none');
+	pg_assert_same(array('update'), $deleting['page'], 'nor on a kind the catalogue gives no deletion');
+	pg_assert_false(in_array('delete', ws_assist_proposable($areas, 'apply', false, $catalogue)['product'], true), 'tier 3 off: no deletion');
 
 	$readable = ws_assist_readable_in(array('file' => 'File', 'page' => 'Page', 'order' => 'Order'), $areas);
 	pg_assert_same(array('page', 'order'), array_keys($readable));
