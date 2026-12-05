@@ -138,6 +138,34 @@ function pg_carrier_webhook_dropped($secrets)
 }
 
 /**
+ * The key a registration is made with. Replacing a registered webhook
+ * because new keys were typed takes a new key and retires the old one: the
+ * keys may be another account's, whose webhook the removal (made with the
+ * new keys) cannot reach, and that webhook keeps posting the old address,
+ * signed with a secret this site no longer has, a firewall offence on every
+ * message. Otherwise the stored key stays, so an address added by hand
+ * after a failed registration keeps working. Pure.
+ *
+ * @param array $secrets   the driver's stored secrets
+ * @param bool  $replacing a registered webhook is replaced for new keys
+ * @return array key ('' when a new one is made), changes (for
+ *               pg_carrier_webhook_secrets_put())
+ */
+function pg_carrier_webhook_next_key($secrets, $replacing)
+{
+    $id = isset($secrets['webhook_id']) ? (string) $secrets['webhook_id'] : '';
+    $token = isset($secrets['webhook_key']) ? (string) $secrets['webhook_key'] : '';
+
+    if (!$replacing || ($id === '') || ($token === '')) {
+        return array('key' => $token, 'changes' => array());
+    }
+
+    $dropped = pg_carrier_webhook_dropped($secrets);
+
+    return array('key' => '', 'changes' => array('webhook_retired' => $dropped['webhook_retired']));
+}
+
+/**
  * @return string 32 hex characters
  */
 function pg_carrier_webhook_new_key()
@@ -746,14 +774,13 @@ function pg_carrier_webhook_sync($key, $decision, $liveform)
         $call($remove, $id);
     }
 
-    if ($token === '') {
-        $token = pg_carrier_webhook_new_key();
-    }
+    $next = pg_carrier_webhook_next_key($settings['secrets'], !empty($decision['secrets']));
+    $token = ($next['key'] !== '') ? $next['key'] : pg_carrier_webhook_new_key();
 
     $answer = $call($register, pg_carrier_webhook_url($key, $token));
     $registered = $answer['success'] && is_string($answer['id']) && ($answer['id'] !== '');
 
-    pg_carrier_webhook_secrets_put($key, array('webhook_id' => $registered ? $answer['id'] : null, 'webhook_key' => $token));
+    pg_carrier_webhook_secrets_put($key, array('webhook_id' => $registered ? $answer['id'] : null, 'webhook_key' => $token) + $next['changes']);
 
     if ($registered) {
         $liveform->add_notice(lang(array(
