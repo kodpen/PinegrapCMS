@@ -165,3 +165,38 @@ function test_visitor_record_rows_in_the_tables()
 	pg_assert_contains('>Kış notları</a><span class="pg-visitors-cell-note text-break">Blog</span>', $html, 'title and form');
 	pg_assert_contains('>/news/gone</a>', $html, 'a deleted record by its address');
 }
+
+// The dashboard's and the API's read groups by recorded name too, and each
+// hourly bucket keeps the name of its first view: one record comes as
+// several rows (its drawing page's name before the landing change, its
+// pretty address, its ?r= address). They are one row, its views added up,
+// named by the record's own address with the most views, ranked again.
+function test_visitor_record_merge_rows_adds_up_one_record()
+{
+	$rows = pg_visitor_record_merge_rows(array(
+		array('page_id' => 2, 'page_name' => 'about', 'item_type' => '', 'item_id' => 0, 'views' => 50, 'label' => 'About'),
+		array('page_id' => 4, 'page_name' => 'blog/my-post', 'item_type' => 'form', 'item_id' => 31, 'views' => 40, 'label' => 'my-post'),
+		array('page_id' => 4, 'page_name' => 'blog-post', 'item_type' => 'form', 'item_id' => 31, 'views' => 45, 'label' => 'my-post'),
+		array('page_id' => 4, 'page_name' => 'blog-post?r=AB12', 'item_type' => 'form', 'item_id' => 31, 'views' => 5, 'label' => 'my-post'),
+		array('page_id' => 4, 'page_name' => 'blog/other', 'item_type' => 'form', 'item_id' => 32, 'views' => 30, 'label' => 'other'),
+	));
+
+	pg_assert_same(3, count($rows), 'one row per record');
+	pg_assert_same(31, (int) $rows[0]['item_id'], 'the record ranks by its whole views');
+	pg_assert_same(90, $rows[0]['views'], 'views added up');
+	pg_assert_same('blog/my-post', $rows[0]['page_name'], 'named by its own address with the most views');
+	pg_assert_same('about', $rows[1]['page_name'], 'a page keeps its row');
+	pg_assert_same(32, (int) $rows[2]['item_id'], 'another record stays apart');
+}
+
+// The record rows read to name the landing pages stop at 5000: a big blog
+// has more record addresses in a month, and the ones kept must be the most
+// viewed, the ones the short landing list shows, not whichever came first.
+function test_visitor_record_views_read_keeps_the_most_viewed()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+	$start = strpos($source, 'function pg_visitor_record_views_read');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('ORDER BY SUM(views) DESC', $body, 'most viewed first before the limit');
+}

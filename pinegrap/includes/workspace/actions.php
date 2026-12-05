@@ -3157,6 +3157,19 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('message' => $payload ? $payload[0] : null));
 
+        // What a delete for everyone would say before it is asked: the
+        // tasks that keep the message's file (ws_message_delete_check()).
+        case 'ws_delete_check':
+            $message = ws_message((int) ($request['message_id'] ?? 0));
+
+            if (!$message) {
+                return ws_action_error(lang('That message could not be found.'));
+            }
+
+            $checked = ws_message_delete_check($viewer, $message);
+
+            return $checked['ok'] ? ws_action_ok(array('kept' => $checked['kept'])) : ws_action_error($checked['error']);
+
         case 'ws_delete':
             $message = ws_message((int) ($request['message_id'] ?? 0));
 
@@ -5987,7 +6000,13 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_task_set_status($viewer, $task, (string) ($request['status'] ?? ''));
+            // The task drawer's status menu names a column of the channel's
+            // own board (channel_stages.php): the column's status through the
+            // same door, the task in that column.
+            $stage_ref = (string) ($request['stage'] ?? '');
+            $result = (ctype_digit($stage_ref) && ((int) $stage_ref > 0))
+                ? ws_task_set_stage($viewer, $task, $stage_ref)
+                : ws_task_set_status($viewer, $task, (string) ($request['status'] ?? ''));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);

@@ -9,8 +9,11 @@
  * memberships and adoptions said as words, about and the questions; the
  * animals by habitat and class with a page each; school and group visit
  * requests the sender follows from their account, with the status and the
- * zoo's answers; events by date from today on; tickets, memberships and
- * adoptions sold when the shop is on; a contact page whose messages become
+ * zoo's answers; events by date from today on; the zoo's calendar by the
+ * month with an event page to book a place; the zoo's Google reviews on
+ * the home page; tickets, memberships that renew the buyer's membership,
+ * adoptions and gifts to conservation sold when the shop is on, with
+ * reviews and stars on each product's page; a contact page whose messages become
  * conversations, the conservation News with its post page, a newsletter,
  * the sign-in and account pages, a staff area (the new animal, event, News
  * and staff directory forms and the visit requests), a help page that
@@ -30,9 +33,12 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()). With the shop on it also gets the Tickets,
- * Memberships and Adoptions groups ('catalog', _pg_tpl_catalog()). Only
- * the shop pages need the shop; the shared parts never link them, and the
- * tickets, memberships and adopt pages say the prices as words.
+ * Memberships, Adoptions and Conservation Gifts groups ('catalog',
+ * _pg_tpl_catalog()). Only the shop pages need the shop; the shared parts
+ * link only the gift page, and only while the shop is on when the template
+ * opens; the tickets, memberships and adopt pages say the prices as words.
+ * Publish switches on what the template needs ('features'): the forms, the
+ * shop, Calendars and Tickets.
  *
  * An animal and an event are records of collection forms: the staff add
  * one on the new animal or new event page and the lists show it at once.
@@ -223,11 +229,13 @@ $zoo_css = implode("\n", array(
 
 return array(
     'name'        => lang('Zoo and Aquarium'),
-    'version'     => '1.0.2',
+    'version'     => '1.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 143,
     'icon'        => 'bi-tree',
-    'description' => lang('A zoo with an aquarium: a home page that opens on today\'s feeding times and keeper talks, the animal spotlight, a numbered park map, the animals by habitat with a page each, tickets, memberships and adoptions sold when the shop is on, school and group visit requests the sender follows from their account, events by date, conservation News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+    // Turned on by Publish when they are off (pg_design_template_features()).
+    'features'    => array('forms', 'commerce', 'calendars', 'tickets'),
+    'description' => lang('A zoo with an aquarium: a home page that opens on today\'s feeding times and keeper talks, the animal spotlight, a numbered park map, the animals by habitat with a page each, tickets, memberships, adoptions and gifts to conservation sold when the shop is on with product reviews, school and group visit requests the sender follows from their account, events by date, a calendar with places to book, the zoo\'s Google reviews, conservation News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The template's
@@ -245,6 +253,7 @@ return array(
         lang('The animals by habitat and class with a page each, and events by date from today on; the staff add both from a form.'),
         lang('School and group visit requests with their own page, status and the zoo\'s answers; with the shop on, tickets, memberships and adoptions are sold.'),
         lang('Conservation News, a newsletter, an inbox, a staff area and a help page that searches the whole site.'),
+        lang('A calendar of keeper experiences and tours whose places come as tickets with a code, memberships that renew the buyer\'s membership, gifts to conservation of any amount, product reviews with stars and the zoo\'s Google reviews.'),
     ),
 
     // Made (or found again) when the template is opened; see _pg_tpl_folders().

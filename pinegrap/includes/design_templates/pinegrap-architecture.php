@@ -9,7 +9,8 @@
  * the projects portfolio with filters by type and location and a page per
  * project with its gallery, facts, brief and credits; a project enquiry and
  * a consultation request the client follows from their account, with the
- * status and the studio's answers; careers with job openings and
+ * status and the studio's answers, and a free first meeting booked online
+ * at a free time beside it; careers with job openings and
  * applications with a portfolio; a contact page whose messages become
  * conversations, the Journal (the blog) with its article page, a
  * newsletter, the sign-in and account pages, a staff area (the new project
@@ -31,7 +32,9 @@
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the studio sends the newsletter to it by
  * hand. There is no catalog: a studio sells its time, quoted per project,
- * and only the address book needs the shop.
+ * and only the address book needs the shop. Publish switches on what the
+ * template needs ('features') and makes the booking page's sample first
+ * meetings and hours ('booking').
  *
  * A project and a job opening are records of their forms, collections: the
  * staff add one on the new project or new job opening page and the lists
@@ -99,6 +102,9 @@ foreach ($architecture_parts as $part) {
 // The services, the process, the team, the awards, the questions and the
 // privacy notice are marked where they are built.
 $search_sections = array(
+    'book_online' => array(
+        '#ai-book-online' => array('ai-book-online', lang('first meeting, free time, consultation, meet an architect, book now')),
+    ),
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, studio, opening hours')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
@@ -193,11 +199,32 @@ $architecture_css = implode("\n", array(
 
 return array(
     'name'        => lang('Architecture & Interiors Studio'),
-    'version'     => '2.0.4',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 97,
     'icon'        => 'bi-rulers',
-    'description' => lang('An architecture and interior design studio: services with a page each, a projects portfolio with filters by type and location and a page per project with its gallery and credits, project enquiries and consultation requests the client follows from their account with the studio\'s answers, careers with job openings and applications, the studio, the team, awards and press, the Journal, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
+    // Switched on at the first Publish where they are off: the enquiry,
+    // consultation, application and contact pages are forms.
+    'features'    => array('forms'),
+    // Sample first meetings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): free, as the
+    // first consultation is, and the staff member's weekly hours within
+    // the studio's.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('First meeting at the studio'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('First meeting on a video call'), 'minutes' => 45, 'price' => 0),
+            array('name' => lang('First visit to your site'), 'minutes' => 90, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:30', '18:30')),
+            2 => array(array('09:30', '18:30')),
+            3 => array(array('09:30', '18:30')),
+            4 => array(array('09:30', '18:30')),
+            5 => array(array('09:30', '18:30')),
+        )),
+    ),
+    'description' => lang('An architecture and interior design studio: services with a page each, a projects portfolio with filters by type and location and a page per project with its gallery and credits, project enquiries and consultation requests the client follows from their account with the studio\'s answers, a free first meeting booked online, careers with job openings and applications, the studio, the team, awards and press, the Journal, a newsletter, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'

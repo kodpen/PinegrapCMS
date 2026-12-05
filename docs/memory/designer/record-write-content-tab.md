@@ -26,7 +26,7 @@ module: record_content
 - Complete, with a reference code, and passing the record page's view filters (`pg_sw_record_filter_clause()`, strict). Not live: the row's "Draft" pill.
 
 ## What does a row do?
-- The host's `openRecord()` (`_pgPagesHost()` in `style_designer.src.js`): switches to the record page's tab, keeps the record as the widget's "Preview as" choice (`_sdPvAsChoose(c, true)`), opens the Preview and sets `_sdRecEdit.want`, so the part `recordedit` turns "Edit content here" on once its read answers without `waits`.
+- The host's `openRecord()` (`_pgPagesHost()` in `style_designer.src.js`): switches to the record page's tab, keeps the record as the widget's "Preview as" choice (`_sdPvAsChoose(c, true)`), opens the Preview and sets `_sdRecEdit.want` with the record's id, so the part `recordedit` turns "Edit content here" on once its read of that record answers without `waits`; a record the page's view filters leave out is not drawn, and the switch stays off for the default record drawn instead.
 - The open record's row (the active page's kept choice for that widget) carries " · open".
 - "New post" / "New record" opens the window of `record-write-new-post.md`.
 

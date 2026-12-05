@@ -9,7 +9,7 @@ description: How many workers a coordinator keeps: 10 working (since 2026-11-29;
 
 ## How many?
 - Each coordinator keeps 10 workers working. Nothing is read from the quota to raise or lower it.
-- Owner (2026-11-29): "koordinatör işçi sınırı 10 olsun", said of a day he found slow. The queue limit of 25 open PRs stays and still stops a start, whatever the count.
+- Owner (2026-11-29): "koordinatör işçi sınırı 10 olsun", said of a day he found slow. The queue limit (`queue-limit.md`) stays and still stops a start, whatever the count.
 - A coordinator for which `coordinators-running.md` gives another number keeps that one, for the time that file describes.
 
 ## What counts as a worker?
@@ -18,7 +18,7 @@ description: How many workers a coordinator keeps: 10 working (since 2026-11-29;
 - Symptom it fixed: on 2026-11-20 a coordinator counted two ready PRs as its workers and started none, and another counted chat windows; places stood empty while steps were free.
 
 ## When fewer than 10?
-- Only while the queue limit (CLAUDE.md, Working mode 8: more than 25 open PRs), a lack of free steps or the limit guard (`coordinator-limits.md`) stops a start.
+- Only while the queue limit (CLAUDE.md, Working mode 8), a lack of free steps or the limit guard (`coordinator-limits.md`) stops a start.
 - Running workers are never stopped to keep the count; starts are staggered, at most one a minute.
 
 Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-limits.md, docs/memory/workflow/coordinators-running.md

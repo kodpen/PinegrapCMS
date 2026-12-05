@@ -314,7 +314,8 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
  */
 function ws_step_assist_form($viewer)
 {
-    if (!function_exists('ws_assist_ready') || !ws_assist_ready()) {
+    // Nor to a person the site's "builders" setting leaves out.
+    if (!function_exists('ws_assist_ready') || !ws_assist_ready() || !ws_assist_site_builder($viewer)) {
         return false;
     }
 
@@ -351,6 +352,11 @@ function ws_step_assist_check($viewer, $config)
 
     if (!empty($problems)) {
         return $fail($problems[0]);
+    }
+
+    // The site may leave the box to designers (assist_site.php).
+    if (!ws_assist_site_builder($viewer)) {
+        return $fail(lang('Only designers may add an assistant\'s job on this site.'));
     }
 
     $assistants = ws_step_assist_assistants($viewer);
