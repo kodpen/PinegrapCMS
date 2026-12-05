@@ -358,6 +358,11 @@ function pg_whatsapp_design_posted($post, $design)
     } elseif (in_array($format, array('IMAGE', 'VIDEO', 'DOCUMENT'), true)) {
         $design['header'] = array('type' => 'HEADER', 'format' => $format);
         $design['header_file'] = array('id' => (int) trim($text('header_file')), 'name' => '', 'size' => 0);
+    } elseif (($format !== 'NONE') && preg_match('/^[A-Z_]{1,20}$/D', $format)) {
+        // A header the designer does not make (a rejected template's
+        // location) is kept, so the check names it rather than the template
+        // being saved and sent without it.
+        $design['header'] = array('type' => 'HEADER', 'format' => $format);
     }
 
     // The buttons come as lists, one entry per row; a row left wholly empty
