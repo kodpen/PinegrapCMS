@@ -12,20 +12,20 @@ module: application_my_reviews
 - The role 3 ladder is unchanged (architect, 2026-11-20): a member with no other right opens the screen by its address, e.g. the reminder's link (sign-in keeps `send_to`).
 
 ## How is the list laid out?
-- A programme a card: name, days left in the round ("The round has ended" at 0), "Round N · X of Y sent", a progress bar, then the queue as rows with a pill: To do (0), Started (1), Sent (2). Conflicts are not listed.
+- A programme a card: name, days left ("The round has ended" at 0), "Round N · X of Y sent", a progress bar, the queue as rows with a pill: To do (0), Started (1), Sent (2). No conflicts.
 
 ## What does the scoring screen show?
 - Shared with the outside juror's page (`application-review-jurors.md`).
-- Two columns (`lg:col-7` / `lg:col-5`): Answers, Scores. Each criterion a 1 to 10 radio segmented control, its weight, a folded Note; the Weighted total under them.
-- Foot: "Send the review" (the one fill, confirmed), Previous and Next (they save what is typed, then move), "I know this applicant" opening a reason card.
-- A sent review, one of a round no longer current, or one whose round is over (`pg_application_review_open()`) is read-only.
+- Two columns (`lg:col-7` / `lg:col-5`): Answers, Scores. Each criterion a 1 to 10 segmented control, its weight, a folded Note; the Weighted total below.
+- Foot: "Send the review" (the one fill, confirmed), Previous and Next (save, then move), "I know this applicant" opening a reason card.
+- A sent review, one of a round no longer current, or one whose round is over (`pg_application_review_open()`) is read-only. A post says why (`pg_application_review_closed_message()`).
 
 ## What does blind review hide?
 - Off: nothing. On: the title is "Entry <entry id>" instead of the reference code; fields with a contact field, `email address` fields and the programme's `blind_fields` read "Hidden" (`pg_application_blind_hides()`).
-- Uploads show as a link to the file (by its folder's access), blind or not. Fields for office use only are never shown to reviewers: they are not the applicant's.
+- Uploads show as a link to the file (by its folder's access), blind or not. Office-use-only fields are never shown: not the applicant's.
 
 ## How are scores saved?
-- `my_reviews.js` posts the form with `autosave=1` on each change (notes after 1.2 s); the answer is JSON and a session or token refusal is JSON too. A save sets status 1 and `scores` (criterion id => {score, note}).
+- `my_reviews.js` posts the form with `autosave=1` on each change (notes after 1.2 s); answers and refusals are JSON. A save sets status 1 and `scores` (criterion id => {score, note}). Nothing typed: a To do stays To do. Sent elsewhere meanwhile: the save fails.
 - Send needs every criterion scored: status 2, `total` = weighted sum × 100, `submitted_at`, an `audit_log` line `score` on `application_entry`, the round's scores recombined (`application-review-ranking.md`), `application.scored` announced (`application-review-report.md`); then the next open entry opens.
 
 ## What does "I know this applicant" do?
