@@ -201,7 +201,11 @@ $school_css = implode("\n", array(
 
 return array(
     'name'        => lang('Private School'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
+    // Switched on at the first Publish where they are off: the designed
+    // forms (events, applications, visits), the calendars (the school
+    // calendar's term dates and days) and the courses (home learning).
+    'features'    => array('forms', 'calendars', 'courses'),
     'framework'   => 'bootstrap5',
     'order'       => 93,
     'icon'        => 'bi-backpack',
