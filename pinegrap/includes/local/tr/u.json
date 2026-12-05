@@ -592,7 +592,7 @@
     "Use transactional only for real transaction and relationship notices (service outage, terms change, delivery schedule); promotional text is sent as commercial.": "İşlemsel amacı yalnız gerçek işlem ve ilişki bildirimleri için kullanın (hizmet kesintisi, sözleşme değişikliği, teslimat düzeni); tanıtım metni ticari amaçla gönderilir.",
     "Use your own branding": "Kendi markanızı kullanın",
     "Use {size} at {fps} ({bytes})": "{size}, {fps} kullan ({bytes})",
-    "Use {var:1} for a .{var:2} file.": "{var:2} dosyası için {var:1} kullanın.",
+    "Use {var:1} for a .{var:2} file.": ".{var:2} dosyası için {var:1} kullanın.",
     "Used": "Kullanıldı",
     "Used Cars": "İkinci El Araçlar",
     "Used Cars Link": "İkinci El Araçlar Bağlantısı",
