@@ -3072,6 +3072,7 @@
     "İşbaşı is not answering at the moment (HTTP {var:1}). Try again in a little while.": "İşbaşı şu anda yanıt vermiyor (HTTP {var:1}). Biraz sonra tekrar deneyin.",
     "İşbaşı no longer has an invoice with this id.": "İşbaşı'nda bu kimlikle bir fatura artık yok.",
     "İşbaşı no longer has the document.": "Belge artık İşbaşı'nda yok.",
+    "İşbaşı no longer lets this e-Archive invoice be cancelled: the cancellation window has passed. Take it back with the return section the consumer signs, recorded here with Return an Invoice.": "İşbaşı bu e-Arşiv faturanın iptaline artık izin vermiyor: iptal süresi geçti. Faturayı tüketicinin imzaladığı iade bölümüyle geri alın ve burada İade Faturası Kes ile kaydedin.",
     "İşbaşı password": "İşbaşı parolası",
     "İşbaşı refuses it until the invoice has been processed; ask after its status first.": "Fatura işlenene kadar İşbaşı iptali kabul etmiyor; önce durumunu sorgulayın.",
     "İşbaşı returned no document content.": "İşbaşı belge içeriği döndürmedi.",
