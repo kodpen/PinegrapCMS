@@ -994,6 +994,54 @@ function test_payment_iyzico_pay_with_iyzico_return_takes_the_payment()
 	pg_assert_same(array(lang(array('string' => 'Pay with Iyzico has been completed by {var:1} {var:2} ({var:3}).', 'vars' => array('Ayşe', 'Yılmaz', 'ayse@example.com')))), $answer['log']);
 }
 
+// iyzico answers the request with success and tells the payment's own result
+// in paymentStatus: a card refused on its page (FAILURE) or a 3-D Secure the
+// buyer never finished (INIT_THREEDS) still carries a payment id and a price.
+function test_payment_iyzico_pay_with_iyzico_return_needs_a_successful_payment()
+{
+	$cases = array(
+		'refused on the page' => array('FAILURE', array('errorCode' => '10051', 'errorMessage' => 'Kart limiti yetersiz')),
+		'3-D Secure unfinished' => array('INIT_THREEDS', array()),
+		'callback only'       => array('CALLBACK_THREEDS', array()),
+	);
+
+	foreach ($cases as $label => $case) {
+		$http = payment_iyzico_test_http(array('/payment/iyzipos/checkoutform/auth/ecom/detail' => payment_iyzico_test_success(array_merge(array(
+			'paymentId' => '9005', 'installment' => 1, 'paidPrice' => 107.14, 'paymentStatus' => $case[0]), $case[1]))));
+
+		$answer = pg_payment_answer('complete', pg_payment_pay_with_iyzico_complete_with(payment_iyzico_test_order(), 10714, array('token' => 'tok-1'), payment_iyzico_test_pwi_state(), payment_iyzico_test_settings()));
+
+		pg_assert_false($answer['success'], $label . ': not paid');
+		pg_assert_same(lang('Payment could not be verified. Please try again.'), $answer['error'], $label);
+		pg_assert_same(1, count($http->posts), $label . ': nothing to cancel');
+		pg_assert_contains('9005', $answer['log'][0], $label);
+		pg_assert_contains($case[0], $answer['log'][0], $label);
+	}
+
+	payment_iyzico_test_http(array('/payment/iyzipos/checkoutform/auth/ecom/detail' => payment_iyzico_test_success(array(
+		'paymentId' => '9006', 'installment' => 1, 'paidPrice' => 107.14, 'paymentStatus' => 'SUCCESS'))));
+	$answer = pg_payment_answer('complete', pg_payment_pay_with_iyzico_complete_with(payment_iyzico_test_order(), 10714, array('token' => 'tok-1'), payment_iyzico_test_pwi_state(), payment_iyzico_test_settings()));
+	pg_assert_true($answer['success'], 'SUCCESS is paid');
+}
+
+function test_payment_iyzico_pay_with_iyzico_return_reads_the_fraud_status()
+{
+	payment_iyzico_test_http(array('/payment/iyzipos/checkoutform/auth/ecom/detail' => payment_iyzico_test_success(array(
+		'paymentId' => '9007', 'installment' => 1, 'paidPrice' => 107.14, 'paymentStatus' => 'SUCCESS', 'fraudStatus' => -1))));
+	$answer = pg_payment_answer('complete', pg_payment_pay_with_iyzico_complete_with(payment_iyzico_test_order(), 10714, array('token' => 'tok-1'), payment_iyzico_test_pwi_state(), payment_iyzico_test_settings()));
+
+	pg_assert_false($answer['success'], 'rejected as fraud');
+	pg_assert_same(lang('Payment was found to be risky and rejected.'), $answer['error']);
+	pg_assert_same(array(lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array('9007')))), $answer['log']);
+
+	payment_iyzico_test_http(array('/payment/iyzipos/checkoutform/auth/ecom/detail' => payment_iyzico_test_success(array(
+		'paymentId' => '9008', 'installment' => 1, 'paidPrice' => 107.14, 'paymentStatus' => 'SUCCESS', 'fraudStatus' => 0))));
+	$answer = pg_payment_answer('complete', pg_payment_pay_with_iyzico_complete_with(payment_iyzico_test_order(), 10714, array('token' => 'tok-1'), payment_iyzico_test_pwi_state(), payment_iyzico_test_settings()));
+
+	pg_assert_true($answer['success'], 'held for review, paid');
+	pg_assert_same(lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array('9008'))), $answer['log'][0]);
+}
+
 function test_payment_iyzico_pay_with_iyzico_installment_charge()
 {
 	payment_iyzico_test_http(array('/payment/iyzipos/checkoutform/auth/ecom/detail' => payment_iyzico_test_success(array(

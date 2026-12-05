@@ -857,6 +857,7 @@
     "Pay with iyzico is offered": "iyzico ile ödeme sunuluyor",
     "Pay with iyzico payment was not accepted: code {var:1}, message {var:2}": "iyzico ile Öde ödemesi kabul edilmedi: kod {var:1}, mesaj {var:2}",
     "Pay with iyzico payment {var:1} does not match order #{var:2}: the order totals {var:3}, the payment was started for {var:4}, iyzico took {var:5} in {var:6} installments.": "iyzico ile Öde {var:1} numaralı ödeme #{var:2} numaralı siparişle uyuşmuyor: sipariş toplamı {var:3}, ödeme {var:4} için başlatıldı, iyzico {var:6} taksitte {var:5} tahsil etti.",
+    "Pay with iyzico payment {var:1} for order #{var:2} was not completed: payment status {var:3}, code {var:4}, message {var:5}.": "Pay with iyzico ödemesi {var:1} (sipariş #{var:2}) tamamlanmadı: ödeme durumu {var:3}, kod {var:4}, mesaj {var:5}.",
     "Pay with your PayPal account": "PayPal hesabınızla ödeyin",
     "Pay with your iyzico account": "iyzico hesabınızla ödeyin",
     "PayPal": "PayPal",

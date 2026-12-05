@@ -1359,6 +1359,35 @@ function pg_payment_pay_with_iyzico_complete_with($order, $amount, $return, $sta
     $installment = (int) $retrieved->getInstallment();
     $paid_cents = (int) round((float) $retrieved->getPaidPrice() * 100);
     $payment_id = (string) $retrieved->getPaymentId();
+    $payment_status = $retrieved->getPaymentStatus();
+    $fraud_status = $retrieved->getFraudStatus();
+
+    // The status above is the request's; the payment's own result is
+    // paymentStatus. A card refused on iyzico's page (FAILURE) or a 3-D
+    // Secure the buyer never finished (INIT_THREEDS) still answers with a
+    // payment id and the price, but no money was taken. An answer without
+    // the field is read as before.
+    if (($payment_status !== null) && (strtoupper(trim((string) $payment_status)) !== 'SUCCESS')) {
+        $log[] = pg_log_lang(array('string' => 'Pay with iyzico payment {var:1} for order #{var:2} was not completed: payment status {var:3}, code {var:4}, message {var:5}.', 'vars' => array(
+            ($payment_id !== '') ? $payment_id : '-',
+            $order_id,
+            mb_substr((string) $payment_status, 0, 40),
+            (string) $error_code,
+            (string) $error_message,
+        )));
+
+        return pg_payment_failure_logged(lang('Payment could not be verified. Please try again.'), $log);
+    }
+
+    if ($fraud_status === -1) {
+        $log[] = pg_log_lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array($payment_id)));
+
+        return pg_payment_failure_logged(lang('Payment was found to be risky and rejected.'), $log);
+    }
+
+    if ($fraud_status === 0) {
+        $log[] = pg_log_lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array($payment_id)));
+    }
 
     // The order must still total what the payment was started for, and iyzico
     // must have taken at least that (more only as an instalment charge).
