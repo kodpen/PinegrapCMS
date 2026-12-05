@@ -383,6 +383,32 @@ function test_dashboard_v2_shop_salesmap_free_orders_are_not_no_sales()
 	pg_assert_false(isset(((array) $data['shades'])['TR-06']), 'no step without revenue');
 }
 
+// A country the store's countries table does not list is collected under
+// its code alone (an imported order to Germany on a store listing only its
+// own country); its row and tip name the country, not "DE".
+function test_dashboard_v2_shop_salesmap_world_names_a_country_missing_from_the_table()
+{
+	$collect = array(
+		'status' => 'ok', 'home' => 'US', 'home_name' => 'United States', 'home_map' => '',
+		'periods' => array('d30' => array(
+			'total' => 30000, 'count' => 3,
+			'countries' => array(
+				'US' => array('code' => 'US', 'name' => 'United States', 'total' => 20000, 'count' => 2),
+				'DE' => array('code' => 'DE', 'name' => 'DE', 'total' => 10000, 'count' => 1),
+			),
+			'regions' => array(),
+		)),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/', 6, true);
+	$name = pg_geo_country_label('', 'DE');
+
+	pg_assert_true($name !== 'DE', 'the code has a name');
+	pg_assert_same($name, $data['rows'][1]['text'], 'the row names the country');
+	pg_assert_same($name, explode("\n", $data['places'][1]['text'])[0], 'so does its tip');
+	parse_str((string) parse_url($data['rows'][1]['url'], PHP_URL_QUERY), $query);
+	pg_assert_same('DE', $query['billing_country_code'] ?? null, 'the link still opens that country');
+}
+
 // The cards read the widgets' own queries: one definition of an order, an
 // offer list and a currency list.
 function test_dashboard_v2_shop_cards_share_the_widget_queries()
