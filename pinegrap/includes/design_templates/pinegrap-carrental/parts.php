@@ -257,23 +257,32 @@ $car_rate = function ($key) use ($cars, $money) {
 
 // The desks a car is collected from and returned to, in the order the
 // locations page lists them. 'hours' are the desk's opening hours; a car
-// may be returned to any desk.
+// may be returned to any desk. 'lat' and 'lng' place the desk on the
+// locations page's map and 'way' is how to find it there: both go into
+// the Rental Desks collection's sample records, which the staff change
+// afterwards.
 $locations = array(
     'airport' => array('icon' => 'bi-airplane', 'title' => lang('Airport Desk'), 'kind' => lang('Airport'),
         'address' => lang('Arrivals hall, Izmir Airport'),
         'text'    => lang('Our desk is in the arrivals hall: the car waits in the short-stay car park, a two-minute walk away.'),
         'hours'   => array(array(lang('Every day'), lang('Open around the clock'))),
-        'points'  => array(lang('We follow your flight if it is late'), lang('Meet and greet at the exit'), lang('Key box for late returns'))),
+        'points'  => array(lang('We follow your flight if it is late'), lang('Meet and greet at the exit'), lang('Key box for late returns')),
+        'lat' => '38.2924', 'lng' => '27.1570',
+        'way' => lang('Leave customs and turn left: the desk is opposite the café, and the cars wait on level 0 of the short-stay car park.')),
     'city'    => array('icon' => 'bi-buildings', 'title' => lang('City Centre Office'), 'kind' => lang('City'),
         'address' => lang('12 Harbour Street, Izmir'),
         'text'    => lang('Our head office by the ferry pier, with parking for your own car while you travel.'),
         'hours'   => array(array(lang('Monday–Saturday'), '08:00–20:00'), array(lang('Sunday'), '09:00–17:00')),
-        'points'  => array(lang('Your own car parked free while you travel'), lang('Delivery to your hotel in the city'), lang('Business and long-term rentals'))),
+        'points'  => array(lang('Your own car parked free while you travel'), lang('Delivery to your hotel in the city'), lang('Business and long-term rentals')),
+        'lat' => '38.4189', 'lng' => '27.1287',
+        'way' => lang('Two minutes on foot from the ferry pier; drive into the yard behind the office to park your own car.')),
     'coast'   => array('icon' => 'bi-umbrella', 'title' => lang('Coast Office'), 'kind' => lang('Resort'),
         'address' => lang('4 Marina Road, Çeşme'),
         'text'    => lang('A summer desk at the marina, for a car by the day or for the rest of your holiday.'),
         'hours'   => array(array(lang('Every day'), '08:30–21:00')),
-        'points'  => array(lang('Delivery to your holiday home'), lang('Rentals by the day'), lang('Return at the airport at no charge'))),
+        'points'  => array(lang('Delivery to your holiday home'), lang('Rentals by the day'), lang('Return at the airport at no charge')),
+        'lat' => '38.3233', 'lng' => '26.3036',
+        'way' => lang('At the marina gate, beside the harbour master\'s office; the dolmuş from the town square stops in front.')),
 );
 
 // The extras a booking may add. 'price' per currency and 'unit' (a day or
@@ -647,6 +656,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $classes, 
     foreach ($classes as $c) $fleet_links[] = $link($c['title'], '{{page:fleet}}?' . $query(array('class' => $c['title'])), $plain);
     $desk_links = array();
     foreach ($locations as $key => $l) $desk_links[] = $link($l['title'], '{{page:locations}}#cr-loc-' . $key, $plain);
+    $desk_links[] = $link(lang('All desks on the map'), '{{page:locations}}#cr-desk-map', $plain);
     $social = function ($name, $label) use ($el, $icon, $attr) {
         return $el('a', 'link-body-emphasis fs-5', $label, array($icon($name)), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));
     };
@@ -1234,6 +1244,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('staff_bookings', lang('Booking Requests')),
                 $item('staff_enquiries', lang('Business Enquiries')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Desk')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

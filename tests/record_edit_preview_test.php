@@ -198,3 +198,17 @@ function test_record_edit_preview_side_panel()
 	pg_assert_contains("_sdT('Write the {var:1}', [label])", record_edit_preview_cut($part, 'placeholder'));
 	pg_assert_contains("s.el.classList.toggle('pg-re-empty', none);", record_edit_preview_cut($part, 'empty'));
 }
+
+// A row of the "Content" tab or a record made by "New post" names its
+// record: when the Preview draws another one (the record page's view
+// filters leave it out), "Edit content here" stays off for the one drawn.
+function test_record_edit_preview_want_names_the_record()
+{
+	$core = str_replace("\r\n", "\n", record_edit_preview_source('assets/js/style_designer.src.js'));
+	pg_assert_contains("_sdRecEdit.want = { node: '', record: parseInt(id, 10) || 0 };", $core, 'openRecord() names the record it opens');
+
+	$read = record_edit_preview_cut(record_edit_preview_source('assets/js/style_designer_recordedit.js'), 'read');
+	pg_assert_contains('var want = K._sdRecEditWant(false);', $read);
+	pg_assert_contains('if (want && !(want.record && want.record !== id)) {', $read, 'another record drawn: the switch stays off');
+	pg_assert_contains('if (R.read && !R.read.waits) setOn(true);', $read);
+}

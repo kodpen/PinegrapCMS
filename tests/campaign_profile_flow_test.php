@@ -287,3 +287,60 @@ function test_campaign_profile_flow_starting_sites()
 	pg_assert_same(array('email', 11, 'info', 'info@example.com'), array($mail['kind'], $mail['config']['page_id'], $mail['config']['purpose'], $mail['config']['bcc']));
 	pg_assert_same(array(1), array_keys($plan['left']));
 }
+
+// A follower that is off while its chain is on keeps the chain as profiles: a
+// flow would send its mail. A chain all off becomes a paused flow (#13360).
+function test_campaign_profile_flow_off_follower()
+{
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('name' => 'Shipped')),
+		2 => campaign_profile_flow_test_row(2, array('name' => 'How was it', 'enabled' => 0, 'action' => 'email_campaign_sent', 'action_item_id' => 1)),
+		3 => campaign_profile_flow_test_row(3, array('name' => 'Again', 'action' => 'email_campaign_sent', 'action_item_id' => 2)),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(), $plan['flows'], 'no flow sends the follow-up that was off');
+	pg_assert_contains('is off', pg_profile_flow_reason_text($plan['left'][2]));
+	pg_assert_contains('How was it', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('How was it', pg_profile_flow_reason_text($plan['left'][3]));
+
+	$profiles[1]['enabled'] = 0;
+	$profiles[3]['enabled'] = 0;
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(1), array_keys($plan['flows']), 'a chain all off becomes a paused flow');
+	pg_assert_true($plan['flows'][1]['paused']);
+
+	$profiles[1]['enabled'] = 1;
+	$profiles[2]['enabled'] = 1;
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(), $plan['flows'], 'an off follower further down keeps the chain too');
+	pg_assert_contains('is off', pg_profile_flow_reason_text($plan['left'][3]));
+}
+
+// A calendar "before the start" profile is judged by how far ahead its last
+// 30 days' reservations were: one over the Wait box's limit keeps it, and
+// its runs held open until the start count against the open runs (#13361).
+function test_campaign_profile_flow_calendar_ahead()
+{
+	$profiles = array(1 => campaign_profile_flow_test_row(1, array('name' => 'Booked', 'action' => 'calendar_event_reserved', 'action_item_id' => 5,
+		'schedule_base' => 'calendar_event_start_time', 'schedule_period' => 'before', 'schedule_length' => 1)));
+	$convert = function ($stats) use ($profiles) {
+		return pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles, array(1 => $stats)));
+	};
+
+	pg_assert_same(array(1), array_keys($convert(array('made' => 30, 'busiest' => 1, 'ahead' => 30 * 1440, 'farthest' => 60 * 1440))['flows']), 'all within 90 days');
+
+	$far = $convert(array('made' => 30, 'busiest' => 1, 'ahead' => 30 * 1440, 'farthest' => 100 * 1440));
+
+	pg_assert_same(array(), $far['flows'], 'a reservation over 90 days ahead');
+	pg_assert_contains('90 days', pg_profile_flow_reason_text($far['left'][1]));
+
+	$busy = $convert(array('made' => 1000, 'busiest' => 10, 'ahead' => 30 * 1440, 'farthest' => 60 * 1440));
+
+	pg_assert_same(array(), $busy['flows'], 'runs open until the start count');
+	pg_assert_contains('runs open', pg_profile_flow_reason_text($busy['left'][1]));
+
+	pg_assert_same(array(1), array_keys($convert(array())['flows']), 'no reservation in 30 days: nothing to judge by');
+}

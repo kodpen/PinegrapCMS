@@ -109,7 +109,7 @@ function _test_bk_page_keys()
 {
 	return array_merge(array(
 		'home', 'bakes', 'cakes', 'how_to_order', 'wholesale', 'visit', 'about', 'faq',
-		'classes', 'class', 'class_new',
+		'classes', 'class', 'workshops', 'workshop', 'class_new',
 		'cake_order', 'cake_order_view', 'my_cake_orders', 'staff_cake_orders',
 		'class_booking', 'booking_view', 'my_bookings', 'staff_bookings', 'privacy', 'email_reply',
 		'email_cake_order_new', 'email_cake_order_received', 'email_booking_new', 'email_booking_received',
