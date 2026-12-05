@@ -58,7 +58,7 @@ function test_skiresort_assembly_template_offered()
 	}
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!empty($tpl['catalog']), 'the shop\'s catalog');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('minimal', $tpl['look']);
 	pg_assert_same('sky', $tpl['palette']);
@@ -204,10 +204,10 @@ function test_skiresort_assembly_comment_threads()
 	$tpl = _tpl_threads_tpl('pinegrap-skiresort');
 	_tpl_threads_check_no_fixed_block('pinegrap-skiresort', array(
 		'lesson_messages' => 'comments', 'enquiry_messages' => 'comments', 'conversation_replies' => 'comments',
-		'email_comment' => 'comments', 'post_comments' => 'comments',
+		'email_comment' => 'comments', 'post_comments' => 'comments', 'product_reviews' => 'comments',
 	));
 	$labels = array('blog_post' => lang('Comment'), 'lesson_view' => lang('Message'), 'enquiry_view' => lang('Message'),
-		'conversation' => lang('reply'));
+		'conversation' => lang('reply'), 'product' => lang('Review'));
 	foreach ($labels as $key => $label) {
 		$c = _tpl_threads_page($tpl, $key)['comments'];
 		pg_assert_same($label, $c['label'], $key . ': its label');
