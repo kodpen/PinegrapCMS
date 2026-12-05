@@ -515,8 +515,10 @@ function pg_label_shippo_customs($shipment, $account)
 }
 
 /**
- * The rate to buy: the one of the service level asked for, else the
- * cheapest (pg_label_shippo_rate_amount()). Pure.
+ * The rate to buy: the one of the service level asked for, or the cheapest
+ * (pg_label_shippo_rate_amount()) when none is asked. A service level asked
+ * for and not offered is no rate: the customer may have paid for it at
+ * checkout, so another service is never bought in its place. Pure.
  *
  * @param mixed  $rates   a shipment's rates
  * @param string $service a service level token, '' for the cheapest
@@ -534,8 +536,12 @@ function pg_label_shippo_rate_pick($rates, $service)
 
         $token = isset($rate['servicelevel']) ? strtolower(pg_label_shippo_text($rate['servicelevel'], 'token')) : '';
 
-        if (($service !== '') && ($token === $service)) {
-            return $rate;
+        if ($service !== '') {
+            if ($token === $service) {
+                return $rate;
+            }
+
+            continue;
         }
 
         $amount = (float) pg_label_shippo_rate_amount($rate)['amount'];
@@ -846,7 +852,7 @@ function pg_label_shippo_create($shipment, $account)
 
         return array(
             'success' => false,
-            'error'   => lang('Shippo found no rate for this shipment.') . ($words ? ' (' . mb_substr(implode(' ', $words), 0, 300, 'UTF-8') . ')' : ''),
+            'error'   => (($service !== '') ? lang(array('string' => 'Shippo offers no rate of the service level {var:1} for this shipment.', 'vars' => array($service))) : lang('Shippo found no rate for this shipment.')) . ($words ? ' (' . mb_substr(implode(' ', $words), 0, 300, 'UTF-8') . ')' : ''),
             'log'     => array('Shippo shipment ' . $id . ' has no rate.'),
             'raw'     => $read['raw'],
         );

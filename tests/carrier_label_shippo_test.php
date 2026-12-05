@@ -254,6 +254,25 @@ function test_carrier_label_shippo_create_takes_the_asked_service_and_zpl()
 	pg_assert_same('ZPLII', $sent[1]['body']['label_file_type']);
 }
 
+function test_carrier_label_shippo_asked_service_not_offered_buys_nothing()
+{
+	// The method the customer paid for is linked to usps_priority, which
+	// Shippo does not offer for this parcel: no other service is bought.
+	carrier_label_shippo_test_stub(array('POST /shipments/' => array('shipment.json')));
+	$shipment = carrier_label_shippo_test_shipment();
+	$shipment['service'] = 'usps_priority';
+	$answer = pg_label_call('shippo', 'create', array($shipment, carrier_label_shippo_test_account()));
+	$sent = carrier_label_shippo_test_sent();
+	carrier_label_shippo_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear'], 'nothing was bought');
+	pg_assert_contains('usps_priority', $answer['error']);
+	pg_assert_same(array('POST /shipments/'), $sent);
+
+	pg_assert_same(null, pg_label_shippo_rate_pick(array(array('object_id' => 'aaaa1111', 'amount' => '5.00', 'currency' => 'EUR', 'servicelevel' => array('token' => 'dpd_de_classic'))), 'usps_priority'));
+}
+
 function test_carrier_label_shippo_refusals_are_plain()
 {
 	// No rate: nothing is bought.

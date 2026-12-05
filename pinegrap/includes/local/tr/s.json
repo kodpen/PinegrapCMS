@@ -3205,6 +3205,7 @@
     "Shippo is still making the label. Check the Shippo dashboard before trying again.": "Shippo etiketi hâlâ oluşturuyor. Yeniden denemeden önce Shippo panelini kontrol edin.",
     "Shippo made this label as {var:1}.": "Shippo bu etiketi {var:1} olarak oluşturdu.",
     "Shippo needs the country of the shipping address.": "Shippo, teslimat adresinin ülkesini ister.",
+    "Shippo offers no rate of the service level {var:1} for this shipment.": "Shippo bu gönderi için {var:1} hizmet seviyesinde fiyat vermiyor.",
     "Shippo refused the request.": "Shippo isteği reddetti.",
     "Shippo refused to refund this label.": "Shippo bu etiketin iadesini reddetti.",
     "Ships From": "Gönderim Başlangıcı",
