@@ -783,6 +783,28 @@ function test_mcp_client_session_ids()
 	pg_assert_false(pg_mcp_client_session_is_valid("a\r\nX-Injected: 1"), 'no line breaks into a header');
 	pg_assert_false(pg_mcp_client_session_is_valid('a b'));
 	pg_assert_false(pg_mcp_client_session_is_valid(''));
+	pg_assert_false(pg_mcp_client_session_is_valid("abc\n"), 'no line end after the id either');
+}
+
+// A pattern's $ also matches before a final line end, so a name or an id
+// that ends in one has to be refused on its own: a tool name goes into the
+// Mcp-Name header, where a line end cuts the request's headers short.
+function test_mcp_client_a_final_line_end_is_refused()
+{
+	pg_assert_same(null, pg_mcp_client_tool_normalise(array('name' => "search\n"), '{}'), 'a tool name ending in a line end');
+	pg_assert_same(null, pg_mcp_client_task(array('taskId' => "t\n")), 'a task id ending in a line end');
+}
+
+// A server's tool list is somebody else's JSON: a name, title or description
+// that is not text is not taken as the word "Array".
+function test_mcp_client_tool_fields_that_are_not_text()
+{
+	pg_assert_same(null, pg_mcp_client_tool_normalise(array('name' => array('search')), '{}'), 'a name that is a list');
+
+	$tool = pg_mcp_client_tool_normalise(array('name' => 'a', 'title' => array('x'), 'description' => array('y'), 'annotations' => array('title' => 'Search')), '{}');
+
+	pg_assert_same('Search', $tool['title'], 'a title that is not text gives way to the hints\' title');
+	pg_assert_same('', $tool['description'], 'a description that is not text');
 }
 
 function test_mcp_client_headers_strip_line_breaks()
