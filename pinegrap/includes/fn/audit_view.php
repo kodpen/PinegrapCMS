@@ -588,7 +588,7 @@ function pg_audit_view_labels($kind)
             'file'         => lang('File'),
             'offer'        => lang('Offer'),
             'contact'      => lang('Contact'),
-            'api_app'      => lang('Application'),
+            'api_app'      => lang('API application'),
             'api_key'      => lang('API key'),
             'api_device'   => lang('Device'),
             'oauth_client' => lang('OAuth client'),

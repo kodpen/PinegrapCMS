@@ -299,3 +299,15 @@ function test_audit_view_filter_options_by_name()
 	pg_assert_true(isset($options['gone_word']), 'the chosen word is kept');
 	pg_assert_same('gone_word', $options['gone_word']);
 }
+
+// Two record types or actions under one name cannot be told apart in the
+// Type and Action filters.
+function test_audit_view_labels_are_distinct()
+{
+	foreach (array('type', 'action', 'source') as $kind) {
+		$labels = pg_audit_view_labels($kind);
+		pg_assert_same(array_values(array_unique($labels)), array_values($labels), $kind . ' names are distinct');
+	}
+
+	pg_assert_true(pg_audit_view_label('type', 'api_app') !== pg_audit_view_label('type', 'application_entry'), 'an API application is not an application entry');
+}

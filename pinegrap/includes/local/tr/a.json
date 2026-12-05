@@ -4359,6 +4359,7 @@
     "API access key for Unsplash image search. Leave empty to hide the Unsplash tab in the image picker.": "Unsplash görsel arama için API erişim anahtarı. Görsel seçicide Unsplash sekmesini gizlemek için boş bırakın.",
     "API address": "API adresi",
     "API address rule": "API adresi kuralı",
+    "API application": "API uygulaması",
     "API application ({var:1}) was changed.": "API uygulaması ({var:1}) değiştirildi.",
     "API application ({var:1}) was created.": "API uygulaması ({var:1}) oluşturuldu.",
     "API application ({var:1}) was deleted.": "API uygulaması ({var:1}) silindi.",
