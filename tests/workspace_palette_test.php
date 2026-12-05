@@ -32,3 +32,14 @@ function test_workspace_palette_where_names_a_direct_message()
 	pg_assert_contains('ws_palette_where(', $source, 'the message lines name their place through it');
 	pg_assert_contains('ws_direct_other_id(', $source, 'the other person of a direct message');
 }
+
+// The Tasks group asks ws_tasks_list(): its words fold the Turkish i as the
+// other groups' do, so "YANIT" finds "Yanıt hazırla".
+function test_workspace_palette_task_search_folds_the_turkish_i()
+{
+	$source = pg_test_function_source('ws_tasks_list');
+
+	pg_assert_contains("ws_text_like_sql('t.title', ", $source, 'the title is searched through the folding condition');
+	pg_assert_true(strpos($source, "t.title LIKE '%") === false, 'no plain LIKE of its own');
+	pg_assert_contains("REPLACE(REPLACE(CONVERT(t.title USING utf8mb4)", ws_text_like_sql('t.title', 'YANIT', 'utf8mb4'), 'a word with an i letter adds the folded column');
+}
