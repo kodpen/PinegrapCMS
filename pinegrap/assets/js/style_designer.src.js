@@ -7754,6 +7754,26 @@ const StyleDesigner = (function () {
         '.sd-system-wrap.sd-band-right > .sd-shared-inner > .sd-system-template-band { left:auto; right:0; }',
         '.sd-system-template-band .sd-session-chip { border-color:rgba(255,255,255,.7); }',
         '.sd-system-template-band .sd-session-chip.is-on { background:#312e81; border-color:#fff; color:#fff; }',
+        // "Try the form" (_sdCfTryChip()): while on, the band stays shown,
+        // the widget has a green frame and its line, the canvas's own marks
+        // inside it go, and what the rules hide is hidden.
+        '.sd-system-wrap.sd-cf-trying > .sd-shared-inner > .sd-system-template-band { display:inline-flex; }',
+        '.sd-system-template-band .sd-session-chip.sd-cf-try-chip.is-on { background:#198754; border-color:#fff; }',
+        // The frame lies over the form: an outline of the wrapper was hidden
+        // under the form's own boxes.
+        '.sd-system-wrap.sd-cf-trying { position:relative; }',
+        '.sd-system-wrap.sd-cf-trying::after { content:""; position:absolute; inset:0; z-index:38; border:2px solid #198754; pointer-events:none; }',
+        '.sd-cf-try-note { margin:0 0 .5rem; padding:2px 8px; border-radius:3px; background:#d1e7dd; color:#0a3622; font:600 .75rem/1.5 system-ui,-apple-system,sans-serif; }',
+        '.sd-cf-try-note.sd-cf-try-flash { animation:sd-cf-try-flash .6s ease-out; }',
+        '@keyframes sd-cf-try-flash { from { background:#75b798; } to { background:#d1e7dd; } }',
+        // An id's weight, as for sd-state-off: a wrapper made see-through
+        // (display:contents) in a flex row or a nav would stay visible.
+        '.sd-cf-trying .sd-cf-try-off:not(#sd-cf-try-shown), .sd-cf-trying .sd-cf-try-step-off:not(#sd-cf-try-shown) { display:none !important; }',
+        '.sd-cf-trying .sd-chip-row, .sd-cf-trying .sd-tb, .sd-cf-trying .sd-persistent-note, .sd-cf-trying .sd-issue-badge { display:none !important; }',
+        // A legend's wrapper stands between it and the next box, so
+        // Bootstrap's "legend + * { clear:left }" missed it and a radio
+        // group's first answer floated to the right of the floated legend.
+        'fieldset > .sd-wrap:has(> legend) + * { clear:left; }',
         // ─── LOOP AREA ────────────────────────────────────────────────────
         // Visually-distinct repetition zone inside a system widget. Pseudo-elements
         // for the label band + empty drop hint keep the JS render path simple.
@@ -7907,6 +7927,12 @@ const StyleDesigner = (function () {
         '.sd-chip { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 6px; border-radius:3px; color:#fff; font:700 .6rem/1.5 system-ui,-apple-system,sans-serif; letter-spacing:0; text-transform:none; pointer-events:auto; cursor:default; }',
         '.sd-chip-cond { background:#6f42c1; }',
         '.sd-chip-shown { background:#0d6efd; }',
+        // A form field's row, a group or a step with a "Shown when" rule is
+        // drawn at 55 % while the form is not being tried (board C3 line 2;
+        // the part 'formtry' marks them, fade()). Its chip keeps full colour
+        // where it stands in the row or one box down.
+        '.sd-wrap.sd-cf-rule-fade > :not(.sd-tb):not(.sd-chip-row):not(:has(> .sd-chip-row)) { opacity:.55; }',
+        '.sd-wrap.sd-cf-rule-fade > .sd-wrap:has(> .sd-chip-row) > :not(.sd-tb):not(.sd-chip-row) { opacity:.55; }',
         '.sd-chip-off { background:#64748b; letter-spacing:.02em; text-transform:uppercase; }',
         // A placed row over a short element (_sdChipRowSpot()): a dot on its
         // corner, the chips' text in the dot's title.
@@ -13873,6 +13899,70 @@ const StyleDesigner = (function () {
             _sdSessionPreview, _sdSetSessionPreview, '');
     }
 
+    // "Try the form" on a Custom Form widget's band (board C3): off at
+    // every load, kept per widget (sid) for this editor only. While on, the
+    // widget is drawn with a green frame and its line, and the part
+    // 'formtry' runs its controls as on the site; nothing typed enters the
+    // tree. Turning it off forgets what was typed.
+    var _sdCfTrying = {};
+
+    function _sdCfTryChip(doc, refNode, sid) {
+        var on = !!_sdCfTrying[sid];
+        var wrap = doc.createElement('span');
+        wrap.className = 'sd-session-chips sd-cf-try-chips';
+        var b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'sd-session-chip sd-cf-try-chip' + (on ? ' is-on' : '');
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.setAttribute('data-sd-cf-try', '');
+        b.textContent = _sdT('Try the form');
+        b.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        b.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            _sdCfTrySet(sid, refNode, !_sdCfTrying[sid]);
+        });
+        wrap.appendChild(b);
+        return wrap;
+    }
+
+    function _sdCfTrySet(sid, refNode, on) {
+        // While trying nothing is chosen, so no ring or handle lies over
+        // the form; going off chooses the widget again, its band in view.
+        selectedNodes = [];
+        if (on) {
+            _sdCfTrying[sid] = true;
+            selectedNode = null;
+        } else {
+            delete _sdCfTrying[sid];
+            selectedNode = refNode;
+            if (_sdPartLoaded('formtry') && _sdPartApis.formtry && _sdPartApis.formtry.drop) _sdPartApis.formtry.drop(sid);
+        }
+        render();
+    }
+
+    // Whether a form tree holds a "Shown when" rule (a field, group or step).
+    function _sdCfHasShownRule(widgetTree) {
+        return _cfRuleNodesOf(widgetTree).some(function (n) { return !!_cfRulesOf(n).shown_when; });
+    }
+
+    // The widget just drawn while trying: its frame, its line, then the part.
+    function _sdCfTryRun(wrapper, inner, widgetTree, sid) {
+        wrapper.classList.add('sd-cf-trying');
+        var note = inner.ownerDocument.createElement('div');
+        note.className = 'sd-cf-try-note';
+        note.setAttribute('data-sd-band', '1');
+        note.setAttribute('contenteditable', 'false');
+        note.textContent = _sdT('Trying the form. Nothing is sent.');
+        var band = inner.querySelector(':scope > .sd-system-template-band');
+        inner.insertBefore(note, band ? band.nextSibling : inner.firstChild);
+        _sdPartCall('formtry', 'apply', [inner, widgetTree, sid]).catch(function () {
+            delete _sdCfTrying[sid];
+            _sdPartFailed();
+            render();
+        });
+    }
+
     // A shared component's or system widget's name tag: its name and its
     // kind ("Header · Shared", "Cart · System").
     function _sdPartTag(name, sys) {
@@ -14090,6 +14180,8 @@ const StyleDesigner = (function () {
                     band.appendChild(_sdStateChips(doc, node, _condStates, _sdCondStateOf(cached.tree),
                         _sdSetCondCanvasState, 'sd-chips-wrap'));
                 }
+                // A Custom Form: "Try the form" (_sdCfTryChip()).
+                if (_bandKind === 'custom_form' && sid > 0) band.appendChild(_sdCfTryChip(doc, node, sid));
                 inner.appendChild(band);
             }
             var _hasKids = cached.tree.children && cached.tree.children.length > 0;
@@ -14146,6 +14238,10 @@ const StyleDesigner = (function () {
                 _sysWidgetRenderTreeRoot = _prevRoot;
                 // Real records after the card being designed (canvas only).
                 _sdAppendGhosts(doc, inner, sid, cached, _sysCfg);
+                if (_isSysWidget && _sdCfTrying[sid]) _sdCfTryRun(wrapper, inner, cached.tree, sid);
+                else if (_isSysWidget && _bandKind === 'custom_form' && _sdCfHasShownRule(cached.tree)) {
+                    _sdPartCall('formtry', 'fade', [inner, cached.tree]).catch(function () {});
+                }
             }
             // Stamp every rendered descendant with the widget's sid so that
             // querySelector-based lookups (scrollCanvasToNode, selection highlight)
@@ -49740,8 +49836,8 @@ const StyleDesigner = (function () {
         };
         var nav = function (k) {
             return box('<div class="pg-cf-step-nav d-flex gap-2 mt-3 mb-3">' +
-                (k > 0 ? '<button type="button" class="btn btn-outline-secondary" tabindex="-1">' + esc(_sdT('Back')) + '</button>' : '') +
-                (k < total - 1 ? '<button type="button" class="btn btn-primary ms-auto" tabindex="-1">' + esc(_sdT('Next')) + '</button>' : '') +
+                (k > 0 ? '<button type="button" class="btn btn-outline-secondary" tabindex="-1" data-sd-step="back">' + esc(_sdT('Back')) + '</button>' : '') +
+                (k < total - 1 ? '<button type="button" class="btn btn-primary ms-auto" tabindex="-1" data-sd-step="next">' + esc(_sdT('Next')) + '</button>' : '') +
                 '</div>');
         };
         var out = [];
@@ -49765,6 +49861,36 @@ const StyleDesigner = (function () {
             }
         });
         return out;
+    }
+
+    // "Try the form" (the part 'formtry'): the samples above follow the
+    // step shown. `at` is PgFormRules.stepPlace()'s answer, `off[k]` true for
+    // a step a rule hides; `navs` the Back / Next samples by step.
+    /* @pg-site-output */
+    function _sdFormStepSamplesShow(progress, navs, at, off) {
+        (navs || []).forEach(function (nav, k) {
+            if (!nav) return;
+            var back = nav.querySelector('[data-sd-step="back"]'), next = nav.querySelector('[data-sd-step="next"]');
+            if (back) back.hidden = at.prev === -1;
+            if (next) next.hidden = at.next === -1;
+        });
+        if (!progress) return;
+        var line = progress.querySelector('p');
+        if (line) line.textContent = _sdT('Step {var:1} of {var:2}', [String(at.n), String(at.of)]);
+        var bar = progress.querySelector('.progress-bar');
+        if (bar) bar.style.width = (Math.round(10000 * at.n / Math.max(1, at.of)) / 100) + '%';
+        Array.prototype.forEach.call(progress.querySelectorAll('li'), function (li, k) {
+            li.hidden = !!off[k];
+            li.classList.toggle('fw-semibold', k === at.to);
+            li.classList.toggle('text-body-secondary', k !== at.to);
+        });
+    }
+
+    // "Try the form": the boxes `els` show the browser's checks, as the
+    // site's was-validated does.
+    /* @pg-site-output */
+    function _sdFormChecksShow(els) {
+        (els || []).forEach(function (el) { el.classList.add('was-validated'); });
     }
 
     // A form section the server fills, drawn as a sample: the CAPTCHA
@@ -102621,6 +102747,10 @@ const StyleDesigner = (function () {
             _SD_CODE_KEY: _SD_CODE_KEY,
             _backfillIds: _backfillIds,
             _cfAdoptOnDrop: _cfAdoptOnDrop,
+            _cfControlName: _cfControlName,
+            _cfFieldsOf: _cfFieldsOf,
+            _cfIsFormControl: _cfIsFormControl,
+            _cfRulesOf: _cfRulesOf,
             _collab: _collab,
             _collabKey: _collabKey,
             _findNodeAnywhereById: _findNodeAnywhereById,
@@ -102690,6 +102820,8 @@ const StyleDesigner = (function () {
             _sdFocusBind: _sdFocusBind,
             _sdFocusPlace: _sdFocusPlace,
             _sdFocusTakes: _sdFocusTakes,
+            _sdFormChecksShow: _sdFormChecksShow,
+            _sdFormStepSamplesShow: _sdFormStepSamplesShow,
             _sdFrameRowText: _sdFrameRowText,
             _sdFxAttrs: _sdFxAttrs,
             _sdFxCanvas: _sdFxCanvas,
@@ -102697,6 +102829,7 @@ const StyleDesigner = (function () {
             _sdFxSpec: _sdFxSpec,
             _sdFxTakes: _sdFxTakes,
             _sdImgInRatio: _sdImgInRatio,
+            _sdIsFormStepBreak: _sdIsFormStepBreak,
             _sdIsSentence: _sdIsSentence,
             _sdLegacyRegionForget: _sdLegacyRegionForget,
             _sdLineDiff: _sdLineDiff,
