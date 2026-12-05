@@ -378,7 +378,7 @@ $account_widgets = array(
     ),
 
     // My Account: the member's card and menu beside the hire and learning
-    // cards, the orders (tickets, friends and vouchers, drawn only for a
+    // cards, the orders (tickets, friends, gift cards and gifts, drawn only for a
     // member who has any) and the inbox card.
     'my_account' => array(
         'page'   => 'my_account',
