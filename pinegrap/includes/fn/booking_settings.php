@@ -186,6 +186,36 @@ function pg_booking_settings_policy_numbers($posted, $stored)
 }
 
 /**
+ * Whether the Reminders box as posted is refused: a figure that is no whole
+ * number from 1 to 168, or more than three different ones. The reader drops
+ * such a figure (pg_booking_settings_policy_clean()), so a typo saved fewer
+ * reminders, or none, without a word. Empty sends none and is no mistake.
+ * Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function pg_booking_settings_reminders_bad($text)
+{
+    if (!is_scalar($text)) {
+        return true;
+    }
+
+    $hours = array();
+
+    foreach (preg_split('/[\s,;]+/', (string) $text, -1, PREG_SPLIT_NO_EMPTY) as $figure) {
+
+        if ((preg_match('/^\d{1,3}$/', $figure) !== 1) || ((int) $figure < 1) || ((int) $figure > 168)) {
+            return true;
+        }
+
+        $hours[(int) $figure] = true;
+    }
+
+    return count($hours) > 3;
+}
+
+/**
  * The policies from their stored JSON text.
  *
  * @param string $json

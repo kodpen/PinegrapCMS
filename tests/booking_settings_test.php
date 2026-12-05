@@ -132,6 +132,24 @@ function test_booking_settings_deposit_products_keep_named()
 	pg_assert_same(array(), pg_booking_settings_deposit_merge(array(), array()));
 }
 
+// The Reminders box as posted: a figure that is no whole number from 1 to
+// 168, or a fourth one, is refused rather than dropped, which saved "24. 2"
+// as a reminder 2 hours before only and "1 day" as no reminder at all.
+function test_booking_settings_reminders_bad()
+{
+	pg_assert_false(pg_booking_settings_reminders_bad(''), 'empty sends none');
+	pg_assert_false(pg_booking_settings_reminders_bad(' 24, 2 '));
+	pg_assert_false(pg_booking_settings_reminders_bad('168;1 24'));
+	pg_assert_false(pg_booking_settings_reminders_bad('24, 24, 2'), 'a repeat is one reminder');
+	pg_assert_true(pg_booking_settings_reminders_bad('24. 2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('1 day'));
+	pg_assert_true(pg_booking_settings_reminders_bad('0'));
+	pg_assert_true(pg_booking_settings_reminders_bad('200, 2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('-2'));
+	pg_assert_true(pg_booking_settings_reminders_bad('48, 24, 2, 1'), 'up to three');
+	pg_assert_true(pg_booking_settings_reminders_bad(array('x')));
+}
+
 // A price box reads both ways of writing a decimal and stores minor units.
 function test_booking_settings_price()
 {
