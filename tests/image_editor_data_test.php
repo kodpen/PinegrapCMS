@@ -164,10 +164,12 @@ function test_image_editor_data_label_sort()
 // Numbers and axis steps as the chart operation writes them; the guide's values are the Workspace guide's.
 function test_image_editor_data_matches_the_chart_guide()
 {
-	$numbers = array(0, 7, 12.5, 999, 1234, 9999, 10000, 12345, 15250, 250000, 1234567);
+	$numbers = array(0, 7, 12.5, 999, 1234, 9999, 10000, 12345, 15250, 250000, 1234567, 999949, 999960, 1500000, 1200000000, 999500000000, 999960000000, 3400000000000, 1e15);
+	$axes = array(0.25, 12500, 250000, 1250000, 2750000000, 1e15);
 	$maxes = array(0.5, 1, 7, 42, 99, 1500, 15250, 87654);
 	$r = image_editor_data_node('console.log(JSON.stringify({ en: ' . json_encode($numbers) . '.map(function (n) { return M.dataFormat(n, "en"); }),'
 		. ' tr: ' . json_encode($numbers) . '.map(function (n) { return M.dataFormat(n, "tr"); }),'
+		. ' axis: ' . json_encode($axes) . '.map(function (n) { return [M.dataFormat(n, "en", false, true), M.dataFormat(n, "tr", false, true)]; }),'
 		. ' steps: ' . json_encode($maxes) . '.map(function (n) { return M.dataStep(n, 5); }), guide: M.DATA_GUIDE }));');
 
 	if ($r === null) {
@@ -179,6 +181,10 @@ function test_image_editor_data_matches_the_chart_guide()
 	foreach ($numbers as $i => $n) {
 		pg_assert_same(ws_canvas_chart_number($n, 'en'), $r['en'][$i], 'en ' . $n);
 		pg_assert_same(ws_canvas_chart_number($n, 'tr'), $r['tr'][$i], 'tr ' . $n);
+	}
+
+	foreach ($axes as $i => $n) {
+		pg_assert_same(array(pg_image_draw_data_format($n, 'en', false, true), pg_image_draw_data_format($n, 'tr', false, true)), $r['axis'][$i], 'axis ' . $n);
 	}
 
 	foreach ($maxes as $i => $n) {
