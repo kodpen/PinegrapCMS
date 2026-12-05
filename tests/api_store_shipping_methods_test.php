@@ -137,6 +137,62 @@ function test_api_shipping_method_window_and_partial_update()
 	pg_assert_same('1000-01-01 00:00:00', $always['start_time'], 'null is always');
 }
 
+// The other money fields stop at 2147483647; a tier above the unsigned column
+// was cut in silence, and two tiers from one subtotal kept only the last.
+function test_api_shipping_method_base_rates_refuse_what_cannot_be_kept()
+{
+	list(, $error) = api_store_shipping_methods_test_columns(array('name' => 'A', 'base_rates' => array(array('from_subtotal' => 0, 'rate' => 5000000000))));
+	pg_assert_same('base_rates', $error[0], 'a rate the column cannot hold is refused');
+
+	list(, $error) = api_store_shipping_methods_test_columns(array('name' => 'A', 'base_rates' => array(array('from_subtotal' => 0, 'rate' => 100), array('from_subtotal' => 2147483648, 'rate' => 0))));
+	pg_assert_same('base_rates', $error[0], 'a subtotal past the money limit is refused');
+
+	list(, $error) = api_store_shipping_methods_test_columns(array('name' => 'A', 'base_rates' => array(array('from_subtotal' => 0, 'rate' => 1500), array('from_subtotal' => 0, 'rate' => 900))));
+	pg_assert_same('base_rates', $error[0], 'two tiers from one subtotal are refused');
+
+	list($columns, $error) = api_store_shipping_methods_test_columns(array('name' => 'A', 'base_rates' => array(array('from_subtotal' => 0, 'rate' => 2147483647))));
+	pg_assert_same(null, $error, 'the limit itself is taken');
+	pg_assert_same('2147483647', $columns['base_rate'], 'and kept');
+}
+
+// A pickup method (a stock location set on the screen) is never charged or
+// hidden by the address (commerce/stock-locations-pickup.md); a write through
+// the API kept the rates, live rate and address limits it was sent.
+function test_api_shipping_method_pickup_keeps_no_rate_and_any_address()
+{
+	$row = api_store_shipping_method_new_row();
+	$row['name'] = 'Pickup';
+	$row['stock_location_id'] = '4';
+
+	list($columns, $error) = api_store_shipping_methods_test_columns(array(
+		'base_rates' => array(array('from_subtotal' => 0, 'rate' => 1500), array('from_subtotal' => 20000, 'rate' => 900)),
+		'item_rate' => 300,
+		'realtime_service' => 'ups_ground',
+		'realtime_rate' => true,
+		'street_address' => false,
+		'po_box' => false,
+	), $row);
+
+	pg_assert_same(null, $error, 'the write is taken');
+	pg_assert_same('0', $columns['base_rate'], 'no base rate');
+	pg_assert_same('0', $columns['variable_base_rate'], 'no tiers');
+	pg_assert_same('0', $columns['base_rate_2'], 'no second tier');
+	pg_assert_same('0', $columns['item_rate'], 'no item rate');
+	pg_assert_same('', $columns['service'], 'no live-rate service');
+	pg_assert_same('0', $columns['realtime_rate'], 'no live rate');
+	pg_assert_same('1', $columns['street_address'], 'street addresses allowed');
+	pg_assert_same('1', $columns['po_box'], 'PO boxes allowed');
+	pg_assert_false(array_key_exists('stock_location_id', $columns) && ($columns['stock_location_id'] !== '4'), 'the location stays');
+
+	list($delivery) = api_store_shipping_methods_test_columns(array('item_rate' => 300), array_merge($row, array('stock_location_id' => '0')));
+	pg_assert_same('300', $delivery['item_rate'], 'a delivery method keeps its rate');
+
+	$present = api_store_shipping_method_present(array_merge($row, array('id' => 7, 'timestamp' => 0)));
+	pg_assert_same(4, $present['pickup_location_id'], 'the read names the pickup location');
+	pg_assert_same(null, api_store_shipping_method_present(array_merge($row, array('id' => 7, 'timestamp' => 0, 'stock_location_id' => '0')))['pickup_location_id'], 'null for a delivery method');
+	pg_assert_same('integer?', api_store_shipping_method_schema()['pickup_location_id'], 'declared in the schema');
+}
+
 function test_shipping_method_services_match_the_column_and_the_picker()
 {
 	$sql = file_get_contents(PG_FUNCTIONS_DIR . '/data/backups/turkish_default/sql.sql');
