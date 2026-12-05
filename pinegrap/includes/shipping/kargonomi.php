@@ -287,8 +287,10 @@ function pg_label_kargonomi_phone($phone)
 }
 
 /**
- * Turkish capitals and small letters folded to ASCII capitals, spaces
- * collapsed, so a place name matches however it was typed. Pure.
+ * Turkish capitals and small letters (the circumflexed ones too) folded to
+ * ASCII capitals, and only letters and digits kept, so a place name
+ * matches however it was typed: Eyüp Sultan is EYUPSULTAN, Kâhta KAHTA.
+ * Pure.
  *
  * @param string $text
  * @return string
@@ -298,11 +300,16 @@ function pg_label_kargonomi_fold($text)
     $text = strtr((string) $text, array(
         'İ' => 'I', 'ı' => 'I', 'Ş' => 'S', 'ş' => 'S', 'Ğ' => 'G', 'ğ' => 'G',
         'Ü' => 'U', 'ü' => 'U', 'Ö' => 'O', 'ö' => 'O', 'Ç' => 'C', 'ç' => 'C',
+        'Â' => 'A', 'â' => 'A', 'Î' => 'I', 'î' => 'I', 'Û' => 'U', 'û' => 'U',
     ));
 
     // ASCII capitals whatever the locale: strtoupper() follows LC_CTYPE
     // before PHP 8.2, and a Turkish locale turns i into a dotted capital.
-    return strtr(trim(preg_replace('/\s+/', ' ', $text)), 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+    // Spaces, hyphens and dots are dropped: districts are written both
+    // joined and apart (Eyüpsultan, Eyüp Sultan).
+    $text = strtr($text, 'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+
+    return (string) preg_replace('/[^A-Z0-9]+/', '', $text);
 }
 
 /**

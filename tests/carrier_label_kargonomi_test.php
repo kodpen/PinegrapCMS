@@ -625,3 +625,19 @@ function test_carrier_label_kargonomi_label_as_a_json_string()
 	pg_assert_same($pdf, pg_label_kargonomi_document(base64_encode($pdf), array()), 'a bare base64 body as before');
 	pg_assert_same('', pg_label_kargonomi_document(json_encode('not a label'), array()));
 }
+
+// A place typed with a space, a circumflex or a dot in it is the same place.
+function test_carrier_label_kargonomi_place_spelled_otherwise()
+{
+	$cities = array('data' => array(
+		array('id' => 1, 'name' => 'EYÜPSULTAN'),
+		array('id' => 2, 'name' => 'KAHTA'),
+		array('id' => 3, 'name' => 'SULTANBEYLİ'),
+	));
+
+	pg_assert_same('1', pg_label_kargonomi_place_id($cities, 'Eyüp Sultan'));
+	pg_assert_same('2', pg_label_kargonomi_place_id($cities, 'Kâhta'));
+	pg_assert_same('3', pg_label_kargonomi_place_id($cities, 'Sultan-beyli.'));
+	pg_assert_same('', pg_label_kargonomi_place_id($cities, 'Eyüp'), 'a part of a name is no match');
+	pg_assert_same('', pg_label_kargonomi_place_id($cities, '...'));
+}
