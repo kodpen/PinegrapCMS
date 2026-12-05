@@ -3928,10 +3928,19 @@ function ws_command_timer($viewer, $text)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
+    $running = ws_task_time_ready() ? ws_task_time_running($viewer['id']) : null;
     $result = ws_task_time_start($viewer, $task);
 
     if (!$result['ok']) {
         return array('type' => 'error', 'error' => $result['error']);
+    }
+
+    // ws_task_time_start() keeps a timer already running on this task.
+    if (ws_command_timer_runs_on($running, $task['id'])) {
+        return array('type' => 'ephemeral', 'html' => h(lang(array(
+            'string' => 'Your timer runs on {var:1}: {var:2} so far.',
+            'vars'   => array(ws_task_number($task['id']), ws_task_time_label(ws_task_time_elapsed($running['started_at'], time()))),
+        ))));
     }
 
     $said = lang(array('string' => 'Timer started on {var:1}.', 'vars' => ws_task_number($task['id']) . ' “' . $task['title'] . '”'));
@@ -3941,6 +3950,19 @@ function ws_command_timer($viewer, $text)
     }
 
     return array('type' => 'ephemeral', 'html' => h($said));
+}
+
+/**
+ * Whether the writer's running timer is on this task, so /timer on it
+ * starts nothing. Pure.
+ *
+ * @param array|null $running ws_task_time row (task_id), null when none runs
+ * @param int        $task_id
+ * @return bool
+ */
+function ws_command_timer_runs_on($running, $task_id)
+{
+    return is_array($running) && ((int) $task_id > 0) && ((int) ($running['task_id'] ?? 0) === (int) $task_id);
 }
 
 /**
@@ -3977,6 +3999,12 @@ function ws_command_timer_suggest($viewer, $text)
 
     if (!$task || !ws_can_see_task($viewer, $task)) {
         $out['warnings'][] = lang('That task could not be found.');
+
+        return $out;
+    }
+
+    if (ws_command_timer_runs_on($running, $task['id'])) {
+        $out['line'] = lang(array('string' => 'Your timer runs on {var:1}: {var:2} so far.', 'vars' => array(ws_task_number($task['id']), ws_task_time_label(ws_task_time_elapsed($running['started_at'], time())))));
 
         return $out;
     }

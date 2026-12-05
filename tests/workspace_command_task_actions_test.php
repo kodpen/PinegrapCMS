@@ -85,3 +85,14 @@ function test_workspace_command_postpone_due()
 	pg_assert_same('', ws_command_postpone_due('later', '', $today), 'no day');
 	pg_assert_same('', ws_command_postpone_due('', '', $today), 'nothing');
 }
+
+// /timer on the task the writer's timer already runs on starts nothing
+// (ws_task_time_start() keeps it running): the answer and the live line
+// say it runs, not "Timer started".
+function test_workspace_command_timer_runs_on()
+{
+	pg_assert_true(ws_command_timer_runs_on(array('task_id' => '42', 'started_at' => 100), 42), 'the same task');
+	pg_assert_false(ws_command_timer_runs_on(array('task_id' => '41', 'started_at' => 100), 42), 'another task');
+	pg_assert_false(ws_command_timer_runs_on(null, 42), 'no timer runs');
+	pg_assert_false(ws_command_timer_runs_on(array('task_id' => 0), 0), 'no task');
+}
