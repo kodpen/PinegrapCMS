@@ -738,6 +738,7 @@
     "Your address has been blocked by the site firewall until {var:1}. If you believe this is a mistake, please contact the site owner and quote the reference below.": "Adresiniz sitenin güvenlik duvarı tarafından {var:1} saatine kadar engellendi. Bunun bir hata olduğunu düşünüyorsanız site sahibiyle iletişime geçin ve aşağıdaki referansı belirtin.",
     "Your address has been blocked by the site firewall. If you believe this is a mistake, please contact the site owner and quote the reference below.": "Adresiniz sitenin güvenlik duvarı tarafından engellendi. Bunun bir hata olduğunu düşünüyorsanız site sahibiyle iletişime geçin ve aşağıdaki referansı belirtin.",
     "Your address here": "Adresiniz buraya",
+    "Your address, your website if you have one and the code you would like.": "Adresiniz, varsa web siteniz ve istediğiniz kod.",
     "Your admission applications": "Ön kayıt başvurularınız",
     "Your admission applications, their status and our answers, newest first.": "En yenisi başta ön kayıt başvurularınız, durumları ve yanıtlarımız.",
     "Your agent for this home": "Bu evin danışmanı",
