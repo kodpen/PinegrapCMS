@@ -15,7 +15,7 @@ description: A staged Trello board written as a new channel (BD6 second part): t
 
 ## How are the cards written?
 - Step `import`: the first call (`ws_board_import_begin()`) makes the channel, its columns (`ws_template_apply_columns()`), the board's labels as channel labels (`ws_label_save()`), and `write.json` beside the stage. Every call writes cards for `WS_BOARD_IMPORT_SECONDS` (5) and answers `done`, `next`, `total`, `channel_id`.
-- A card: `ws_task_create()` as the importer (bells as for a template's tasks), then `stage_id` and for Done `completed_at`/`completed_by` written with no event, its labels by `ws_task_labels_write()`, its comments as task notes `**Writer** · date` that ask nobody.
+- A card: `ws_task_create()` as the importer (bells as for a template's tasks), then `stage_id` and for Done `completed_at`/`completed_by` written with no event, its labels by `ws_task_labels_write()`, its comments as task notes `**Writer** · 03.03.2026 10:00` that ask nobody: the whole date, never the lists' "Yesterday" (it stays in the note), and the words cut with "…" to the 4000-character note limit rather than the comment lost.
 - The place in `write.json` moves before a card is written, so a request that dies leaves at most one card half made and none twice.
 - Step `finish`: the system line "Brought in from the Trello board …: n tasks in m columns, labels, comments." plus cards or labels that failed and archived cards left out; the stage goes. Site Log line when the channel is made. No webhook event of its own.
 

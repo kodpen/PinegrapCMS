@@ -215,8 +215,33 @@ function ws_board_import_comment_text($comment, $when)
     }
 
     $text = trim((string) ($comment['text'] ?? ''));
+    $head = empty($head) ? '' : implode(' · ', $head) . "\n\n";
 
-    return empty($head) ? $text : implode(' · ', $head) . "\n\n" . $text;
+    // A task note takes WS_TASK_NOTE_MAX characters and refuses a longer
+    // one, while a Trello comment may be four times that: the words are cut
+    // to fit rather than the comment lost.
+    $max = defined('WS_TASK_NOTE_MAX') ? (int) WS_TASK_NOTE_MAX : 4000;
+    $room = $max - mb_strlen($head, 'UTF-8');
+
+    if (mb_strlen($text, 'UTF-8') > $room) {
+        $text = rtrim(mb_substr($text, 0, max(0, $room - 1), 'UTF-8')) . '…';
+    }
+
+    return $head . $text;
+}
+
+/**
+ * When a Trello comment was written, as the note keeps it: day, month,
+ * year and time. The words stay in the note for good, so the lists'
+ * relative labels ("14:22", "Yesterday 14:22") would be wrong a day later.
+ * Pure.
+ *
+ * @param int $time
+ * @return string '' for none
+ */
+function ws_board_import_comment_when($time)
+{
+    return ((int) $time > 0) ? date('d.m.Y H:i', (int) $time) : '';
 }
 
 /**
@@ -413,7 +438,7 @@ function ws_board_import_card_write($viewer, $card, $progress)
     $notes = 0;
 
     foreach ((array) $card['comments'] as $comment) {
-        $when = ((int) ($comment['time'] ?? 0) > 0) ? ws_time_label((int) $comment['time']) : '';
+        $when = ws_board_import_comment_when((int) ($comment['time'] ?? 0));
         $added = ws_task_note_add($viewer, $task, ws_board_import_comment_text($comment, $when), 0, false);
 
         if ($added['ok']) {

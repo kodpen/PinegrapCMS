@@ -282,7 +282,11 @@ function ws_board_import_preview_rows($board, $people, $statuses)
     $cards_by_member = array();
 
     foreach ((array) ($board['cards'] ?? array()) as $card) {
-        $cards_by_list[$card['list']] = ($cards_by_list[$card['list']] ?? 0) + 1;
+        // An archived card is left out or goes to "Cancelled", never to its
+        // list's column: the switch counts it on its own.
+        if (empty($card['archived'])) {
+            $cards_by_list[$card['list']] = ($cards_by_list[$card['list']] ?? 0) + 1;
+        }
 
         foreach ((array) $card['members'] as $member_key) {
             $cards_by_member[$member_key] = ($cards_by_member[$member_key] ?? 0) + 1;

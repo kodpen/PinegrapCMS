@@ -157,3 +157,27 @@ function test_workspace_board_import_comment_text()
 	pg_assert_same("**Can Demir** · 3 Mar 2026\n\nSecond note", ws_board_import_comment_text(array('author' => 'Can *Demir*', 'text' => ' Second note '), '3 Mar 2026'), 'writer and date first, the words under them');
 	pg_assert_same('Only words', ws_board_import_comment_text(array('author' => '', 'text' => 'Only words'), ''), 'nothing to put first');
 }
+
+function test_workspace_board_import_comment_when_is_a_whole_date()
+{
+	// The note keeps the words for good: a moment of today or yesterday must
+	// not be written as "14:22" or "Yesterday 14:22".
+	$now = time();
+
+	pg_assert_same(date('d.m.Y H:i', $now), ws_board_import_comment_when($now), 'today keeps its date');
+	pg_assert_same(date('d.m.Y H:i', $now - 86400), ws_board_import_comment_when($now - 86400), 'yesterday keeps its date');
+	pg_assert_same('', ws_board_import_comment_when(0), 'no time, no words');
+}
+
+function test_workspace_board_import_comment_text_fits_a_note()
+{
+	// A Trello comment may be longer than a task note takes; it is cut to
+	// fit, not refused and lost.
+	$max = defined('WS_TASK_NOTE_MAX') ? WS_TASK_NOTE_MAX : 4000;
+	$text = ws_board_import_comment_text(array('author' => 'Can Demir', 'text' => str_repeat('ş', $max + 500)), '03.03.2026 10:00');
+
+	pg_assert_same($max, mb_strlen($text, 'UTF-8'), 'cut at the note limit, writer and date counted');
+	pg_assert_same(0, strpos($text, "**Can Demir** · 03.03.2026 10:00\n\n"), 'writer and date kept');
+	pg_assert_same('…', mb_substr($text, -1, 1, 'UTF-8'), 'the cut is marked');
+	pg_assert_same('Short', ws_board_import_comment_text(array('author' => '', 'text' => 'Short'), ''), 'a short one as it is');
+}
