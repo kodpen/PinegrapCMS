@@ -927,7 +927,9 @@ function ws_task_update_check($viewer, $task, $data)
 
     // The task's labels, the whole set (labels.php).
     if (array_key_exists('labels', (array) $data)) {
-        $labels = ws_task_labels_check($viewer, $task, $data['labels']);
+        // Checked against the channel the task stands in after this change.
+        $target = array_key_exists('channel_id', $check['clean']) ? array('channel_id' => (int) $check['clean']['channel_id']) + $task : $task;
+        $labels = ws_task_labels_check($viewer, $target, $data['labels']);
 
         if (!$labels['ok']) {
             return $fail($labels['error'], 'labels');
@@ -1038,6 +1040,14 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
 
     if (array_key_exists('labels', $clean)) {
         ws_task_labels_write(ws_task($task['id']), $clean['labels']);
+    } elseif (array_key_exists('channel_id', $clean) && ((int) $clean['channel_id'] !== (int) $task['channel_id']) && function_exists('ws_task_labels_map') && ws_labels_ready()) {
+        // The old channel's own labels leave with the move (labels.php).
+        $carried = ws_task_labels_map(array($task['id']))[(int) $task['id']] ?? array();
+        $kept = ws_task_labels_kept_in($carried, (int) $clean['channel_id']);
+
+        if (count($kept) !== count($carried)) {
+            ws_task_labels_write(ws_task($task['id']), $kept);
+        }
     }
 
     // A tag the title or the description adds wakes as on the task's card.

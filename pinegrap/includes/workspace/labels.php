@@ -632,6 +632,30 @@ function ws_task_labels_pick($asked, $labels, $current, $channel_id)
 }
 
 /**
+ * The labels a task keeps when it moves to another channel: the team's and
+ * the new channel's own; another channel's label is offered only there, so
+ * it leaves with the move. Pure.
+ *
+ * @param array[] $labels     the task's labels: id, channel_id (0 or null the team's)
+ * @param int     $channel_id the channel the task moves to (0 none)
+ * @return int[] label ids, in the order given
+ */
+function ws_task_labels_kept_in($labels, $channel_id)
+{
+    $ids = array();
+
+    foreach ((array) $labels as $label) {
+        $own = (int) ($label['channel_id'] ?? 0);
+
+        if (($own === 0) || ($own === (int) $channel_id)) {
+            $ids[] = (int) $label['id'];
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * The sentence for refused task labels.
  *
  * @param string $error ws_task_labels_pick()'s
