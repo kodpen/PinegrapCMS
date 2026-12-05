@@ -524,6 +524,32 @@ function pg_label_can($key, $operation)
 
 
 /**
+ * The format a label is asked for again with label(): the one it was made
+ * in, else the account's Label Format (a driver that offers PDF and ZPL
+ * keeps the choice in its label_format field), else the driver's first.
+ * Pure.
+ *
+ * @param array  $info    pg_label_info()
+ * @param array  $account pg_label_account()
+ * @param string $made    the label row's format, '' when none was kept
+ * @return string
+ */
+function pg_label_fetch_format($info, $account, $made = '')
+{
+    $formats = (is_array($info) && isset($info['formats']) && is_array($info['formats'])) ? $info['formats'] : array();
+    $chosen = (is_array($account) && isset($account['label_format']) && is_string($account['label_format'])) ? $account['label_format'] : '';
+
+    foreach (array((string) $made, $chosen) as $format) {
+        if (($format !== '') && in_array($format, $formats, true)) {
+            return $format;
+        }
+    }
+
+    return $formats ? (string) reset($formats) : 'pdf';
+}
+
+
+/**
  * The recipient's district (ilçe) for a carrier that asks for one: the
  * district entered at checkout (ship_tos.district), else the city, which
  * held the district before that column existed. Pure.

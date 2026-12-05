@@ -726,8 +726,7 @@ function pg_label_aras_time($date, $clock = '')
     $hour = $minute = $second = 0;
     $zone = 'Europe/Istanbul';
 
-    if (preg_match('/^T?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?/i', $rest, $time)
-        || preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?/', trim((string) $clock), $time)) {
+    if (preg_match('/^T?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?/i', $rest, $time)) {
         $hour = (int) $time[1];
         $minute = (int) $time[2];
         $second = isset($time[3]) ? (int) $time[3] : 0;
@@ -735,6 +734,15 @@ function pg_label_aras_time($date, $clock = '')
         if (!empty($time[4])) {
             $zone = (strtoupper($time[4]) === 'Z') ? 'UTC' : $time[4];
         }
+    }
+
+    // A date column written from a .NET DateTime carries midnight
+    // ("28.10.2026 00:00:00"); the hour is then in the clock column.
+    if (($hour === 0) && ($minute === 0) && ($second === 0)
+        && preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?/', trim((string) $clock), $time)) {
+        $hour = (int) $time[1];
+        $minute = (int) $time[2];
+        $second = isset($time[3]) ? (int) $time[3] : 0;
     }
 
     if (($hour > 23) || ($minute > 59) || ($second > 59)) {

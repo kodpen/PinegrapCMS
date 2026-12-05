@@ -1046,8 +1046,7 @@ function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, 
     $format = $answer['label_format'];
 
     if (($document === '') && pg_label_can($driver, 'label')) {
-        $info = pg_label_info($driver);
-        $again = pg_label_call($driver, 'label', array($answer['reference'], $info['formats'] ? reset($info['formats']) : 'pdf', $account));
+        $again = pg_label_call($driver, 'label', array($answer['reference'], pg_label_fetch_format(pg_label_info($driver), $account), $account));
 
         if ($again['success']) {
             $document = $again['label'];
@@ -1444,9 +1443,8 @@ function pg_shipment_label_document($row)
         return $out;
     }
 
-    $info = pg_label_info($driver);
-    $format = in_array($row['label_format'], $info['formats'], true) ? $row['label_format'] : ($info['formats'] ? reset($info['formats']) : 'pdf');
     $account = pg_label_account(pg_label_fields($driver), pg_label_settings($driver));
+    $format = pg_label_fetch_format(pg_label_info($driver), $account, (string) $row['label_format']);
     $answer = pg_label_call($driver, 'label', array((string) $row['reference'], $format, $account));
 
     if (!$answer['success']) {
