@@ -15,7 +15,7 @@
 - agent-canvas-overview.md: Start file of the agent-canvas-* cluster: an agent designs on a Workspace canvas through the API, MCP and the assistants' tools; the binding decisions, the parts and which file holds each [decision: decisions-made-workspace-16.md]
 - agent-canvas-picture.md: How an agent's canvas gets its picture: the server draws it where it can (mark server), else a member's browser posts it once (canvas_picture); the takes, the ?v= address
 - agent-canvas-save.md: An agent saves a canvas's picture into Files (POST messages/{id}/canvas/save, canvas_save.php): a file create of the change catalogue, tier 2 at once, tier 1 a card, the formats, the pending refusal
-- agent-canvas-scenes.md: An agent sizes a canvas and makes scenes (canvas_board.php): size by preset or pixels around the middle, background, scenes added, chosen, removed, timed; at most 30
+- agent-canvas-scenes.md: An agent sizes a canvas and makes scenes (canvas_board.php): size by preset or pixels around the middle, background, scenes added, chosen, removed, timed; at most 30 [decision: here]
 - agent-canvas-split-parts.md: Layers "split": a text as a text layer, a site file's picture as a picture layer (canvas_split_parts.php): what converts, fonts, placement, which files
 - agent-canvas-svg.md: Agents draw Workspace canvases from SVG (POST channels/{id}/canvases) and read any canvas (GET messages/{id}/canvas): Import port, blank picture, pending, who may [decision: decisions-made-workspace-7.md, decisions-made-workspace-9.md]
 - agent-canvas-templates.md: Canvas templates (CV5): Save as template, the config_text list, the settings card, GET workspace/canvas/templates, a canvas made from template and fill, refusals
@@ -348,7 +348,7 @@
 - workspace-api-overview.md: The Workspace part of the external API as a whole: who may call which write (key, OAuth, team devices), dry runs, sync and inbox, tasks, plan, time, forwards; which workspace-api-* file holds each
 - workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager [decision: here]
 - workspace-api-plan.md: GET /workspace/plan: what a cell and a row carry (task entries with their flags, plan items, the undated count), where they come from, agent channels' tasks left out
-- workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on
+- workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on [decision: here]
 - workspace-api-task-links.md: A task's links over the Workspace API (#10343): links on GET /workspace/tasks/{id} in the task drawer's shape, bare ids on the lists, null without the table
 - workspace-api-task-reminder.md: A task's due time and e-mail reminder over the Workspace API and MCP (PR #1742): due_time, remind_minutes on the task writes and answers, how null clears them, the drawer's checks they go through
 - workspace-api-task-time.md: Task time over the Workspace API (PR #2288): GET /workspace/time (own rows across tasks, range, hidden task, running timer, total) and POST /workspace/tasks/{id}/time/{entry_id}/update
@@ -530,7 +530,8 @@
 - workspace-flows-buttons-look.md: The Flows screens' buttons in look A (WL3, #11360): which rank each part takes in workspace_flow.js and workspace_flow_flag.js, the filter chips as pg-seg, the compact run flag, what was left
 - workspace-flows-canvas-harness.md: Browser harness of the Flows canvas (tests/js/flows_canvas.js, #3162, by hand, not in CI): what is real, how to run it, the scenarios, the result, touch emulation
 - workspace-flows-canvas-leave-focus.md: Flow canvas: an untouched blank canvas binned when left, one keepalive save as the page is left (state.leaveSent) and the box's focus after C › Add the arrow (#4318, #4319, PR #4322)
-- workspace-flows-canvas-tools.md: The flow canvas's tools (FE2): the add rail with group icons and the list as a card beside it; the bottom strip with Undo, Redo, zoom, Fit, Tidy, Data threads, Note, Map; no palette column
+- workspace-flows-canvas-strip-narrow.md: The flow canvas's Canvas tools strip under 480 px of canvas width (More menu) and its width limit at every width: 8 px inside the canvas, one scrolling line, the map above it [decision: here]
+- workspace-flows-canvas-tools.md: The flow canvas's tools: the add rail and its list card; the bottom strip (Undo, Redo, zoom, Fit, Tidy, Data threads, Note, Map), its narrow shape with More under 480 px and its width limit
 - workspace-flows-canvas.md: The flow canvas (workspace_flows.php, workspace_flow.js): who sees it, panel actions, the editor from edge to edge with its floating parts, autosave, 409, focus, keys, outline, read-only
 - workspace-flows-catalogue.md: The box catalogue GET /workspace/flow-kinds (settings read from the normalizers) and GET /workspace/flows/{id}/validate (the publish check without publishing), flow_catalogue.php
 - workspace-flows-chain-box.md: The start a flow box (PR #2235, flow_runs.php): another live flow started by hand, started by a box with the owner's rights, depth 8, start key per box, {{source}}, what non-editors read

@@ -396,6 +396,7 @@
 - bug-hunt-areas-store-lookups-offers-api.md: Bug hunt of the store lookup endpoints and the offer create API (2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-structured-data-feed-quality.md: Bug hunt of the ?rss=true feeds after plan structured-data-feed-quality (2026-12-03): three faults fixed, what read clean, what is left
 - bug-hunt-areas-structured-data.md: Bug hunt of the JSON-LD site pages write after plan structured-data-feed-quality (2026-12-02): three faults fixed, what was read clean, what is left as it is
+- bug-hunt-areas-submitted-form-form.md: The bug hunt of the shared Add / Edit Submitted Form form (2026-12-05): four faults fixed, what was read clean, the liveform issue opened, what was left
 - bug-hunt-areas-subscriptions-recurring.md: The bug hunt of subscriptions and recurring orders (area 33, 2026-11-24): renewals, retries, pause and cancel dates, price changes, card tokens, mails; what it fixed, what was read clean
 - bug-hunt-areas-supplier-feed.md: The bug hunt in supplier feeds SF1 to SF7 (k1, 2026-11-26, #11784): the pull, the readers, the amounts, the sync, several feeds, rights; six faults fixed, what was read clean, what is left
 - bug-hunt-areas-table-shares.md: Bug hunt of Workspace table shares (wtable_shares.php, 2026-12-05): what was fixed, what read clean, what was left

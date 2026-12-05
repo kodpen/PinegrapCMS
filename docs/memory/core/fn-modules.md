@@ -233,6 +233,7 @@ description: Generated from the module field of the memory files: each includes/
 - `form_payments`: [[custom-form-payment]], [[custom-form-payment-staff]]
 - `form_reply`: [[api-form-reply]], [[form-reply-helpers]], [[form-reply-rules]], [[submitted-form-reply-card]], [[submitted-forms-answered-filter]]
 - `form_subscription`: [[bug-hunt-areas-form-submissions-2]], [[form-single-opt-in-resubscribe]]
+- `form_summary`: [[custom-form-summary-read]]
 - `form_unread`: [[main-menu-forms-unread]]
 - `forms`: [[cart-product-form-answer-name]], [[csv-import-headings]], [[explorer-page-type-name]], [[form-data-output-escape-flag]], [[form-date-whole-value]], [[form-list-view-carried-query]], [[form-list-view-default-results]], [[form-list-view-field-columns]], [[form-list-view-page-order]], [[form-view-newest-comment-cut]], [[forms-api-request-checks]], [[page-form-page-fields]], [[report-dynamic-date-filter]]
 - `general_settings_fold`: [[settings-general]]
