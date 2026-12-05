@@ -79,6 +79,16 @@ function workspace_conversation_timeline_test_node($script)
 	return ($code === 0) ? json_decode(implode("\n", $out), true) : null;
 }
 
+// The declarations of the first top-level block whose selector is exactly $selector.
+function workspace_conversation_timeline_test_block($css, $selector)
+{
+	if (!preg_match('/\n' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $match)) {
+		return '';
+	}
+
+	return $match[1];
+}
+
 function test_workspace_conversation_timeline_cut()
 {
 	pg_assert_same('Short words', ws_conversation_timeline_cut("  Short \n words "), 'spaces fold into one');
@@ -495,12 +505,34 @@ function test_workspace_conversation_timeline_rail()
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$source = workspace_conversation_timeline_test_source('assets/js/workspace_conversation_timeline.js');
 
-	// Board R3: one upright rail from 992 px, in the pane's scrollbar's place.
-	pg_assert_contains(".ws-ctl.ws-ctl-rail {\n  display: none;\n}", $css, 'under 992 px the rail is not drawn');
-	pg_assert_contains("@media (min-width: 992px) {\n  .ws-pane-row > .ws-pane {\n    scrollbar-width: none;", $css, 'from 992 px the pane draws no scrollbar');
-	pg_assert_contains("  width: 28px;\n  min-width: 0;\n  height: auto;\n  border-radius: var(--pg-radius-round);", $css, 'the rail is 28 px wide and round');
+	// The rail stands upright at the conversation's right edge at every width, in the pane's scrollbar's place.
+	$rail = workspace_conversation_timeline_test_block($css, '.ws-ctl.ws-ctl-rail');
+
+	pg_assert_contains('display: flex;', $rail, 'the rail is drawn at every width, a phone too');
+	pg_assert_false(strpos($css, ".ws-ctl.ws-ctl-rail {\n  display: none;\n}") !== false, 'no width hides it in Channel info on the conversation');
+	pg_assert_contains("\n.ws-pane-row > .ws-pane {\n  scrollbar-width: none;\n}", $css, 'the pane draws no scrollbar at any width');
 	pg_assert_contains('.ws-center.ws-has-rail .ws-jump-end {', $css, 'the jump to the newest message steps aside');
-	pg_assert_contains("writing-mode: vertical-rl;", $css, 'a day\'s name stands upright at its start');
+
+	// No tube: 34 px with no fill or line, bars 8 px, a day's name flat, a quiet thumb.
+	$bar = workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-bar');
+
+	pg_assert_contains('width: 34px;', $bar, 'the rail is 34 px wide');
+	pg_assert_contains('background: none;', $bar, 'with no fill');
+	pg_assert_contains('box-shadow: none;', $bar, 'and no line');
+	pg_assert_contains('width: 8px;', workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-turn'), 'its bars are 8 px');
+	pg_assert_contains('writing-mode: horizontal-tb;', workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-date'), 'a day\'s name reads flat');
+	pg_assert_false(strpos($css, 'writing-mode: vertical-rl;') !== false, 'never upright');
+
+	$here = workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-here');
+
+	pg_assert_contains('background: var(--pg-quiet);', $here, 'the part on the screen is a quiet thumb');
+	pg_assert_contains('inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 55%, transparent)', $here, 'with the accent as its line');
+	pg_assert_contains('border-top: 0;', workspace_conversation_timeline_test_block($css, '.ws-ctl-rail .ws-ctl-zoom'), 'the zoom buttons need no hairline');
+
+	// Under 992 px: 20 px, bars 6 px, a day as its hairline, no names, no zoom buttons.
+	pg_assert_true((bool) preg_match('/@media \(max-width: 991\.98px\) \{[^@]*\.ws-ctl-rail \.ws-ctl-bar \{\s*width: 20px;/', $css), 'under 992 px the rail is 20 px');
+	pg_assert_true((bool) preg_match('/@media \(max-width: 991\.98px\) \{[^@]*\.ws-ctl-rail \.ws-ctl-zoom \{\s*display: none;/', $css), 'with no zoom buttons');
+	pg_assert_true((bool) preg_match('/@media \(max-width: 991\.98px\) \{[^@]*\.ws-ctl-rail \.ws-ctl-date \{\s*display: none;/', $css), 'and no day names');
 	pg_assert_contains(".ws-ctl-card.is-upright .ws-ctl-card-text {\n  -webkit-line-clamp: 2;", $css, 'the card shows two lines of the text');
 	pg_assert_contains("border-radius: var(--pg-radius-menu);\n  background: var(--pg-surface-float);", $css, 'the card has the popover\'s 16 px corners');
 	pg_assert_false(strpos(substr($css, strpos($css, '.ws-ctl-card {'), 400), 'border-radius: 14px;'), 'no corner as a number on the card');

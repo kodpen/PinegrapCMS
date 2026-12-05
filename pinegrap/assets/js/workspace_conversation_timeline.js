@@ -3,8 +3,8 @@
  *
  * Workspace - the conversation timeline: the channel's current conversation
  * as one upright rail at the conversation's right edge, in its scrollbar's
- * place, from 992 px, or as a quiet well at the foot of Channel info where
- * the screen is narrower. On the rail the conversation reads from top to
+ * place (a thin one under 992 px), or as a quiet well at the foot of
+ * Channel info on the other tabs. On the rail the conversation reads from top to
  * bottom, oldest first; in the well from left to right. The layout is the
  * same along either axis (a turn's left and width are its top and height
  * on the rail). Each day is a column with its short date
@@ -84,9 +84,8 @@
     var STICKY_PX = 22;
     var STICKY_END_PX = 40;
 
-    // A rail measured at less than this width is not drawn (the screen is
-    // under 992 px, or the tab is not the conversation): the timeline then
-    // stands in Channel info.
+    // A rail measured at less than this width is not drawn (the tab is not
+    // the conversation): the timeline then stands in Channel info.
     var RAIL_PX = 8;
 
     // How long the card stays after the pointer left the turn and the
@@ -1785,7 +1784,7 @@
         });
 
         // The strip is laid out again when its length changes; a rail that
-        // is not drawn (under 992 px) hands it to Channel info. The holder's
+        // is not drawn hands it to Channel info. The holder's
         // own box is measured, never the well's, so the switch cannot swing.
         if (window.ResizeObserver) {
             view.observer = new window.ResizeObserver(function (entries) {

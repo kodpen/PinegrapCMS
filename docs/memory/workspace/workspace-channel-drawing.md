@@ -27,6 +27,6 @@ description: Drawing of the Workspace channel on the real screen (2026-12-05): h
 
 ## Who decided, and where is it built?
 - Owner (2026-12-05): `workflow/decisions-made-workspace-57.md`.
-- Issue #13399 builds it in one PR and names the boards. Not built yet: until it lands the screen is board 1.
+- Built by #13399, board 5's rules written into the parts' own rules.
 
 Related: docs/memory/workflow/drawing-is-real.md, docs/memory/workflow/decisions-made-workspace-57.md, docs/memory/workspace/workspace-message-box-width.md, docs/memory/workspace/workspace-channel-timeline.md

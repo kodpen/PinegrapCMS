@@ -10580,22 +10580,6 @@
         }).catch(fail);
     }
 
-    // Whether a drawn message's words stand in a bubble: a message's own
-    // text (deleted too), never a card drawn in its place (a note, an
-    // assistant's job, a scheduled action, a mail) nor an empty body under
-    // a file.
-    function bubbleKind(message, body) {
-        if (message.deleted) {
-            return true;
-        }
-
-        if (message.note_card || message.note_group_card || message.assist || message.scheduled) {
-            return false;
-        }
-
-        return String(message.html || '').trim() !== '' && !body.querySelector('.ws-mail-card');
-    }
-
     function featureHelpers() {
         return {
             api: api, t: t, el: el, icon: icon, button: button, avatar: avatar, avatarStack: avatarStack, clear: clear,
@@ -13964,8 +13948,8 @@
             // conversation's right edge (workspace_conversation_timeline.js),
             // mounted once the pane beside it is made, whose scroll its
             // window follows. The current conversation only: none over an
-            // earlier version. Under 992 px and on the other tabs it stands
-            // in Channel info.
+            // earlier version. Under 992 px it is a thin rail; on the other
+            // tabs it stands in Channel info.
             var timelineHolder = (window.PGWsConversationTimeline && !self.era && (self.tab === 'messages')) ? el('div', 'ws-ctl') : null;
 
             if (window.PGWsConversationTimeline && !timelineHolder) {
@@ -14912,9 +14896,9 @@
 
             // The conversation timeline at the foot, under "The
             // conversation", shown while the rail beside the conversation
-            // is not drawn (.ws-ctl-narrow on the screen: under 992 px, set
-            // by workspace_conversation_timeline.js, and on the other tabs,
-            // set by drawCenter()).
+            // is not drawn (.ws-ctl-narrow on the screen: on the other tabs,
+            // set by drawCenter(), or a rail measured at no width, set by
+            // workspace_conversation_timeline.js).
             if (window.PGWsConversationTimeline && !self.era) {
                 var timeline = el('div', 'ws-ctl-section');
                 var timelineHolder = el('div', 'ws-ctl');
@@ -15749,16 +15733,12 @@
             }
 
             // A mail stands as its own card and names its kind ("E-mail",
-            // "Sender not verified") after the time; other words stand in a
-            // bubble as wide as they are (bubbleKind()).
+            // "Sender not verified") after the time; other words stand on
+            // the conversation's surface, with no bubble around them.
             var mailKind = body.querySelector('.ws-mail-card > .ws-mail-card-head > .ws-mail-card-kind');
 
             if (mailKind) {
                 metaTime.parentNode.insertBefore(mailKind, metaTime.nextSibling);
-            }
-
-            if (bubbleKind(message, body)) {
-                body.classList.add('ws-msg-bubble');
             }
 
             // Changed after it was sent: said at its end, where it shows
@@ -16627,7 +16607,9 @@
                 // No storage: the line simply shows.
             }
 
-            var box = el('div', 'ws-catchup');
+            // A quiet pill in the rounder scope: its buttons are the look's
+            // circles and pills.
+            var box = el('div', 'ws-catchup pg-round');
             var row = el('div', 'ws-catchup-row');
             var text = el('span', 'ws-catchup-text');
 
@@ -16706,7 +16688,7 @@
                 box.appendChild(row);
             }
 
-            var close = button('btn-close ws-catchup-close', '', '', t('close'));
+            var close = button('pg-icon-button ws-catchup-close', '', 'bi-x-lg', t('close'));
             close.addEventListener('click', function () {
                 try {
                     window.localStorage.setItem(storeKey + ':' + brief.key, '1');

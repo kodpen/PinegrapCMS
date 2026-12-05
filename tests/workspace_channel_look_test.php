@@ -388,3 +388,22 @@ function test_workspace_channel_panes_notes_tab_has_gaps()
 	pg_assert_contains('flex-direction: column;', workspace_channel_look_block($css, '.ws-pane-notes'), 'the pane stacks its parts');
 	pg_assert_contains('gap: var(--ws-space-3, .75rem);', workspace_channel_look_block($css, '.ws-pane-notes .ws-cn-bar'), 'the search and Write a note have a gap');
 }
+
+function test_workspace_channel_look_message_has_no_bubble()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$css = workspace_channel_look_css();
+
+	pg_assert_false(strpos($js, 'ws-msg-bubble') !== false, 'no message body is marked as a bubble');
+	pg_assert_false(strpos($css, '.ws-msg-bubble') !== false, 'and no rule draws one');
+	pg_assert_contains('max-width: 90rem;', workspace_channel_look_block($css, '.ws-pane-messages:not(.ws-thread-pane) > .ws-msg'), 'the message box keeps its width');
+}
+
+function test_workspace_channel_look_tick_box_left_of_the_avatar()
+{
+	$css = workspace_channel_look_css();
+
+	pg_assert_contains('padding-left: 2rem;', workspace_channel_look_block($css, '.ws-pane-selecting .ws-msg.ws-msg-choosable'), 'the tick box has room of its own left of the avatar, past .ws-msg\'s padding');
+	pg_assert_false((bool) preg_match('/\n\.ws-msg-choosable \{/', $css), 'no weaker rule that .ws-msg\'s padding beats');
+	pg_assert_contains('top: .2rem;', workspace_channel_look_block($css, '.ws-pane-selecting .ws-msg-follow.ws-msg-choosable::before'), 'level with a following line');
+}
