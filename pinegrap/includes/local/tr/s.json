@@ -6765,6 +6765,7 @@
     "System health is at {var:1}%, so a few checks would like your attention.": "Sistem sağlığı %{var:1}, birkaç kontrol ilgini bekliyor.",
     "System health is at {var:1}%.": "Sistem sağlığı %{var:1}.",
     "System health is high and the infrastructure side is clear.": "Sistem sağlığı yüksek, altyapı tarafı temiz.",
+    "System health is pulled down by {var:1} first, so I would start there.": "Sistem sağlığını ilk olarak {var:1} aşağı çekiyor, ben oradan başlardım.",
     "System health is sitting at a reasonable {var:1}%.": "Sistem sağlığı %{var:1} ile makul bir yerde.",
     "System health is usually pulled down by the security checks first, so I would start there.": "Sistem sağlığını genelde ilk olarak güvenlik kontrolleri aşağı çeker, ben oradan başlardım.",
     "System health is usually pulled down by {var:1} first, so I would start there.": "Sistem sağlığını genelde ilk olarak {var:1} aşağı çeker, ben oradan başlardım.",

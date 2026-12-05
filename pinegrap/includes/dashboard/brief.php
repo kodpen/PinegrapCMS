@@ -381,6 +381,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
                 if (((int) ($greeting_health['v'] ?? 0) === 6) && !empty($greeting_health['checks'])
                     && is_array($greeting_health['checks'])
                 ) {
+                    // All of them too, for the low health advice to name the
+                    // worst one.
+                    $sig['health_checks'] = $greeting_health['checks'];
+
                     foreach ($greeting_health['checks'] as $greeting_check) {
 
                         $greeting_check_key = (string) ($greeting_check['key'] ?? '');
@@ -672,17 +676,12 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
     if (($sig['health'] !== null) && ($sig['health'] < 70)) {
 
-        $greeting_checks_link = $greeting_link('settings_security.php#pgset-session', lang('the security checks'));
-
-        // Neither of these points back at a score, because the reading above is
+        // Neither sentence points back at a score, because the reading above is
         // about something else as often as not, and a sentence that refers to
         // something nobody said is a sentence you have to work out.
-        $greeting_options[] = array('tier' => 1, 'topic' => 'health', 'text' => lang(array(
-            'string' => 'System health is usually pulled down by {var:1} first, so I would start there.',
-            'vars' => $greeting_checks_link)));
-        $greeting_options[] = array('tier' => 1, 'topic' => 'health', 'text' => lang(array(
-            'string' => 'The shortest way back up that score runs through {var:1}.',
-            'vars' => $greeting_checks_link)));
+        foreach (pg_dashboard_brief_health_advice($sig['health_checks'] ?? null, $user['role'], pg_hosted()) as $greeting_health_text) {
+            $greeting_options[] = array('tier' => 1, 'topic' => 'health', 'text' => $greeting_health_text);
+        }
     }
 
     if (((int) $sig['comments']) > 0) {
@@ -2032,6 +2031,62 @@ function pg_dashboard_brief_backup_advice($state, $copy_failed, $href)
             'string' => 'Nothing here has been backed up for over a month; {var:1} is where to fix that.',
             'vars' => $link($href, lang('the backup screen')))),
     );
+}
+
+/**
+ * The low system health advice: the worst check of the System Status cache,
+ * in the System Status card's chip order (pg_system_status_order()), named by
+ * its own label and linked to its own screen. A check without a screen, or
+ * one whose screen the reader may not open (Repair Software, as the chips
+ * drop it), is passed over for the next. Nothing is said when no failing or
+ * warning check is left: a sentence with a wrong link is worse than none.
+ * Pure but for lang().
+ *
+ * @param array|null $checks the cache's 'checks'; null for an older shape
+ * @param int|string $role   the reader's role
+ * @param bool       $hosted pg_hosted()
+ * @return array escaped sentences, one of which is said
+ */
+function pg_dashboard_brief_health_advice($checks, $role, $hosted)
+{
+    if (!is_array($checks) || !$checks) {
+        return array();
+    }
+
+    foreach (pg_system_status_order($checks) as $check) {
+
+        $state = (string) ($check['state'] ?? '');
+
+        // Ordered fail, warn, then the rest: past the warnings nothing pulls
+        // the score down.
+        if (($state !== 'fail') && ($state !== 'warn')) {
+            break;
+        }
+
+        $href  = (string) ($check['href'] ?? '');
+        $label = (string) ($check['label'] ?? '');
+
+        if (($href === '') || ($label === '')) {
+            continue;
+        }
+
+        if (($href === 'software_repair.php') && !pg_software_repair_open_to($role, $hosted)) {
+            continue;
+        }
+
+        $link = '<a class="pg-brief-link" href="' . h($href) . '">' . h($label) . '</a>';
+
+        return array(
+            lang(array(
+                'string' => 'System health is pulled down by {var:1} first, so I would start there.',
+                'vars' => $link)),
+            lang(array(
+                'string' => 'The shortest way back up that score runs through {var:1}.',
+                'vars' => $link)),
+        );
+    }
+
+    return array();
 }
 
 /**
