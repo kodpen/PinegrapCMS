@@ -565,9 +565,36 @@ function api_calendar_publish_refused() {
 
 }
 
+// The first calendar of a write that does not exist or that the owner may not
+// open, or 0 when there is none. $kept are the calendars the event is on
+// already: GET lists them all, those hidden from a user-role owner too, and a
+// client that sends them back as it read them leaves them as they are.
+function api_calendar_ids_refused($ids, $found, $visible, $kept = array()) {
+
+	foreach ($ids as $calendar_id) {
+
+		if (!in_array($calendar_id, $found, true)) {
+
+			return $calendar_id;
+
+		}
+
+		if (($visible !== null) && !in_array($calendar_id, $visible, true) && !in_array($calendar_id, $kept, true)) {
+
+			return $calendar_id;
+
+		}
+
+	}
+
+	return 0;
+
+}
+
 // The calendars a write names. Each one has to exist and be one the owner may
-// open, and an event is always on at least one.
-function api_calendar_ids_in($raw) {
+// open or one the event is on already ($kept), and an event is always on at
+// least one the owner may open.
+function api_calendar_ids_in($raw, $kept = array()) {
 
 	$ids = array();
 
@@ -599,16 +626,20 @@ function api_calendar_ids_in($raw) {
 
 	$visible = api_calendar_ids_visible();
 
-	foreach ($ids as $calendar_id) {
+	$refused = api_calendar_ids_refused($ids, $found, $visible, array_map('intval', (array)$kept));
 
-		if (!in_array($calendar_id, $found, true) || (($visible !== null) && !in_array($calendar_id, $visible, true))) {
+	if ($refused > 0) {
 
-			api_fail_validation(lang(array(
-				'string' => 'There is no calendar with the id {var:1} that this application may use.',
-				'vars'   => array($calendar_id)
-			)), 'calendar_ids');
+		api_fail_validation(lang(array(
+			'string' => 'There is no calendar with the id {var:1} that this application may use.',
+			'vars'   => array($refused)
+		)), 'calendar_ids');
 
-		}
+	}
+
+	if (($visible !== null) && !array_intersect($ids, $visible)) {
+
+		api_fail_validation(lang('Please select at least one calendar.'), 'calendar_ids');
 
 	}
 
@@ -986,7 +1017,7 @@ function api_calendar_events_update($params) {
 
 	if (isset($params['calendar_ids'])) {
 
-		$calendars = api_calendar_ids_in($params['calendar_ids']);
+		$calendars = api_calendar_ids_in($params['calendar_ids'], $row['calendar_ids']);
 
 	}
 

@@ -116,3 +116,16 @@ function test_api_calendars_written_times_follow_the_event_screen()
 
 	date_default_timezone_set($zone);
 }
+
+// GET /calendars/events/{id} lists every calendar the event is on, those
+// hidden from a user-role owner too, so a client that sends calendar_ids
+// back as it read them must not be refused for a calendar the event is
+// already on.
+function test_api_calendars_ids_sent_back_keep_hidden_calendars()
+{
+	// Calendars 1, 2 and 3 exist; the owner may open 1 and 2; the event is on 2 and 3.
+	pg_assert_same(0, api_calendar_ids_refused(array(2, 3), array(1, 2, 3), array(1, 2), array(2, 3)), 'a hidden calendar the event is on');
+	pg_assert_same(3, api_calendar_ids_refused(array(1, 3), array(1, 2, 3), array(1, 2), array()), 'a hidden calendar the event is not on');
+	pg_assert_same(9, api_calendar_ids_refused(array(1, 9), array(1, 2, 3), null, array(9)), 'a calendar that does not exist');
+	pg_assert_same(0, api_calendar_ids_refused(array(1, 3), array(1, 2, 3), null, array()), 'a manager opens every calendar');
+}
