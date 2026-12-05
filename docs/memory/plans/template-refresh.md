@@ -27,4 +27,4 @@ description: Plan (owner 2026-12-04): shipped design templates get the features 
 - Templates with no line: `template-refresh-steps.md`.
 
 ## What closes it?
-- TF9 (S) Close-out: the lasting rules into `designer/`, `design-template-install-gaps.md` corrected, the plan files deleted.
+- TF9 (S, `free`) Close-out, after TF6: the lasting rules into `designer/`, `design-template-install-gaps.md` corrected, the plan files deleted.

@@ -28,11 +28,11 @@ priority: 6
 
 - RL3 (M, `free`) Messages and the e-mail card: R1 lines 3-9, R2 lines 3-4.
 
-- RL4 (M) The writing box: R1 lines 10-12, R2 line 7.
+- RL4 (M, `free` after OT4 of `workspace-one-table`) The writing box: R1 lines 10-12, R2 line 7.
 
 - RL5 (L, `free` after RL3) The upright timeline: board R3.
 
-- RL6 (M) The Board tab: board R4.
+- RL6 (M, `free`) The Board tab: board R4.
 
 - RL8 (M, `free`) The Data list: boards L1 and L2.
 
@@ -50,7 +50,6 @@ priority: 6
 - RL4 waits for OT4 of plan `workspace-one-table`, which changes the writing box's menus. The fixes RL8 and RL10 waited for (#13222, #13225) have landed.
 - RL5 waits for RL3: the timeline draws the same messages. RL9 and RL10 wait for RL8: it builds the bar of L1 and the round icon button they take.
 - A step keeps `ui/phone-bars-one-row.md`. The back arrow a view draws (`viewBack()`) is #13284's: no step here moves it.
-- RL6 waits while a step of plan workspace-board-depth changes the same files.
 - Each step opens its screen on a sandbox, wide and at 375 px, dark and light, and fills the PR's "Screen check".
 
 ## When is it built?

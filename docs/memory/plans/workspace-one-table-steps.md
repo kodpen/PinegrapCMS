@@ -15,16 +15,16 @@ description: Steps OT1 to OT4 of plan workspace-one-table: the table card's colu
   - A deleted message clears the column; the table stays.
   - Test: the card map for a reader, a writer and a stranger; binned and gone; the two actions' refusals.
 
-- OT2 (M) The card in the conversation: board T2. After OT1.
+- OT2 (M, `free`) The card in the conversation: board T2. After OT1.
   - A source file of its own in the workspace bundle (`workspace_table_card.js`), called from `workspace.js` as the note card is; the look's plain card.
   - "Download as Excel" is today's export (`workspace/workflow-tables-export.md`); "New row" opens the table's row drawer.
   - Screen check: a filled, an empty, a binned table; six columns; a phone.
 
-- OT3 (M) The "Add a table" window: board T1. After OT2.
+- OT3 (M, `free`) The "Add a table" window: board T1. After OT2.
   - Insert's "Table" opens the window; its three choices end in OT1's action, today's size picker and today's `newOfficeFile('xlsx')`.
   - Screen check: each choice, a refusal, a direct message, a phone.
 
-- OT4 (S) The paperclip holds files only: board T3. After OT3 and after DN2 of plan `workspace-document-note`, so nothing leaves before its new door stands.
+- OT4 (S, `free`) The paperclip holds files only: board T3. After OT3 and after DN2 of plan `workspace-document-note`, so nothing leaves before its new door stands.
   - "Show in the channel" in a channel table's "⋯" menu on its screen.
   - Closes the plan: what lasts goes into `workspace/workflow-table-channel.md`, `workspace/workspace-channel-composer.md` and `platform/office-new-files.md`; the `[NEW]` line in its body; the drawing file stays, this file is deleted.
 

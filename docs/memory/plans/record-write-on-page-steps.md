@@ -22,12 +22,12 @@ description: Steps RW1 to RW6 of plan record-write-on-page: the Content tab, the
   - A change there counts in the foot bar and is saved by `record_edit_save` with the rest; the changed-meanwhile check covers it.
   - An empty printed field shows its placeholder frame (line 2).
 
-- RW4 (S) "Publish" in the foot bar: board W3, line 5. After RW2.
+- RW4 (S, `free`) "Publish" in the foot bar: board W3, line 5. After RW2.
   - Shown for a record that is not live, to who may publish it on its own screen; saves the waiting changes first, then publishes by the record's own rule. The row's and the bar's "Draft" pill go.
 
-- RW5 (M) "Warnings for this post": board W3, line 4. After RW3 and after RP5 of `record-pages-measured` has landed.
+- RW5 (M, `free`) "Warnings for this post": board W3, line 4. After RW3 and after RP5 of `record-pages-measured` has landed.
   - The record's SEO issues, checked on the record as it stands with its unsaved values, in the words the page's check uses; rechecked after a save.
 
-- RW6 (S) The site's link: the "not live" strip's and the edit chip's "Edit record" open the designer on the record with the switch on; "Open the record" (its own screen) stays as the second link. After RW3.
+- RW6 (S, `free`) The site's link: the "not live" strip's and the edit chip's "Edit record" open the designer on the record with the switch on; "Open the record" (its own screen) stays as the second link. After RW3.
 
 Related: docs/memory/plans/record-write-on-page.md, docs/memory/designer/record-write-on-page-drawing.md

@@ -20,7 +20,7 @@ description: Steps RP4 to RP6 of plan record-pages-measured: the SEO tables take
   - A record that is no longer public loses its rows on the next pass. The accessibility pass is not widened here.
   - The PR states the time of a pass over 10,000 records. Test: the selection order, the stale mark, the clean-up.
 
-- RP6 (M) The SEO screens show records. After RP5 and RP3.
+- RP6 (M, `free`) The SEO screens show records. After RP5 and RP3.
   - Edit Submitted Form of a content form's record: the SEO panel as `edit_page.php` has it (score, the four groups, the issue list, "Run again"), loaded by `get_seo_analysis.php` for a record; absent on other forms.
   - Submitted Forms narrowed to a content form: the SEO score column of the Pages list (`ui/list-table-layout.md`), a click opening the details panel (`ui/list-seo-details.md`).
   - Dashboard SEO health card: records count in the average, with a row "Records" beside the Pages filters, linking to the list.
