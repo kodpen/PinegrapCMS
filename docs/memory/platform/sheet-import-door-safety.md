@@ -9,6 +9,7 @@ module: sheet_import
 
 ## How does a big sheet stay out of memory?
 - The CSV is written row by row as the sheet is read (a 40,000-row sheet took 20 MB held whole before the hunt); a late reader error empties it and refuses.
+- A line the disk does not take whole (full disk, quota) empties it and refuses with "The file could not be read." (`pg_sheet_import_csv_write()`); before the hunt of 2026-12-05 the importer imported the rows written so far (`workflow/bug-hunt-areas-sheet-import.md`).
 
 ## What removes a workbook left at the sheet question?
 - A waiting workbook nobody answers for (Cancel, a closed tab, an ended session) is removed by its file's age: every import post sweeps `data/temp/sheet_import_*.bin` older than the hour (`pg_sheet_import_sweep()`), whichever session kept it.
