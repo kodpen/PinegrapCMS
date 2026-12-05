@@ -14,7 +14,7 @@ module: market_cart
 - At the rate only, `round()` half away from zero, never the rule: shipping rates (the total of each of the five formula copies, `shipping-rate-paths.md`, and `order_items.shipping`), a ladder's rungs (`pg_offer_tiers()`), a member's agreed price (`pg_market_cart_member_prices()`).
 - Offers: `pg_market_cart_offer_row()` on every offer read of the cart; `product_price`, `add_product_price` as list prices, `discount_*_amount`, `required_subtotal`, `upsell_trigger_subtotal` at the rate.
 - A shipping band compares the recipient's subtotal back in base (`pg_market_cart_base()`).
-- Tax, surcharge and percentages need nothing: they are rates of amounts already in the currency.
+- In a currency without decimals (JPY) every amount of the total is rounded to whole units: `market-currency-whole-units.md`.
 - A donation typed in a market cart is kept as typed (`pg_market_cart_typed_minor()`); outside one it is divided back into base as before.
 
 ## How do the cart pages print?

@@ -300,6 +300,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_awaits_reply();       // 11.0.312
 	upgrade_2026_11_0_order_item_preorder();     // 11.0.313
 	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
+	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
 
 }
 
@@ -10585,5 +10586,39 @@ function upgrade_2026_11_0_ws_wtable_card() {
 	install_add_column('ws_wtables', 'card_message_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Workspace: a channel\'s data table can show a card in the conversation. Existing tables keep working as they do.');
+
+}
+
+// 11.0.315 - A change an assistant's job writes itself
+// (includes/workspace/assist_jobs.php, assist_site.php).
+// ws_ai_changes.applied_by_kind gains 'assist' beside 'user' and 'app'. The
+// enum is widened from what is there, never narrowed, so a value a later
+// release added is kept; existing rows keep their value.
+function upgrade_2026_11_0_ws_assist_applied_kind() {
+
+	$kind = install_column_info('ws_ai_changes', 'applied_by_kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped('ws_ai_changes.applied_by_kind does not exist, skipped');
+
+	} elseif (stripos((string) $kind['Type'], "'assist'") === false) {
+
+		preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", (string) $kind['Type'], $matches);
+		$values = array();
+
+		foreach ($matches[1] as $value) {
+			$values[] = "'" . $value . "'";
+		}
+
+		$values[] = "'assist'";
+
+		$default = ((string) $kind['Default'] !== '') ? (string) $kind['Default'] : 'user';
+
+		install_modify_column('ws_ai_changes', 'applied_by_kind', "ENUM(" . implode(',', $values) . ") NOT NULL DEFAULT '" . $default . "'");
+
+	}
+
+	install_note('Workspace: the journal of record changes can tell a change an assistant\'s job in a flow wrote. Existing changes keep their value.');
 
 }

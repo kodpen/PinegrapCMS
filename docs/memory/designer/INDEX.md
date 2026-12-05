@@ -185,7 +185,9 @@
 - design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame), the preview address of a template page or tour, the tour page; what the browser side does [decision: decisions-made-product-35.md]
 - design-preview-address.md: design_preview.php, the panel's preview address: a template page, its tour, or a visual design page as a first-time visitor sees it; who may open it, what is left out, caching [decision: decisions-made-product-35.md]
 - design-style-guide-model.md: The style guide sheet's model (SG1, 2026.11.0): variables, the stylesheet's text styles and shared components in, the six blocks out; the contrast pairs; what it leaves to the drawing
+- design-template-appstudio-support-email.md: Mobile App Developer template 1.2.0 (TR20): Support by E-mail page, My Account's e-mail requests, features forms and workspace
 - design-template-appstudio.md: Mobile App Developer template (pinegrap-appstudio): apps and release notes as collections, support and project requests followed from the account, beta sign-up, pma- look, tests.
+- design-template-architecture-booking.md: Architecture & Interiors Studio 2.1.0 (TR21): a free first meeting booked at a free time on book_online beside the consultation request, features, sample first meetings and hours
 - design-template-architecture-pages.md: Architecture template 2.0.0: home, projects and the project page on the Architecture blocks: the builders, each page's composition, motion, what left, the test
 - design-template-architecture.md: Architecture & Interiors Studio template (pinegrap-architecture): projects by type and location, enquiries, consultations and careers followed from the account, no shop, pai- look, tests.
 - design-template-bakery-home.md: Bakery template's home and celebration cakes on the Bakery blocks (1.1.0, #8715): sections, the oven data, motion, what the editor cannot do yet, tests
@@ -209,11 +211,15 @@
 - design-template-carrental.md: Car Rental template (pinegrap-carrental): the fleet as a collection, booking requests with extras and deals, business rentals, desks, extras, deals and terms as fixed content, pcr- look, tests.
 - design-template-charity-volunteer-shifts.md: Charity template 1.1.0 (TR7): the public Volunteer Shifts page linked from Get Involved, the offer's free-days field a volunteer programme reads, My Account's My Shifts, its features
 - design-template-charity.md: Charity template (pinegrap-charity): causes and campaigns with progress, gifts as donation products, pledges and volunteers followed from the account, events, reports, News, pch- look, tests.
+- design-template-cityhall-booking-calendar-map.md: City Hall 2.1.0 (TR26): desk appointments booked online, the city calendar (first template with calendar_view), accessibility statement, service points on a map; no walk-in queue
 - design-template-cityhall-pages.md: City Hall template 2.0.0: home, council and the service-area pages on the City Hall blocks: the builders, each page's composition, motion, what left, the test
+- design-template-cityhall-tests.md: The tests of the City Hall template (pinegrap-cityhall): which file checks what, and the shared lists it sits in
 - design-template-cityhall.md: City Hall template (pinegrap-cityhall): services directory, Notices and Events collections, citizen and meeting requests, no shop, pcy- look, tests.
+- design-template-clinic-places-map.md: Clinic template 1.4.0 (TR16): the Map of places block over the Practice Places list on the contact page, its form and links, the features forms and maps, the queue left out
 - design-template-comment-labels.md: Which comments labels the design templates set (singular nouns; `reply` on the forum topic and every conversation page, tested) and why not the verb key `Reply` (#3453, #4584).
+- design-template-construction-booking.md: Construction Firm 2.1.0 (TR27): a free site visit booked at a free time on book_online beside the quote request, features, sample site visits and hours
 - design-template-construction-pages.md: Construction template 2.0.0: home, projects and safety on the Construction blocks: the builders, each page's composition, motion, what left, the test
-- design-template-construction.md: Construction Firm template 2.0.0 (pinegrap-construction): services, a projects portfolio collection, quote requests and careers followed from the account, News, no shop, pcn- look, tests.
+- design-template-construction.md: Construction Firm template 2.1.0 (pinegrap-construction): services, a projects portfolio collection, quote requests and careers followed from the account, News, no shop, pcn- look, tests.
 - design-template-contrast-planetarium-zoo.md: Planetarium to Zoo: User Styles keep palette text readable on dark grey and soft-tint sections in every palette; vet red and zoo green readable; store's User Styles
 - design-template-courses-blocks.md: The Online Courses template's course blocks (TR3): progress, lessons, Mark as done and My courses on its classroom, lesson and My Courses pages; Courses switched on; no course row made
 - design-template-courses.md: Online Courses template (pinegrap-courses): courses as products granting a private folder, lessons as pages, the course blocks, membership library, enrolment and assignments, pco- look, tests.
@@ -223,6 +229,7 @@
 - design-template-drivingschool-pages.md: Driving School home and sector pages on its block family since 1.1.0: the block behind each section, entrances, what was dropped
 - design-template-drivingschool.md: Driving School template (pinegrap-drivingschool): licence classes, courses and pass stories as collections, enrolment and lesson requests, online lessons, no shop, pdr- look, tests.
 - design-template-events-pages.md: Events template 2.0.0: home and programme on the Conference blocks: the builders, each page's composition, motion, what left, the test
+- design-template-events-refresh.md: Events template 2.1.0 (TR29): the Events Calendar and its event page, passes that give tickets with a code, the footer link, its features
 - design-template-events-words.md: Events template wording: "Events" is Etkinlikler (1.0.3, #4810), bilet, oturum dizisi, own keys for registration pages (1.0.1, #4825), ticket breadcrumb Biletler (1.0.4), heading order (1.0.2, #4824).
 - design-template-events.md: Events and Conferences template (pinegrap-events): its parts folder, events and registrations as form records, tickets as shop products, what is not built, the pev- classes, tests.
 - design-template-features.md: A template's `features` list (TF1): the switch names, Publish switching on those off and its sheet listing them first, how a second set-up joins, the test
@@ -233,6 +240,7 @@
 - design-template-fit-planetarium-zoo.md: Templates Planetarium to Zoo: header menu opens at 1200 px, smaller links to 1399 px, row wraps, image sizes in props, restaurant hours, social counts; the numbers
 - design-template-fit.md: Templates App Studio to Events (#8997): header menu opens at 1200 px and wraps, image sizes in props not _attrs, grey and primary-tinted surfaces tint primary and second text
 - design-template-florist-pages.md: Florist template 2.0.0: home, occasions, subscriptions and delivery on the Florist blocks and Locations: Zones, motion elsewhere: builders, each page, limits, the test
+- design-template-florist-shop.md: Florist template 2.1.0 (TR30, #13499): the flower gift card as a gift card product, product reviews with stars, the Favourites page and its links, its features
 - design-template-florist.md: Florist template (pinegrap-florist): bouquets, occasions, subscriptions, event flowers, delivery, Our Work collection, order requests from the account, consultations, shop catalog, pfl- look, tests.
 - design-template-form-fees.md: Fees and branches of the template forms (FL7): hidden fee products in the catalog, {{product:<key>}}, the Events optional fee, Cafe deposit, Courses enrolment fee, Cafe and Clinic shown_when
 - design-template-forum-blog.md: Forum template 1.3.0: the standard blog pages in the forum's look (blog, blog_post, blog_new, home_posts), the Blog Posts form and its samples, the post comments thread [decision: here]
@@ -247,6 +255,7 @@
 - design-template-gym-home.md: Gym template's home, classes and timetable pages on the Gym blocks (1.1.0, #8655): sections, motion, the parallax picture layer, pgy-anchor and pgy-depth, what the editor cannot do yet, tests
 - design-template-gym.md: Gym template (pinegrap-gym): classes and a timetable, trainers, plans, class booking and join requests, memberships in the shop with a members' area, pgy- look, tests.
 - design-template-hello.md: Hello template 2.6.0: threads and the reply e-mail card on the Comments widget, product reviews, the Favourites page and its shop-only links, Google Reviews beside the testimonials [decision: decisions-made-product-16.md]
+- design-template-homeservices-booking.md: Home Services 2.1.0 (TR31): a visit booked at a free time on book_online beside the visit request, features, sample visits and hours
 - design-template-homeservices-fit.md: Home Services 2.0.0 browser fixes: the header opens out at 1200 px, the price tables' scroll boxes are positioned, dark tertiary bands mix their text colour lighter; why and the numbers
 - design-template-homeservices-pages.md: Home Services 2.0.0: home on the Home Services blocks and Arrival Windows, service areas on the Zones block, motion elsewhere; builders, data, limits, test
 - design-template-homeservices.md: Home Services template (pinegrap-homeservices): services and team as collections, visit bookings and estimate requests, service areas, price guide, care plans in the shop, phs- look, tests.
@@ -323,7 +332,8 @@
 - design-template-veterinary.md: Veterinary template (pinegrap-veterinary): services, pets, emergencies, vets as a collection, online booking, appointment and health plan requests, plans in the shop, pvt- look, tests.
 - design-template-wedding-pages.md: Wedding template 2.0.0: home, timeline, packages and venue on the Wedding blocks: the builders, each page's composition, motion, what left, the test
 - design-template-wedding.md: Wedding template (pinegrap-wedding): packages, spaces, Real Weddings collection, enquiries from the account, venue visits by the booking widget, deposits and gift cards, pwd- look, tests.
-- design-template-zoo.md: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the day, zoo- blocks, animals and events as collections, visit requests, tickets/memberships/adoptions shop, pzo- look, tests.
+- design-template-zoo-refresh.md: Zoo template 1.1.0 (TR46): Zoo Calendar and event page, tickets from reservations, memberships renewing the site membership, gifts, product reviews, Google reviews
+- design-template-zoo.md: Zoo and Aquarium template (pinegrap-zoo): a home that opens on the day, zoo- blocks, animals and events as collections, visit requests, tickets/memberships/adoptions/gifts shop, pzo- look, tests.
 - design-templates-catalog-and-look.md: A design template's own data and looks: catalog and contact groups made on opening, their placeholders, suggested look and palette, highlights, gallery drawing, dark sections, ratio classes.
 - design-templates-file-format.md: Writing a design template file (includes/design_templates/<id>.php): version, keys, placeholders, requires, starter widgets, shared parts, folders, and what opening a template writes before Publish.
 - design-templates-from-design.md: Templates made from a design (2026.4.8): design_template table, custom-<n> ids, same shape as a template file, the pg_dtc_* placeholder export, assets, deleting, the same-request cache trap.

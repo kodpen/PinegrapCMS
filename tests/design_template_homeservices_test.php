@@ -110,7 +110,7 @@ function _test_hs_page_keys()
 	return array_merge(array(
 		'home', 'about', 'areas', 'prices', 'faq', 'reviews',
 		'services', 'service', 'service_new', 'team', 'team_member', 'team_new',
-		'book', 'visit_view', 'my_visits', 'staff_visits', 'privacy', 'email_reply', 'email_visit_new', 'email_visit_received',
+		'book', 'book_online', 'visit_view', 'my_visits', 'staff_visits', 'privacy', 'email_reply', 'email_visit_new', 'email_visit_received',
 		'estimate', 'estimate_view', 'my_estimates', 'staff_estimates', 'email_estimate_new', 'email_estimate_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',

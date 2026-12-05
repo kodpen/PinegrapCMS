@@ -90,7 +90,7 @@ function test_appstudio_account_links_and_widgets()
 		'home', 'services', 'process', 'about', 'faq', 'press',
 		'app_new', 'apps', 'app',
 		'release_new', 'releases', 'beta', 'beta_view', 'staff_beta',
-		'support', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
 		'hire', 'project_view', 'my_projects', 'staff_projects',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 	));
@@ -166,4 +166,24 @@ function test_appstudio_account_blog_form_and_samples()
 	}
 	$text = json_encode($form['sample_records'], JSON_UNESCAPED_UNICODE) . json_encode($d['pages'], JSON_UNESCAPED_UNICODE);
 	pg_assert_false((bool)preg_match('/\b20[2-3]\d\b/', $text), 'no year');
+}
+
+// My Account draws the platform's e-mail requests for a member who has any,
+// and the footer links the Support by E-mail page.
+function test_appstudio_account_email_requests()
+{
+	$d = _test_ma_acc_load();
+	$nodes = array();
+	_test_ma_acc_nodes($d['widgets']['my_account']['tree'], $nodes);
+	$block = null;
+	foreach ($nodes as $n) {
+		if (($n['props']['_bindings']['eo_visible_if'] ?? '') === 'has_requests') $block = $n;
+	}
+	pg_assert_true($block !== null, 'the e-mail requests block shows only with has_requests');
+	$inner = array();
+	_test_ma_acc_nodes($block, $inner);
+	$sections = array();
+	foreach ($inner as $n) if (isset($n['props']['_bindings']['section'])) $sections[] = $n['props']['_bindings']['section'];
+	pg_assert_same(array('requests'), $sections, 'it holds the platform\'s requests section');
+	pg_assert_contains('{{page:support_email}}', json_encode($d['shared']), 'the footer links Support by E-mail');
 }

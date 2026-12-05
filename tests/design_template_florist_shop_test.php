@@ -119,6 +119,66 @@ function test_florist_shop_catalog_follows_the_data()
 	pg_assert_true(count($d['shop']['catalog']['details']) >= 3, 'the Details tab');
 }
 
+// The flower gift card is a gift card product: the product screen's Gift
+// Card columns, not shipped, not taxed, a plain-text e-mail with its code;
+// the vase and the chocolates stay ordinary products.
+function test_florist_shop_gift_card()
+{
+	$d = _test_fls_load();
+	$cards = 0;
+	foreach ($d['shop']['catalog']['groups']['fl_extras']['products'] as $p) {
+		$cols = _pg_tpl_gift_card_columns($p);
+		if ($p['sku'] !== 'FLORIST-GIFT-50') {
+			pg_assert_same(array(), $cols, $p['sku'] . ': not a gift card');
+			continue;
+		}
+		$cards++;
+		pg_assert_same('1', $cols['gift_card'], 'Gift Card on');
+		pg_assert_same(array('0', '0'), array($cols['shippable'], $cols['taxable']), 'not shipped, not taxed');
+		pg_assert_same('plain_text', $cols['gift_card_email_format']);
+		pg_assert_contains('^^amount^^', $cols['gift_card_email_subject'], 'the subject names the amount');
+		pg_assert_contains('^^code^^', $cols['gift_card_email_body'], 'the e-mail carries the code');
+		pg_assert_false(strpos($cols['gift_card_email_body'], '&#') !== false, 'no entity in the plain-text e-mail');
+	}
+	pg_assert_same(1, $cards, 'one gift card');
+}
+
+// A product's reviews: stars, signed in, published at once, the florist
+// told; the thread right under the product, newest first, one answer deep.
+function test_florist_shop_product_reviews()
+{
+	$d = _test_fls_load();
+	$page = _test_fls_page('product');
+	$c = $page['comments'];
+	pg_assert_true($c['rating'] && $c['login'] && $c['auto_publish'] && $c['allow_new'], 'stars, signed in, published at once');
+	pg_assert_same(lang('Review'), $c['label']);
+	pg_assert_same('{{site_email}}', $c['notify_email'], 'the florist is told');
+	pg_assert_false(isset($page['email_page']), 'no comment e-mail page on a product page');
+	$json = json_encode($page['tree']);
+	pg_assert_true(strpos($json, '"templateWidget":"product_detail"') < strpos($json, '"templateWidget":"product_reviews"'), 'the reviews under the product');
+	pg_assert_contains('"id":"reviews"', $json, 'the section can be linked');
+	$w = $d['shop']['widgets']['product_reviews'];
+	pg_assert_same('comments', $w['config']['regionType']);
+	pg_assert_same(array('newest', 1), array($w['config']['order'], $w['config']['max_depth']), 'newest first, one answer deep');
+}
+
+// Favourites: the wishlist widget on a page every visitor can open, out of
+// the search and the sitemap; linked from My Account and the footer only
+// while the shop is on.
+function test_florist_shop_favourites()
+{
+	$d = _test_fls_load();
+	$page = _test_fls_page('favourites');
+	pg_assert_same('public', $page['folder']);
+	pg_assert_true($page['noindex'] && !$page['search'] && !$page['sitemap'], 'out of the search and the sitemap');
+	pg_assert_contains('"templateWidget":"wishlist"', json_encode($page['tree']), 'the wishlist on the page');
+	$w = $d['shop']['widgets']['wishlist'];
+	pg_assert_same('wishlist', $w['config']['regionType']);
+	pg_assert_same(array('{{tab:login}}', '{{tab:shop}}'), array($w['config']['login_page_id'], $w['config']['shop_page_id']), 'sign-in and shop pages');
+	$account = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-florist/account.php');
+	pg_assert_contains("__my_account_wishlist_url", $account, 'My Account links Favourites');
+}
+
 function test_florist_shop_parts_need_the_shop()
 {
 	$d = _test_fls_load();

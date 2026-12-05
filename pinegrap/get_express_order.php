@@ -2461,7 +2461,7 @@ function get_express_order_content($properties) {
                     $applied_balances = pg_gift_card_applied_balances((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
                     $gift_card_discount = pg_gift_card_applied_discount((int) round($grand_total * 100),
                         pg_order_items_gift_card_lines_part($charged_item_ids, (int) round($order_discount * 100)),
-                        $applied_balances['credit'], $applied_balances['cards'])['discount'] / 100;
+                        $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
                     $grand_total = $grand_total - $gift_card_discount;
@@ -3250,7 +3250,7 @@ function get_express_order_content($properties) {
                     ) {
                         // Taken in minor units, as submit_order.php charges
                         // it (pg_percent_of()), and shown in major units.
-                        $surcharge = pg_percent_of(round($grand_total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE) / 100;
+                        $surcharge = pg_market_cart_round(pg_percent_of(round($grand_total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE)) / 100;
 
                         // Like the shipping, a minor unit lower where it
                         // would leave a rate's total no amount reaches.
@@ -5245,7 +5245,7 @@ function get_express_order_content($properties) {
                     $applied_balances = pg_gift_card_applied_balances((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
                     $gift_card_discount = pg_gift_card_applied_discount((int) round($total * 100),
                         pg_order_items_gift_card_lines_part($charged_item_ids, (int) round($discount * 100)),
-                        $applied_balances['credit'], $applied_balances['cards'])['discount'] / 100;
+                        $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
                     $total -= $gift_card_discount;
@@ -5898,7 +5898,7 @@ function get_express_order_content($properties) {
 
                         // Taken in minor units, as submit_order.php charges
                         // it (pg_percent_of()), and shown in major units.
-                        $surcharge = pg_percent_of(round($total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE) / 100;
+                        $surcharge = pg_market_cart_round(pg_percent_of(round($total * 100), ECOMMERCE_SURCHARGE_PERCENTAGE)) / 100;
 
                         // Like the shipping, a minor unit lower where it
                         // would leave a rate's total no amount reaches.
