@@ -596,9 +596,11 @@ function _pg_st_cart_summary($class)
         _pg_st_value('div', 'mb-3', lang('Offline Payment Confirmation'), '', '__offline_payment_checkbox', true),
         _pg_st_keep('eo_visible_if:has_recurring_items'),
         _pg_st_keep('text:__currency_selector'),
+        // Update first: both submit the cart form, and Enter in a quantity
+        // box presses the first, which must update the cart, not leave it.
         _pg_st_el('div', 'd-grid gap-2', lang('Action Buttons'), array(
-            _pg_st_button(lang('Proceed to Checkout'), 'primary', 'cart_checkout', 'w-100', lang('Checkout Button')),
             _pg_st_button(lang('Update'), 'outline-secondary', 'cart_update', 'w-100', lang('Update Button')),
+            _pg_st_button(lang('Proceed to Checkout'), 'primary', 'cart_checkout', 'w-100', lang('Checkout Button')),
         )),
     ));
 }

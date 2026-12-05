@@ -352,3 +352,18 @@ function test_widget_starters_recent_comments_say_awaiting_approval()
 		pg_assert_true($has, 'comments_recent/' . $item['key'] . ': a comment not published yet says so');
 	}
 }
+
+// Both cart buttons submit the cart form, so Enter in a quantity box takes
+// the first in the page: the starters put Update before Checkout, as the
+// default layout does, or Enter leaves the cart for the checkout.
+function test_widget_starters_cart_enter_updates()
+{
+	foreach (pg_sw_starter_layouts('shopping_cart') as $item) {
+		$order = array();
+		foreach (widget_starters_test_placed($item) as $node) {
+			$action = isset($node['props']['_bindings']['action']) ? $node['props']['_bindings']['action'] : '';
+			if (in_array($action, array('cart_update', 'cart_checkout'), true)) $order[] = $action;
+		}
+		pg_assert_same(array('cart_update', 'cart_checkout'), $order, 'shopping_cart/' . $item['key'] . ': Update comes first');
+	}
+}
