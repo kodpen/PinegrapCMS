@@ -1,19 +1,25 @@
 ---
 name: privacy-erase-after-information-answer
-description: Erasing a person right after their information request was answered withdraws the download link just sent (#13111); open product question, behaviour unchanged until answered
+description: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip
 module: privacy
 ---
 
-## What happens today?
-- A person asks for a copy of their data and for its erasure. The erasure request's Gather stops while the information request is open (`core/privacy-request-holds-erasure.md`), so staff answers the information request first and the person gets the 7-day link (`core/privacy-request-export-link.md`).
-- Staff then presses "Erase and send": `_pg_privacy_erase_apply_privacy_requests()` (`includes/fn/privacy.php`) deletes the export file of every answered request of the person, so the link answers 410 before it could be downloaded. The Answer tab says nothing about it.
+## What is decided?
+- Owner (2026-12-05, agent channel poll 48, decisions list part 165, PR #13564): while an answered information request of the person has a download link that still works and was not downloaded, the erasure waits. Not chosen: warn and erase; keep as it was.
+- Before (#13111): "Erase and send" right after the information answer deleted the export file, so the link the person was just sent answered 410 before they could take their data.
 
-## Is it decided?
-- Not yet: it changes a decided flow (`workflow/decisions-made-product-142.md`), so it went to the architect as a decision question in the PR of #13111.
-- Ways offered: hold "Erase and send" while an information answer's link works and was not downloaded; warn on the Answer tab and erase as now; keep it as is.
-- Until it is answered the behaviour above stands; the answer replaces this file.
+## What holds and what frees it?
+- `pg_privacy_erase_live_links($scope)` (`includes/fn/privacy.php`, query `pg_privacy_erase_link_requests_query()`): the person's `information` requests with status `answered`, found as the erase entry finds their requests; each with a file whose end is ahead and whose state holds.
+- `pg_privacy_erase_link_holds()`: `pg_privacy_link_state()` says `active` and `downloaded_at` 0. Downloaded is what the drawer reads (the audit lines since the last `link`); no column.
+- Freed by a download, the link's end (7 days at most) or "Withdraw the link" on that request. "Send a new link" starts the wait again for its own 7 days.
 
-## Anything near it?
-- Two open erasure requests of one person (the form sent twice) hold each other; the only way out is Refuse, which mails a refusal (#13111, same question).
+## Where does it hold?
+- The engine: `pg_privacy_erase()` answers status `link` with `links`, after the open request's `request`, before the dry run, so no door erases past it.
+- Answer tab of an erasure request: Gather shows "The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn." with each request as a link to its Answer tab ("Not downloaded yet", "Works until …", `pg_privacy_request_link_links()`); "Erase and send" is not printed; Send answers `link`; Refuse still works.
+- Personal data erasure (`privacy_erase.php`): the same sentence and links, no Erase card; "Export this person's data" stays.
+- Retention: the passive contacts rule skips the person, reason `link` ("Download link not used yet"), right after `request` in `pg_privacy_rule_skip_reasons()`.
+
+## Tests?
+- `tests/privacy_erase_link_hold_test.php`: live/downloaded/ended/withdrawn/new link, the query's scope, the engine's order, the doors, the links, the skip.
 
 Related: docs/memory/core/privacy-request-holds-erasure.md, docs/memory/core/privacy-request-export-link.md, docs/memory/core/privacy-request-answer.md
