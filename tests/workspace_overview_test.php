@@ -169,3 +169,26 @@ function test_workspace_overview_texts_are_given()
 	pg_assert_true(isset(ws_approvals_js_strings()['apv_home_asks']), 'an approval row says what is asked');
 	pg_assert_true(isset(ws_acks_js_strings()['ack_home_asks']), 'a read-receipt row says what is asked');
 }
+
+function test_workspace_overview_due_reads_today_apart_from_the_overdue()
+{
+	pg_assert_true(function_exists('ws_home_due_filters'), 'the due card asks with its own filters');
+
+	if (!function_exists('ws_home_due_filters')) {
+		return;
+	}
+
+	$filters = ws_home_due_filters('2026-03-01', 6);
+
+	pg_assert_same(
+		array('scope' => 'mine', 'status' => 'open', 'from' => '2026-03-01', 'to' => '2026-03-01', 'limit' => 6),
+		$filters['today'],
+		'the ones due today are read on their own, so overdue ones never take their places'
+	);
+	pg_assert_same(
+		array('scope' => 'mine', 'status' => 'open', 'from' => '0001-01-01', 'to' => '2026-02-28', 'limit' => 6),
+		$filters['overdue'],
+		'the overdue ones up to yesterday, an undated 0000-00-00 task left out by the first day'
+	);
+	pg_assert_same('2025-12-31', ws_home_due_filters('2026-01-01', 6)['overdue']['to'], 'yesterday across a year');
+}
