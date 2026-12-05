@@ -291,7 +291,7 @@ $qp_notices_html = $qp_switch('notice_sms', $qp_notices['sms'], lang('SMS'))
     . $qp_switch('notice_email', $qp_notices['email'], lang('E-mail, when only an e-mail is given'))
     . '<div class="row gy-5 mt-0 mb-5">' . $qp_number('notice_ahead', $qp_notices['ahead'], lang('Tell when this many are ahead'), 1, 20) . '</div>'
     . '<span class="pg-seg mb-3" role="group" aria-label="' . h(lang('Message')) . '">' . $qp_text_tabs . '</span>' . $qp_text_panes
-    . '<div class="pg-field-help mt-2">' . h(lang('Leave a text empty for the standard one. {number}, {desk} and {link} are filled in. At most three messages go for a number.')) . '</div>';
+    . '<div class="pg-field-help mt-2">' . h(lang('Leave a text empty for the standard one. {number}, {desk} and {link} are filled in. Number taken and Almost your turn go once for a number; Called goes at each call.')) . '</div>';
 $qp_notices_line = $qp_channels_on
     ? lang(array('string' => '{var:1} · told when {var:2} are ahead', 'vars' => array(implode(', ', $qp_channels_on), $qp_notices['ahead'])))
     : lang('No messages are sent.');
