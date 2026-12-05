@@ -322,11 +322,18 @@ function ws_wtable_where_value($column, $value)
         case 'number':
         case 'money':
         case 'formula':
-            if (!preg_match('/^-?(?:\d+(?:\.\d+)?|\.\d+)$/', $value)) {
+            // The figures a number cell takes (ws_wtable_cell_check()), an
+            // exponent included: PHP writes a small or large float as
+            // 1.0E-5, and a JSON number may come so.
+            if (!preg_match('/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/', $value)) {
                 return null;
             }
 
-            return preg_match('/^-?\d{1,15}$/', $value) ? (int) $value : (float) $value;
+            if (preg_match('/^-?\d{1,15}$/', $value)) {
+                return (int) $value;
+            }
+
+            return is_finite((float) $value) ? (float) $value : null;
 
         case 'date':
             if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?$/', $value, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {

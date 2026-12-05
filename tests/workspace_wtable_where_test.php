@@ -366,3 +366,26 @@ function test_workspace_wtable_where_lists()
 	pg_assert_same(array(2, 1, 3), array_column(ws_wtable_rows_sorted($columns, $rows, 1, 'asc'), 'id'));
 	pg_assert_same(array(), ws_wtable_rows_totals($columns, $rows), 'a list is not totalled');
 }
+
+// A figure in exponent form, as PHP writes a small or large float and a
+// JSON number may come (1.0E-5, 1e3), is a number as a number cell takes it.
+function test_workspace_wtable_where_exponent_figures()
+{
+	$number = array('type' => 'number');
+
+	pg_assert_same(1000.0, ws_wtable_where_value($number, '1e3'));
+	pg_assert_same(0.00001, ws_wtable_where_value($number, '1.0E-5'));
+	pg_assert_same(5.0, ws_wtable_where_value($number, '5.'));
+	pg_assert_same('', ws_wtable_where_value_fault($number, 'gt', '1.0E-5'));
+	pg_assert_true(ws_wtable_where_holds($number, 0.00001, 'eq', '1.0E-5'));
+	pg_assert_true(ws_wtable_where_holds(array('type' => 'formula'), 0.00002, 'gt', '1.0E-5'));
+
+	// A float given in a list (the page bridge, a JSON body) is compared by
+	// its value.
+	pg_assert_same(array(12), ws_wtable_where_test_ids(ws_wtable_where_list(array(array('column' => 2, 'op' => 'lt', 'value' => 1.0E-7)))));
+
+	// Money is still a whole number of minor units.
+	pg_assert_same('not_minor_units', ws_wtable_where_value_fault(array('type' => 'money'), 'eq', '1.5e1'));
+	pg_assert_same(null, ws_wtable_where_value($number, 'e3'));
+	pg_assert_same(null, ws_wtable_where_value($number, '1e'));
+}
