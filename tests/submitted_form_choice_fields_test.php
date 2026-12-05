@@ -45,3 +45,17 @@ function test_submitted_form_pick_list_label_is_text()
 
 	pg_assert_same('A &amp; &lt;b&gt;B&lt;/b&gt;', $option['label'], 'liveform prints option labels as they are, so the label is escaped');
 }
+
+// The site checks a radio button marked as the default (a designed form
+// stores its checked radio that way); a field's default value comes first.
+function test_submitted_form_radio_starts_checked()
+{
+	$default = array('value' => 'b', 'default_selected' => '1');
+	$plain = array('value' => 'a', 'default_selected' => '0');
+
+	pg_assert_same('checked', pg_submitted_form_radio_checked($default, ''), 'the default option is checked when the field has no default value');
+	pg_assert_same('', pg_submitted_form_radio_checked($plain, ''), 'another option is not');
+	pg_assert_same('checked', pg_submitted_form_radio_checked($plain, 'a'), 'the option holding the default value is checked');
+	pg_assert_same('', pg_submitted_form_radio_checked($default, 'a'), 'and the marked option then is not, so only one is checked');
+	pg_assert_same('', pg_submitted_form_radio_checked(array('value' => '', 'default_selected' => '0'), ''), 'an empty option is not checked by an empty start value');
+}

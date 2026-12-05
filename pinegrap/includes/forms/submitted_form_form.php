@@ -113,6 +113,25 @@ function pg_submitted_form_pick_list_options($options)
 }
 
 /**
+ * Whether a radio button of a new submitted form starts checked: the option
+ * holding the field's start value, else, when the field has none, the option
+ * marked as the default (a designed form stores its checked radio button so,
+ * and the site checks it). Only one option of a group is ever chosen. Pure.
+ *
+ * @param array $option  value, default_selected
+ * @param string $start  pg_submitted_form_start_value()
+ * @return string  'checked' or ''
+ */
+function pg_submitted_form_radio_checked($option, $start)
+{
+    if ((string) $start !== '') {
+        return ((string) $option['value'] === (string) $start) ? 'checked' : '';
+    }
+
+    return ((int) ($option['default_selected'] ?? 0) === 1) ? 'checked' : '';
+}
+
+/**
  * The attributes an e-mail address field's box takes on the add and edit
  * screens: the browser checks the format and a phone opens its e-mail
  * keyboard without spelling fixes or a capital first letter. The server
@@ -393,12 +412,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $output_options = '';
 
                 foreach ($options as $option) {
-                    // if this radio button should be selected by default, prepare to select by default
-                    if ($option['value'] == $start_value) {
-                        $checked = 'checked';
-                    } else {
-                        $checked = '';
-                    }
+                    $checked = pg_submitted_form_radio_checked($option, $start_value);
 
                     $output_options .= '
                     <div class="form-field">
