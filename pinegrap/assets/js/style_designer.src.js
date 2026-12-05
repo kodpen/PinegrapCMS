@@ -30322,12 +30322,56 @@ const StyleDesigner = (function () {
         return '<div class="sd-bp-none">' + esc(_sdT('No element selected')) + '</div>';
     }
 
-    // Whether the Styles head, `w` px wide, shows "Export to a File" and the
-    // rules' search as icon buttons. 0 is a part not laid out yet (the shut
-    // panel), which keeps the words.
-    function _sdBpStylesNarrow(w) {
+    // The panel's parts by its own width `w`: 3 (HTML, Attributes and the
+    // third part side by side) from 860 px, 2 (HTML and one part with tabs)
+    // from 520 px, 1 (one part, every part a tab) under it. 0 or less is a
+    // panel not laid out (shut, docked), which keeps the three parts.
+    function _sdBpForm(w) {
         w = +w;
-        return w > 0 && w < 460;
+        if (!(w > 0) || w >= 860) return 3;
+        return w >= 520 ? 2 : 1;
+    }
+
+    // The tab the third part shows in form `form`, from the one this browser
+    // kept: a tab that is a part of its own in this form gives "styles".
+    function _sdBpTab(stored, form) {
+        if (form === 1 && (stored === 'html' || stored === 'attrs')) return stored;
+        if (form === 2 && stored === 'attrs') return stored;
+        return 'styles';
+    }
+
+    // The column widths (--sd-bp-col-w-1 HTML, -2 Attributes; 0 = not set)
+    // fitted to a grid `total` px wide in form `form`: no part under its
+    // floor (HTML 200, Attributes 200, the third part 300 px). What does not
+    // fit is taken from HTML first, then from Attributes. An unset HTML is
+    // a share of the rest (200 px at least), an unset Attributes 240 px.
+    function _sdBpFitCols(form, total, w1, w2) {
+        total = +total || 0;
+        w1 = +w1 > 0 ? Math.round(+w1) : 0;
+        w2 = +w2 > 0 ? Math.round(+w2) : 0;
+        if (form === 2 && w1) return [Math.max(200, Math.min(w1, total - 305)), w2];
+        if (form !== 3) return [w1, w2];
+        var a = w1 ? Math.max(200, w1) : 200;
+        var b = w2 ? Math.max(200, w2) : 240;
+        var over = a + b + 310 - total;
+        if (over > 0 && w1) { var cut = Math.min(over, a - 200); a -= cut; over -= cut; }
+        if (over > 0 && w2) b = Math.max(200, b - over);
+        return [w1 ? a : 0, w2 ? b : 0];
+    }
+
+    // One splitter drag of `dx` px in a grid `total` px wide whose HTML and
+    // Attributes parts were `a` and `b` px at the drag's start: the new
+    // [HTML, Attributes] widths. The first splitter keeps the sum of the two
+    // parts beside it, the second keeps HTML; no part goes under its floor.
+    // With two parts (form 2) only the first splitter is there, against the
+    // third part; `b` is then the stored Attributes width, kept.
+    function _sdBpDragCols(which, form, total, a, b, dx) {
+        a = +a || 0; b = +b || 0; dx = +dx || 0; total = +total || 0;
+        function clamp(v, lo, hi) { return Math.round(Math.max(lo, Math.min(hi, v))); }
+        if (form === 2) return [clamp(a + dx, 200, total - 305), b];
+        if (which === 1) return [clamp(a + dx, 200, a + b - 200), Math.round(a + b) - clamp(a + dx, 200, a + b - 200)];
+        var c = total - 10 - a - b;
+        return [Math.round(a), clamp(b + dx, 200, b + c - 300)];
     }
 
     function initBottomPanel() {
