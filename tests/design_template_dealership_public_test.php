@@ -66,7 +66,7 @@ function test_dealership_public_pages_link_template_pages()
 	$known = array_flip(array(
 		'home', 'service', 'finance', 'about', 'visit', 'faq',
 		'vehicle_new', 'vehicles', 'new_cars', 'used_cars', 'vehicle',
-		'test_drive', 'tradein', 'finance_apply', 'contact', 'blog', 'privacy',
+		'test_drive', 'book_online', 'tradein', 'finance_apply', 'contact', 'blog', 'privacy',
 	));
 	foreach (_test_dlp_load() as $key => $p) {
 		$nodes = array();
