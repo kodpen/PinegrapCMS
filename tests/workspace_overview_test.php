@@ -192,3 +192,13 @@ function test_workspace_overview_due_reads_today_apart_from_the_overdue()
 	);
 	pg_assert_same('2025-12-31', ws_home_due_filters('2026-01-01', 6)['overdue']['to'], 'yesterday across a year');
 }
+
+function test_workspace_overview_waiting_badge_counts_all_that_is_asked()
+{
+	$home = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+	$draw = workspace_overview_test_method('drawHome');
+
+	pg_assert_contains("'waiting_asked' => count(\$approvals) + count(\$acks) + count(\$questions),", $home, 'the server counts every approval, read receipt and question waiting, as the lead does');
+	pg_assert_contains('+ (data.waiting_asked || 0);', $draw, 'the badge reads that count, not the five rows of each sent');
+	pg_assert_false(strpos($draw, '(data.approvals || []).length') !== false, 'the badge no longer counts the rows sent');
+}
