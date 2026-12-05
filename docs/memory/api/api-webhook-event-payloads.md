@@ -16,7 +16,6 @@ description: Fields and samples of webhook events (api_webhook_event_payloads())
 - A field only some places write says so in its meaning (`source` of `inventory.changed`, the `location_*` fields, `recycled` of `product.deleted`).
 - The test asks this of every event of the core, the ERP, the Workspace and the translation module, so a new event without fields and a sample fails it. A choice of names written in place (`$new ? 'zone.created' : 'zone.updated'`) is read as those names. An announcement whose name is built elsewhere must be listed in `webhook_payloads_test_dynamic_calls()` with its family, else the test fails.
 - So a key added to an announcement fails the test until its field and sample are added.
-- `tests/webhook_payload_values_test.php` holds values the fields promise: `order.created`'s `order_number` a string from both paths, `order.shipped`'s `ship_date` a day or null (`pg_shipment_event_ship_date()`), every stock source `inventory.changed` meets named.
 
 ## What does GET /webhooks/events answer?
 - `data`: one row per event of `api_webhook_events()`: `name`, `description`, `module` ('' core, `erp`, `workspace`, `translations`; the flows and mail merged alone count as `workspace`), `fields` (name, type, nullable, description) and `sample`; `[]` and null would mean an event not written, which the test refuses. Scope `webhooks:manage`. `GET /webhooks` keeps its list of names.
