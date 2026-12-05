@@ -27,7 +27,7 @@ description: Start file for the design-template(s)-* files: the Choose a Templat
   magazine, marina, market, museum, music, news, pharmacy, photo, planetarium, podcast, portfolio, realestate, recruitment, restaurant, salon, school, skiresort, social, sportsclub, theatre, travel, veterinary, wedding, zoo.
 - Cafe and Clinic: `design-template-cafe.md`; Bookshop: `-bookshop.md`, `-bookshop-events.md`.
 - Pages on a block family (`design-template-<name>-pages.md` or `-home`): architecture, campsite, carrental, cityhall, construction, coworking, drivingschool, events, ferry, florist, gym, hotel, launch, marina, museum, music, pharmacy, photo, school, sportsclub, travel, wedding.
-- More: forum (`-blog`, `-decisions`, `-layout`, `-moderation`, `-private-threads`, `-replies`), magazine (`-a11y`, `-issues`, `-layout`, `-publishing`), news (`-layout`, `-publishing`, `-subscription`), events and salon (`-words`).
+- Also: forum (`-blog`, `-decisions`, `-layout`, `-moderation`, `-private-threads`, `-replies`), magazine (`-a11y`, `-issues`, `-layout`, `-publishing`), news (`-layout`, `-publishing`, `-subscription`), events and salon (`-words`).
 - Store, Playground: only in the shared files.
 
 ## How is a new template added?
