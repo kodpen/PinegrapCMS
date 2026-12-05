@@ -481,27 +481,43 @@ function ws_personal_ical_touches($event, $day_start, $day_end)
 }
 
 /**
- * Keeps as many events as fit the sealed column, the nearest first.
+ * Keeps as many events as fit the sealed column, the nearest to now first:
+ * those going on or to come before the past ones, so a busy calendar loses
+ * its oldest past days and its farthest coming ones, never today. What is
+ * kept is given back sorted by start.
  *
- * @param array[] $events sorted by start
+ * @param array[]  $events sorted by start
+ * @param int|null $now    the moment the distance is taken from, time() when null
  * @return array[]
  */
-function ws_personal_ical_trim($events)
+function ws_personal_ical_trim($events, $now = null)
 {
+    $now = ($now === null) ? time() : (int) $now;
+    $distance = array();
+
+    foreach ($events as $key => $event) {
+        // An event going on is at distance 0; a past one counts from its end.
+        $distance[$key] = ((int) $event['ends_at'] >= $now) ? max(0, (int) $event['starts_at'] - $now) : ($now - (int) $event['ends_at']);
+    }
+
+    asort($distance);
+
     $kept = array();
     $size = 2;
 
-    foreach ($events as $event) {
-        $size += strlen((string) json_encode($event)) + 1;
+    foreach (array_keys($distance) as $key) {
+        $size += strlen((string) json_encode($events[$key])) + 1;
 
         if ($size > WS_PERSONAL_ICAL_PAYLOAD_MAX) {
             break;
         }
 
-        $kept[] = $event;
+        $kept[$key] = $events[$key];
     }
 
-    return $kept;
+    ksort($kept);
+
+    return array_values($kept);
 }
 
 /**
