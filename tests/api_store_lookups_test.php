@@ -137,6 +137,19 @@ function test_api_store_arrival_date_cutoff_method_id()
 	}
 }
 
+// A cut-off's moment is sent as YYYY-MM-DDTHH:MM: the form helper also
+// reads the site's own order, where 05-12-2026 is 5 December on one site
+// and 12 May on another.
+function test_api_store_arrival_date_cutoff_moment_form()
+{
+	foreach (array('2026-12-20T17:30', '2026-12-20 17:30', ' 2026-12-20T09:05 ') as $good) {
+		pg_assert_true(api_store_arrival_date_cutoff_moment_is_iso($good), 'kept: ' . $good);
+	}
+	foreach (array('20-12-2026 17:30', '12/20/2026 17:30', '2026-12-20 5:30 PM', '2026-12-20', '2026-12-20T17:30:00Z', 20261220, null, array('2026-12-20T17:30')) as $bad) {
+		pg_assert_true(!api_store_arrival_date_cutoff_moment_is_iso($bad), 'refused: ' . json_encode($bad));
+	}
+}
+
 function test_api_store_referral_source_values()
 {
 	$source = api_store_referral_source_values(array('name' => 'Radio', 'code' => 'RAD', 'sort_order' => '3'), array('code' => ' FM '));
