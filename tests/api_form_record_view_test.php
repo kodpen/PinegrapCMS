@@ -320,3 +320,12 @@ function test_api_form_record_view_body_width_with_its_own_role()
 
 	pg_assert_same(array('field' => 'body', 'width' => 680), $frame['body'], 'the body and its column');
 }
+
+// A node with a pixel width and a smaller pixel max-width is drawn at the
+// max-width.
+function test_api_form_record_view_max_width_caps_width()
+{
+	pg_assert_same(680, api_form_node_px_width(array('width' => '1200px', 'maxWidth' => '680px')), 'capped');
+	pg_assert_same(600, api_form_node_px_width(array('width' => '600', 'maxWidth' => '680')), 'within the cap');
+	pg_assert_same(680, api_form_node_px_width(array('width' => '100%', 'maxWidth' => '680')), 'only the cap in pixels');
+}
