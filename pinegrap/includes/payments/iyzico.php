@@ -688,6 +688,18 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
     $threeds = !empty($payment['threeds']) || $settings['threeds'];
     $conversation_id = pg_payment_iyzico_conversation_id();
 
+    // Without a rate every amount would convert to 0.00 and iyzico would be
+    // asked for a free payment, which it refuses in words that do not name
+    // the cause. The renewals refuse it the same way.
+    if (($settings['protected_currency'] !== '') && !((float) $settings['protected_rate'] > 0)) {
+        $log[] = pg_log_lang(array(
+            'string' => 'Iyzipay payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.',
+            'vars'   => array((int) pg_payment_iyzico_order_value($order, 'id'), (string) $settings['protected_currency']),
+        ));
+
+        return pg_payment_failure_logged(lang('Payment could not be initiated. Please try again.'), $log);
+    }
+
     // Instalments: the visitor's choice up to the store's limit, at the price
     // iyzico quotes for this card's BIN; the difference is the instalment charge.
     $installment = 1;
