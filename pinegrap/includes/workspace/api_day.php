@@ -382,16 +382,28 @@ function ws_api_plan_item_input($params, $current = null)
 /**
  * The request field a refused plan item write names, or null when the refusal
  * is about a right: refused dates and a customer the owner cannot open are
- * the request's.
+ * the request's. An end before the start of a timed item on one day is its
+ * end time's fault, since no end date can mend it.
  *
  * @param string $field ws_event_save_check() field
+ * @param array  $data  ws_api_plan_item_input()
  * @return string|null
  */
-function ws_api_plan_item_refused_field($field)
+function ws_api_plan_item_refused_field($field, $data = array())
 {
     $fields = array('start' => 'start_date', 'end' => 'end_date', 'contact_id' => 'contact_id');
+    $field = (string) $field;
 
-    return $fields[(string) $field] ?? null;
+    if (($field === 'end') && !empty($data['start'])) {
+        $all_day = !empty($data['all_day']) || in_array(($data['kind'] ?? ''), array('leave', 'holiday'), true);
+        $end = ((string) ($data['end'] ?? '') !== '') ? (string) $data['end'] : (string) $data['start'];
+
+        if (!$all_day && ($end === (string) $data['start'])) {
+            return 'end_time';
+        }
+    }
+
+    return $fields[$field] ?? null;
 }
 
 /**
@@ -400,10 +412,11 @@ function ws_api_plan_item_refused_field($field)
  * the owner does not hold.
  *
  * @param array $result ws_event_save() or ws_event_save_check()
+ * @param array $data   ws_api_plan_item_input()
  */
-function ws_api_plan_item_refused($result)
+function ws_api_plan_item_refused($result, $data)
 {
-    $field = ws_api_plan_item_refused_field($result['field']);
+    $field = ws_api_plan_item_refused_field($result['field'], $data);
 
     if ($field !== null) {
         api_fail_validation($result['error'], $field);
@@ -475,7 +488,7 @@ function ws_api_plan_items_create($params)
     $checked = ws_event_save_check($viewer, $data);
 
     if (!$checked['ok']) {
-        ws_api_plan_item_refused($checked);
+        ws_api_plan_item_refused($checked, $data);
     }
 
     api_dry_run_stop('created', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
@@ -483,7 +496,7 @@ function ws_api_plan_items_create($params)
     $result = ws_event_save($viewer, $data);
 
     if (!$result['ok']) {
-        ws_api_plan_item_refused($result);
+        ws_api_plan_item_refused($result, $data);
     }
 
     api_ok(ws_api_plan_item_present($viewer, ws_api_plan_item_or_404($result['event_id'])), 201);
@@ -502,7 +515,7 @@ function ws_api_plan_items_update($params)
     $checked = ws_event_save_check($viewer, $data);
 
     if (!$checked['ok']) {
-        ws_api_plan_item_refused($checked);
+        ws_api_plan_item_refused($checked, $data);
     }
 
     api_dry_run_stop('updated', 'workspace_plan_item', ws_api_plan_item_would($checked, array_key_exists('contact_id', $params), ws_api_plan_item_would_contacts($viewer, $params, $checked)));
@@ -510,7 +523,7 @@ function ws_api_plan_items_update($params)
     $result = ws_event_save($viewer, $data);
 
     if (!$result['ok']) {
-        ws_api_plan_item_refused($result);
+        ws_api_plan_item_refused($result, $data);
     }
 
     api_ok(ws_api_plan_item_present($viewer, ws_api_plan_item_or_404($event['id'])));
