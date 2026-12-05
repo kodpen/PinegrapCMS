@@ -385,7 +385,7 @@ function ws_task_brief($task, $assignees)
         'labels'           => array_values($labels),
         // The task an item of whose checklist it was made of (subtasks.php).
         'parent'           => ((int) ($task['parent_task_id'] ?? 0) > 0) ? array('id' => (int) $task['parent_task_id'], 'number' => ws_task_number($task['parent_task_id'])) : null,
-    ) + ws_task_stage_fields($task);
+    ) + ws_task_stage_brief_fields($task);
 }
 
 /**
@@ -450,6 +450,9 @@ function ws_task_detail($viewer, $task)
     // The columns of the channel's board the task may be put in
     // (channel_stages.php): its own, or the five statuses.
     $detail['stages'] = (($detail['channel'] !== null) && ws_channel_stages_ready()) ? ws_channel_stages_view($channel) : array();
+    // The status control's menu: the statuses as groups over the channel's
+    // own columns; empty when it made none, so the five statuses show.
+    $detail['stage_menu'] = ws_channel_stage_menu($detail['stages'], ws_task_statuses());
     $detail['work'] = ws_task_work_ready();
     $detail['checklist'] = ws_task_checklist_detail($viewer, $task, $detail['can_edit']);
     $detail['parent'] = ws_subtask_parent_detail($viewer, $task);
@@ -1877,11 +1880,14 @@ function ws_task_card_html($viewer, $task, $assignees)
     $cover = ws_task_covers_map($viewer, array($task))[(int) $task['id']] ?? null;
     $cover = $cover ? '<img class="ws-task-card-cover" src="' . h($cover['url']) . '" alt="" loading="lazy">' : '';
 
+    // The status pill reads the channel's own column where it is named apart
+    // from its status (channel_stages.php), the status in its title.
+
     return '<div class="ws-task-card ws-task-' . h($task['status']) . ' ws-priority-' . h($task['priority']) . '" data-ws-task-card="' . (int) $task['id'] . '" data-ws-status="' . h($task['status']) . '" data-ws-due="' . h((string) $brief['due_date']) . '" data-ws-updated="' . (int) $task['updated_at'] . '">
             ' . $cover . '
             <div class="ws-task-card-head">
                 <span class="ws-task-number">' . h($brief['number']) . '</span>
-                <span class="ws-task-status badge">' . h($brief['status_label']) . '</span>
+                ' . ((($brief['stage_chip'] ?? '') !== '') ? '<span class="ws-task-status badge" title="' . h($brief['status_label']) . '">' . h($brief['stage_chip']) . '</span>' : '<span class="ws-task-status badge">' . h($brief['status_label']) . '</span>') . '
                 ' . (($task['priority'] === 'urgent' || $task['priority'] === 'high') ? '<span class="ws-task-priority badge">' . h(ws_task_priorities()[$task['priority']]) . '</span>' : '') . '
             </div>
             <div class="ws-task-card-title text-break">' . h($brief['title']) . '</div>

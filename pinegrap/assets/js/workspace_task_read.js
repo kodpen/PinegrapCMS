@@ -330,8 +330,12 @@
         control.setAttribute('aria-expanded', 'false');
         control.setAttribute('data-ws-tr-key', 'status');
         control.setAttribute('data-ws-tr-name', h.t('tr_status'));
-        control.appendChild(h.el('span', 'ws-tr-status-dot'));
-        control.appendChild(document.createTextNode(task.status_label));
+        // On a channel with its own columns the pill reads the column's
+        // name, its dot in the column's tone (channel_stages.php).
+        var staged = !!(task.stage_menu && task.stage_menu.length && task.stage_name);
+
+        control.appendChild(h.el('span', 'ws-tr-status-dot' + (staged && task.stage_tone ? ' ws-cb-tone-' + task.stage_tone : '')));
+        control.appendChild(h.el('span', 'ws-tr-status-name', staged ? task.stage_name : task.status_label));
         control.appendChild(h.icon('bi-chevron-down', 'ws-tr-caret'));
         control.disabled = !ctx.editable;
         control.addEventListener('click', function () {
@@ -374,6 +378,8 @@
 
     // The five statuses with their dots; a finished task offers "Open it
     // again" first. The drawer's own setStatus() asks what it asked before.
+    // A channel with its own columns lists them under their statuses
+    // (stageMenu()).
     function statusMenu(ctx, box) {
         var h = ctx.h;
         var task = ctx.task;
@@ -390,6 +396,11 @@
             }));
         }
 
+        if (task.stage_menu && task.stage_menu.length) {
+            stageMenu(ctx, box);
+            return;
+        }
+
         Object.keys(statuses).forEach(function (key) {
             box.appendChild(option(ctx, dotText(ctx, STATUS_TONES[key] || 'gray', statuses[key]), key === task.status, function () {
                 closePicker();
@@ -398,6 +409,33 @@
                     ctx.drawer.setStatus(key);
                 }
             }));
+        });
+    }
+
+    // The channel's columns as rows with their dots, a status holding two
+    // or more of them named above its rows; a status with one column shows
+    // that row alone. A row of another status goes through setStatus() with
+    // the column, so the asks before a status change stay.
+    function stageMenu(ctx, box) {
+        var task = ctx.task;
+
+        task.stage_menu.forEach(function (group) {
+            if (group.stages.length > 1) {
+                box.appendChild(ctx.h.el('div', 'ws-tr-group', group.label));
+            }
+
+            group.stages.forEach(function (stage) {
+                var span = ctx.h.el('span', 'ws-tr-dot ws-cb-tone-' + (stage.tone || 'gray'));
+
+                span.appendChild(document.createTextNode(stage.name));
+                box.appendChild(option(ctx, span, stage.id === task.stage_id, function () {
+                    closePicker();
+
+                    if (stage.id !== task.stage_id) {
+                        ctx.drawer.setStatus(group.status, 0, stage.id);
+                    }
+                }));
+            });
         });
     }
 
