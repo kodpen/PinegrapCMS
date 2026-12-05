@@ -458,8 +458,9 @@ if ($booking_id === 0) {
     exit();
 }
 
-// An existing booking.
-if (!$liveform->field_in_session('status')) {
+// An existing booking. The stored values come in unless a refused save left
+// the typed ones; a final status posts no status field, the name always.
+if (!$liveform->field_in_session('name')) {
     $liveform->assign_field_value('status', $booking['status']);
     $liveform->assign_field_value('name', $booking['name']);
     $liveform->assign_field_value('email', $booking['email']);

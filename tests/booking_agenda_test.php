@@ -387,3 +387,15 @@ function test_booking_agenda_change_errors_spare_a_hold_without_customer()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
 	pg_assert_contains('pg_booking_agenda_change_errors($booking, $status, $name, $email, $phone)', $source, 'the edit screen applies it');
 }
+
+// A booking in a final status posts no status field: after a refused save the
+// form must still show what was typed, so the stored values are put in only
+// when no name (posted by every form) waits in the session.
+function test_booking_agenda_edit_keeps_typed_values_of_a_final_booking()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	$at = strpos($source, '// An existing booking.');
+
+	pg_assert_true($at !== false, 'the existing booking part is there');
+	pg_assert_contains("if (!\$liveform->field_in_session('name')) {", substr($source, $at, 300), 'the stored values wait for a field every form posts');
+}
