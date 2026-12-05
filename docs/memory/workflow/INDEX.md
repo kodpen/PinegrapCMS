@@ -320,7 +320,7 @@
 - bug-hunt-areas-site-identity.md: Bug hunt of the site's identity (2026-12-02): site name, logo, site icon, app icon, default share image, from Settings to every page's head; what it fixed, what read clean
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
 - bug-hunt-areas-site-page-toolbar.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
-- bug-hunt-areas-site-problem-report.md: Bug hunt of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: six folding faults fixed, what read clean
+- bug-hunt-areas-site-problem-report.md: Bug hunts of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: folding faults fixed in two rounds, what read clean
 - bug-hunt-areas-site-search.md: Bug hunt of the visitor site search (area 20, 2026-11-24): four faults fixed in the hunt's PR, what was read clean, and the noindex question left as it is
 - bug-hunt-areas-site-themes-and-style-switch.md: The bug hunt in site themes and the style switch (area 51, #11474): activating a theme, copying and deleting a style, what a page keeps when its style goes; what was fixed, read clean and left
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
