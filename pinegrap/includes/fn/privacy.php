@@ -2103,10 +2103,12 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
  * The statement reading a person's open privacy requests: proven (a request
  * whose address is not proven yet holds nothing back, as anybody can type an
  * address into the site's form), found as the erase entry finds the
- * person's requests, less the one a caller lets through. Pure.
+ * person's requests, less the one a caller lets through. Only an erasure
+ * request is let through, and the person's other erasure requests do not
+ * hold it: "Erase and send" answers them with it. Pure.
  *
  * @param array $scope   see pg_privacy_erase_scope()
- * @param int   $except  a request id, 0 for none
+ * @param int   $except  an erasure request's id, 0 for none
  * @return string  '' when the scope has nothing to match
  */
 function pg_privacy_erase_open_requests_query(array $scope, $except = 0)
@@ -2118,8 +2120,47 @@ function pg_privacy_erase_open_requests_query(array $scope, $except = 0)
     }
 
     return "SELECT id, kind, status, received_at, due_at FROM privacy_requests WHERE (" . $where . ") AND (status = 'open') AND (received_at > 0)"
-        . (((int) $except > 0) ? " AND (id <> '" . (int) $except . "')" : '')
+        . (((int) $except > 0) ? " AND (id <> '" . (int) $except . "') AND (kind <> 'erasure')" : '')
         . " ORDER BY due_at ASC, id ASC LIMIT 50";
+}
+
+/**
+ * The statement reading the person's other open, proven erasure requests,
+ * answered and closed with the erasure request let through. Pure.
+ *
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param int   $except  the erasure request answered
+ * @return string  '' when none is let through or the scope has nothing to
+ *                 match
+ */
+function pg_privacy_erase_sibling_erasures_query(array $scope, $except)
+{
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+
+    if (($where === '') || ((int) $except <= 0)) {
+        return '';
+    }
+
+    return "SELECT * FROM privacy_requests WHERE (" . $where . ") AND (kind = 'erasure') AND (status = 'open') AND (received_at > 0) AND (id <> '" . (int) $except . "') ORDER BY id ASC LIMIT 50";
+}
+
+/**
+ * The person's other open erasure requests, whole rows: read before the
+ * erasure, which anonymises them.
+ *
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param int   $except  the erasure request answered
+ * @return array  rows of privacy_requests
+ */
+function pg_privacy_erase_sibling_erasures(array $scope, $except)
+{
+    if (!pg_schema_has('privacy_requests', 'received_at')) {
+        return array();
+    }
+
+    $sql = pg_privacy_erase_sibling_erasures_query($scope, $except);
+
+    return ($sql === '') ? array() : db_items($sql);
 }
 
 /**
