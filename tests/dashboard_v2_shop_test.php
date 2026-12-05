@@ -409,6 +409,35 @@ function test_dashboard_v2_shop_salesmap_world_names_a_country_missing_from_the_
 	pg_assert_same('DE', $query['billing_country_code'] ?? null, 'the link still opens that country');
 }
 
+// A two-letter value no country has ("EU" from a marketplace, a typo) is
+// kept as its own row but is no country of the world map: it took the
+// darkest step from the countries drawn, and alone it drew an empty map.
+function test_dashboard_v2_shop_salesmap_world_skips_codes_of_no_country()
+{
+	$collect = array(
+		'status' => 'ok', 'home' => 'US', 'home_name' => 'United States', 'home_map' => '',
+		'periods' => array('d30' => array(
+			'total' => 310000, 'count' => 6,
+			'countries' => array(
+				'EU' => array('code' => 'EU', 'name' => 'EU', 'total' => 200000, 'count' => 3),
+				'US' => array('code' => 'US', 'name' => 'United States', 'total' => 90000, 'count' => 2),
+				'DE' => array('code' => 'DE', 'name' => 'Germany', 'total' => 20000, 'count' => 1),
+			),
+			'regions' => array(),
+		)),
+	);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same(array('US' => 4, 'DE' => 2), (array) $data['shades'], 'only countries are ranked');
+	pg_assert_same(3, count($data['rows']), 'EU keeps its row');
+
+	unset($collect['periods']['d30']['countries']['US'], $collect['periods']['d30']['countries']['DE']);
+	$data = pg_dashboard_v2_salesmap_data($collect, '/m/');
+
+	pg_assert_same('', $data['map_url'], 'no empty world map');
+	pg_assert_same(array(), $data['places']);
+}
+
 // Greece is EL in EU VAT and customs data: an imported order carrying it is
 // Greece, not a country of its own beside GR.
 function test_dashboard_v2_shop_sales_map_greece_el()

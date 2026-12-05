@@ -64,9 +64,15 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
 
     // Only a place with a code can be shaded (a country on the world map, a
     // province on the home map), so sales without one do not move the steps.
-    $steps = pg_sales_map_steps(array_filter($entries, function ($entry) {
-        return (string) $entry['code'] !== '';
-    }));
+    // On the world map the code must be a country's: a two-letter value no
+    // country has ("EU", a typo) keeps its row only.
+    $countries = $on_map ? array() : pg_sales_map_iso_countries();
+    $drawn = function ($entry) use ($on_map, $countries) {
+        $code = (string) $entry['code'];
+
+        return $on_map ? ($code !== '') : isset($countries[$code]);
+    };
+    $steps = pg_sales_map_steps(array_filter($entries, $drawn));
     $shades = array();
     $rows = array();
     $places = array();
@@ -96,7 +102,7 @@ function pg_dashboard_v2_salesmap_data($collect, $maps_url, $limit = 6, $can_ope
         // panel language. A country the world file has no outline for keeps
         // its row; the renderer skips an id it cannot find.
         // A place whose orders came to nothing takes no step but still sold.
-        if ($code !== '') {
+        if ($drawn($entry)) {
             if (isset($steps[$key])) {
                 $shades[$code] = (int) $steps[$key];
             }
