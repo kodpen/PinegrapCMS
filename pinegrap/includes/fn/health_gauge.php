@@ -944,7 +944,7 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
             $check_link = ($health_check['href'] !== '')
                 ? '
                     <div class="d-flex justify-content-end pt-1">
-                        <a class="pg-job-btn" href="' . h($health_check['href']) . '" title="' . h($health_check['title']) . '"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Open')) . '</a>
+                        <a class="pg-job-btn" href="' . h($health_check['href']) . '" title="' . h($health_check['title']) . '"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Open it')) . '</a>
                     </div>'
                 : '';
 
