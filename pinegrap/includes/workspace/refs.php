@@ -1140,6 +1140,25 @@ function ws_erp_quotes_readable()
 }
 
 /**
+ * Whom an order tag names: the billing company, else the billing person.
+ * The billing columns are NULL on an order whose billing form left them out,
+ * and a NULL company is no company: the person is named. Pure.
+ *
+ * @param array $row orders row (billing_company, billing_first_name, billing_last_name)
+ * @return string '' when nobody is named
+ */
+function ws_order_ref_customer($row)
+{
+    $company = trim((string) ($row['billing_company'] ?? ''));
+
+    if ($company !== '') {
+        return $company;
+    }
+
+    return trim(trim((string) ($row['billing_first_name'] ?? '')) . ' ' . trim((string) ($row['billing_last_name'] ?? '')));
+}
+
+/**
  * What a cart quote's tag shows a reader with the ecommerce right: its
  * number, whom it was made for and how many lines it holds, where it stands
  * now and its row on the cart quote list. An open quote past its last day
@@ -1273,8 +1292,7 @@ function ws_refs_resolve($viewer, $tokens)
             $label = lang('Order') . ' #' . $row['order_number'];
 
             if ($viewer['ecommerce']) {
-                $customer = trim($row['billing_company'] !== '' ? $row['billing_company'] : ($row['billing_first_name'] . ' ' . $row['billing_last_name']));
-                $meta = trim($customer . ' · ' . ws_money_out($row['total']), ' ·');
+                $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_money_out($row['total']), ' ·');
 
                 $order_statuses = array(
                     'incomplete' => lang('Incomplete'),

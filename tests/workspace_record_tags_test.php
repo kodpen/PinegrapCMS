@@ -1,0 +1,31 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a Workspace record tag shows its reader
+ * (includes/workspace/refs.php): the customer an order tag names, a contact
+ * tag's name and line, and where a record was talked about on its
+ * Workspace drawer. The cart quote's tag: tests/workspace_cart_quote_tag_test.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+// An order tag names its billing company, else the billing person; the
+// columns are NULL on an order whose billing form left them out.
+function test_workspace_record_tags_order_customer()
+{
+	pg_assert_same('Kodpen', ws_order_ref_customer(array('billing_company' => 'Kodpen', 'billing_first_name' => 'Ayşe', 'billing_last_name' => 'Yılmaz')), 'the company');
+	pg_assert_same('Ayşe Yılmaz', ws_order_ref_customer(array('billing_company' => null, 'billing_first_name' => 'Ayşe', 'billing_last_name' => 'Yılmaz')), 'no company (NULL): the person');
+	pg_assert_same('Ayşe Yılmaz', ws_order_ref_customer(array('billing_company' => ' ', 'billing_first_name' => 'Ayşe', 'billing_last_name' => 'Yılmaz')), 'a blank company: the person');
+	pg_assert_same('Ayşe', ws_order_ref_customer(array('billing_company' => '', 'billing_first_name' => 'Ayşe', 'billing_last_name' => null)), 'no last name');
+	pg_assert_same('', ws_order_ref_customer(array('billing_company' => null, 'billing_first_name' => null, 'billing_last_name' => null)), 'nobody named');
+}
