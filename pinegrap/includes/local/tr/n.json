@@ -2965,6 +2965,7 @@
     "Nobody holds access on this group itself.": "Bu grubun kendisinde kimsenin yetkisi yok.",
     "Nobody in the contact group may get this e-mail: none was sent.": "Kişi grubunda bu e-postayı alabilecek kimse yok: gönderilmedi.",
     "Nobody in the contact group may get this e-mail: the run would send none.": "Kişi grubunda bu e-postayı alabilecek kimse yok: çalışma hiç göndermez.",
+    "Nobody in the team has the username {var:1} alone: pick the person from the @ list.": "Ekipte {var:1} kullanıcı adı tek bir kişiye ait değil: kişiyi @ listesinden seç.",
     "Nobody in the team has the username {var:1}, so nobody is assigned by it: pick the person from the @ list.": "Ekipte {var:1} kullanıcı adına sahip kimse yok, bu yüzden kimseye atanmıyor: kişiyi @ listesinden seçin.",
     "Nobody in this department is on the board.": "Bu departmandan panoda kimse yok.",
     "Nobody is at the desk now.": "Şu anda masada kimse yok.",

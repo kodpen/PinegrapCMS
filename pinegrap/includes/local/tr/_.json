@@ -1453,6 +1453,7 @@
     "{var:1} is already added as @{var:2}.": "{var:1} zaten @{var:2} olarak eklenmiş.",
     "{var:1} is already an approved affiliate. Affiliate code: {var:2}": "{var:1} zaten onaylı bir ortak. Ortaklık kodu: {var:2}",
     "{var:1} is already as small as we can make it.": "{var:1} zaten küçültebileceğimiz kadar küçük.",
+    "{var:1} is already done.": "{var:1} zaten bitmiş.",
     "{var:1} is already gone": "{var:1} zaten yok",
     "{var:1} is already matched to {var:2} on this marketplace.": "{var:1} bu pazaryerinde zaten {var:2} ile eşleşmiş.",
     "{var:1} is already matched to {var:2}, which is in the Recycle Bin. Remove its match on the marketplace screen, or restore it.": "{var:1} zaten Geri Dönüşüm Kutusu'ndaki {var:2} ile eşleşmiş. Eşleşmesini pazaryeri ekranında kaldırın ya da ürünü geri yükleyin.",
