@@ -209,3 +209,20 @@ function test_site_push_wake_dropped_subscription_counted_on_every_message()
 	pg_assert_true(strpos($stop, 'pg_site_push_drop_counts_query($id, 0)') < strpos($stop, 'DELETE FROM site_push_queue'), 'a Stop counts as ended on the messages still waiting for it');
 	pg_assert_contains('pg_site_push_subscription_drop($subscription_id, $message_id)', pg_test_function_source('pg_site_push_queue_run'), 'the pass names the message it counts');
 }
+
+function test_site_push_wake_pick_leaves_private_pages_out()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_push_panel.php');
+
+	$items = pg_site_push_pick_items(array(
+		array('url' => 'news', 'title' => 'News', 'description' => '', 'page_id' => 4, 'page_name' => 'news', 'access' => 'public'),
+		array('url' => 'plans', 'title' => 'Staff plans', 'description' => 'Internal', 'page_id' => 5, 'page_name' => 'plans', 'access' => 'private'),
+		array('url' => 'club', 'title' => 'Club', 'description' => '', 'page_id' => 6, 'page_name' => 'club', 'access' => 'registration'),
+	), array('shop.test'), '/');
+
+	pg_assert_same(array('/news', '/club'), array_column($items, 'url'), 'a page of a private folder is not offered to every subscriber; what site search shows a visitor is');
+
+	$pick = pg_test_function_source('pg_site_push_pick');
+	pg_assert_contains('search_items.folder_id', $pick, 'the picker reads each item\'s folder');
+	pg_assert_contains('get_access_control_type(', $pick, 'and its access');
+}
