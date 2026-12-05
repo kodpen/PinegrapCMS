@@ -126,6 +126,14 @@ function test_workspace_flow_assist_box_settings()
 		'scope'       => array(),
 		'never'       => array(),
 		'tier3'       => false,
+		'changes_max' => WS_ASSIST_CHANGES_DEFAULT,
+		'time'        => WS_ASSIST_TIME,
+		'steps'       => WS_ASSIST_STEPS_SINGLE,
+		'tokens'      => array('kind' => 'none', 'value' => 0),
+		'overlap'     => 'skip',
+		'hours'       => array('days' => array(1, 2, 3, 4, 5, 6, 7), 'from' => '00:00', 'to' => '00:00'),
+		'live'          => true,
+		'quiet_nothing' => false,
 	), ws_step_assist_normalize(array()), 'an empty box');
 	pg_assert_true(ws_step_assist_normalize(array('tier3' => true))['tier3'], '"Changes that cannot be undone" kept');
 	pg_assert_false(ws_step_assist_normalize(array('tier3' => 'yes'))['tier3'], 'only a true value turns it on');

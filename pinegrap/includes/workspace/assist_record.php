@@ -43,6 +43,7 @@ function ws_assist_record_tile($kind, $values)
         'refused'     => array('bi-shield-x', 'rose'),
         'question'    => array('bi-question-lg', 'violet'),
         'waiting'     => array('bi-hourglass-split', ''),
+        'queued'      => array('bi-hourglass', ''),
         'decided'     => array('bi-x-lg', ''),
         'not_applied' => array('bi-exclamation-circle', 'amber'),
         'undone'      => array('bi-arrow-counterclockwise', ''),
@@ -176,6 +177,9 @@ function ws_assist_record_sentence($line, $context)
 
         case 'question':
             return array('text' => lang('Question asked'), 'detail' => array($title($values['record_type'] ?? '', $values['record_id'] ?? 0)));
+
+        case 'queued':
+            return array('text' => lang('Queued behind the job before it'), 'detail' => array());
 
         case 'waiting':
             $pending = (int) ($values['pending'] ?? 0);

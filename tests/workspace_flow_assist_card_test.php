@@ -386,8 +386,10 @@ function test_workspace_flow_assist_card_outputs()
 function test_workspace_flow_assist_card_wiring()
 {
 	$start = workspace_flow_assist_card_test_source('ws_assist_job_start');
-	pg_assert_contains('ws_assist_card_post(ws_assist_job($job_id), $channel, $config) <= 0', $start);
-	pg_assert_true(strpos($start, 'ws_assist_card_post(') < strpos($start, 'ws_assist_list_start('), 'posted before the list is written');
+	$begin = workspace_flow_assist_card_test_source('ws_assist_job_begin');
+	pg_assert_contains('ws_assist_card_post(ws_assist_job($job_id), $channel, $config) > 0', $begin);
+	pg_assert_true(strpos($begin, 'if (!$quiet && !$card())') < strpos($begin, 'ws_assist_list_start('), 'posted before the list is written');
+	pg_assert_true(strpos($begin, 'ws_assist_list_start(') < strpos($begin, 'if ($quiet && !$card())'), 'a quiet list posts it once a record is found');
 	pg_assert_contains("'box_title'", $start);
 	pg_assert_contains("'flow_name'", $start);
 
@@ -398,8 +400,8 @@ function test_workspace_flow_assist_card_wiring()
 	pg_assert_contains("\$job = ((int) (\$row['assist_job_id'] ?? 0) > 0);", workspace_flow_assist_card_test_source('ws_ai_finish_fail'));
 	pg_assert_contains("'feedback'    => (\$deleted || isset(\$extra['assist'][\$id])) ? null", pg_test_function_source('ws_message_payload'), 'no Right or Wrong under a card');
 
-	pg_assert_contains('ws_assist_card_touch((int) $job_id);', workspace_flow_assist_card_test_source('ws_assist_log'), 'each step draws the card again');
-	pg_assert_contains('ws_assist_card_touch((int) $job[\'id\']);', workspace_flow_assist_card_test_source('ws_assist_job_advance'), 'and the record taken up');
+	pg_assert_contains("ws_assist_card_touch((int) \$job_id, in_array((string) \$kind, array('record_read', 'skipped', 'memory_read'), true));", workspace_flow_assist_card_test_source('ws_assist_log'), 'each step draws the card again');
+	pg_assert_contains('ws_assist_card_touch((int) $job[\'id\'], true);', workspace_flow_assist_card_test_source('ws_assist_job_advance'), 'and the record taken up');
 
 	$payloads = workspace_flow_assist_card_test_source('ws_message_payloads');
 	pg_assert_contains("ws_assist_cards_map(\$viewer, \$ids, \$extra['changes'])", $payloads);
