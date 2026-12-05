@@ -1060,20 +1060,47 @@ function pg_explorer_folder_totals($counts, $parents, $bin_id = 0)
     return $totals;
 }
 
+// Of the folder rows a listing read, the ones it may show: a row must be in
+// the folder map, which leaves out other people's direct-message folders, and
+// must not be in $binned, a set of folder ids (id => true) in the Recycle
+// Bin that the listing leaves out: outside the bin, the bin is reached
+// through its own toolbar entry and a binned folder through the bin, never
+// as an ordinary folder.
+function pg_explorer_child_rows_kept($rows, $map, $binned)
+{
+    $kept = array();
+
+    if (!is_array($rows)) {
+        return $kept;
+    }
+
+    foreach ($rows as $row) {
+        $id = (int) $row['folder_id'];
+
+        if (isset($map[$id]) && !isset($binned[$id])) {
+            $kept[] = $row;
+        }
+    }
+
+    return $kept;
+}
+
 // The subfolders a listing should show for $folder_id. For the virtual root
 // of a basic user this is the top of each granted subtree; otherwise the
-// direct children the user may see.
+// direct children the user may see. Both read the folder table themselves
+// (for the style and owner names), so both pass pg_explorer_child_rows_kept().
 function pg_explorer_child_folders($folder_id, $user, $folders_that_user_has_access_to)
 {
     $folder_id = (int) $folder_id;
+    $map = pg_explorer_folder_map();
 
     if (($folder_id == 0) && ($user['role'] == 3)) {
         // Granted folders whose parent is not granted are the roots of the
-        // user's forest.
+        // user's forest. A granted folder deleted into the bin has the bin
+        // as its parent, so the bin check below is what keeps it out.
         $ids = array();
 
         foreach ($folders_that_user_has_access_to as $granted_id) {
-            $map = pg_explorer_folder_map();
 
             if (isset($map[$granted_id]) == false) {
                 continue;
@@ -1092,7 +1119,7 @@ function pg_explorer_child_folders($folder_id, $user, $folders_that_user_has_acc
 
         $sql_ids = implode(',', array_map('intval', $ids));
 
-        return db_items(
+        $rows = db_items(
             "SELECT
                 folder.*,
                 style.style_name,
@@ -1102,6 +1129,8 @@ function pg_explorer_child_folders($folder_id, $user, $folders_that_user_has_acc
             LEFT JOIN user ON folder.folder_user = user.user_id
             WHERE folder.folder_id IN (" . $sql_ids . ")
             ORDER BY folder.folder_order, folder.folder_name");
+
+        return pg_explorer_child_rows_kept($rows, $map, pg_explorer_child_rows_binned($rows));
     }
 
     $rows = db_items(
@@ -1115,25 +1144,41 @@ function pg_explorer_child_folders($folder_id, $user, $folders_that_user_has_acc
         WHERE folder.folder_parent = '" . e($folder_id) . "'
         ORDER BY folder.folder_order, folder.folder_name");
 
+    // Inside the bin (the bin's own listing, a binned folder opened from
+    // it) every child is binned and is what the listing is for; outside it
+    // the only binned child a folder can have is the bin folder itself.
+    $binned = pg_folder_binned($folder_id) ? array() : pg_explorer_child_rows_binned($rows);
     $visible = array();
-    $bin_id = pg_recycle_folder_id(false);
 
-    if ($rows) {
-        foreach ($rows as $row) {
+    foreach (pg_explorer_child_rows_kept($rows, $map, $binned) as $row) {
 
-            // The bin folder never shows up as an ordinary folder; the
-            // explorer reaches it through its own toolbar entry.
-            if (($bin_id > 0) && ((int) $row['folder_id'] == $bin_id)) {
-                continue;
-            }
-
-            if (pg_explorer_folder_visible($row['folder_id'], $folders_that_user_has_access_to)) {
-                $visible[] = $row;
-            }
+        if (pg_explorer_folder_visible($row['folder_id'], $folders_that_user_has_access_to)) {
+            $visible[] = $row;
         }
     }
 
     return $visible;
+}
+
+// The ids of the given folder rows that are the Recycle Bin or below it, as
+// a set for pg_explorer_child_rows_kept().
+function pg_explorer_child_rows_binned($rows)
+{
+    $binned = array();
+
+    if (!is_array($rows)) {
+        return $binned;
+    }
+
+    foreach ($rows as $row) {
+        $id = (int) $row['folder_id'];
+
+        if (pg_folder_binned($id)) {
+            $binned[$id] = true;
+        }
+    }
+
+    return $binned;
 }
 
 // Recycle bin: readiness, contents, retention and the permanent deletes.
