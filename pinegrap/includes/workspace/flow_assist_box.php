@@ -124,7 +124,7 @@ function ws_step_assist_outputs()
  * @param array $config
  * @return array assistant, mode, instruction, memory (kind, ids, tag),
  *               channel_id, source, filters, resume, per_run, skip_same,
- *               closes_in
+ *               closes_in, areas, scope, never
  */
 function ws_step_assist_normalize($config)
 {
@@ -178,6 +178,11 @@ function ws_step_assist_normalize($config)
         'per_run'     => $within($config['per_run'] ?? '', WS_ASSIST_RECORDS_DEFAULT, 1, WS_ASSIST_RECORDS_MAX),
         'skip_same'   => $flag($config['skip_same'] ?? null, true),
         'closes_in'   => $within($config['closes_in'] ?? '', WS_ASSIST_CLOSES_DEFAULT, 1, WS_ASSIST_CLOSES_MAX),
+        // The Permissions tab (assist_areas.php): a level for each area,
+        // what an area is narrowed to, the box's "Do not touch" records.
+        'areas'       => ws_assist_areas_normalize($config['areas'] ?? null),
+        'scope'       => ws_assist_scope_normalize($config['scope'] ?? null),
+        'never'       => ws_assist_never_normalize($config['never'] ?? null),
     );
 }
 
