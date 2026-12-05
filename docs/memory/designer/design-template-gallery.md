@@ -4,7 +4,10 @@ description: Art Gallery template (pinegrap-gallery): artists, exhibitions and w
 ---
 
 ## What does it ship?
-- Public: `home` (`home_exhibitions`, `home_artists`, `home_posts`), `about`, `visit`, `advisory`, `faq`; `artists` (`?medium=`), `artist` (its works by the artist reference), `artist_new`; `works`, `work` (wall label, availability badge, links `enquire?artwork=`), `work_new`; `exhibitions` (`?status=`), `exhibition` (its works, opening night, links `viewing?exhibition=`), `exhibition_new`; `enquire` (`?artwork=`, `?kind=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`; `viewing` (`?exhibition=`), `viewing_view`, `my_viewings`, `staff_viewings`; `privacy`, `email_reply` and the request e-mails; shop pages (`shop`, `product`, `cart`, `checkout`, `order`, `email_order`) with `requires => ecommerce`; the standard pages with the Journal (`blog`, `?topic=`), account and staff pages. The full list is `_test_gl_page_keys()`.
+- Public: `home` (`home_exhibitions`, `home_artists`, `home_posts`), `about`, `visit`, `advisory`, `faq`; `artists` (`?medium=`), `artist` (its works by the artist reference), `artist_new`; `works`, `work` (wall label, availability badge, links `enquire?artwork=`), `work_new`; `exhibitions` (`?status=`), `exhibition` (its works, opening night, links `viewing?exhibition=`), `exhibition_new`, `calendar` and `event` (since 1.1.0, [[design-template-gallery-calendar-reviews]]).
+- Requests: `enquire` (`?artwork=`, `?kind=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`; `viewing` (`?exhibition=`), `viewing_view`, `my_viewings`, `staff_viewings`; `privacy`, `email_reply` and the request e-mails.
+- Shop pages (`shop`, `product` with its reviews, `cart`, `checkout`, `order`, `favourites`, `email_order`) with `requires => ecommerce`.
+- The standard pages with the Journal (`blog`, `?topic=`), account and staff pages. The full list is `_test_gl_page_keys()`.
 - Catalog: Signed Editions, Small Works and Exhibition Catalogues (shipped products); only shop pages and `address_book` need the shop. The works on the walls are never sold online.
 - Shared: account_bar, notice, header, footer, staff_bar, viewing_band, email_header/footer. Order 133, icon `bi-easel2`, look `minimal`, palette `graphite`. Contact group `newsletter` (Gallery Newsletter). Built in #7926 to #8128 and the assembly.
 
