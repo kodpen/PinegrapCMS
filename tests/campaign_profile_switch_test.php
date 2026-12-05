@@ -412,3 +412,27 @@ function test_campaign_profile_switch_tick_moves_on()
 
 	pg_assert_contains('pg_profile_flow_switch_goes_on(', $tick, 'the tick asks it');
 }
+
+// A tick cut between the flow's publish and the head's turning off left
+// the head on; the next tick found the chain switched (its flow carries the
+// profile) and never turned it off, so the profile and the flow both mailed
+// every event from then on. A head of a switched chain still on is turned
+// off by the next tick.
+function test_campaign_profile_switch_head_left_on()
+{
+	$profiles = array(
+		1 => campaign_profile_switch_test_row(1),
+		2 => campaign_profile_switch_test_row(2, array('enabled' => 0)),
+		3 => campaign_profile_switch_test_row(3),
+	);
+
+	pg_assert_same(array(1), pg_profile_flow_heads_left_on(array(1 => 40, 2 => 41), $profiles), 'the switched head still on');
+	pg_assert_same(array(), pg_profile_flow_heads_left_on(array(), $profiles), 'nothing switched');
+	pg_assert_same(array(), pg_profile_flow_heads_left_on(array(9 => 42), $profiles), 'a head gone');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+
+	pg_assert_contains('pg_profile_flow_heads_left_on(', $tick, 'the tick turns them off');
+}
