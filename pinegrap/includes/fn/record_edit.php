@@ -1178,7 +1178,8 @@ function pg_rec_edit_warnings($user, $form_id, $request)
 
     $title = pg_seo_record_draft_title($text('head_title', 2000), pg_rec_edit_title($record, $fields), pg_rec_edit_title($record, $draft));
     $description = pg_rec_edit_rss_text($draft, 'description');
-    $address = (string) $record['address_name'];
+    // A record without an address name is reached by its reference code.
+    $address = ((string) $record['address_name'] !== '') ? (string) $record['address_name'] : (string) $record['reference_code'];
 
     foreach ($draft as $field) {
         if ($field['control'] === 'address') {

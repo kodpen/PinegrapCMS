@@ -355,8 +355,8 @@ function pg_designer_publish_weight($html, $page_id)
  * A record's head title with its unsaved title: the Preview's head carries
  * the record title as stored, inside the page's own words ("Old post |
  * Blog"); its first place is replaced by the title being written. A head
- * without the stored title stays as it is; an empty head takes the new
- * title. Pure.
+ * without the stored title stays as it is; an empty head (the Preview's
+ * document may carry none) takes the record's title. Pure.
  *
  * @param string $head   the Preview's <title> text
  * @param string $stored the record title as stored
@@ -369,11 +369,11 @@ function pg_seo_record_draft_title($head, $stored, $draft)
     $stored = (string)$stored;
     $draft = (string)$draft;
 
-    if ($stored === $draft) {
-        return $head;
-    }
     if (trim($head) === '') {
         return $draft;
+    }
+    if ($stored === $draft) {
+        return $head;
     }
     if ($stored === '') {
         return $head;

@@ -147,6 +147,7 @@ function test_seo_record_draft_title()
 	pg_assert_same('Old post | Blog', pg_seo_record_draft_title('Old post | Blog', 'Old post', 'Old post'), 'no change');
 	pg_assert_same('Blog', pg_seo_record_draft_title('Blog', 'Old post', 'New post'), 'a head without the record title stays');
 	pg_assert_same('New post', pg_seo_record_draft_title('', 'Old post', 'New post'), 'an empty head takes the record title');
+	pg_assert_same('Old post', pg_seo_record_draft_title(' ', 'Old post', 'Old post'), 'unchanged too');
 	pg_assert_same('Blog', pg_seo_record_draft_title('Blog', '', 'New post'), 'nothing to replace');
 	pg_assert_same('B &amp; C', pg_seo_record_draft_title('A &amp; C', 'A', 'B'), 'only the first place');
 }
