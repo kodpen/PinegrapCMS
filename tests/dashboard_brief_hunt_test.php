@@ -64,3 +64,25 @@ function test_dashboard_brief_map_place()
 	pg_assert_true(strpos($place['url'], 'billing_country_code=TR') !== false, 'link carries the country code');
 	pg_assert_true(strpos($place['url'], 'billing_state=Istanbul') !== false, 'link carries the state');
 }
+
+// "N forms came in this week" opens every form submitted in the week: the
+// forms list keeps Unread, Not answered, payment, last-24-hours and the date
+// type in the session, and any of them left there hid counted forms.
+function test_dashboard_brief_forms_url()
+{
+	$start = mktime(0, 0, 0, 11, 29, 2026);
+	$now = mktime(15, 0, 0, 12, 5, 2026);
+
+	$url = pg_dashboard_brief_forms_url($start, $now);
+	parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+	pg_assert_same('view_submitted_forms.php', (string) parse_url($url, PHP_URL_PATH), 'screen');
+
+	foreach (array(
+		'advanced_filters' => 'false', 'custom_form' => '[All]', 'query' => '', 'date_type' => 'submitted',
+		'unread' => '0', 'payment' => 'any', 'answered' => 'any', 'recent' => '0',
+		'start_day' => '29', 'start_month' => '11', 'stop_day' => '05', 'stop_month' => '12',
+	) as $key => $value) {
+		pg_assert_same($value, $query[$key] ?? null, $key);
+	}
+}

@@ -992,12 +992,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
         $greeting_forms_count = (int) $sig['forms_week'];
 
-        // The list keeps its range, form and search in the session; the link
-        // sets the week that was counted and clears the other two.
-        $greeting_forms_link = $greeting_link(pg_dashboard_list_url('view_submitted_forms.php', array(
-                'advanced_filters' => 'false',
-                'custom_form'      => '[All]',
-                'query'            => ''), $greeting_week_start, $greeting_now), lang(array(
+        $greeting_forms_link = $greeting_link(pg_dashboard_brief_forms_url($greeting_week_start, $greeting_now), lang(array(
             'string' => '{var:1} form{suffix:1}',
             'vars'   => pg_format_number($greeting_forms_count, 0),
             'suffix' => array(($greeting_forms_count == 1) ? '' : 's'))));
@@ -1883,6 +1878,34 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         'next'     => ($sig['ws'] !== null) ? pg_dashboard_brief_next($sig['ws']['events_next'], time()) : '',
         'ws'       => $sig['ws'],
     );
+}
+
+/**
+ * The forms list on the forms the brief counted: every form, complete and
+ * submitted between $start and $now. The list keeps its range, form, search,
+ * date type and its Unread, Not answered, payment and last-24-hours filters
+ * in the session, so each is set here; one left there hid counted forms. The
+ * same filters as the new dashboard's figures (pg_dashboard_v2_counted_list_url()).
+ * Pure.
+ *
+ * @param int $start
+ * @param int $now
+ * @return string
+ */
+function pg_dashboard_brief_forms_url($start, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
+    return pg_dashboard_list_url('view_submitted_forms.php', array(
+        'advanced_filters' => 'false',
+        'custom_form'      => '[All]',
+        'query'            => '',
+        'date_type'        => 'submitted',
+        'unread'           => '0',
+        'payment'          => 'any',
+        'answered'         => 'any',
+        'recent'           => '0',
+    ), (int) $start, (int) $now);
 }
 
 /**
