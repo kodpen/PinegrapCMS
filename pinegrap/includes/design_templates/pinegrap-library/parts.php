@@ -167,9 +167,13 @@ $library = array(
 // own words. Fixed data: a library's branches change rarely. An hours row
 // names its days in words and lists them in 'on' (0 is Monday, 6 Sunday),
 // so the visit page's table gives every day of the week its own row.
+// 'lat', 'lng' and 'way' are the branch's sample record on the contact
+// page's map (the Branches on the Map collection, written at Publish).
 $branches = array(
     'central' => array('icon' => 'bi-building', 'title' => lang('Central Library'),
         'address' => lang('Library Square 1, Town Centre'), 'phone' => '+90 555 000 00 00',
+        'lat' => '39.7767', 'lng' => '30.5206',
+        'way' => lang('On Library Square, two minutes from the Town Centre tram stop; the step-free entrance is on the square side.'),
         'short'   => lang('Open every day, late until 20:00 on weekdays'),
         'hours'   => array(
             array('days' => lang('Monday to Friday'), 'on' => array(0, 1, 2, 3, 4), 'hours' => '9:00 - 20:00'),
@@ -181,6 +185,8 @@ $branches = array(
         'points'  => array(lang('A quiet study floor with power at every desk'), lang('The local history room and archive'), lang('Thirty public computers and free Wi-Fi'), lang('A lift to every floor and a hearing loop at the desk'))),
     'riverside' => array('icon' => 'bi-water', 'title' => lang('Riverside Branch'),
         'address' => lang('Mill Lane 8, Riverside'), 'phone' => '+90 555 000 00 01',
+        'lat' => '39.7843', 'lng' => '30.5050',
+        'way' => lang('By the old mill on the river path; buses 4 and 12 stop at Mill Lane.'),
         'short'   => lang('Open Tuesday to Saturday'),
         'hours'   => array(
             array('days' => lang('Monday'), 'on' => array(0), 'hours' => lang('Closed')),
@@ -193,6 +199,8 @@ $branches = array(
         'points'  => array(lang('A large children\'s corner'), lang('A reading garden for story time'), lang('The activity room for groups'), lang('Step-free entrance and baby changing'))),
     'hillside' => array('icon' => 'bi-tree', 'title' => lang('Hillside Branch'),
         'address' => lang('Station Road 21, Hillside'), 'phone' => '+90 555 000 00 02',
+        'lat' => '39.7650', 'lng' => '30.5390',
+        'way' => lang('Three minutes up Station Road from Hillside station; bicycle racks at the door.'),
         'short'   => lang('Open Monday to Friday, late on Thursdays'),
         'hours'   => array(
             array('days' => lang('Monday to Wednesday'), 'on' => array(0, 1, 2), 'hours' => '10:00 - 18:00'),
@@ -696,7 +704,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $branches,
     $branch_links[] = $link(lang('Opening Hours'), '{{page:visit}}', $plain);
     $catalogue_links = array($link(lang('All Titles'), '{{page:catalogue}}', $plain));
     foreach ($format_titles as $title) $catalogue_links[] = $link($title, '{{page:catalogue}}?' . $query(array('format' => $title)), $plain);
-    $event_links = array($link(lang('All Events'), '{{page:events}}', $plain));
+    $event_links = array($link(lang('All Events'), '{{page:events}}', $plain), $link(lang('Library Calendar'), '{{page:calendar}}', $plain));
     foreach ($event_kind_titles as $title) $event_links[] = $link($title, '{{page:events}}?' . $query(array('kind' => $title)), $plain);
     $social = function ($name, $label) use ($el, $icon, $attr) {
         return $el('a', 'link-body-emphasis fs-5', $label, array($icon($name)), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));
@@ -746,11 +754,13 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $branches,
                         $link(lang('My Reserved Titles'), '{{page:my_reservations}}', $plain),
                         $link(lang('My Event Places'), '{{page:my_bookings}}', $plain),
                         $link(lang('Book a Room'), '{{page:room_booking}}', $plain),
+                        $link(lang('Volunteer with Us'), '{{page:volunteer}}', $plain),
                         $link(lang('About Us'), '{{page:about}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Contact Us'), '{{page:contact}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
+                        $link(lang('Accessibility'), '{{page:accessibility}}', $plain),
                     )),
                 )),
             )),
@@ -1254,6 +1264,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('item_new', lang('New Title')),
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Branch to the Map')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),

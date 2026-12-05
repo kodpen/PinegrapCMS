@@ -90,7 +90,13 @@ function test_coworking_members_catalog()
 		pg_assert_true(count($g['products']) >= 1, "$gkey: has products");
 		foreach ($g['products'] as $pr) $by_sku[$pr['sku']] = array($gkey, $pr);
 	}
-	pg_assert_same(count($d['plans']), count($by_sku), 'a product per plan');
+	pg_assert_same(count($d['plans']) + 1, count($by_sku), 'a product per plan and the monthly subscription');
+	list($gkey, $sub) = $by_sku['CW-OPEN-MONTHLY'];
+	pg_assert_same('memberships', $gkey, 'the subscription sits with the monthly plans');
+	pg_assert_same(array('period' => 'Monthly'), $sub['recurring'], 'charged every month until cancelled');
+	pg_assert_same($d['plans']['open']['price'], $sub['price'], 'the Open Membership\'s prices');
+	pg_assert_same(31, $sub['membership_days'], 'each charge renews the membership by 31 days');
+	pg_assert_false($sub['shippable'], 'the subscription is not shipped');
 	foreach ($d['plans'] as $key => $p) {
 		list($gkey, $pr) = $by_sku[$p['sku']];
 		pg_assert_same($p['days'] === 1 ? 'day_passes' : 'memberships', $gkey, "$key: in its group");
