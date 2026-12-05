@@ -370,3 +370,23 @@ function test_api_users_write_dry_run_and_events()
 	$payload = api_user_event_payload(9, array('username' => 'ada', 'email' => 'a@example.com', 'role' => 3, 'password_hint' => 'x'));
 	pg_assert_same(array('id', 'username', 'email', 'role'), array_keys($payload), 'no secret in the payload');
 }
+
+// The "Packing only" right is not an API field, but pg_user_update() writes
+// manage_packing from the fields whenever the store is on: the row an update
+// loads names the column, and the stored value is carried over, or every
+// update through the API took the right away.
+function test_api_users_write_keeps_the_packing_right()
+{
+	$optional = api_user_optional_columns(array());
+
+	pg_assert_true(in_array('manage_packing', api_user_write_columns($optional, true), true), 'the column is read once it exists');
+	pg_assert_false(in_array('manage_packing', api_user_write_columns($optional, false), true), 'never named before the upgrade');
+	pg_assert_false(in_array('manage_erp', api_user_write_columns($optional, true), true), 'an ERP column only behind its probe');
+	pg_assert_true(in_array('user_password_hint', api_user_write_columns($optional, false), true));
+
+	$fields = api_user_fields_from_row(api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'manage_packing' => '1')));
+	pg_assert_same('1', $fields['manage_packing'] ?? null, 'a stored right is written back');
+
+	$fields = api_user_fields_from_row(api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'manage_packing' => '0')));
+	pg_assert_same('0', $fields['manage_packing'] ?? null, 'and so is a right not held');
+}

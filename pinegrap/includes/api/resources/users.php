@@ -625,6 +625,14 @@ function api_user_fields_from_row($row) {
 		'password_hint' => isset($row['user_password_hint']) ? (string)$row['user_password_hint'] : ''
 	);
 
+	// The "Packing only" right is no API field, but pg_user_update() writes
+	// manage_packing whenever the store is on: it goes back as stored.
+	if (isset($row['manage_packing'])) {
+
+		$fields['manage_packing'] = (string)$row['manage_packing'];
+
+	}
+
 	foreach (api_user_permission_columns() as $field => $column) {
 
 		if (isset($row[$column[0]])) {
@@ -807,12 +815,11 @@ function api_user_row_writable($row, $owner) {
 
 }
 
-// The account an update or a delete names, loaded with the columns the write
-// functions need; 404 when there is none, 403 for an administrator or the
-// owner's own account.
-function api_user_writable_row_or_fail($id, $owner) {
-
-	$optional = api_user_optional_columns();
+// The columns an update loads to write every field it was not sent back as
+// stored: each one pg_user_update() writes. $optional is what
+// api_user_optional_columns() answers, $packing whether user.manage_packing
+// exists (pg_user_has_packing_column()).
+function api_user_write_columns($optional, $packing) {
 
 	$columns = array('user_id', 'user_username', 'user_email', 'user_role', 'user_home', 'user_badge', 'user_badge_label', 'user_reward_points', 'user_password_hint');
 
@@ -826,11 +833,28 @@ function api_user_writable_row_or_fail($id, $owner) {
 
 	}
 
+	if ($packing) {
+
+		$columns[] = 'manage_packing';
+
+	}
+
 	foreach (api_user_page_types() as $type) {
 
 		$columns[] = 'user_set_page_type_' . $type;
 
 	}
+
+	return $columns;
+
+}
+
+// The account an update or a delete names, loaded with the columns the write
+// functions need; 404 when there is none, 403 for an administrator or the
+// owner's own account.
+function api_user_writable_row_or_fail($id, $owner) {
+
+	$columns = api_user_write_columns(api_user_optional_columns(), pg_user_has_packing_column());
 
 	$row = api_row("SELECT " . implode(', ', $columns) . " FROM user WHERE user_id = '" . (int)$id . "' LIMIT 1");
 
