@@ -415,3 +415,22 @@ function test_sheet_read_xls_a_time_alone_in_a_1904_workbook()
 	pg_assert_same('', $error, 'the file is read');
 	pg_assert_same(array(1 => '0.4375', 2 => '46462'), $read);
 }
+
+// The same in an .xls: Excel's day 1 is 1900-01-01 and its day 59
+// 1900-02-28, a day after the count from 30 December 1899.
+function test_sheet_read_xls_dates_before_march_1900()
+{
+	$cells = array();
+
+	foreach (array(1, 59, 61) as $row => $value) {
+		$cells[] = sheet_read_xls_test_record(0x203, pack('vvv', $row, 0, 17) . pack('d', $value));
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => '1900-01-01', 2 => '1900-02-28', 3 => '1900-03-01'), array_map('pg_sheet_date_text', $read));
+}

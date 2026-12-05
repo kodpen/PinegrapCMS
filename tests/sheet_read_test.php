@@ -698,3 +698,22 @@ function test_sheet_read_a_time_alone_in_a_1904_workbook()
 	pg_assert_same('', $error);
 	pg_assert_same(array(array('d', '0.4375'), array('d', '46462.5')), sheet_read_test_pairs($rows[1]), '.xlsx');
 }
+
+// Excel's 1900 count takes 1900 for a leap year: day 1 is 1900-01-01 and
+// day 60 the 29 February that never was, so a day count before 61 is one
+// day later than the count from 30 December 1899 makes it. The reader gave
+// 1899-12-31 for Excel's 1900-01-01 and 1900-02-27 for its 1900-02-28.
+function test_sheet_read_dates_before_march_1900()
+{
+	if (!class_exists('ZipArchive') || !class_exists('XMLReader')) {
+		return;
+	}
+
+	$path = sheet_read_test_xlsx_styled('<row r="1"><c r="A1" s="1"><v>1</v></c><c r="B1" s="1"><v>59</v></c><c r="C1" s="1"><v>61</v></c><c r="D1" s="1"><v>0.5</v></c><c r="E1" s="1"><v>32.25</v></c></row>',
+		array(), array(0, 14));
+	list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+	unlink($path);
+
+	pg_assert_same('', $error);
+	pg_assert_same(array('1900-01-01', '1900-02-28', '1900-03-01', '1899-12-30 12:00:00', '1900-02-01 06:00:00'), array_map('pg_sheet_cell_text', $rows[1]), '.xlsx');
+}

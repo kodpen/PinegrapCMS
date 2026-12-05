@@ -558,10 +558,26 @@ function pg_sheet_xlsx_cell($type, $parts, $strings, $is_date, $date1904)
     if ($is_date) {
         // A time alone (under one day) stays a fraction of a day; a date
         // of a workbook counting from 1904 moves to the 1900 count.
-        return array('t' => 'd', 'v' => ($date1904 && ((float) $value >= 1)) ? pg_sheet_float_text((float) $value + 1462) : $value);
+        return array('t' => 'd', 'v' => ($date1904 && ((float) $value >= 1)) ? pg_sheet_float_text((float) $value + 1462) : pg_sheet_excel_serial($value));
     }
 
     return array('t' => 'n', 'v' => $value);
+}
+
+/**
+ * A day count of Excel's 1900 count as one from 30 December 1899. Excel
+ * takes 1900 for a leap year, so its days 1 to 59 (1900-01-01 to
+ * 1900-02-28) are a day later than that count makes them; its day 60, the
+ * 29 February that never was, and every later day are as they are.
+ *
+ * @param string|float $value
+ * @return string
+ */
+function pg_sheet_excel_serial($value)
+{
+    $serial = (float) $value;
+
+    return (($serial >= 1) && ($serial < 60)) ? pg_sheet_float_text($serial + 1) : (string) $value;
 }
 
 /**

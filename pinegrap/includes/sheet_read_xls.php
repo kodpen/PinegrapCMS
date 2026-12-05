@@ -817,7 +817,7 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
 
             if (($xf >= 0) && $this->pg_xf_is_date($xf)) {
                 // A time alone (under one day) stays a fraction of a day.
-                return array('t' => 'd', 'v' => pg_sheet_float_text(($this->nineteenFour && ($number >= 1)) ? $number + 1462 : $number));
+                return array('t' => 'd', 'v' => ($this->nineteenFour && ($number >= 1)) ? pg_sheet_float_text($number + 1462) : pg_sheet_excel_serial(pg_sheet_float_text($number)));
             }
 
             // The float to Excel's 15 significant digits, written as PHP

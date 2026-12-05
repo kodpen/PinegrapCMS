@@ -12,8 +12,8 @@ module: sheet_read
 - `$error` is set when the walk ends: `read`, `large` (an .ods ceiling) or `sheet` (no such sheet). Rows given before an error must be dropped by the caller. The callers map them to their existing texts; the reader has none.
 
 ## What is a cell?
-- `array('t' => type, 'v' => string)`: `s` text, `n` number, `b` boolean (`1`/`0`), `d` date (day count from 1899-12-30; a 1904 workbook is moved to that count; a time alone is a fraction of a day), `e` error (`#DIV/0!`).
-- A number's text is the file's: .xlsx its `<v>`, .ods its `office:value`, .xls `(string)` of the float. A whole number under a format of zeros (post code, phone, tax ID) is text with its leading zeros (#10622, `sheet-reader-leading-zeros.md`).
+- `array('t' => type, 'v' => string)`: `s` text, `n` number, `b` boolean (`1`/`0`), `d` date (day count from 1899-12-30; a 1904 workbook's date of a day or more is moved to that count; Excel's 1900 days 1–59 are moved a day on, as Excel takes 1900 for a leap year (`pg_sheet_excel_serial()`, #13545); a time alone is a fraction of a day in either count), `e` error (`#DIV/0!`).
+- A number's text is the file's: .xlsx its `<v>`, .ods its `office:value`, .xls the float to Excel's 15 significant digits (`sprintf('%.15G')`; PHP's `(string)` kept 14 and cut a 15-digit whole number to `1.2345678901234E+14`, #13545). A whole number under a format of zeros (post code, phone, tax ID) is text with its leading zeros (#10622, `sheet-reader-leading-zeros.md`).
 - `pg_sheet_cell_text($cell, $time_format = 'Y-m-d H:i:s')` is the product importer's text. The bank import keeps `erp_bank_sheet_value()` (time `Y-m-d H:i`, two decimals) on `v` and the type (`erp_bank_xls_cell()`); its `$error` maps to the import's texts: `large` "The file is too large.", the rest "The file could not be read."
 - Both importers read the first sheet (index 0), or the one the sheet question chose when a workbook has more than one (`sheet-import-upload.md`).
 
