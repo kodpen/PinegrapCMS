@@ -486,7 +486,8 @@ function pg_feedback_cancel_record($type, $id)
  *
  * @param string $type
  * @param int    $id
- * @param array  $data     the event's payload (a course's user)
+ * @param array  $data     the event's payload (a course's user_id), at the send
+ *                         the row's contact_id and email (its recipient)
  * @param int    $field_id a form's field
  * @return array
  */
@@ -514,7 +515,10 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             break;
 
         case 'course':
-            $row = db_item("SELECT user_email AS email, user_contact AS contact_id, '" . $id . "' AS subject_id FROM user WHERE user_id = '" . (int) ($data['user_id'] ?? 0) . "'");
+            // The event names the member; the send has only the row's address.
+            $member = ((int) ($data['user_id'] ?? 0) > 0) ? "user_id = '" . (int) $data['user_id'] . "'"
+                : "(user_email <> '') AND (user_email = '" . e((string) ($data['email'] ?? '')) . "')";
+            $row = db_item("SELECT user_email AS email, user_contact AS contact_id, '" . $id . "' AS subject_id FROM user WHERE " . $member . " LIMIT 1");
             break;
 
         case 'form':
@@ -713,7 +717,7 @@ function pg_feedback_send_due(array $row, $now, $sender)
         return $cancel();
     }
 
-    $facts = pg_feedback_record_facts($row['record_type'], $row['record_id'], array('contact_id' => $row['contact_id']), (int) ($survey['filter']['field'] ?? 0));
+    $facts = pg_feedback_record_facts($row['record_type'], $row['record_id'], array('contact_id' => $row['contact_id'], 'email' => $row['recipient']), (int) ($survey['filter']['field'] ?? 0));
     $verdict = pg_feedback_record_verdict($row['record_type'], $facts, $survey['filter'], $row['created_at'], $now);
 
     if ($verdict === 'cancel') {

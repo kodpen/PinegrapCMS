@@ -224,3 +224,11 @@ function test_feedback_sends_reminder_looks_again()
 	pg_assert_true(($stopped !== false) && ($stopped < $remind), 'a stop on any of the person\'s surveys');
 	pg_assert_contains('(reminded_at = 0) AND (stopped = 0)', $source, 'a stopped row never fills the reminder page');
 }
+
+// A course survey's row keeps no member id: the send finds the member by the
+// row's address, or every course survey was cancelled as a record gone.
+function test_feedback_sends_course_found_at_the_send()
+{
+	pg_assert_contains("'email' => \$row['recipient']", pg_test_function_source('pg_feedback_send_due'), 'the send hands over the address');
+	pg_assert_contains("user_email = '\" . e((string) (\$data['email'] ?? ''))", pg_test_function_source('pg_feedback_record_facts'), 'the member by the address');
+}
