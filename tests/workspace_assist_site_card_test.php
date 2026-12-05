@@ -196,6 +196,6 @@ function test_workspace_assist_site_card_read_where_the_box_reads()
 	pg_assert_contains('ws_assist_site_input($_POST, ws_assist_site_settings())', $save, 'the card\'s save');
 
 	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
-	pg_assert_contains("'ws_assist_never'         => 1,", $registry, 'the drawer\'s list is not refused');
+	pg_assert_contains("'ws_assist_never' => 1,", $registry, 'the drawer\'s list is not refused');
 	pg_assert_contains("'ws_assist_outside_areas' => 1,", $registry, 'nor the area checks');
 }

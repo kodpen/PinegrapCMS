@@ -575,9 +575,10 @@ function pg_settings_categories()
                 'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants')),
             ),
             'lists' => array(
-                'ws_agent'                => 2,
-                'ws_mcp'                  => 3,
-                'ws_assist_never'         => 1,
+                'ws_agent' => 2,
+                'ws_mcp'   => 3,
+                // Assistant jobs in flows: its drawer's entries, its area checks.
+                'ws_assist_never' => 1,
                 'ws_assist_outside_areas' => 1,
             ),
         ),
