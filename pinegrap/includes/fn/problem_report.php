@@ -178,10 +178,11 @@ function pg_problem_report_fold_message($message, array $roots = array())
         '#"[^"]*"#' => '"?"',
         '#“[^”]*”#u' => '"?"',
         '#[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}#i' => '<email>',
-        // Windows and UNC paths, then Unix paths not part of a word.
+        // Windows and UNC paths, then Unix paths not part of a word; a
+        // folder's name may hold letters outside ASCII (bytes 0x80-0xFF).
         '#\b[A-Z]:[\\\\/][^\s\'"<>(),;]*#i' => '<path>',
         '#\\\\\\\\[^\s\'"<>(),;]+#' => '<path>',
-        '#(?<![\w.:/<>-])/[\w.~@+\-]+(?:/[\w.~@+\-]*)*#' => '<path>',
+        '#(?<![\w.:/<>-])/[\w.~@+\-\x80-\xFF]+(?:/[\w.~@+\-\x80-\xFF]*)*#' => '<path>',
         // IPv4, then IPv6 in full or compressed form.
         '#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#' => '<ip>',
         '#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i' => '<ip>',
@@ -653,7 +654,7 @@ function pg_problem_report_leaks($text, array $roots = array())
     }
 
     $path = preg_match('#\b[A-Z]:[\\\\/]#i', $text)
-        || preg_match('#(?<![\w.:/<>-])/(?:[\w.~@+\-]+/)+#', $text);
+        || preg_match('#(?<![\w.:/<>-])/(?:[\w.~@+\-\x80-\xFF]+/)+#', $text);
 
     foreach ($roots as $root) {
         if (((string) $root !== '') && (stripos($text, (string) $root) !== false)) {

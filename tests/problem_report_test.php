@@ -300,3 +300,11 @@ function test_problem_report_fold_tokens_and_licence_keys()
 	pg_assert_same('Licence <key> refused', pg_problem_report_fold_message('Licence ABCDEFGHJKMNPQRS refused'));
 	pg_assert_same('Class PinegrapVendorApiClient not found', pg_problem_report_fold_message('Class PinegrapVendorApiClient not found'));
 }
+
+// A path with a non-ASCII folder name goes whole, not up to its first letter
+// outside ASCII; the leak check sees it.
+function test_problem_report_fold_non_ascii_path()
+{
+	pg_assert_same('fopen(<path>): failed', pg_problem_report_fold_message('fopen(/home/kullanıcı/public_html/x.csv): failed'));
+	pg_assert_same(array('path'), pg_problem_report_leaks('in /home/çağrı/x.csv'));
+}
