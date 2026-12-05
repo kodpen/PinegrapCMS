@@ -40,7 +40,8 @@ define('PG_SHIPMENT_LABEL_KEEP_DAYS', 30);
 // ...and never longer than this many days after it was made.
 define('PG_SHIPMENT_LABEL_KEEP_DAYS_MAX', 90);
 
-// Rows the daily sweep looks at in one run; the rest wait for the next day.
+// Rows the daily sweep looks at in one run; a full batch runs again on the
+// next tick of the general job.
 define('PG_SHIPMENT_LABEL_SWEEP_LIMIT', 500);
 
 /**
@@ -1717,8 +1718,24 @@ function pg_shipment_label_sweep_state_path()
 }
 
 /**
+ * The time a sweep run writes as its last: now, or a day back when it found
+ * a full batch, so the next tick of the general job goes on with the rest
+ * instead of waiting a day. Pure.
+ *
+ * @param int $now
+ * @param int $due   rows the run found due
+ * @param int $limit rows a run takes
+ * @return int unix time
+ */
+function pg_shipment_label_sweep_stamp($now, $due, $limit)
+{
+    return ((int) $due >= (int) $limit) ? (int) $now - 86400 : (int) $now;
+}
+
+/**
  * The daily sweep of the general job: once a day, the files whose time is up
- * are removed and their rows marked. A tick between runs reads one small file.
+ * are removed and their rows marked, a batch a tick until none is left. A
+ * tick between runs reads one small file.
  *
  * @return int files removed
  */
@@ -1739,6 +1756,11 @@ function pg_shipment_label_sweep_daily()
     @file_put_contents($path, (string) $now, LOCK_EX);
 
     $ids = pg_shipment_label_expired_ids($now, PG_SHIPMENT_LABEL_SWEEP_LIMIT);
+    $stamp = pg_shipment_label_sweep_stamp($now, count($ids), PG_SHIPMENT_LABEL_SWEEP_LIMIT);
+
+    if ($stamp !== $now) {
+        @file_put_contents($path, (string) $stamp, LOCK_EX);
+    }
 
     if (!$ids) {
         return 0;

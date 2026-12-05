@@ -617,3 +617,15 @@ function test_shipment_label_bulk_print_answers_on_the_list()
 	pg_assert_same(2, substr_count($branches, "new liveform('view_orders')"));
 	pg_assert_same(2, substr_count($branches, "/view_orders.php');"));
 }
+
+// The daily sweep removes at most a batch a run: a full batch means more is
+// due, so the next tick runs again instead of waiting a day and letting a
+// store that makes more labels than a batch a day fall further behind.
+function test_shipment_label_sweep_stamp_runs_again_after_a_full_batch()
+{
+	$now = 1700000000;
+
+	pg_assert_same($now, pg_shipment_label_sweep_stamp($now, 0, 500), 'nothing due: next day');
+	pg_assert_same($now, pg_shipment_label_sweep_stamp($now, 499, 500), 'the rest fit: next day');
+	pg_assert_same($now - 86400, pg_shipment_label_sweep_stamp($now, 500, 500), 'a full batch: the next tick goes on');
+}
