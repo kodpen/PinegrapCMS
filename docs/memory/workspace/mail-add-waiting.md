@@ -7,7 +7,7 @@ description: After Add a mailbox's Test connection: the answer, Details opened a
 - "Connection tested: the inbox is read. The mailbox is not saved yet: finish the last step." and no "Site Settings saved." line: the box is stored only by Finish (`settings-email-save-parts.md` in `ui/`). Before #12696 the general line made people leave with nothing in the list and no Site Log line.
 
 ## How does the sheet come back?
-- The pending result opens the sheet on Details once by itself (`reopen` in the pending `mailboxes.php` hands `ws_mail_add_sheet()`); later only the waiting row's Continue opens it there (`pgWsMailAdd.resume()`, which now keeps `data-ws-mail-add-pending`).
+- The pending result opens the sheet on Details once by itself (`reopen` in the pending `mailboxes.php` hands `ws_mail_add_sheet()`); later only the waiting row's Continue opens it there (`pgWsMailAdd.resume()`, which now keeps `data-ws-mail-add-pending`). Add a mailbox opened by hand hides the result line (`data-ws-mail-add-result`); Continue shows it again (before #13655 it was removed).
 - In the settings dialog two faults hid it (fixed in #12696): the guard against password managers put back the fields resume filled (no gesture), so Details came up empty; resume now calls `pgSettingsAdopt()` (`backend.src.js`), which keeps them and marks the pane changed. And the first field was focused while the drawer still slid in, which scrolled the dialog sideways; `focus({preventScroll: true})`.
 
 ## What does the list show while a box waits?

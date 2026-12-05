@@ -2817,6 +2817,22 @@ function ws_mail_settings_script()
                 showField(event.target);
             }, true);
 
+            // Return in a field of a stored box\'s drawer presses that
+            // drawer\'s Save: the settings form\'s own Return is a plain
+            // save, which reads no box and left the drawer\'s changes unsaved.
+            document.addEventListener(\'keydown\', function (event) {
+                var control = event.target;
+                var form = ((event.key === \'Enter\') && !event.defaultPrevented && !event.isComposing && control && (control.tagName === \'INPUT\')
+                    && !/^(button|submit|reset|file|image)$/.test(control.type) && control.closest) ? control.closest(\'[data-ws-mail-tabs]\') : null;
+                var drawer = form ? (form.closest(\'.pg-sm-drawer, .drawer\') || null) : null;
+                var save = drawer ? drawer.querySelector(\'[name="ws_mail_box_save"]\') : null;
+
+                if (save) {
+                    event.preventDefault();
+                    save.click();
+                }
+            });
+
             // A refused save marks its field (pgSettingsRestore()) before the
             // drawer opens and focuses it.
             if (window.MutationObserver) {

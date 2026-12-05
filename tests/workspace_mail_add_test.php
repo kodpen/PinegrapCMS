@@ -218,3 +218,67 @@ function test_workspace_mail_add_waiting_row()
 	pg_assert_contains('<button type="submit" name="ws_mail_add_discard" value="1" form="pg_form" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Discard')) . '</button>', $row);
 	pg_assert_contains("'ws_mail_add_discard'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_settings_tabs.php'), 'Discard is a Mailboxes action: no sending save');
 }
+
+// Return in a field presses the form's first submit button in tree order,
+// counting buttons joined by form="...". The drawers are printed before the
+// settings form, so a nameless submit must stand before them, or Return in
+// any field pressed the first mailbox's "Remove mailbox".
+function test_workspace_mail_add_return_never_presses_a_drawer_button()
+{
+	$screen = workspace_mail_add_test_source('includes/settings/screen.php');
+	$guard = strpos($screen, '<button type="submit" form="pg_settings_page_form" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>');
+	$modals = strpos($screen, "' . \$pg_settings_modals_html . '");
+
+	pg_assert_true($guard !== false, 'a nameless submit joined to the settings form');
+	pg_assert_true(($guard !== false) && ($modals !== false) && ($guard < $modals), 'it stands before the drawers');
+}
+
+// Return in a field of the sheet presses the step's own fill (Continue, Test
+// connection or Finish), never the settings form's plain save, which stored
+// nothing of the new box and closed the sheet.
+function test_workspace_mail_add_return_presses_the_step_button()
+{
+	$script = ws_mail_add_script();
+
+	pg_assert_contains("document.addEventListener('keydown', function (event) {", $script);
+	pg_assert_contains("(event.key !== 'Enter')", $script, 'Return only');
+	pg_assert_contains("['next', 'test', 'finish']", $script, 'the step\'s fill buttons');
+	pg_assert_contains('event.preventDefault();', $script);
+}
+
+// A starting point is a fresh choice: the server typed for another one is
+// cleared. No server kept it, and Finish refused "Enter the password for
+// this server and user." on a field of the skipped Sign in step.
+function test_workspace_mail_add_start_clears_another_starts_server()
+{
+	$script = ws_mail_add_script();
+
+	pg_assert_contains("function clearServer(root) {", $script);
+	pg_assert_contains("['host', 'port', 'user', 'password', 'connection_id']", $script, 'the server fields');
+	pg_assert_contains("if ((card.value === '') || (card.value !== provider(root))) {", $script, 'No server, or another starting point');
+	pg_assert_true(strpos($script, 'clearServer(root);') < strpos($script, "set(field(root, 'provider'), card.value);"), 'cleared before the service is set');
+}
+
+// Add a mailbox opened by hand hides what a sign-in or a test found; the
+// waiting row's Continue shows it again. It was removed, so Details came
+// back without "<address> connected".
+function test_workspace_mail_add_result_hidden_not_removed()
+{
+	$script = ws_mail_add_script();
+	$source = workspace_mail_add_test_source('includes/workspace/mail_add.php');
+
+	pg_assert_contains("'<div data-ws-mail-add-result>' . ws_mail_add_result_html(\$pending['result']) . '</div>'", $source, 'the result line is marked');
+	pg_assert_false(strpos($script, 'line.remove();') !== false, 'never removed');
+	pg_assert_contains("line.hidden = true;", $script, 'hidden when opened by hand');
+	pg_assert_contains("line.hidden = false;", $script, 'shown again by Continue');
+}
+
+// Return in a stored box's drawer presses that drawer's Save, not the
+// settings form's plain save, which left the drawer's changes unsaved.
+function test_workspace_mail_box_drawer_return_presses_its_save()
+{
+	$script = ws_mail_settings_script();
+
+	pg_assert_contains("control.closest('[data-ws-mail-tabs]')", $script, 'a stored box\'s form');
+	pg_assert_contains("drawer.querySelector('[name=\"ws_mail_box_save\"]')", $script, 'its own Save');
+}

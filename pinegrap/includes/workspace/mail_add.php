@@ -385,7 +385,7 @@ function ws_mail_add_sheet($viewer, $form, $in_dialog, $ready, $pending = null)
 
     if ($pending && isset($pending['result']['title'])) {
         $fill = ws_mail_add_fill($pending);
-        $result[$fill['step']] = ws_mail_add_result_html($pending['result']);
+        $result[$fill['step']] = '<div data-ws-mail-add-result>' . ws_mail_add_result_html($pending['result']) . '</div>';
         $open = ' data-ws-mail-add-pending="' . h(json_encode($fill)) . '"';
     }
 
@@ -610,6 +610,16 @@ function ws_mail_add_script()
                 }
             }
 
+            // The server typed for another starting point, cleared: No server
+            // would keep it (Finish then asked for its password on the step
+            // it skipped), and another service would sign in to it.
+            function clearServer(root) {
+                [\'host\', \'port\', \'user\', \'password\', \'connection_id\'].forEach(function (name) {
+                    // Every starting point reads IMAP over TLS on 993.
+                    set(field(root, name), (name === \'port\') ? \'993\' : \'\');
+                });
+            }
+
             // Sign in ends with Test connection when the server is typed
             // here: another server, or Gmail\'s app password.
             function typed(root) {
@@ -704,12 +714,11 @@ function ws_mail_add_script()
                     return;
                 }
 
-                // Add a mailbox opened by hand starts on Choose.
+                // Add a mailbox opened by hand starts on Choose; what a
+                // sign-in or a test found waits, hidden, for Continue.
                 if (!resuming && target.closest(\'[data-bs-target="#pgset-ws-mail-0"]\')) {
-                    var result = root.querySelectorAll(\'.pg-result, [role="alert"]\');
-
-                    result.forEach(function (line) {
-                        line.remove();
+                    root.querySelectorAll(\'[data-ws-mail-add-result]\').forEach(function (line) {
+                        line.hidden = true;
                     });
                     set(field(root, \'connection_id\'), \'\');
                     show(root, \'choose\');
@@ -729,6 +738,10 @@ function ws_mail_add_script()
                         return;
                     }
 
+                    if ((card.value === \'\') || (card.value !== provider(root))) {
+                        clearServer(root);
+                    }
+
                     set(field(root, \'provider\'), card.value);
                     go(root, (card.value === \'\') ? \'details\' : \'signin\');
                 } else if (target.closest(\'[data-ws-mail-add-back]\')) {
@@ -743,6 +756,33 @@ function ws_mail_add_script()
 
                 if (root && event.target.matches && event.target.matches(\'[data-ws-mail-add-google]\')) {
                     show(root, \'signin\');
+                }
+            });
+
+            // Return in a field of the sheet presses the step\'s own fill:
+            // the form\'s implicit submit would be a plain Site Settings save,
+            // which stores nothing of the new box and closes the sheet.
+            document.addEventListener(\'keydown\', function (event) {
+                var root = sheet();
+                var control = event.target;
+
+                if (!root || (event.key !== \'Enter\') || event.defaultPrevented || event.isComposing || !control || (control.tagName !== \'INPUT\')
+                    || /^(button|submit|reset|file|image)$/.test(control.type) || !root.contains(control)) {
+                    return;
+                }
+
+                var drawer = root.closest(\'.pg-sm-drawer, .drawer\') || document;
+                var button = null;
+
+                [\'next\', \'test\', \'finish\'].forEach(function (key) {
+                    var candidate = drawer.querySelector(\'[data-ws-mail-add-\' + key + \']\');
+
+                    button = button || ((candidate && !candidate.hidden) ? candidate : null);
+                });
+                event.preventDefault();
+
+                if (button) {
+                    button.click();
                 }
             });
 
@@ -803,6 +843,10 @@ function ws_mail_add_script()
                     if (!fill) {
                         return;
                     }
+
+                    root.querySelectorAll(\'[data-ws-mail-add-result]\').forEach(function (line) {
+                        line.hidden = false;
+                    });
 
                     set(field(root, \'provider\'), fill.fields.provider || \'\');
                     Object.keys(fill.fields).forEach(function (key) {

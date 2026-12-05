@@ -9,6 +9,7 @@ description: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in
 - Sign in: Gmail or Microsoft with the site's application set up and a manager signed in (`ws_mail_add_ready()`) shows the provider's own button and one line. Otherwise Gmail shows "Set up Google sign-in" (opens Google's numbered steps drawer) and "Use an app password"; Microsoft a line and "Set up the Microsoft application". Another server and the app password show the box's server fields and "Test connection".
 - Details: the result line, "Which channel?" (focused; Kept in above it when the Workspace is on), Name and E-mail address, "Other settings" folded (On, Support box, signature, answers, routing). Finish is `ws_mail_box_save` value 0.
 - Foot: Back ghost from Sign in on, Cancel quiet, the step's fill.
+- Return in a field presses the step's visible fill (Continue, Test connection, Finish); Continue on a starting point other than the one set, or on No server, clears host, user, password and account, port 993 (#13655).
 
 ## How does a sign-in come back?
 - The button submits a form outside the settings form (`ws_mail_add_connect_forms()`: connect.php, purpose `mail_read`), returning to `settings_mailboxes.php?ws_mail_add=gmail|microsoft#pgset-ws-mail`.
