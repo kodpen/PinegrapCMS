@@ -319,7 +319,8 @@ function ws_canvas_chart_check($op)
 
 /**
  * A number as the chart writes it: whole below 10,000, else in thousands
- * with one decimal and K (en) or B (tr). An axis gives the decimals of its
+ * with one decimal and K (en) or B (tr); below one with two significant
+ * figures. An axis gives the decimals of its
  * step, so every label below 10,000 is written exactly. Pure.
  *
  * @param float    $n
@@ -335,13 +336,25 @@ function ws_canvas_chart_number($n, $format, $decimals = null)
         return ($n == 0) ? '0' : number_format($n, $decimals, $tr ? ',' : '.', $tr ? '.' : ',');
     }
 
-    if ($n >= 10000) {
+    // Below one, two significant figures, so a rate such as 0.012 is not written 0.0.
+    if (($n > 0) && ($n < 1) && (round($n, 1 - (int) floor(log10($n))) < 1)) {
+        $n = round($n, 1 - (int) floor(log10($n)));
+        $decimals = 1;
+
+        while (($decimals < 15) && (abs(round($n, $decimals) - $n) > 1e-12)) {
+            $decimals++;
+        }
+
+        return number_format($n, $decimals, $tr ? ',' : '.', $tr ? '.' : ',');
+    }
+
+    if (round($n, 1) >= 10000) {
         $k = round($n / 1000, 1);
 
         return number_format($k, (floor($k) == $k) ? 0 : 1, $tr ? ',' : '.', $tr ? '.' : ',') . ($tr ? ' B' : 'K');
     }
 
-    $decimals = (floor($n) == $n) ? 0 : 1;
+    $decimals = (floor(round($n, 1)) == round($n, 1)) ? 0 : 1;
 
     return number_format($n, $decimals, $tr ? ',' : '.', $tr ? '.' : ',');
 }

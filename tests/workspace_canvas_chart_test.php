@@ -432,3 +432,18 @@ function test_workspace_canvas_chart_axis_writes_its_steps_exactly()
 	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(workspace_canvas_chart_ops()['bar'])['chart'])['svg'];
 	pg_assert_same(array('0', '10K', '20K', '30K', '40K'), workspace_canvas_chart_axis_words($svg), 'whole steps as before');
 }
+
+function test_workspace_canvas_chart_small_values_keep_their_figures()
+{
+	pg_assert_same('0.012', ws_canvas_chart_number(0.012, 'en'), 'a rate below one keeps two figures');
+	pg_assert_same('0,05', ws_canvas_chart_number(0.05, 'tr'));
+	pg_assert_same('0.25', ws_canvas_chart_number(0.25, 'en'));
+	pg_assert_same('0.33', ws_canvas_chart_number(1 / 3, 'en'));
+	pg_assert_same('2.5', ws_canvas_chart_number(2.5, 'en'), 'one decimal from one up, as before');
+	pg_assert_same('0', ws_canvas_chart_number(0, 'en'));
+	pg_assert_same('1', ws_canvas_chart_number(0.999, 'en'), 'a value that rounds to a whole number has no decimal');
+	pg_assert_same('10K', ws_canvas_chart_number(9999.96, 'en'), 'a value that rounds to 10,000 is written in thousands');
+
+	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'bar', 'title' => 'Conversion', 'labels' => array('Mon', 'Tue'), 'values' => array(0.012, 0.034)))['chart'])['svg'];
+	pg_assert_contains('>0.034</text>', $svg, 'the highest bar\'s value is written as given');
+}
