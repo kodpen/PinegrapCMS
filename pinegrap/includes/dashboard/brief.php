@@ -1421,23 +1421,12 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     $traffic_up   = $has_traffic && ($sig['hits_today'] > ($sig['hits_before'] * 1.15));
     $traffic_down = $has_traffic && ($sig['hits_today'] < ($sig['hits_before'] * 0.85));
     $orders_up    = $has_orders && ($sig['orders_today'] > $sig['orders_before']);
-    $orders_flat  = $has_orders && ($sig['orders_today'] <= $sig['orders_before']);
     $perf_slower  = $has_perf && ($sig['perf_today'] > ($sig['perf_before'] * 1.15));
 
-    if ($traffic_up && $orders_up) {
-        $greeting_smart[] = array('topic' => 'orders',
-            'text' => lang('Traffic is up on yesterday and orders have moved up with it.'));
-    }
-
-    if ($traffic_up && $orders_flat) {
-        $greeting_smart[] = array('topic' => 'orders',
-            'text' => lang('More visits than yesterday, and the same orders as yesterday.'));
-    }
-
-    if ($traffic_down && $orders_up) {
-        $greeting_smart[] = array('topic' => 'orders',
-            'text' => lang('Fewer visits than yesterday and more orders, so the people arriving are the right ones.'));
-    }
+    $greeting_smart = array_merge($greeting_smart, pg_dashboard_brief_traffic_order_reads(
+        $traffic_up, $traffic_down,
+        $has_orders ? $sig['orders_today'] : null,
+        $has_orders ? $sig['orders_before'] : null));
 
     if ($traffic_up && $perf_slower) {
         $greeting_smart[] = array('topic' => 'perf',
@@ -1902,6 +1891,49 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         'next'     => ($sig['ws'] !== null) ? pg_dashboard_brief_next($sig['ws']['events_next'], time()) : '',
         'ws'       => $sig['ws'],
     );
+}
+
+/**
+ * The readings that hold today's visits against today's orders, each against
+ * the day before. A day with more visits says of its orders only what is
+ * true: the same orders only when they are the same, fewer when they fell.
+ * Pure but for lang().
+ *
+ * @param bool     $traffic_up    visits well above yesterday's
+ * @param bool     $traffic_down  visits well below yesterday's
+ * @param int|null $orders_today  orders in the last day, null when not counted
+ * @param int|null $orders_before orders in the day before it
+ * @return array rows of topic ('orders') and text (plain, not escaped)
+ */
+function pg_dashboard_brief_traffic_order_reads($traffic_up, $traffic_down, $orders_today, $orders_before)
+{
+    if (($orders_today === null) || ($orders_before === null)) {
+        return array();
+    }
+
+    $today = (int) $orders_today;
+    $before = (int) $orders_before;
+    $reads = array();
+
+    if ($traffic_up && ($today > $before)) {
+        $reads[] = lang('Traffic is up on yesterday and orders have moved up with it.');
+    } elseif ($traffic_up && ($today === $before)) {
+        $reads[] = lang('More visits than yesterday, and the same orders as yesterday.');
+    } elseif ($traffic_up) {
+        $reads[] = lang('More visits than yesterday, though fewer orders than yesterday.');
+    }
+
+    if ($traffic_down && ($today > $before)) {
+        $reads[] = lang('Fewer visits than yesterday and more orders, so the people arriving are the right ones.');
+    }
+
+    $rows = array();
+
+    foreach ($reads as $text) {
+        $rows[] = array('topic' => 'orders', 'text' => $text);
+    }
+
+    return $rows;
 }
 
 /**
