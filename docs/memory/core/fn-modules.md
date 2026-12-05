@@ -479,7 +479,7 @@ description: Generated from the module field of the memory files: each includes/
 - `seo_settings_open`: [[settings-seo-open-rows]]
 - `share_card`: [[share-card]], [[share-card-order]]
 - `sheet_import`: [[sheet-import-door-safety]], [[sheet-import-upload]]
-- `sheet_read`: [[ods-cell-ceiling]], [[sheet-read-dates-numbers]], [[sheet-reader]], [[sheet-reader-differences]], [[sheet-reader-leading-zeros]], [[xlsx-workbook-part]]
+- `sheet_read`: [[bug-hunt-areas-sheet-reader]], [[ods-cell-ceiling]], [[sheet-read-dates-numbers]], [[sheet-reader]], [[sheet-reader-differences]], [[sheet-reader-leading-zeros]], [[xlsx-workbook-part]]
 - `ship_date_adjustment_list_edit`: [[list-table-quick-edit-ship-date-adjustments]]
 - `shipment_label_auto`: [[shipment-label-auto]]
 - `shipment_label_chooser`: [[delivery-tower-label-chooser]]

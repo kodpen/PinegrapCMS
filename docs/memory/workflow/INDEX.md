@@ -99,6 +99,7 @@
 - bug-hunt-areas-calendar-events.md: Bug hunt 29 of calendar events, repeats and the calendar feeds (.ics, Workspace subscription): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-calendar-sync.md: Bug hunt of calendar sync (2026-12-01): tasks and plans written to a person's Google or Outlook calendar; three faults fixed, what was read clean, what was left
 - bug-hunt-areas-cancel-stock-put-back.md: Bug hunt of a cancel's stock put-back and a restore's take again (2026-12-03): no code fault found, what read clean, the untracked-then-tracked line sent as an issue, what is left
+- bug-hunt-areas-canvas-board.md: The bug hunt of the Workspace canvas board and scenes (canvas_board.php, #13689): two faults fixed, one issue opened, what read clean
 - bug-hunt-areas-canvas-chart.md: Bug hunt of the Workspace canvas chart operation (canvas_chart.php, #13672): the eight faults fixed, the issue opened, what read clean
 - bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-canvas-guides.md: Bug hunt of the designer's spacing handles, bands and canvas guides (2026-11-26, PR #12003): six faults fixed, one bug issue, what was read clean
@@ -355,6 +356,7 @@
 - bug-hunt-areas-settings-search.md: Bug hunt of Site Settings' search box and folded rows (2026-12-01, PR #12729): every hit clicked on a sandbox, the three faults fixed, what read clean, issue #12719
 - bug-hunt-areas-sheet-editor-formats.md: Bug hunt of the sheet editor's formats, widths and heights, paste, fill and Undo (2026-12-04, PR #13338): what was fixed, what read clean, what was left
 - bug-hunt-areas-sheet-formulas-2.md: Second bug hunt of the sheet's simple formulas after the calculator-level plan SC1-SC5 (2026-12-01, PR #12760): five faults fixed, what read clean, issue #12770
+- bug-hunt-areas-sheet-reader.md: Bug hunt of the sheet reader pg_sheet_rows() (2026-12-05, PR #13688): .xls records that looped or filled memory, columns past IV, RSTRING, .xlsx row numbers; what read clean
 - bug-hunt-areas-shipment-labels.md: Bug hunt of shipment labels (2026-12-05, #13601): three faults fixed (sweep backlog, pickup of parcels handed over, Create Labels on shipped addresses), what read clean, what was left
 - bug-hunt-areas-shipping-carriers.md: The shipping carriers bug hunt (2026-12-01, #12700): UPS, FedEx and USPS in carrier_api.php, their callers in shipping.php and their settings screens; read clean, no fault fixed, screens not opened
 - bug-hunt-areas-shipping-import.md: The bug hunt of Mark Shipped Selected and the Import Tracking Numbers CSV (area 89, 2026-12-04): what was fixed, the issue opened, what was read clean
@@ -384,6 +386,7 @@
 - bug-hunt-areas-subscriptions-recurring.md: The bug hunt of subscriptions and recurring orders (area 33, 2026-11-24): renewals, retries, pause and cancel dates, price changes, card tokens, mails; what it fixed, what was read clean
 - bug-hunt-areas-supplier-feed.md: The bug hunt in supplier feeds SF1 to SF7 (k1, 2026-11-26, #11784): the pull, the readers, the amounts, the sync, several feeds, rights; six faults fixed, what was read clean, what is left
 - bug-hunt-areas-table-shares.md: Bug hunt of Workspace table shares (wtable_shares.php, 2026-12-05): what was fixed, what read clean, what was left
+- bug-hunt-areas-table-where.md: Bug hunt of the conditions over a workflow table's rows (wtable_where.php, 2026-12-05, PR #13682): what was fixed, what read clean, what was left
 - bug-hunt-areas-task-delegation.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - bug-hunt-areas-task-read.md: The task-read bug hunt (2026-11-29, #12491): workspace_task_read.js and workspace_my_tasks_board.js; what it fixed, opened and read clean
 - bug-hunt-areas-task-reminders.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
@@ -426,6 +429,7 @@
 - bug-hunt-areas-workspace-files-sharing.md: Bug hunt 48, Workspace files sharing (2026-11-24, PR #11476): file addresses after leaving, shares, deletes, replaces, guests, limits, previews; four faults fixed
 - bug-hunt-areas-workspace-groups.md: Hunt of 2026-12-05 on the Workspace channel groups and the colour palette (includes/workspace/groups.php): what was read, the two faults fixed, what was left
 - bug-hunt-areas-workspace-guests.md: Bug hunt of Workspace guest rooms (2026-12-05, PR #13600): quote before a clear, deleted poll, link time, doubled marks, cookie, task cards; six faults fixed, one question decided after it
+- bug-hunt-areas-workspace-home.md: Bug hunt of the Workspace Today page (2026-12-05, #13683): the five faults fixed in home.php and its cards, what was read clean
 - bug-hunt-areas-workspace-look-regressions.md: Hunt 16, 2026-11-24: what the Workspace's move to the panel look (WL2-WL7) broke, what was fixed, what read clean
 - bug-hunt-areas-workspace-mail-send.md: The bug hunt of sending Workspace e-mail through the mail queue (mail_send.php and New e-mail), 2026-12-01, #12706: three faults fixed, what read clean
 - bug-hunt-areas-workspace-mail-settings.md: The bug hunt of the Workspace mailboxes card and blocked senders (mail_settings.php, mail_blocks.php), 2026-12-05, #13574: four faults fixed in a box's save and state pill; what read clean

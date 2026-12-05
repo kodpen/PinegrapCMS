@@ -364,7 +364,7 @@
 - payment-driver-iyzico.md: iyzico drivers (Iyzipay card, Pay With Iyzico redirect), their submit_order.php branch, the 3-D Secure return in the card's complete() (PR #1710), no card refund under a protected currency, tests
 - payment-driver-label.md: pg_payment_driver_label(): a driver's label, '' for an empty or unknown key; the order screen's cancel and refund texts and the Commerce settings read it (issue #13053)
 - payment-driver-layer-decisions.md: Decisions of the finished payment driver layer plan (2026-10-19 to #3070): drivers vs the frozen legacy six, ENUM appends, completion from a message, PayTR installments, next [decision: decisions-made-product-2.md]
-- payment-driver-paypal-webhook.md: PayPal Checkout's notify(): webhook_id, PayPal's verify-webhook-signature check, CAPTURE.COMPLETED records an order awaiting payment, DENIED alerts
+- payment-driver-paypal-webhook.md: PayPal Checkout's notify(): webhook_id, PayPal's verify-webhook-signature check, CAPTURE.COMPLETED records an order awaiting payment or completes one left incomplete (#13660), DENIED alerts
 - payment-driver-paypal.md: PayPal Checkout on Orders v2 (method 'PayPal Checkout', 11.0.50): redirect, capture in complete(), a PENDING capture placed awaiting payment, refund and cancel by capture id
 - payment-driver-paytr-installments.md: PayTR installments (decision #3057, PR #3070): the Most Installments setting, get-token fields, installment_count, the match rule and what the completion writes for a customer-paid difference [decision: decisions-made-product-2.md]
 - payment-driver-paytr-refund.md: PayTR refund API (PR #3055): the order screen's refund through /odeme/iade, the hash, decimal return_amount, our reference_no, refusal vs unclear answers
