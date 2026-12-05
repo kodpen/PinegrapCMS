@@ -237,21 +237,48 @@ function pg_geo_db_refresh_for_screen($liveform, $forced, $wanted)
         return;
     }
 
-    $refresh = pg_geo_db_refresh($forced);
+    $message = pg_geo_db_refresh_message(pg_geo_db_refresh($forced));
 
-    if ($refresh['status'] === 'updated') {
-        $liveform->add_notice(lang(array(
-            'string' => 'The location database was downloaded ({var:1}).',
-            'vars'   => array($refresh['version']))));
-    } elseif ($refresh['status'] === 'fresh') {
-        $liveform->add_notice(lang('The location database is already the newest one.'));
-    } elseif ($refresh['status'] === 'busy') {
-        $liveform->add_notice(lang('The location database is being downloaded by another request. Look again in a minute.'));
+    // A notice joins the green "saved" toast; a failure is a warning, read
+    // at the top of the pane.
+    if ($message['kind'] === 'warning') {
+        $liveform->add_warning($message['text']);
     } else {
-        $liveform->add_notice(lang(array(
-            'string' => 'The location database could not be downloaded: {var:1}. The country Cloudflare sends is still used.',
-            'vars'   => array(($refresh['reason'] !== '') ? h($refresh['reason']) : lang('unknown error')))));
+        $liveform->add_notice($message['text']);
     }
+}
+
+/**
+ * What a settings screen says about a refresh: a notice when the database
+ * was downloaded, is current or another request is fetching it, a warning
+ * when the download failed.
+ *
+ * @param array $refresh pg_geo_db_refresh()
+ * @return array kind (notice | warning), text (HTML)
+ */
+function pg_geo_db_refresh_message(array $refresh)
+{
+    $status = (string) ($refresh['status'] ?? '');
+
+    if ($status === 'updated') {
+        return array('kind' => 'notice', 'text' => lang(array(
+            'string' => 'The location database was downloaded ({var:1}).',
+            'vars'   => array(h((string) ($refresh['version'] ?? ''))))));
+    }
+
+    if ($status === 'fresh') {
+        return array('kind' => 'notice', 'text' => lang('The location database is already the newest one.'));
+    }
+
+    if ($status === 'busy') {
+        return array('kind' => 'notice', 'text' => lang('The location database is being downloaded by another request. Look again in a minute.'));
+    }
+
+    $reason = (string) ($refresh['reason'] ?? '');
+
+    return array('kind' => 'warning', 'text' => lang(array(
+        'string' => 'The location database could not be downloaded: {var:1}. The country Cloudflare sends is still used.',
+        'vars'   => array(($reason !== '') ? h($reason) : lang('unknown error')))));
 }
 
 /**

@@ -267,3 +267,17 @@ function test_geo_db_needed_by()
 	pg_assert_false(pg_geo_db_needed_by(false, 'both', 'off', 'allow', false), 'country restriction, firewall off');
 	pg_assert_true(pg_geo_db_needed_by(false, 'both', 'off', 'off', true), 'an enabled market');
 }
+
+// A download that failed is a warning at the top of the pane, never the
+// green "saved" toast that carries the notices.
+function test_geo_db_refresh_message()
+{
+	$failed = pg_geo_db_refresh_message(array('status' => 'failed', 'version' => '', 'reason' => 'HTTP 503'));
+	pg_assert_same('warning', $failed['kind'], 'failed');
+	pg_assert_contains('HTTP 503', $failed['text'], 'the reason');
+
+	pg_assert_same('notice', pg_geo_db_refresh_message(array('status' => 'updated', 'version' => '2026-12', 'reason' => ''))['kind'], 'updated');
+	pg_assert_same('notice', pg_geo_db_refresh_message(array('status' => 'fresh', 'version' => '2026-12', 'reason' => ''))['kind'], 'fresh');
+	pg_assert_same('notice', pg_geo_db_refresh_message(array('status' => 'busy', 'version' => '', 'reason' => ''))['kind'], 'busy');
+	pg_assert_contains('&lt;b&gt;', pg_geo_db_refresh_message(array('status' => 'failed', 'version' => '', 'reason' => '<b>'))['text'], 'the reason escaped');
+}
