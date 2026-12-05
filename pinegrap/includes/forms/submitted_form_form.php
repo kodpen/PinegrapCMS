@@ -88,6 +88,31 @@ function pg_submitted_form_keep_stored_options($options, $stored, $field_id)
 }
 
 /**
+ * A pick list's options as liveform's select takes them. Each option is
+ * keyed by its place and carries its label, so two options with the same
+ * label (two records or products of one name) are both offered: keyed by the
+ * label, the later one replaced the earlier. liveform prints a label as it
+ * is, so it is escaped here. Pure.
+ *
+ * @param array $options  Rows: label, value, default_selected
+ * @return array
+ */
+function pg_submitted_form_pick_list_options($options)
+{
+    $pick_list_options = array();
+
+    foreach (array_values((array) $options) as $index => $option) {
+        $pick_list_options['option_' . $index] = array(
+            'label' => h((string) $option['label']),
+            'value' => $option['value'],
+            'default_selected' => $option['default_selected'],
+        );
+    }
+
+    return $pick_list_options;
+}
+
+/**
  * The attributes an e-mail address field's box takes on the add and edit
  * screens: the browser checks the format and a phone opens its e-mail
  * keyboard without spelling fixes or a capital first letter. The server
@@ -353,15 +378,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     $multiple = '';
                 }
 
-                $pick_list_options = array();
-
-                foreach ($options as $option) {
-                    $pick_list_options[h($option['label'])] =
-                        array(
-                            'value' => $option['value'],
-                            'default_selected' => $option['default_selected']
-                        );
-                }
+                $pick_list_options = pg_submitted_form_pick_list_options($options);
 
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
