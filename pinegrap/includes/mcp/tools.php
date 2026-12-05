@@ -311,7 +311,8 @@ function pg_mcp_tool_over_budget($tool) {
 // The arguments of a call, sorted into what the route reads from its path and
 // what it reads from the query and the body. Answers array('path' => name =>
 // value, 'input' => name => value, 'body_keys' => list, 'dry_run' => true,
-// false, or null for a value that is neither).
+// false, or null for a value that is neither, 'job' => an assistant job's
+// token, '' for none).
 //
 // Values go on as they came: the route's own validation types and checks them,
 // exactly as it would a request. A path value is turned into text, which is
@@ -324,7 +325,7 @@ function pg_mcp_tool_over_budget($tool) {
 // rehearsal, and reading that as false would make the write it asked not to.
 function pg_mcp_arguments($route, $arguments) {
 
-	$split = array('path' => array(), 'input' => array(), 'body_keys' => array(), 'dry_run' => false);
+	$split = array('path' => array(), 'input' => array(), 'body_keys' => array(), 'dry_run' => false, 'job' => '');
 
 	if (!is_array($arguments)) {
 
@@ -347,6 +348,15 @@ function pg_mcp_arguments($route, $arguments) {
 		if (($name === 'dry_run') && !isset($where['dry_run'])) {
 
 			$split['dry_run'] = (is_scalar($value) || ($value === null)) ? api_dry_run_value($value) : null;
+
+			continue;
+
+		}
+
+		// An assistant job's token travels as the API's header does.
+		if (($name === 'job') && !isset($where['job'])) {
+
+			$split['job'] = is_string($value) ? $value : '';
 
 			continue;
 
@@ -549,6 +559,14 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 
 	api_header('X-Dry-Run', $split['dry_run'] ? 'true' : '');
 
+	// The argument job is the job's token (includes/workspace/api_assist_jobs.php);
+	// without it a header the client sent still holds.
+	if ($split['job'] !== '') {
+
+		api_header('X-Pinegrap-Job', $split['job']);
+
+	}
+
 	api_send_hook(function ($status_code, $body) use ($answer, $route, $split) {
 
 		// A write that went through makes every page the page cache keeps
@@ -584,6 +602,8 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 	}
 
 	$values = api_validate_input($route, $split['input']);
+
+	api_job_scope($route, $values);
 
 	call_user_func($route['handler'], $values);
 
