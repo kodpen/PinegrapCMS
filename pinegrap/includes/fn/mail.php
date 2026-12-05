@@ -2425,7 +2425,10 @@ function email($properties)
         // DKIM. A sending service signs with the key of the domain set up
         // with it.
         if (($transport === 'smtp') && file_exists(FILE_DIRECTORY_PATH . '/dkim.key')) {
-            $mail->DKIM_domain = (defined('DKIM_DOMAIN') && DKIM_DOMAIN) ? DKIM_DOMAIN : substr(strrchr(EMAIL_ADDRESS, '@'), 1);
+            // The domain Sending domain checks: DKIM_DOMAIN, unless empty or
+            // the default config's example.com, else the site address's.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_domain_health.php');
+            $mail->DKIM_domain = pg_mail_sending_domain(defined('DKIM_DOMAIN') ? (string) DKIM_DOMAIN : '', EMAIL_ADDRESS);
             $mail->DKIM_private = FILE_DIRECTORY_PATH . '/dkim.key';
             $mail->DKIM_selector = (defined('DKIM_SELECTOR') && DKIM_SELECTOR) ? DKIM_SELECTOR : 'pinegrap';
 

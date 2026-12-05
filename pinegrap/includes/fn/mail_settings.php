@@ -152,7 +152,7 @@ function pg_mail_settings_connect_buttons(array $providers, $key, $has_accounts)
 /**
  * The TXT record the DKIM row of Sending domain offers: the generated key under the selector
  * and domain mail is signed with now (email() falls back to "pinegrap" and the
- * domain of the site's address). The stored record keeps the names the key
+ * domain of the site's address, also for the default config's example.com). The stored record keeps the names the key
  * was generated with, and a selector changed since would send the operator to
  * publish it where no signature points.
  *
@@ -171,8 +171,7 @@ function pg_mail_settings_dkim_shown_record($stored, $selector, $domain, $email_
     }
 
     $selector = ((string) $selector !== '') ? (string) $selector : 'pinegrap';
-    $at = strrchr((string) $email_address, '@');
-    $domain = ((string) $domain !== '') ? (string) $domain : (($at !== false) ? substr($at, 1) : '');
+    $domain = pg_mail_sending_domain($domain, $email_address);
 
     return pg_dkim_txt_record($selector, $domain, $key);
 }
