@@ -92,3 +92,43 @@ function test_workspace_highlights_hunt_mine_counts_readable_channels_only()
 	pg_assert_contains('GROUP BY h.channel_id, h.scope', $source);
 	pg_assert_contains('ws_highlights_mine_counts(', $source);
 }
+
+// A selection dragged past the last word of an edited message ends in its
+// "edited" mark; the toolbar still comes, with the words up to the text's
+// end (the mark is never part of the plain text).
+function test_workspace_highlights_hunt_selection_ending_in_the_edited_mark()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_highlights.js');
+	pg_assert_false(strpos($script, 'closest(range.endContainer, SKIP)') !== false, 'an end in the mark is not refused');
+
+	if ($code !== 0) {
+		pg_assert_true(true, 'Node is not installed here; CI runs this test with it.');
+
+		return;
+	}
+
+	$run = "'use strict';\nvar window = {};\n" . $script . "\n" . <<<'JS'
+var H = window.PGWsHighlights;
+var text = { nodeType: 3, nodeValue: 'done here' };
+var mark = { nodeType: 3, nodeValue: ' edited' };
+var edited = { nodeType: 1, nodeName: 'SPAN', childNodes: [mark], matches: function () { return true; } };
+var root = { nodeType: 1, nodeName: 'DIV', childNodes: [text, edited], matches: function () { return false; } };
+var map = H.textMap(root);
+var range = { startContainer: text, startOffset: 5, endContainer: mark, endOffset: 4, intersectsNode: function () { return true; } };
+var inside = { startContainer: mark, startOffset: 1, endContainer: mark, endOffset: 4, intersectsNode: function (node) { return node === mark; } };
+console.log(JSON.stringify([H.spanOf(map, range), H.spanOf(map, inside), map.plain]));
+JS;
+
+	$file = tempnam(sys_get_temp_dir(), 'pgwshl');
+	file_put_contents($file, $run);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	$answer = json_decode(implode("\n", $out), true);
+	pg_assert_same(array(array('start' => 5, 'end' => 9), null, 'done here'), $answer, implode("\n", $out));
+}

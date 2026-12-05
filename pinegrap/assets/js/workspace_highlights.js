@@ -531,12 +531,29 @@
         var range = selection.getRangeAt(0);
         var body = closest(range.startContainer, '.ws-msg-body');
 
-        if (!body || body !== closest(range.endContainer, '.ws-msg-body') || !body.wsHlMessage
-            || closest(range.startContainer, SKIP) || closest(range.endContainer, SKIP)) {
+        // An end in the "edited" mark (a drag past the last word) is read
+        // as the text's end: textMap() leaves the mark out.
+        if (!body || body !== closest(range.endContainer, '.ws-msg-body') || !body.wsHlMessage) {
             return null;
         }
 
         var map = textMap(body);
+        var span = spanOf(map, range);
+
+        if (!span) {
+            return null;
+        }
+
+        var quote = map.plain.slice(span.start, span.end);
+
+        return { body: body, range: range, quote: quote, occurrence: occurrenceAt(map.plain, quote, span.start) };
+    }
+
+    /**
+     * The part of a body's plain text (textMap()) a range covers, as
+     * {start, end}, or null when it covers no word.
+     */
+    function spanOf(map, range) {
         var start = -1;
         var end = -1;
 
@@ -556,13 +573,7 @@
             }
         });
 
-        if (start < 0) {
-            return null;
-        }
-
-        var quote = map.plain.slice(start, end);
-
-        return { body: body, range: range, quote: quote, occurrence: occurrenceAt(map.plain, quote, start) };
+        return (start < 0) ? null : { start: start, end: end };
     }
 
     function showBar() {
@@ -1091,7 +1102,7 @@
     }
 
     var api = {
-        fold: fold, plainFromHtml: plainFromHtml, find: find, occurrenceAt: occurrenceAt, textMap: textMap, piecesOf: piecesOf, attach: attach,
+        fold: fold, plainFromHtml: plainFromHtml, find: find, occurrenceAt: occurrenceAt, textMap: textMap, piecesOf: piecesOf, spanOf: spanOf, attach: attach,
         barTop: barTop, sentenceAround: sentenceAround, flashParam: flashParam, mineHref: mineHref, mineRemoveRequest: mineRemoveRequest, mineRemoveCount: mineRemoveCount, myList: myList
     };
 
