@@ -349,3 +349,18 @@ function test_field_form_name_attributes_raw_value()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
 	pg_assert_true(strpos($source, "\$name_attributes['value'] = h(") === false, 'the cards do not escape the name before output_field()');
 }
+
+// A value that equals its label only as a number ("1" and "01") is written
+// on its own line part, or the next save turns the value into the label.
+function test_field_form_option_line_numeric_value_kept()
+{
+	$option = array('label' => '01', 'value' => '1', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('01|1', pg_field_form_option_line($option, array()), 'numeric twin kept');
+	pg_assert_same('1', pg_field_form_parse_option_line(pg_field_form_option_line($option, array()))['value'], 'round trip keeps the value');
+
+	$option = array('label' => '1.50', 'value' => '1.5', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('1.50|1.5', pg_field_form_option_line($option, array()), 'decimal twin kept');
+
+	$option = array('label' => '10', 'value' => '10', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
+	pg_assert_same('10', pg_field_form_option_line($option, array()), 'equal value left out');
+}

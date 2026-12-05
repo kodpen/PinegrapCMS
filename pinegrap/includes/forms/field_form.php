@@ -816,7 +816,9 @@ function pg_field_form_option_line($option, $target_values)
 
     $line = $option['label'];
 
-    if (($option['value'] != $option['label']) || ($option['default_selected'] == 1) || ($target_name != '') || $has_folder) {
+    // Compared as text: a loose compare takes "01" and "1" for equal numbers,
+    // and the value would be read back as the label on the next save.
+    if (((string) $option['value'] !== (string) $option['label']) || ($option['default_selected'] == 1) || ($target_name != '') || $has_folder) {
         $line .= '|' . $option['value'];
     }
 
