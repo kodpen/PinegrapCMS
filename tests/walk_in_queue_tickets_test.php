@@ -99,7 +99,7 @@ function test_walk_in_queue_tickets_notice_texts_fill_their_places()
 	pg_assert_contains('Desk 2', pg_waiting_notice_text('called', '', $values), 'the call names the desk');
 }
 
-function test_walk_in_queue_tickets_notice_bits_allow_three_messages()
+function test_walk_in_queue_tickets_notice_bits()
 {
 	pg_assert_same(array(1, 2, 4), array(pg_waiting_notice_bit('taken'), pg_waiting_notice_bit('ahead'), pg_waiting_notice_bit('called')));
 	pg_assert_same(0, pg_waiting_notice_bit('other'));
