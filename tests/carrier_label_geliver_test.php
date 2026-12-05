@@ -605,3 +605,29 @@ function test_carrier_label_geliver_rate_refused_or_empty()
 
 	pg_assert_true(strpos(json_encode($refused['raw']), 'gl-test-token-123456') === false, 'token masked');
 }
+
+// Geliver takes a Turkish phone number only as +90 and ten digits without
+// spaces (+905051234567): one typed at checkout as 0532 123 45 67 was sent
+// as it stood and the purchase was refused.
+function test_carrier_label_geliver_phone_is_sent_as_geliver_writes_it()
+{
+	foreach (array(
+		'+905051234567'     => '+905051234567',
+		'0505 123 45 67'    => '+905051234567',
+		'(505) 123-4567'    => '+905051234567',
+		'90 505 123 45 67'  => '+905051234567',
+		'0090 505 123 4567' => '+905051234567',
+		'0 (212) 555 12 34' => '+902125551234',
+	) as $typed => $sent) {
+		pg_assert_same($sent, pg_label_geliver_phone($typed, 'TR'), $typed);
+	}
+
+	pg_assert_same('+4915112345678', pg_label_geliver_phone('+49 151 1234 5678', 'DE'), 'another country keeps its own code');
+	pg_assert_same('123', pg_label_geliver_phone(' 123 ', 'TR'), 'a number that is not Turkish is passed on as its digits');
+	pg_assert_same('', pg_label_geliver_phone('', 'TR'));
+
+	$shipment = carrier_label_geliver_test_shipment();
+	$shipment['recipient']['phone'] = '0505 123 45 67';
+	$body = pg_label_geliver_shipment_body($shipment, carrier_label_geliver_test_account());
+	pg_assert_same('+905051234567', $body['recipientAddress']['phone']);
+}

@@ -309,6 +309,37 @@ function pg_label_geliver_number($value, $places = 2)
 }
 
 /**
+ * A phone number as Geliver takes it: a Turkish one as +90 and its ten
+ * digits, without spaces (+905051234567), from however it was typed
+ * (0532 123 45 67, 90 532..., 0090 532...); a number of another country
+ * as + and its digits when typed with its code; anything else as its
+ * digits. Pure.
+ *
+ * @param string $phone
+ * @param string $country the recipient's ISO 3166-1 alpha-2 code
+ * @return string
+ */
+function pg_label_geliver_phone($phone, $country)
+{
+    $phone = trim((string) $phone);
+    $digits = preg_replace('/\D+/', '', $phone);
+
+    if ((strtoupper((string) $country) === 'TR') && (preg_match('/^(?:0090|90|0)?([1-9]\d{9})$/', $digits, $match) === 1)) {
+        return '+90' . $match[1];
+    }
+
+    if ((strncmp($phone, '+', 1) === 0) && ($digits !== '')) {
+        return '+' . $digits;
+    }
+
+    if ((strncmp($digits, '00', 2) === 0) && (strlen($digits) > 4)) {
+        return '+' . substr($digits, 2);
+    }
+
+    return $digits;
+}
+
+/**
  * The POST /shipments body of a shipment.
  *
  * @param array $shipment see the header of this file
@@ -329,7 +360,7 @@ function pg_label_geliver_shipment_body($shipment, $account)
     $address = array(
         'name'         => $text($recipient, 'name'),
         'email'        => $text($recipient, 'email'),
-        'phone'        => $text($recipient, 'phone'),
+        'phone'        => pg_label_geliver_phone($text($recipient, 'phone'), ($country !== '') ? $country : 'TR'),
         'address1'     => $text($recipient, 'address_1'),
         'address2'     => $text($recipient, 'address_2'),
         'countryCode'  => ($country !== '') ? $country : 'TR',
