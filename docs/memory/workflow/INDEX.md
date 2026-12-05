@@ -230,6 +230,7 @@
 - bug-hunt-areas-oss-report.md: Bug hunt of area 78 (2026-12-04): the One-Stop Shop Report and the EU VAT rate change notice; two faults fixed in #13349, what read clean
 - bug-hunt-areas-overrides.md: Bug hunt of "Can change per place" (2026-11-28, PR #12241): the three faults fixed in style_designer_overrides.js and component_overrides.php, and what was read clean
 - bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
+- bug-hunt-areas-page-facts.md: Bug hunt of page facts (area 106, 2026-12-05): elements shown by the visit's facts and the page's record; nothing to fix in page_facts.php, one issue (#13420), what was read clean
 - bug-hunt-areas-page-versions-publish.md: The bug hunt of page drafts, scheduled publishing and revisions (2026-11-24, hunt 35): the three faults fixed, the finding left as an issue, what was read clean
 - bug-hunt-areas-panel-dialogs.md: Bug hunt of the panel's dialogs (2026-12-02, #12946): tall bodies and the data-confirm-content question; three faults fixed, what was opened on a sandbox and read clean, what was left
 - bug-hunt-areas-panel-language-packs.md: Bug hunt of the panel's language packs (2026-12-04): the language list, the Software Language select and its save, lang()'s fallback; read clean, nothing fixed, no issue
