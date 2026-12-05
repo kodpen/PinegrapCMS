@@ -174,6 +174,32 @@ function test_api_offer_payload_upsell()
 	pg_assert_same('upsell', $field);
 }
 
+// The upsell object is read as the top-level fields are: a switch takes
+// the router's true and false words, a text takes text.
+function test_api_offer_payload_upsell_types()
+{
+	foreach (array('off', 'no', 'disabled', '0', 'false', false, 0) as $off) {
+		list($payload, $error) = api_offers_create_test_payload(array('code' => 'A', 'upsell' => array('enabled' => $off)));
+		pg_assert_same('', $error, 'off: ' . json_encode($off));
+		pg_assert_same(0, $payload['offer']['upsell']['enabled'], 'off: ' . json_encode($off));
+	}
+	foreach (array('on', 'yes', 'true', '1', true, 1) as $on) {
+		list($payload) = api_offers_create_test_payload(array('code' => 'A', 'upsell' => array('enabled' => $on)));
+		pg_assert_same(1, $payload['offer']['upsell']['enabled'], 'on: ' . json_encode($on));
+	}
+	list($payload, , $field) = api_offers_create_test_payload(array('code' => 'A', 'upsell' => array('enabled' => 'maybe')));
+	pg_assert_same('upsell', $field, 'a word that is neither');
+	pg_assert_same(null, $payload);
+	foreach (array('message', 'button_label') as $text) {
+		list($payload, , $field) = api_offers_create_test_payload(array('code' => 'A', 'upsell' => array($text => array('Almost'))));
+		pg_assert_same('upsell', $field, $text . ' as a list');
+		pg_assert_same(null, $payload);
+	}
+	list($payload, $error) = api_offers_create_test_payload(array('code' => 'A', 'upsell' => array('message' => null, 'button_label' => 'Go')));
+	pg_assert_same('', $error, 'a null message is empty');
+	pg_assert_same('', $payload['offer']['upsell']['message']);
+}
+
 function test_api_offer_payload_duplicate_keeps_the_source()
 {
 	$base = _pg_offer_new_state();
