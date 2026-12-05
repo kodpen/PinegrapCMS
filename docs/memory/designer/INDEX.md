@@ -287,6 +287,7 @@
 - design-template-market-reviews-favourites.md: Marketplace template 1.1.0 (TR6): product reviews with stars under every product, the Favourites page and its links, the market's Google reviews under the home page's promises, its features
 - design-template-market.md: Marketplace template (pinegrap-market): makers as a Sellers collection beside the store's catalog, one cart, maker applications and order help followed from the account, pmk- look, tests.
 - design-template-museum-pages.md: Museum template 2.0.0: home, exhibitions and collection on the Museum blocks: the builders, each page's composition, motion, what left, the test
+- design-template-museum-refresh.md: Museum 2.1.0 (TR36): museum calendar, dated admission tickets, membership tiers that renew membership, gift product and page, accessibility statement, volunteering form, rated exhibition reviews
 - design-template-museum.md: Museum template (pinegrap-museum): exhibitions and highlights as collections, event place and school visit requests, tickets and membership in the shop, timed entry, pmz- look, tests.
 - design-template-music-pages.md: Music Artist template 2.0.0: home, discography and press kit on the Music blocks: the builders, each page's composition, motion, what left, the test
 - design-template-music-refresh.md: Music Artist template 2.1.0 (TR37): the Show Calendar and its event page whose places come as dated tickets, fans' star ratings on a release, the home page's Google reviews, its features
