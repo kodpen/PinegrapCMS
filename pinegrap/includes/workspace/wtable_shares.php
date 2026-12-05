@@ -95,6 +95,7 @@ function ws_wtable_share_input_problem($target_type, $target_id, $level)
  *   is_owner bool   the person named owns the table
  *   member   bool   the person named is in the team
  *   readable bool   the channel named is a public or private one the owner reads
+ *   home     bool   the channel named is the one the table belongs to
  *   existing bool   the table is shared with them already
  *   count    int    the table's shares now
  * A table the person does not reach is not found; one they reach but do
@@ -131,6 +132,10 @@ function ws_wtable_share_set_refusal($facts)
         }
     } elseif (empty($facts['readable'])) {
         return ws_wtable_refusal('channel_unreadable', 'target_id');
+    } elseif (!empty($facts['home'])) {
+        // Its readers read the table already; the share would outlive a move
+        // out of the channel, as a move into it deletes such a share.
+        return ws_wtable_refusal('channel_is_home', 'target_id');
     }
 
     if (empty($facts['existing']) && ((int) ($facts['count'] ?? 0) >= WS_WTABLE_MAX_SHARES)) {
@@ -328,6 +333,7 @@ function ws_wtable_share_set_check($viewer, $table, $data)
             'is_owner' => ($type === 'user') && ($target_id === (int) $table['user_id']) && (ws_wtable_home($table) === null),
             'member'   => ($type === 'user') && ws_is_team_member($target_id),
             'readable' => ($type === 'channel') && ws_flow_share_channel_readable($viewer, ws_channel($target_id)),
+            'home'     => ($type === 'channel') && ((int) (ws_wtable_home($table)['id'] ?? 0) === $target_id),
             'existing' => ($existing !== null),
             'count'    => count($rows),
         );
