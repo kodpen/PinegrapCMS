@@ -441,10 +441,13 @@ function pg_share_card_logo_file($directory, $name, $can)
     }
 
     $path = $directory . '/' . $name;
-    $size = is_file($path) ? @getimagesize($path) : false;
+    $limits = pg_image_draw_limits();
+    // A file larger than the renderer reads of one picture would fail the
+    // whole drawing, so the card is drawn without it.
+    $size = (is_file($path) && ((int) @filesize($path) <= $limits['file'])) ? @getimagesize($path) : false;
     $formats = array(IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpeg', IMAGETYPE_WEBP => 'webp');
 
-    if (!$size || !isset($formats[$size[2]]) || ($size[0] < 1) || ($size[1] < 1) || ($size[0] * $size[1] > pg_image_draw_limits()['picture'])) {
+    if (!$size || !isset($formats[$size[2]]) || ($size[0] < 1) || ($size[1] < 1) || ($size[0] * $size[1] > $limits['picture'])) {
         return null;
     }
 

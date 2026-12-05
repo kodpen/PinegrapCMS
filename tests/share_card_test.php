@@ -478,3 +478,22 @@ function test_share_card_custom_og_image_url_tag_wins()
 	pg_assert_true(pg_share_card_meta_has_image(array(), array(array('name' => ' OG:Image:URL ', 'content' => 'x.png'))));
 	pg_assert_false(pg_share_card_meta_has_image(array(array('name' => 'og:image:width', 'content' => '600'))), 'a picture\'s size is not a picture');
 }
+
+function test_share_card_logo_over_the_drawing_file_limit_is_left_out()
+{
+	$directory = sys_get_temp_dir() . '/pg_share_card_big_' . bin2hex(random_bytes(4));
+	@mkdir($directory, 0755, true);
+	// A 1 x 1 PNG grown past the bytes a drawing reads of one picture (the
+	// rest is a hole in the file, so nothing is written).
+	file_put_contents($directory . '/logo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='));
+	$handle = fopen($directory . '/logo.png', 'r+');
+	ftruncate($handle, pg_image_draw_limits()['file'] + 1);
+	fclose($handle);
+
+	// The renderer refuses a picture this large, which would fail the whole
+	// card on every page; the card is drawn without the logo instead.
+	pg_assert_same(null, pg_share_card_logo_file($directory, 'logo.png', array('pictures' => array('png'), 'paused' => 0)));
+
+	@unlink($directory . '/logo.png');
+	@rmdir($directory);
+}
