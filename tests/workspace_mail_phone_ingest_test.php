@@ -47,3 +47,13 @@ function test_workspace_mail_phone_ingest_window_counts_from_the_message()
 	pg_assert_false(strpos($ingest, "SET last_in_at = '\" . (int) \$now . \"'") !== false, 'not the time it was read');
 	pg_assert_contains("\$box_id, (int) \$channel['id'], \$name, \$digits, \$contact_id, \$at, \$at, (int) \$now, (int) \$now,", $ingest, 'a new conversation counts from the message');
 }
+
+function test_workspace_mail_phone_ingest_twin_delivery_is_a_duplicate()
+{
+	$ingest = workspace_mail_phone_ingest_test_source();
+	$failed = strpos($ingest, 'if ($item_id <= 0) {');
+	$tail = ($failed !== false) ? substr($ingest, $failed, 600) : '';
+
+	pg_assert_contains("rfc_message_hash = '\" . e(\$hash) . \"'", $tail, 'a refused row asks again whether the same message is kept');
+	pg_assert_contains("array('status' => 'duplicate', 'item_id' => \$existing)", $tail, 'and answers duplicate, so no second stop refusal is written');
+}

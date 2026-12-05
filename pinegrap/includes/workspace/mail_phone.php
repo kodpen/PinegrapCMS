@@ -354,8 +354,15 @@ function ws_mail_phone_ingest($box, $message, $now)
         ));
     $item_id = $written ? (int) mysqli_insert_id(db::$con) : 0;
 
+    // The unique key turns away a second delivery of the same message read
+    // at the same moment (a webhook Meta sends again before the first one
+    // ended): it is the duplicate, so its stop word is not written twice.
     if ($item_id <= 0) {
-        return array_merge($result, array('reason' => 'not_saved'));
+        $existing = (int) db_value("SELECT id FROM ws_mail_items WHERE box_id = '" . $box_id . "' AND rfc_message_hash = '" . e($hash) . "'");
+
+        return ($existing > 0)
+            ? array_merge($result, array('status' => 'duplicate', 'item_id' => $existing))
+            : array_merge($result, array('reason' => 'not_saved'));
     }
 
     $body = ws_mail_message_body(($text !== '') ? $text : ws_mail_phone_kind_text((string) $message['kind']));
