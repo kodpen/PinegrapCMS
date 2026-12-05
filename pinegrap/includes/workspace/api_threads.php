@@ -637,17 +637,35 @@ function ws_api_scheduled_message_mine_or_404($viewer, $id)
         api_fail_not_found(lang('Scheduled message'));
     }
 
+    $channel = ws_channel((int) $row['channel_id']);
+
+    // The API has no direct messages and no mailbox rooms (as
+    // ws_api_channel_or_404() answers): one scheduled there is neither
+    // shown, changed nor posted through it.
+    if (ws_api_scheduled_message_channel_hidden($channel)) {
+        api_fail_not_found(lang('Scheduled message'));
+    }
+
     // The application Claude works through reaches only the channels Claude
     // may be asked in.
-    if (ws_api_is_claude()) {
-        $channel = ws_channel((int) $row['channel_id']);
-
-        if (!$channel || !ws_claude_channel_allowed($channel)) {
-            api_fail_not_found(lang('Scheduled message'));
-        }
+    if (ws_api_is_claude() && (!$channel || !ws_claude_channel_allowed($channel))) {
+        api_fail_not_found(lang('Scheduled message'));
     }
 
     return $row;
+}
+
+/**
+ * Whether a scheduled message's channel is one the API never reaches: a
+ * direct message or a mailbox room. A channel that is gone is not: the
+ * failed message it left may still be deleted. Pure.
+ *
+ * @param array|null $channel ws_channels row
+ * @return bool
+ */
+function ws_api_scheduled_message_channel_hidden($channel)
+{
+    return ws_channel_is_direct($channel) || ws_channel_is_mailbox($channel);
 }
 
 /**
@@ -766,6 +784,14 @@ function ws_api_scheduled_messages_delete($params)
     ws_api_scheduled_messages_ready();
 
     $row = ws_api_scheduled_message_mine_or_404($viewer, $params['id']);
+
+    // A row the run has claimed is not deleted (ws_scheduled_message_delete()
+    // matches running_at = 0); said before the rehearsal stops, so a dry
+    // run meets the same refusal.
+    if ((int) ($row['running_at'] ?? 0) > 0) {
+        api_fail_validation(lang('It is being posted right now.'));
+    }
+
     $before = ws_api_scheduled_message_present($viewer, $row);
 
     api_dry_run_stop('deleted', 'workspace_scheduled_message', array('id' => (int) $row['id']));
