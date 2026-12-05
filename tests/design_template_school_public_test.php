@@ -97,7 +97,7 @@ function test_school_public_links_name_template_pages()
 {
 	$keys = array(
 		'home', 'programmes', 'day', 'approach', 'campus', 'staff_team', 'about', 'fees', 'faq',
-		'events', 'event', 'apply', 'my_applications', 'visit', 'privacy',
+		'events', 'event', 'calendar', 'apply', 'my_applications', 'visit', 'privacy',
 		'contact', 'newsletter', 'blog', 'blog_post', 'search', 'my_account', 'login', 'register',
 	);
 	foreach (array_keys(_test_shp_load()['programmes']) as $key) $keys[] = 'programme_' . $key;
