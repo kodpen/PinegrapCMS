@@ -31,6 +31,7 @@ function test_workspace_assist_site_defaults()
 		'changes_day' => 200,
 		'ai_share'    => 50,
 		'outside'     => 'all',
+		'outside_areas' => array(),
 		'never'       => array(),
 	);
 

@@ -20,14 +20,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The rows' keys in reading order: Claude, Pinegrap AI, Agents, MCP servers,
- * Voice, Canvas templates, Bulk changes. A key is its card's id without
+ * Voice, Canvas templates, Bulk changes, Assistant jobs in flows. A key is
+ * its card's id without
  * pgset-.
  *
  * @return string[]
  */
 function ws_assistants_fold_order()
 {
-    return array('ws-claude', 'ws-ai', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-bulk');
+    return array('ws-claude', 'ws-ai', 'ws-agents', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-bulk', 'ws-assist');
 }
 
 /**
@@ -52,6 +53,8 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Voice'), 'icon' => 'bi-mic', 'tone' => 'pg-tone-rose');
         case 'ws-canvas-templates':
             return array('name' => lang('Canvas templates'), 'icon' => 'bi-easel', 'tone' => '');
+        case 'ws-assist':
+            return array('name' => lang('Assistant jobs in flows'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
         default:
             return array('name' => lang('Bulk changes'), 'icon' => 'bi-collection', 'tone' => '');
     }

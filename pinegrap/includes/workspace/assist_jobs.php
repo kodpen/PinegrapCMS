@@ -118,6 +118,12 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $config = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
     $change = ($action !== 'read');
+
+    // An outside assistant is sent only what the site's "Content sent to
+    // outside assistants" allows; what it may not read it may not change.
+    if (!ws_assist_site_outside_allows($site, (string) ($job['assistant'] ?? ''), ws_assist_area_of($type, 'read'))) {
+        return 'off';
+    }
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
         'may_change'   => $change && (($id > 0) || ($action === 'create')) && ws_change_allowed($actor, $type, $id),
@@ -153,14 +159,16 @@ function ws_assist_job_tools($row, $types)
     }
 
     $config = ws_assist_job_settings($job);
-    $readable = ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $config['areas']);
+    $site = ws_assist_site_settings();
+    $areas = ws_assist_site_outside_areas($config['areas'], $site, (string) $job['assistant']);
+    $readable = ws_assist_site_outside_readable(ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $areas), $site, (string) $job['assistant']);
 
-    return ws_assist_tools(array_keys($readable), ws_assist_proposable($config['areas'], (string) ws_assist_site_settings()['ceiling'], !empty($config['tier3'])));
+    return ws_assist_tools(array_keys($readable), ws_assist_proposable($areas, (string) $site['ceiling'], !empty($config['tier3'])));
 }
 
 /**
  * The kinds a job's shared search reads: the actor's, less those of an
- * area the box turns off.
+ * area the box turns off and those an outside assistant may not be sent.
  *
  * @param array $row      the request (assist_job_id)
  * @param array $readable type => label
@@ -170,7 +178,7 @@ function ws_assist_job_readable($row, $readable)
 {
     $job = ws_assist_job((int) ($row['assist_job_id'] ?? 0));
 
-    return $job ? ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']) : array();
+    return $job ? ws_assist_site_outside_readable(ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']), ws_assist_site_settings(), (string) $job['assistant']) : array();
 }
 
 /**
@@ -845,14 +853,19 @@ function ws_assist_job_holds_box($job_status, $run_status)
  * handed over wait for the next run. Proposals already made stay as they
  * are, for a person to decide. Once only: a job already ended is left.
  *
- * @param array $job ws_assist_jobs
+ * Site Settings' "Stop all" ends a queued or waiting job the same way, by
+ * a person: its box then leaves by "Left unfinished".
+ *
+ * @param array  $job ws_assist_jobs
+ * @param string $why run, or person for "Stop all"
+ * @param int    $by  the person, 0 for none
  * @return bool whether this call ended it
  */
-function ws_assist_job_end_with_run($job)
+function ws_assist_job_end_with_run($job, $why = 'run', $by = 0)
 {
     $now = time();
 
-    db("UPDATE ws_assist_jobs SET status = 'stopped', finished_at = '" . $now . "', updated_at = '" . $now . "'
+    db("UPDATE ws_assist_jobs SET status = 'stopped'" . (($why === 'run') ? '' : ", outcome = 'partial'") . ", finished_at = '" . $now . "', updated_at = '" . $now . "'
         WHERE id = '" . (int) $job['id'] . "' AND status IN ('queued', 'running', 'waiting')");
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -861,7 +874,7 @@ function ws_assist_job_end_with_run($job)
 
     ws_assist_requests_cancel((int) $job['id']);
     db("UPDATE ws_assist_items SET status = 'left' WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
-    ws_assist_log((int) $job['id'], 'stopped', array('why' => 'run'));
+    ws_assist_log((int) $job['id'], 'stopped', array('why' => ($why === 'run') ? 'run' : 'person') + (((int) $by > 0) ? array('by' => (int) $by) : array()));
 
     return true;
 }
@@ -1039,6 +1052,13 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
     $config = ws_step_assist_normalize($action);
     $list = ($config['mode'] === 'list');
     $busy = false;
+
+    // Pinegrap AI's day is shared with the channels: the flows take at most
+    // the site's share of it (ai_share).
+    if (($config['assistant'] === 'ai') && ws_assist_site_ai_spent()) {
+        $fail(lang('The flows have used their share of Pinegrap AI\'s tokens for today.'));
+        return;
+    }
 
     // A job of the box still open holds it while its run goes on; one its
     // run left open (cancelled, or ended while it worked) is ended here.
@@ -1398,6 +1418,10 @@ function ws_assist_start($row, $asker)
             return array('ok' => false, 'error' => lang('The record is gone, or the person who runs the flow may not read it.'), 'state' => null);
         }
 
+        if (!ws_assist_site_outside_allows(ws_assist_site_settings(), (string) $job['assistant'], ws_assist_area_of((string) $item['record_type'], 'read'))) {
+            return array('ok' => false, 'error' => lang('Site Settings do not let this record be sent to an outside assistant.'), 'state' => null);
+        }
+
         $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text((array) ($fields['fields'] ?? array())));
         $changes_max = max(0, $changes_max - $proposed);
         ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
@@ -1733,7 +1757,8 @@ function ws_assist_request_failed($row, $reason)
     // for the next run.
     $model = (strpos((string) $row['agent'], 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($row['agent'])) : null;
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
-    $spent = ws_assist_tokens_spent($refusal, $model ? null : (function_exists('pg_ai_quota') ? pg_ai_quota() : null));
+    $spent = ws_assist_tokens_spent($refusal, $model ? null : (function_exists('pg_ai_quota') ? pg_ai_quota() : null))
+        || (!$model && ws_assist_site_ai_spent());
 
     if (!$item) {
         if ($spent) {
