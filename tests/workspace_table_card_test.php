@@ -285,3 +285,26 @@ function test_ws_table_card_counts_in_its_home_only()
 	pg_assert_false(ws_wtable_card_in_home(array('card_message_id' => 0, 'channel_id' => 5), array('id' => 0, 'channel_id' => 5, 'deleted_at' => 0)), 'no card');
 	pg_assert_contains('ws_wtable_card_in_home(', ws_table_card_test_code('ws_wtable_card_live'));
 }
+
+// The cards of a page are found through the column too: a card message
+// whose words were edited (the edit writes its ws_refs lines again) keeps
+// its card; a card of a table deleted for good is found through ws_refs.
+function test_ws_table_card_links()
+{
+	$refs = array(
+		array('source_id' => '900', 'ref_id' => '42'),
+		array('source_id' => '700', 'ref_id' => '17'),
+	);
+	$carried = array(
+		array('id' => '42', 'card_message_id' => '900'),
+		array('id' => '55', 'card_message_id' => '950'),
+	);
+
+	pg_assert_same(array(900 => 42, 950 => 55, 700 => 17), ws_wtable_card_links($refs, $carried), 'the column first, then the gone tables\' lines');
+	pg_assert_same(array(950 => 55), ws_wtable_card_links(array(), array(array('id' => 55, 'card_message_id' => 950))), 'an edited card message');
+	pg_assert_same(array(), ws_wtable_card_links(array(), array()));
+
+	$code = ws_table_card_test_code('ws_wtable_cards_map');
+	pg_assert_contains('ws_wtable_card_links(', $code);
+	pg_assert_contains('card_message_id IN (', $code, 'the column is read for the page');
+}

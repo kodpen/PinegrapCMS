@@ -129,6 +129,35 @@ function ws_wtable_channel_new_refusal($facts)
 }
 
 /**
+ * Which table's card each message of a page carries: first from the
+ * tables' column (card_message_id), then from the messages' ws_refs lines
+ * for the rest (a table deleted for good has no row left to name its
+ * card). Pure.
+ *
+ * @param array[] $refs    ws_refs rows: source_id (message), ref_id (table)
+ * @param array[] $carried ws_wtables rows: id, card_message_id
+ * @return array message id => table id
+ */
+function ws_wtable_card_links($refs, $carried)
+{
+    $links = array();
+
+    foreach ((array) $carried as $table) {
+        if ((int) $table['card_message_id'] > 0) {
+            $links[(int) $table['card_message_id']] = (int) $table['id'];
+        }
+    }
+
+    foreach ((array) $refs as $ref) {
+        if (!isset($links[(int) $ref['source_id']])) {
+            $links[(int) $ref['source_id']] = (int) $ref['ref_id'];
+        }
+    }
+
+    return $links;
+}
+
+/**
  * One cell of a card as the grid shows it: its text, and for a status the
  * colour of its chip ('' otherwise). Pure but for the site's figures.
  *
@@ -546,14 +575,20 @@ function ws_wtable_cards_map($viewer, $message_ids)
         return array();
     }
 
-    $links = (array) db_items("SELECT source_id, ref_id FROM ws_refs
-        WHERE source_type = 'message' AND ref_type = '" . WS_WTABLE_CARD_REF . "' AND source_id IN (" . implode(',', $message_ids) . ")");
+    // The column names the live card even when an edit of the message's
+    // words wrote its ws_refs lines again; the ws_refs line alone still
+    // names a table deleted for good.
+    $links = ws_wtable_card_links(
+        (array) db_items("SELECT source_id, ref_id FROM ws_refs
+            WHERE source_type = 'message' AND ref_type = '" . WS_WTABLE_CARD_REF . "' AND source_id IN (" . implode(',', $message_ids) . ")"),
+        (array) db_items("SELECT id, card_message_id FROM ws_wtables WHERE card_message_id IN (" . implode(',', $message_ids) . ")")
+    );
 
     if (empty($links)) {
         return array();
     }
 
-    $table_ids = array_values(array_unique(array_map(function ($link) { return (int) $link['ref_id']; }, $links)));
+    $table_ids = array_values(array_unique(array_values($links)));
     $tables = array();
 
     foreach ((array) db_items("SELECT * FROM ws_wtables WHERE id IN (" . implode(',', $table_ids) . ")") as $row) {
@@ -583,16 +618,15 @@ function ws_wtable_cards_map($viewer, $message_ids)
     $url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_wtables.php';
     $out = array();
 
-    foreach ($links as $link) {
-        $message_id = (int) $link['source_id'];
-        $table = $tables[(int) $link['ref_id']] ?? null;
+    foreach ($links as $message_id => $table_id) {
+        $table = $tables[$table_id] ?? null;
 
         // A table has one card, the newest.
         if (is_array($table) && ((int) $table['card_message_id'] !== $message_id)) {
             continue;
         }
 
-        $facts = array('table_id' => (int) $link['ref_id'], 'table' => $table, 'access' => '', 'url' => $url);
+        $facts = array('table_id' => $table_id, 'table' => $table, 'access' => '', 'url' => $url);
 
         if (is_array($table)) {
             $facts['access'] = ws_wtable_access($viewer, $table);
