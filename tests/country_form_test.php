@@ -100,6 +100,16 @@ function test_country_form_required_errors()
 	pg_assert_same(lang('Enter a code.'), $errors['code'], 'the code message');
 }
 
+function test_country_form_required_errors_refuse_a_value_over_the_column()
+{
+	$fifty = str_repeat('Ş', 50);
+	pg_assert_same(array(), pg_country_form_required_errors(array('name' => $fifty, 'code' => $fifty)), '50 characters (multibyte) fit varchar(50)');
+
+	$errors = pg_country_form_required_errors(array('name' => $fifty . 'x', 'code' => str_repeat('A', 51)));
+	pg_assert_same(array('name', 'code'), array_keys($errors), 'a name or code over 50 characters is refused, not cut by MySQL');
+	pg_assert_same(lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(lang('Code'), 50))), $errors['code'], 'the length message names the field');
+}
+
 function test_country_form_card_marks_a_missing_name()
 {
 	$html = pg_country_form_card(null);
