@@ -120,7 +120,9 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = lang('One job');
             }
 
-            $detail[] = lang('mode: Proposes');
+            // The preset of the box's Permissions tab; a job begun before
+            // the tab only proposed.
+            $detail[] = isset($values['preset']) ? ws_assist_preset_label((string) $values['preset']) : lang('mode: Proposes');
 
             return array('text' => lang('Job started'), 'detail' => $detail);
 

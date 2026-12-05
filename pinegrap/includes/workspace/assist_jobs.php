@@ -11,7 +11,8 @@
  * calls in here for the job's brief, its tools and its ends.
  *
  * Every read and change of a job passes one gate, ws_assist_gate(): off,
- * read, propose or apply, from a fixed table capped by the actor's rights.
+ * read, propose or apply, from the box's areas (assist_areas.php) capped by
+ * the actor's rights, the "Do not touch" lists and the site's settings.
  * A change is proposed as any assistant's is (ws_ai_changes, marked with its
  * job) and decided by a person on its card; each decision tells the job
  * (ws_assist_job_changed()), and once none waits the box leaves on the
@@ -62,62 +63,105 @@ function ws_assist_ready()
 }
 
 /**
- * What a job may do with a kind of record, before the actor's rights:
- * propose an update of a submitted form's answers or of a page's
- * information, read any other. Pure.
+ * The box's settings a job was written with, read through the box's
+ * normalize function, once a request for each job.
  *
- * @param string $record_type a kind of ws_change_types() or of the tags
- * @param string $action      read, update, create, delete...
- * @return string read | propose
+ * @param array $job ws_assist_jobs row
+ * @return array ws_step_assist_normalize()
  */
-function ws_assist_gate_table($record_type, $action)
+function ws_assist_job_settings($job)
 {
-    return (($action === 'update') && in_array($record_type, array('form', 'page'), true)) ? 'propose' : 'read';
-}
+    static $read = array();
 
-/**
- * The gate's answer: the table's level, no more than the actor's rights
- * give. Proposing needs the right to change the record, reading the right
- * to read it; without either the job is off. Pure.
- *
- * @param string $level      ws_assist_gate_table()
- * @param bool   $may_read
- * @param bool   $may_change
- * @return string off | read | propose
- */
-function ws_assist_gate_level($level, $may_read, $may_change)
-{
-    if (!$may_read) {
-        return 'off';
+    $key = (int) ($job['id'] ?? 0) . ':' . md5((string) ($job['config'] ?? ''));
+
+    if (!isset($read[$key])) {
+        $read[$key] = ws_step_assist_normalize(json_decode((string) ($job['config'] ?? ''), true));
     }
 
-    return (($level === 'propose') && $may_change) ? 'propose' : 'read';
+    return $read[$key];
 }
 
 /**
- * The one gate of a job: what it may do with a record, with the rights of
- * the run's actor as they are now.
+ * The one gate of a job: what it may do with a record, decided by the
+ * lines of ws_assist_gate_answer() from the actor's rights as they are now,
+ * the "Do not touch" lists of the site and the box, the box's areas and
+ * their narrowing, and the site's highest level.
  *
  * @param array  $job         ws_assist_jobs row
  * @param string $record_type
  * @param string $action      read for a read, else the change's action
- * @param int    $record_id   0 for a kind as a whole
+ * @param int    $record_id   0 for a kind as a whole or a new record
  * @return string off | read | propose | apply
  */
 function ws_assist_gate($job, $record_type, $action, $record_id)
 {
     $actor = ws_ai_viewer((int) ($job['actor_id'] ?? 0));
     $type = strtolower(trim((string) $record_type));
+    $action = (string) $action;
+    $id = (int) $record_id;
 
-    if (!$actor || !isset(ws_ai_readable_types($actor)[$type])) {
+    // A kind of change is read as the record its tag names (a stock change
+    // as its product); a kind with no tag (a new note) has no record to read.
+    $types = ws_change_types();
+    $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : $type;
+
+    if (!$actor || (($tag !== '') && !isset(ws_ai_readable_types($actor)[$tag]))) {
         return 'off';
     }
 
-    $level = ws_assist_gate_table($type, (string) $action);
-    $may_read = ((int) $record_id <= 0) || (ws_assist_record_ref($actor, $type, $record_id) !== null);
-    $may_change = ($level === 'propose') && ((int) $record_id > 0) && ws_change_allowed($actor, $type, (int) $record_id);
+    $config = ws_assist_job_settings($job);
+    $site = ws_assist_site_settings();
+    $change = ($action !== 'read');
+    $facts = array(
+        'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
+        'may_change'   => $change && (($id > 0) || ($action === 'create')) && ws_change_allowed($actor, $type, $id),
+        'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
+        'kind_level'   => ws_assist_area_level($config['areas'], $type, 'read'),
+        'action_level' => $change ? ws_assist_area_level($config['areas'], $type, $action) : 'read',
+        'inside'       => !$change || ws_assist_scope_reaches($config['scope'], $type, $action, $id),
+        'ceiling'      => (string) $site['ceiling'],
+        'action'       => $change ? $action : 'read',
+    );
 
-    return ws_assist_gate_level($level, $may_read, $may_change);
+    return ws_assist_gate_answer($facts);
+}
+
+/**
+ * The tools of a job as the box allows them: the kinds the actor reads less
+ * those of an area that is off, and the changes its areas propose.
+ *
+ * @param array    $row   the request (assist_job_id)
+ * @param string[] $types the kinds the actor may read
+ * @return array[]
+ */
+function ws_assist_job_tools($row, $types)
+{
+    $job = ws_assist_job((int) ($row['assist_job_id'] ?? 0));
+
+    if (!$job) {
+        return ws_assist_tools(array(), array());
+    }
+
+    $config = ws_assist_job_settings($job);
+    $readable = ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $config['areas']);
+
+    return ws_assist_tools(array_keys($readable), ws_assist_proposable($config['areas'], (string) ws_assist_site_settings()['ceiling']));
+}
+
+/**
+ * The kinds a job's shared search reads: the actor's, less those of an
+ * area the box turns off.
+ *
+ * @param array $row      the request (assist_job_id)
+ * @param array $readable type => label
+ * @return array type => label
+ */
+function ws_assist_job_readable($row, $readable)
+{
+    $job = ws_assist_job((int) ($row['assist_job_id'] ?? 0));
+
+    return $job ? ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']) : array();
 }
 
 /**
@@ -290,13 +334,17 @@ function ws_assist_brief($name, $instruction, $memory, $today, $language)
 
 /**
  * The tools of a job, in the chat API's function format: reading, proposing
- * the two kinds of change, asking about a record, answering and failing.
- * Nothing else: no channel, task, flow, page design or MCP tool. Pure.
+ * the changes its areas allow (none, no proposing tool), asking about a
+ * record, answering and failing. Nothing else: no channel, task, flow, page
+ * design or MCP tool. Pure.
  *
- * @param string[] $types the kinds the actor may read
+ * @param string[]   $types   the kinds the job may read
+ * @param array|null $changes type => actions it may propose
+ *                            (ws_assist_proposable()); null for a box
+ *                            saved before its areas
  * @return array[]
  */
-function ws_assist_tools($types)
+function ws_assist_tools($types, $changes = null)
 {
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
@@ -307,8 +355,14 @@ function ws_assist_tools($types)
     };
 
     $types = array_values((array) $types);
+    $changes = is_array($changes) ? $changes : ws_assist_proposable(ws_assist_areas_normalize(null), 'apply');
+    $actions = array();
 
-    return array(
+    foreach ($changes as $kind_actions) {
+        $actions = array_values(array_unique(array_merge($actions, (array) $kind_actions)));
+    }
+
+    $tools = array(
         $tool('answer', 'End the job with a summary of two sentences: what you looked at, and what you propose or asked. Call it once, at the end, after the proposals and questions.', array(
             'text' => array('type' => 'string', 'description' => 'Two sentences in the site\'s language.'),
         ), array('text')),
@@ -323,9 +377,9 @@ function ws_assist_tools($types)
             'type' => array('type' => 'string', 'enum' => $types),
             'id'   => array('type' => 'integer'),
         ), array('type', 'id')),
-        $tool('propose_change', 'Propose a new value for one field of a submitted form or a page. Call it once per field; a person applies it.', array(
-            'type'   => array('type' => 'string', 'enum' => array('form', 'page')),
-            'action' => array('type' => 'string', 'enum' => array('update')),
+        empty($changes) ? null : $tool('propose_change', 'Propose a new value for one field of a record (' . implode(', ', array_keys($changes)) . '). Call it once per field; a person applies it.', array(
+            'type'   => array('type' => 'string', 'enum' => array_keys($changes)),
+            'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
             'field'  => array('type' => 'string', 'description' => 'The field to set.'),
             'value'  => array('type' => 'string', 'description' => 'The new value as text; a form\'s answers as a JSON object of field name => answer.'),
@@ -338,6 +392,8 @@ function ws_assist_tools($types)
             'choices'  => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Up to ' . WS_ASSIST_CHOICES_MAX . ' short answers to choose from.'),
         ), array('type', 'id', 'question')),
     );
+
+    return array_values(array_filter($tools));
 }
 
 /**
@@ -1008,7 +1064,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
             return;
         }
     } else {
-        ws_assist_log($job_id, 'started', array('assistant' => $config['assistant'], 'mode' => 'single'));
+        ws_assist_log($job_id, 'started', array('assistant' => $config['assistant'], 'mode' => 'single', 'preset' => ws_assist_preset_of($config['areas'], (string) ws_assist_site_settings()['ceiling'])));
     }
 
     if (!$list && (ws_assist_request_add(ws_assist_job($job_id), $config) <= 0)) {

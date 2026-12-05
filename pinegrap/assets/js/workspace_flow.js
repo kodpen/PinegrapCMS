@@ -7405,7 +7405,7 @@
     // The tabs a chosen box's panel shows: Settings and Connections, and
     // Try for the flow's owner editing it (ws_flow_box_try with their rights).
     function sideTabs(canTry, kind) {
-        var tabs = (kind === 'assist') ? ['settings', 'outputs', 'links'] : ['settings', 'links'];
+        var tabs = (kind === 'assist') ? ['settings', 'perm', 'outputs', 'links'] : ['settings', 'links'];
 
         return canTry ? tabs.concat(['try']) : tabs;
     }
@@ -7733,7 +7733,8 @@
 
         ui.side.appendChild(sideHead(sideTile(node.kind), t(kindOf(node).name), nameText(node), items));
 
-        var list = el('div', 'pg-seg wsf-side-tabs');
+        // Four or five tabs wrap in a narrow panel rather than running past it.
+        var list = el('div', 'pg-seg pg-seg-wrap wsf-side-tabs');
         var panel = el('div', 'wsf-side-panel');
 
         list.setAttribute('role', 'tablist');
@@ -7742,8 +7743,9 @@
         panel.setAttribute('role', 'tabpanel');
         panel.setAttribute('aria-labelledby', 'wsf-side-tab-' + shown);
         tabs.forEach(function (tab) {
-            // An assistant's job box names its settings Job and adds Outputs.
-            var button = el('button', 'pg-seg-item', t({ settings: (node.kind === 'assist') ? 'fl_assist_tab_job' : 'fl_side_tab_settings', outputs: 'fl_assist_tab_outputs', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
+            // An assistant's job box names its settings Job and adds
+            // Permissions and Outputs.
+            var button = el('button', 'pg-seg-item', t({ settings: (node.kind === 'assist') ? 'fl_assist_tab_job' : 'fl_side_tab_settings', perm: 'fl_assist_tab_perm', outputs: 'fl_assist_tab_outputs', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
             var on = tab === shown;
 
             button.type = 'button';
@@ -7777,6 +7779,8 @@
             tryField(panel, node);
         } else if (shown === 'outputs') {
             panel.appendChild(assistOutputs());
+        } else if (shown === 'perm') {
+            assistPermissions(panel, node);
         } else {
             panel.appendChild(nodeForm(node, true));
         }
@@ -9113,6 +9117,7 @@
             assistFields(box, node);
 
             if (!settingsOnly) {
+                assistPermissions(box, node);
                 box.appendChild(assistOutputs());
             }
         }
@@ -12386,7 +12391,8 @@
             memory: assist.memory || [],
             sources: assist.sources || [],
             filters: assist.filters || [],
-            days: assist.look_days || 30
+            days: assist.look_days || 30,
+            permissions: assist.permissions || null
         };
     }
 
@@ -12394,13 +12400,46 @@
         return assistLists().assistants.filter(function (item) { return item.key === config.assistant; })[0] || null;
     }
 
-    // "<assistant> · One job · Proposes", or the records a run looks at.
+    // The Permissions tab (assets/js/workspace_flow_assist_perm.js) with the
+    // canvas's helpers; the forms a records area narrows to are the list's
+    // form sources.
+    function assistPermissions(panel, node) {
+        if (!window.PGWsFlowAssistPerm) {
+            return;
+        }
+
+        window.PGWsFlowAssistPerm.draw(panel, node, {
+            K: K,
+            offer: assistLists().permissions,
+            forms: assistLists().sources.filter(function (item) { return /^form:\d+$/.test(item.key); }).map(function (item) {
+                return { id: parseInt(item.key.slice(5), 10), label: item.label };
+            }),
+            edit: state.edit,
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        });
+    }
+
+    // "<assistant> · One job · <preset>", or the records a run looks at.
     function assistMeta(node) {
         var config = node.config;
         var who = assistOf(config);
 
         if (!config.assistant) {
             return t('fl_assist_pick');
+        }
+
+        var offer = assistLists().permissions;
+
+        // The preset of the Permissions tab in place of the level.
+        if (offer && window.PGWsFlowAssistPerm) {
+            var preset = window.PGWsFlowAssistPerm.presetName(config, offer, t);
+
+            return (config.mode === 'list') ? t('fl_assist_meta_list_preset', who ? who.name : config.assistant, config.per_run || 20, preset)
+                : t('fl_assist_meta_preset', who ? who.name : config.assistant, preset);
         }
 
         return t((config.mode === 'list') ? 'fl_assist_meta_list' : 'fl_assist_meta', who ? who.name : config.assistant, config.per_run || 20);
