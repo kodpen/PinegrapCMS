@@ -648,7 +648,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_menu`: [[menu-widget]]
 - `widgets_order_form`: [[order-form-widget]], [[widget-currency-symbol-once]]
 - `widgets_order_preview`: [[checkout-open-blocks]], [[checkout-open-recipients]], [[order-preview-later-recipient-shipping]], [[order-preview-step-links-and-installments]], [[order-preview-widget]]
-- `widgets_parts`: [[widget-default-parts]]
+- `widgets_parts`: [[bug-hunt-areas-widget-parts]], [[widget-default-parts]]
 - `widgets_parts_anywhere`: [[widget-parts-anywhere]]
 - `widgets_parts_forms`: [[widget-default-parts-cart-form]], [[widget-default-parts-order-forms]]
 - `widgets_photo_gallery`: [[photo-gallery-widget]]
