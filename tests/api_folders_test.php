@@ -128,3 +128,60 @@ function test_api_folders_readers_widen_when_a_user_gains_or_keeps_access_longer
 	pg_assert_same(true, api_folder_readers_widen(array(9 => '2026-12-31'), array(9 => '9999-12-31')), 'the same reader for longer');
 	pg_assert_same(false, api_folder_readers_widen(array(9 => '9999-12-31'), array(9 => '2026-12-31')), 'the same reader for less long');
 }
+
+// Folder 40 is a membership folder inside the private folder 10, 41 inherits
+// from it. User 5 is a member; user 7 only holds a view row on 10, user 8
+// edits 10.
+function api_folders_test_member_tree()
+{
+	$tree = api_folders_test_tree();
+	$tree[40] = array('parent' => 10, 'access' => 'membership');
+	$tree[41] = array('parent' => 40, 'access' => '');
+
+	return $tree;
+}
+
+function test_api_folders_viewers_of_a_membership_folder_are_members_and_editors()
+{
+	$tree = api_folders_test_member_tree();
+	$acl = api_folders_test_acl();
+	$members = array(5 => '9999-12-31', 6 => '2026-01-31');
+
+	pg_assert_same(array(5 => '9999-12-31', 8 => '9999-12-31'), api_folder_viewers_walk($tree, $acl, $members, 41, '2026-10-26'), 'members whose membership runs, and the editors of the branch');
+	pg_assert_same(array(7 => '9999-12-31', 8 => '9999-12-31'), api_folder_viewers_walk($tree, $acl, $members, 11, '2026-10-26'), 'a private folder is read by its list');
+	pg_assert_same(null, api_folder_viewers_walk($tree, $acl, $members, 20, '2026-10-26'), 'a public folder has no list');
+}
+
+function test_api_folders_a_membership_folder_turned_private_lets_view_rows_in()
+{
+	$tree = api_folders_test_member_tree();
+	$acl = api_folders_test_acl();
+	$members = array(5 => '9999-12-31');
+
+	$before = api_folder_viewers_walk($tree, $acl, $members, 41, '2026-10-26');
+	$after = api_folder_viewers_walk($tree, $acl, $members, 41, '2026-10-26', array(40 => array('parent' => 10, 'access' => '')));
+
+	pg_assert_same(true, api_folder_viewers_widen($before, $after), 'user 7, no member, reads the folder once it inherits private');
+	pg_assert_same(false, api_folder_viewers_widen(null, $after), 'a public folder turned private narrows');
+	pg_assert_same(true, api_folder_viewers_widen($before, null), 'a list turned open widens');
+	pg_assert_same(false, api_folder_viewers_widen(null, null), 'two open types are left to the type rank');
+}
+
+function test_api_folders_a_folder_in_the_recycle_bin_is_served_as_private()
+{
+	$tree = api_folders_test_tree();
+	$tree[90] = array('parent' => 1, 'access' => 'private');
+	$tree[91] = array('parent' => 90, 'access' => 'public');
+
+	pg_assert_same('private', api_folder_access_walk($tree, 91, array(), array(90, 91)), 'a public folder carried into the bin keeps its type but serves nothing');
+	pg_assert_same('public', api_folder_access_walk($tree, 20, array(), array(90, 91)), 'a folder outside the bin');
+}
+
+function test_api_folders_a_folder_a_draft_returns_to_is_not_empty()
+{
+	$nothing = array('folders' => 0, 'pages' => 0, 'files' => 0);
+
+	pg_assert_same(true, api_folder_is_empty($nothing, 0), 'nothing in it and no draft to come back');
+	pg_assert_same(false, api_folder_is_empty($nothing, 1), 'a draft is published back into it');
+	pg_assert_same(false, api_folder_is_empty(array('folders' => 0, 'pages' => 1, 'files' => 0), 0), 'a page in it');
+}

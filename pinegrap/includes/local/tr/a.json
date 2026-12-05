@@ -947,6 +947,7 @@
     "A draft of it is waiting at {var:1}: delete it there, then confirm here.": "Taslağı {var:1} tarafında bekliyor: orada silin, sonra burada onaylayın.",
     "A draft of the same design. A new copy is made in Drafts; edit it in the Page Design Studio before you start.": "Aynı tasarımın bir taslağı. Yeni kopya Taslaklar'da oluşturulur; başlatmadan önce onu Sayfa Tasarım Stüdyosu'nda düzenleyin.",
     "A draft or a cancelled document is not sent.": "Taslak ya da iptal edilmiş belge gönderilmez.",
+    "A draft page is published back into this folder. Publish or delete the draft before deleting this folder.": "Bu klasöre geri yayımlanacak bir taslak sayfa var. Bu klasörü silmeden önce taslağı yayımlayın ya da silin.",
     "A drafted scheduled action is saved from its form: open it there and save it.": "Taslak programlanmış işlem kendi formundan kaydedilir: formda açıp kaydedin.",
     "A dragon folded from an old map sets off to find the place drawn on its wings. Puppets, songs and a lot of paper.": "Eski bir haritadan katlanmış bir ejderha, kanatlarına çizili yeri bulmak için yola çıkar. Kuklalar, şarkılar ve bolca kâğıt.",
     "A drawer or a sheet adds .pg-card-sheet: 20 px corners instead of 16.": "Bir çekmece ya da sayfa .pg-card-sheet ekler: köşeler 16 yerine 20 px.",

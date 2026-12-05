@@ -718,23 +718,14 @@ function api_page_move_target($page, $folder_id) {
 
 	}
 
-	// Who reads a private folder is its own aclfolder list, so a move between
-	// two private folders keeps or narrows access only when every reader of
-	// the target already reads the source.
-	if (($before === 'private') && ($after === 'private')) {
+	// Who opens a private or membership folder is a list of accounts: the
+	// reader list, or the members and the folder's editors. A move keeps or
+	// narrows access only when every account of the target already opens the
+	// source; a page moved from a membership folder into a private one is
+	// opened by view rows instead of by membership.
+	if (api_folder_viewers_widen(api_folder_viewers($page['page_folder']), api_folder_viewers($folder_id))) {
 
-		$tree = api_folder_tree();
-
-		$acl = api_folder_acl();
-
-		if (api_folder_readers_widen(
-			api_folder_readers_walk($tree, $acl, $page['page_folder'], date('Y-m-d')),
-			api_folder_readers_walk($tree, $acl, $folder_id, date('Y-m-d'))
-		)) {
-
-			api_fail(409, 'access_widening_refused', lang('This change would let people open the page who cannot open it now. Move it on the page screen.'), 'folder_id');
-
-		}
+		api_fail(409, 'access_widening_refused', lang('This change would let people open the page who cannot open it now. Move it on the page screen.'), 'folder_id');
 
 	}
 
