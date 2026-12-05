@@ -166,3 +166,13 @@ function test_api_folders_a_membership_folder_turned_private_lets_view_rows_in()
 	pg_assert_same(true, api_folder_viewers_widen($before, null), 'a list turned open widens');
 	pg_assert_same(false, api_folder_viewers_widen(null, null), 'two open types are left to the type rank');
 }
+
+function test_api_folders_a_folder_in_the_recycle_bin_is_served_as_private()
+{
+	$tree = api_folders_test_tree();
+	$tree[90] = array('parent' => 1, 'access' => 'private');
+	$tree[91] = array('parent' => 90, 'access' => 'public');
+
+	pg_assert_same('private', api_folder_access_walk($tree, 91, array(), array(90, 91)), 'a public folder carried into the bin keeps its type but serves nothing');
+	pg_assert_same('public', api_folder_access_walk($tree, 20, array(), array(90, 91)), 'a folder outside the bin');
+}

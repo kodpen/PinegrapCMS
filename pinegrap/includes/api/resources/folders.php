@@ -79,10 +79,19 @@ function api_folder_tree($refresh = false) {
 // on the way up. The root counts as public, as get_access_control_type()
 // has it. $tree is api_folder_tree()'s shape; $overrides lets a write ask
 // what the answer would be after it (folder_id => array('parent', 'access')).
-// Pure, so the rule can be tested without a database.
-function api_folder_access_walk($tree, $folder_id, $overrides = array()) {
+// A folder in $bin_ids (the recycle bin and everything in it) is private
+// whatever its own type, as pg_folder_access_resolve() serves it: a folder
+// keeps its type in the bin so that it comes back with it. Pure, so the rule
+// can be tested without a database.
+function api_folder_access_walk($tree, $folder_id, $overrides = array(), $bin_ids = array()) {
 
 	$current = (int)$folder_id;
+
+	if (in_array($current, $bin_ids, true)) {
+
+		return 'private';
+
+	}
 
 	$visited = array();
 
@@ -114,7 +123,7 @@ function api_folder_access_walk($tree, $folder_id, $overrides = array()) {
 
 function api_folder_effective_access($folder_id, $overrides = array()) {
 
-	return api_folder_access_walk(api_folder_tree(), $folder_id, $overrides);
+	return api_folder_access_walk(api_folder_tree(), $folder_id, $overrides, api_folder_bin_ids());
 
 }
 
