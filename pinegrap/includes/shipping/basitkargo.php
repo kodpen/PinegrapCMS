@@ -398,6 +398,23 @@ function pg_label_basitkargo_number($value, $places = 2)
 }
 
 /**
+ * A phone number as Basit Kargo takes it: its order rule asks for ten
+ * digits once all but digits are taken out, so a Turkish number loses the
+ * country code or the leading zero it is often written with. A number of
+ * another shape is sent as typed, so the refusal names it. Pure.
+ *
+ * @param string $phone
+ * @return string
+ */
+function pg_label_basitkargo_phone($phone)
+{
+    $phone = trim((string) $phone);
+    $digits = preg_replace('/\D+/', '', $phone);
+
+    return (preg_match('/^(?:0090|90|0)?([2-58]\d{9})$/', $digits, $match) === 1) ? $match[1] : $phone;
+}
+
+/**
  * The POST /v2/order/barcode body of a shipment.
  *
  * @param array  $shipment see the header of this file
@@ -441,7 +458,7 @@ function pg_label_basitkargo_order_body($shipment, $account, $handler)
         ),
         'client'             => array_filter(array(
             'name'    => $text($recipient, 'name'),
-            'phone'   => $text($recipient, 'phone'),
+            'phone'   => pg_label_basitkargo_phone($text($recipient, 'phone')),
             'email'   => $text($recipient, 'email'),
             'city'    => $text($recipient, 'state'),
             'town'    => pg_label_recipient_district($recipient),

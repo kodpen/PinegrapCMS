@@ -174,7 +174,7 @@ function test_carrier_label_basitkargo_create_opens_the_order_and_reads_the_svg(
 	pg_assert_same('10042', $body['content']['code']);
 	pg_assert_same(array(array('name' => 'Mug', 'quantity' => 2)), $body['content']['items']);
 	pg_assert_same(array(array('height' => 10.5, 'width' => 20, 'depth' => 30, 'weight' => 1.25)), $body['content']['packages']);
-	pg_assert_same(array('name' => 'Ayşe Yılmaz', 'phone' => '+905051234567', 'email' => 'ayse@example.com', 'city' => 'İzmir', 'town' => 'Konak', 'address' => 'Kıbrıs Şehitleri Cad. No: 12 Daire 4'), $body['client']);
+	pg_assert_same(array('name' => 'Ayşe Yılmaz', 'phone' => '5051234567', 'email' => 'ayse@example.com', 'city' => 'İzmir', 'town' => 'Konak', 'address' => 'Kıbrıs Şehitleri Cad. No: 12 Daire 4'), $body['client']);
 	pg_assert_same(349.9, $body['orderTotal']);
 	pg_assert_same('abc-123', $body['addressId']);
 	pg_assert_false(isset($body['brandId']));
@@ -472,3 +472,24 @@ function test_carrier_label_basitkargo_times_are_turkish_time()
 	date_default_timezone_set($zone);
 	pg_assert_same($expected, $answer['status_at'], 'track() and the webhook read the trace in Turkish time');
 }
+
+// Basit Kargo counts ten digits once all but digits are taken out: the
+// country code or the leading zero a Turkish number is written with is
+// dropped; a number of another shape goes as typed, so its refusal names it.
+function test_carrier_label_basitkargo_phone_is_ten_digits()
+{
+	foreach (array(
+		'+90 505 123 45 67'  => '5051234567',
+		'+905051234567'      => '5051234567',
+		'0090 505 1234567'   => '5051234567',
+		'0 (505) 123-45-67'  => '5051234567',
+		'05051234567'        => '5051234567',
+		'5051234567'         => '5051234567',
+		'0232 444 55 66'     => '2324445566',
+		'+49 30 1234567'     => '+49 30 1234567',
+		''                   => '',
+	) as $typed => $sent) {
+		pg_assert_same($sent, pg_label_basitkargo_phone($typed), $typed);
+	}
+}
+
