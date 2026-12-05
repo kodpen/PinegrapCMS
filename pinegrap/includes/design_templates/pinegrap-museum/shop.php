@@ -4,8 +4,10 @@
  *
  * Design template "Museum", its shop: the catalog (the Admission group, a
  * product for each ticket of $admission, and the Membership group, a
- * product for each tier of $tiers), the tickets and membership pages, the
- * product, cart, checkout and order pages and the order receipt e-mail.
+ * product for each tier of $tiers, and the Gifts group, a donation whose
+ * amount the visitor types in the cart), the tickets, membership and gift
+ * pages, the product, cart, checkout and order pages and the order receipt
+ * e-mail.
  * Included after parts.php and mail.php in the same scope; returns
  * array('pages' => ..., 'widgets' => ..., 'catalog' => ...).
  *
@@ -19,6 +21,11 @@
  * figures, so the page and the cart show one amount. A ticket is shown at
  * the desk from the receipt and a membership card is sent by e-mail:
  * nothing is shipped, so the checkout asks for no delivery address.
+ *
+ * An admission ticket gives a dated ticket with its code while Tickets is
+ * on under Site Settings, Features ('gives_tickets'); a membership tier
+ * renews the buyer's membership for a year once the order is paid
+ * ('membership_days'), so the member's account shows it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -44,6 +51,7 @@ foreach ($admission as $key => $a) {
         'description' => $a['who'] . '. ' . $a['includes'] . '.',
         'price'       => $admission_prices[$key],
         'shippable'   => false,
+        'gives_tickets' => true,
         'featured'    => $key === 'adult',
         'keywords'    => lang('ticket, admission, entry, visit, museum'),
     );
@@ -56,6 +64,7 @@ foreach ($tiers as $key => $t) {
         'description' => $t['who'] . '. ' . implode(' · ', $t['benefits']) . '.',
         'price'       => $tier_prices[$key],
         'shippable'   => false,
+        'membership_days' => 365,
         'featured'    => $key === 'joint',
         'keywords'    => lang('membership, member, friends, support, free entry'),
     );
@@ -81,6 +90,24 @@ $catalog = array(
             'description' => lang('A year of free entry to every exhibition, and more, for you and your family.'),
             'products'    => $membership_products,
         ),
+        // A gift of any amount: the price is the amount the cart suggests,
+        // the visitor types their own; neither taxed nor shipped.
+        'gifts' => array(
+            'parent'      => 'root',
+            'title'       => lang('Gifts'),
+            'description' => lang('A gift of any amount to care for the collection and keep the first gallery free.'),
+            'products'    => array(
+                array(
+                    'sku'         => 'MUSEUM-GIFT',
+                    'title'       => lang('A Gift to the Museum'),
+                    'description' => lang('Type the amount you wish to give in the cart; every gift goes to the care of the collection and to free entry for schools.'),
+                    'price'       => $gift_prices,
+                    'donation'    => true,
+                    'featured'    => true,
+                    'keywords'    => lang('donation, gift, give, support, charity, museum'),
+                ),
+            ),
+        ),
     ),
 );
 
@@ -89,7 +116,7 @@ $catalog = array(
 // How a ticket bought online works, in three steps.
 $ticket_steps = array(
     $step(1, lang('Choose your tickets'), lang('One for each visitor, or a family ticket; children under six need none.')),
-    $step(2, lang('Pay online'), lang('The receipt comes by e-mail at once, with the order number.')),
+    $step(2, lang('Pay online'), lang('The receipt comes by e-mail at once, with a ticket and its code for each visitor.')),
     $step(3, lang('Show it at the desk'), lang('On your phone or on paper, any opening day; the desk gives you your gallery stickers.')),
 );
 
@@ -163,10 +190,65 @@ $shop_pages[] = array(
                             $para(lang('Your membership starts on the day of the order and your member card comes by e-mail within two working days. Until then, show the order receipt at the desk.'), 'text-body-secondary mb-3'),
                             $link(lang('Other ways to support us'), '{{page:support}}', 'btn btn-outline-primary px-4'),
                         )),
+                        $el('div', 'p-4 rounded-4 bg-body border mt-4', lang('Box'), array(
+                            $heading('h3', lang('Rather give a gift?'), 'pmz-display h5 mb-2'),
+                            $para(lang('A gift of any amount helps the museum without a membership: you choose the amount in the cart.'), 'text-body-secondary mb-3'),
+                            $link(lang('Give a Gift'), '{{page:donate}}', 'btn btn-outline-primary px-4'),
+                        )),
                     ), '', '6'),
                 ), '4', '', 'g-lg-5'),
             )),
         )),
+    )),
+);
+
+// A gift to the museum: the gift product, whose amount the visitor types
+// in the cart, and where the gifts go. The uses rise one after another and
+// the thanks fades in as they scroll into view.
+$gift_uses = array(
+    array('bi-brush', lang('Care of the collection'), lang('Conservation of paintings, textiles and paper, and the right light and air for every gallery.')),
+    array('bi-backpack', lang('Free school visits'), lang('A class from any school in the city visits free, with a learning session and the bus paid.')),
+    array('bi-door-open', lang('The first gallery free'), lang('The collection galleries stay free on the first Sunday of every month, for everyone.')),
+);
+$gift_use_cols = array();
+foreach ($gift_uses as $u) {
+    $gift_use_cols[] = $col(array(
+        $el('div', 'h-100 p-4 rounded-4 bg-body border', lang('Gift Use'), array(
+            $icon_tile($u[0], 'mb-3'),
+            $heading('h3', $u[1], 'pmz-display h5 mb-2'),
+            $para($u[2], 'small text-body-secondary mb-0'),
+        )),
+    ), '4');
+}
+$shop_pages[] = array(
+    'key'              => 'donate',
+    'requires'         => 'ecommerce',
+    'name'             => lang('donate'),
+    'folder'           => 'public',
+    'title'            => lang('Give a Gift'),
+    'meta_description' => lang('Give a gift of any amount to the museum: it cares for the collection, pays for school visits and keeps the first gallery free.'),
+    'tree'             => $page(array(
+        $page_header(lang('Give a Gift'), lang('The museum is a charity. A gift of any amount, once, helps it care for the collection and stay open to all.')),
+        $el('section', 'py-5', lang('Products'), array(
+            $container(array($row(array($col(array($widget('gift_catalog')), '', '6')), '', 'center'))),
+        ), $searchable('mz-gift', lang('donate, donation, gift, give, charity, support the museum'))),
+        $el('section', 'py-5 bg-body-tertiary', lang('Where Gifts Go'), array(
+            $container(array(
+                $section_header(lang('Your gift'), lang('Where it goes')),
+                $rise($row($gift_use_cols, '4'), 120),
+            )),
+        )),
+        $fx($el('section', 'py-5', lang('Thanks'), array(
+            $container(array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 p-4 rounded-4 bg-primary-subtle', lang('Text'), array(
+                    $el('div', '', lang('Title'), array(
+                        $heading('h2', lang('Thank you'), 'pmz-display h4 mb-1'),
+                        $para(lang('The receipt of your gift comes by e-mail at once. Coming more often? A membership gives back free entry for a year.'), 'text-body-secondary mb-0'),
+                    )),
+                    $link(lang('Become a Member'), '{{page:membership}}', 'btn btn-outline-primary px-4'),
+                )),
+            )),
+        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800)),
     )),
 );
 
@@ -271,6 +353,9 @@ $shop_widgets = array(
         $shop_card('bi-ticket-perforated', $admission['adult']['title'], $admission['adult']['who'], $money($admission_prices['adult']), '4')),
     'membership_catalog' => $shop_listing('membership', lang('membership-catalog'), 'membership', lang('No memberships on sale online right now: ask at the desk.'),
         $shop_card('bi-person-heart', $tiers['joint']['title'], $tiers['joint']['who'], $money($tier_prices['joint']), '3')),
+    // The gift, one card a row: the amount is typed in the cart.
+    'gift_catalog'       => $shop_listing('donate', lang('gift-catalog'), 'gifts', lang('Gifts cannot be made online right now: write to us and we will tell you how to give.'),
+        $shop_card('bi-heart', lang('A Gift to the Museum'), lang('Any amount, typed in the cart'), $money($gift_prices), '12')),
 
     // The way to the cart, beside the login region; left out without the
     // shop.
