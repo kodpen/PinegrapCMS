@@ -278,8 +278,9 @@ function pg_audit_view_value($value)
  *
  * @param mixed $before_json
  * @param mixed $after_json
- * @return array  list of field, before, after (pg_audit_view_value()), and
- *                names_only when either side kept only the names
+ * @return array  list of field, before, after (pg_audit_view_value()),
+ *                before_names_only / after_names_only when that side kept
+ *                only the names, and names_only when either side did
  */
 function pg_audit_view_changes($before_json, $after_json)
 {
@@ -294,6 +295,8 @@ function pg_audit_view_changes($before_json, $after_json)
             'field'      => (string) $field,
             'before'     => pg_audit_view_value(array_key_exists($field, $before['fields']) ? $before['fields'][$field] : null),
             'after'      => pg_audit_view_value(array_key_exists($field, $after['fields']) ? $after['fields'][$field] : null),
+            'before_names_only' => $before['names_only'],
+            'after_names_only'  => $after['names_only'],
             'names_only' => $before['names_only'] || $after['names_only'],
         );
     }
