@@ -841,3 +841,21 @@ function test_record_files_anonymous_access_fails_closed()
 	pg_assert_true($folder < $flag && $flag < $comment && $comment < $record && $record < $classic && $classic < $designed, 'in that order');
 	pg_assert_contains('pg_record_file_designed_access($form_page_id, $form_id, $field_name, true)', $body, 'for a visitor who is not signed in');
 }
+
+// A classic list view keeps naming its item view after that page is
+// deleted (form_item_view_page_id is not cleared and the
+// form_item_view_pages row stays). get_file.php skips such a row: a
+// missing page has no folder, and a missing folder reads as public. The
+// answer for a visitor who is not signed in skips it too, or og:image and
+// the feed's enclosure named a file get_file.php refuses.
+function test_record_files_classic_item_needs_its_page()
+{
+	pg_assert_same(null, pg_record_file_classic_item(array('layout' => '^^cover^^', 'submitter_security' => '0', 'folder_id' => null)), 'a deleted item view page');
+	pg_assert_same(null, pg_record_file_classic_item(null));
+	pg_assert_same(null, pg_record_file_classic_item(array()));
+
+	$get_file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_file.php');
+	pg_assert_contains("&& (\$form_item_view['folder_id'] !== null)", $get_file, 'the rule of get_file.php');
+	$copy = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+	pg_assert_contains("\$view['item'] = \$item ? pg_record_file_classic_item(\$item[0]) : null;", $copy);
+}

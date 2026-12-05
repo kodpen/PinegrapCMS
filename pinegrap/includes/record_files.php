@@ -1060,6 +1060,26 @@ function pg_record_file_folder_public($folder_id)
 }
 
 /**
+ * The facts of the item view a classic list view names, from its row
+ * (layout, submitter_security, folder_id), or null when its page is gone:
+ * the list keeps naming a deleted item view and its form_item_view_pages
+ * row stays, but a missing page has no folder, and a missing folder reads
+ * as public. get_file.php skips such a row in the same way.
+ *
+ * @param mixed $row
+ * @return array|null layout, folder_public, submitter_security
+ */
+function pg_record_file_classic_item($row)
+{
+    if (!is_array($row) || !isset($row['folder_id'])) return null;
+    return array(
+        'layout'             => isset($row['layout']) ? (string)$row['layout'] : '',
+        'folder_public'      => pg_record_file_folder_public($row['folder_id']),
+        'submitter_security' => isset($row['submitter_security']) ? (int)$row['submitter_security'] : 0,
+    );
+}
+
+/**
  * Whether a classic 'form list view' page of the form, or the form item
  * view one of them names, shows the field's file to a visitor who is not
  * signed in: the rows get_file.php reads, each judged by
@@ -1095,13 +1115,7 @@ function pg_record_file_classic_anonymous_access($custom_form_page_id, $field_na
                  LEFT JOIN page ON form_item_view_pages.page_id = page.page_id
                  WHERE (form_item_view_pages.page_id = '" . (int)$row['form_item_view_page_id'] . "')
                    AND (form_item_view_pages.collection = 'a')");
-            if ($item) {
-                $view['item'] = array(
-                    'layout'             => (string)$item[0]['layout'],
-                    'folder_public'      => pg_record_file_folder_public($item[0]['folder_id']),
-                    'submitter_security' => (int)$item[0]['submitter_security'],
-                );
-            }
+            $view['item'] = $item ? pg_record_file_classic_item($item[0]) : null;
         }
         if (pg_record_file_classic_view_shows($view, $field_name, $media)) return true;
     }
