@@ -286,9 +286,11 @@ function test_workspace_flow_assist_jobs_closed_unanswered()
 	pg_assert_same('settle', ws_assist_recheck_verdict($job, array('status' => 'answered'), 4999));
 	pg_assert_same('close', ws_assist_recheck_verdict($job, array('status' => 'answered'), 5000));
 
-	$recheck = workspace_flow_assist_jobs_test_source('ws_assist_recheck');
-	pg_assert_contains("SET status = 'dismissed', error = '\" . e(lang('Closed unanswered.'))", $recheck);
-	pg_assert_contains("AND status = 'pending'", $recheck);
+	// The close is the box's "When the time ends" (assist_deciders.php).
+	pg_assert_contains('ws_assist_decide_close($job)', workspace_flow_assist_jobs_test_source('ws_assist_recheck'));
+	$close = workspace_flow_assist_jobs_test_source('ws_assist_decide_close');
+	pg_assert_contains("SET status = 'dismissed', error = '\" . e(lang('Closed unanswered.'))", $close);
+	pg_assert_contains("AND status = 'pending'", $close);
 
 	$play = workspace_flow_assist_jobs_test_play(array(array('propose', 'page', 1, 'dismissed')));
 	pg_assert_same('rejected', $play['outcome']);

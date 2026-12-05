@@ -3514,6 +3514,13 @@ function ws_change_apply_check($viewer, $change_id)
         return $fail(lang('Somebody has already decided about this proposal.'));
     }
 
+    // An assistant's job whose box names who decides (assist_deciders.php).
+    $assist = function_exists('ws_assist_decide_check') ? ws_assist_decide_check($viewer, $change, 'apply') : null;
+
+    if (is_array($assist)) {
+        return $assist;
+    }
+
     // Proposed by Claude, by Pinegrap AI (ai.php) or by an application
     // (proposals.php): the sentences written while it is applied name the one
     // that proposed it.
@@ -3704,6 +3711,14 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $fail = function ($error, $stale = false) {
         return array('ok' => false, 'error' => $error, 'stale' => $stale, 'decision_id' => 0);
     };
+
+    // A person's approval of an assistant's job whose box names who decides
+    // (assist_deciders.php): counted there, written once it is complete.
+    $assist = (($by_kind === '') && function_exists('ws_assist_decide')) ? ws_assist_decide($viewer, $change_id, 'apply') : null;
+
+    if (is_array($assist)) {
+        return $assist;
+    }
 
     $check = ws_change_apply_check($viewer, $change_id);
 
@@ -4221,6 +4236,13 @@ function ws_change_dismiss_check($viewer, $change_id)
         return $fail(lang('Somebody has already decided about this proposal.'));
     }
 
+    // An assistant's job whose box names who decides (assist_deciders.php).
+    $assist = function_exists('ws_assist_decide_check') ? ws_assist_decide_check($viewer, $change, 'dismiss') : null;
+
+    if (is_array($assist)) {
+        return array('ok' => $assist['ok'], 'error' => $assist['error'], 'change' => $assist['ok'] ? $change : null);
+    }
+
     if (((int) $change['requested_by'] !== (int) $viewer['id']) && ((int) $viewer['role'] >= 3)) {
         $proposer = function_exists('ws_change_proposer') ? ws_change_proposer($change) : '';
 
@@ -4255,6 +4277,13 @@ function ws_change_dismiss_check($viewer, $change_id)
  */
 function ws_change_dismiss($viewer, $change_id)
 {
+    // A refusal on an assistant's job whose box names who decides.
+    $assist = function_exists('ws_assist_decide') ? ws_assist_decide($viewer, $change_id, 'dismiss') : null;
+
+    if (is_array($assist)) {
+        return array('ok' => $assist['ok'], 'error' => $assist['error']);
+    }
+
     $check = ws_change_dismiss_check($viewer, $change_id);
 
     if (!$check['ok']) {
