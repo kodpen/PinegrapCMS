@@ -25,6 +25,7 @@
     "Labels": "Etiketler",
     "Labels need the software update to finish first.": "Etiketler için önce yazılım güncellemesinin bitmesi gerekir.",
     "Labels not in this PDF": "Bu PDF'te olmayan etiketler",
+    "Labels past the channel's limit are left out: {var:1}.": "Kanalın sınırını aşan etiketler alınmaz: {var:1}.",
     "Labels put on a pull request": "Çekme isteğine konan etiketler",
     "Labels to follow": "İzlenecek etiketler",
     "Labels written by the volunteers": "Gönüllülerin yazdığı etiketler",
