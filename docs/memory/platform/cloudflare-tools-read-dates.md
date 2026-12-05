@@ -6,10 +6,10 @@ module: cloudflare_tools
 
 ## Which dates do the analytics reads ask for?
 - `pg_cloudflare_analytics_range()`: a preset runs from N days ago to today, N + 1 dates, and the day-group reads ask `limit` = that count (before #5161 `limit: N`, so Cloudflare left one date out, in no set order).
-- The preset dates are UTC dates (`gmdate()`, #PR), as Cloudflare groups its days: in the site's time zone a site west of UTC lost today's traffic each evening. A custom range keeps its dates. Date and period values from the request are used only when they are strings (an array was a PHP 8 TypeError).
+- The preset dates are UTC dates (`gmdate()`, #13452), as Cloudflare groups its days: in the site's time zone a site west of UTC lost today's traffic each evening. A custom range keeps its dates. Date and period values from the request are used only when they are strings (an array was a PHP 8 TypeError).
 
 ## Which dates does the audit log read ask for?
-- The Audit Logs API returns logs older than `before`, so the read asks `pg_cloudflare_audit_before($end)`, the day after the end date (#PR). Before, the default list (last seven days up to today) never showed today's changes, such as a switch just toggled.
+- The Audit Logs API returns logs older than `before`, so the read asks `pg_cloudflare_audit_before($end)`, the day after the end date (#13452). Before, the default list (last seven days up to today) never showed today's changes, such as a switch just toggled.
 
 Pinned by `tests/cloudflare_analytics_range_test.php` and `tests/cloudflare_failed_reads_test.php`.
 
