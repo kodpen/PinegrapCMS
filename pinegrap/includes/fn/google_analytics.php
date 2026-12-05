@@ -346,6 +346,16 @@ function pg_ga_state_parse($stored)
     return $state;
 }
 
+// Why the last reading failed, as the cards say it; '' after a good one. A
+// failed reading keeps the report before it, so the cards draw this beside
+// those figures too. Pure but for lang().
+function pg_ga_failure_text($state)
+{
+    $error = (is_array($state) && isset($state['fetch_error'])) ? (string) $state['fetch_error'] : '';
+
+    return ($error === '') ? '' : lang(array('string' => 'The Google Analytics figures could not be read: {var:1}', 'vars' => $error));
+}
+
 /* ---------------------------------------------------------------------------
    State
    --------------------------------------------------------------------------- */

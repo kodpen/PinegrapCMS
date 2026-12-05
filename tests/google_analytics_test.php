@@ -250,3 +250,23 @@ function test_google_analytics_state_parse()
 	$report = pg_ga_report_parse(google_analytics_test_answer(), pg_ga_period('2026-10-29'));
 	pg_assert_same($report, pg_ga_state_parse(array('report' => $report))['report'], 'a whole report is kept as it is');
 }
+
+// A failed reading (a revoked account, a refused property) keeps the last
+// report, so the cards say the reading failed beside the figures they still
+// draw; a good reading clears it.
+function test_google_analytics_failure_text()
+{
+	$report = pg_ga_report_parse(google_analytics_test_answer(), pg_ga_period('2026-10-29'));
+
+	pg_assert_same(
+		'The Google Analytics figures could not be read: The account has to be connected again.',
+		pg_ga_failure_text(pg_ga_state_parse(array('fetch_error' => 'The account has to be connected again.', 'report' => $report))));
+	pg_assert_same('', pg_ga_failure_text(pg_ga_state_parse(array('report' => $report))));
+	pg_assert_same('', pg_ga_failure_text(pg_ga_state_parse(null)));
+
+	// Both cards draw it while they still have a report.
+	foreach (array('includes/dashboard/widgets/widget_32.php', 'includes/dashboard/v2/cards/ga.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_true(substr_count($source, 'pg_ga_failure_text(') >= 2, $file . ': with and without a report');
+	}
+}

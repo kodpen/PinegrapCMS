@@ -47,8 +47,8 @@ function pg_dashboard_widget_32($request, $user)
     </div>' : '';
 
     if (!$report) {
-        $text = ($state['fetch_error'] !== '')
-            ? lang(array('string' => 'The Google Analytics figures could not be read: {var:1}', 'vars' => $state['fetch_error']))
+        $text = (pg_ga_failure_text($state) !== '')
+            ? pg_ga_failure_text($state)
             : lang('No figures yet. They are read from Google Analytics within the hour.');
 
         return array(
@@ -60,6 +60,11 @@ function pg_dashboard_widget_32($request, $user)
     </div>' . $footer,
         );
     }
+
+    // A failed reading keeps the report before it: say so under its dates.
+    $failed = (pg_ga_failure_text($state) !== '')
+        ? '<p class="fg-danger px-5 pb-3 mb-0" role="status" style="font-size:.6875rem">' . h(pg_ga_failure_text($state)) . '</p>'
+        : '';
 
     $against = h(lang('Against the 28 days before'));
 
@@ -152,7 +157,7 @@ function pg_dashboard_widget_32($request, $user)
                 <tr><th scope="col">' . h(lang('Date')) . '</th><th scope="col">' . h(lang('Active Users')) . '</th></tr>
                 ' . $week_rows . '
             </table>
-            <div class="fg-secondary px-5 pb-3" style="font-size:.625rem">' . h(prepare_form_data_for_output($report['from'], 'date', false) . ' – ' . prepare_form_data_for_output($report['to'], 'date', false)) . '</div>
+            <div class="fg-secondary px-5 pb-3" style="font-size:.625rem">' . h(prepare_form_data_for_output($report['from'], 'date', false) . ' – ' . prepare_form_data_for_output($report['to'], 'date', false)) . '</div>' . $failed . '
         </div>
         <div class="flex-fill pg-list">
             ' . $list(lang('Top pages'), lang('Views'), $report['pages'], 'bi-file-earmark-text') . '

@@ -153,8 +153,8 @@ function pg_dashboard_v2_card_ga($user, $period, $compare, $parts = array())
 
     if (!$report) {
         return array('status' => 'success', 'data' => array(
-            'empty' => ($state['fetch_error'] !== '')
-                ? lang(array('string' => 'The Google Analytics figures could not be read: {var:1}', 'vars' => $state['fetch_error']))
+            'empty' => (pg_ga_failure_text($state) !== '')
+                ? pg_ga_failure_text($state)
                 : lang('No figures yet. They are read from Google Analytics within the hour.'),
         ));
     }
@@ -219,6 +219,8 @@ function pg_dashboard_v2_card_ga($user, $period, $compare, $parts = array())
         'sources'       => $shares,
         'url'           => ((int) $user['role'] < 3) ? 'connections.php?service=google_analytics' : '',
         'link'          => (string) $state['property_name'],
+        // The last reading failed: the figures above are from the one before.
+        'failed'        => pg_ga_failure_text($state),
     );
 
     // The Top pages part reads the same kept report: no request to Google.
