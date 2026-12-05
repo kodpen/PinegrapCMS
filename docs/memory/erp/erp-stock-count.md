@@ -13,8 +13,11 @@ description: ERP stock count (4.100): scanning and corrections, applying it to p
 - Unlike the document flows, which change counts only after the commit (erp-stock-moves-and-cost.md), it writes `products` inside its transaction: on a `products` table still MyISAM (over the conversion limit) a failed apply keeps the rows it already set, the count stays open, and a second apply reads them as `system_before`.
 - A line whose product stopped tracking stock or became a bundle while the count was open is left alone (`erp_stock_count_line_skip()`): before, apply set an untracked product's stock and, at 0, marked it out of stock, which took it off the marketplaces. The screen marks such a line ("Stock not tracked" or "A bundle: its products are counted") with no difference, and warns how many were left after the apply.
 - With stock locations a decrease takes only what the default location holds (`commerce/stock-locations-total-writers.md`), so a product can end above its count. Apply returns those products (`above`) and the screen warns with `erp_stock_count_above_notice()`: counted / stock now, and to correct the other locations.
-- Sales or purchases made between a scan and the apply are undone by the apply: open issue #13161.
+- Sales or purchases made between a scan and the apply are undone by the apply: open issue #13161, waiting on a decision (below).
 - After the commit: `pg_marketplace_product_changed()` for each product whose stock changed, and the `erp.stock_count.applied` event (`line_count`, `changed`).
+
+## What is open for #13161?
+- The stock at the scan is not kept per line. Put to the architect: (a) apply `counted + (stock now - stock at last scan)`, or (b) set the counted figure and warn when stock moved since the scan. Both need that stock: a new column, or `system_before` while open (written only at apply).
 
 ## How is the quantity beside a scan read?
 - `erp_stock_count_scan_quantity()` (`erp_stock_count.php` → `erp_stock_count_scan()`): an empty box is one piece, otherwise the counted list's rule, `/^\d{1,7}$/`. Anything else (`1.200`, `2,5`, `abc`) is refused on the code field with "A count is a whole number of pieces." and nothing is counted.
