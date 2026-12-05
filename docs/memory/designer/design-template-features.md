@@ -16,6 +16,10 @@ module: design_template_publish
 - A switch is turned on, never off, through the saver Settings › Features uses (config column or the module's `*_switch_save(true)`). Only a role 0 to 2 user (Features' gate) gets a preview or a run.
 - The sub-action is in `pg_page_cache_panel_sub_actions()` 'dirty': a switch changes site output.
 
+## Do a template's shop pages open on a site whose shop is off?
+- No: opening a template skips every page and widget whose `requires` is unmet (`_pg_tpl_requirement_met()`, which reads `ECOMMERCE` of the request), and the `features` run comes later, at Publish or after `install_design_template.php` installs the pages.
+- So Market, Courses, Charity and Salon on a shop-off site switch the shop on at Publish with none of their shop pages (#13488). Whether `features` should count as meeting `requires`, or Publish should not switch on a feature whose pages were left out, is open with the architect (PR for #13488).
+
 ## Why does the sheet call it, not the save?
 - `includes/designer_screen.php` and `style_designer.src.js` were held by an open PR when this was built (TF1); the sheet's script (`pg_designer_publish.js`) carries its own small post and the words come with the server's answer.
 - So Save on a draft tab or Ctrl+S on a never-saved template design switches nothing; a later step can call `pg_design_template_publish_run()` from the first save of a template design.
