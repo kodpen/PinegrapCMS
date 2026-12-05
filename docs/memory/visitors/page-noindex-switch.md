@@ -9,7 +9,7 @@ These at once; if one is missing it is a bug:
   On an indexed page the same tag carries noarchive / max-snippet instead (`pg_page_robots_content()`).
 - Sends the same noindex as an `X-Robots-Tag` header (`pg_page_robots_header()`, #11459), so the page's PDF and a page answering JSON or XML stay out too; not during the SEO pass.
 - A record page drawn for staff while the record is not live sends `X-Robots-Tag: noindex, nofollow` of its own (`designer/record-view-staff-preview.md`).
-- Writes nothing into `robots.txt` (#13079): a Disallow line would publish the address and stop the noindex tag from being read (`robots-txt-disallow-rules.md`).
+- Writes nothing into `robots.txt` (#13079): a Disallow line would publish the address and stop the noindex tag from being read (`robots-txt-disallow-rules.md`; owner decision 2026-12-05).
 - Drops the page from the sitemap: `get_sitemap_info.php` + `sitemap = 0` forced on the save side.
 
 ## How does `nofollow` relate?
