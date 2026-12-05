@@ -7494,6 +7494,7 @@
     "Answer within one working day": "Bir iş günü içinde yanıt",
     "Answer {var}": "Yanıt {var}",
     "Answer {{record_title}}": "Yanıtla: {{record_title}}",
+    "Answer: {var:1}": "Cevap: {var:1}",
     "Answered": "Yanıtlandı",
     "Answered a survey": "Bir anketi yanıtladı",
     "Answered for {var:1}": "{var:1} için yanıtladı",

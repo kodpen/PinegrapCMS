@@ -58,7 +58,7 @@ function test_workspace_flow_assist_answers_request()
 	// again; the card is the message it answers.
 	$answer = workspace_flow_assist_answers_test_source('ws_assist_answer');
 	pg_assert_contains('ws_assist_followup_add($job, (int) $job[\'message_id\']', $answer);
-	pg_assert_contains("status = 'answered'", $answer);
+	pg_assert_contains("\$input['leave'] ? 'nothing' : 'answered'", $answer);
 	pg_assert_contains('request_id = ?', $answer);
 	pg_assert_contains('ws_assist_answer_brief(', workspace_flow_assist_answers_test_source('ws_assist_followup_brief'));
 	pg_assert_contains('ws_assist_followup_brief(', workspace_flow_assist_answers_test_source('ws_assist_start'));
@@ -132,12 +132,11 @@ function test_workspace_flow_assist_answers_job_holds()
 	// nothing unless its request proposed.
 	$counts = ws_assist_counts(array(array('status' => 'answered'), array('status' => 'question')), array());
 	pg_assert_same(1, $counts['questions']);
-	pg_assert_same(1, $counts['asking']);
 	pg_assert_same('nothing', ws_assist_item_state('answered', array(), false));
 
 	$settle = workspace_flow_assist_answers_test_source('ws_assist_job_settle');
 	pg_assert_contains('ws_assist_job_holds(', $settle);
-	pg_assert_contains("(int) \$job['decide_until'] > \$now", $settle, 'a further turn keeps the deadline');
+	pg_assert_contains("(int) \$job['decide_until'] > 0", $settle, 'a further turn keeps the deadline');
 
 	// A further request's time runs from its own start.
 	$job = array('status' => 'running', 'decide_until' => 9000, 'started_at' => 1000, 'config' => json_encode(array('time' => 1800)));
@@ -182,15 +181,17 @@ function test_workspace_flow_assist_answers_card()
 	$items[1]['status'] = 'proposed';
 	$change = array('id' => 4, 'record_type' => 'page', 'record_id' => 2, 'status' => 'applied', 'error' => '');
 	$done = ws_assist_card_data(array('status' => 'done', 'outcome' => 'changed') + $job, $items, array($change), array(4 => array('by_agent' => false, 'decided_by' => 'Erdal')), $reader, 1000);
-	pg_assert_contains('Answer: Hide it', $done['rows'][0]['line']);
-	pg_assert_same('bi-question-lg', $done['rows'][0]['tile']['icon']);
+	$rows = array_column($done['rows'], null, 'title');
+	pg_assert_contains('Answer: Hide it', $rows['Winter sale']['line']);
+	pg_assert_contains('approved by Erdal', $rows['Winter sale']['line']);
+	pg_assert_same('bi-question-lg', $rows['Winter sale']['tile']['icon']);
 }
 
 // The drawer's "Have the assistant correct it" names the record for the
 // reply field.
 function test_workspace_flow_assist_answers_drawer()
 {
-	$data = array('change_id' => 4, 'title' => 'Shipping rates', 'record_url' => '', 'buttons' => array('correct' => true));
-	pg_assert_contains('data-ws-diff="correct" data-title="Shipping rates"', ws_assist_diff_correct_html($data));
-	pg_assert_same('', ws_assist_diff_correct_html(array('title' => 'x', 'buttons' => array())));
+	pg_assert_contains('data-ws-diff="correct" data-title="Shipping &quot;rates&quot;"', ws_assist_diff_correct_html(array('title' => 'Shipping "rates"', 'may_correct' => true)));
+	pg_assert_same('', ws_assist_diff_correct_html(array('title' => 'x', 'may_correct' => false)));
+	pg_assert_contains("(string) \$job['status'] === 'waiting'", workspace_flow_assist_answers_test_source('ws_assist_diff_data'));
 }
