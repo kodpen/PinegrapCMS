@@ -137,3 +137,14 @@ function test_search_audits_log_since()
 	pg_assert_same(999500, pg_search_audits_log_since(1000000, array('after' => 4, 'started' => 999500)), 'first pass going');
 	pg_assert_same(1000000 - 8 * 86400, pg_search_audits_log_since(1000000, array('last_started' => 1)), 'never older than eight days');
 }
+
+// The JSON gate lets a manager or above through, and never an account that
+// was disabled while its session was still open.
+function test_search_audits_gate_allows()
+{
+	pg_assert_same(true, pg_search_audits_gate_allows(array('user_role' => '0')), 'administrator');
+	pg_assert_same(true, pg_search_audits_gate_allows(array('user_role' => '2', 'user_disabled_at' => '0')), 'manager');
+	pg_assert_same(false, pg_search_audits_gate_allows(array('user_role' => '3')), 'user');
+	pg_assert_same(false, pg_search_audits_gate_allows(null), 'deleted account');
+	pg_assert_same(false, pg_search_audits_gate_allows(array('user_role' => '0', 'user_disabled_at' => '1764000000')), 'disabled administrator');
+}
