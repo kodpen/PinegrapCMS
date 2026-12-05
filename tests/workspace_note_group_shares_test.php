@@ -153,3 +153,16 @@ function test_workspace_note_group_move_shares_the_new_group_first()
 	pg_assert_true(($to !== false) && ($from !== false), 'both groups are synced');
 	pg_assert_true(($to !== false) && ($from !== false) && ($to < $from), 'the new group first');
 }
+
+function test_workspace_note_group_shares_shown()
+{
+	$shares = array(
+		array('id' => 1, 'user_id' => 2, 'channel_id' => 0),
+		array('id' => 2, 'user_id' => 0, 'channel_id' => 40),
+		array('id' => 3, 'user_id' => 0, 'channel_id' => 41),
+	);
+
+	pg_assert_same(array(1, 2, 3), array_column(ws_note_group_shares_shown($shares, true, array()), 'id'), 'the owner sees every share, to stop any of them');
+	pg_assert_same(array(1, 2), array_column(ws_note_group_shares_shown($shares, false, array(40)), 'id'), 'another person never learns of a channel they do not read');
+	pg_assert_same(array(1), array_column(ws_note_group_shares_shown($shares, false, array()), 'id'), 'nor its name');
+}

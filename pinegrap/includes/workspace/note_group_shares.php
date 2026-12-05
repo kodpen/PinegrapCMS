@@ -756,7 +756,34 @@ function ws_note_group_shares_forget($group, $by = 0)
 }
 
 /**
- * A group's shares for its Share dialog: who has it and how.
+ * The shares of a group a person is shown: the owner every one, to stop any
+ * of them; anybody else the people and only the channels they read, so a
+ * private channel's name reaches no one outside it.
+ *
+ * @param array[] $shares   the group's shares: user_id, channel_id
+ * @param bool    $owner    the person owns the group
+ * @param int[]   $channels channel ids the person may read
+ * @return array[] the shares shown, in their order
+ */
+function ws_note_group_shares_shown($shares, $owner, $channels)
+{
+    $readable = array_flip(array_map('intval', (array) $channels));
+    $out = array();
+
+    foreach ((array) $shares as $share) {
+        $channel_id = (int) ($share['channel_id'] ?? 0);
+
+        if ($owner || ($channel_id <= 0) || isset($readable[$channel_id])) {
+            $out[] = $share;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A group's shares for its Share dialog: who has it and how
+ * (ws_note_group_shares_shown()).
  *
  * @param array $viewer
  * @param array $group ws_note_group_reached()
@@ -765,8 +792,17 @@ function ws_note_group_shares_forget($group, $by = 0)
 function ws_note_group_shares_present($viewer, $group)
 {
     $out = array();
+    $shares = ws_note_group_shares_of($group['id']);
+    $owner = ((int) $group['user_id'] === (int) $viewer['id']);
+    $readable = array();
 
-    foreach (ws_note_group_shares_of($group['id']) as $share) {
+    foreach ($shares as $share) {
+        if (!$owner && ((int) $share['channel_id'] > 0) && ws_can_read_channel($viewer, ws_channel((int) $share['channel_id']))) {
+            $readable[] = (int) $share['channel_id'];
+        }
+    }
+
+    foreach (ws_note_group_shares_shown($shares, $owner, $readable) as $share) {
         $user_id = (int) $share['user_id'];
         $channel = ((int) $share['channel_id'] > 0) ? ws_channel((int) $share['channel_id']) : null;
 
