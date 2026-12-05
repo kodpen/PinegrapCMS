@@ -154,6 +154,8 @@ function test_feedback_sends_reminder_and_period()
 	pg_assert_false(pg_feedback_reminder_due(array('reminded_at' => $now - 3600) + $sent, $now), 'one reminder only');
 	pg_assert_false(pg_feedback_reminder_due(array('answered_at' => $now - 3600) + $sent, $now), 'answered');
 	pg_assert_false(pg_feedback_reminder_due(array('status' => PG_FEEDBACK_ANSWERED) + $sent, $now), 'answered status');
+	pg_assert_false(pg_feedback_reminder_due(array('stopped' => 1) + $sent, $now), "\"Don't ask me again\" said on the survey");
+	pg_assert_true(pg_feedback_reminder_due(array('stopped' => 0) + $sent, $now), 'not stopped');
 	pg_assert_false(pg_feedback_reminder_due(array('sent_at' => $now - 30 * 86400) + $sent, $now), 'its link no longer holds');
 
 	$last = (int) (new DateTime('2026-05-20 10:00:00', new DateTimeZone('UTC')))->getTimestamp();

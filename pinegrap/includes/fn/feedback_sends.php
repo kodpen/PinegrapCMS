@@ -269,7 +269,8 @@ function pg_feedback_consent_refusal($purpose, $channel, array $facts)
 
 /**
  * Whether a sent survey's one reminder is due: sent 3 days ago or more,
- * not answered, not reminded, its link still valid. Pure.
+ * not answered, not reminded, no "Don't ask me again" said on it, its link
+ * still valid. Pure.
  *
  * @param array $row feedback_responses
  * @param int   $now
@@ -281,7 +282,7 @@ function pg_feedback_reminder_due(array $row, $now)
     $age = (int) $now - $sent_at;
 
     return ((int) ($row['status'] ?? -1) === PG_FEEDBACK_SENT) && ($sent_at > 0) && ((int) ($row['reminded_at'] ?? 0) === 0)
-        && ((int) ($row['answered_at'] ?? 0) === 0) && ($age >= PG_FEEDBACK_REMIND_DAYS * 86400) && ($age < PG_FEEDBACK_TOKEN_DAYS * 86400);
+        && ((int) ($row['answered_at'] ?? 0) === 0) && empty($row['stopped']) && ($age >= PG_FEEDBACK_REMIND_DAYS * 86400) && ($age < PG_FEEDBACK_TOKEN_DAYS * 86400);
 }
 
 /**
