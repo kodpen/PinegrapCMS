@@ -497,3 +497,18 @@ function test_share_card_logo_over_the_drawing_file_limit_is_left_out()
 	@unlink($directory . '/logo.png');
 	@rmdir($directory);
 }
+
+function test_share_card_logo_of_an_extreme_shape_keeps_a_size()
+{
+	$colors = array('background' => '#000000', 'color' => '#ffffff');
+	// A banner 100,000 pixels wide and one high is held to 480 wide, which
+	// leaves it under a hundredth of a pixel high; a thread one pixel wide
+	// the other way. The renderer refuses a side that small, which would
+	// fail the whole card, so each side keeps at least one pixel.
+	foreach (array(array('width' => 100000, 'height' => 1), array('width' => 1, 'height' => 100000)) as $logo) {
+		$doc = pg_share_card_document(array('A'), 'B', $colors, $logo);
+		pg_assert_true(($doc['layers'][0]['w'] >= 1) && ($doc['layers'][0]['h'] >= 1), 'each side at least a pixel');
+		pg_assert_true(pg_image_draw_number($doc['layers'][0], 'w', 0.01, 20000) !== null, 'a width the renderer takes');
+		pg_assert_true(pg_image_draw_number($doc['layers'][0], 'h', 0.01, 20000) !== null, 'a height the renderer takes');
+	}
+}

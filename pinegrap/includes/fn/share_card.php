@@ -848,7 +848,9 @@ function pg_share_card_document($lines, $name, $colors, $logo)
             $height = $width * $logo['height'] / $logo['width'];
         }
 
-        $layers[] = array('type' => 'image', 'src' => pg_share_card_logo_src(), 'x' => $pad, 'y' => 72, 'w' => round($width, 2), 'h' => round($height, 2));
+        // A side of an extreme shape that rounds to nothing is refused by the
+        // renderer, which would fail the whole card: each keeps a pixel.
+        $layers[] = array('type' => 'image', 'src' => pg_share_card_logo_src(), 'x' => $pad, 'y' => 72, 'w' => max(1.0, round($width, 2)), 'h' => max(1.0, round($height, 2)));
         $top = 72 + $limits['logo']['height'] + 48;
     }
 
