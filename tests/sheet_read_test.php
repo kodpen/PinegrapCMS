@@ -717,3 +717,23 @@ function test_sheet_read_dates_before_march_1900()
 	pg_assert_same('', $error);
 	pg_assert_same(array('1900-01-01', '1900-02-28', '1900-03-01', '1899-12-30 12:00:00', '1900-02-01 06:00:00'), array_map('pg_sheet_cell_text', $rows[1]), '.xlsx');
 }
+
+// The row element's r attribute is optional (ECMA-376); a writer leaving it
+// out still names each cell (A3), and leaves empty rows out. The row was
+// taken for the one after the last, so the rows after a gap moved up, and
+// the importers' CSV lost its empty lines; PHPExcel placed a cell by its own
+// reference.
+function test_sheet_read_xlsx_row_without_its_number()
+{
+	$path = sheet_read_test_xlsx('<row><c r="A1" t="s"><v>0</v></c></row>'
+		. '<row><c r="A3"><v>3</v></c><c r="B3"><v>4</v></c></row>'
+		. '<row><c><v>5</v></c></row>'
+		. '<row r="7"><c r="A7"><v>7</v></c></row>'
+		. '<row><c r="B9"><v>9</v></c></row>', array('Head'));
+	list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1, 3, 4, 7, 9), array_keys($rows), 'each row where its cells say');
+	pg_assert_same(array(null, array('t' => 'n', 'v' => '9')), $rows[9], 'a cell in its column');
+}
