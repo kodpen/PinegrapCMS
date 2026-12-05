@@ -399,3 +399,21 @@ function test_booking_agenda_edit_keeps_typed_values_of_a_final_booking()
 	pg_assert_true($at !== false, 'the existing booking part is there');
 	pg_assert_contains("if (!\$liveform->field_in_session('name')) {", substr($source, $at, 300), 'the stored values wait for a field every form posts');
 }
+
+// In a zone whose clock skips midnight (Santiago, 7 September 2025, 00:00 to
+// 01:00), the week opened from that day starts at the first day's midnight,
+// as the same week opened from any other day does: bookings between 00:00
+// and 01:00 of the first day are not left out.
+function test_booking_agenda_week_from_a_day_without_midnight()
+{
+	$zone = 'America/Santiago';
+	$now = booking_agenda_test_at('2025-09-03 12:00', $zone);
+
+	$from_skip_day = pg_booking_agenda_period('week', '2025-09-07', $now, 1, $zone);
+	$from_wednesday = pg_booking_agenda_period('week', '2025-09-03', $now, 1, $zone);
+
+	pg_assert_same('2025-09-01', $from_skip_day['days'][0]);
+	pg_assert_same(booking_agenda_test_at('2025-09-01 00:00', $zone), $from_skip_day['start']);
+	pg_assert_same($from_wednesday['start'], $from_skip_day['start']);
+	pg_assert_same($from_wednesday['end'], $from_skip_day['end']);
+}

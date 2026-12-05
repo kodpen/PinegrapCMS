@@ -78,6 +78,9 @@ function pg_booking_agenda_period($view, $date, $now, $first_day, $zone)
         $back = ((int) $day->format('w') - (int) $first_day + 7) % 7;
         $first = clone $day;
         $first->modify('-' . $back . ' days');
+        // Built again from its wall-clock date: a date whose clock skips
+        // midnight opens at 01:00, and the days back keep that hour.
+        $first = new DateTime($first->format('Y-m-d') . ' 00:00:00', $zone);
         $count = 7;
         $step = '7 days';
     }
