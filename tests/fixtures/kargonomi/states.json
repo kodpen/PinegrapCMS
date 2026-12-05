@@ -5,12 +5,20 @@
             "name": "ADANA"
         },
         {
+            "id": 3,
+            "name": "AFYONKARAHİSAR"
+        },
+        {
             "id": 6,
             "name": "ANKARA"
         },
         {
             "id": 34,
             "name": "İSTANBUL"
+        },
+        {
+            "id": 33,
+            "name": "MERSİN"
         },
         {
             "id": 35,

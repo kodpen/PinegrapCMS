@@ -393,6 +393,51 @@ function pg_label_kargonomi_place_id($data, $name)
 }
 
 /**
+ * The id of the recipient's province in GET /states: by its name, else by
+ * the province's code, since the store's states table ships older spellings
+ * (Afyon) and addresses carry others (İçel, Maraş, Urfa) that Kargonomi's
+ * official list writes otherwise (Afyonkarahisar, Mersin). Pure.
+ *
+ * @param mixed  $data the answer of GET /states
+ * @param string $name the recipient's province
+ * @param string $code the province's code, TR-34 or 34, '' when unknown
+ * @return string the id, '' when none matches
+ */
+function pg_label_kargonomi_state_id($data, $name, $code)
+{
+    $id = pg_label_kargonomi_place_id($data, $name);
+
+    if ($id !== '') {
+        return $id;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    // The name's own code first: the code given is read from the same name.
+    $named = pg_sales_map_match_region('TR', $name);
+    $code = strtoupper(trim((string) $code));
+    $code = ($named !== '') ? $named : ((preg_match('/^(?:TR-)?(\d{1,2})$/', $code, $match) === 1) ? sprintf('TR-%02d', (int) $match[1]) : '');
+
+    if ($code === '') {
+        return '';
+    }
+
+    $list = (is_array($data) && isset($data['data']) && is_array($data['data'])) ? $data['data'] : (is_array($data) ? $data : array());
+
+    foreach ($list as $item) {
+        $label = pg_label_kargonomi_text($item, 'name');
+        $label = ($label !== '') ? $label : pg_label_kargonomi_text($item, 'title');
+        $id = pg_label_kargonomi_text($item, 'id');
+
+        if ((pg_sales_map_match_region('TR', $label) === $code) && (preg_match('/^\d{1,10}$/', $id) === 1)) {
+            return $id;
+        }
+    }
+
+    return '';
+}
+
+/**
  * The POST /shipments body of a shipment: the warehouse as the sender, one
  * package whose desi is the larger of its volume (cm³ / 3000) and its
  * weight in kg, at least 1. Pure.
@@ -786,7 +831,7 @@ function pg_label_kargonomi_create($shipment, $account)
         return pg_label_kargonomi_failure($states['read'], false);
     }
 
-    $state = pg_label_kargonomi_place_id($states['data'], $province);
+    $state = pg_label_kargonomi_state_id($states['data'], $province, pg_label_kargonomi_text($recipient, 'state_code'));
 
     if ($state === '') {
         return array('success' => false, 'error' => lang(array('string' => 'Kargonomi does not know the province {var:1}.', 'vars' => array($province))));
