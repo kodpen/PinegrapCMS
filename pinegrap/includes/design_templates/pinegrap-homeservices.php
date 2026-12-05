@@ -204,10 +204,33 @@ $homeservices_css = implode("\n", array(
 
 return array(
     'name'        => lang('Home Services'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 123,
     'icon'        => 'bi-tools',
+    // Switched on at the first Publish where they are off: the visit
+    // booking, the estimate request and the contact page are forms.
+    'features'    => array('forms'),
+    // Sample visits Publish makes while Settings › Bookings has no service
+    // (includes/fn/design_template_booking.php): nothing is paid when a
+    // visit is booked, so each is free here and the price is agreed on
+    // the day; the staff member's weekly hours are the company's.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Plumbing visit'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Electrical visit'), 'minutes' => 90, 'price' => 0),
+            array('name' => lang('Handyman visit'), 'minutes' => 60, 'price' => 0),
+            array('name' => lang('Home cleaning visit'), 'minutes' => 240, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('08:00', '19:00')),
+            2 => array(array('08:00', '19:00')),
+            3 => array(array('08:00', '19:00')),
+            4 => array(array('08:00', '19:00')),
+            5 => array(array('08:00', '19:00')),
+            6 => array(array('08:00', '19:00')),
+        )),
+    ),
     'description' => lang('A home services company: the services by category with a page per service and customer reviews, a price guide, the service areas, the team, visit bookings and free estimate requests with photos the customer follows from their account, care plans and gift cards with the shop on, home care tips, a newsletter, an inbox, a staff area and a customer help that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
