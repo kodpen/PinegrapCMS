@@ -1079,6 +1079,19 @@ function pg_whatsapp_design_delete($id)
 }
 
 /**
+ * The files a header may take: those of a Files folder. A form's upload and
+ * a volunteer's document (attachment = 1) and a file in no folder (an ERP
+ * document's kept PDF) belong to other modules and are not sent to WhatsApp;
+ * design files neither.
+ *
+ * @return string an SQL condition on files
+ */
+function pg_whatsapp_design_library_sql()
+{
+    return "(design = '0') AND (attachment = '0') AND (folder > 0)";
+}
+
+/**
  * The files of Files a header of a format can take, newest first.
  *
  * @param string $format IMAGE, VIDEO or DOCUMENT
@@ -1104,7 +1117,7 @@ function pg_whatsapp_design_header_files($format)
 
     foreach ((array) db_items(
         "SELECT id, name, size FROM files
-        WHERE (design = '0') AND (" . implode(' OR ', $endings) . ") AND (size <= '" . (int) $formats[$format]['max'] . "')
+        WHERE " . pg_whatsapp_design_library_sql() . " AND (" . implode(' OR ', $endings) . ") AND (size <= '" . (int) $formats[$format]['max'] . "')
         ORDER BY timestamp DESC
         LIMIT 200") as $row) {
         if (!pg_file_withheld($row['name'])) {
@@ -1132,7 +1145,7 @@ function pg_whatsapp_design_resolve_file($design)
         return $design;
     }
 
-    $row = db_item("SELECT id, name, size FROM files WHERE (id = '" . (int) $design['header_file']['id'] . "') AND (design = '0')");
+    $row = db_item("SELECT id, name, size FROM files WHERE (id = '" . (int) $design['header_file']['id'] . "') AND " . pg_whatsapp_design_library_sql());
 
     if (!is_array($row) || pg_file_withheld($row['name'])) {
         $design['header_file'] = array('id' => (int) $design['header_file']['id'], 'name' => '', 'size' => 0);

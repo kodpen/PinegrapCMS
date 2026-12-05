@@ -361,3 +361,11 @@ function test_whatsapp_design_category_choices()
 	$errors = pg_whatsapp_design_check(whatsapp_design_test_posted(array('category' => 'AUTHENTICATION')));
 	pg_assert_true(isset($errors['category']), 'an authentication draft is not saved or sent');
 }
+
+function test_whatsapp_design_header_files_only_from_the_library()
+{
+	$where = pg_whatsapp_design_library_sql();
+	pg_assert_true(strpos($where, "(attachment = '0')") !== false, 'a form\'s upload or a volunteer document is not offered');
+	pg_assert_true(strpos($where, '(folder > 0)') !== false, 'a file in no folder (an ERP document) is not offered');
+	pg_assert_true(strpos($where, "(design = '0')") !== false, 'a design file is not offered');
+}
