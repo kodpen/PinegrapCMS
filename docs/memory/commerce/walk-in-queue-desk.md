@@ -21,9 +21,9 @@ module: walk_in_queue_desk
 ## What does each button do?
 - `pg_waiting_desk_buttons()` decides which work: Call next only at an open desk with nobody at it and someone waiting; the number at the desk is ended (Finish, Not here, sent on) before the next call or Close desk; Not here after the place's "Not here after" minutes.
 - Call next (`pg_waiting_call_next()`): the first by `pg_waiting_next()` taken with `UPDATE … SET state = 'called' … WHERE id = ? AND state = 'waiting'`; when another desk took that person, the next is tried (5 tries). The desk's `GET_LOCK` (`pg_waiting_desk_lock_name()`, 5 s) is held from the look at the desk to the call, since two clicks once called two people to one desk (#11352). Then the "called" notice and `pg_waiting_notify_ahead()`.
-- Call again: `called_at` moves to now (Not here counts from the last call; the lobby screen sees a new call). No second message.
-- Not here: `no_show` with `done_at`; with the place's "Move a person who is not here back once" on, the first time it waits again with `moved_back = 1`, behind those waiting (`walk-in-queue-arrivals.md`).
-- Send to another service: waits again in the other service, keeps `joined_at`, takes that service's letter and the day's next count (the unique key forbids keeping the old count); the person's page shows the new number at its next read.
+- Call again: `called_at` moves to now (Not here counts from the last call; the lobby screen sees a new call). No message.
+- Not here: `no_show` with `done_at`; with the place's "Move a person who is not here back once" on, the first time it waits again with `moved_back = 1`, behind those waiting (`walk-in-queue-arrivals.md`); its called bit is cleared (`walk-in-queue-notices.md`).
+- Send to another service: waits again in the other service, keeps `joined_at`, takes that service's letter and the day's next count (the unique key forbids keeping the old count), the called bit cleared; the person's page shows the new number at its next read.
 - Finish: `served` with `done_at`; the estimate reads `done_at - called_at`. Each move is written only while the number is still `called` to that desk (`pg_waiting_ticket_move()`).
 - Pause: `paused`, called to by nobody, not in the estimate; Close desk frees it (`user_id`, `opened_at` 0).
 

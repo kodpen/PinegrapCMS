@@ -158,3 +158,81 @@ function test_walk_in_queue_desk_staff_is_on_every_role_3_ladder()
 	pg_assert_false(pg_waiting_user_is_staff(array('id' => 5, 'role' => 2)), 'a manager is no staff member: the role passes the ladder already');
 	pg_assert_false(pg_waiting_user_is_staff(array('id' => 0, 'role' => 3)), 'no account');
 }
+
+// The body of one function of the desk module, for the wiring checks below.
+function walk_in_queue_desk_test_body($name)
+{
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_desk.php');
+	$body = substr($module, strpos($module, 'function ' . $name . '('));
+
+	return substr($body, 0, strpos($body, "\n}\n"));
+}
+
+// A number moved back by Not here went back to waiting silently called: its
+// called bit stayed set, so the next Call next sent nothing.
+function test_walk_in_queue_desk_moved_back_number_gets_a_second_called_message_and_no_second_ahead()
+{
+	$first = pg_waiting_notice_bit('taken') | pg_waiting_notice_bit('ahead') | pg_waiting_notice_bit('called');
+	$again = pg_waiting_notices_waiting_again($first);
+
+	pg_assert_true(pg_waiting_notice_due('called', $again), 'the next call claims the called message');
+	pg_assert_false(pg_waiting_notice_due('ahead', $again), 'N are ahead is not sent a second time');
+	pg_assert_false(pg_waiting_ahead_due(1, 3, $again));
+	pg_assert_false(pg_waiting_notice_due('taken', $again));
+
+	$ticket = array('id' => 31, 'called_at' => 1000000);
+	$second = array('id' => 31, 'called_at' => 1000900);
+	pg_assert_true(pg_waiting_notice_reference($ticket, 'called') !== pg_waiting_notice_reference($second, 'called'), 'the outbox does not drop the second call as a repeat');
+	pg_assert_true(strlen(pg_waiting_notice_reference(array('id' => 4294967295, 'called_at' => 4294967295), 'called')) <= 64, 'the outbox takes at most 64 characters');
+
+	$not_here = walk_in_queue_desk_test_body('pg_waiting_not_here');
+	$moved = substr($not_here, strpos($not_here, "'moved_back'"));
+	pg_assert_contains('pg_waiting_notices_wait_again_sql()', substr($moved, 0, strpos($moved, "'moved_back' : ''")), 'cleared in the UPDATE that puts it back to waiting');
+}
+
+function test_walk_in_queue_desk_transferred_number_called_gets_its_new_number_and_the_new_desk()
+{
+	$transferred = pg_waiting_notices_waiting_again(pg_waiting_notice_bit('taken') | pg_waiting_notice_bit('called'));
+	pg_assert_true(pg_waiting_notice_due('called', $transferred));
+
+	$text = pg_waiting_notice_text('called', '', array('number' => pg_waiting_number('B', 3), 'desk' => 'Desk 5'));
+	pg_assert_contains(pg_waiting_number('B', 3), $text);
+	pg_assert_contains('Desk 5', $text);
+
+	$transfer = walk_in_queue_desk_test_body('pg_waiting_transfer');
+	pg_assert_contains('pg_waiting_notices_wait_again_sql()', $transfer, 'cleared in the UPDATE that sends it to the other service');
+
+	// The message is built from the row read after the call: the new letter
+	// and count, and the desk that called it.
+	$call = walk_in_queue_desk_test_body('pg_waiting_call_next_locked');
+	pg_assert_true(strpos($call, 'db_item(') < strpos($call, "pg_waiting_notify(\$ticket, \$place, 'called', array('desk' => \$desk['name']))"));
+	pg_assert_same(PG_WAITING_NOTICE_KEEP_ON_WAIT_AGAIN, 255 & ~pg_waiting_notice_bit('called'));
+	pg_assert_same('notices = notices & ' . PG_WAITING_NOTICE_KEEP_ON_WAIT_AGAIN, pg_waiting_notices_wait_again_sql());
+}
+
+function test_walk_in_queue_desk_call_again_sends_no_message()
+{
+	$call_again = walk_in_queue_desk_test_body('pg_waiting_call_again');
+
+	pg_assert_false(strpos($call_again, 'pg_waiting_notify') !== false);
+	pg_assert_false(strpos($call_again, 'notices') !== false, 'the called bit stays set');
+	pg_assert_false(pg_waiting_notice_due('called', pg_waiting_notice_bit('called')));
+}
+
+function test_walk_in_queue_desk_two_call_next_clicks_on_one_call_send_one_message()
+{
+	$claimed = 0 | pg_waiting_notice_bit('called');
+
+	pg_assert_true(pg_waiting_notice_due('called', 0));
+	pg_assert_false(pg_waiting_notice_due('called', $claimed), 'the second claim finds the bit set');
+	pg_assert_false(pg_waiting_notice_due('other', 0));
+
+	$ticket = array('id' => 31, 'called_at' => 1000000);
+	pg_assert_same(pg_waiting_notice_reference($ticket, 'called'), pg_waiting_notice_reference($ticket, 'called'), 'one call, one reference');
+	pg_assert_same('queue:31:taken', pg_waiting_notice_reference($ticket, 'taken'));
+	pg_assert_same('queue:31:ahead', pg_waiting_notice_reference($ticket, 'ahead'));
+	pg_assert_same('queue:31:called:1000000', pg_waiting_notice_reference($ticket, 'called'));
+
+	$notify = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_tickets.php');
+	pg_assert_contains('WHERE id = ? AND (notices & ?) = 0', $notify, 'the claim stays one conditional UPDATE');
+}

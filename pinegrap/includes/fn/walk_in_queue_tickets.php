@@ -5,10 +5,11 @@
  * Taking a walk-in queue number and following it: the public page
  * (queue.php) and staff on a place's screen add a number; the person's page
  * opens by the number's signed link and reads where it stands; "Leave the
- * queue" ends it. A number gets at most three notices, each once: when it
- * is taken, when few are ahead and when it is called, by WhatsApp or SMS
- * to the phone given for the number, or by e-mail when only an e-mail is
- * given. They are service messages (kind queue): no marketing consent is
+ * queue" ends it. A number gets a notice when it is taken and when few are
+ * ahead, each once, and one called notice for each call: a number put back
+ * to waiting (moved back by Not here, sent to another service) is told
+ * again when a desk calls it anew. They go by WhatsApp or SMS to the phone
+ * given for the number, or by e-mail when only an e-mail is given. They are service messages (kind queue): no marketing consent is
  * asked and they carry no promotion. The reading and the texts are pure;
  * the rest needs pg_waiting_ready().
  *
@@ -27,6 +28,12 @@ const PG_WAITING_PARTY_MAX = 50;
 
 /** Days of handled numbers the estimate reads. */
 const PG_WAITING_HANDLED_DAYS = 14;
+
+/**
+ * The notice bits a number keeps when it waits again: all but the called
+ * bit (4), so its next call is told and "N are ahead" is not sent twice.
+ */
+const PG_WAITING_NOTICE_KEEP_ON_WAIT_AGAIN = 251;
 
 /** Seconds a notice may wait in its queue before it is no longer worth sending. */
 const PG_WAITING_NOTICE_EXPIRES = 7200;
@@ -150,8 +157,9 @@ function pg_waiting_notice_text($kind, $custom, $values)
 }
 
 /**
- * The bit a notice sets on its number, so each goes once and a number gets
- * three at most. Pure.
+ * The bit a notice sets on its number, so each goes once: taken and ahead
+ * once per number, called once per call (the bit is cleared when the
+ * number waits again). Pure.
  *
  * @param string $kind
  * @return int 0 for an unknown kind
@@ -161,6 +169,62 @@ function pg_waiting_notice_bit($kind)
     $bits = array('taken' => 1, 'ahead' => 2, 'called' => 4);
 
     return $bits[$kind] ?? 0;
+}
+
+/**
+ * Whether a notice of this kind may still be claimed on a number with
+ * these bits: what the conditional UPDATE of pg_waiting_notify() checks.
+ * Pure.
+ *
+ * @param string $kind
+ * @param int    $bits the number's notices
+ * @return bool
+ */
+function pg_waiting_notice_due($kind, $bits)
+{
+    $bit = pg_waiting_notice_bit($kind);
+
+    return ($bit !== 0) && (((int) $bits & $bit) === 0);
+}
+
+/**
+ * A number's notice bits once it waits again: the called bit is cleared so
+ * the next call is told; taken and ahead stay. Pure.
+ *
+ * @param int $bits
+ * @return int
+ */
+function pg_waiting_notices_waiting_again($bits)
+{
+    return (int) $bits & PG_WAITING_NOTICE_KEEP_ON_WAIT_AGAIN;
+}
+
+/**
+ * The SET item that clears the called bit, written in the same UPDATE that
+ * puts a number back to waiting.
+ *
+ * @return string
+ */
+function pg_waiting_notices_wait_again_sql()
+{
+    return 'notices = notices & ' . PG_WAITING_NOTICE_KEEP_ON_WAIT_AGAIN;
+}
+
+/**
+ * The SMS and WhatsApp reference of a notice. The outbox drops a message
+ * whose reference it has seen, so a called notice carries its call time:
+ * a number called anew after waiting again gets a reference of its own,
+ * while one call keeps one. Pure.
+ *
+ * @param array  $ticket id, called_at
+ * @param string $kind
+ * @return string at most 64 characters
+ */
+function pg_waiting_notice_reference($ticket, $kind)
+{
+    $reference = 'queue:' . (int) $ticket['id'] . ':' . $kind;
+
+    return ($kind === 'called') ? $reference . ':' . (int) ($ticket['called_at'] ?? 0) : $reference;
 }
 
 /**
@@ -641,6 +705,7 @@ function pg_waiting_notify($ticket, $place, $kind, $extra = array())
         return false;
     }
 
+    // Mirrors pg_waiting_notice_due() in SQL, so two requests claim it once.
     if ((db_q("UPDATE waiting_tickets SET notices = notices | ? WHERE id = ? AND (notices & ?) = 0", array($bit, (int) $ticket['id'], $bit)) === false)
         || (mysqli_affected_rows(db::$con) < 1)) {
         return false;
@@ -654,7 +719,7 @@ function pg_waiting_notify($ticket, $place, $kind, $extra = array())
         'link'   => pg_waiting_ticket_link(pg_waiting_page_url(), $ticket['id'], pg_waiting_ticket_token($ticket['id'], $ticket['joined_at'], pg_booking_key())),
     );
     $text = pg_waiting_notice_text($kind, $notices['texts'][$kind] ?? '', $values);
-    $reference = 'queue:' . (int) $ticket['id'] . ':' . $kind;
+    $reference = pg_waiting_notice_reference($ticket, $kind);
 
     if ($channel === 'email') {
         return (bool) email(array(
