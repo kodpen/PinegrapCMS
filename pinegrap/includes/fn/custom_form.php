@@ -3258,18 +3258,20 @@ function pg_cf_rule_texts($value)
     return $out;
 }
 
-// -1, 0 or 1 for two numbers (a decimal comma too) or two ISO dates (with a
-// time or without), null for anything else.
+// -1, 0 or 1 for two numbers (a decimal comma too), two ISO dates (with a
+// time or without) or two times of day (HH:MM, seconds optional, as a time
+// control posts them), null for anything else.
 function pg_cf_rule_compare($a, $b)
 {
-    $num = '/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/';
-    $day = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/';
+    $num  = '/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/';
+    $day  = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/';
+    $time = '/^\d{2}:\d{2}(?::\d{2})?$/';
     if (preg_match($num, $a) && preg_match($num, $b)) {
         $x = (float)str_replace(',', '.', $a);
         $y = (float)str_replace(',', '.', $b);
         return ($x < $y) ? -1 : (($x > $y) ? 1 : 0);
     }
-    if (preg_match($day, $a) && preg_match($day, $b)) {
+    if ((preg_match($day, $a) && preg_match($day, $b)) || (preg_match($time, $a) && preg_match($time, $b))) {
         $c = strcmp(str_replace('T', ' ', $a), str_replace('T', ' ', $b));
         return ($c < 0) ? -1 : (($c > 0) ? 1 : 0);
     }

@@ -12,7 +12,7 @@ module: custom_form
 ## How is a condition decided?
 - `pg_cf_rule_holds($rule, $values)` (pure): `$values` keyed by `pg_cf_rule_key()` of the field's name (trimmed, lower case). Answers `true`, `false`, or `null` when no condition's field is there.
 - A condition whose field is gone (or, for `shown_when`, names the field itself) asks nothing: it is left out; `any` with only gone fields is `null`, never `true`.
-- `is` / `is_not`: one of the answers, trimmed and without case (`pg_cf_rule_answers_match()`); with nothing given, `is_not` holds. `filled`: any non-blank value (a ticked box). `gt` / `lt`: numbers as numbers (a decimal comma too), ISO dates (with a time or not) as dates; anything else, or blank, does not hold (`pg_cf_rule_compare()`).
+- `is` / `is_not`: one of the answers, trimmed and without case (`pg_cf_rule_answers_match()`); with nothing given, `is_not` holds. `filled`: any non-blank value (a ticked box). `gt` / `lt`: numbers as numbers (a decimal comma too), ISO dates (with a time or not) as dates, times of day (`HH:MM`, seconds optional) as times; anything else, or blank, does not hold (`pg_cf_rule_compare()`).
 - `pg_cf_rule_verdict()` takes `$shown` / `$other` as `array('by_field' => …)` from `pg_cf_rule_answers()`, or one value for every named field (the first shape's callers). `shown_when` hides when it is `false`; `required_when` requires when it is `true`.
 - `pg_cf_shown_when_hidden()` keeps the cascade: a hidden field answers `''`, worked out from "all shown", only ever hiding more, so a cycle cannot flip.
 
