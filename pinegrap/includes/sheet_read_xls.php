@@ -551,6 +551,15 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
                 break;
             }
 
+            // Column widths, links and merged ranges are not read, and the
+            // library walks every column, cell or range they name (a COLINFO
+            // over 65,536 columns, a link over the whole sheet): the record
+            // is passed over as one the library does not know.
+            if (($code === SPREADSHEET_EXCEL_READER_TYPE_COLINFO) || ($code === SPREADSHEET_EXCEL_READER_TYPE_HYPER) || ($code === SPREADSHEET_EXCEL_READER_TYPE_MERGEDCELLS)) {
+                $this->data[$pos] = "\xFF";
+                $this->data[$pos + 1] = "\xFF";
+            }
+
             $record = substr($data, $pos + 4, $size);
             $pos += 4 + $size;
 

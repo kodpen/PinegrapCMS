@@ -434,3 +434,33 @@ function test_sheet_read_xls_dates_before_march_1900()
 	pg_assert_same('', $error, 'the file is read');
 	pg_assert_same(array(1 => '1900-01-01', 2 => '1900-02-28', 3 => '1900-03-01'), array_map('pg_sheet_date_text', $read));
 }
+
+// -- records the reader does not use -----------------------------------------
+
+// The library walks every column of a COLINFO record, every cell of a
+// HYPER record's range and every range a MERGEDCELLS record counts, though
+// the reader keeps none of it: 2,000 COLINFO records over 65,536 columns (a
+// 34 KB file) held the import for eight seconds, and one link over a
+// 65,536 x 256 range filled the memory.
+function test_sheet_read_xls_unused_records_cost_nothing()
+{
+	$cells = array();
+
+	for ($index = 0; $index < 2000; $index++) {
+		$cells[] = sheet_read_xls_test_record(0x7D, pack('vvvvvv', 0, 65535, 2000, 15, 0, 0));
+	}
+
+	$cells[] = sheet_read_xls_test_record(0x1B8, pack('vvvv', 0, 65535, 0, 255) . str_repeat("\0", 24));
+	$cells[] = sheet_read_xls_test_record(0xE5, pack('v', 65535) . str_repeat("\0", 8));
+	$cells[] = sheet_read_xls_test_record(0x203, pack('vvv', 0, 0, 16) . pack('d', 7));
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	$started = microtime(true);
+	list($read, $error) = sheet_read_xls_test_column($path);
+	$seconds = microtime(true) - $started;
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => '7'), $read, 'its one cell');
+	pg_assert_true($seconds < 1, 'read within a second (took ' . round($seconds, 2) . ' s)');
+}
