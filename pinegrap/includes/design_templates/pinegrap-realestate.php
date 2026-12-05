@@ -31,6 +31,13 @@
  * (_pg_tpl_contact_groups()); the staff send the new listings to it by
  * hand. There is no catalog: a home is not bought through a cart.
  *
+ * A viewing can also be taken at a free time on the booking page (the
+ * booking widget), beside the viewing request. The contact page shows the
+ * agency's offices (the Office Places collection) as cards with a search
+ * box, on a map once the Maps feature is on. Publish switches on what the
+ * template needs ('features') and makes the booking page's sample viewings
+ * and hours ('booking').
+ *
  * A listing is a record of the Listings form, a collection: the staff add
  * one on the new listing page and the lists show it at once, filtered by
  * the address (?deal=, ?type=, ?area=). A viewing or a valuation is a
@@ -94,6 +101,10 @@ $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, office hours, location')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, how to get here, parking, ferry, office')),
+    ),
+    'book_online' => array(
+        '#book-online' => array('book-online', lang('book a viewing, free time, viewing, see a home, book now')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -193,11 +204,33 @@ $realestate_css = implode("\n", array(
 
 return array(
     'name'        => lang('Real Estate Agency'),
-    'version'     => '1.0.3',
+    'version'     => '1.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // requests, the listings and the contact page are, and the contact
+    // page's map.
+    'features'    => array('forms', 'maps'),
+    // Sample viewings Publish makes while Settings › Bookings has no
+    // service (includes/fn/design_template_booking.php): free, the weekly
+    // hours of the staff member within the office hours.
+    'booking'     => array(
+        'services' => array(
+            array('name' => lang('Viewing of a flat'), 'minutes' => 30, 'price' => 0),
+            array('name' => lang('Viewing of a house or villa'), 'minutes' => 45, 'price' => 0),
+            array('name' => lang('Viewing of an office or shop'), 'minutes' => 30, 'price' => 0),
+        ),
+        'staff'    => array('hours' => array(
+            1 => array(array('09:00', '19:00')),
+            2 => array(array('09:00', '19:00')),
+            3 => array(array('09:00', '19:00')),
+            4 => array(array('09:00', '19:00')),
+            5 => array(array('09:00', '19:00')),
+            6 => array(array('10:00', '16:00')),
+        )),
+    ),
     'framework'   => 'bootstrap5',
     'order'       => 69,
     'icon'        => 'bi-house-door',
-    'description' => lang('An estate agency: homes to buy and to rent with a page each and filters by type and neighbourhood, five neighbourhoods, the agents, the services and fees, viewing and valuation requests the client follows from their account, listing alerts, Market News, an inbox, a staff area and a help center that searches the whole site.'),
+    'description' => lang('An estate agency: homes to buy and to rent with a page each and filters by type and neighbourhood, five neighbourhoods, the agents, the services and fees, viewing and valuation requests the client follows from their account, viewings booked online at a free time, the office on a map, listing alerts, Market News, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
     // before opening it, and change it later in the editor. The e-mails'
@@ -215,6 +248,7 @@ return array(
         lang('Homes to buy and to rent with a page each, filters by type and neighbourhood, and six sample listings the staff replace from a form.'),
         lang('Five neighbourhoods with a page each, the agents with the areas they know, the services and the fees, and a buyer\'s guide.'),
         lang('Viewing and valuation requests with their own page, status and the agent\'s messages, followed from the client\'s account.'),
+        lang('Viewings booked online at a free time with an agent, and the agency\'s offices on a map on the contact page.'),
         lang('Listing alerts by e-mail, Market News, an inbox, a staff area with the requests and a help center.'),
     ),
 
@@ -250,9 +284,10 @@ return array(
     ),
 
     // The template's own look: its pre- rules in one User Styles entry, and
-    // its two fonts.
+    // its two fonts. The Map of places block's rules (the cards' grid, the
+    // picture) come from the block's own family.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array(), $realestate_css),
+        'css'   => pg_design_template_user_styles(array('locations-map'), $realestate_css),
         'fonts' => json_encode($realestate_fonts),
     ),
 );

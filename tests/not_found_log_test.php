@@ -296,3 +296,28 @@ function test_not_found_log_binned_link_gives_way_to_what_answers()
 
 	pg_assert_same(array('a', 'e'), pg_not_found_log_pattern_open(array('a', 'b', 'c', 'd', 'e'), $out), 'a pattern is asked for a binned name and for a name nothing answers');
 }
+
+// A live short link whose page or file was deleted does not answer either:
+// router.php drops it (pg_short_link_destination_gone()) and goes on to the
+// page lookup and the * patterns, so the address keeps answering 404. The row
+// says the link has nothing to show, not that it handles the address.
+function test_not_found_log_link_to_a_deleted_destination_does_not_answer()
+{
+	$gone = pg_not_found_log_answer_take(null, 'short_link', array('id' => 6, 'recycled' => '0', 'destination_type' => 'page', 'page_name' => null));
+
+	pg_assert_same(array('state' => 'gone', 'id' => 6), $gone, 'a page link whose page was deleted');
+	pg_assert_same(array('state' => 'gone', 'id' => 7), pg_not_found_log_answer_take(null, 'short_link', array('id' => 7, 'recycled' => '0', 'destination_type' => 'file', 'file_name' => '')), 'a file link whose file was deleted');
+	pg_assert_same(array('state' => 'gone', 'id' => 8), pg_not_found_log_answer_take(null, 'short_link', array('id' => 8, 'recycled' => '0', 'destination_type' => 'product', 'page_name' => '')), 'a product link whose page was deleted');
+	pg_assert_same(array('state' => 'redirect', 'id' => 9), pg_not_found_log_answer_take(null, 'short_link', array('id' => 9, 'recycled' => '0', 'destination_type' => 'page', 'page_name' => 'about')), 'a page link whose page is there answers');
+	pg_assert_same(array('state' => 'redirect', 'id' => 10), pg_not_found_log_answer_take(null, 'short_link', array('id' => 10, 'recycled' => '0', 'destination_type' => 'url')), 'an address link answers');
+
+	pg_assert_same(array('state' => 'page', 'id' => 0), pg_not_found_log_answer_take($gone, 'page', array('name' => 'x')), 'a page with the name answers');
+	pg_assert_same(array('state' => 'file', 'id' => 0), pg_not_found_log_answer_take($gone, 'file', array('name' => 'x')), 'so does a file');
+
+	$binned = array('state' => 'binned', 'id' => 4);
+
+	pg_assert_same($gone, pg_not_found_log_answer_take($binned, 'short_link', array('id' => 6, 'recycled' => '0', 'destination_type' => 'page', 'page_name' => '')), 'the live link is the one to edit, not the binned one');
+	pg_assert_same($gone, pg_not_found_log_answer_take($gone, 'short_link', array('id' => 4, 'recycled' => '1')), 'a binned link does not take the name from it');
+
+	pg_assert_same(array('g'), pg_not_found_log_pattern_open(array('g'), array('g' => $gone)), 'a pattern is asked for the name');
+}

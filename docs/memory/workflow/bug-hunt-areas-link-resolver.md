@@ -14,7 +14,7 @@ description: The bug hunt of the link resolver (2026-12-04, area 88): the four f
 - Details: `platform/link-resolve-router-forms.md`.
 
 ## What became a bug issue?
-- #13374: the SEO pass reports `/en/about` (a language directory) as broken; the fix lies in `seo_links.php`.
+- #13374: the SEO pass reported `/en/about` (a language directory) as broken; fixed in `pg_seo_resolve_link()` (`platform/link-resolve-router-forms.md`).
 - #13376: the prototype viewer draws the new class `scheme` as broken (`includes/fn/prototype.php`).
 
 ## What was read clean?

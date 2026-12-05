@@ -8,10 +8,11 @@
  * products and the Journal; the categories, how it works, sell with us,
  * about, the questions and a gift guide; the makers' list with category
  * and city filters and a page per maker with its reviews; the shop (a
- * group per category and one per maker), the product, cart, checkout and
- * order pages when the shop is on; a maker's application and a help
- * request about an order, each followed from the account on its own page
- * with its messages; a contact page whose messages become conversations,
+ * group per category and one per maker), the product page with its
+ * reviews, the cart, checkout, order and Favourites pages when the shop is
+ * on; the market's Google reviews on the home page; a maker's application
+ * and a help request about an order, each followed from the account on its
+ * own page with its messages; a contact page whose messages become conversations,
  * the Journal (the blog, with the makers' stories) and its post page, a
  * newsletter, the sign-in and account pages, a staff area (the
  * applications, the help requests, the new maker, Journal and staff
@@ -199,7 +200,7 @@ $market_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marketplace'),
-    'version'     => '1.0.2',
+    'version'     => '1.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 77,
     'icon'        => 'bi-shop',
@@ -215,11 +216,17 @@ return array(
     'palettes'    => array('pine', 'terracotta', 'sunset'),
     'looks'       => array('organic', 'pill'),
 
+    // What Publish switches on when it is off: the shop (its pages, the
+    // product reviews and Favourites) and the designed forms (the makers,
+    // the applications and the help requests).
+    'features'    => array('commerce', 'forms'),
+
     // What the installer lists on the template's card, after the points
     // every template shares.
     'highlights'  => array(
         lang('Makers as a collection: a list with category and city filters, a page per maker with its story, its shop and its reviews, featured makers on the home page.'),
-        lang('With the shop on, one cart for every maker: a group per category and one per maker, each product in both.'),
+        lang('With the shop on, one cart for every maker: a group per category and one per maker, each product in both, reviews with stars under every product and a Favourites page for the pieces saved with the hearts.'),
+        lang('The market\'s Google rating and reviews on the home page once Google Reviews is set up.'),
         lang('Applications from makers and help requests about orders, each with its own page, status and messages, followed from the account.'),
         lang('A gift guide, the Journal with maker stories, a newsletter, an inbox, a staff area and a search that finds products, makers and pages.'),
     ),
