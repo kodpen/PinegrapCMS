@@ -196,10 +196,11 @@ $launch_css = implode("\n", array(
 
 return array(
     'name'        => lang('Phone Launch Site'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 74,
     'icon'        => 'bi-phone',
+    'features'    => array('forms', 'workspace'),
     'description' => lang('A maker\'s launch site for its new phone: three models with their features, camera, specifications and a compare table, a buy page and accessories with the shop on, trade-in and support requests the customer follows from their account, the Newsroom, a launch list, an inbox, a staff area and a help center that searches the whole site.'),
 
     // The theme the template is made for; the operator can pick another
