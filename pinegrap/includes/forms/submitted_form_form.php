@@ -132,6 +132,36 @@ function pg_submitted_form_radio_checked($option, $start)
 }
 
 /**
+ * The hidden field printed before a choice group that posts nothing when
+ * left empty, so the group is in the post either way. It goes first: a
+ * checked box or chosen option of the same name comes after it and replaces
+ * its empty value. A new submitted form needs it on a check box group, a
+ * radio group and a multiple pick list: sent back with an error elsewhere,
+ * a group missing from the post had no liveform entry and drew its default
+ * again, so an unticked default box came back ticked and was saved so. An
+ * existing one keeps it on check box groups only, as its save replaces only
+ * the fields found in the post and its required checks read the same. Pure.
+ *
+ * @param array $field  form_fields row: id, type, multiple
+ * @param bool $existing  The submitted form is saved already
+ * @return string  HTML, '' for none
+ */
+function pg_submitted_form_group_hidden_field($field, $existing)
+{
+    $type = (string) $field['type'];
+
+    if (
+        ($type === 'check box')
+        || (!$existing && ($type === 'radio button'))
+        || (!$existing && ($type === 'pick list') && ((int) ($field['multiple'] ?? 0) === 1))
+    ) {
+        return '<input type="hidden" name="' . h($field['id']) . '" />';
+    }
+
+    return '';
+}
+
+/**
  * The attributes an e-mail address field's box takes on the add and edit
  * screens: the browser checks the format and a phone opens its e-mail
  * keyboard without spelling fixes or a capital first letter. The server
@@ -402,7 +432,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 $output_fields .=
                     '<div class="col-12 md:col-6 lg:col-4 my-3 ' . $row_class . '">
                         <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
-                        ' . $liveform->output_field(array('type'=>'select', 'name'=>$name, 'id'=>$field['id'], 'value'=>$start_value, 'options'=>$pick_list_options, 'class'=>'form-control', 'size'=>$field['size'], 'multiple'=>$multiple)) . '
+                        ' . pg_submitted_form_group_hidden_field($field, $existing) . $liveform->output_field(array('type'=>'select', 'name'=>$name, 'id'=>$field['id'], 'value'=>$start_value, 'options'=>$pick_list_options, 'class'=>'form-control', 'size'=>$field['size'], 'multiple'=>$multiple)) . '
                         ' . $field_required . '
                     </div>';
 
@@ -423,6 +453,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
                 $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
+                        ' . pg_submitted_form_group_hidden_field($field, $existing) . '
                         <fieldset>
                             <legend class="form-label fs-md">' . h($field['label']) . '</legend>
                             ' . $output_options . '
@@ -471,16 +502,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // It goes before the fieldset, not right after the legend: Bootstrap
                 // floats the legend and clears only the element that follows it, so a
                 // hidden input there left the first option squeezed beside the legend.
-                // A new submitted form has no data to replace, so it needs none.
-                $output_hidden = '';
-
-                if ($existing) {
-                    $output_hidden = '<input type="hidden" name="' . $field['id'] . '" />';
-                }
-
+                // A new submitted form needs it too (pg_submitted_form_group_hidden_field()).
                 $output_fields .=
                     '<div class="col-12 my-3 ' . $row_class . '">
-                        ' . $output_hidden . '
+                        ' . pg_submitted_form_group_hidden_field($field, $existing) . '
                         <fieldset>
                             <legend class="form-label fs-md">' . h($field['label']) . '</legend>
                             ' . $output_options . '

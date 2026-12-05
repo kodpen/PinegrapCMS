@@ -70,3 +70,24 @@ function test_submitted_form_date_captions_name_their_boxes()
                         \' . $liveform->output_field'), 'no field box follows a caption without for');
 	pg_assert_true(substr_count($source, '<label class="form-label" for="\' . h($field[\'id\']) . \'">') >= 7, 'text box, text area, pick list, file upload, date, date and time and time captions point at the field');
 }
+
+// A group that posts nothing when left empty gets a hidden field before it:
+// without one, a new form sent back with an error elsewhere had no entry for
+// it and checked its default again, so an unticked default box was saved
+// ticked. The edit screen keeps it on check box groups only, as its save
+// and required checks take what the post holds.
+function test_submitted_form_group_hidden_field()
+{
+	$hidden = '<input type="hidden" name="7" />';
+
+	pg_assert_same($hidden, pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'check box', 'multiple' => 0), true), 'an existing form keeps a check box group in the post');
+	pg_assert_same($hidden, pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'check box', 'multiple' => 0), false), 'and so does a new one');
+	pg_assert_same($hidden, pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'radio button', 'multiple' => 0), false), 'a radio group on a new form');
+	pg_assert_same($hidden, pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'pick list', 'multiple' => 1), false), 'a multiple pick list on a new form');
+	pg_assert_same('', pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'radio button', 'multiple' => 0), true), 'not a radio group on an existing form');
+	pg_assert_same('', pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'pick list', 'multiple' => 0), false), 'not a single pick list, which always posts');
+	pg_assert_same('', pg_submitted_form_group_hidden_field(array('id' => 7, 'type' => 'text box', 'multiple' => 0), false), 'not a text box');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+	pg_assert_same(3, substr_count($source, "' . pg_submitted_form_group_hidden_field(\$field, \$existing) ."), 'the pick list, radio and check box groups print it');
+}
