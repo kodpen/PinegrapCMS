@@ -783,6 +783,16 @@ function test_mcp_client_session_ids()
 	pg_assert_false(pg_mcp_client_session_is_valid("a\r\nX-Injected: 1"), 'no line breaks into a header');
 	pg_assert_false(pg_mcp_client_session_is_valid('a b'));
 	pg_assert_false(pg_mcp_client_session_is_valid(''));
+	pg_assert_false(pg_mcp_client_session_is_valid("abc\n"), 'no line end after the id either');
+}
+
+// A pattern's $ also matches before a final line end, so a name or an id
+// that ends in one has to be refused on its own: a tool name goes into the
+// Mcp-Name header, where a line end cuts the request's headers short.
+function test_mcp_client_a_final_line_end_is_refused()
+{
+	pg_assert_same(null, pg_mcp_client_tool_normalise(array('name' => "search\n"), '{}'), 'a tool name ending in a line end');
+	pg_assert_same(null, pg_mcp_client_task(array('taskId' => "t\n")), 'a task id ending in a line end');
 }
 
 function test_mcp_client_headers_strip_line_breaks()

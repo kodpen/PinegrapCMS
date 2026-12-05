@@ -922,7 +922,7 @@ function pg_mcp_client_sse_address($url) {
 // A session id as the transport allows it: visible ASCII only.
 function pg_mcp_client_session_is_valid($session) {
 
-	return is_string($session) && ($session !== '') && (strlen($session) <= 255) && (bool)preg_match('/^[\x21-\x7E]+$/', $session);
+	return is_string($session) && ($session !== '') && (strlen($session) <= 255) && (bool)preg_match('/^[\x21-\x7E]+$/D', $session);
 
 }
 
@@ -1157,7 +1157,7 @@ function pg_mcp_client_tool_normalise($tool, $schema_json) {
 
 	$name = isset($tool['name']) ? (string)$tool['name'] : '';
 
-	if (($name === '') || (strlen($name) > 128) || !preg_match('/^[A-Za-z0-9_.\/-]+$/', $name)) {
+	if (($name === '') || (strlen($name) > 128) || !preg_match('/^[A-Za-z0-9_.\/-]+$/D', $name)) {
 
 		return null;
 
@@ -1261,7 +1261,7 @@ function pg_mcp_client_task($result) {
 
 	$id = $result['taskId'];
 
-	if (($id === '') || (strlen($id) > 255) || !preg_match('/^[^\x00-\x1F\x7F]+$/u', $id)) {
+	if (($id === '') || (strlen($id) > 255) || !preg_match('/^[^\x00-\x1F\x7F]+$/Du', $id)) {
 
 		return null;
 
