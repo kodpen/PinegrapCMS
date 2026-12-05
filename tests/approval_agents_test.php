@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 // Function definitions only: nothing in these files runs a query when loaded.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_agents.php');
 
 function test_approval_agents_allowed_only_by_hand_and_by_a_person()
@@ -126,4 +127,31 @@ function test_approval_agents_asked_once_by_their_approval()
 	pg_assert_contains("ws_agent_after_send(\$viewer, \$channel, \$message_id, \$body, '', false, array('skip' => \$skip['agents']))", $messages, 'registry agents skipped');
 	pg_assert_contains('!$skip[\'claude\'] && function_exists(\'ws_claude_after_send\')', $messages, 'Claude skipped');
 	pg_assert_contains('!$skip[\'ai\'] && function_exists(\'ws_ai_after_send\')', $messages, 'Pinegrap AI skipped');
+}
+
+function test_approval_agent_note_clean_mentions_nobody()
+{
+	// The note is quoted in the asker's name in the channel's result line.
+	$note = ws_approval_agent_note_clean("Looks fine <@user:3>,\n ask @ahmet or @herkes; mail ops@example.com");
+
+	pg_assert_same(false, ws_message_everyone($note));
+	pg_assert_same(0, preg_match('/<@|(?<![\p{L}\p{N}@.<-])@\w/u', $note));
+	pg_assert_true(strpos($note, 'ops@example.com') !== false);
+	pg_assert_same(255, mb_strlen(ws_approval_agent_note_clean(str_repeat('ğ', 300))));
+}
+
+function test_approval_agents_never_asked_where_a_guest_reads_along()
+{
+	pg_assert_true(ws_approval_agents_offered_in(array('kind' => 'public'), false, false));
+	pg_assert_true(ws_approval_agents_offered_in(array('kind' => 'thread'), false, false));
+	pg_assert_same(false, ws_approval_agents_offered_in(array('kind' => 'guest'), false, false));
+	pg_assert_same(false, ws_approval_agents_offered_in(array('kind' => 'private'), true, false));
+	pg_assert_same(false, ws_approval_agents_offered_in(array('kind' => 'thread'), false, true));
+	pg_assert_same(false, ws_approval_agents_offered_in(null, false, false));
+
+	// The options every check reads (the form, ws_approval_input(), the API
+	// and an agent's answer) go through it.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/approval_agents.php');
+	$start = strpos($source, 'function ws_approval_agent_options(');
+	pg_assert_true(strpos(substr($source, $start, 900), 'ws_approval_agents_offered_in(') !== false);
 }

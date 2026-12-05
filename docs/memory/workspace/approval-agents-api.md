@@ -20,3 +20,7 @@ description: Agents asked to approve over the external API (AE4, #9584): the age
 ## What does the line under the card say once an agent answered?
 - `ws_approval_agent_decide()` closes the agent's request as answered with no message; `ws_agent_request_replied()` counts an answered request whose `ai_state` carries an approval as a reply (#9584), so the line reads "@handle answered" and `no_answer` stays false, never "saw it · no answer needed".
 - Tests: `tests/workspace_api_approval_agents_test.php`.
+
+## Where may an agent not be asked or answer?
+- Where a guest reads along (a guest room, a shared channel, a discussion of one): `ws_approval_agent_options()` is empty there through `ws_approval_agents_offered_in()`, as the form shows none, so a create call naming one gets the 422 and a pending agent's answer is refused (#13578).
+- An agent's note is kept by `ws_approval_agent_note_clean()`: the result line quotes it in the asker's name, so it mentions nobody (#13578).
