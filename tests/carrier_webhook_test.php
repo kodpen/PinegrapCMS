@@ -331,3 +331,39 @@ function test_carrier_webhook_by_hand_card_row_shows_the_address()
 	pg_assert_true($waiting !== '', 'a by-hand driver still has a webhook line');
 	pg_assert_false(strpos($waiting, 'carrier_webhook.php') !== false, 'no address before a key exists');
 }
+
+function test_carrier_webhook_switched_off_address_stays_refused_without_an_offence()
+{
+	// Switching off drops the key and remembers it, so the service's old
+	// webhook (one its remove failed for, or a by-hand one still in its
+	// panel) answers 403 once a new key exists instead of a wrong key, an
+	// offence that bans the service's address at the firewall.
+	$dropped = pg_carrier_webhook_dropped(array('webhook_id' => 'wh-1', 'webhook_key' => 'k1k1k1k1'));
+	pg_assert_same(null, $dropped['webhook_id']);
+	pg_assert_same(null, $dropped['webhook_key']);
+	pg_assert_true(pg_carrier_webhook_key_retired($dropped['webhook_retired'], 'k1k1k1k1'));
+	pg_assert_false(pg_carrier_webhook_key_retired($dropped['webhook_retired'], 'k2k2k2k2'));
+	pg_assert_false(pg_carrier_webhook_key_retired($dropped['webhook_retired'], ''));
+	pg_assert_false(pg_carrier_webhook_key_retired($dropped['webhook_retired'], array('k1k1k1k1')));
+	pg_assert_false(pg_carrier_webhook_key_retired('', 'k1k1k1k1'));
+
+	$again = pg_carrier_webhook_dropped(array('webhook_key' => 'k2k2k2k2', 'webhook_retired' => $dropped['webhook_retired']));
+	pg_assert_true(pg_carrier_webhook_key_retired($again['webhook_retired'], 'k1k1k1k1'), 'older keys are kept');
+	pg_assert_true(pg_carrier_webhook_key_retired($again['webhook_retired'], 'k2k2k2k2'));
+
+	$none = pg_carrier_webhook_dropped(array());
+	pg_assert_false(array_key_exists('webhook_retired', $none), 'nothing to remember');
+
+	$retired = '';
+
+	for ($index = 1; $index <= PG_CARRIER_WEBHOOK_RETIRED_KEPT + 2; $index++) {
+		$retired = pg_carrier_webhook_dropped(array('webhook_key' => 'key' . $index, 'webhook_retired' => $retired))['webhook_retired'];
+	}
+
+	pg_assert_false(pg_carrier_webhook_key_retired($retired, 'key1'), 'only the last few are kept');
+	pg_assert_true(pg_carrier_webhook_key_retired($retired, 'key' . (PG_CARRIER_WEBHOOK_RETIRED_KEPT + 2)));
+
+	$receive = pg_test_function_source('pg_carrier_webhook_receive');
+	pg_assert_contains('pg_carrier_webhook_key_retired(', $receive);
+	pg_assert_false(strpos(pg_test_function_source('pg_carrier_webhook_sync'), "'webhook_key' => null") !== false, 'every drop remembers the key');
+}
