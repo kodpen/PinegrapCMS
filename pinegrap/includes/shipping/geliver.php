@@ -723,6 +723,7 @@ function pg_label_geliver_create($shipment, $account)
     }
 
     $log = array('Geliver shipment ' . $id . ' opened.');
+    $latest = $read['data'];
     $offers = isset($read['data']['offers']) ? $read['data']['offers'] : array();
     $offer = pg_label_geliver_offer($offers, $service);
 
@@ -743,6 +744,10 @@ function pg_label_geliver_create($shipment, $account)
 
         $again = pg_label_geliver_api('GET', '/shipments/' . $id, $account);
 
+        if ($again['ok']) {
+            $latest = $again['data'];
+        }
+
         if ($again['ok'] && isset($again['data']['offers'])) {
             $offers = $again['data']['offers'];
             $offer = pg_label_geliver_offer($offers, $service);
@@ -750,10 +755,24 @@ function pg_label_geliver_create($shipment, $account)
     }
 
     if ($offer === null) {
+        // Geliver keeps the reason it could make no offer (an address it
+        // cannot place, a parcel no carrier takes) on the shipment.
+        $reason = array();
+
+        if (!empty($latest['hasError'])) {
+            foreach (array('lastErrorCode', 'lastErrorMessage') as $name) {
+                if (isset($latest[$name]) && is_scalar($latest[$name]) && (trim((string) $latest[$name]) !== '')) {
+                    $reason[] = trim((string) $latest[$name]);
+                }
+            }
+        }
+
+        $reason = $reason ? ' (' . implode(' ', $reason) . ')' : '';
+
         return array(
             'success' => false,
-            'error'   => ($service !== '') ? lang('Geliver made no offer of the chosen service for this shipment.') : lang('Geliver made no offer for this shipment.'),
-            'log'     => array_merge($log, array('No offer was accepted; the shipment stays unpaid at Geliver.')),
+            'error'   => (($service !== '') ? lang('Geliver made no offer of the chosen service for this shipment.') : lang('Geliver made no offer for this shipment.')) . $reason,
+            'log'     => array_merge($log, array('No offer was accepted; the shipment stays unpaid at Geliver.' . $reason)),
             'raw'     => $read['raw'],
         );
     }

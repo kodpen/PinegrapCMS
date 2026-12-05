@@ -708,3 +708,31 @@ function test_carrier_label_geliver_create_reads_the_shipment_the_purchase_left_
 	pg_assert_same('ptt', $answer['carrier']);
 	pg_assert_same(carrier_label_geliver_test_pdf(), $answer['label']);
 }
+
+// A shipment Geliver could make no offer for keeps its reason in
+// lastErrorMessage; the error said only that no offer was made.
+function test_carrier_label_geliver_no_offer_says_geliver_s_reason()
+{
+	$none = json_decode(carrier_label_geliver_test_fixture('shipment_offers'), true);
+	$none['data']['offers']['cheapest'] = null;
+	$none['data']['offers']['list'] = array();
+	$none['data']['hasError'] = true;
+	$none['data']['lastErrorCode'] = 'E1132';
+	$none['data']['lastErrorMessage'] = 'Alıcı ilçesi boş.';
+
+	carrier_label_geliver_test_stub(array('POST /shipments' => array(array(200, json_encode($none)))));
+
+	$answer = pg_label_call('geliver', 'create', array(carrier_label_geliver_test_shipment(), carrier_label_geliver_test_account()));
+	carrier_label_geliver_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear']);
+	pg_assert_contains('(E1132 Alıcı ilçesi boş.)', $answer['error']);
+
+	$none['data']['hasError'] = false;
+	carrier_label_geliver_test_stub(array('POST /shipments' => array(array(200, json_encode($none)))));
+	$answer = pg_label_call('geliver', 'create', array(carrier_label_geliver_test_shipment(), carrier_label_geliver_test_account()));
+	carrier_label_geliver_test_done();
+
+	pg_assert_false(strpos($answer['error'], 'E1132'), 'an error Geliver no longer reports is not shown');
+}
