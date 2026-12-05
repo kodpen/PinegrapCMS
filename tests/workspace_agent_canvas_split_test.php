@@ -210,6 +210,25 @@ function test_workspace_canvas_split_measures()
 	pg_assert_same(null, ws_canvas_split_bbox($nodes[2], array()), 'a hidden group draws nothing');
 	$near(array(2, 2, 25, 25), ws_canvas_split_bbox($nodes[3], array()), 'a group joins its children through their transforms');
 	$near(array(0, 10 - 9.05, 25, 30 + 2.12), ws_canvas_split_bbox($nodes[4], array()), 'tspans moved by dy and dx');
+
+	$icons = new DOMDocument();
+	$icons->loadXML('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><symbol id="sq" viewBox="0 0 24 24"><rect width="24" height="24"/></symbol>'
+		. '<symbol id="wide" viewBox="0 0 24 12"><rect width="24" height="12"/></symbol><symbol id="plain"><rect width="5" height="5"/></symbol>'
+		. '<symbol id="stretch" viewBox="0 0 24 12" preserveAspectRatio="none"><rect width="24" height="12"/></symbol>'
+		. '<use href="#sq" x="10" y="10" width="48" height="48"/><use href="#wide" x="10" y="10" width="48" height="48"/>'
+		. '<use href="#stretch" width="48" height="48"/><use href="#sq"/><use href="#plain" x="1" y="1"/></svg>');
+	$by_id = array();
+
+	foreach ($icons->getElementsByTagName('symbol') as $n) {
+		$by_id[$n->getAttribute('id')] = $n;
+	}
+
+	$uses = $icons->getElementsByTagName('use');
+	$near(array(10, 10, 58, 58), ws_canvas_split_bbox($uses->item(0), $by_id), 'a symbol drawn to the size of its use');
+	$near(array(10, 22, 58, 46), ws_canvas_split_bbox($uses->item(1), $by_id), 'kept in proportion, centred');
+	$near(array(0, 0, 48, 48), ws_canvas_split_bbox($uses->item(2), $by_id), 'or stretched');
+	$near(array(50, 0, 150, 100), ws_canvas_split_bbox($uses->item(3), $by_id), 'without a size, the whole viewport');
+	$near(array(1, 1, 6, 6), ws_canvas_split_bbox($uses->item(4), $by_id), 'a symbol without a viewBox as drawn');
 }
 
 // One SVG as a layer per element on a new canvas.

@@ -721,13 +721,52 @@ function ws_canvas_split_bbox($node, $ids, $depth = 0)
                 return null;
             }
 
-            $inner = ($target->localName === 'symbol') ? ws_canvas_split_children_box($target, $ids, $depth + 1)
+            $inner = ($target->localName === 'symbol') ? ws_canvas_split_through(ws_canvas_split_children_box($target, $ids, $depth + 1), ws_canvas_split_symbol_matrix($target, $node))
                 : ws_canvas_split_through(ws_canvas_split_bbox($target, $ids, $depth + 1), ws_canvas_split_transform($target->getAttribute('transform')));
 
             return ws_canvas_split_through($inner, array(1, 0, 0, 1, $num('x'), $num('y')));
         default:
             return in_array($node->localName, ws_canvas_split_defs(), true) ? null : ws_canvas_split_children_box($node, $ids, $depth + 1);
     }
+}
+
+/**
+ * The matrix a use draws a symbol's contents through: its viewBox fitted to
+ * the use's width and height (the symbol's, else the whole viewport), as
+ * preserveAspectRatio says; none for a symbol without a viewBox.
+ *
+ * @param DOMElement $symbol
+ * @param DOMElement $use
+ * @return float[]
+ */
+function ws_canvas_split_symbol_matrix($symbol, $use)
+{
+    $vb = ws_canvas_svg_numbers($symbol->getAttribute('viewBox'));
+
+    if ((count($vb) !== 4) || ($vb[2] <= 0) || ($vb[3] <= 0)) {
+        return array(1, 0, 0, 1, 0, 0);
+    }
+
+    // A size left out is 100%: the root's viewBox, or its own size.
+    $root = $use->ownerDocument->documentElement;
+    $view = ws_canvas_svg_numbers($root->getAttribute('viewBox'));
+    $view = ((count($view) === 4) && ($view[2] > 0) && ($view[3] > 0)) ? array($view[2], $view[3])
+        : array(ws_canvas_split_number($root->getAttribute('width')) ?: 300, ws_canvas_split_number($root->getAttribute('height')) ?: 150);
+    $w = ws_canvas_split_number($use->getAttribute('width')) ?: (ws_canvas_split_number($symbol->getAttribute('width')) ?: $view[0]);
+    $h = ws_canvas_split_number($use->getAttribute('height')) ?: (ws_canvas_split_number($symbol->getAttribute('height')) ?: $view[1]);
+    $fit = preg_split('/\s+/', trim($symbol->getAttribute('preserveAspectRatio')));
+
+    if ($fit[0] === 'none') {
+        return array($w / $vb[2], 0, 0, $h / $vb[3], -$vb[0] * $w / $vb[2], -$vb[1] * $h / $vb[3]);
+    }
+
+    $align = preg_match('/^x(Min|Mid|Max)Y(Min|Mid|Max)$/', $fit[0], $m) ? $m : array('', 'Mid', 'Mid');
+    $k = (($fit[1] ?? '') === 'slice') ? max($w / $vb[2], $h / $vb[3]) : min($w / $vb[2], $h / $vb[3]);
+    $share = array('Min' => 0, 'Mid' => 0.5, 'Max' => 1);
+    $tx = ($w - $vb[2] * $k) * $share[$align[1]] - $vb[0] * $k;
+    $ty = ($h - $vb[3] * $k) * $share[$align[2]] - $vb[1] * $k;
+
+    return array($k, 0, 0, $k, $tx, $ty);
 }
 
 /**
