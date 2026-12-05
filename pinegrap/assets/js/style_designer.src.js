@@ -1781,6 +1781,11 @@ const StyleDesigner = (function () {
         return true;
     }
 
+    // A table question (board N3): <table data-pg-table="id">.
+    function _cfIsTableQ(n) {
+        return _cfTagOf(n) === 'table' && _cfHasAttr(n, 'data-pg-table');
+    }
+
     function _cfIsCheck(node) {
         var it = _cfInputType(node);
         return it === 'checkbox' || it === 'radio';
@@ -1988,7 +1993,7 @@ const StyleDesigner = (function () {
         })(root);
 
         var out = [];
-        (function walk(n, legend, fieldset) {
+        (function walk(n, legend, fieldset, table) {
             if (!n) return;
             var tag = _cfTagOf(n);
             if (tag === 'fieldset' && Array.isArray(n.children)) {
@@ -1998,17 +2003,21 @@ const StyleDesigner = (function () {
                     if (_cfTagOf(n.children[i]) === 'legend') { legend = n.children[i]; break; }
                 }
             }
+            // A table question's row is a radio group of its own; the
+            // legend around the table stays its title.
+            if (_cfIsTableQ(n)) table = n;
+            if (table && tag === 'tr') fieldset = n;
             if (_cfIsFormControl(n)) {
                 var id = _cfNodeAttr(n, 'id') || '';
                 out.push({
                     node: n, tag: tag, itype: _cfInputType(n), check: _cfIsCheck(n),
                     name: _cfControlName(n), id: id,
                     label: (id && labels[id]) ? labels[id] : null,
-                    legend: legend, fieldset: fieldset
+                    legend: legend, fieldset: fieldset, table: table
                 });
             }
-            if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset); });
-        })(root, null, null);
+            if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset, table); });
+        })(root, null, null, null);
         return out;
     }
 
@@ -2019,6 +2028,16 @@ const StyleDesigner = (function () {
         var owner = lead || c.node;
         var rec = (owner.props && owner.props._cf) || {};
         var cfLabel = String(rec.label || '').trim();
+        // A table question's row: its statement, listed as "Table · Row"
+        // (pg_cf_table_row_label()).
+        if (c.check && c.table && _cfTagOf(c.fieldset) === 'tr') {
+            var rowHead = _cfTableRowHead(c.fieldset);
+            var rowText = _cfTableRowClean(rowHead ? _cfNodeText(rowHead) : '');
+            if (rowText !== '') {
+                var title = c.legend ? _cfNodeText(c.legend) : '';
+                return { el: rowHead, kind: 'row', row: rowText, text: title !== '' ? title + ' · ' + rowText : rowText };
+            }
+        }
         if (c.check) {
             if (c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
             if (cfLabel !== '')                           return { el: null,     kind: 'cf',     text: cfLabel };
@@ -2250,7 +2269,8 @@ const StyleDesigner = (function () {
      * and they can rename it in the panel.
      */
     function _cfSuggestFieldName(c, taken) {
-        var base = _cfSlugName(_cfLabelSource(c).text);
+        var suggestSrc = _cfLabelSource(c);
+        var base = _cfSlugName(suggestSrc.row || suggestSrc.text);
         if (!base) {
             base = (c.tag === 'select') ? 'secim' : (c.tag === 'textarea' ? 'mesaj'
                  : (c.check ? (c.itype === 'radio' ? 'tercih' : 'onay') : 'alan'));
@@ -2280,7 +2300,7 @@ const StyleDesigner = (function () {
      * Idempotent. Returns true when anything changed.
      */
     function _cfEnsureNames(root, sid) {
-        var touched = false;
+        var touched = _cfTableSync(root);
         var list    = _cfControls(root);
         var taken   = {};
         list.forEach(function (c) { if (c.name) taken[c.name.toLowerCase()] = true; });
@@ -2633,7 +2653,8 @@ const StyleDesigner = (function () {
         var settings = _cfPageSettings();
 
         var labelHint;
-        if (src.kind === 'legend')      labelHint = _sdT('Read from the group\'s <code>&lt;legend&gt;</code>; what you type here is written there.');
+        if (src.kind === 'row')         labelHint = _sdT('Read from the row\'s statement in the table; what you type here is written there. The lists show the table\'s title before it.');
+        else if (src.kind === 'legend') labelHint = _sdT('Read from the group\'s <code>&lt;legend&gt;</code>; what you type here is written there.');
         else if (src.kind === 'label')  labelHint = _sdT('Read from the <code>&lt;label&gt;</code> bound to the control; what you type here is written there.');
         else if (src.kind === 'cf')     labelHint = _sdT('There is no label element; this name is used in the submission lists and in the email.');
         else                            labelHint = _sdT('There is no label element. Enter the name that appears in the submission lists and in the email.');
@@ -2641,7 +2662,7 @@ const StyleDesigner = (function () {
         var html = '<div class="sd-cf-panel" data-node="' + esc(node._id) + '">';
 
         html += row(_sdT('Form label'),
-            '<input type="text" class="form-control form-control-sm sd-cf-label" maxlength="255" value="' + esc(src.text) + '"' +
+            '<input type="text" class="form-control form-control-sm sd-cf-label" maxlength="255" value="' + esc(src.kind === 'row' ? src.row : src.text) + '"' +
                 ' placeholder="' + esc(name) + '">' + _cfHint(labelHint));
 
         html += row(_sdT('Field Name'),
@@ -2812,6 +2833,26 @@ const StyleDesigner = (function () {
                 '<input type="text" class="form-control form-control-sm sd-cf-scale-right" maxlength="80" value="' + esc(scaleEnds[1]) + '">' +
                 _cfHint(esc(_sdT('The answer is the number chosen; e-mails and record pages show it as 7 / 10.'))));
         }
+        // A table question (board N3): its rows and columns, each a list.
+        var tableAt = (fieldKind && fieldKind.is === 'table') ? _cfTableAt(w.tree, ruleLead) : null;
+        if (tableAt) {
+            var tqList = function (cls, items, itemLabel, addLabel, min) {
+                var h = '';
+                items.forEach(function (t, i) {
+                    h += '<div class="input-group input-group-sm mb-1">' +
+                         '<input type="text" class="form-control ' + cls + '" data-i="' + i + '" maxlength="200" value="' + esc(t) + '"' +
+                            ' aria-label="' + esc(itemLabel) + ' ' + (i + 1) + '">' +
+                         '<button type="button" class="btn btn-outline-secondary ' + cls + '-del" data-i="' + i + '"' + (items.length <= min ? ' disabled' : '') +
+                            ' title="' + esc(_sdT('Remove')) + '" aria-label="' + esc(_sdT('Remove')) + '"><span class="bi bi-x-lg"></span></button></div>';
+                });
+                return h + '<button type="button" class="btn btn-sm btn-outline-primary ' + cls + '-add"><span class="bi bi-plus-lg me-1"></span>' + esc(addLabel) + '</button>';
+            };
+            html += row(_sdT('Rows'), tqList('sd-cf-tq-row',
+                _cfTableParts(tableAt.table).rows.map(function (tr) { var th = _cfTableRowHead(tr); return th ? _cfNodeText(th) : ''; }),
+                _sdT('Row'), _sdT('Add row'), 1));
+            html += row(_sdT('Columns'), tqList('sd-cf-tq-col', _cfTableCols(tableAt.table), _sdT('Column'), _sdT('Add column'), 2) +
+                _cfHint(esc(_sdT('Each row is a field of its own, listed as "Table · Row"; the columns are its answers. A required table asks every row.'))));
+        }
         // "Require this field if" and "Show this field if" (board C1): up to
         // three condition rows on the other fields of the form. On the site a
         // shown rule hides the field's row and the server drops its value.
@@ -2868,11 +2909,16 @@ const StyleDesigner = (function () {
 
     var CF_RATING_SHAPES = ['star', 'heart', 'number'];
 
-    // The control's kind: a rating {is, count 3..10, shape} or a scale
-    // {is, from 0|1, to 5..10, left, right}; null for any other control.
+    // The control's kind: a rating {is, count 3..10, shape}, a scale
+    // {is, from 0|1, to 5..10, left, right} or a table question's row
+    // {is, table, row}; null for any other control.
     function _cfKindOf(lead) {
         var k = _cfRulesOf(lead).kind;
         if (!k || typeof k !== 'object' || _cfInputType(lead) !== 'radio') return null;
+        if (k.is === 'table') {
+            var tid = _cfTableIdClean(k.table);
+            return tid ? { is: 'table', table: tid, row: _cfTableRowClean(k.row) } : null;
+        }
         if (k.is === 'scale') {
             var to = parseInt(k.to, 10);
             if (isNaN(to)) to = 10;
@@ -2970,6 +3016,249 @@ const StyleDesigner = (function () {
         var gone = kids.filter(function (k) { return out.indexOf(k) === -1; });
         row.children = out;
         return gone;
+    }
+
+    /* ── A table question (board N3) ─────────────────────────────────────
+       A <table data-pg-table="id">: the head the answers (columns), each
+       body row a statement and a radio group of its own whose options are
+       the columns. Each row's first radio carries the kind
+       {is: 'table', table: id, row: statement}; twin of pg_cf_kind_clean(). */
+
+    // A table question's id (pg_cf_table_id_clean()).
+    function _cfTableIdClean(v) {
+        return (typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v)) ? v : '';
+    }
+
+    // A row's statement: plain, one line, at most 200 characters
+    // (pg_cf_table_row_clean()).
+    function _cfTableRowClean(v) {
+        if (typeof v !== 'string') return '';
+        return v.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    }
+
+    function _cfTableUid() {
+        return Math.random().toString(36).slice(2, 8);
+    }
+
+    function _cfTableKids(n, tag) {
+        return ((n && n.children) || []).filter(function (k) { return _cfTagOf(k) === tag; });
+    }
+
+    // The head row, the body and its rows of a table question.
+    function _cfTableParts(table) {
+        var head = _cfTableKids(table, 'thead')[0], body = _cfTableKids(table, 'tbody')[0] || null;
+        return { headRow: head ? (_cfTableKids(head, 'tr')[0] || null) : null, body: body,
+                 rows: body ? _cfTableKids(body, 'tr') : [] };
+    }
+
+    // The answers: the head's column cells, in order.
+    function _cfTableCols(table) {
+        var p = _cfTableParts(table);
+        return p.headRow ? _cfTableKids(p.headRow, 'th').map(_cfNodeText) : [];
+    }
+
+    // A body row's statement cell (<th scope="row">), or null.
+    function _cfTableRowHead(tr) {
+        return _cfTableKids(tr, 'th')[0] || null;
+    }
+
+    // A body row's radios, one a cell, in column order.
+    function _cfTableRadios(tr) {
+        var out = [];
+        _cfTableKids(tr, 'td').forEach(function (td) {
+            (td.children || []).forEach(function (k) { if (_cfInputType(k) === 'radio') out.push(k); });
+        });
+        return out;
+    }
+
+    // The table question a node stands in within `root`: {table, tr}, tr
+    // null outside a row; null when it stands in none.
+    function _cfTableAt(root, node) {
+        var hit = null;
+        (function walk(n, table, tr) {
+            if (!n || hit) return;
+            if (_cfIsTableQ(n)) table = n;
+            if (table && _cfTagOf(n) === 'tr') tr = n;
+            if (n === node) { if (table) hit = { table: table, tr: tr }; return; }
+            (n.children || []).forEach(function (c) { walk(c, table, tr); });
+        })(root, null, null);
+        return hit;
+    }
+
+    // Whether a node stands in a table question, climbing its parents.
+    function _cfInTableQ(n) {
+        for (var i = 0; n && i < 5; i++) {
+            if (_cfIsTableQ(n)) return true;
+            var found = _sdAnyParent(n);
+            n = found && found.parent;
+        }
+        return false;
+    }
+
+    // An answer's head cell.
+    /* @pg-site-output */
+    function _cfTableHeadCell(text) {
+        return createNode('semantic', { tag: 'th', text: text, customName: _sdT('Header cell'),
+            _attrs: [{ name: 'scope', value: 'col' }] });
+    }
+
+    // One answer of a row: its radio and the label the whole cell is.
+    /* @pg-site-output */
+    function _cfTableCell(name, oid, value, required) {
+        var attrs = [{ name: 'type', value: 'radio' }, { name: 'name', value: name }, { name: 'value', value: value }];
+        if (required) attrs.push({ name: 'required', value: '' });
+        return createNode('semantic', { tag: 'td', customName: _sdT('Cell') }, [
+            createNode('semantic', { tag: 'input', cssClass: 'form-check-input', id: oid, _attrs: attrs }),
+            createNode('semantic', { tag: 'label', text: value, customName: _sdT('Label'), _attrs: [{ name: 'for', value: oid }] })
+        ]);
+    }
+
+    // A body row: its statement, then a radio named `name` for every answer.
+    /* @pg-site-output */
+    function _cfTableRow(tid, text, name, cols, required) {
+        var stem = tid + '_' + _cfTableUid();
+        var cells = [createNode('semantic', { tag: 'th', cssClass: 'fw-normal', text: text, customName: _sdT('Row'),
+            _attrs: [{ name: 'scope', value: 'row' }] })];
+        cols.forEach(function (col, i) { cells.push(_cfTableCell(name, stem + '_' + i, col, required)); });
+        var tr = createNode('semantic', { tag: 'tr', customName: _sdT('Row') }, cells);
+        _cfRec(_cfTableRadios(tr)[0]).rules = { kind: { is: 'table', table: tid, row: text } };
+        return tr;
+    }
+
+    // A field name for a new row, from its statement, that no field of the
+    // form has (compared as the database compares names).
+    function _cfTableRowName(root, text) {
+        var taken = {};
+        _cfControls(root).forEach(function (c) { if (c.name) taken[_cfNameFold(c.name)] = true; });
+        var base = _cfSlugName(text) || 'satir', name = base, i = 2;
+        while (taken[_cfNameFold(name)]) { name = base + '_' + i; i++; }
+        return name;
+    }
+
+    // A text none of `list` has: `base` and a number from `n` on.
+    function _cfTableFresh(list, base, n) {
+        var t = base + ' ' + n;
+        while (list.indexOf(t) !== -1) { n++; t = base + ' ' + n; }
+        return t;
+    }
+
+    /**
+     * Change a table question's rows or columns: op 'row-add', 'row-set',
+     * 'row-del', 'col-add', 'col-set' or 'col-del', `i` the row's or the
+     * column's place, `text` its new text. A column is one cell in every
+     * row, so every row keeps the same answers; a removed row's field leaves
+     * the form as any removed field does. At least one row and two columns
+     * stay, and two columns never share a text (it is the stored answer).
+     * Returns whether the table changed.
+     */
+    /* @pg-site-output */
+    function _cfTableEdit(root, table, op, i, text) {
+        var p = _cfTableParts(table);
+        if (!p.headRow || !p.body) return false;
+        var tid = _cfTableIdClean(_cfNodeAttr(table, 'data-pg-table'));
+        var cols = _cfTableCols(table);
+        var heads = _cfTableKids(p.headRow, 'th');
+        var required = p.rows.some(function (tr) { return _cfTableRadios(tr).some(function (r) { return _cfHasAttr(r, 'required'); }); });
+        var t = _cfTableRowClean(text);
+        if (op === 'row-add') {
+            var rt = t || _sdT('Statement {var}', p.rows.length + 1);
+            p.body.children.push(_cfTableRow(tid, rt, _cfTableRowName(root, rt), cols, required));
+            return true;
+        }
+        if (op === 'row-set') {
+            var tr = p.rows[i];
+            if (!tr || t === '') return false;
+            var th = _cfTableRowHead(tr);
+            if (th) _cfSetNodeText(th, t);
+            var lead = _cfTableRadios(tr)[0];
+            if (lead) {
+                var rr = _cfRulesOf(lead);
+                rr.kind = { is: 'table', table: tid, row: t };
+                _cfWriteRules(lead, rr);
+            }
+            return true;
+        }
+        if (op === 'row-del') {
+            if (p.rows.length <= 1 || !p.rows[i]) return false;
+            p.body.children.splice(p.body.children.indexOf(p.rows[i]), 1);
+            return true;
+        }
+        if (op === 'col-add') {
+            var ct = (t && cols.indexOf(t) === -1) ? t : _cfTableFresh(cols, _sdT('Answer'), cols.length + 1);
+            p.headRow.children.push(_cfTableHeadCell(ct));
+            p.rows.forEach(function (row) {
+                var first = _cfTableRadios(row)[0];
+                var name = first ? (_cfNodeAttr(first, 'name') || '') : '';
+                var req = first ? _cfHasAttr(first, 'required') : required;
+                row.children.push(_cfTableCell(name, tid + '_' + _cfTableUid() + '_' + cols.length, ct, req));
+            });
+            return true;
+        }
+        if (op === 'col-set') {
+            if (!heads[i] || t === '' || (cols.indexOf(t) !== -1 && cols.indexOf(t) !== i)) return false;
+            _cfSetNodeText(heads[i], t);
+            p.rows.forEach(function (row) {
+                var td = _cfTableKids(row, 'td')[i];
+                (td && td.children || []).forEach(function (k) {
+                    if (_cfInputType(k) === 'radio') _cfSetAttr(k, 'value', t);
+                    else if (_cfTagOf(k) === 'label') _cfSetNodeText(k, t);
+                });
+            });
+            return true;
+        }
+        if (op === 'col-del') {
+            if (cols.length <= 2 || !heads[i]) return false;
+            p.headRow.children.splice(p.headRow.children.indexOf(heads[i]), 1);
+            p.rows.forEach(function (row) {
+                var td = _cfTableKids(row, 'td')[i];
+                if (!td) return;
+                var wasLead = _cfTableRadios(row)[0];
+                row.children.splice(row.children.indexOf(td), 1);
+                // The row's kind and record live on its first radio.
+                var now = _cfTableRadios(row)[0];
+                if (now && wasLead && now !== wasLead && wasLead.props && wasLead.props._cf) {
+                    now.props._cf = wasLead.props._cf;
+                }
+            });
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Every table question of a form, before its names are checked: each
+     * row's first radio carries the kind with the statement drawn in the
+     * row, so the server lists the row as "Table · Row"; a copied table gets
+     * an id of its own. Returns whether anything changed.
+     */
+    function _cfTableSync(root) {
+        var touched = false, seen = {};
+        (function walk(n) {
+            if (!n) return;
+            if (_cfIsTableQ(n)) {
+                var tid = _cfTableIdClean(_cfNodeAttr(n, 'data-pg-table'));
+                if (!tid || seen[tid]) {
+                    tid = 't' + _cfTableUid();
+                    _cfSetAttr(n, 'data-pg-table', tid);
+                    touched = true;
+                }
+                seen[tid] = true;
+                _cfTableParts(n).rows.forEach(function (tr) {
+                    var first = _cfTableRadios(tr)[0];
+                    if (!first) return;
+                    var th = _cfTableRowHead(tr);
+                    var want = { is: 'table', table: tid, row: _cfTableRowClean(th ? _cfNodeText(th) : '') };
+                    var r = _cfRulesOf(first), k = r.kind;
+                    if (k && k.is === 'table' && k.table === want.table && k.row === want.row) return;
+                    r.kind = want;
+                    _cfWriteRules(first, r);
+                    touched = true;
+                });
+                return;
+            }
+            (n.children || []).forEach(walk);
+        })(root);
+        return touched;
     }
 
     /* ── The condition rows of a rule (board C1) ─────────────────────────
@@ -3391,6 +3680,11 @@ const StyleDesigner = (function () {
     function _cfWriteLabel(c, lead, text) {
         var src = _cfLabelSource(c, lead);
         text = String(text || '').trim();
+        if (src.kind === 'row') {
+            var rows = _cfTableParts(c.table).rows;
+            _cfTableEdit(null, c.table, 'row-set', rows.indexOf(c.fieldset), text);
+            return;
+        }
         if (src.el) { _cfSetNodeText(src.el, text); return; }
         _cfRec(lead).label = text;
     }
@@ -3550,6 +3844,13 @@ const StyleDesigner = (function () {
             // reorder; the server reads the first.
             if (_cfInputType(lead) === 'radio') {
                 _cfGroupOf(lead, w.tree).forEach(function (n) { _cfSetAttr(n, 'required', el.checked ? '' : null); });
+                // A required table question asks every row.
+                var reqTable = _cfTableAt(w.tree, lead);
+                if (reqTable) {
+                    _cfTableParts(reqTable.table).rows.forEach(function (tr) {
+                        _cfTableRadios(tr).forEach(function (n) { _cfSetAttr(n, 'required', el.checked ? '' : null); });
+                    });
+                }
             }
             commit(false);
         });
@@ -3692,6 +3993,31 @@ const StyleDesigner = (function () {
                 }, 'scale', true);
             });
         });
+        // A table question's rows and columns (_cfTableEdit()).
+        var tableEdit = function (op, i, text) {
+            var at = _cfTableAt(w.tree, _cfFieldLeadOf(node, w.tree));
+            if (!at) return;
+            saveState();
+            if (!_cfTableEdit(w.tree, at.table, op, i, text)) {
+                if (typeof renderProperties === 'function') renderProperties();
+                return;
+            }
+            if (!_cfTableAt(w.tree, selectedNode)) {
+                var firstRow = _cfTableParts(at.table).rows[0];
+                selectedNode = (firstRow && _cfTableRadios(firstRow)[0]) || selectedNode;
+            }
+            commit(true);
+        };
+        [['sd-cf-tq-row', 'row'], ['sd-cf-tq-col', 'col']].forEach(function (pair) {
+            host.querySelectorAll('input.' + pair[0]).forEach(function (el) {
+                el.addEventListener('change', function () { tableEdit(pair[1] + '-set', parseInt(el.getAttribute('data-i'), 10), el.value); });
+            });
+            host.querySelectorAll('.' + pair[0] + '-del').forEach(function (el) {
+                el.addEventListener('click', function () { tableEdit(pair[1] + '-del', parseInt(el.getAttribute('data-i'), 10), ''); });
+            });
+            var add = host.querySelector('.' + pair[0] + '-add');
+            if (add) add.addEventListener('click', function () { tableEdit(pair[1] + '-add', -1, ''); });
+        });
         _cfBindRuleRows(host, node, w, commit);
         on('sd-cf-folder', 'change', function (el) {
             _cfRec(lead).upload_folder_id = parseInt(el.value, 10) || 0;
@@ -3727,6 +4053,7 @@ const StyleDesigner = (function () {
         radiogroup: { label: _sdT('Radio group'),      control: 'group',    type: 'radio',          icon: 'bi-record-circle',            name: 'tercih' },
         rating:     { label: _sdT('Star rating'),      control: 'rating',   type: 'radio',          icon: 'bi-star-half',                name: 'puan' },
         scale:      { label: _sdT('Scale question'),   control: 'scale',    type: 'radio',          icon: 'bi-speedometer2',             name: 'olcek' },
+        table:      { label: _sdT('Table question'),   control: 'table',    type: 'radio',          icon: 'bi-table',                    name: 'tablo' },
         toggle:     { label: _sdT('Switch'),          control: 'check',    type: 'checkbox',       icon: 'bi-toggle-on',                name: 'anahtar', cssExtra: 'form-switch' },
         date:       { label: _sdT('Date'),            control: 'input',    type: 'date',           icon: 'bi-calendar-date',            name: 'tarih' },
         time:       { label: _sdT('Time'),             control: 'input',    type: 'time',           icon: 'bi-clock',                    name: 'saat' },
@@ -3747,7 +4074,7 @@ const StyleDesigner = (function () {
 
     // The palette's Form category, from the table above, in this order.
     var CF_PALETTE_ORDER = ['text', 'email', 'tel', 'number', 'url', 'password', 'textarea', 'select', 'multi',
-                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'scale', 'toggle', 'date', 'time', 'datetime', 'file',
+                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'scale', 'table', 'toggle', 'date', 'time', 'datetime', 'file',
                             'color', 'range', 'hidden', 'floating', 'label', 'group', 'step', 'submit', 'reset', 'captcha', 'form'];
 
     /**
@@ -3854,6 +4181,29 @@ const StyleDesigner = (function () {
                     createNode('semantic', { tag: 'div', cssClass: 'pg-scale-ends d-flex justify-content-between gap-3 small text-body-secondary mt-1', customName: _sdT('End texts') }, [
                         createNode('semantic', { tag: 'span', text: left, customName: _sdT('Left text') }),
                         createNode('semantic', { tag: 'span', cssClass: 'text-end', text: right, customName: _sdT('Right text') })
+                    ])
+                ]);
+            }
+            case 'table': {
+                // A table question (board N3): the head the answers, each
+                // body row a radio group of its own named after its
+                // statement; the kind sits on each row's first radio.
+                var tid = 't' + _cfTableUid();
+                var tCols = [_sdT('Disagree'), _sdT('Neutral'), _sdT('Agree')];
+                var tHead = [createNode('semantic', { tag: 'td', customName: _sdT('Cell') })];
+                tCols.forEach(function (col) { tHead.push(_cfTableHeadCell(col)); });
+                var tRows = [1, 2].map(function (n) {
+                    var st = _sdT('Statement {var}', n);
+                    return _cfTableRow(tid, st, _cfSlugName(st) || (def.name + '_' + n), tCols, false);
+                });
+                return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
+                    createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
+                    createNode('semantic', { tag: 'table', cssClass: 'table align-middle pg-table', customName: def.label,
+                        _attrs: [{ name: 'data-pg-table', value: tid }] }, [
+                        createNode('semantic', { tag: 'thead', customName: _sdT('Table Head') }, [
+                            createNode('semantic', { tag: 'tr', customName: _sdT('Header Row') }, tHead)
+                        ]),
+                        createNode('semantic', { tag: 'tbody', customName: _sdT('Table Body') }, tRows)
                     ])
                 ]);
             }
@@ -8048,6 +8398,12 @@ const StyleDesigner = (function () {
         // On the canvas a label's wrapper is the grid cell and a radio's
         // wrapper takes none, as the hidden radio takes none on the site.
         '.pg-scale > .sd-wrap { display:flex; } .pg-scale > .sd-wrap > .btn { flex:1 1 auto; } .pg-scale > .sd-wrap:has(> .btn-check) { position:absolute; }',
+        // A table question (board N3): the same text as the site's
+        // pg_cf_table_css() (includes/fn/custom_form_kind.php).
+        '.pg-table{clear:left}.pg-table thead th{text-align:center;font-weight:500}.pg-table td{position:relative;height:44px;min-width:44px;text-align:center;vertical-align:middle}.pg-table td input{position:relative;z-index:1;float:none;margin:0;width:1.25em;height:1.25em}.pg-table td label{position:absolute;inset:0;cursor:pointer;overflow:hidden;color:transparent;font-size:0}@media (max-width:575.98px){.pg-table thead{display:none}.pg-table,.pg-table tbody,.pg-table tr,.pg-table tbody th,.pg-table td{display:block;width:100%}.pg-table tr{border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);padding:.5rem .75rem;margin-bottom:.5rem}.pg-table tbody th{border:0;padding:0 0 .25rem;font-weight:600}.pg-table td{display:flex;align-items:center;gap:.5rem;height:auto;min-height:44px;padding:0;border:0;text-align:start}.pg-table td label{position:static;flex:1 1 auto;display:flex;align-items:center;min-height:44px;color:inherit;font-size:inherit}}',
+        // On the canvas a cell's radio and label stand in wrappers: the
+        // label stays in the cell's flow, so the radio can be picked.
+        '.pg-table td > .sd-wrap { display:inline-block; } .pg-table td > .sd-wrap > label { position:static; }',
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,
@@ -57679,7 +58035,7 @@ const StyleDesigner = (function () {
         var kind = _sdChoiceKind(n);
         if (!kind) return '';
         // A star rating's options are its numbers (Form Field: "How many").
-        if (kind === 'check' && (_cfRatingRowOf(n) || _cfScaleRowOf(n))) return '';
+        if (kind === 'check' && (_cfRatingRowOf(n) || _cfScaleRowOf(n) || _cfInTableQ(n))) return '';
         var list = _sdReadChoices(n);
 
         var rows = '';

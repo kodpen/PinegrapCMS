@@ -5720,6 +5720,7 @@
     "Statement file (CSV)": "Ekstre dosyası (CSV)",
     "Statement file (Excel, ODS or CSV)": "Ekstre dosyası (Excel, ODS ya da CSV)",
     "Statement of {var:1}": "{var:1} ekstresi",
+    "Statement {var}": "İfade {var}",
     "States": "Eyaletler/İller",
     "States/Provinces": "Eyaletler/İller",
     "Static": "Statik",
