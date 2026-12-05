@@ -177,3 +177,24 @@ function test_orders_list_country_exact_match()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
 	pg_assert_contains("pg_order_billing_country_exact_sql(", $source, 'the list uses the exact filter');
 }
+
+// An order with no country whose state is a province of a country with a
+// region map is that country's on the Sales map (pg_sales_map_country_code()),
+// so the country's exact link lists it too: by its state, never every order
+// without a country.
+function test_orders_list_country_exact_takes_orders_without_a_country()
+{
+	$resolve = function ($country, $state = '') {
+		if (trim((string) $country) === '') {
+			return in_array((string) $state, array('Istanbul', 'Ankara'), true) ? 'TR' : '';
+		}
+
+		return pg_test_order_country_resolve($country);
+	};
+
+	pg_assert_same(array('Istanbul', 'Ankara'), pg_order_country_empty_states('tr', array('Istanbul', 'Berlin', '', 'Ankara'), $resolve), 'the provinces of that country');
+	pg_assert_same(array(), pg_order_country_empty_states('DE', array('Istanbul', 'Berlin'), $resolve), 'none for a country without them');
+
+	pg_assert_same(" AND (orders.billing_country IN ('TR', 'Turkey'))", pg_order_billing_country_exact_where(array('TR', 'Turkey'), array()));
+	pg_assert_same(" AND ((orders.billing_country IN ('TR')) OR ((orders.billing_country = '') AND (orders.billing_state IN ('Istanbul', 'O\\'Hare'))))", pg_order_billing_country_exact_where(array('TR'), array('Istanbul', "O'Hare")));
+}
