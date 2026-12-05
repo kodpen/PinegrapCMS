@@ -273,14 +273,11 @@ function api_customers_list($params) {
 
 	}
 
-	if (isset($params['search']) && $params['search'] !== '') {
+	$search = api_customer_search_sql(isset($params['search']) ? $params['search'] : '', pg_list_search_turkish_charset());
 
-		$search = escape(escape_like($params['search']));
+	if ($search !== '') {
 
-		$where[] = "(contacts.first_name LIKE '%" . $search . "%'
-			OR contacts.last_name LIKE '%" . $search . "%'
-			OR contacts.email_address LIKE '%" . $search . "%'
-			OR contacts.member_id LIKE '%" . $search . "%')";
+		$where[] = $search;
 
 	}
 
@@ -346,6 +343,30 @@ function api_customers_list($params) {
 	}
 
 	api_ok_list($out, $limit, $next_cursor, $total);
+
+}
+
+// The ?search= condition, '' for no word: as the contact list searches, every
+// word (pg_list_search_terms()) has to be in the name, the e-mail address or
+// the member number, so a full name finds its contact; with $turkish (the
+// connection charset, pg_list_search_turkish_charset()) I and ı match as one
+// letter. Pure.
+function api_customer_search_sql($search, $turkish) {
+
+	$condition = pg_list_search_where(
+		pg_list_search_terms($search),
+		array('contacts.first_name', 'contacts.last_name', 'contacts.email_address', 'contacts.member_id'),
+		array(),
+		(string)$turkish
+	);
+
+	if ($condition['sql'] === '') {
+
+		return '';
+
+	}
+
+	return (string)pg_db_bind($condition['sql'], $condition['params'], 'escape');
 
 }
 
