@@ -281,3 +281,34 @@ function test_geo_db_refresh_message()
 	pg_assert_same('notice', pg_geo_db_refresh_message(array('status' => 'busy', 'version' => '', 'reason' => ''))['kind'], 'busy');
 	pg_assert_contains('&lt;b&gt;', pg_geo_db_refresh_message(array('status' => 'failed', 'version' => '', 'reason' => '<b>'))['text'], 'the reason escaped');
 }
+
+// A file shorter than its header's count (a build cut off by a full disk)
+// answers nothing rather than the last record it could read, which would
+// place every address past the cut in that record's country.
+function test_geo_search_refuses_a_cut_file()
+{
+	$dir = sys_get_temp_dir() . '/pg_geo_cut_' . bin2hex(random_bytes(4));
+	mkdir($dir);
+
+	$records = inet_pton('0.0.0.0') . '--' . inet_pton('1.0.0.0') . 'AU' . inet_pton('2.0.0.0') . 'FR' . inet_pton('3.0.0.0') . 'DE';
+	$header = PG_GEO_MAGIC . '4' . chr(4) . pack('N', 4) . "\0\0\0\0";
+
+	$whole = $dir . '/whole.dat';
+	file_put_contents($whole, $header . $records);
+	pg_assert_same('DE', pg_geo_db_search($whole, inet_pton('3.1.0.0')), 'the whole file');
+	pg_assert_true(pg_geo_db_file_complete($whole), 'the whole file is complete');
+
+	// The count says four records, two were written.
+	$cut = $dir . '/cut.dat';
+	file_put_contents($cut, $header . substr($records, 0, 12));
+	pg_assert_same('', pg_geo_db_search($cut, inet_pton('3.1.0.0')), 'past the cut');
+	pg_assert_same('', pg_geo_db_search($cut, inet_pton('1.1.0.0')), 'before the cut');
+	pg_assert_false(pg_geo_db_file_complete($cut), 'the cut file is not complete');
+	pg_assert_false(pg_geo_db_file_complete($dir . '/missing.dat'), 'no file');
+
+	foreach (glob($dir . '/*') as $file) {
+		unlink($file);
+	}
+
+	rmdir($dir);
+}

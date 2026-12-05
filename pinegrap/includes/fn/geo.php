@@ -599,6 +599,17 @@ function pg_geo_db_build($source, $dir, $version)
 
     $close(false);
 
+    // A write cut short (a full disk) leaves a file shorter than its count;
+    // the database there is kept instead.
+    clearstatcache();
+
+    foreach ($names as $name) {
+        if (!pg_geo_db_file_complete($dir . '/' . $name)) {
+            $close(true);
+            return $fail(lang('The location database could not be written in full. Check the free disk space.'));
+        }
+    }
+
     $meta = array(
         'source'   => 'db-ip',
         'version'  => (string) $version,

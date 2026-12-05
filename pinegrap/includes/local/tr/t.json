@@ -5683,6 +5683,7 @@
     "The local sale screen shows each price with its tax.": "Yerinde satış ekranı her fiyatı vergisiyle gösterir.",
     "The local sale screen shows prices without tax and adds the tax at the total.": "Yerinde satış ekranı fiyatları vergisiz gösterir ve vergiyi toplamda ekler.",
     "The location database could not be downloaded: {var:1}. The country Cloudflare sends is still used.": "Konum veritabanı indirilemedi: {var:1}. Cloudflare'in gönderdiği ülke yine de kullanılır.",
+    "The location database could not be written in full. Check the free disk space.": "Konum veritabanı tam yazılamadı. Boş disk alanını denetleyin.",
     "The location database is already the newest one.": "Konum veritabanı zaten en güncel sürümde.",
     "The location database is being downloaded by another request. Look again in a minute.": "Konum veritabanı başka bir istek tarafından indiriliyor. Bir dakika sonra yeniden bakın.",
     "The location database was downloaded ({var:1}).": "Konum veritabanı indirildi ({var:1}).",
