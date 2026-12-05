@@ -168,6 +168,19 @@ function test_not_found_log_leaves_out_a_live_page_whose_name_has_a_slash()
 	pg_assert_true(!pg_not_found_log_asks_named('', true, false), 'no name: no query');
 }
 
+// /handbook.pdf/ answers 404 where /handbook.pdf is a file: the stored form
+// drops the /, and no short link can take a file's name, so the row could
+// never be fixed. The named lookup asks the files too.
+function test_not_found_log_named_lookup_asks_pages_and_files()
+{
+	$source = not_found_log_test_source('includes/fn/not_found_log.php');
+	$start = strpos($source, 'function pg_not_found_log_page_named(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, 'FROM page WHERE page_name = ?') !== false, 'a page has the name');
+	pg_assert_true(strpos($body, 'FROM files WHERE name = ?') !== false, 'a file has the name');
+}
+
 function test_not_found_log_ai_fetcher_is_no_search_engine()
 {
 	if (!function_exists('waf_ai_bots')) {

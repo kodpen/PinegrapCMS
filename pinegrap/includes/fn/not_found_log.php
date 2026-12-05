@@ -201,7 +201,8 @@ function pg_not_found_log_is_prefetch($server)
  *              ?id=) of a page that is there, which no redirect fixes
  *   reshaped   the name is not the address as asked (a / at the end or
  *              doubled, which the stored form drops) and a page took part of
- *              the address (live_page) or has the name (page_answers): the
+ *              the address (live_page) or a page or file has the name
+ *              (page_answers): the
  *              slash variant of a live address failed, and a short link under
  *              the name would take the live address over
  *   prefetch   pg_not_found_log_is_prefetch()
@@ -266,7 +267,9 @@ function pg_not_found_log_asks_named($name, $reshaped, $live_page)
 }
 
 /**
- * True when a page has this name. Asked only when
+ * True when a page or a file has this name: /handbook.pdf/ is the slash
+ * variant of a live file as /blog/post/ is of a live page, and no short link
+ * can take a file's name either (check_name_availability()). Asked only when
  * pg_not_found_log_asks_named() says so; db_q(), not a db() helper, since
  * this runs inside output_error().
  *
@@ -276,6 +279,12 @@ function pg_not_found_log_asks_named($name, $reshaped, $live_page)
 function pg_not_found_log_page_named($name)
 {
     $result = db_q("SELECT 1 FROM page WHERE page_name = ? LIMIT 1", array((string) $name));
+
+    if (($result !== false) && (mysqli_num_rows($result) > 0)) {
+        return true;
+    }
+
+    $result = db_q("SELECT 1 FROM files WHERE name = ? LIMIT 1", array((string) $name));
 
     return ($result !== false) && (mysqli_num_rows($result) > 0);
 }
