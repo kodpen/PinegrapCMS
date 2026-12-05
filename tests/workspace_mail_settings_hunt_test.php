@@ -88,3 +88,51 @@ function test_workspace_mail_settings_connected_box_answers_through_its_account(
 	pg_assert_same('box', $password['values']['reply_via'], 'a password box sends through its own server');
 	pg_assert_same('smtp.gmail.com', $password['values']['smtp_host'], 'filled by the service');
 }
+
+// A box whose Mail service is changed: the servers fold under "Advanced" and
+// still post the old service's, so a Gmail box made a Yandex one went on
+// reading imap.gmail.com and believed mx.google.com's sender checks.
+function test_workspace_mail_settings_changed_service_takes_its_own_servers()
+{
+	$gmail = array('host' => 'imap.gmail.com', 'port' => '993', 'smtp_host' => 'smtp.gmail.com', 'smtp_port' => '465', 'auth_server' => 'mx.google.com',
+		'user' => 'a@example.com', 'password' => 'x', 'reply_via' => 'box', 'google_way' => 'password');
+	$yandex = ws_mail_box_input(workspace_mail_settings_hunt_box(array_merge($gmail, array('provider' => 'yandex'))));
+
+	pg_assert_true($yandex['ok'], 'saved');
+	pg_assert_same('imap.yandex.com', $yandex['values']['host'], 'the new service\'s IMAP server');
+	pg_assert_same('smtp.yandex.com', $yandex['values']['smtp_host'], 'its sending server');
+	pg_assert_same('', $yandex['values']['auth_server'], 'no checking server of another service');
+
+	$icloud = ws_mail_box_input(workspace_mail_settings_hunt_box(array_merge($gmail, array('provider' => 'icloud'))));
+
+	pg_assert_same(587, $icloud['values']['smtp_port'], 'the sending port goes with its server');
+
+	$zoho = ws_mail_box_input(workspace_mail_settings_hunt_box(array_merge($gmail, array('provider' => 'zoho'))));
+
+	pg_assert_same('mx.zohomail.com', $zoho['values']['auth_server'], 'the new service\'s checking server');
+
+	$kept = ws_mail_box_input(workspace_mail_settings_hunt_box(array_merge($gmail, array('provider' => 'gmail'))));
+
+	pg_assert_same('imap.gmail.com', $kept['values']['host'], 'the same service keeps its servers');
+
+	$own = ws_mail_box_input(workspace_mail_settings_hunt_box(array_merge($gmail, array('provider' => 'yandex', 'host' => 'imap.example.com', 'auth_server' => 'mx.example.com'))));
+
+	pg_assert_same('imap.example.com', $own['values']['host'], 'a server typed by hand stays');
+	pg_assert_same('mx.example.com', $own['values']['auth_server'], 'a checking server typed by hand stays');
+
+	$other = ws_mail_box_input(workspace_mail_settings_hunt_box(array_merge($gmail, array('provider' => 'other'))));
+
+	pg_assert_same('imap.gmail.com', $other['values']['host'], 'Another server shows its fields and keeps them');
+}
+
+// A Gmail box made a Microsoft one signed in with its account: the Gmail
+// sending server left in the folded field is no server typed by hand.
+function test_workspace_mail_settings_changed_service_with_an_account_answers_through_it()
+{
+	$checked = ws_mail_box_input(workspace_mail_settings_hunt_box(array('provider' => 'microsoft', 'connection_id' => '12', 'reply_via' => 'box',
+		'host' => 'imap.gmail.com', 'smtp_host' => 'smtp.gmail.com', 'smtp_port' => '465')));
+
+	pg_assert_true($checked['ok'], 'saved');
+	pg_assert_same('outlook.office365.com', $checked['values']['host'], 'Microsoft\'s server');
+	pg_assert_same('connection', $checked['values']['reply_via'], 'answers through the account');
+}

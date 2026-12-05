@@ -110,9 +110,29 @@ function ws_mail_box_input($input)
     $providers = ws_mail_providers();
     $provider = isset($providers[(string) ($input['provider'] ?? '')]) ? (string) $input['provider'] : '';
     $preset = ($provider !== '') ? $providers[$provider] : array('host' => '', 'port' => 993, 'auth_server' => '', 'smtp_host' => '', 'smtp_port' => 587);
-    $host = strtolower($line('host', $preset['host']));
-    $auth_server = strtolower($line('auth_server', $preset['auth_server']));
-    $port = (int) $line('port', (string) $preset['port']);
+    // A named service's servers fold under "Advanced" and still post what
+    // the box had: a value that is another service's own is what was left
+    // when the service was changed, and gives way to the chosen one's.
+    $left = function ($key) use ($line, $providers, $provider) {
+        $value = strtolower($line($key));
+
+        if (($value === '') || in_array($provider, array('', 'other'), true)) {
+            return false;
+        }
+
+        foreach ($providers as $other => $entry) {
+            if (($other !== $provider) && ((string) $entry[$key] !== '') && ($value === (string) $entry[$key])) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+    $host_left = $left('host');
+    $smtp_left = $left('smtp_host');
+    $host = $host_left ? (string) $preset['host'] : strtolower($line('host', $preset['host']));
+    $auth_server = $left('auth_server') ? (string) $preset['auth_server'] : strtolower($line('auth_server', $preset['auth_server']));
+    $port = $host_left ? (int) $preset['port'] : (int) $line('port', (string) $preset['port']);
     $after_fetch = (($input['after_fetch'] ?? '') === 'move') ? 'move' : 'seen';
     $connection_id = max(0, (int) ($input['connection_id'] ?? 0));
     // Gmail's "Sign in with: An app password" hides the account's select,
@@ -129,11 +149,11 @@ function ws_mail_box_input($input)
     // (ws_mail_box_save_check()): left on its own sending server with none
     // typed (the form's default), its answers leave through the account;
     // the service's server would be filled in and never signed into.
-    if (($connection_id > 0) && ($reply_via === 'box') && ($line('smtp_host') === '')) {
+    if (($connection_id > 0) && ($reply_via === 'box') && (($line('smtp_host') === '') || $smtp_left)) {
         $reply_via = 'connection';
     }
 
-    $smtp_host = ($reply_via === 'box') ? strtolower($line('smtp_host', $preset['smtp_host'])) : '';
+    $smtp_host = ($reply_via === 'box') ? ($smtp_left ? (string) $preset['smtp_host'] : strtolower($line('smtp_host', $preset['smtp_host']))) : '';
     $signature = ws_mail_signature_input($input['signature'] ?? '');
     $kept_in = (($input['kept_in'] ?? '') === 'mailbox') ? 'mailbox' : 'channel';
     $values = array(
@@ -154,7 +174,7 @@ function ws_mail_box_input($input)
         'move_folder' => ($after_fetch === 'move') ? $line('move_folder') : '',
         'reply_via'   => $reply_via,
         'smtp_host'   => $smtp_host,
-        'smtp_port'   => ($smtp_host !== '') ? (int) $line('smtp_port', (string) $preset['smtp_port']) : 0,
+        'smtp_port'   => ($smtp_host !== '') ? ($smtp_left ? (int) $preset['smtp_port'] : (int) $line('smtp_port', (string) $preset['smtp_port'])) : 0,
         'sent_copy'   => !empty($input['sent_copy']) ? 1 : 0,
         'sent_folder' => $line('sent_folder'),
         'read_sent'   => !empty($input['read_sent']) ? 1 : 0,
