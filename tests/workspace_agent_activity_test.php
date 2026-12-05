@@ -212,3 +212,19 @@ function test_workspace_agent_activity_where()
 	pg_assert_same('', ws_agent_activity_where(array(array('kind' => 'claude', 'id' => 1))), 'no registry agent, no condition');
 	pg_assert_same('', ws_agent_activity_where(array()));
 }
+
+function test_workspace_agent_activity_asked_again()
+{
+	$failed = array('id' => 20, 'status' => 'failed', 'message_id' => 10);
+	$rows = array(
+		array('id' => 31, 'status' => 'queued', 'message_id' => 10),
+		$failed,
+	);
+
+	pg_assert_true(ws_agent_activity_asked_again($failed, $rows), 'a newer waiting request on the same message: asked again already');
+	pg_assert_true(ws_agent_activity_asked_again($failed, array(array('id' => 31, 'status' => 'running', 'message_id' => 10))), 'a claimed one too');
+	pg_assert_true(!ws_agent_activity_asked_again($failed, array(array('id' => 31, 'status' => 'failed', 'message_id' => 10))), 'a newer failed one is not waiting');
+	pg_assert_true(!ws_agent_activity_asked_again($failed, array(array('id' => 31, 'status' => 'queued', 'message_id' => 11))), 'another message');
+	pg_assert_true(!ws_agent_activity_asked_again($failed, array($failed)), 'itself');
+	pg_assert_true(!ws_agent_activity_asked_again(array('message_id' => 0) + $failed, array(array('id' => 31, 'status' => 'queued', 'message_id' => 0))), 'wakes have no message');
+}

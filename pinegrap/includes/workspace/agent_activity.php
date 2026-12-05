@@ -415,6 +415,33 @@ function ws_agent_activity_actions($viewer, $row, $agent, $message_open = true, 
 }
 
 /**
+ * Whether a failed request was asked again already: a newer request of the
+ * same agent on the same message is still waiting or being answered. Its
+ * Ask again would queue a second one beside it. Pure.
+ *
+ * @param array   $row  ws_ai_requests: id, message_id
+ * @param array[] $rows the same agent's requests: id, status, message_id
+ * @return bool
+ */
+function ws_agent_activity_asked_again($row, $rows)
+{
+    $message_id = (int) ($row['message_id'] ?? 0);
+
+    if ($message_id <= 0) {
+        return false;
+    }
+
+    foreach ((array) $rows as $other) {
+        if (((int) ($other['message_id'] ?? 0) === $message_id) && ((int) ($other['id'] ?? 0) > (int) ($row['id'] ?? 0))
+            && (ws_agent_activity_bucket((string) ($other['status'] ?? '')) === 'waiting')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * Why a request's message may not be asked about again: it is gone, deleted,
  * or in an earlier version of a cleared conversation, which is kept as it
  * was. The sentence an answer to it meets (ws_message_parent_refusal()).
@@ -839,6 +866,15 @@ function ws_agent_activity_retry($viewer, $row, $agent)
         return lang('The channel no longer allows this agent.');
     }
 
+    // A second press, or a second person, while the first new request waits.
+    $newer = (array) db_items("SELECT id, status, message_id FROM ws_ai_requests
+        WHERE " . ws_agent_activity_where(array($agent)) . " AND message_id = '" . (int) $row['message_id'] . "' AND id > '" . (int) $row['id'] . "'
+            AND status IN ('queued', 'sent', 'running')");
+
+    if (ws_agent_activity_asked_again($row, $newer)) {
+        return lang('The agent is already being asked about this message again.');
+    }
+
     $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE " . ws_agent_activity_where(array($agent)) . " AND created_at > '" . (time() - 3600) . "'");
     $apps = array_values(array_filter(array_map(function ($candidate) {
         return (int) $candidate['app_id'];
@@ -931,14 +967,16 @@ function ws_agent_activity_block($self_url, $viewer, $agent, $counts, $form = nu
     }
 
     $lines = '';
+    $open = ws_agent_activity_open($agent);
 
-    foreach (ws_agent_activity_open($agent) as $row) {
+    foreach ($open as $row) {
         $state = ws_agent_request_state($row);
         $channel = ((int) $row['channel_id'] > 0) ? ws_channel((int) $row['channel_id']) : null;
         $place = ws_agent_activity_place($row, is_array($channel) ? (string) $row['channel_name'] : null, is_array($channel) && ws_can_read_channel($viewer, $channel));
         $failed = ((string) $row['status'] === 'failed');
         $may = ws_agent_activity_actions($viewer, $row, $agent, !$failed || (ws_agent_request_message_check($row) === ''),
             !$failed || (is_array($channel) && ws_can_post_channel($viewer, $channel)));
+        $may['retry'] = $may['retry'] && !ws_agent_activity_asked_again($row, $open);
         $asker = ((int) $row['requested_by'] > 0) ? ws_person_name((int) $row['requested_by']) : '';
         $button = function ($action, $label, $theme) use ($form, $row) {
             return ($form !== null)
