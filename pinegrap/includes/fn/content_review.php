@@ -135,7 +135,9 @@ function pg_content_review_next_date($today, $months)
     $month = (int) $day->format('n') + $months;
     $year += intdiv($month - 1, 12);
     $month = (($month - 1) % 12) + 1;
-    $last = (int) date('t', gmmktime(0, 0, 0, $month, 1, $year));
+    // gmdate(), as the time is midnight UTC: date() reads it in the site's zone,
+    // which west of UTC is still the month before.
+    $last = (int) gmdate('t', gmmktime(0, 0, 0, $month, 1, $year));
 
     return sprintf('%04d-%02d-%02d', $year, $month, min((int) $day->format('j'), $last));
 }
