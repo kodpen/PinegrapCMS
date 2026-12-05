@@ -1124,6 +1124,7 @@ function api_openapi_objects()
         'StoreState'   => 'api_store_state_schema',
         'StoreCountry' => 'api_store_country_schema',
         'StoreCountryState' => 'api_store_country_state_schema',
+        'StoreStateZoneChanges' => 'api_store_state_zone_changes_schema',
         'StoreCurrency' => 'api_store_currency_schema',
         'StoreArrivalDate' => 'api_store_arrival_date_schema',
         'StoreShipDateAdjustment' => 'api_store_ship_date_adjustment_schema',

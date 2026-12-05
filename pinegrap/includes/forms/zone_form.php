@@ -758,8 +758,8 @@ function pg_zone_form_delete_confirm($products, $methods, $stranded_products, $s
  * (get_valid_zones_for_destination(), get_tax_rate_for_address()), so a
  * zone with no country matches no address, whatever states it keeps: its
  * methods are never offered, a tax zone charges no tax. A state delete
- * leaves every country, so it empties none; it can widen a zone to the
- * whole country (pg_zone_form_state_widened_counts()).
+ * drops a country only from a zone that names no other state of it
+ * (pg_store_state_zone_changes()); Edit State names those zones itself.
  *
  * @param string $kind 'state' or 'country'
  * @param int    $id   the state's or the country's id
@@ -851,72 +851,6 @@ function pg_zone_form_member_delete_sentences($zones, $tax_zones, $emptied_zones
             'string' => '{var:1} tax zone{suffix:1} will have no country left and will charge no tax.',
             'vars' => array($emptied_tax_zones),
             'suffix' => array($emptied_tax_zones == 1 ? '' : 's'),
-        );
-    }
-
-    return $sentences;
-}
-
-/**
- * The shipping zones and tax zones a state delete widens to the whole
- * country: they list the state's country and name this state and no other
- * state of it, so once it is gone they name none of the country's states
- * and cover the whole country (pg_zone_address_zones(), owner poll 29).
- *
- * @param int $state_id
- * @return array list of (shipping zones, tax zones)
- */
-function pg_zone_form_state_widened_counts($state_id)
-{
-    $counts = array();
-
-    foreach (array(
-        array('zones_states_xref', 'zones_countries_xref', 'zone_id'),
-        array('tax_zones_states_xref', 'tax_zones_countries_xref', 'tax_zone_id'),
-    ) as $tables) {
-        list($states, $countries, $zone) = $tables;
-        $result = db_q("SELECT COUNT(DISTINCT named.$zone) FROM $states named
-            INNER JOIN states s ON s.id = named.state_id
-            INNER JOIN $countries c ON c.$zone = named.$zone AND c.country_id = s.country_id
-            WHERE named.state_id = ?
-            AND NOT EXISTS (SELECT 1 FROM $states other
-                INNER JOIN states os ON os.id = other.state_id
-                WHERE other.$zone = named.$zone AND os.country_id = s.country_id AND other.state_id != named.state_id)", array((int) $state_id));
-        $row = $result ? mysqli_fetch_row($result) : null;
-        $counts[] = $row ? (int) $row[0] : 0;
-    }
-
-    return $counts;
-}
-
-/**
- * The sentences a state Delete confirmation adds as lang() arguments for
- * the zones it widens to the whole country
- * (pg_zone_form_state_widened_counts()). Nothing when it widens none.
- *
- * @param int $zones     shipping zones that will cover the whole country
- * @param int $tax_zones tax zones that will tax the whole country
- * @return array list of lang() arguments, one per sentence
- */
-function pg_zone_form_state_widened_sentences($zones, $tax_zones)
-{
-    $zones = (int) $zones;
-    $tax_zones = (int) $tax_zones;
-    $sentences = array();
-
-    if ($zones > 0) {
-        $sentences[] = array(
-            'string' => '{var:1} shipping zone{suffix:1} will name no other state of the country and will then cover the whole country.',
-            'vars' => array($zones),
-            'suffix' => array($zones == 1 ? '' : 's'),
-        );
-    }
-
-    if ($tax_zones > 0) {
-        $sentences[] = array(
-            'string' => '{var:1} tax zone{suffix:1} will name no other state of the country and will then tax the whole country.',
-            'vars' => array($tax_zones),
-            'suffix' => array($tax_zones == 1 ? '' : 's'),
         );
     }
 
