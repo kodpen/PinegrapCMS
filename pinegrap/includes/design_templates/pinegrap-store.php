@@ -1393,14 +1393,18 @@ $pages[] = array_merge($sign_page('favourites', lang('favourites'), lang('Favour
 // registration folder, as the form's handler sends a visitor who is not
 // signed in to sign in first and would lose what was typed.
 $affiliate_step = function ($n, $title, $text) use ($el, $heading, $para, $span) {
-    return $el('li', 'd-flex gap-3 mb-4', $title, array(
-        $span((string)$n, 'flex-shrink-0 d-inline-flex align-items-center justify-content-center rounded-circle text-bg-primary fw-bold ps-step-number', lang('Number')),
-        $el('div', '', lang('Text'), array(
-            $heading('h3', $title, 'h6 fw-bold mb-1'),
-            $para($text, 'small text-body-secondary mb-0'),
+    return $el('li', 'col-12 col-md-4', $title, array(
+        $el('div', 'd-flex gap-3 h-100 p-4 rounded-4 bg-body-tertiary', lang('Step'), array(
+            $span((string)$n, 'flex-shrink-0 d-inline-flex align-items-center justify-content-center rounded-circle text-bg-primary fw-bold ps-step-number', lang('Number')),
+            $el('div', '', lang('Text'), array(
+                $heading('h3', $title, 'h6 fw-bold mb-1'),
+                $para($text, 'small text-body-secondary mb-0'),
+            )),
         )),
     ));
 };
+// The three steps in a row, then the form: the editor's layout of the form
+// brings its own centred card.
 $pages[] = array(
     'key'      => 'affiliate',
     'name'     => lang('affiliate-program'),
@@ -1413,23 +1417,15 @@ $pages[] = array(
         $page_header(lang('Affiliate Program'), lang('Recommend the store and earn a commission on every order your link brings.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
-                $row(array(
-                    $col(array(
-                        $el('div', 'card border-0 shadow-sm', lang('Form Card'), array(
-                            $el('div', 'card-body p-4 p-lg-5', lang('Card Body'), array($widget('affiliate_sign_up'))),
-                        )),
-                    ), '', '7'),
-                    $col(array(
-                        $el('div', 'p-4 border rounded-3 bg-body-tertiary', lang('How it works'), array(
-                            $heading('h2', lang('How it works'), 'h5 mb-4'),
-                            $rise($el('ol', 'list-unstyled mb-0', lang('Steps'), array(
-                                $affiliate_step(1, lang('Send the form'), lang('Your address, your website if you have one and the code you would like.')),
-                                $affiliate_step(2, lang('We approve your account'), lang('We write to you as soon as your application is approved.')),
-                                $affiliate_step(3, lang('Share your link'), lang('A visitor who comes through your link and orders earns you a commission.')),
-                            ))),
-                        )),
-                    ), '', '5'),
-                ), '4', '', 'g-lg-5'),
+                $el('div', 'mb-5', lang('How it works'), array(
+                    $heading('h2', lang('How it works'), 'h4 fw-bold mb-4'),
+                    $rise($el('ol', 'row g-3 g-lg-4 list-unstyled mb-0', lang('Steps'), array(
+                        $affiliate_step(1, lang('Send the form'), lang('Your address, your website if you have one and the code you would like.')),
+                        $affiliate_step(2, lang('We approve your account'), lang('We write to you as soon as your application is approved.')),
+                        $affiliate_step(3, lang('Share your link'), lang('A visitor who comes through your link and orders earns you a commission.')),
+                    ))),
+                )),
+                $widget('affiliate_sign_up'),
             )),
         )),
     ), false),

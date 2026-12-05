@@ -6,7 +6,7 @@ description: Store template 1.3.0 (TR8): Google Reviews as a home page section i
 ## What did 1.3.0 add?
 - `features`: `commerce`, `forms` (the newsletter, contact and staff forms). Publish switches on those that are off ([[design-template-features]]).
 - Home page: `google_reviews` right after the blog's posts, before the store's promises. The store has no sample testimonials, so the whole section (heading, rating, review cards, Google's attribution) is the widget's tree, under `has_reviews`: nothing shows until Google Reviews is connected and Google returns reviews ([[google-reviews-widget]]). Not a search section: Google's content is not indexed.
-- Page `affiliate` (address `affiliate-program`, Turkish `ortaklik-programi`): the Affiliate Sign Up Form widget `affiliate_sign_up` (`'tree' => 'starter'`, "Send Application", its own confirmation message) beside "How it works", three numbered steps that slide in (`$rise`, the store's first `_fx`).
+- Page `affiliate` (address `affiliate-program`, Turkish `ortaklik-programi`): the Affiliate Sign Up Form widget `affiliate_sign_up` (`'tree' => 'starter'`, "Send Application", its own confirmation message) under "How it works", three numbered steps in a row that slide in (`$rise`, the store's first `_fx`).
 - Links: "Affiliate Program" in the footer's My Account list and a card on My Account.
 
 ## Why is the page in the registration folder?
