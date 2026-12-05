@@ -236,3 +236,81 @@ function test_feedback_report_contact_scores_fill_placeholders()
 		pg_assert_same($case[0], $call[2][0], $label . ': the contact id comes first');
 	}
 }
+
+// Runs pg_feedback_report_read() in a PHP process of its own with db_q()
+// recording the SQL; answers the queries made, or null when PHP cannot be
+// started.
+function feedback_report_read_calls($grouping)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgfbrr');
+
+	if ($file === false) {
+		return null;
+	}
+
+	$script = '<?php' . "\n"
+		. 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');' . "\n"
+		. '$grouping = ' . var_export($grouping, true) . ';' . "\n"
+		. <<<'PHP'
+$GLOBALS['calls'] = array();
+function db_q($sql, array $params = array()) { $GLOBALS['calls'][] = $sql; return false; }
+function db_items($sql, $key_column = '') { return array(); }
+function db_item($sql) { return array(); }
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_sends.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/feedback_report.php');
+$report = pg_feedback_report_read(array('kind' => 1, 'survey' => 0), '', $grouping, array('2026-02'));
+echo json_encode(array('report' => $report, 'calls' => $GLOBALS['calls']));
+PHP;
+
+	file_put_contents($file, $script);
+	$out = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+
+	$decoded = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($decoded), 'the recorded run answered: ' . implode("\n", $out));
+
+	return is_array($decoded) ? $decoded : null;
+}
+
+function test_feedback_report_figures_count_every_send()
+{
+	// Grouped by service, the table holds the booking surveys only; the
+	// figures above it are of every survey of the report.
+	$report = array(
+		'cells' => array(array('k' => '4', 's' => '10', 'a' => '1', 'n' => '1')),
+		'whole' => array(
+			array('k' => '', 's' => '10', 'a' => '1', 'n' => '1'),
+			array('k' => '', 's' => '2', 'a' => '1', 'n' => '3'),
+			array('k' => '', 's' => '0', 'a' => '0', 'n' => '2'),
+		),
+	);
+	$total = pg_feedback_report_total(PG_FEEDBACK_NPS, $report);
+	pg_assert_same(6, $total['sent'], 'every send of the report');
+	pg_assert_same(4, $total['answered'], 'every answer of the report');
+	pg_assert_same(3, $total['low'], 'every low answer of the report');
+	pg_assert_same(-50, $total['sum']['score'], 'the NPS of every answer');
+
+	$plain = pg_feedback_report_total(PG_FEEDBACK_NPS, array('cells' => $report['cells'], 'whole' => null));
+	pg_assert_same(1, $plain['sent'], 'a grouping that leaves nothing out folds its own cells');
+
+	foreach (array('service' => true, 'staff' => true, 'touchpoint' => false, 'month' => false) as $grouping => $second) {
+		$run = feedback_report_read_calls($grouping);
+
+		if ($run === null) {
+			continue;
+		}
+
+		$whole = array_values(array_filter($run['calls'], function ($sql) {
+			return (strpos($sql, 'GROUP BY') !== false) && (strpos($sql, 'record_type') === false) && (strpos($sql, 'staff_user_id <>') === false);
+		}));
+		pg_assert_same(1, count($whole), $grouping . ': one count reads every send');
+		pg_assert_same($second ? array() : null, $run['report']['whole'], $grouping . ': the whole cells');
+	}
+}
