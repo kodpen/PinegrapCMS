@@ -14,7 +14,7 @@ description: Coworking 2.1.0 (TR28, #13496): the event calendar with a page per 
 
 ## What is the monthly membership?
 - `CW-OPEN-MONTHLY` "Open Membership, Renewed Monthly" in the Memberships group: the Open Membership's prices and points, `membership_days` 31 (a long month leaves no gap between charges), not shipped, `'recurring' => array('period' => 'Monthly')`.
-- The catalog's `recurring` key is read by `_pg_tpl_recurring_columns()` from the gym's step (TR19, #13484). Until that lands, Publish makes it a plain 31-day membership product.
+- The catalog's `recurring` key is read by `_pg_tpl_recurring_columns()` (`includes/fn/designer.php`, from the gym's step #13484).
 - Buy a Membership's How It Works gets a "Rather not buy every month?" box (search section `cw-monthly-renewal`); its header names the renewing plan.
 - My Account shows "My Subscriptions" and the `subscriptions` section (pause, resume, cancel) under `has_subscriptions`, as the gym's.
 
