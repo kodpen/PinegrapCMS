@@ -145,18 +145,59 @@ function ws_task_file_refs_map($task_ids)
 }
 
 /**
- * How many files each task tags, for the paper clip of a card and a row.
+ * How many files each task tags, for the paper clip of a card and a row: a
+ * file deleted since it was tagged is left out, as ws_task_files_read()
+ * leaves it out of the drawer's list.
  *
  * @param int[] $task_ids
  * @return array task id => count
  */
 function ws_task_files_count_map($task_ids)
 {
+    $refs = ws_task_file_refs_map($task_ids);
+    $file_ids = array();
+
+    foreach ($refs as $task_refs) {
+        foreach ($task_refs['file'] as $file_id) {
+            $file_ids[$file_id] = $file_id;
+        }
+    }
+
+    $existing = array();
+
+    if (!empty($file_ids)) {
+        foreach ((array) db_items("SELECT id FROM files WHERE id IN (" . implode(',', $file_ids) . ")") as $row) {
+            $existing[] = (int) $row['id'];
+        }
+    }
+
+    return ws_task_files_count_existing($refs, $existing);
+}
+
+/**
+ * The clip's count of each task from its file refs and the file ids that
+ * still have a row in files; a task left with none is left out.
+ *
+ * @param array $refs     ws_task_file_refs_map()
+ * @param int[] $existing
+ * @return array task id => count
+ */
+function ws_task_files_count_existing($refs, $existing)
+{
+    $alive = array_flip(array_map('intval', (array) $existing));
     $out = array();
 
-    foreach (ws_task_file_refs_map($task_ids) as $task_id => $refs) {
-        if (!empty($refs['file'])) {
-            $out[$task_id] = count($refs['file']);
+    foreach ((array) $refs as $task_id => $task_refs) {
+        $count = 0;
+
+        foreach ((array) ($task_refs['file'] ?? array()) as $file_id) {
+            if (isset($alive[(int) $file_id])) {
+                $count++;
+            }
+        }
+
+        if ($count > 0) {
+            $out[$task_id] = $count;
         }
     }
 

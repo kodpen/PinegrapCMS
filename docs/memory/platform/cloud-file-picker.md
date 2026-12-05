@@ -7,6 +7,8 @@ module: cloud_file_picker
 ## What does it do?
 - On `add_file.php` (Upload File), next to Select File(s): "Pick from Google Drive" / "Pick from OneDrive" / "Pick from Dropbox". Decided in #3180 (owner chose it; architect: download on the server, the normal upload rules, no schema).
 - The browser (`assets/js/cloud_file_picker.js`, bundle `cloud_file_picker.min.js`) opens the provider's picker and posts only `cloud_provider` + `cloud_choice` (Google: Drive file id; Dropbox: the Chooser's direct link, name, bytes) with the upload form's folder, description and design fields to `add_file.php?jsonreturn=true`. The answer is the usual JSON (`files`, `failed`).
+- After a stored file the browser goes to the config's `done`: `pg_send_to_url('view_folders.php?view=files')` from add_file.php, never the raw `#send_to` field (#13386: `send_to=javascript:…` ran script, an https address left the site).
+- OneDrive: a window closed before its token came back is a cancel, no error sentence (#13386).
 
 ## When is a provider shown?
 - Google: the Google app on Connected accounts is ready, has the option `picker_api_key` (a browser API key with the Picker API) and a client ID carrying the project number (`pg_cloud_picker_google_app_id()`), and the person has an active connection for purpose `file_picker`. App ready but not connected: a "Connect your Google Drive account" button (submit with `form=`, the hidden form after the upload form, return `add_file.php?picker_connect=1`).
