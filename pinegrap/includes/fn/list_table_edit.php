@@ -777,10 +777,14 @@ function pg_page_quick_type_write($user, $page, $type)
         create_or_update_page_type_record($type, $properties);
     }
 
+    // A layout edited for the old type is not drawn for the new one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
     $updated = db_q(
         "UPDATE page
         SET
             page_type = ?,
+            " . pg_layout_type_change_sql($current, $type) . "
             sitemap = IF(?, sitemap, 0),
             seo_analysis_current = '0',
             page_timestamp = UNIX_TIMESTAMP(),
