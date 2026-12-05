@@ -381,3 +381,16 @@ function test_oauth_state_is_carried_whole_or_refused()
 	pg_assert_false(pg_oauth_state_is_acceptable(array('a')), 'not a string');
 	pg_assert_true(pg_oauth_state_max() >= 2048, 'room for the states clients sign');
 }
+
+// A browser reads a backslash in an http(s) address as a slash, so
+// https://evil.com\.claude.ai/cb sends the code to evil.com while the
+// consent screen names "evil.com\.claude.ai" as where the answer goes. An
+// unencoded backslash is no URI character (RFC 3986), so it is refused.
+function test_oauth_redirect_registration_refuses_a_backslash()
+{
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable('https://evil.com\\.claude.ai/cb'), 'backslash in the host');
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable('https://claude.ai\\@evil.com/cb'), 'backslash before a user part');
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable('http://127.0.0.1\\.evil.com/cb'), 'backslash after a loopback name');
+	pg_assert_false(pg_oauth_redirect_uri_is_acceptable('cursor://anysphere.cursor-mcp\\oauth/cb'), 'backslash in an app address');
+	pg_assert_true(pg_oauth_redirect_uri_is_acceptable('https://claude.ai/api/mcp/auth_callback'), 'a plain address still passes');
+}
