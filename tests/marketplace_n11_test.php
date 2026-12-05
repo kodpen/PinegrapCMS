@@ -569,3 +569,23 @@ function test_marketplace_n11_product_without_a_price_is_refused_not_sent_at_zer
 	pg_assert_same(2, count($stock['skus']), 'an account that sends no price sends the stock of both');
 	pg_assert_same(array(), $stock['refused']);
 }
+
+// n11 writes its reasons as strings on some services and as objects on
+// others; a refused batch shows the words, never "Array".
+function test_marketplace_n11_rejected_batch_reads_reasons_given_as_objects()
+{
+	$submitted = mp_n11_task_handle(array('status' => 'REJECT', 'reasons' => array(
+		array('message' => 'Integrator name is missing'),
+		'Too many skus',
+	)), 3);
+
+	pg_assert_false($submitted['ok']);
+	pg_assert_same('Integrator name is missing; Too many skus', $submitted['error']);
+
+	$calls = array();
+	$read = mp_n11_read_task(n11_test_account(), '42', n11_test_fixed_transport(200,
+		json_encode(array('status' => 'REJECT', 'reasons' => array(array('errorMessage' => 'Task expired')))), $calls));
+
+	pg_assert_false($read['ok']);
+	pg_assert_same('Task expired', $read['error']);
+}

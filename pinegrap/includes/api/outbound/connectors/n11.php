@@ -548,10 +548,10 @@ function mp_n11_task_handle($data, $sent) {
 	// oddity in their reply into a batch permanently marked as failed.
 	if ($status === 'REJECT') {
 
-		$reasons = isset($data['reasons']) ? (array)$data['reasons'] : array();
+		$reasons = isset($data['reasons']) ? mp_n11_reason_text($data['reasons']) : '';
 
-		return mp_error($reasons
-			? implode('; ', $reasons)
+		return mp_error(($reasons !== '')
+			? $reasons
 			: lang('n11 refused the batch without saying why.'));
 
 	}
@@ -572,7 +572,7 @@ function mp_n11_task_handle($data, $sent) {
 // results map keyed by stockCode. n11 reports the task as PROCESSED even when
 // every line in it failed, so "finished" and "worked" are two different
 // questions and the caller is given both.
-function mp_n11_read_task($account, $task_id) {
+function mp_n11_read_task($account, $task_id, $transport = null) {
 
 	$task_id = trim((string)$task_id);
 
@@ -585,7 +585,7 @@ function mp_n11_read_task($account, $task_id) {
 	$result = mp_n11_call($account, 'POST', '/ms/product/task-details/page-query', array(
 		'taskId'   => (int)$task_id,
 		'pageable' => array('page' => 0, 'size' => 1000)
-	), 4194304);
+	), 4194304, $transport);
 
 	if (!$result['ok']) {
 
@@ -605,9 +605,9 @@ function mp_n11_read_task($account, $task_id) {
 
 	if ($status === 'REJECT') {
 
-		$reasons = isset($data['reasons']) ? (array)$data['reasons'] : array();
+		$reasons = isset($data['reasons']) ? mp_n11_reason_text($data['reasons']) : '';
 
-		return mp_error($reasons ? implode('; ', $reasons) : lang('n11 rejected the batch.'));
+		return mp_error(($reasons !== '') ? $reasons : lang('n11 rejected the batch.'));
 
 	}
 
