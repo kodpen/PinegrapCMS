@@ -511,7 +511,7 @@ function pg_label_shippo_customs($shipment, $account)
 
 /**
  * The rate to buy: the one of the service level asked for, else the
- * cheapest (by its amount in the account's currency). Pure.
+ * cheapest (pg_label_shippo_rate_amount()). Pure.
  *
  * @param mixed  $rates   a shipment's rates
  * @param string $service a service level token, '' for the cheapest
@@ -533,8 +533,7 @@ function pg_label_shippo_rate_pick($rates, $service)
             return $rate;
         }
 
-        $amount = pg_label_shippo_text($rate, 'amount_local');
-        $amount = is_numeric($amount) ? (float) $amount : (float) pg_label_shippo_text($rate, 'amount');
+        $amount = (float) pg_label_shippo_rate_amount($rate)['amount'];
 
         if (($cheapest === null) || ($amount < $cheapest[0])) {
             $cheapest = array($amount, $rate);
@@ -545,9 +544,31 @@ function pg_label_shippo_rate_pick($rates, $service)
 }
 
 /**
+ * What a rate costs: amount in currency, the price in the sender's country's
+ * currency that Shippo charges; amount_local is the same price in the
+ * recipient's country's currency and is read only when amount is missing.
+ * Pure.
+ *
+ * @param mixed $rate
+ * @return array amount (string, '' when none), currency
+ */
+function pg_label_shippo_rate_amount($rate)
+{
+    $amount = pg_label_shippo_text($rate, 'amount');
+    $currency = pg_label_shippo_text($rate, 'currency');
+
+    if (!is_numeric($amount) || ($currency === '')) {
+        $amount = pg_label_shippo_text($rate, 'amount_local');
+        $currency = pg_label_shippo_text($rate, 'currency_local');
+    }
+
+    return array('amount' => $amount, 'currency' => $currency);
+}
+
+/**
  * The quotes of a shipment's rates: one per service level token (the lower
- * when a token is listed twice), cheapest first, in the account's currency
- * (amount_local) when Shippo gives it, else the carrier's. Pure.
+ * when a token is listed twice), cheapest first, in the sender's currency
+ * (pg_label_shippo_rate_amount()). Pure.
  *
  * @param mixed $rates a shipment's rates
  * @return array list of service, carrier, amount (minor units), currency
@@ -562,13 +583,9 @@ function pg_label_shippo_rate_quotes($rates)
         }
 
         $token = isset($rate['servicelevel']) ? strtolower(pg_label_shippo_text($rate['servicelevel'], 'token')) : '';
-        $amount = pg_label_shippo_text($rate, 'amount_local');
-        $currency = pg_label_shippo_text($rate, 'currency_local');
-
-        if (!is_numeric($amount) || ($currency === '')) {
-            $amount = pg_label_shippo_text($rate, 'amount');
-            $currency = pg_label_shippo_text($rate, 'currency');
-        }
+        $price = pg_label_shippo_rate_amount($rate);
+        $amount = $price['amount'];
+        $currency = $price['currency'];
 
         if (($token === '') || !is_numeric($amount) || ((float) $amount < 0)) {
             continue;
@@ -766,9 +783,8 @@ function pg_label_shippo_test($account)
 }
 
 /**
- * What a bought rate costs: in the account's currency (amount_local) when
- * Shippo gives it, else the carrier's, as Shippo wrote it. A test label is
- * charged nothing. Pure.
+ * What a bought rate costs (pg_label_shippo_rate_amount()), as Shippo wrote
+ * it. A test label is charged nothing. Pure.
  *
  * @param array $rate        the rate bought
  * @param array $transaction the transaction that bought it
@@ -780,15 +796,9 @@ function pg_label_shippo_price($rate, $transaction)
         return array();
     }
 
-    $amount = pg_label_shippo_text($rate, 'amount_local');
-    $currency = pg_label_shippo_text($rate, 'currency_local');
+    $price = pg_label_shippo_rate_amount($rate);
 
-    if (!is_numeric($amount) || ($currency === '')) {
-        $amount = pg_label_shippo_text($rate, 'amount');
-        $currency = pg_label_shippo_text($rate, 'currency');
-    }
-
-    return pg_label_price_normalize(array('value' => $amount, 'currency' => $currency));
+    return pg_label_price_normalize(array('value' => $price['amount'], 'currency' => $price['currency']));
 }
 
 function pg_label_shippo_create($shipment, $account)

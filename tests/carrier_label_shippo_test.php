@@ -226,8 +226,10 @@ function test_carrier_label_shippo_create_gives_the_price_of_a_live_label()
 	pg_assert_true($answer['success'], $answer['error']);
 	pg_assert_same(array('value' => '11.90', 'currency' => 'EUR'), $answer['price'], 'the cheapest rate bought');
 
-	pg_assert_same(array('value' => '9.80', 'currency' => 'GBP'), pg_label_shippo_price(array('amount' => '11.90', 'currency' => 'EUR', 'amount_local' => '9.80', 'currency_local' => 'GBP'), array('test' => false)));
-	pg_assert_same(array('value' => '11.90', 'currency' => 'EUR'), pg_label_shippo_price(array('amount' => '11.90', 'currency' => 'EUR', 'amount_local' => '', 'currency_local' => ''), array()));
+	// amount is the sender's currency, the one Shippo charges; amount_local
+	// is the recipient's and is read only when amount is missing.
+	pg_assert_same(array('value' => '11.90', 'currency' => 'EUR'), pg_label_shippo_price(array('amount' => '11.90', 'currency' => 'EUR', 'amount_local' => '9.80', 'currency_local' => 'GBP'), array('test' => false)));
+	pg_assert_same(array('value' => '9.80', 'currency' => 'GBP'), pg_label_shippo_price(array('amount' => '', 'currency' => '', 'amount_local' => '9.80', 'currency_local' => 'GBP'), array()));
 	pg_assert_same(array(), pg_label_shippo_price(array('amount' => 'free', 'currency' => 'EUR'), array()));
 }
 
@@ -711,11 +713,15 @@ function test_carrier_label_shippo_rate_quotes_the_shipment_rates()
 	), $answer['quotes']);
 }
 
-function test_carrier_label_shippo_rate_quotes_take_the_local_amount_and_the_lower()
+function test_carrier_label_shippo_rate_quotes_take_the_sender_amount_and_the_lower()
 {
+	// A US shop shipping to Germany: amount is in USD (what Shippo charges,
+	// the shop's base currency), amount_local in EUR (the recipient's), which
+	// checkout drops when the shop keeps no EUR exchange rate.
 	$quotes = pg_label_shippo_rate_quotes(array(
 		array('servicelevel' => array('token' => 'usps_priority'), 'provider' => 'USPS', 'amount' => '9.00', 'currency' => 'USD', 'amount_local' => '8.30', 'currency_local' => 'eur'),
-		array('servicelevel' => array('token' => 'usps_priority'), 'provider' => 'USPS', 'amount' => '8.00', 'currency' => 'USD', 'amount_local' => '7.40', 'currency_local' => 'EUR'),
+		array('servicelevel' => array('token' => 'usps_priority'), 'provider' => 'USPS', 'amount' => '8.00', 'currency' => 'usd', 'amount_local' => '7.40', 'currency_local' => 'EUR'),
+		array('servicelevel' => array('token' => 'fedex_ground'), 'provider' => 'FedEx', 'amount_local' => '15.00', 'currency_local' => 'EUR'),
 		array('servicelevel' => array('token' => 'ups_ground'), 'provider' => 'UPS', 'amount' => '12.005', 'currency' => 'USD'),
 		array('servicelevel' => array('token' => ''), 'amount' => '1.00', 'currency' => 'USD'),
 		array('servicelevel' => array('token' => 'free_text'), 'amount' => 'free', 'currency' => 'USD'),
@@ -723,9 +729,17 @@ function test_carrier_label_shippo_rate_quotes_take_the_local_amount_and_the_low
 	));
 
 	pg_assert_same(array(
-		array('service' => 'usps_priority', 'carrier' => 'usps', 'amount' => 740, 'currency' => 'EUR'),
+		array('service' => 'usps_priority', 'carrier' => 'usps', 'amount' => 800, 'currency' => 'USD'),
 		array('service' => 'ups_ground', 'carrier' => 'ups', 'amount' => 1201, 'currency' => 'USD'),
+		array('service' => 'fedex_ground', 'carrier' => 'fedex', 'amount' => 1500, 'currency' => 'EUR'),
 	), $quotes);
+
+	// The cheapest is bought by what Shippo charges, not the local price.
+	$picked = pg_label_shippo_rate_pick(array(
+		array('object_id' => 'aaaa1111', 'amount' => '9.00', 'currency' => 'USD', 'amount_local' => '7.00', 'currency_local' => 'EUR'),
+		array('object_id' => 'bbbb2222', 'amount' => '8.00', 'currency' => 'USD', 'amount_local' => '8.50', 'currency_local' => 'EUR'),
+	), '');
+	pg_assert_same('bbbb2222', $picked['object_id']);
 }
 
 function test_carrier_label_shippo_rate_without_rates_or_answer()
