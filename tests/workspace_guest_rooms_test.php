@@ -123,3 +123,13 @@ function test_ws_guest_cookie_renewed_leaves_a_timed_or_just_seen_session()
 	// Seen within the minute: nothing written, nothing sent.
 	pg_assert_same(false, ws_guest_cookie_renewed(array('expires_at' => 0, 'last_seen_at' => $now - 30), $now));
 }
+
+function test_ws_guest_signature_mark_changes_with_a_task_card()
+{
+	$row = array('last_id' => 200, 'total' => 50, 'changed' => 1700000000);
+
+	pg_assert_same('200.50.1700000000', ws_guest_signature_mark($row, 0));
+	// A task moved or renamed touches no message: its card's time is in the mark.
+	pg_assert_true(ws_guest_signature_mark($row, 3400000000) !== ws_guest_signature_mark($row, 3400000060));
+	pg_assert_same('', ws_guest_signature_mark(null, 5));
+}

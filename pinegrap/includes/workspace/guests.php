@@ -2317,11 +2317,36 @@ function ws_guests_js_config($viewer)
  */
 function ws_guest_signature($context)
 {
+    $channel_id = (int) $context['channel']['id'];
     $row = db_item("SELECT MAX(id) AS last_id, COUNT(*) AS total,
             MAX(GREATEST(edited_at, deleted_at, touched_at, marked_at)) AS changed
-        FROM ws_messages WHERE channel_id = '" . (int) $context['channel']['id'] . "'");
+        FROM ws_messages WHERE channel_id = '" . $channel_id . "'");
 
-    return is_array($row) ? ((int) $row['last_id'] . '.' . (int) $row['total'] . '.' . (int) $row['changed']) : '';
+    // A task card's state, title and due date change in ws_tasks and touch
+    // no message: the sum of its tasks' times grows with every change.
+    $tasks = function_exists('ws_task') ? (int) db_value("SELECT SUM(t.updated_at) FROM ws_messages m
+        INNER JOIN ws_tasks t ON t.id = m.task_id
+        WHERE m.channel_id = '" . $channel_id . "' AND m.kind = 'task' AND m.task_id > 0 AND m.deleted_at = 0
+        AND m.id > '" . ws_guest_room_floor($channel_id) . "'") : 0;
+
+    return ws_guest_signature_mark(is_array($row) ? $row : null, $tasks);
+}
+
+/**
+ * The mark ws_guest_signature() answers: the room's messages and, after a
+ * dot, its task cards' times when it has any. Pure.
+ *
+ * @param array|null $row   last_id, total, changed
+ * @param int        $tasks the sum of the task cards' updated_at
+ * @return string
+ */
+function ws_guest_signature_mark($row, $tasks)
+{
+    if (!is_array($row)) {
+        return '';
+    }
+
+    return (int) ($row['last_id'] ?? 0) . '.' . (int) ($row['total'] ?? 0) . '.' . (int) ($row['changed'] ?? 0) . (((int) $tasks > 0) ? '.' . (int) $tasks : '');
 }
 
 /**
