@@ -297,3 +297,14 @@ function test_walk_in_queue_tickets_an_early_booking_keeps_its_ahead_notice()
 	pg_assert_same(2, pg_waiting_take_notices(0, 3, $now - 120, $now, 600), 'a booking whose time has come stands now');
 	pg_assert_same(2, pg_waiting_take_notices(0, 3, $now - 3600, $now, 600), 'a late booking stands at its arrival');
 }
+
+function test_walk_in_queue_tickets_page_opened_while_called_still_has_leave_and_on_way()
+{
+	// A page opened while the number was called drew neither form, so after
+	// Not here moved the number back (or it was sent to another service) the
+	// 15-second read had no Leave the queue or I'm on my way to show.
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/queue.php');
+
+	pg_assert_contains('data-pg-queue-leave="\' . h(lang(\'Leave the queue? Your number is given up.\')) . \'"\' . (($qu_status[\'state\'] === \'waiting\') ? \'\' : \' hidden\')', $page, 'Leave the queue is drawn hidden while the number is not waiting');
+	pg_assert_contains('data-pg-queue-on-way\' . ($qu_status[\'on_way\'] ? \'\' : \' hidden\')', $page, 'I\'m on my way is drawn hidden while not offered');
+}
