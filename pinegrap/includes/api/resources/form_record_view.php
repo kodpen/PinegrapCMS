@@ -264,8 +264,8 @@ function api_form_px($value) {
 
 }
 
-// The width a node states in pixels: its width, else its max-width; null when
-// neither is in pixels. Pure.
+// The width a node states in pixels: its width, capped by its max-width,
+// else its max-width; null when neither is in pixels. Pure.
 function api_form_node_px_width($props) {
 
 	if (!is_array($props)) {
@@ -274,19 +274,17 @@ function api_form_node_px_width($props) {
 
 	}
 
-	foreach (array('width', 'maxWidth') as $name) {
+	$width = isset($props['width']) ? api_form_px($props['width']) : null;
 
-		$px = isset($props[$name]) ? api_form_px($props[$name]) : null;
+	$max = isset($props['maxWidth']) ? api_form_px($props['maxWidth']) : null;
 
-		if ($px !== null) {
+	if (($width !== null) && ($max !== null)) {
 
-			return $px;
-
-		}
+		return min($width, $max);
 
 	}
 
-	return null;
+	return ($width !== null) ? $width : $max;
 
 }
 
