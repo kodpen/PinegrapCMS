@@ -229,6 +229,7 @@
 - marketplace-listing-view.md: Listings view of marketplace_products.php (#2066): article cards with pictures, category search by path words, one category for many articles, required attributes first
 - marketplace-listings.md: Rules for opening products on a marketplace (listings.php): product_group as article, category/attribute caching and unread attributes, SET order, Recycle Bin, stock tracking, n11 VAT.
 - marketplace-matching-hunt.md: Bug hunt of the marketplace bulk matching (#13333): read ceiling and stale run, Remove match and sure, code search case, suggestions of gone products, bulk accept message
+- marketplace-order-date.md: How an imported marketplace order is dated: ordered_at (the order's creation time) for order_date, paid_at and the charged rate; placed_at stays the pull cursor's modification time (#13635)
 - marketplace-order-import.md: Rules for importing marketplace orders (includes/api/outbound/orders.php): package as unit, map row first, side effects excluded, product matching, unmatched lines and their retry, relay emails. [decision: decisions-made-data.md]
 - marketplace-order-money.md: Amounts of an imported marketplace order: per-unit price/tax/discount, the line's discount_total, mp_order_totals(), n11 line discounts that do not divide by the quantity.
 - marketplace-order-status-sync.md: Marketplace package status rules: first sight, fill-only dates, tracking once, cancel without refund or customer e-mail, stock restore, cancellations first, auto-accept only Created.

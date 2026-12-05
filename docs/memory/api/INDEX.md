@@ -78,7 +78,7 @@
 - api-field-errors.md: External API 422 lists every wrong field in error.errors (field, code, message; at most 20); a JSON list as body is 400 invalid_json, [] an empty body (#10156)
 - api-fields-parameter.md: External API ?fields= on reads: which answers are trimmed row by row (paged listings and GET /webhooks, api_route_returns_listing()) and which as one record
 - api-file-endpoints.md: External API routes that send or take a file: api_send_file() and binary routes, Range/If-Range, multipart form_file uploads, $_FILES outside MCP, the Idempotency-Key fingerprint, picture copies
-- api-folder-access-widening.md: External API page and folder moves keep or narrow access: access type rank, and for private folders the aclfolder reader list (PR #1786); 409 access_widening_refused
+- api-folder-access-widening.md: External API page and folder moves keep or narrow access: access type rank, then the accounts that open a private (reader list) or membership (members and editors) folder; 409 access_widening_refused
 - api-form-facts.md: What GET /forms/{id} and /forms/{id}/fields tell a client before it writes a record: framework, is_collection, record_url_pattern; rich_text, html_allowed and max_length on a rich text area
 - api-form-field-facts.md: FormField facts of GET /forms/{id}/fields beside the type: format, multiple, kind_target, upload, help, role, writable, a Status option's publishes; where each is read, what is not stored
 - api-form-record-view.md: GET /forms/{id}/record-view and MCP tool forms_record_view (FP4): page, design, bound parts in drawn order, body, live_when, lists; a submission's visible, preview_url and preview_kind [decision: here]
