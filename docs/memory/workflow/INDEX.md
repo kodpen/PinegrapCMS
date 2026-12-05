@@ -82,6 +82,7 @@
 - bug-hunt-areas-artifact-canvas-content.md: The bug hunt of the Artifact Canvas's ready content (AC1 to AC13, night of 2026-11-29): the two faults fixed in Resize to other sizes, what was read clean
 - bug-hunt-areas-assistant-bulk-changes.md: Bug hunt of assistant bulk changes (assistant-bulk-changes, bug-hunt-areas-15, PR #12739): the five faults fixed, what was read clean, the card's screen check
 - bug-hunt-areas-audiences.md: Bug hunt of contact groups filled by rules (#6158 to #6418), named by the architect (2026-11-26, request 3055): what was read, the four faults fixed in #11789, what was found clean and what was asked [decision: here]
+- bug-hunt-areas-audit-log-screen.md: Bug hunt of the audit log screen (view_audit_log.php, includes/fn/audit_view.php, 2026-12-05, PR #13778): three faults fixed, what read clean
 - bug-hunt-areas-auto-dialogs.md: The bug hunt of the auto dialogs (pop-ups, 2026-12-04): the three faults fixed, what was read clean, what is no fault
 - bug-hunt-areas-back-in-stock.md: Second bug hunt of back-in-stock notices (sign-up, sending, retry, withdraw, 2026-12-05): one fault fixed (Stop waiting missed a signed-in visitor's own address), what was read clean and what was left
 - bug-hunt-areas-backend-layout-probe.md: Layout pass of the 2026-11-22 backend sweep: each panel screen at 390, 768 and 1440 px for covered or clipped controls and cut text; the fix, what the probe misreads
@@ -101,6 +102,7 @@
 - bug-hunt-areas-calendar-event-form.md: Bug hunt of the calendar event form (2026-12-05): two faults of the repeating event's room check fixed, what was read clean, the repeat count left as a bug issue
 - bug-hunt-areas-calendar-events.md: Bug hunt 29 of calendar events, repeats and the calendar feeds (.ics, Workspace subscription): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-calendar-sync.md: Bug hunt of calendar sync (2026-12-01): tasks and plans written to a person's Google or Outlook calendar; three faults fixed, what was read clean, what was left
+- bug-hunt-areas-campaign-profile-flows.md: Bug hunt of e-mail campaign profiles switched to flows (campaign_profile_switch.php, campaign_profile_flow.php, PR #13762): three faults fixed, what read clean
 - bug-hunt-areas-cancel-stock-put-back.md: Bug hunt of a cancel's stock put-back and a restore's take again (2026-12-03): no code fault found, what read clean, the untracked-then-tracked line sent as an issue, what is left
 - bug-hunt-areas-canvas-board.md: The bug hunt of the Workspace canvas board and scenes (canvas_board.php, #13689): two faults fixed, one issue opened, what read clean
 - bug-hunt-areas-canvas-chart.md: Bug hunt of the Workspace canvas chart operation (canvas_chart.php, #13672): the eight faults fixed, the issue opened, what read clean

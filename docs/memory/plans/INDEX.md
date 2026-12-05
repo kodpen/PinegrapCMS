@@ -152,6 +152,4 @@
 - workspace-board-depth-views.md: Plan workspace-board-depth: BD11 the Board tab's "Timeline" view, BD12 a read-only share link of a channel's board, BD13 the close-out
 - workspace-board-depth.md: Plan (owner 2026-12-03): the channel Board against Trello: a channel's own columns over the five task statuses, labels, a Trello import, files, cover, sub-tasks, Timeline; steps BD1-BD13
 - workspace-document-note.md: Plan (owner 2026-12-04): a document written in a channel is a note; Insert's "Document" opens the note window with "Save as a note" or "Send as Word"; a note downloads as a Word file; steps DN1-DN3
-- workspace-one-table-steps.md: Steps OT1 to OT4 of plan workspace-one-table: the table card's column, actions and read, the card in the conversation, the "Add a table" window, the paperclip holding files only
-- workspace-one-table.md: Plan (owner 2026-12-04): a table is added to a channel from one place, Insert's "Table" window; a channel's Data table gets a card in the conversation; the paperclip holds files only; steps OT1-OT4
 - workspace-rounder-look.md: Plan (owner 2026-12-04): the Workspace's parts go rounder and phone-first: pill buttons and tabs, round icon buttons, the phone writing box, the upright timeline, the list screens; steps RL1-RL11
