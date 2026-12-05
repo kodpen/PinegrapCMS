@@ -17,7 +17,8 @@ module: audit_view
 - Links on a line narrow the list: the name shows the record's whole history (type + id), the action, the user, the request id (every line one request wrote).
 
 ## How is a stored value shown?
-- A side keeps only changed fields. `null` is "—" (no value on that side), `***` a "Hidden" badge (a secret, `core/audit-trail-stored-values.md`), an object or list as indented JSON, a compacted text (`truncated`, `length`, `sha1`, `start`) as its opening, its size and its SHA-1 in the title. A side cut to `{truncated, fields}` shows the names with "Too large to keep". A real field named `truncated` beside others stays a field.
+- A side keeps only changed fields. `null` is "—" (no value on that side), `***` a "Hidden" badge (a secret, `core/audit-trail-stored-values.md`), an object or list as indented JSON, a compacted text (`truncated`, `length`, `sha1`, `start`) as its opening, its size and its SHA-1 in the title. A real field named `truncated` beside others stays a field.
+- A side cut to `{truncated, fields}` shows the names with "Too large to keep" on that side only.
 
 ## What does the CSV hold?
 - The filtered lines, newest first by id, read 1000 at a time, at most 50,000 (`pg_audit_view_limits()`); columns id, time, source, user, IP, action, type, record id, name, request id, the changed field names, and both sides as stored. UTF-8 with BOM; a value starting with `=`, `+`, `-`, `@` gets a leading apostrophe.
