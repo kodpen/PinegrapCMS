@@ -296,7 +296,8 @@ function pg_cloudflare_analytics_card($totals, $area)
  * The dates and group limit of an analytics day read. A preset period runs
  * from N days ago to today, which is N + 1 dates; the limit counts them all,
  * so Cloudflare does not leave one date out (it returns the groups in no set
- * order). A custom range keeps its own dates.
+ * order). The dates are UTC dates, as Cloudflare counts its days. A
+ * custom range keeps its own dates.
  *
  * @param int         $days       the preset period's length
  * @param string|null $start_date Y-m-d of a custom range, or null
@@ -310,8 +311,10 @@ function pg_cloudflare_analytics_range($days, $start_date, $end_date, $now)
         $start = $start_date;
         $end   = $end_date;
     } else {
-        $start = date('Y-m-d', strtotime('-' . (int) $days . ' days', (int) $now));
-        $end   = date('Y-m-d', (int) $now);
+        // Cloudflare's day groups are UTC dates; the site's time zone would
+        // end the range on yesterday's UTC date for hours each evening.
+        $start = gmdate('Y-m-d', (int) $now - ((int) $days * 86400));
+        $end   = gmdate('Y-m-d', (int) $now);
     }
 
     // Counted on UTC midnights, so a clock change in the range does not
