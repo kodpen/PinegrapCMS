@@ -74,7 +74,7 @@ StyleDesigner.definePart('newrecord', function (K) {
         var at = ' id="sd-nr-f' + f.id + '" data-field="' + f.id + '"' + (last ? ' data-last="1"' : '') + bad;
         if (f.control === 'choice') {
             return '<select class="sd-nc-input"' + at + '><option value="">' + esc(_sdT('Choose…')) + '</option>' +
-                   f.options.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
+                   f.options.map(function (o, i) { return '<option value="' + esc(o) + '"' + (o === v ? ' selected' : '') + '>' + esc((f.labels && f.labels[i]) || o) + '</option>'; }).join('') + '</select>';
         }
         if (f.control === 'rich' || f.multiline) {
             return '<textarea class="sd-nc-input sd-nr-area" rows="4"' + at + '>' + esc(v) + '</textarea>';
@@ -203,7 +203,8 @@ StyleDesigner.definePart('newrecord', function (K) {
         var values = {};
         S.set.asked.forEach(function (f) { values[f.id] = S.values[f.id] !== undefined ? S.values[f.id] : (f.value || ''); });
         S.errors = {};
-        if (!String(values[S.set.title] || '').trim()) {
+        // A collection without a Title field has no Title to ask for.
+        if (S.set.title && !String(values[S.set.title] || '').trim()) {
             S.errors[S.set.title] = _sdT('Write a title first.');
             _nrRedraw();
             var t = S.view.querySelector('#sd-nr-f' + S.set.title);

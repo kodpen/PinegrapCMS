@@ -8,8 +8,15 @@
  * its production and access filters, the performances already played, the
  * performance page with its production, its facts and the way to the
  * tickets, the list the home page places and the list of the production
- * page. Included after parts.php and productions.php in the same scope;
- * returns array('pages' => ..., 'widgets' => ...).
+ * page; the theatre's calendar by the month and its event page. Included
+ * after parts.php and productions.php in the same scope; returns
+ * array('pages' => ..., 'widgets' => ...).
+ *
+ * The calendar shows the events of the site's calendars (Calendars in the
+ * control panel; Publish switches Calendars and Tickets on): talks,
+ * readings, workshops and open rehearsals the staff add there. An event
+ * that takes reservations is booked from its page, and while Tickets is on
+ * each place booked comes as a ticket with its code.
  *
  * A performance is a record of the Performances form. Its production is a
  * reference into the Productions form: the field holds the production's
@@ -81,8 +88,9 @@ $performance_pages[] = array(
             $container(array(
                 $th_filter_bar('whats_on', lang('Access Performance'), 'access', $access_titles),
                 $widget('whats_on_list'),
-                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                $el('p', 'd-flex flex-wrap column-gap-4 row-gap-2 mt-4 mb-0', lang('Text'), array(
                     $link(lang('See the performances already played'), '{{page:past_performances}}', 'fw-semibold link-primary'),
+                    $link(lang('Talks, workshops and events in the calendar'), '{{page:calendar}}', 'fw-semibold link-primary'),
                 )),
             )),
         ), $searchable('th-whats-on', lang('performances, dates, times, tickets, relaxed, captioned, audio described, sign language'))),
@@ -106,6 +114,44 @@ $performance_pages[] = array(
                 )),
             )),
         )),
+    )),
+);
+
+// The theatre's calendar: the month of the site's calendars, with the way
+// to the performances beside it. A section that fades in as it comes into
+// view.
+$th_fade = array('_fx' => array('effect' => 'fade', 'trigger' => 'view'));
+$performance_pages[] = array(
+    'key'              => 'calendar',
+    'name'             => lang('theatre-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Theatre Calendar'),
+    'meta_description' => lang('Talks, readings, workshops and open rehearsals at the theatre by the month, with places to book.'),
+    'tree'             => $page(array(
+        $page_header(lang('Theatre Calendar'), lang('Talks, readings, workshops and open rehearsals by the month. Open an event to book a place; each place comes as a ticket with its code.')),
+        $el('section', 'py-5', lang('Theatre Calendar'), array(
+            $container(array(
+                $widget('calendar'),
+                $el('p', 'mt-4 mb-0', lang('Text'), array(
+                    $link(lang('See every performance to come'), '{{page:whats_on}}', 'fw-semibold link-primary'),
+                )),
+            )),
+        ), array_merge($searchable('th-calendar', lang('calendar, events, talks, readings, workshops, open rehearsals, book a place')), $th_fade)),
+    )),
+);
+
+// One event of the calendar, with its reservation.
+$performance_pages[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Event Details'),
+    'meta_description' => lang('An event at the theatre: the date, the time, the place and the way to book.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $el('section', 'py-5', lang('Event'), array(
+            $container(array($widget('calendar_event'))),
+        ), $th_fade),
     )),
 );
 
@@ -336,6 +382,32 @@ $performance_widgets['performance_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// The calendar by the month, every calendar of the site; its events open
+// on the event page. The editor's own layouts for both kinds.
+$performance_widgets['calendar'] = array(
+    'page'   => 'calendar',
+    'slug'   => lang('theatre-calendar'),
+    'config' => array(
+        'regionType'     => 'calendar_view',
+        'calendar_ids'   => array(),
+        'default_view'   => 'monthly',
+        'week_start'     => 'monday',
+        'event_page_id'  => '{{tab:calendar_event}}',
+        'empty_message'  => lang('No events this month. See every performance to come on What\'s On.'),
+    ),
+    'tree'   => 'starter',
+);
+$performance_widgets['calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This event is not in the calendar.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $performance_pages, 'widgets' => $performance_widgets);

@@ -113,7 +113,7 @@ function _test_cn_page_keys()
 	$keys = array(
 		'home', 'services', 'sectors', 'process', 'safety', 'about', 'team', 'faq',
 		'projects', 'project', 'project_new',
-		'quote', 'quote_view', 'my_quotes', 'staff_quotes', 'privacy', 'email_reply',
+		'quote', 'book_online', 'quote_view', 'my_quotes', 'staff_quotes', 'privacy', 'email_reply',
 		'careers', 'job', 'job_new', 'application', 'application_view', 'my_applications', 'staff_applications',
 		'email_quote_new', 'email_quote_received', 'email_application_new', 'email_application_received',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',

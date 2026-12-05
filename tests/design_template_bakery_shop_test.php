@@ -192,6 +192,8 @@ function test_bakery_shop_links_ids_classes_and_dates()
 		if ($id !== '' && strpos($id, '-') !== false) pg_assert_true(strpos($id, 'bky-') === 0, "id $id is the template's");
 	}
 	$text = json_encode($d['shop'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	// The SVG namespace of the review stars is not a year.
+	$text = str_replace('http://www.w3.org/2000/svg', '', $text);
 	pg_assert_false((bool)preg_match('/\b20[0-9]{2}\b/', $text), 'no year in the sample');
 	pg_assert_false((bool)preg_match('/\b(January|February|March|April|June|July|August|September|October|November|December)\b/', $text), 'no month in the sample');
 }
@@ -212,4 +214,35 @@ function test_bakery_shop_turkish_words()
 		if (preg_match('/\bpickup\b/i', $key)) pg_assert_true(mb_stripos($map[$key], 'teslim al', 0, 'UTF-8') !== false, "'$key' says teslim alma");
 	}
 	foreach (array('Classes', 'Class') as $k) pg_assert_false(strpos($src, "lang('$k')") !== false, "no lang('$k')");
+}
+
+// A product's reviews: the page asks for stars from a signed-in buyer and
+// tells the bakery; the bakery's own thread sits right under the product,
+// in review words, and fades in.
+function test_bakery_shop_product_reviews()
+{
+	$d = _test_bks_load();
+	$product = _test_bks_page('product');
+	$c = $product['comments'];
+	pg_assert_same(lang('Review'), $c['label'], 'the comments are reviews');
+	pg_assert_true($c['rating'] && $c['login'] && $c['auto_publish'] && $c['allow_new'], 'stars, signed in, published at once');
+	pg_assert_same('{{site_email}}', $c['notify_email'], 'the bakery is told');
+	pg_assert_false(isset($c['email_page']), 'no comment e-mail page on a product page');
+	$order = array();
+	$fx = false;
+	$walk = function ($node) use (&$walk, &$order, &$fx) {
+		if (!is_array($node)) return;
+		if (isset($node['props']['templateWidget'])) $order[] = $node['props']['templateWidget'];
+		if (($node['props']['id'] ?? '') === 'reviews' && !empty($node['props']['_fx'])) $fx = true;
+		foreach ($node['children'] ?? array() as $child) $walk($child);
+	};
+	$walk($product['tree']);
+	pg_assert_same(array('product_detail', 'product_reviews'), $order, 'the reviews right under the product');
+	pg_assert_true($fx, 'the reviews fade in');
+	$w = $d['shop']['widgets']['product_reviews'];
+	pg_assert_same('product', $w['page'], 'on the product page');
+	pg_assert_same('ecommerce', $w['requires'], 'needs the shop');
+	pg_assert_same('comments', $w['config']['regionType'], 'a comments widget');
+	pg_assert_same('newest', $w['config']['order'], 'newest first');
+	pg_assert_true(strpos(json_encode($w['tree']), lang('Customer reviews')) !== false, 'in review words');
 }

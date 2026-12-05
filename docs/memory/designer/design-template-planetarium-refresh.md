@@ -12,7 +12,7 @@ module: designer
 - `features`: forms, commerce, calendars, tickets ([[design-template-features]]). Version 1.0.3 → 1.1.0, a fifth highlight.
 
 ## When does a ticket product give a ticket?
-- `gives_tickets` is written to `products.gives_tickets` only by the catalog helper TR13 (#13464) adds, `_pg_tpl_ticket_columns()`; until it lands the key does nothing and a ticket is the receipt shown at the door.
+- `_pg_tpl_ticket_columns()` (TR13, #13464) writes `products.gives_tickets = 1` when the column exists; a paid ticket then carries its code while Tickets is on.
 - A planetarium ticket has no date. A dated ticket comes from a calendar event's reservation while Tickets is on.
 
 ## What is not built?

@@ -50,7 +50,7 @@ function test_search_index_access_check_reads_session_before_unset()
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
 	$read = strpos($src, "\$userid = \$_SESSION['sessionuserid']");
 	$unset = strpos($src, '$_SESSION = array();');
-	$check = strpos($src, 'AND (user_role < \'3\')');
+	$check = strpos($src, 'pg_user_row_runs_manager_tools(pg_session_manager_row(');
 	pg_assert_true($read !== false && $unset !== false && $check !== false, 'access check present');
 	pg_assert_true($read < $unset && $unset < $check, 'session read, then dropped, then checked');
 	pg_assert_true(strpos($src, "define('UPDATE_SEARCH_INDEX', true);") < strpos($src, "include('init.php');"), 'flag set before init.php');

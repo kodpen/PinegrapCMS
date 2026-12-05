@@ -5,7 +5,7 @@ description: Events and Conferences template (pinegrap-events): its parts folder
 
 ## What does it ship?
 - Home, programme (by day and track), speakers, venue (travel, hotels), about (sponsors); events, `event_view`, `registration`, `registration_view`, `my_registrations`, `privacy`; tickets, product, cart, checkout, order; contact, inbox, conversation, newsletter, blog, blog post, help-center search, error; sign-in and My Account pages, `staff_directory`; `staff`, `event_new`, `blog_new`, `staff_entry`, the staff registrations list in `private`; the e-mail pages.
-- Shared: account_bar, notice, header, footer, staff_bar, register_band, email_header/footer. Order 65, icon `bi-calendar2-event`, look `modern-soft`, palette `aurora`, generic gallery drawing. Contact group `newsletter` (Events Newsletter). Built in #4595, #4612, #4633, #4645, #4686 and the assembly PR.
+- Shared: account_bar, notice, header, footer, staff_bar, register_band, email_header/footer. Order 65, icon `bi-calendar2-event`, look `modern-soft`, palette `aurora`, generic gallery drawing. Contact group `newsletter` (Events Newsletter). Built in #4595 to #4686.
 
 ## Why a main file plus a folder?
 - `pg_design_templates()` offers every `includes/design_templates/*.php`; the subfolder is not read as a template. `pinegrap-events.php` includes `parts.php` (builders, the conference's data, shared parts), `mail.php`, then `pages_public.php`, `events.php`, `tickets.php`, `standard.php`, `account.php` in one scope. A page's change goes in its part; the main file holds the order, search map, look and template keys.
@@ -18,10 +18,10 @@ description: Events and Conferences template (pinegrap-events): its parts folder
 - The passes are products of a Tickets catalog group (`'catalog'` from `tickets.php`, `shippable => false`). The template has no `requires`: only the listing and the product, cart, checkout, order pages and `email_order` carry `requires => ecommerce`. The tickets page always stands, with what each pass includes and the registration form, so no link is dead without the shop.
 
 ## Where do the ticket prices come from? (1.0.3, #4822)
-- One table, `$pass_prices` in `parts.php` (USD, EUR, GBP, TRY), feeds both the catalog products and the pass cards; `$money()` writes a price the way the shop does (`pg_money_text()`, base currency's figure and symbol, USD's figure for an unlisted currency, as `_pg_tpl_catalog()` chooses). The paid sample events use `$money()` too, and the conference reads `Passes from %s` with the Day Pass price. Before, the cards were fixed `lang('$149')` keys: "$149" on the card, "₺5.999,00" in the shop.
+- One table, `$pass_prices` in `parts.php` (USD, EUR, GBP, TRY), feeds both the catalog products and the pass cards; `$money()` writes a price the way the shop does (`pg_money_text()`, base currency's figure and symbol, USD's figure for an unlisted currency, as `_pg_tpl_catalog()` chooses). The paid sample events use `$money()` too, and the conference reads `Passes from %s` with the Day Pass price. Before, the cards said "$149" and the shop "₺5.999,00".
 
 ## What is deliberately not built?
-- Session collections, seat limits and QR check-in: new product behaviour.
+- Session collections and seat limits: new product behaviour. Calendar, tickets (2.1.0): [[design-template-events-refresh]].
 
 ## Why pev- and not pe-?
 - Bootstrap owns `pe-*` (padding-end; `pe-0` is used in the parts). The template's classes are `pev-brand` (header name), `pev-eyebrow` (section header line), `pev-lift` (speaker and event cards), with two fonts (Space Grotesk, Inter) in `assets`. Home and programme (2.0.0): [[design-template-events-pages]].

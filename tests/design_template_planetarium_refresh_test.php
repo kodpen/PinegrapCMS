@@ -65,13 +65,13 @@ function test_planetarium_refresh_tickets_and_memberships()
 	$groups = $tpl['catalog']['groups'];
 	pg_assert_true(count($groups['tickets']['products']) >= 1, 'tickets on sale');
 	foreach ($groups['tickets']['products'] as $p) {
-		pg_assert_true(!empty($p['gives_tickets']), $p['sku'] . ': gives a ticket with its code');
+		pg_assert_same(array('gives_tickets' => '1'), _pg_tpl_ticket_columns($p, true), $p['sku'] . ': gives a ticket with its code');
 		pg_assert_same('0', _pg_tpl_product_kind($p)['shippable'], $p['sku'] . ': not shipped');
 	}
 	pg_assert_true(count($groups['memberships']['products']) >= 1, 'memberships on sale');
 	foreach ($groups['memberships']['products'] as $p) {
 		pg_assert_same(array('membership_renewal' => 365), _pg_tpl_product_access($p, array()), $p['sku'] . ': a year of membership once paid');
-		pg_assert_true(empty($p['gives_tickets']), $p['sku'] . ': no ticket');
+		pg_assert_same(array(), _pg_tpl_ticket_columns($p, true), $p['sku'] . ': no ticket');
 	}
 }
 

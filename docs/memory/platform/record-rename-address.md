@@ -25,7 +25,10 @@ module: record_old_address
 - A failed check answers as an unknown name, so an old name tells no more than a live one.
 - In a list filter, `pg_coll_reference_lookup()` matches an old name byte for byte after the live names and codes, so `?category=<old name>` lists as the name of today does.
 
+## What happens to them when an orphaned form moves to another page?
+- They move with the records: `pg_cf_adopt_form()` (`includes/fn/custom_form.php`) moves every table in `pg_cf_adopt_tables()`, `form_old_address` included once its step ran. Before (#13391) the rows stayed on the deleted page's id and every old name answered as unknown after the move.
+
 ## When do the rows go?
 - With their record: `pg_submitted_form_delete()`, the import undo (`pg_import_unwrite_record()`) and the personal data erasure (`form_old_address` in `pg_privacy_erase_tables()`, the inventory and the form submissions retention rule).
 
-Tests: `tests/record_old_address_test.php`, `tests/privacy_erase_test.php`.
+Tests: `tests/record_old_address_test.php`, `tests/privacy_erase_test.php`, `tests/custom_form_adopt_test.php`.

@@ -134,24 +134,25 @@ function test_zoo_public_links_name_template_pages()
 // and this part brings no widget of its own.
 function test_zoo_public_home_widgets()
 {
-	pg_assert_same(array(), _test_zoop_load()['part']['widgets'], 'no widget of its own');
+	pg_assert_same(array('google_reviews'), array_keys(_test_zoop_load()['part']['widgets']), 'its one widget, the Google reviews');
 	$widgets = array();
 	foreach (_test_zoop_pages() as $key => $p) {
 		foreach (_test_zoop_nodes($p['tree']) as $n) {
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_animals', 'home_events', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_animals', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
 }
 
 // The home opens on the day: a short hero, today's schedule second, then
-// the spotlight, the habitats, the map teaser and the conservation band.
-// No figures row, quotes or questions on it.
+// the spotlight, the habitats, the map teaser and the conservation band;
+// the zoo's Google reviews (a widget, '' here) between the events and the
+// News. No figures row, quotes or questions on it.
 function test_zoo_public_home_order()
 {
 	$home = _test_zoop_pages()['home']['tree'];
 	pg_assert_same(array(lang('Hero'), lang('Today\'s Schedule'), lang('Animal Spotlight'), lang('Habitats'), lang('Park Map'),
-		lang('Conservation Projects'), lang('Events'), lang('News')), _test_zoop_main_sections($home), 'the home\'s order');
+		lang('Conservation Projects'), lang('Events'), '', lang('News')), _test_zoop_main_sections($home), 'the home\'s order');
 	pg_assert_same(array(), _test_zoop_labelled($home, lang('Key Figure')), 'no figures row');
 	pg_assert_same(array(), _test_zoop_with_class($home, 'accordion'), 'no questions');
 }
@@ -341,4 +342,21 @@ function test_zoo_public_turkish_words()
 		if (preg_match('/\bschool trip\b/i', $key)) pg_assert_true(mb_stripos($tr, 'okul gezi', 0, 'UTF-8') !== false, "'$key' says okul gezisi");
 		if (preg_match('/\bkeeper talks?\b/i', $key)) pg_assert_true(mb_stripos($tr, 'bakıcı sohbet', 0, 'UTF-8') !== false, "'$key' says bakıcı sohbeti");
 	}
+}
+
+// The zoo's Google rating and reviews: drawn only while Google returns
+// reviews, with each author's link, the Maps link and the attribution;
+// each card fades in.
+function test_zoo_public_google_reviews()
+{
+	$w = _test_zoop_load()['part']['widgets']['google_reviews'];
+	pg_assert_same('home', $w['page']);
+	pg_assert_same('google_reviews', $w['config']['regionType']);
+	$json = json_encode($w['tree']);
+	pg_assert_contains('"eo_visible_if":"has_reviews"', $json, 'shown only while there are reviews');
+	foreach (array('__place_rating', '__place_review_count', '__review_author_name', '__review_author_url', '__review_text', '__review_url', '__place_maps_url', '__google_attribution') as $token) {
+		pg_assert_contains('"' . $token . '"', $json, "binds $token");
+	}
+	pg_assert_contains('"type":"loop_area"', $json, 'one card per review');
+	pg_assert_contains('"effect":"fade","trigger":"view"', $json, 'the cards fade in');
 }

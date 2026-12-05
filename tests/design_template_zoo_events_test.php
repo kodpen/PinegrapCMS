@@ -49,8 +49,8 @@ function test_zoo_events_pages_and_widgets()
 {
 	$d = _test_zooe_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
-	pg_assert_same(array('events', 'event', 'event_new'), array_keys($d['pages']));
-	pg_assert_same(array('event_form', 'events_list', 'home_events', 'event_detail'), array_keys($d['widgets']));
+	pg_assert_same(array('events', 'calendar', 'calendar_event', 'event', 'event_new'), array_keys($d['pages']));
+	pg_assert_same(array('event_form', 'events_list', 'home_events', 'event_detail', 'calendar', 'calendar_event'), array_keys($d['widgets']));
 	$known = array_flip(_test_zoo_page_keys());
 	foreach ($d['pages'] as $key => $p) {
 		pg_assert_true(isset($known[$key]), "$key is a planned page");
@@ -222,4 +222,29 @@ function test_zoo_events_turkish_words()
 		if (!isset($map[$key])) continue;
 		if (preg_match('/\bevents?\b/i', $key) && strpos($key, ',') === false) pg_assert_true(mb_stripos($map[$key], 'etkinli', 0, 'UTF-8') !== false, "'$key' says etkinlik");
 	}
+}
+
+// The zoo's calendar: every calendar of the site by the month, its events
+// opening on the event page with the reservation; both pages fade in, and
+// the calendar and the events list link each other.
+function test_zoo_events_calendar()
+{
+	$d = _test_zooe_load();
+	$cal = $d['widgets']['calendar'];
+	pg_assert_same('calendar', $cal['page']);
+	pg_assert_same('calendar_view', $cal['config']['regionType']);
+	pg_assert_same(array(), $cal['config']['calendar_ids'], 'every calendar of the site');
+	pg_assert_same('monthly', $cal['config']['default_view']);
+	pg_assert_same('{{tab:calendar_event}}', $cal['config']['event_page_id'], 'its events open on the event page');
+	pg_assert_same('starter', $cal['tree']);
+	$ev = $d['widgets']['calendar_event'];
+	pg_assert_same('calendar_event', $ev['page']);
+	pg_assert_same('calendar_event_view', $ev['config']['regionType']);
+	pg_assert_same('starter', $ev['tree'], 'the starter carries the reservation form');
+	pg_assert_true(isset($d['pages']['calendar_event']['sitemap']) && $d['pages']['calendar_event']['sitemap'] === false, 'the event page is out of the sitemap');
+	foreach (array('calendar', 'calendar_event') as $key) {
+		pg_assert_contains('"effect":"fade","trigger":"view"', json_encode($d['pages'][$key]['tree']), "$key: fades in");
+	}
+	pg_assert_contains('{{page:events}}', json_encode($d['pages']['calendar']['tree']), 'the calendar links the events');
+	pg_assert_contains('{{page:calendar}}', json_encode($d['pages']['events']['tree']), 'the events link the calendar');
 }
