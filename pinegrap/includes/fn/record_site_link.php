@@ -183,3 +183,27 @@ function pg_rec_site_open_record_read($user, $page_id, $param)
         return pg_rec_edit_may($user, check_edit_access((int) $record['folder_id']) === true);
     });
 }
+
+/**
+ * The designer link of a record drawn on the page a visitor's request
+ * shows (pg_rendered_page()), for the signed-in person: the record page's
+ * "Edit record" in the "not live" strip and on its edit chip. '' in the
+ * designer's own Preview, which registers no page, and for anyone the
+ * designer does not let change the page.
+ *
+ * @param int $record_id the forms row
+ * @return string unescaped
+ */
+function pg_rec_site_record_link($record_id)
+{
+    $page_id = function_exists('pg_rendered_page') ? (int) pg_rendered_page() : 0;
+
+    if (($page_id <= 0) || !defined('USER_LOGGED_IN') || (USER_LOGGED_IN !== true) || !defined('USER_ID') || ((int) USER_ID <= 0)) {
+        return '';
+    }
+
+    $user = array('id' => (int) USER_ID, 'role' => defined('USER_ROLE') ? (int) USER_ROLE : 3);
+    $back = function_exists('get_request_uri') ? (string) get_request_uri() : '';
+
+    return pg_rec_site_designer_link($user, $page_id, $record_id, $back);
+}

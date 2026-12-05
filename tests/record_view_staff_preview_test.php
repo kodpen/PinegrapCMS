@@ -205,6 +205,20 @@ function test_staff_preview_strip()
 	pg_assert_false(strpos($bare, '<a ') !== false, 'no link');
 }
 
+// With the designer's address: "Edit record" opens the designer, "Open the record" the panel's screen.
+function test_staff_preview_strip_designer_link()
+{
+	$html = pg_sw_record_staff_preview_strip_html('/software/edit_submitted_form.php?id=5', '/software/edit_system_style.php?id=3&page=7&record=5');
+	pg_assert_contains('<a href="/software/edit_system_style.php?id=3&amp;page=7&amp;record=5">Edit record</a>', $html);
+	pg_assert_contains('<a href="/software/edit_submitted_form.php?id=5">Open the record</a>', $html);
+	// Without the panel's address the designer link stands alone.
+	$alone = pg_sw_record_staff_preview_strip_html('', '/software/edit_system_style.php?id=3&page=7&record=5');
+	pg_assert_contains('>Edit record</a>', $alone);
+	pg_assert_false(strpos($alone, 'Open the record') !== false, 'no second link');
+	// Without the designer's address "Edit record" is the panel's screen, as before.
+	pg_assert_contains('<a href="/software/edit_submitted_form.php?id=5">Edit record</a>', pg_sw_record_staff_preview_strip_html('/software/edit_submitted_form.php?id=5', ''));
+}
+
 function test_staff_preview_strip_insert()
 {
 	pg_assert_same('<html><body class="x"><b>S</b><main></main></body></html>', pg_sw_record_staff_preview_insert('<html><body class="x"><main></main></body></html>', '<b>S</b>'));
