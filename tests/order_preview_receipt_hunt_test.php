@@ -68,3 +68,20 @@ function test_order_preview_receipt_gift_card_labels_translated()
 	}
 }
 
+// A Stripe method that is not a card (iDEAL, Klarna) is kept in card_type:
+// the HTML receipt says "Paid with" it, as the plain-text receipt does,
+// instead of a Card Type and an empty Card Number.
+function test_order_receipt_paid_with_method()
+{
+	$receipt = order_preview_receipt_hunt_source('get_order_receipt.php');
+	$classic = strpos($receipt, "if (pg_order_paid_with_method(\$payment_method, \$card_type)) {\n                \$output_credit_debit_card_information = h(lang('Paid with')) . ': ' . h(\$card_type) . '<br />';\n            } elseif (\$payment_method == 'Credit/Debit Card') {");
+	pg_assert_true($classic !== false, 'classic receipt says Paid with');
+	pg_assert_true(strpos($receipt, "\$paid_with = pg_order_paid_with_method(\$payment_method, \$card_type) ? (string) \$card_type : '';") !== false, 'layout value');
+	pg_assert_true(strpos($receipt, "'paid_with' => \$paid_with,") !== false, 'layout gets paid_with');
+
+	$template = order_preview_receipt_hunt_source('includes/templates/order_receipt.php');
+	$paid = strpos($template, "<?php if (!empty(\$paid_with)): ?>");
+	$card = strpos($template, "<?php elseif (\$payment_method == 'Credit/Debit Card'): ?>");
+	pg_assert_true($paid !== false && $card !== false && $paid < $card, 'template prints Paid with before the card');
+	pg_assert_true(strpos($template, "<dt><?=h(lang('Paid with'))?></dt>") !== false, 'template label');
+}
