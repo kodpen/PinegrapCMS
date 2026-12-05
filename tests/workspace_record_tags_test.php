@@ -29,3 +29,19 @@ function test_workspace_record_tags_order_customer()
 	pg_assert_same('Ayşe', ws_order_ref_customer(array('billing_company' => '', 'billing_first_name' => 'Ayşe', 'billing_last_name' => null)), 'no last name');
 	pg_assert_same('', ws_order_ref_customer(array('billing_company' => null, 'billing_first_name' => null, 'billing_last_name' => null)), 'nobody named');
 }
+
+// A contact tag reads as the person's name, else the company, else the
+// e-mail address; its line is the company beside a name, else the address.
+// Every one of these columns may be NULL.
+function test_workspace_record_tags_contact_text()
+{
+	$row = array('first_name' => 'Ayşe', 'last_name' => 'Yılmaz', 'company' => 'Kodpen', 'email_address' => 'ayse@example.com');
+
+	pg_assert_same(array('label' => 'Ayşe Yılmaz', 'meta' => 'Kodpen'), ws_contact_ref_text($row), 'a name and a company');
+	pg_assert_same(array('label' => 'Ayşe Yılmaz', 'meta' => 'ayse@example.com'), ws_contact_ref_text(array('company' => null) + $row), 'no company (NULL): the address');
+	pg_assert_same(array('label' => 'Kodpen', 'meta' => 'ayse@example.com'), ws_contact_ref_text(array('first_name' => null, 'last_name' => null) + $row), 'no name: the company');
+	pg_assert_same(array('label' => 'ayse@example.com', 'meta' => ''), ws_contact_ref_text(array('first_name' => null, 'last_name' => null, 'company' => null) + $row), 'the address alone (NULL company), not twice');
+	pg_assert_same(array('label' => 'ayse@example.com', 'meta' => ''), ws_contact_ref_text(array('first_name' => '', 'last_name' => '', 'company' => ' ') + $row), 'a blank company');
+	pg_assert_same(array('label' => '', 'meta' => ''), ws_contact_ref_text(array('first_name' => null, 'last_name' => null, 'company' => null, 'email_address' => null)), 'nothing known');
+}
+

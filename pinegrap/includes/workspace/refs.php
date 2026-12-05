@@ -1159,6 +1159,27 @@ function ws_order_ref_customer($row)
 }
 
 /**
+ * What a contact tag shows a reader who may open the contact: the person's
+ * name, else the company, else the e-mail address; beside a name the
+ * company, else the address, never the label a second time. Every one of
+ * these columns may be NULL, which reads as empty. Pure.
+ *
+ * @param array $row contacts row (first_name, last_name, company, email_address)
+ * @return array label ('' when nothing is known), meta
+ */
+function ws_contact_ref_text($row)
+{
+    $name = trim(trim((string) ($row['first_name'] ?? '')) . ' ' . trim((string) ($row['last_name'] ?? '')));
+    $company = trim((string) ($row['company'] ?? ''));
+    $email = trim((string) ($row['email_address'] ?? ''));
+
+    $label = ($name !== '') ? $name : (($company !== '') ? $company : $email);
+    $meta = (($name !== '') && ($company !== '')) ? $company : $email;
+
+    return array('label' => $label, 'meta' => ($meta !== $label) ? $meta : '');
+}
+
+/**
  * What a cart quote's tag shows a reader with the ecommerce right: its
  * number, whom it was made for and how many lines it holds, where it stands
  * now and its row on the cart quote list. An open quote past its last day
@@ -1333,11 +1354,9 @@ function ws_refs_resolve($viewer, $tokens)
 
         foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . $in('contact') . ")") as $row) {
             if (isset($contacts_open[(int) $row['id']])) {
-                $name = trim($row['first_name'] . ' ' . $row['last_name']);
-                $label = ($name !== '') ? $name : (($row['company'] !== '') ? $row['company'] : $row['email_address']);
-                $meta = ($name !== '' && $row['company'] !== '') ? $row['company'] : $row['email_address'];
+                $text = ws_contact_ref_text($row);
 
-                $put('contact', $row['id'], $label, $base . 'edit_contact.php?id=' . (int) $row['id'], $meta, '', true, 'bi-person-vcard');
+                $put('contact', $row['id'], ($text['label'] !== '') ? $text['label'] : lang('Contact'), $base . 'edit_contact.php?id=' . (int) $row['id'], $text['meta'], '', true, 'bi-person-vcard');
             } else {
                 $put('contact', $row['id'], lang('Contact'), '', '', '', false, 'bi-person-vcard');
             }
