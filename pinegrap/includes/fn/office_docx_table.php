@@ -424,8 +424,9 @@ function pg_office_docx_table_close($table)
 
 /**
  * Puts asked paragraphs into a new cell: the first into the cell's own
- * paragraph, the others after it, each with its text, format, alignment
- * and kind (pg_office_docx_paragraph_fill()).
+ * paragraph, the others after it with that paragraph's properties as it
+ * was made, each with its text, format, alignment and kind
+ * (pg_office_docx_paragraph_fill()).
  *
  * @param DOMElement $cell
  * @param array      $items pg_office_docx_change_parts() of each
@@ -441,9 +442,13 @@ function pg_office_docx_table_cell_fill($cell, $items, &$kinds, &$links)
         break;
     }
 
+    // Each further paragraph takes the cell's paragraph as it was made, not
+    // the alignment or format the one before it was just given.
+    $plain = ($paragraph !== null) ? $paragraph->cloneNode(true) : null;
+
     foreach ($items as $index => $item) {
         if ($index > 0) {
-            $paragraph = pg_office_docx_paragraph_add($paragraph, $paragraph);
+            $paragraph = pg_office_docx_paragraph_add($plain, $paragraph);
         }
 
         $code = pg_office_docx_paragraph_fill($paragraph, $item, $kinds, $links);

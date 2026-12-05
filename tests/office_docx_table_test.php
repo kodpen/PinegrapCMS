@@ -212,6 +212,31 @@ function test_office_docx_table_width_and_style()
 	office_docx_table_test_done($path);
 }
 
+// A cell's second paragraph sent without an alignment is the cell's
+// plain kind, not a copy of the first one's alignment.
+function test_office_docx_table_cell_paragraphs_alone()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	list($path) = office_docx_table_test_file(office_docx_table_test_body());
+	$read = pg_office_read($path, 'tablo.docx', true);
+	$saved = pg_office_docx_save($path, array(
+		array('after' => 0, 'table' => array('rows' => 1, 'columns' => 1, 'cells' => array(array(array(array('text' => 'Bir', 'align' => 'center'), array('text' => 'İki')))))),
+		array('cell' => 1, 'table' => 'row_after', 'cells' => array(array(array('text' => 'x', 'align' => 'end'), array('text' => 'y')))),
+	), $read['version'], sys_get_temp_dir());
+
+	pg_assert_true($saved['ok'], 'saved: ' . $saved['error']);
+
+	$xml = office_docx_table_test_part($path, 'word/document.xml');
+	pg_assert_contains('<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>Bir</w:t></w:r></w:p><w:p><w:r><w:t>İki</w:t></w:r></w:p>', $xml, 'a new table\'s cell: the second paragraph not centred');
+	pg_assert_contains('<w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p><w:p><w:r><w:t>y</w:t></w:r></w:p>', $xml, 'a new row\'s cell: the second paragraph not right-aligned');
+
+	office_docx_table_test_done($path);
+}
+
 function test_office_docx_table_refusal()
 {
 	$w = office_docx_table_test_w();
