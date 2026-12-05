@@ -378,13 +378,16 @@ $event_on = function ($weekday, $weeks = 0) {
 };
 
 // The gift vouchers the shop sells (with the shop), with their prices.
-// The SKUs name the template, so the products are its own.
+// The SKUs name the template, so the products are its own. The two amounts
+// ('gift_card') are gift card products: the recipient gets their code by
+// e-mail when the order completes; the tasting menu and the class are
+// vouchers the restaurant sends by hand.
 $vouchers = array(
-    'gift50'   => array('sku' => 'RESTAURANT-VOUCHER-50', 'icon' => 'bi-gift', 'title' => lang('Gift Voucher'),
-        'text'  => lang('A voucher for lunch, dinner or a bottle from the list, valid for a year.'),
+    'gift50'   => array('sku' => 'RESTAURANT-VOUCHER-50', 'icon' => 'bi-gift', 'title' => lang('Gift Card'), 'gift_card' => true,
+        'text'  => lang('A gift card for lunch, dinner or a bottle from the list, its code sent by e-mail.'),
         'price' => array('USD' => 50, 'EUR' => 50, 'GBP' => 50, 'TRY' => 2000)),
-    'gift100'  => array('sku' => 'RESTAURANT-VOUCHER-100', 'icon' => 'bi-gift', 'title' => lang('Gift Voucher for Dinner'),
-        'text'  => lang('A larger voucher for a dinner for two, valid for a year.'),
+    'gift100'  => array('sku' => 'RESTAURANT-VOUCHER-100', 'icon' => 'bi-gift', 'title' => lang('Gift Card for Dinner'), 'gift_card' => true,
+        'text'  => lang('A larger gift card for a dinner for two, its code sent by e-mail.'),
         'price' => array('USD' => 100, 'EUR' => 100, 'GBP' => 100, 'TRY' => 4000)),
     'tasting'  => array('sku' => 'RESTAURANT-TASTING-TWO', 'icon' => 'bi-stars', 'title' => lang('Seasons Menu for Two'),
         'text'  => lang('The seven-course Seasons Menu with the wine pairing for two guests.'),
@@ -636,6 +639,9 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // the site's name.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $restaurant, $opening_hours, $attr) {
     $plain = 'link-body-emphasis text-decoration-none';
+    // The gift cards' page needs the shop: linked only while it is on, so a
+    // site without the shop has no dead link.
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $list = function ($links) use ($el) {
         $items = array();
         foreach ($links as $l) $items[] = $el('li', 'mb-2', lang('List Item'), array($l));
@@ -685,15 +691,16 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $restauran
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Guests'), array(
                     $heading('h2', lang('For Guests'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('Reserve a Table'), '{{page:reserve}}', $plain),
                         $link(lang('My Reservations'), '{{page:my_reservations}}', $plain),
                         $link(lang('The Chef\'s Table'), '{{page:book_online}}', $plain),
                         $link(lang('Private Dining'), '{{page:private_dining}}', $plain),
+                    ), $shop_on ? array($link(lang('Gift Cards'), '{{page:vouchers}}', $plain)) : array(), array(
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Restaurant'), 'h6 text-uppercase small fw-bold mb-3'),
@@ -1196,6 +1203,7 @@ $staff_bar = function () use ($el, $link, $span) {
                 $item('dish_new', lang('New Dish')),
                 $item('event_new', lang('New Event')),
                 $item('blog_new', lang('New Article')),
+                $item('place_entry', lang('Add a Place')),
                 $item('inbox', lang('Inbox')),
             ), array('smartActive' => true)),
         )),
