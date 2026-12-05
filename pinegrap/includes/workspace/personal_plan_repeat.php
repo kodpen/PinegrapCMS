@@ -138,7 +138,16 @@ function ws_personal_plan_time($plan, $k)
         return ($days === 0) ? (int) $ts : (int) strtotime(date('Y-m-d H:i:s', (int) $ts) . ' +' . $days . ' days');
     };
 
-    return array('k' => (int) $k, 'day' => $day, 'starts_at' => $move($plan['starts_at']), 'ends_at' => $move($plan['ends_at']));
+    $starts_at = $move($plan['starts_at']);
+    $ends_at = $move($plan['ends_at']);
+
+    // A start inside the hour the clocks skip moves an hour on, past an end
+    // that does exist: such a time keeps the first time's length instead.
+    if ($ends_at <= $starts_at) {
+        $ends_at = $starts_at + max(0, (int) $plan['ends_at'] - (int) $plan['starts_at']);
+    }
+
+    return array('k' => (int) $k, 'day' => $day, 'starts_at' => $starts_at, 'ends_at' => $ends_at);
 }
 
 /**
@@ -185,6 +194,23 @@ function ws_personal_plan_times($plan, $from_ts, $to_ts, $skips = array(), $limi
     }
 
     return $out;
+}
+
+/**
+ * Whether a series still has a time that is not skipped. A plan that does
+ * not repeat is its own time. Pure.
+ *
+ * @param array    $plan
+ * @param string[] $skips
+ * @return bool
+ */
+function ws_personal_plan_has_time($plan, $skips = array())
+{
+    if (!ws_personal_plan_repeats($plan)) {
+        return true;
+    }
+
+    return !empty(ws_personal_plan_times($plan, (int) $plan['starts_at'], PHP_INT_MAX, $skips, 1));
 }
 
 /**
@@ -360,8 +386,12 @@ function ws_personal_plan_repeat_present($plan)
     $last = '';
 
     if ($until > 0) {
-        // The last time is the one ending at the series' end.
-        $last = date('Y-m-d', $until - max(1, (int) $plan['ends_at'] - (int) $plan['starts_at']));
+        // The last time is the one ending at the series' end. Its start is
+        // read on the wall clock: a last time on a day the clocks go forward
+        // lasts an hour less than the first, so the elapsed length taken off
+        // its end would land on the evening before.
+        $wall_end = gmmktime((int) date('G', $until), (int) date('i', $until), (int) date('s', $until), (int) date('n', $until), (int) date('j', $until), (int) date('Y', $until));
+        $last = gmdate('Y-m-d', $wall_end - max(1, ws_personal_plan_wall_length($plan)));
     }
 
     return array(
@@ -575,7 +605,26 @@ function ws_personal_plan_series_cut($plan, $time, $to)
     }
 
     db("DELETE FROM ws_personal_plan_skips WHERE plan_id = '" . $plan_id . "' AND day >= '" . e($time['day']) . "'");
-    ws_personal_plan_rearm($plan_id);
+    ws_personal_plan_rearm($plan_id);    ws_personal_plan_drop_if_empty($plan_id);
+}
+
+/**
+ * Removes a series every time of which was taken out or cut off, so no
+ * plan without a time stays on the customer card, in the history or in the
+ * API's list. The times changed out of it before stay as plans of their own.
+ *
+ * @param int $plan_id
+ */
+function ws_personal_plan_drop_if_empty($plan_id)
+{
+    $plan = db_item("SELECT * FROM ws_personal_plans WHERE id = '" . (int) $plan_id . "'");
+
+    if (!ws_personal_plan_repeats($plan) || ws_personal_plan_has_time($plan, ws_personal_plan_skips(array((int) $plan_id))[(int) $plan_id] ?? array())) {
+        return;
+    }
+
+    db("UPDATE ws_personal_plans SET repeat_of = 0 WHERE repeat_of = '" . (int) $plan_id . "' AND user_id = '" . (int) $plan['user_id'] . "'");
+    ws_personal_plans_remove(array((int) $plan_id));
 }
 
 /**
@@ -646,6 +695,7 @@ function ws_personal_plan_save_time($viewer, $plan, $data)
     if ($mode === 'one') {
         ws_personal_plan_skip((int) $plan['id'], $time['day']);
         ws_personal_plan_rearm((int) $plan['id']);
+        ws_personal_plan_drop_if_empty((int) $plan['id']);
     } else {
         ws_personal_plan_series_cut($plan, $time, $new_id);
     }
@@ -677,6 +727,7 @@ function ws_personal_plan_delete_time($plan, $mode, $day)
     if ($mode === 'one') {
         ws_personal_plan_skip((int) $plan['id'], $time['day']);
         ws_personal_plan_rearm((int) $plan['id']);
+        ws_personal_plan_drop_if_empty((int) $plan['id']);
     } else {
         ws_personal_plan_series_cut($plan, $time, 0);
     }
