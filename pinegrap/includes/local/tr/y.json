@@ -244,6 +244,7 @@
     "You are editing this CSS file.": "Bu CSS dosyasını düzenliyorsunuz.",
     "You are editing this JS file.": "Bu JS dosyasını düzenliyorsunuz.",
     "You are here": "Buradasınız",
+    "You are in another conversation in this browser. If you open this one you leave the other; to go back to it you will need a new link.": "Bu tarayıcıda başka bir konuşmadasınız. Bunu açarsanız diğerinden çıkarsınız; ona geri dönmek için yeni bir bağlantı gerekir.",
     "You are in {var:1}, which these settings let in.": "Bulunduğunuz ülke {var:1}; bu ayarlar onu içeri alıyor.",
     "You are in {var:1}, which these settings refuse: the site's pages do not open for you.": "Bulunduğunuz ülke {var:1}; bu ayarlar onu reddediyor, sitenin sayfaları sizin için açılmaz.",
     "You are in {var:1}, which these settings refuse; your address is on the Allowed IP Addresses, so the site still opens for you.": "Bulunduğunuz ülke {var:1}; bu ayarlar onu reddediyor, ancak adresiniz İzin Verilen IP Adresleri'nde olduğu için site sizin için açılır.",

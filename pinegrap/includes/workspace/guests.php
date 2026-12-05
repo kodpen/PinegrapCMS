@@ -937,6 +937,48 @@ function ws_guest_refusal($link, $guest, $channel)
 }
 
 /**
+ * What a claim does in this browser. With no guest session held, the link
+ * is claimed as a first visit ('claim'). With one held, the browser goes on
+ * in its room ('stay') on that guest's own link and on a link that would be
+ * refused (used, expired, ended, unknown); another guest's link that would
+ * be taken asks first ('ask'), nothing spent, and is opened only once the
+ * person chose it ('switch': the held session is ended once the new link is
+ * taken). The cookie holds one session. Pure.
+ *
+ * @param array|null $context the held session (ws_guest_context())
+ * @param array|null $link    the token's link (ws_guest_link_for_token())
+ * @param string     $refusal ws_guest_refusal() of that link
+ * @param bool       $switch  the person chose "Open this conversation"
+ * @return string claim, stay, ask or switch
+ */
+function ws_guest_claim_choice($context, $link, $refusal, $switch)
+{
+    if (!$context) {
+        return 'claim';
+    }
+
+    if (!is_array($link) || ($refusal !== '')
+        || (((string) $link['link_mode'] === 'once') && ((int) $link['used_at'] > 0))
+        || ((int) $link['ws_guest_id'] === (int) $context['guest']['id'])) {
+        return 'stay';
+    }
+
+    return $switch ? 'switch' : 'ask';
+}
+
+/**
+ * Did the page send the person's choice to open the new link ("switch": 1)?
+ * Pure.
+ *
+ * @param array $request
+ * @return bool
+ */
+function ws_guest_switch_asked($request)
+{
+    return ws_guest_request_text($request['switch'] ?? '') === '1';
+}
+
+/**
  * The token a guest arrives with, taken: a one-time link is spent here, by
  * the first to claim it; a session is opened and its cookie set.
  *
@@ -2405,7 +2447,8 @@ function ws_guest_state($context, $signature = '', $call_after = 0)
 /**
  * One request of the guest's page (workspace_guest.php).
  *
- * claim (token): the token taken, a session opened. hello: the session this
+ * claim (token, switch): the token taken, a session opened; while the
+ * browser is in another guest's room, status ask until switch is 1. hello: the session this
  * browser already has, if any. state (signature, call_after), send (text,
  * parent_id), react (message_id, emoji), vote (poll_id, option_ids), check
  * (message_id, item, checked), call_join (call_id), call_leave (call_id),
@@ -2433,14 +2476,41 @@ function ws_guest_handle($action, $request)
             return array('status' => 'error', 'message' => lang('Too many attempts. Please wait a minute and try again.'));
         }
 
-        // A browser that is already in the room goes on in it.
+        // A browser that is already in a room goes on in it, but for another
+        // guest's link that would be taken: the person is asked first, and
+        // the link is spent only once they chose it (ws_guest_claim_choice()).
+        $token = ws_guest_request_text($request['token'] ?? '');
         $context = ws_guest_context();
+        $held = null;
+
+        if ($context) {
+            $link = ws_guest_link_for_token($token);
+            $guest = $link ? ws_guest($link['ws_guest_id']) : null;
+            $channel = $guest ? ws_channel($guest['channel_id']) : null;
+            $choice = ws_guest_claim_choice($context, $link, ws_guest_refusal($link, $guest, $channel), ws_guest_switch_asked($request));
+
+            if ($choice === 'ask') {
+                return array('status' => 'ask', 'message' => lang('You are in another conversation in this browser. If you open this one you leave the other; to go back to it you will need a new link.'));
+            }
+
+            if ($choice === 'switch') {
+                $held = $context['session'];
+                $context = null;
+            }
+        }
 
         if (!$context) {
-            $claimed = ws_guest_claim(ws_guest_request_text($request['token'] ?? ''));
+            $claimed = ws_guest_claim($token);
 
             if (!$claimed['ok']) {
                 return array('status' => 'refused', 'message' => $claimed['error']);
+            }
+
+            // The session left behind is closed once the new link is taken,
+            // so a link spent by another browser meanwhile loses no room;
+            // the old cookie value opens nothing after this.
+            if ($held) {
+                db("UPDATE ws_guest_sessions SET ended_at = '" . time() . "' WHERE id = '" . (int) $held['id'] . "' AND ended_at = 0");
             }
 
             $context = ws_guest_context_fresh();
@@ -2560,6 +2630,8 @@ function ws_guest_page_strings()
         'edited'       => lang('edited'),
         'empty'        => lang('No messages yet. Write the first one.'),
         'no_link'      => lang('Open the link you were sent to join the conversation.'),
+        'switch_open'  => lang('Open this conversation'),
+        'switch_stay'  => lang('Stay in the previous one'),
         'error'        => lang('Something went wrong. Please try again.'),
         'offline'      => lang('The connection was lost. Trying again…'),
         'hint'         => lang('Enter sends, Shift+Enter starts a new line.'),

@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-workspace-guests
-description: Bug hunt of Workspace guest rooms (2026-12-05, PR #13600): quote before a clear, deleted poll, link time, doubled marks, cookie, task cards; six faults fixed, one question left
+description: Bug hunt of Workspace guest rooms (2026-12-05, PR #13600): quote before a clear, deleted poll, link time, doubled marks, cookie, task cards; six faults fixed, one question decided after it
 ---
 
 ## What was the area?
@@ -21,7 +21,7 @@ description: Bug hunt of Workspace guest rooms (2026-12-05, PR #13600): quote be
 - File and live page reach, reactions and ticks after the floor; agents' lines as `guest-agent-lines.md`; rate limit.
 
 ## What is left as a question?
-- A browser already in one guest room that opens another guest's link is shown the first room: the claim asks `ws_guest_context()` first and the cookie holds one session. Claiming the new link would lose the first room in that browser; which wins, or several sessions per browser, is product behaviour. Not opened as an issue (the session could not write issues); it waits for a coordinator to open one.
+- A browser already in one guest room that opened another guest's link was shown the first room. Opened as #13632; the owner decided the person is asked (`workspace/workspace-guest-link-other-room.md`).
 - Ending an already ended room or share writes its system line again; the screens hide the button, so left alone.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/workspace-guest-cleared-room.md
