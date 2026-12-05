@@ -169,3 +169,90 @@ function test_workspace_overview_texts_are_given()
 	pg_assert_true(isset(ws_approvals_js_strings()['apv_home_asks']), 'an approval row says what is asked');
 	pg_assert_true(isset(ws_acks_js_strings()['ack_home_asks']), 'a read-receipt row says what is asked');
 }
+
+function test_workspace_overview_due_reads_today_apart_from_the_overdue()
+{
+	pg_assert_true(function_exists('ws_home_due_filters'), 'the due card asks with its own filters');
+
+	if (!function_exists('ws_home_due_filters')) {
+		return;
+	}
+
+	$filters = ws_home_due_filters('2026-03-01', 6);
+
+	pg_assert_same(
+		array('scope' => 'mine', 'status' => 'open', 'from' => '2026-03-01', 'to' => '2026-03-01', 'limit' => 6),
+		$filters['today'],
+		'the ones due today are read on their own, so overdue ones never take their places'
+	);
+	pg_assert_same(
+		array('scope' => 'mine', 'status' => 'open', 'from' => '0001-01-01', 'to' => '2026-02-28', 'limit' => 6),
+		$filters['overdue'],
+		'the overdue ones up to yesterday, an undated 0000-00-00 task left out by the first day'
+	);
+	pg_assert_same('2025-12-31', ws_home_due_filters('2026-01-01', 6)['overdue']['to'], 'yesterday across a year');
+}
+
+function test_workspace_overview_waiting_badge_counts_all_that_is_asked()
+{
+	$home = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+	$draw = workspace_overview_test_method('drawHome');
+
+	pg_assert_contains("'waiting_asked' => count(\$approvals) + count(\$acks) + count(\$questions),", $home, 'the server counts every approval, read receipt and question waiting, as the lead does');
+	pg_assert_contains('+ (data.waiting_asked || 0);', $draw, 'the badge reads that count, not the five rows of each sent');
+	pg_assert_false(strpos($draw, '(data.approvals || []).length') !== false, 'the badge no longer counts the rows sent');
+}
+
+function test_workspace_overview_talk_names_a_discussion_by_its_channel()
+{
+	pg_assert_true(function_exists('ws_home_talk_channel'), 'a waiting row names its place through one helper');
+
+	if (!function_exists('ws_home_talk_channel')) {
+		return;
+	}
+
+	$public = array('id' => 4, 'name' => 'sales', 'kind' => 'public');
+	$private = array('id' => 5, 'name' => 'board', 'kind' => 'private');
+	$thread = array('id' => 90, 'name' => 'Price of the March order', 'kind' => 'thread');
+
+	pg_assert_same(array('id' => 4, 'name' => 'sales', 'private' => false), ws_home_talk_channel($public, null), 'a public channel by its name');
+	pg_assert_same(array('id' => 5, 'name' => 'board', 'private' => true), ws_home_talk_channel($private, null), 'a private one with the lock');
+	pg_assert_same(array('id' => 90, 'name' => 'board', 'private' => true), ws_home_talk_channel($thread, $private), 'a discussion by the channel it is in, opened by its own id');
+	pg_assert_same(array('id' => 90, 'name' => 'sales', 'private' => false), ws_home_talk_channel($thread, $public));
+	pg_assert_same(array('id' => 7, 'name' => 'Support', 'private' => true), ws_home_talk_channel(array('id' => 7, 'name' => 'Support', 'kind' => 'mailbox'), null), 'a mailbox room is not open to all');
+}
+
+function test_workspace_overview_calendar_leaves_out_what_ended_at_midnight()
+{
+	$start = strtotime('2026-10-31 00:00:00');
+	$end = $start + 86399;
+	$items = array(
+		array('id' => 1, 'title' => 'Night shift', 'starts_at' => $start - 7200, 'ends_at' => $start),
+		array('id' => 2, 'title' => 'Midnight reminder', 'starts_at' => $start, 'ends_at' => $start),
+		array('id' => 3, 'title' => 'Into today', 'starts_at' => $start - 3600, 'ends_at' => $start + 60),
+		array('id' => 4, 'title' => 'Tomorrow', 'starts_at' => $end + 1, 'ends_at' => $end + 3600),
+	);
+
+	$titles = array_map(function ($row) { return $row['title']; }, ws_home_calendar_rows($items, $start, $end, $start + 3600));
+
+	pg_assert_same(array('Midnight reminder', 'Into today'), $titles, 'an item over at midnight or starting tomorrow is not today\'s');
+}
+
+function test_workspace_overview_coming_up_reads_dated_tasks_first()
+{
+	pg_assert_true(function_exists('ws_home_coming_filters'), 'Coming up asks with its own filters');
+
+	if (!function_exists('ws_home_coming_filters')) {
+		return;
+	}
+
+	pg_assert_same(
+		array(
+			array('scope' => 'mine', 'status' => 'open', 'priority' => 'hot', 'soon' => 7, 'limit' => 5),
+			array('scope' => 'mine', 'status' => 'open', 'from' => '0001-01-01', 'limit' => 10),
+			array('scope' => 'mine', 'status' => 'open', 'limit' => 10),
+		),
+		ws_home_coming_filters(),
+		'the pressing ones, then the dated ones by their day (an undated 0000-00-00 task sorts before every date), then any'
+	);
+}

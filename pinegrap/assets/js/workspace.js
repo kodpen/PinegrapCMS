@@ -12504,8 +12504,10 @@
 
             clear(body);
 
+            // The unread replies and mentions listed, and every approval,
+            // read receipt and agent question asked (the card lists five).
             var waitingCount = (data.talk || []).filter(function (item) { return item.unread; }).length
-                + (data.approvals || []).length + (data.acks || []).length + (data.questions || []).length;
+                + (data.waiting_asked || 0);
 
             // The new dashboard's container: its columns follow this width,
             // its palette and the person's card face apply inside it.
