@@ -367,3 +367,20 @@ function test_widget_starters_cart_enter_updates()
 		pg_assert_same(array('cart_update', 'cart_checkout'), $order, 'shopping_cart/' . $item['key'] . ': Update comes first');
 	}
 }
+
+// On a select group's product page the variant script writes the variant's
+// value into the bound element (pg_civ_variants.js): a value element the
+// server cut because the first variant had no value (no brand, in stock,
+// not on pre-order) cannot show another variant's. Such an element hides
+// itself while empty ([data-pg-bind]:empty), so it carries no condition on
+// its own value.
+function test_widget_starters_product_values_survive_a_variant_switch()
+{
+	foreach (pg_sw_starter_layouts('catalog_item_view') as $item) {
+		foreach (widget_starters_test_placed($item) as $node) {
+			$b = isset($node['props']['_bindings']) ? $node['props']['_bindings'] : array();
+			if (!isset($b['text'], $b['show_if'])) continue;
+			pg_assert_false($b['show_if'] === $b['text'], 'catalog_item_view/' . $item['key'] . ': ' . $b['text'] . ' is not cut on the server');
+		}
+	}
+}

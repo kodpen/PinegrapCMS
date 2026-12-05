@@ -375,11 +375,14 @@ function _pg_st_heading($tag, $class, $text)
 
 // ── Product detail ──────────────────────────────────────────────────────
 
-// Name, brand, rating and price at the head of the buying column.
+// Name, brand, rating and price at the head of the buying column. The
+// brand, the stock note and the pre-order note carry no condition on their
+// value: on a select group's page the variant script writes the variant's
+// value into them, and an empty one hides itself ([data-pg-bind]:empty).
 function _pg_st_product_head($title_class)
 {
     return array(
-        _pg_st_value('p', 'small text-uppercase text-body-secondary mb-1', lang('Brand'), lang('Brand'), '__brand', true),
+        _pg_st_value('p', 'small text-uppercase text-body-secondary mb-1', lang('Brand'), lang('Brand'), '__brand'),
         _pg_st_text('h1', $title_class, lang('Product Name'), lang('Product name'), array('text' => '__short_description')),
         _pg_st_el('div', 'd-flex align-items-center gap-1 small mb-3', lang('Rating'), array(
             _pg_st_el('i', 'bi bi-star-fill text-warning', lang('Icon'), array(), array('_attrs' => array(array('name' => 'aria-hidden', 'value' => 'true')))),
@@ -396,8 +399,8 @@ function _pg_st_product_head($title_class)
 function _pg_st_product_buy()
 {
     return array(
-        _pg_st_value('p', 'text-danger fw-semibold mb-3', lang('Out of Stock Message'), lang('Sorry, this product is not available right now.'), '__out_of_stock_message', true),
-        _pg_st_value('p', 'text-info fw-semibold mb-3', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label', true),
+        _pg_st_value('p', 'text-danger fw-semibold mb-3', lang('Out of Stock Message'), lang('Sorry, this product is not available right now.'), '__out_of_stock_message'),
+        _pg_st_value('p', 'text-info fw-semibold mb-3', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label'),
         _pg_st_keep('content:variant_attr'),
         _pg_st_keep('section:recipient_picker'),
         _pg_st_el('div', 'row g-2 align-items-center', lang('Add-to-Cart Group'), array(
