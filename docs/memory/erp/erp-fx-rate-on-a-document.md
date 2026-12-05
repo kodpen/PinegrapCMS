@@ -16,6 +16,6 @@ description: Which exchange rate a saved foreign-currency form takes (empty box,
 
 ## Which bounds does an expense keep?
 - `erp_expense_save_check()` refuses a rate past `ERP_MAX_EXCHANGE_RATE` (`erp_exchange_rate_refusal()`) and a total past the integer range in the home currency (`erp_base_amount_fits()`), as invoices do (erp-money-overflow). Add Receipt does not yet: issue #13188.
-- Rate columns keep six decimals, too few for a weak currency against a strong home currency: issue #13189 (a schema question).
+- The `exchange_rate` columns of `erp_invoices`, `erp_quotes`, `erp_purchase_orders`, `erp_expenses`, `erp_account_transactions` and `erp_cash_transactions` are `DECIMAL(15,6)`, while `currency_rates.rate` and `orders.charged_rate` keep `DECIMAL(18,8)`: a weak currency against a strong home currency (IDR in USD, 0.0000613) loses digits on the document. Issue #13189, a schema question.
 
 Related: docs/memory/erp/erp-money-and-currency.md, docs/memory/commerce/exchange-rates-update.md
