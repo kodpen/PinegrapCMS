@@ -620,6 +620,37 @@ function pg_explorer_catalog_paste_refusal($map, $items, $target_id, $mode)
     return '';
 }
 
+// The Undo steps of one product's paste, with the endpoints that already
+// exist. A cut out of a group is put back by a cut the other way, unless the
+// target listed the product before the paste: then the old group gets its
+// listing back by a copy, and the target keeps the listing it always had. A
+// listing the paste added with no group to take it from (a copy, or a cut
+// from All Products) is undone by un-listing it.
+function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, $target_id, $already_there)
+{
+    $product_id = (int) $product_id;
+    $source_id = (int) $source_id;
+    $target_id = (int) $target_id;
+
+    if (($mode == 'cut') && ($source_id > 0) && ($source_id != $target_id)) {
+        return array(array(
+            'type' => 'paste',
+            'mode' => $already_there ? 'copy' : 'cut',
+            'target_group_id' => $source_id,
+            'source_group_id' => $target_id,
+            'items' => array(array('kind' => 'product', 'id' => $product_id))));
+    }
+
+    if ($already_there) {
+        return array();
+    }
+
+    return array(array(
+        'type' => 'membership_remove',
+        'product_id' => $product_id,
+        'group_id' => $target_id));
+}
+
 // ── Cut / copy and paste ─────────────────────────────────────────
 //
 // The two kinds mean different things here, and the difference is the
@@ -740,14 +771,9 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db(
                     "DELETE FROM products_groups_xref
                     WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
-
-                $undo_steps[] = array(
-                    'type' => 'paste',
-                    'mode' => 'cut',
-                    'target_group_id' => $source_id,
-                    'source_group_id' => $target_id,
-                    'items' => array(array('kind' => 'product', 'id' => $item_id)));
             }
+
+            $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0)));
 
             if ($exists == 0) {
 
@@ -759,16 +785,6 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db(
                     "INSERT INTO products_groups_xref (product, product_group, sort_order)
                     VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($sort_order + 1) . "')");
-
-                // A product that was only listed here is undone by
-                // un-listing it; nothing was duplicated, so nothing has
-                // to be deleted.
-                if ($mode != 'cut') {
-                    $undo_steps[] = array(
-                        'type' => 'membership_remove',
-                        'product_id' => $item_id,
-                        'group_id' => $target_id);
-                }
             }
 
             $moved++;

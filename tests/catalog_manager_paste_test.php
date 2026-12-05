@@ -58,3 +58,32 @@ function test_catalog_paste_handler_refuses_before_writing()
 	pg_assert_true($check < strpos($body, 'UPDATE product_groups SET parent_id'), 'before the first move');
 	pg_assert_false(strpos($body, "respond(array('status' => 'error', 'message' => lang('A product group cannot be moved into itself.')))") !== false, 'no refusal inside the loop');
 }
+
+// Undo of a product paste puts back exactly what was there: a cut into a
+// group that already listed the product only lists it in its old group again,
+// and a cut with no group to take it from is undone by un-listing it.
+function test_catalog_product_paste_undo_steps()
+{
+	$back_to_five = array(array(
+		'type' => 'paste',
+		'mode' => 'cut',
+		'target_group_id' => 5,
+		'source_group_id' => 7,
+		'items' => array(array('kind' => 'product', 'id' => 9))));
+
+	pg_assert_same($back_to_five, pg_explorer_catalog_product_paste_undo('cut', 9, 5, 7, false), 'a move');
+
+	pg_assert_same(array(array(
+		'type' => 'paste',
+		'mode' => 'copy',
+		'target_group_id' => 5,
+		'source_group_id' => 7,
+		'items' => array(array('kind' => 'product', 'id' => 9)))), pg_explorer_catalog_product_paste_undo('cut', 9, 5, 7, true), 'a move into a group that already listed it keeps that listing');
+
+	$unlist = array(array('type' => 'membership_remove', 'product_id' => 9, 'group_id' => 7));
+
+	pg_assert_same($unlist, pg_explorer_catalog_product_paste_undo('copy', 9, 5, 7, false), 'a copy');
+	pg_assert_same($unlist, pg_explorer_catalog_product_paste_undo('cut', 9, 0, 7, false), 'a cut from All Products');
+	pg_assert_same(array(), pg_explorer_catalog_product_paste_undo('copy', 9, 5, 7, true), 'a copy into a group that already listed it');
+	pg_assert_same(array(), pg_explorer_catalog_product_paste_undo('cut', 9, 7, 7, true), 'a cut into its own group');
+}
