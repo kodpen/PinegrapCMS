@@ -212,7 +212,7 @@ function test_workspace_personal_ical_payload_fits()
 
 	pg_assert_true(count($kept) < 2000, 'some are left out');
 	pg_assert_true(strlen(json_encode($kept)) <= WS_PERSONAL_ICAL_PAYLOAD_MAX, 'what is kept fits');
-	pg_assert_same(1790000000, $kept[0]['starts_at'], 'the first is kept');
+	pg_assert_same(1790000000, ws_personal_ical_trim($events, 1790000000)[0]['starts_at'], 'the one at this moment is kept');
 }
 
 // Lines of a calendar of the given VEVENT lines, read in Istanbul time.
@@ -511,4 +511,86 @@ function test_workspace_personal_ical_windows_zone()
 		$zone = ws_ical_zone($windows);
 		pg_assert_true($zone && in_array($zone->getName(), explode('|', $iana), true), $windows . ' maps to a zone PHP knows');
 	}
+}
+
+// A calendar too large for the column keeps the events nearest to now, not
+// the oldest of the 62 past days: today's and the coming days' stay.
+function test_workspace_personal_ical_trim_keeps_nearest()
+{
+	$now = 1796000000;
+	$events = array();
+
+	// Ten events a day from 62 days back to 366 ahead.
+	for ($i = -62 * 10; $i < 366 * 10; $i++) {
+		$at = $now + $i * 8640;
+		$events[] = array('title' => 'Meeting ' . $i, 'starts_at' => $at, 'ends_at' => $at + 1800, 'all_day' => false);
+	}
+
+	$kept = ws_personal_ical_trim($events, $now);
+	$starts = array_column($kept, 'starts_at');
+
+	pg_assert_true(strlen(json_encode($kept)) <= WS_PERSONAL_ICAL_PAYLOAD_MAX, 'what is kept fits');
+	pg_assert_true(in_array($now, $starts, true), 'the event at this moment is kept');
+	pg_assert_true(in_array($now + 86400 * 7, $starts, true), 'and the next week\'s');
+	pg_assert_true(!in_array($now - 86400 * 62, $starts, true), 'the oldest past day goes first');
+	$sorted = $starts;
+	sort($sorted);
+	pg_assert_same($sorted, $starts, 'what is kept stays sorted by start');
+}
+
+// Outlook writes a monthly or yearly rule with the start's own day and month
+// (BYMONTHDAY, BYMONTH), and Google and Outlook a monthly meeting on the nth
+// weekday as BYDAY=2TU or BYDAY=TU;BYSETPOS=2: each occurrence is read, not
+// only the first.
+function test_workspace_personal_ical_outlook_monthly_rules()
+{
+	$read = function ($start, $rule) {
+		return ws_personal_ical_test_read(array(
+			'BEGIN:VEVENT', 'UID:m', 'SUMMARY:Review',
+			'DTSTART;TZID=Europe/Istanbul:' . $start . 'T100000',
+			'DTEND;TZID=Europe/Istanbul:' . $start . 'T110000',
+			'RRULE:' . $rule,
+			'END:VEVENT',
+		));
+	};
+
+	pg_assert_same(array('2026-10-15 10:00 -> 11:00 Review', '2026-11-15 10:00 -> 11:00 Review', '2026-12-15 10:00 -> 11:00 Review'),
+		$read('20260115', 'FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=15;WKST=SU'), 'BYMONTHDAY on the start\'s day');
+	pg_assert_same(array('2026-11-20 10:00 -> 11:00 Review'),
+		$read('20201120', 'FREQ=YEARLY;INTERVAL=1;BYMONTHDAY=20;BYMONTH=11'), 'BYMONTH and BYMONTHDAY on the start\'s date');
+	pg_assert_same(array('2026-10-13 10:00 -> 11:00 Review', '2026-11-10 10:00 -> 11:00 Review', '2026-12-08 10:00 -> 11:00 Review'),
+		$read('20260113', 'FREQ=MONTHLY;BYDAY=2TU'), 'the second Tuesday');
+	pg_assert_same(array('2026-10-13 10:00 -> 11:00 Review', '2026-11-10 10:00 -> 11:00 Review', '2026-12-08 10:00 -> 11:00 Review'),
+		$read('20260113', 'FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2'), 'the second Tuesday as BYSETPOS');
+	pg_assert_same(array('2026-10-30 10:00 -> 11:00 Review', '2026-11-27 10:00 -> 11:00 Review', '2026-12-25 10:00 -> 11:00 Review'),
+		$read('20260130', 'FREQ=MONTHLY;BYDAY=-1FR'), 'the last Friday');
+	pg_assert_same(array('2026-10-29 10:00 -> 11:00 Review', '2026-12-31 10:00 -> 11:00 Review'),
+		$read('20260129', 'FREQ=MONTHLY;BYDAY=5TH'), 'a month without a fifth Thursday has none');
+	pg_assert_same(array('2026-10-13 10:00 -> 11:00 Review', '2026-12-08 10:00 -> 11:00 Review'),
+		$read('20260210', 'FREQ=MONTHLY;INTERVAL=2;BYDAY=2TU;COUNT=6'), 'every second month, counted from the first');
+	pg_assert_same(array('2026-10-15 10:00 -> 11:00 Review'),
+		$read('20261015', 'FREQ=MONTHLY;BYMONTHDAY=1,15'), 'a rule on other days than the start\'s still gives the first only');
+}
+
+// A rule with a long COUNT that began more than 500 periods ago still gives
+// its occurrences inside the window.
+function test_workspace_personal_ical_long_count_rule()
+{
+	$previous = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+	$text = implode("\r\n", array(
+		'BEGIN:VCALENDAR', 'VERSION:2.0',
+		'BEGIN:VEVENT', 'UID:c', 'SUMMARY:Pill',
+		'DTSTART;TZID=Europe/Istanbul:20250101T080000',
+		'DTEND;TZID=Europe/Istanbul:20250101T081000',
+		'RRULE:FREQ=DAILY;COUNT=1000',
+		'END:VEVENT', 'END:VCALENDAR',
+	));
+	$events = ws_personal_ical_events($text, strtotime('2026-09-14 00:00:00'), strtotime('2027-11-15 00:00:00'));
+
+	pg_assert_same('2026-09-14 08:00', isset($events[0]) ? date('Y-m-d H:i', $events[0]['starts_at']) : '', 'the window\'s first day');
+	pg_assert_same('2027-09-27 08:00', $events ? date('Y-m-d H:i', end($events)['starts_at']) : '', 'the thousandth occurrence is the last');
+	pg_assert_same(379, count($events), 'every occurrence in the window');
+
+	date_default_timezone_set($previous);
 }

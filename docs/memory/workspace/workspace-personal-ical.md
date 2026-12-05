@@ -9,11 +9,12 @@ description: A person's own secret iCal address as a read-only layer on their Wo
 
 ## Where are the address and the events kept?
 - In the person's `ws_holiday_feeds` row (`user_id` > 0). `url` holds one blob sealed with the site's key (`ws_personal_ical_seal_with()`, AES-256-CBC like `encrypt_string_with_iv()`): `{url, on, events}`. The address is never shown again, only its host. No key on the site: the address is refused.
-- Events are never written to `ws_events`. Many readers read that table without asking whose event it is (plan items by id, briefing, reminders, refs, the outgoing calendar subscription, `ws_holiday_year()`), so a personal event there would leak or count as a day off. Kept events are trimmed to `WS_PERSONAL_ICAL_PAYLOAD_MAX` bytes (the sealed blob must fit TEXT), nearest first, 62 days back to 366 ahead.
+- Events are never written to `ws_events`. Many readers read that table without asking whose event it is (plan items by id, briefing, reminders, refs, the outgoing calendar subscription, `ws_holiday_year()`), so a personal event there would leak or count as a day off.
+- Kept events are trimmed to `WS_PERSONAL_ICAL_PAYLOAD_MAX` bytes (the sealed blob must fit TEXT), 62 days back to 366 ahead, by `ws_personal_ical_trim()`: the nearest to now first (going on and coming events by start, past ones by end), then sorted by start again.
 
 ## How is it read?
 - The public holiday job does it: `ws_holiday_feeds_tick()` picks any row; `ws_holiday_feed_sync()` hands a row with `user_id` > 0 to `ws_personal_ical_sync()`. The address goes through `api_http_request()` (resolve + private-range check, no redirects); on paste `ws_personal_ical_address()` accepts only https/webcal, no credentials, no localhost/.local and no blocked IP literal.
-- `ws_personal_ical_events()` reads timed and all-day events (Z = UTC, TZID, floating = site zone), RRULE DAILY/WEEKLY(+BYDAY)/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, EXDATE and RECURRENCE-ID overrides; other rules give the first occurrence; CANCELLED is dropped. Without DTEND the end comes from DURATION (`ws_ical_duration()`: PnW, PnDTnHnMnS). `ws_ical_vevents()` / `ws_ical_text()` are shared with the holiday reader, which still keeps all-day events only.
+- `ws_personal_ical_events()` reads timed and all-day events (Z = UTC, TZID, floating = site zone), RRULE (the rules read: `workspace-personal-ical-days.md`), EXDATE and RECURRENCE-ID overrides; CANCELLED is dropped. Without DTEND the end comes from DURATION (`ws_ical_duration()`: PnW, PnDTnHnMnS). `ws_ical_vevents()` / `ws_ical_text()` are shared with the holiday reader, which still keeps all-day events only.
 - A hidden calendar is not called; an account that left the team has its rows deleted on the next read. Sync errors show only on the owner's card (they never name the address).
 
 ## Why are nested blocks skipped and lines split outside quotes?
