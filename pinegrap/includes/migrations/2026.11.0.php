@@ -124,7 +124,6 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_erp_quote_templates();    // 11.0.63
 	upgrade_2026_11_0_erp_quote_links();        // 11.0.64
 	upgrade_2026_11_0_erp_invoice_public_link(); // 11.0.65
-	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
 	upgrade_2026_11_0_form_field_rules();       // 11.0.135
 	upgrade_2026_11_0_contact_iys_sms_status(); // 11.0.136
 	upgrade_2026_11_0_sms_campaigns();           // 11.0.137
@@ -303,6 +302,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
 	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
 	upgrade_2026_11_0_erp_rate_decimals();       // 11.0.316
+	upgrade_2026_11_0_erp_stock_count_scan_stock(); // 11.0.66
 
 }
 
