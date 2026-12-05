@@ -59,6 +59,30 @@ function test_visitor_partition_months_by_the_site_clock()
 	});
 }
 
+// Where the clock falls back from 01:00 to midnight on the first of a month
+// (Havana, 1 November 2026), midnight comes twice: the month starts at the
+// first one, so October is named p202610 and November opens as p202611.
+function test_visitor_partition_month_starts_at_the_first_midnight()
+{
+	pg_test_visitor_partition_in_zone('America/Havana', function () {
+
+		$first_midnight = gmmktime(4, 0, 0, 11, 1, 2026);
+
+		pg_assert_same($first_midnight, pg_visitor_partition_next_month(mktime(12, 0, 0, 10, 16, 2026)));
+		pg_assert_same($first_midnight, pg_visitor_partition_month($first_midnight + 1800), 'a visit in the first of the two midnight hours');
+		pg_assert_same('p202610', pg_visitor_partition_name(pg_visitor_partition_next_month(mktime(12, 0, 0, 10, 16, 2026))));
+
+		$plan = pg_visitor_partition_plan(mktime(12, 0, 0, 9, 10, 2026), mktime(12, 0, 0, 10, 16, 2026));
+
+		pg_assert_same(array('p202609', 'p202610', 'p202611', 'p202612'), array_keys($plan));
+		pg_assert_same($first_midnight, $plan['p202610']);
+
+		$open = pg_visitor_partition_to_open(array('state' => 'monthly', 'months' => array('p202609' => $plan['p202609'])), mktime(12, 0, 0, 9, 10, 2026));
+
+		pg_assert_same(array('p202610', 'p202611'), array_keys($open), 'no name taken twice');
+	});
+}
+
 // The card names a month by its partition's name; a bound made on another
 // clock (the table split while PHP ran on UTC, read on a UTC+3 site) still
 // names its own month, not the next one.
