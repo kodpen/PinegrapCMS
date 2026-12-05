@@ -1625,6 +1625,14 @@ function ws_command_run_done($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
+    $answer = ws_command_done_answer($task, $channel['id']);
+
+    // A task already done is left as it is: ws_task_set_status() changes
+    // nothing, so no "completed" line is posted a second time.
+    if ($answer === 'already') {
+        return array('type' => 'ephemeral', 'html' => h(lang(array('string' => '{var:1} is already done.', 'vars' => ws_task_number($task_id)))));
+    }
+
     $result = ws_task_set_status($viewer, $task, 'done');
 
     if (!$result['ok']) {
@@ -1633,7 +1641,7 @@ function ws_command_run_done($viewer, $channel, $rest)
 
     // The completion line goes to the task's own channel; a task from
     // another channel, or from none, is still said here.
-    if ((int) $task['channel_id'] !== (int) $channel['id']) {
+    if ($answer === 'line') {
         ws_message_system($channel['id'], lang(array(
             'string' => '{var:1} completed {var:2}',
             'vars'   => array('<@user:' . (int) $viewer['id'] . '>', '<#task:' . $task_id . '>'),
@@ -1641,6 +1649,25 @@ function ws_command_run_done($viewer, $channel, $rest)
     }
 
     return array('type' => 'done');
+}
+
+/**
+ * What /done says in the channel it is typed in: nothing more for a task
+ * already done, the "completed" line for a task of another channel or of
+ * none, nothing for a task of this channel (ws_task_set_status() posts its
+ * line there). Pure.
+ *
+ * @param array $task       ws_tasks row (status, channel_id)
+ * @param int   $channel_id the channel the command is typed in
+ * @return string already | line | none
+ */
+function ws_command_done_answer($task, $channel_id)
+{
+    if ((string) ($task['status'] ?? '') === 'done') {
+        return 'already';
+    }
+
+    return ((int) ($task['channel_id'] ?? 0) !== (int) $channel_id) ? 'line' : 'none';
 }
 
 /**
