@@ -366,3 +366,60 @@ function test_workspace_wtable_where_lists()
 	pg_assert_same(array(2, 1, 3), array_column(ws_wtable_rows_sorted($columns, $rows, 1, 'asc'), 'id'));
 	pg_assert_same(array(), ws_wtable_rows_totals($columns, $rows), 'a list is not totalled');
 }
+
+// A figure in exponent form, as PHP writes a small or large float and a
+// JSON number may come (1.0E-5, 1e3), is a number as a number cell takes it.
+function test_workspace_wtable_where_exponent_figures()
+{
+	$number = array('type' => 'number');
+
+	pg_assert_same(1000.0, ws_wtable_where_value($number, '1e3'));
+	pg_assert_same(0.00001, ws_wtable_where_value($number, '1.0E-5'));
+	pg_assert_same(5.0, ws_wtable_where_value($number, '5.'));
+	pg_assert_same('', ws_wtable_where_value_fault($number, 'gt', '1.0E-5'));
+	pg_assert_true(ws_wtable_where_holds($number, 0.00001, 'eq', '1.0E-5'));
+	pg_assert_true(ws_wtable_where_holds(array('type' => 'formula'), 0.00002, 'gt', '1.0E-5'));
+
+	// A float given in a list (the page bridge, a JSON body) is compared by
+	// its value.
+	pg_assert_same(array(12), ws_wtable_where_test_ids(ws_wtable_where_list(array(array('column' => 2, 'op' => 'lt', 'value' => 1.0E-7)))));
+
+	// Money is still a whole number of minor units.
+	pg_assert_same('not_minor_units', ws_wtable_where_value_fault(array('type' => 'money'), 'eq', '1.5e1'));
+	pg_assert_same(null, ws_wtable_where_value($number, 'e3'));
+	pg_assert_same(null, ws_wtable_where_value($number, '1e'));
+}
+
+// A moment written with seconds or with a T between the day and the time,
+// as a flow's own dates read it (ws_flow_derived_date()) and a webhook or an
+// application may give it, is that minute.
+function test_workspace_wtable_where_date_forms()
+{
+	$date = array('type' => 'date', 'options' => array('time' => true));
+
+	pg_assert_same('2026-11-09 10:30', ws_wtable_where_value($date, '2026-11-09T10:30'));
+	pg_assert_same('2026-11-09 10:30', ws_wtable_where_value($date, '2026-11-09 10:30:59'));
+	pg_assert_same('2026-11-09 10:30', ws_wtable_where_value($date, '2026-11-09T10:30:00'));
+	pg_assert_same('', ws_wtable_where_value_fault($date, 'gte', '2026-11-09T10:30:00'));
+	pg_assert_same(array(11), ws_wtable_where_test_ids(array(ws_wtable_where_test_one(11, 'eq', '2026-11-09T10:30:00'))));
+	pg_assert_same(array(11), ws_wtable_where_test_ids(array(ws_wtable_where_test_one(4, 'lt', '2026-11-10T00:00'))));
+
+	// A zone or a second past 59 is no date of a cell.
+	pg_assert_same(null, ws_wtable_where_value($date, '2026-11-09T10:30:00Z'));
+	pg_assert_same(null, ws_wtable_where_value($date, '2026-11-09 10:30:60'));
+	pg_assert_same(null, ws_wtable_where_value($date, '2026-11-09T'));
+}
+
+// An empty JSON object is no list of conditions, so a query that sends {}
+// is refused rather than read as no condition and keeping every row; an
+// empty list in a condition's place is no condition either.
+function test_workspace_wtable_where_list_empty_object()
+{
+	pg_assert_same(null, ws_wtable_where_list('{}'));
+	pg_assert_same(null, ws_wtable_where_list(' {} '));
+	pg_assert_same(null, ws_wtable_where_list('[[]]'));
+	pg_assert_same(null, ws_wtable_where_list('[{"column":1,"op":"eq","value":"a"},[]]'));
+	pg_assert_same(array(array('column' => 0, 'op' => '', 'value' => '')), ws_wtable_where_list('[{}]'));
+	pg_assert_same(array(), ws_wtable_where_list('[]'));
+	pg_assert_same(null, ws_wtable_query('{}')['where']);
+}
