@@ -361,7 +361,44 @@ function pg_ai_unfetched_pages($first, $last, $limit = 50)
             AND page_id > 0 AND bot <> 'unverified'"
     );
 
-    return pg_ai_unfetched_cut($pages, is_array($fetched) ? $fetched : array(), $limit);
+    return pg_ai_unfetched_cut($pages, pg_ai_fetched_with_home($rows, is_array($fetched) ? $fetched : array()), $limit);
+}
+
+/**
+ * The fetched page ids with every page marked as home added once any of them
+ * was fetched: the site root is served by any page marked as home, picked at
+ * random when there are several (get_page.php), while the unfetched list
+ * keeps only the newest one (pg_ai_sitemap_listed_pages()).
+ *
+ * @param array $rows    of page_id, page_home
+ * @param array $fetched page ids
+ * @return array page ids
+ */
+function pg_ai_fetched_with_home(array $rows, array $fetched)
+{
+    $seen = array();
+
+    foreach ($fetched as $id) {
+        $seen[(int) $id] = true;
+    }
+
+    $homes = array();
+    $home_fetched = false;
+
+    foreach ($rows as $row) {
+        if ($row['page_home'] === 'yes') {
+            $homes[] = (int) $row['page_id'];
+            $home_fetched = $home_fetched || isset($seen[(int) $row['page_id']]);
+        }
+    }
+
+    if ($home_fetched) {
+        foreach ($homes as $id) {
+            $seen[$id] = true;
+        }
+    }
+
+    return array_keys($seen);
 }
 
 /**
