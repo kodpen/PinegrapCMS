@@ -220,3 +220,22 @@ function test_lbs_starting_site_frames()
 	pg_assert_true($styles > 80, 'both sites read');
 	pg_assert_true($converted > 0, 'the frames have Bootstrap 3 classes');
 }
+
+// An element hidden at one width is shown again at the next as its tag's
+// own display: a table cell made a block left its row, a span a block broke
+// its line, as in a page type's markup (pg_lbs_layout_display()).
+function test_lbs_visibility_keeps_the_tag_s_display_in_trees_and_html()
+{
+	$cell = array('type' => 'semantic', 'props' => array('tag' => 'td', 'cssClass' => 'hidden-xs'), 'children' => array());
+	pg_assert_same('d-none d-sm-table-cell', pg_lbs_tree($cell)['tree']['props']['cssClass'], 'a cell in a tree');
+	$span = array('type' => 'semantic', 'props' => array('tag' => 'SPAN', 'cssClass' => 'hidden-sm'), 'children' => array());
+	pg_assert_same('d-sm-none d-md-inline', pg_lbs_tree($span)['tree']['props']['cssClass'], 'a span in a tree');
+	$div = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => 'hidden-xs'), 'children' => array());
+	pg_assert_same('d-none d-sm-block', pg_lbs_tree($div)['tree']['props']['cssClass'], 'a block in a tree');
+	// A node with no tag is drawn as a block.
+	$box = array('type' => 'container', 'props' => array('cssClass' => 'hidden-xs'), 'children' => array());
+	pg_assert_same('d-none d-sm-block', pg_lbs_tree($box)['tree']['props']['cssClass'], 'a node without a tag');
+
+	pg_assert_same('<tr><td class="d-none d-sm-table-cell">a</td></tr><a class="x d-none d-md-inline">b</a><Th class="d-none d-sm-table-cell">',
+		pg_lbs_html('<tr><td class="hidden-xs">a</td></tr><a class="x hidden-xs hidden-sm">b</a><Th class="hidden-xs">')['html'], 'HTML text');
+}
