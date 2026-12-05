@@ -138,3 +138,49 @@ function test_seo_draft_render_loads_the_page_types_it_reads()
 	pg_assert_true($seo !== false, 'the draft render loads seo.php');
 	pg_assert_true($structure !== false && $seo < $structure, 'seo.php is loaded with the structure half');
 }
+
+// A record's head title follows the record's unsaved title: the stored title
+// in the Preview's head is replaced, the page's own words around it stay.
+function test_seo_record_draft_title()
+{
+	pg_assert_same('New post | Blog', pg_seo_record_draft_title('Old post | Blog', 'Old post', 'New post'));
+	pg_assert_same('Old post | Blog', pg_seo_record_draft_title('Old post | Blog', 'Old post', 'Old post'), 'no change');
+	pg_assert_same('Blog', pg_seo_record_draft_title('Blog', 'Old post', 'New post'), 'a head without the record title stays');
+	pg_assert_same('New post', pg_seo_record_draft_title('', 'Old post', 'New post'), 'an empty head takes the record title');
+	pg_assert_same('Old post', pg_seo_record_draft_title(' ', 'Old post', 'Old post'), 'unchanged too');
+	pg_assert_same('Blog', pg_seo_record_draft_title('Blog', '', 'New post'), 'nothing to replace');
+	pg_assert_same('B &amp; C', pg_seo_record_draft_title('A &amp; C', 'A', 'B'), 'only the first place');
+}
+
+// The warnings: the meta checks that did not pass and every structure
+// finding, in the page check's words, errors first, each naming the field
+// role that fixes it.
+function test_seo_record_warnings()
+{
+	$checks = array(
+		array('c' => 'title_present', 'w' => 20, 'e' => 20, 's' => 'ok'),
+		array('c' => 'title_length', 'w' => 10, 'e' => 3, 's' => 'warn', 'd' => array('len' => 12)),
+		array('c' => 'desc_present', 'w' => 20, 'e' => 0, 's' => 'fail'),
+		array('c' => 'slug', 'w' => 5, 'e' => 0, 's' => 'fail'),
+	);
+	$findings = array(
+		'img_no_lazy' => array('severity' => 'notice', 'occurrences' => 2, 'detail' => ''),
+		'img_no_alt' => array('severity' => 'error', 'occurrences' => 1, 'detail' => ''),
+		'h1_equals_title' => array('severity' => 'warning', 'occurrences' => 1, 'detail' => ''),
+	);
+
+	$rows = pg_seo_record_warnings($checks, $findings);
+	$codes = array_map(function ($r) { return $r['code']; }, $rows);
+
+	pg_assert_same(array('desc_present', 'slug', 'img_no_alt', 'title_length', 'h1_equals_title', 'img_no_lazy'), $codes);
+	pg_assert_same('error', $rows[0]['severity'], 'a failed check is an error');
+	pg_assert_same('warning', $rows[3]['severity'], 'a check to improve is a warning');
+	pg_assert_same('description', $rows[0]['role']);
+	pg_assert_same('address', $rows[1]['role']);
+	pg_assert_same('', $rows[2]['role'], 'no field fixes a picture finding here');
+	pg_assert_same('title', $rows[3]['role']);
+	pg_assert_same('title', $rows[4]['role']);
+	pg_assert_same(pg_seo_check_label($checks[2]), $rows[0]['label'], 'the page check words a check');
+	pg_assert_same(pg_seo_issue_label('img_no_lazy', 2, ''), $rows[5]['label'], 'the page check words a finding');
+	pg_assert_same(array(), pg_seo_record_warnings(array($checks[0]), array()), 'all passed: none');
+}

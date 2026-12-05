@@ -14,7 +14,11 @@
  * request never sees it. System widgets draw from the editor's trees and
  * settings through pg_sw_preview_overrides(), as the Preview draws them.
  *
- * Loaded by api.php's designer/seo_check, not by functions.php.
+ * The same check judges a collection record written in the Preview with its
+ * unsaved values (pg_seo_record_draft_check(), "Warnings for this post").
+ *
+ * Loaded by api.php's designer/seo_check and record_edit_warnings, not by
+ * functions.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -345,4 +349,135 @@ function pg_designer_publish_weight($html, $page_id)
     }
 
     return pg_publish_weight_report($html, $files, pg_publish_weight_own_css($html), $used, pg_publish_weight_texts());
+}
+
+/**
+ * A record's head title with its unsaved title: the Preview's head carries
+ * the record title as stored, inside the page's own words ("Old post |
+ * Blog"); its first place is replaced by the title being written. A head
+ * without the stored title stays as it is; an empty head (the Preview's
+ * document may carry none) takes the record's title. Pure.
+ *
+ * @param string $head   the Preview's <title> text
+ * @param string $stored the record title as stored
+ * @param string $draft  the record title with the unsaved values
+ * @return string
+ */
+function pg_seo_record_draft_title($head, $stored, $draft)
+{
+    $head = (string)$head;
+    $stored = (string)$stored;
+    $draft = (string)$draft;
+
+    if (trim($head) === '') {
+        return $draft;
+    }
+    if ($stored === $draft) {
+        return $head;
+    }
+    if ($stored === '') {
+        return $head;
+    }
+
+    $at = strpos($head, $stored);
+
+    return ($at === false) ? $head : substr_replace($head, $draft, $at, strlen($stored));
+}
+
+/**
+ * The lines of "Warnings for this post": the meta checks that did not pass
+ * (worded by pg_seo_check_label()) and every structure finding (worded by
+ * pg_seo_issue_label()), the words of the editor's SEO check. A failed check
+ * is an error, one to improve a warning; errors first, then warnings, then
+ * notices, checks before findings within each. Each line names the role of
+ * the record field that fixes it: 'title', 'description', 'address', or ''.
+ *
+ * @param array $checks   pg_seo_evaluate_meta()['analysis']['checks']
+ * @param array $findings code => finding, pg_seo_analyze_html()
+ * @return array[] code, severity, label, role
+ */
+function pg_seo_record_warnings($checks, $findings)
+{
+    $role = function ($code) {
+        if ((strpos($code, 'title_') === 0) || ($code === 'h1_equals_title')) {
+            return 'title';
+        }
+        if ((strpos($code, 'desc_') === 0) || ($code === 'meta_description_tag_missing')) {
+            return 'description';
+        }
+        return ($code === 'slug') ? 'address' : '';
+    };
+
+    $rows = array();
+
+    foreach ((array)$checks as $check) {
+        $status = (string)($check['s'] ?? 'ok');
+        if ($status === 'ok') {
+            continue;
+        }
+        $code = (string)($check['c'] ?? '');
+        $rows[] = array(
+            'code'     => $code,
+            'severity' => ($status === 'fail') ? 'error' : 'warning',
+            'label'    => pg_seo_check_label($check),
+            'role'     => $role($code),
+        );
+    }
+
+    foreach ((array)$findings as $code => $finding) {
+        $code = (string)$code;
+        $rows[] = array(
+            'code'     => $code,
+            'severity' => (string)($finding['severity'] ?? 'notice'),
+            'label'    => pg_seo_issue_label($code, (int)($finding['occurrences'] ?? 1), (string)($finding['detail'] ?? '')),
+            'role'     => $role($code),
+        );
+    }
+
+    // A stable order by severity: usort() alone does not keep equal rows in
+    // place before PHP 8.
+    $rank = array('error' => 0, 'warning' => 1, 'notice' => 2);
+    $keyed = array();
+    foreach ($rows as $i => $row) {
+        $keyed[] = array($rank[$row['severity']] ?? 3, $i, $row);
+    }
+    sort($keyed);
+
+    return array_map(function ($k) { return $k[2]; }, $keyed);
+}
+
+/**
+ * The editor's SEO check on a record as it stands with its unsaved values:
+ * the meta half on the record's head title and description
+ * (pg_seo_record_entity(), as the record pass judges it) and the structure
+ * rules on the body the Preview draws, judged as the editor's check judges
+ * the markup it holds (fragment mode: the head's tags belong to the page,
+ * not to the post). Nothing is stored.
+ *
+ * @param int    $id           submitted form id
+ * @param string $body         the Preview's body markup with the edits in place
+ * @param string $title        the head title with the unsaved title
+ * @param string $description  the meta description with the unsaved one
+ * @param string $address_name the record's address name
+ * @return array[] pg_seo_record_warnings()
+ */
+function pg_seo_record_draft_check($id, $body, $title, $description, $address_name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/seo.php');
+    require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+    $entity = pg_seo_record_entity($id, $address_name, $title, $description);
+    $meta = pg_seo_evaluate_meta(
+        $entity,
+        array('site_title' => defined('TITLE') ? (string)TITLE : '', 'duplicate_titles' => array(), 'duplicate_descriptions' => array()));
+
+    $findings = (trim((string)$body) === '') ? array() : pg_seo_analyze_html((string)$body, 'fragment', array(
+        'title'         => $entity['title'],
+        'in_sitemap'    => true,
+        'open_graph'    => false,
+        'expect_jsonld' => false,
+    ));
+
+    return pg_seo_record_warnings(isset($meta['analysis']['checks']) ? $meta['analysis']['checks'] : array(), $findings);
 }
