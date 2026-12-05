@@ -409,6 +409,15 @@ function test_dashboard_v2_shop_salesmap_world_names_a_country_missing_from_the_
 	pg_assert_same('DE', $query['billing_country_code'] ?? null, 'the link still opens that country');
 }
 
+// Greece is EL in EU VAT and customs data: an imported order carrying it is
+// Greece, not a country of its own beside GR.
+function test_dashboard_v2_shop_sales_map_greece_el()
+{
+	pg_assert_same('GR', pg_sales_map_iso_code('EL'));
+	pg_assert_same('GR', pg_sales_map_iso_code('el'));
+	pg_assert_same('GB', pg_sales_map_iso_code('UK'), 'the United Kingdom\'s UK as before');
+}
+
 // The cards read the widgets' own queries: one definition of an order, an
 // offer list and a currency list.
 function test_dashboard_v2_shop_cards_share_the_widget_queries()
