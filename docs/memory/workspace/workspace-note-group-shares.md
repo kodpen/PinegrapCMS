@@ -12,7 +12,8 @@ description: Shared note groups (note_group_shares.php, G5): group shares writte
 
 ## Who puts notes in?
 - `ws_note_group_reach_of()` (pure): owner, edit / view by name, view through a readable channel. `ws_note_group_place_refusal()` (pure): the owner puts in any own note (and, into a group nobody else has, notes shared with them, as in G1) and moves or takes out any note; edit puts in, moves, takes out own notes only; view nothing. `ws_note_place_check()` asks it through `ws_note_group_place_gate()`;
-- `ws_note_place()` moving a note somebody else keeps in the group only changes its sort; the owner moving such a note to no group takes it out (`ws_note_group_kept_by_member()`, #13625). A moved note is synced into its new group before the old one lets it go, so a person both reach keeps their place and bell lines. `ws_note_group_take_out()` takes out whoever's note.
+- `ws_note_place()` moving a note somebody else keeps in the group only changes its sort; the owner moving such a note to no group takes it out (`ws_note_group_kept_by_member()`, #13625).
+- Into another own group the owner's move of it is refused, `member_kept` (#13631; it used to stay in the shared group for the others), unless shared with the owner directly too. A moved note is synced into its new group before the old one lets it go, so a person both reach keeps their place and bell lines. `ws_note_group_take_out()` takes out whoever's note.
 - Leaving (`ws_note_group_unshare()` with share 0) or a share taken back by the owner takes the person's notes out (`ws_note_group_share_drop()`). Downgrading edit to read keeps their notes in.
 
 ## What else keeps it in step?

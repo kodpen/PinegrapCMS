@@ -172,16 +172,19 @@ function ws_note_group_reach_of($user_id, $group, $shares, $channels)
  * out ('' when they may). The owner puts in any note of theirs - into a
  * group nobody else has, a note shared with them too - and moves or takes
  * out any note in it; a person with edit puts in, moves and takes out their
- * own notes only.
+ * own notes only. A member's note in one of the owner's shared groups
+ * never goes into another group of the owner: the owner keeps no place of
+ * it, and reads it only through that group.
  *
  * @param string $reach     ws_note_group_reach_of()
  * @param bool   $shared    the group is shared
  * @param bool   $own_note  the person owns the note
  * @param int    $placed_by who keeps the note in this group, 0 when it is not in it
  * @param int    $user_id   the person
- * @return string '' | no_group | own_only | not_yours
+ * @param int    $kept_in   the person's own group a member keeps the note in, 0 none
+ * @return string '' | no_group | own_only | not_yours | member_kept
  */
-function ws_note_group_place_refusal($reach, $shared, $own_note, $placed_by, $user_id)
+function ws_note_group_place_refusal($reach, $shared, $own_note, $placed_by, $user_id, $kept_in = 0)
 {
     if (($reach !== 'owner') && ($reach !== 'edit')) {
         return 'no_group';
@@ -193,6 +196,10 @@ function ws_note_group_place_refusal($reach, $shared, $own_note, $placed_by, $us
         }
 
         return 'not_yours';
+    }
+
+    if (((int) $kept_in > 0) && !$own_note) {
+        return 'member_kept';
     }
 
     if (($shared || ($reach === 'edit')) && !$own_note) {
@@ -216,6 +223,10 @@ function ws_note_group_place_error($code)
 
     if ($code === 'not_yours') {
         return lang('Only the owner of the group moves notes that are not yours.');
+    }
+
+    if ($code === 'member_kept') {
+        return lang('A note a member put into your shared group stays in that group: take it out of the group instead.');
     }
 
     return lang('That group could not be found.');
@@ -321,12 +332,25 @@ function ws_note_group_placed_by($group_id, $note_id)
  */
 function ws_note_group_place_gate($viewer, $note, $group)
 {
+    $me = (int) $viewer['id'];
+    $own_note = (int) $note['user_id'] === $me;
+    $kept_in = 0;
+
+    // A member's note the person keeps no place of and reads only through
+    // their own shared group (ws_note_place() takes such a note out of it).
+    if (!$own_note
+        && !db_value("SELECT 1 FROM ws_note_places WHERE user_id = '" . $me . "' AND note_id = '" . (int) $note['id'] . "' LIMIT 1")
+        && !db_value("SELECT 1 FROM ws_note_shares WHERE user_id = '" . $me . "' AND note_id = '" . (int) $note['id'] . "' AND via_group = 0 LIMIT 1")) {
+        $kept_in = ws_note_group_kept_by_member($me, $note['id']);
+    }
+
     $code = ws_note_group_place_refusal(
         (string) ($group['reach'] ?? 'owner'),
         !empty($group['shared']),
-        (int) $note['user_id'] === (int) $viewer['id'],
+        $own_note,
         ws_note_group_placed_by($group['id'], $note['id']),
-        (int) $viewer['id']
+        $me,
+        $kept_in
     );
 
     return ($code === '') ? '' : ws_note_group_place_error($code);
