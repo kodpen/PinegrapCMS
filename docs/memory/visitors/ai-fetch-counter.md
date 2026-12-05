@@ -17,6 +17,7 @@ description: AI fetch counter: ai_fetch_daily (day|bot|page_id), written at requ
 ## Where does the page id come from?
 - `get_page.php` calls `waf_ai_fetch_page($page_id)` beside `pg_rendered_page()`; a page-cache hit calls it in `pg_page_cache_send()` from the stored copy's meta `page_id` (kept by `pg_page_cache_pack()` since this step; an older copy reads 0). First page named wins.
 - Anything else (a file, robots.txt, a feed) is page 0. An `unverified` row is always page 0 (`waf_ai_fetch_page_for()`): a forged user agent writes no page list.
+- A page the bot was refused is page 0 too, by `http_response_code()` at the flush: only 2xx and 304 keep the page. `get_page.php` names the page before its folder checks, so an archived page (410), a page behind a login (redirect) or a canonical redirect was filed as read (#13760).
 
 ## Which rules hold for the table?
 - Derived data (`visitor-rollup-consistency.md`): a wrong bucket is truncated, never fixed in place; read with `SUM(fetches)`.
