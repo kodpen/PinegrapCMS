@@ -478,8 +478,10 @@ function pg_image_draw_data_step($max, $steps)
 }
 
 /**
- * Two labels compared as the model sorts them: as numbers when both are,
- * else as words without case.
+ * Two labels compared as the model sorts them (dataCompare()): numbers
+ * first in numeric order, then the rest as words without case. A number
+ * never meets a word as words, so the order is transitive and one whatever
+ * the rows' order.
  *
  * @param string $a
  * @param string $b
@@ -492,6 +494,10 @@ function pg_image_draw_data_compare($a, $b)
 
     if (($x !== null) && ($y !== null)) {
         return $x - $y;
+    }
+
+    if (($x !== null) || ($y !== null)) {
+        return ($x !== null) ? -1 : 1;
     }
 
     return strcmp(mb_strtolower((string) $a), mb_strtolower((string) $b));

@@ -13489,11 +13489,18 @@
         return unit * 10;
     }
 
+    // Two labels as a sort orders them: numbers first in numeric order, then
+    // the rest as words without case. A number never meets a word as words,
+    // so the order is transitive and one whatever the rows' order.
     function dataCompare(a, b) {
         var x = dataNumber(a), y = dataNumber(b);
 
         if ((x !== null) && (y !== null)) {
             return x - y;
+        }
+
+        if ((x !== null) || (y !== null)) {
+            return (x !== null) ? -1 : 1;
         }
 
         x = String(a).toLowerCase();

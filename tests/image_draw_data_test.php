@@ -195,6 +195,26 @@ function test_image_draw_data_series()
 	pg_assert_same(array('900.5', '0.3', '1200', '1, 2'), array(pg_image_draw_data_text(900.5), pg_image_draw_data_text(0.3), pg_image_draw_data_text(1200.0), pg_image_draw_data_text(array(1, '', 2))));
 }
 
+// Sorted by label as the browser's model: numbers first, then words, one order whatever the rows' order (the fixture's label_sort).
+function test_image_draw_data_label_sort()
+{
+	$f = image_draw_data_test_fixture();
+
+	foreach ($f['label_sort']['orders'] as $o) {
+		$name = implode(', ', array_map('strval', $o['labels']));
+		$rows = array();
+
+		foreach ($o['labels'] as $label) {
+			$rows[] = array('cells' => array('11' => $label, '12' => 1));
+		}
+
+		foreach (array('asc', 'desc') as $dir) {
+			$d = pg_image_draw_data_check(array('table' => 7, 'label' => '11', 'values' => array('12'), 'sort' => 'label', 'dir' => $dir))['data'];
+			pg_assert_same($o[$dir], pg_image_draw_data_series($d, $f['columns'], $rows, $f['words'])['labels'], $name . ' ' . $dir);
+		}
+	}
+}
+
 // Numbers, axis steps and the guide's values are the chart operation's.
 function test_image_draw_data_matches_the_chart_guide()
 {
