@@ -244,3 +244,14 @@ function test_ltdr_dry_run_in_toolbar()
 	pg_assert_same(1, preg_match('/<form id="ltd_dry_run"[^>]* hidden>/', $screen), 'the token form is hidden, not a second bar');
 	pg_assert_same(1, preg_match('/if \(\$report && !\$busy\) \{\s*\$toolbar_primary/', $screen), 'no Dry run while a move runs');
 }
+
+function test_ltdr_types_step_reads_what_a_layout_file_drops()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	// Without 'dropped' a page drawn by its own layout file is never 'convert'.
+	pg_assert_same('file', pg_ltd_type_target('Shop', array('kind' => 'catalog_region', 'modified' => true), false)['state']);
+	$step = pg_test_function_source('pg_ltd_run_types');
+	$read = strpos($step, 'pg_ltd_type_file_dropped(');
+	pg_assert_same(true, $read !== false, 'the run reads what the layout file drops, as the dry run does');
+	pg_assert_same(true, $read < strpos($step, 'pg_ltd_type_target('), 'before the target is decided');
+}

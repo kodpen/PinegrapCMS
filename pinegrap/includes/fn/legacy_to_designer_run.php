@@ -1065,6 +1065,9 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
     $hosted = pg_hosted();
     foreach (pg_classic_type_facts(array_keys($pages)) as $page_id => $facts) {
         $page = $pages[$page_id];
+        // As the dry run reads it: a page drawn by its own layout file is
+        // 'convert' only when the file drops no piece.
+        if (!empty($facts['modified']) && !$hosted) $facts['dropped'] = pg_ltd_type_file_dropped($page_id, $facts);
         $target = pg_ltd_type_target((string)$page['page_name'], $facts, $hosted);
         if ($target['state'] !== 'convert') continue;
         if (!empty($target['file'])) {
