@@ -5,8 +5,8 @@
  * Design template "Music Artist", its releases: the staff page that adds a
  * release (the Releases form, a collection, with the sample records written
  * in when it is made), the discography with its format filter, the release
- * page with the track list, credits, listening links and the fans' words as
- * comments, and the list the home page places. Included after parts.php in
+ * page with the track list, credits, listening links and the fans' words
+ * with their stars as comments, and the list the home page places. Included after parts.php in
  * the same scope; returns array('pages' => ..., 'widgets' => ...).
  *
  * A release is a record of the Releases form. Format is a pick list whose
@@ -61,8 +61,8 @@ $release_pages[] = array(
     )),
 );
 
-// One release: the record and under it the fans' words, which the band is
-// told about.
+// One release: the record and under it the fans' words, each with the stars
+// the fan gives the release (rating), which the band is told about.
 $release_pages[] = array(
     'key'              => 'release',
     'name'             => lang('release'),
@@ -70,7 +70,7 @@ $release_pages[] = array(
     'title'            => lang('Release Details'),
     'meta_description' => lang('A record of the band: the track listing, the credits, where to listen and what the fans say.'),
     'sitemap'          => false,
-    'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
+    'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                                 'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('A fan wrote about a release'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
@@ -185,8 +185,8 @@ $release_widgets = array(
         'tree'   => $release_grid(),
     ),
 
-    // The fans' words under a release, newest first, one level of answers
-    // so the band can reply.
+    // The fans' words and stars under a release, newest first, one level
+    // of answers so the band can reply.
     'release_comments' => array(
         'page'   => 'release',
         'slug'   => lang('comments'),
