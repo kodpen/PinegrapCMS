@@ -103,7 +103,7 @@ function test_workspace_calc_group_error_is_its_total()
 	$values = ws_calc_test_values(array('G:', 'a = 5', 'b = 1 / 0', '', 'c = G + 1'));
 
 	pg_assert_same('div0', $values['G'], 'a member error');
-	pg_assert_same('ref', $values['c'], 'a line using it cannot be worked out');
+	pg_assert_same('div0', $values['c'], 'a line using it shows the same error');
 }
 
 function test_workspace_calc_hidden_lines_count_but_are_not_shown()
@@ -356,4 +356,26 @@ function test_workspace_calc_assignment_not_inside_brackets()
 	}
 
 	pg_assert_same(array(array('', '', 6.0)), $values, 'worked out as one expression');
+}
+
+// A line that uses a name whose line failed shows that line's error, as a
+// table cell does: B = A + 1 under A = 1/0 read #REF! ("a name that is not
+// there"). The blocks and tables after it hear the same error.
+function test_workspace_calc_block_passes_a_name_error_on()
+{
+	$values = ws_calc_test_values(array('A = 1/0', 'B = A + 1', 'Costs:', 'Rent = 1/0', '', 'C = Costs * 2', 'D = IFERROR(A; 7)'), array(), $scope);
+
+	pg_assert_same('div0', $values['B'], 'the error of A');
+	pg_assert_same('div0', $values['Costs'], 'a group of a failed line');
+	pg_assert_same('div0', $values['C'], 'the error of the group');
+	pg_assert_same(7.0, $values['D'], 'IFERROR still steps around it');
+
+	$after = ws_calc_test_values(array('E = B * 2'), $scope);
+	pg_assert_same('div0', $after['E'], 'the next block hears it');
+
+	$grid = ws_calc_grid(array(array('x'), array('=A*2')), $scope);
+	pg_assert_same('div0', $grid[1][0]['error'], 'a table hears it');
+
+	$unknown = ws_calc_test_values(array('F = Nobody + 1'));
+	pg_assert_same('ref', $unknown['F'], 'a name nobody gave stays #REF!');
 }

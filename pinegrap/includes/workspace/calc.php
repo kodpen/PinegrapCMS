@@ -1306,11 +1306,13 @@ function ws_calc_rename($expression, $before, $after, $slot, $text)
 }
 
 /**
- * The names of a scope as ws_calc_bind() takes them, with their values by slot.
+ * The names of a scope as ws_calc_bind() takes them, with their values by
+ * slot. A name whose line failed answers its error code, so a formula using
+ * it shows that error rather than #REF!.
  *
- * @param array[] $scope folded name => text, value (ws_calc_block())
+ * @param array[] $scope folded name => text, value, error (ws_calc_block())
  * @param int     $first the first slot
- * @return array known (folded => text, slot), values (slot => float|null)
+ * @return array known (folded => text, slot), values (slot => float|code|null)
  */
 function ws_calc_scope_slots($scope, $first = 0)
 {
@@ -1320,7 +1322,7 @@ function ws_calc_scope_slots($scope, $first = 0)
 
     foreach ((array) $scope as $folded => $entry) {
         $known[$folded] = array('text' => (string) $entry['text'], 'slot' => $slot);
-        $values[$slot] = isset($entry['value']) ? $entry['value'] : null;
+        $values[$slot] = isset($entry['value']) ? $entry['value'] : (((string) ($entry['error'] ?? '') !== '') ? (string) $entry['error'] : null);
         $slot++;
     }
 
@@ -1579,7 +1581,8 @@ function ws_calc_assignment_at($line)
  * @param string[] $lines
  * @param array[]  $seed    names known before the block: folded => text, value
  * @param array    $options decimals, unit (ws_calc_block_options())
- * @param array[]  $scope   set to the names known after the block
+ * @param array[]  $scope   set to the names known after the block (text,
+ *                          value, error)
  * @return array[] per line: kind (value | group | total | remark | blank),
  *                 label, source, value, display, error, derived (uses a
  *                 name), hidden, grouped (inside a group), input (a plain
@@ -1642,7 +1645,7 @@ function ws_calc_block($lines, $seed = array(), $options = array(), &$scope = nu
         }
 
         $value = ($error === '') ? (float) $total : null;
-        $values[$group['slot']] = $value;
+        $values[$group['slot']] = ($error === '') ? $value : $error;
         $name($group['label'], $group['slot'], $group['hidden']);
 
         $out[] = array(
@@ -1747,11 +1750,14 @@ function ws_calc_block($lines, $seed = array(), $options = array(), &$scope = nu
             });
         }
 
-        $values[$index] = $result['ok'] ? $result['value'] : null;
+        // A failed line keeps its error code, which the lines using its name
+        // answer in place of a value.
+        $value = $result['ok'] ? $result['value'] : null;
+        $values[$index] = $result['ok'] ? $value : (string) $result['error'];
         $name($label, $index, $hidden);
 
         // A share written as one ("KDV = %20") is shown as one.
-        $display = (($plain !== null) && (strpos($source, '%') !== false)) ? ws_calc_format_percent($plain) : $show($values[$index], $result['error']);
+        $display = (($plain !== null) && (strpos($source, '%') !== false)) ? ws_calc_format_percent($plain) : $show($value, $result['error']);
 
         if ($group !== null) {
             $group['members'][] = $result['ok'] ? $result['value'] : $result['error'];
@@ -1761,7 +1767,7 @@ function ws_calc_block($lines, $seed = array(), $options = array(), &$scope = nu
             'kind'    => 'value',
             'label'   => $label,
             'source'  => $source,
-            'value'   => $values[$index],
+            'value'   => $value,
             'display' => $display,
             'error'   => $result['error'],
             'derived' => $derived,
@@ -1777,7 +1783,8 @@ function ws_calc_block($lines, $seed = array(), $options = array(), &$scope = nu
     $scope = array();
 
     foreach ($known as $folded => $entry) {
-        $scope[$folded] = array('text' => $entry['text'], 'value' => $values[$entry['slot']] ?? null);
+        $value = $values[$entry['slot']] ?? null;
+        $scope[$folded] = array('text' => $entry['text'], 'value' => is_string($value) ? null : $value, 'error' => is_string($value) ? $value : '');
     }
 
     return $out;
