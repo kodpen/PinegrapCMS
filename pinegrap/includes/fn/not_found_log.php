@@ -195,8 +195,10 @@ function pg_not_found_log_is_prefetch($server)
  *              page inside another request: the status is not its own
  *   name       pg_not_found_log_name(); '' is not logged
  *   live_page  the request opened a page (pg_rendered_page()) and the name
- *              has no /: the 404 is about a record named in the query string
- *              (?r=, ?id=) of a page that is there, which no redirect fixes
+ *              has no / or is a page's own name (page_answers: a form item
+ *              view or calendar event view page may have a / in its name):
+ *              the 404 is about a record named in the query string (?r=,
+ *              ?id=) of a page that is there, which no redirect fixes
  *   reshaped   the name is not the address as asked (a / at the end or
  *              doubled, which the stored form drops) and a page took part of
  *              the address (live_page) or has the name (page_answers): the
@@ -219,7 +221,7 @@ function pg_not_found_log_decide($request)
         return '';
     }
 
-    if (!empty($request['live_page']) && (strpos($name, '/') === false)) {
+    if (!empty($request['live_page']) && ((strpos($name, '/') === false) || !empty($request['page_answers']))) {
         return '';
     }
 
@@ -239,9 +241,34 @@ function pg_not_found_log_decide($request)
 }
 
 /**
- * True when a page has this name. Asked only for an address the stored form
- * changed (pg_not_found_log_decide(), reshaped); db_q(), not a db() helper,
- * since this runs inside output_error().
+ * Whether pg_not_found_log_decide() needs to know if a page has the name
+ * (page_answers), so the query runs only then: for an address the stored form
+ * changed while no page took part of it (reshaped), and for a name with a /
+ * at a page that is there, as asked (live_page: a page may have a / in its
+ * own name). Pure.
+ *
+ * @param string $name      pg_not_found_log_name()
+ * @param bool   $reshaped  the name is not the address as asked
+ * @param bool   $live_page the request opened a page
+ * @return bool
+ */
+function pg_not_found_log_asks_named($name, $reshaped, $live_page)
+{
+    if ((string) $name === '') {
+        return false;
+    }
+
+    if ($live_page) {
+        return !$reshaped && (strpos((string) $name, '/') !== false);
+    }
+
+    return (bool) $reshaped;
+}
+
+/**
+ * True when a page has this name. Asked only when
+ * pg_not_found_log_asks_named() says so; db_q(), not a db() helper, since
+ * this runs inside output_error().
  *
  * @param string $name
  * @return bool
@@ -338,7 +365,7 @@ function pg_not_found_log_mark()
         'name'             => $name,
         'live_page'        => $live_page,
         'reshaped'         => $reshaped,
-        'page_answers'     => $reshaped && !$live_page && pg_not_found_log_page_named($name),
+        'page_answers'     => pg_not_found_log_asks_named($name, $reshaped, $live_page) && pg_not_found_log_page_named($name),
         'prefetch'         => pg_not_found_log_is_prefetch($_SERVER),
         'waf_rule'         => function_exists('waf_last_rule') ? waf_last_rule() : '',
         'automated'        => $automated,
