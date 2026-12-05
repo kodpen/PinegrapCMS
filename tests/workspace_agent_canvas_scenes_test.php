@@ -304,3 +304,15 @@ function test_workspace_canvas_scenes_name_is_no_id()
 	pg_assert_same(array('s1', 's2', 's4'), array_column($made['doc']['scenes'], 'id'), 'the next scene skips the id a name holds');
 	pg_assert_same('s2', $made['doc']['scene'], 'the name opens its scene');
 }
+
+// A data layer stands upright as the editor keeps it (M.UPRIGHT): a new
+// board moves it and leaves its rot as it was.
+function test_workspace_canvas_scenes_data_layer_upright()
+{
+	$doc = workspace_canvas_scenes_doc();
+	$doc['layers'] = array(array('id' => 'd0', 'type' => 'data', 'x' => 100, 'y' => 50, 'w' => 200, 'h' => 100, 'rot' => 270));
+	$made = workspace_canvas_scenes_apply($doc, array(array('op' => 'size', 'preset' => 'square')));
+
+	pg_assert_same('', $made['error'], 'the size applies');
+	pg_assert_same(array(340, 440, 270), array($made['doc']['layers'][0]['x'], $made['doc']['layers'][0]['y'], $made['doc']['layers'][0]['rot']), 'moved, its rot untouched');
+}
