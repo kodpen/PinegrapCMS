@@ -8157,7 +8157,7 @@
 
             if (descRich) {
                 descRich.input.id = nextId('ws-task-desc-');
-                descRich.set(descStart, task ? task.description_labels : null);
+                descRich.set(descStart, task ? task.description_labels : (defaults.description_labels || null));
                 descWrap.appendChild(descRich.input);
                 descWrap.appendChild(descRich.tools(true));
                 f.description = descRich;
@@ -8480,6 +8480,11 @@
                 data.task_id = this.task.id;
             } else if (this.defaults && this.defaults.checklist_message_id) {
                 data.checklist_message_id = this.defaults.checklist_message_id;
+            }
+
+            // A duplicate keeps its source's chosen cover (ws_task_duplicate_cover()).
+            if (!this.task && this.defaults && this.defaults.cover_file_id) {
+                data.cover_file_id = this.defaults.cover_file_id;
             }
 
             return data;
