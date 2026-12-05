@@ -2268,19 +2268,29 @@ function pg_shipment_label_pickup_window($date, $from, $to, $now)
 
 /**
  * The labels a pickup can take, one request each per label service and
- * carrier: active outbound labels of a service that books pickups. Pure.
+ * carrier: active outbound labels of a service that books pickups whose
+ * parcel the carrier does not have yet. A parcel scanned, on its way,
+ * delivered or sent back has left the store; a label stays active after
+ * that, and the carrier would be sent for it again. Pure.
  *
- * @param array    $rows    shipment_labels rows with carrier (the parcel's)
+ * @param array    $rows    shipment_labels rows with carrier, parcel_status
+ *                          and parcel_delivered_at (the parcel's)
  * @param string[] $drivers pg_shipment_label_pickup_drivers()
  * @return array "driver carrier" => rows, in the order given
  */
 function pg_shipment_label_pickup_groups($rows, $drivers)
 {
     $groups = array();
+    $handed_over = array('in_transit', 'out_for_delivery', 'delivered', 'returned');
 
     foreach ((array) $rows as $row) {
         if (($row['state'] !== 'active') || (int) $row['is_return'] || ((string) $row['reference'] === '')
             || !in_array((string) $row['driver'], (array) $drivers, true)) {
+            continue;
+        }
+
+        if (in_array(isset($row['parcel_status']) ? (string) $row['parcel_status'] : '', $handed_over, true)
+            || (isset($row['parcel_delivered_at']) && ((int) $row['parcel_delivered_at'] > 0))) {
             continue;
         }
 
@@ -2363,7 +2373,7 @@ function pg_shipment_label_pickup_badge($label)
 
 /**
  * Active outbound labels of orders or of one address, with the parcel's
- * carrier. A cancelled or incomplete order's labels are left out, as the
+ * carrier and status. A cancelled or incomplete order's labels are left out, as the
  * order screen offers them no pickup and Create Labels skips such orders.
  *
  * @param array $order_ids
@@ -2388,11 +2398,14 @@ function pg_shipment_label_pickup_rows($order_ids, $ship_to_id = 0)
         $where = 'sl.order_id IN (' . implode(',', $order_ids) . ')';
     }
 
-    // A parcel is unique by (ship_to_id, number): one carrier a label.
-    $carrier = pg_shipment_rows_ready() ? 'stn.carrier' : "''";
+    // A parcel is unique by (ship_to_id, number): one carrier and one
+    // status a label.
+    $parcel = pg_shipment_rows_ready()
+        ? 'stn.carrier AS carrier, stn.status AS parcel_status, stn.delivered_at AS parcel_delivered_at'
+        : "'' AS carrier, '' AS parcel_status, 0 AS parcel_delivered_at";
 
     return db_items(
-        "SELECT sl.*, " . $carrier . " AS carrier
+        "SELECT sl.*, " . $parcel . "
         FROM shipment_labels AS sl
         JOIN orders AS o ON o.id = sl.order_id
         LEFT JOIN shipping_tracking_numbers AS stn ON stn.ship_to_id = sl.ship_to_id AND stn.number = sl.number AND sl.number <> ''

@@ -242,3 +242,29 @@ function test_shipment_label_pickup_failure_text()
 	pg_assert_contains('refused the pickup request.', pg_shipment_label_pickup_failure('shippo', array('success' => false, 'unclear' => false, 'error' => '', 'reference' => '')), 'no reason given');
 	pg_assert_same('', pg_shipment_label_pickup_failure('shippo', array('success' => true, 'unclear' => false, 'error' => '', 'reference' => 'PU-1')));
 }
+
+// A parcel the carrier already has (scanned, on its way, delivered, sent
+// back) is not collected again: its label stays out of the request, so the
+// carrier is not sent for a parcel that left long ago.
+function test_shipment_label_pickup_groups_skip_parcels_handed_over()
+{
+	$rows = array(
+		shipment_label_pickup_test_row(1, array('parcel_status' => 'created')),
+		shipment_label_pickup_test_row(2, array('parcel_status' => 'in_transit')),
+		shipment_label_pickup_test_row(3, array('parcel_status' => 'out_for_delivery')),
+		shipment_label_pickup_test_row(4, array('parcel_status' => 'delivered')),
+		shipment_label_pickup_test_row(5, array('parcel_status' => 'returned')),
+		shipment_label_pickup_test_row(6, array('parcel_status' => 'created', 'parcel_delivered_at' => 1700000000)),
+		shipment_label_pickup_test_row(7, array('parcel_status' => 'exception')),
+		shipment_label_pickup_test_row(8),
+	);
+
+	$groups = pg_shipment_label_pickup_groups($rows, array('shippo'));
+
+	pg_assert_same(array(1, 7, 8), array_column($groups['shippo dpd'], 'id'));
+
+	$body = shipment_label_pickup_test_body('includes/fn/shipment_labels.php', 'pg_shipment_label_pickup_rows');
+
+	pg_assert_contains('AS parcel_status', $body);
+	pg_assert_contains('AS parcel_delivered_at', $body);
+}
