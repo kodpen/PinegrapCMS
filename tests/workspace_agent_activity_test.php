@@ -202,3 +202,13 @@ function test_workspace_agent_token_limit_sentence()
 	pg_assert_true(strpos($sentence, 'Helper') !== false, 'names the assistant');
 	pg_assert_true(preg_match('/5[.,]?000/', $sentence) === 1, 'names the limit');
 }
+
+function test_workspace_agent_activity_where()
+{
+	pg_assert_same("((agent IN ('agent:4', 'model:7')) OR (agent IN ('app:4') AND message_id > 0))",
+		ws_agent_activity_where(array(array('kind' => 'app', 'id' => 4), array('kind' => 'model', 'id' => 7))),
+		'an older app:<id> row counts only on a message: a proposal carries app:<api app id> with none');
+	pg_assert_same("((agent IN ('model:7')))", ws_agent_activity_where(array(array('kind' => 'model', 'id' => 7))));
+	pg_assert_same('', ws_agent_activity_where(array(array('kind' => 'claude', 'id' => 1))), 'no registry agent, no condition');
+	pg_assert_same('', ws_agent_activity_where(array()));
+}

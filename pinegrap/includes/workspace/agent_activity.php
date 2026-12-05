@@ -60,6 +60,46 @@ function ws_agent_activity_keys($agent)
 }
 
 /**
+ * The SQL condition over ws_ai_requests for the requests of registry
+ * agents: every value their rows may carry (ws_agent_activity_keys()), an
+ * older app:<id> row only on a message, as the API's agent filter reads it
+ * (ws_api_assistant_requests_registry_where()): an application's proposal
+ * carries app:<api app id> too, never on a message, and is no agent's
+ * request. Pure.
+ *
+ * @param array[] $agents kind, id
+ * @return string '' when none of them is a registry agent
+ */
+function ws_agent_activity_where($agents)
+{
+    $plain = array();
+    $older = array();
+
+    // The keys are built from integer ids, so they need no escaping.
+    foreach ((array) $agents as $agent) {
+        foreach (ws_agent_activity_keys($agent) as $key) {
+            if (strpos($key, 'app:') === 0) {
+                $older[] = "'" . $key . "'";
+            } else {
+                $plain[] = "'" . $key . "'";
+            }
+        }
+    }
+
+    $parts = array();
+
+    if (!empty($plain)) {
+        $parts[] = "(agent IN (" . implode(', ', $plain) . "))";
+    }
+
+    if (!empty($older)) {
+        $parts[] = "(agent IN (" . implode(', ', $older) . ") AND message_id > 0)";
+    }
+
+    return empty($parts) ? '' : '(' . implode(' OR ', $parts) . ')';
+}
+
+/**
  * The registry agent's id a ws_ai_requests.agent value names, in either
  * shape. Pure.
  *
@@ -445,15 +485,9 @@ function ws_agent_activity_place($row, $channel_name, $can_read)
  */
 function ws_agent_activity_read_counts($agents)
 {
-    $keys = array();
+    $where = ws_agent_activity_where($agents);
 
-    foreach ((array) $agents as $agent) {
-        foreach (ws_agent_activity_keys($agent) as $key) {
-            $keys[] = "'" . e($key) . "'";
-        }
-    }
-
-    if (empty($keys) || !ws_ai_schema_ready()) {
+    if (($where === '') || !ws_ai_schema_ready()) {
         return array();
     }
 
@@ -461,7 +495,7 @@ function ws_agent_activity_read_counts($agents)
     $tokens = ws_ai_tokens_ready() ? ', SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out' : '';
     $rows = (array) db_items("SELECT agent, status, (created_at > '" . ($now - 7 * 86400) . "') AS week, COUNT(*) AS n" . $tokens . "
         FROM ws_ai_requests
-        WHERE agent IN (" . implode(', ', $keys) . ") AND created_at > '" . ($now - 30 * 86400) . "'
+        WHERE " . $where . " AND created_at > '" . ($now - 30 * 86400) . "'
         GROUP BY agent, status, week");
     $counts = ws_agent_activity_counts($rows);
 
@@ -805,10 +839,7 @@ function ws_agent_activity_retry($viewer, $row, $agent)
         return lang('The channel no longer allows this agent.');
     }
 
-    $keys = array_map(function ($key) {
-        return "'" . e($key) . "'";
-    }, ws_agent_activity_keys($agent));
-    $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE agent IN (" . implode(', ', $keys) . ") AND created_at > '" . (time() - 3600) . "'");
+    $last_hour = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE " . ws_agent_activity_where(array($agent)) . " AND created_at > '" . (time() - 3600) . "'");
     $apps = array_values(array_filter(array_map(function ($candidate) {
         return (int) $candidate['app_id'];
     }, $rows)));
