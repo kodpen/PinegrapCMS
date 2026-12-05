@@ -548,7 +548,7 @@
     "Leave a review on the maker's page; every review is read.": "Üreticinin sayfasına bir değerlendirme bırakın; her değerlendirme okunur.",
     "Leave a text empty for the standard one. {name} and {programme} are filled in.": "Standart metin için boş bırakın. {name} ve {programme} doldurulur.",
     "Leave a text empty for the standard one. {number}, {desk} and {link} are filled in. At most three messages go for a number.": "Standart metin için boş bırakın. {number}, {desk} ve {link} doldurulur. Bir numara için en çok üç mesaj gider.",
-    "Leave a text empty for the standard one. {number}, {desk} and {link} are filled in. The taken and ahead messages go once for a number, the turn message at each call.": "Standart metin için boş bırakın. {number}, {desk} ve {link} doldurulur. Numara alındı ve sıra yaklaştı mesajları bir numaraya bir kez, sıra geldi mesajı her çağrıda gider.",
+    "Leave a text empty for the standard one. {number}, {desk} and {link} are filled in. Number taken and Almost your turn go once for a number; Called goes at each call.": "Standart metin için boş bırakın. {number}, {desk} ve {link} doldurulur. Numara alındı ve Sıranız yaklaştı bir numaraya bir kez, Çağrıldı her çağrıda gider.",
     "Leave all unticked to review every category.": "Her kategoriyi değerlendirmesi için hiçbirini işaretlemeyin.",
     "Leave as is": "Olduğu gibi bırak",
     "Leave as it is": "Olduğu gibi kalsın",
