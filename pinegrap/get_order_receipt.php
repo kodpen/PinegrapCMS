@@ -1464,7 +1464,7 @@ function get_order_receipt_content($properties) {
         if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h(lang('Applied Gift Cards')) . '</div>
+                    <div class="heading">' . h((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1475,7 +1475,7 @@ function get_order_receipt_content($properties) {
             foreach ($applied_gift_cards as $applied_gift_card) {
                 $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (Remaining Balance: ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
             }
             
             $output_applied_gift_cards .=

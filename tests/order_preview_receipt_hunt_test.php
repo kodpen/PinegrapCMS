@@ -46,3 +46,25 @@ function test_order_preview_billing_city_line()
 	pg_assert_true(strpos($source, "if ((string) \$billing_country_label !== '') {") !== false, 'no line for a missing country');
 }
 
+// The classic Order Preview and Order Receipt name an applied gift card's
+// remaining balance and its remove link in the visitor's language, and the
+// headings count the cards as the plain-text receipt does.
+function test_order_preview_receipt_gift_card_labels_translated()
+{
+	foreach (array('get_order_preview.php', 'get_order_receipt.php') as $file) {
+		$source = order_preview_receipt_hunt_source($file);
+		pg_assert_false(strpos($source, "' (Remaining Balance: '") !== false, $file . ': no English balance label');
+		pg_assert_true(strpos($source, "' (' . h(lang('Remaining Balance')) . ': '") !== false, $file . ': balance label translated');
+	}
+
+	$preview = order_preview_receipt_hunt_source('get_order_preview.php');
+	pg_assert_false(strpos($preview, 'title="Remove"') !== false, 'no English remove title');
+	pg_assert_true(strpos($preview, "title=\"' . h(lang('Remove')) . '\"") !== false, 'remove title translated');
+
+	foreach (array('get_order_preview.php', 'get_order_receipt.php') as $file) {
+		$source = order_preview_receipt_hunt_source($file);
+		pg_assert_false(strpos($source, "h(lang('Applied Gift Cards')) . '</div>") !== false, $file . ': heading not always plural');
+		pg_assert_true(strpos($source, "h((count(\$applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card'))") !== false, $file . ': heading counts the cards');
+	}
+}
+
