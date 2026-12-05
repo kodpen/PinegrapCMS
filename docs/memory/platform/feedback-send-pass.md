@@ -16,7 +16,8 @@ module: feedback_sends
 - The listed test addresses have no setting yet: the `test` list is empty.
 
 ## And the reminder?
-- Once, 3 days after the send, not answered, link still valid (`pg_feedback_reminder_due()`); `reminded_at` claimed first.
+- Once, 3 days after the send, not answered, no "Don't ask me again" on the row, link still valid (`pg_feedback_reminder_due()`); `reminded_at` claimed first.
+- Then looked at again: a stop on any of the person's rows, a bounced or complained address, or a commercial survey's consent withdrawn holds it back (the reminder went to all of them before #13692).
 
 ## Which consent?
 - `pg_feedback_consent_refusal()` keeps poll 198 (`workflow/decisions-made-product-91.md`): never e-mail to a bounced or complained address (`pg_mail_address_blocked()`), whatever the kind. A service survey asks no consent.
@@ -24,6 +25,7 @@ module: feedback_sends
 
 ## How does the periodic NPS run?
 - `pg_feedback_periodic_run()`: a survey whose months passed (`pg_feedback_periodic_due()`) claims `last_periodic_at` with a conditional UPDATE and starts a round; `config_text` `feedback_periodic` keeps `{survey id: {since, after}}`, claimed with `pg_config_text_claim()` before each page of 500 contacts, so two runs never queue one page.
+- A round started and done in one page leaves the value unchanged and needs no claim (its `last_periodic_at` claim holds it): before #13692 the unchanged write counted as lost and every round after the first of a small site queued nothing.
 - Active in the last M months (30-day months): an order, a form, a booking done (by e-mail) or a course lesson; by e-mail only contacts with `opt_in` 1. Rows: `record_type` `periodic`, `record_id` the survey. A round of a survey switched off is dropped.
 
 Test: `tests/feedback_sends_test.php`.
