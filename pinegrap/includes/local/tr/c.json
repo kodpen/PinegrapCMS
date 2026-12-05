@@ -1326,6 +1326,7 @@
     "Charge the customer on a schedule instead of once.": "Müşteriden tek seferlik değil, bir takvime göre tahsilat yapın.",
     "Charged Today": "Bugün Tahsil Edilecek",
     "Charged by USB-C": "USB-C ile şarj",
+    "Charged on the same day each month, with a receipt by e-mail": "Her ay aynı gün tahsil edilir, makbuzu e-postayla gelir",
     "Charged once for each delivery address, however many items it gets.": "Teslimat adresi başına bir kez alınır; adrese giden ürün sayısı fark etmez.",
     "Charged to your customer account": "Cari hesabınıza işlenir",
     "Charges Due Today Row": "Bugünün Ücretleri Satırı",
