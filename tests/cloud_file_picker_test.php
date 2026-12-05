@@ -369,3 +369,33 @@ function test_cloud_picker_onedrive_messages_only_from_the_picker_origin()
 	pg_assert_contains('getRandomValues', $js, 'the channel id is unguessable');
 	pg_assert_false(strpos($js, 'Math.random') !== false, 'no Math.random channel id');
 }
+
+// After a cloud file is stored the browser goes where the server says:
+// send_to checked by pg_send_to_url() (a path on this site), never the raw
+// field, whose javascript: or https://other.example value would run or
+// leave the site.
+function test_cloud_picker_done_address_is_checked_on_the_server()
+{
+	$js = pg_cloud_picker_test_js();
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_file.php');
+
+	pg_assert_false(strpos($js, "getElementById('send_to')") !== false, 'the script does not read the raw send_to field');
+	pg_assert_contains('window.location = config.done', $js, 'the script goes to the checked address');
+	pg_assert_true(preg_match("/'done'\s*=>\s*pg_send_to_url\('view_folders\.php\?view=files'\)/", $page) === 1, 'the screen hands the checked address over');
+}
+
+// A OneDrive window the person closed before its token came back is a
+// cancel: the answer is dropped quietly (the window watch has already given
+// the button back), not reported as a file that could not be added.
+function test_cloud_picker_onedrive_closed_window_is_no_error()
+{
+	$js = pg_cloud_picker_test_js();
+	$start = strpos($js, "pickerToken({cloud_provider: 'onedrive'}).then(function (answer) {");
+
+	pg_assert_true($start !== false, 'the opening token request');
+
+	$then = substr($js, $start, 1600);
+
+	pg_assert_contains("if (win.closed) {\n                return;\n            }", $then, 'a closed window ends the answer quietly');
+	pg_assert_false(strpos($then, '|| win.closed)') !== false, 'a closed window is not thrown as a failure');
+}
