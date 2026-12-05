@@ -9,7 +9,7 @@ description: Conditions over workflow table rows (wtable_where.php, PR #8400): c
 
 ## What does a condition look like?
 - `{column, op, value}`, at most `WS_WTABLE_WHERE_MAX` (10) in a list, joined by `all` or `any` (`ws_wtable_where_joins()`, an unknown word is all). No condition keeps every row.
-- `ws_wtable_where_list()` reads a list or its JSON text: column a whole number (0 when it names none), op '' when unknown, value text (true/false as 1/0). Anything but a list of objects is null, so the editor names it.
+- `ws_wtable_where_list()` reads a list or its JSON text: column a whole number (0 when it names none), op '' when unknown, value text (true/false as 1/0). Anything but a list of objects is null, so the editor names it; `{}` too, read as objects first so it is not taken for an empty list (PR #13682).
 - Comparisons (`ws_wtable_where_operators()`): eq, neq, lt, gt, lte, gte, contains, not_contains, starts, empty, not_empty. Per type (`ws_wtable_where_type_operators()`):
   - text: eq, neq, contains, starts, empty, not_empty;
   - number, money, formula, date: eq, neq, the four sizes, empty, not_empty;
@@ -19,8 +19,8 @@ description: Conditions over workflow table rows (wtable_where.php, PR #8400): c
 
 ## How is each type compared?
 - Text without case, the Turkish capitals and dotted/dotless i alike (`ws_fold()`), trimmed. Equal to '' is an empty cell.
-- Number, money and formula by size, to ten places. Money in minor units (1250 for 12.50), as cells keep it.
-- A date as ISO text, at the coarser of the two: 2026-11-09 takes the whole day of a cell with a time.
+- Number, money and formula by size, to ten places. Money in minor units (1250 for 12.50), as cells keep it. A value in exponent form (`1.0E-5`, as PHP writes a small float) is a number too (PR #13682).
+- A date as ISO text, at the coarser of the two: 2026-11-09 takes the whole day of a cell with a time. A value with a T or seconds (`2026-11-09T10:30:00`) is that minute; a zone (`Z`) is no date (PR #13682).
 - A status by its key (not its label), a checkbox as 1 or 0 (an empty value is 0, as a read row gives an unticked box), a person and a record link by their numbers.
 - A size never holds for an empty cell; "is not" does. A value that does not fit the column (a word for a number) holds for no row, "is not" included.
 - `ws_wtable_where_value_fault()` words a typed value that does not fit: not_number, not_minor_units, not_date, not_status, not_checkbox, not_whole, empty_value, operator.
