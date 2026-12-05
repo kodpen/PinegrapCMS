@@ -385,7 +385,7 @@ function ws_mail_add_sheet($viewer, $form, $in_dialog, $ready, $pending = null)
 
     if ($pending && isset($pending['result']['title'])) {
         $fill = ws_mail_add_fill($pending);
-        $result[$fill['step']] = ws_mail_add_result_html($pending['result']);
+        $result[$fill['step']] = '<div data-ws-mail-add-result>' . ws_mail_add_result_html($pending['result']) . '</div>';
         $open = ' data-ws-mail-add-pending="' . h(json_encode($fill)) . '"';
     }
 
@@ -714,12 +714,11 @@ function ws_mail_add_script()
                     return;
                 }
 
-                // Add a mailbox opened by hand starts on Choose.
+                // Add a mailbox opened by hand starts on Choose; what a
+                // sign-in or a test found waits, hidden, for Continue.
                 if (!resuming && target.closest(\'[data-bs-target="#pgset-ws-mail-0"]\')) {
-                    var result = root.querySelectorAll(\'.pg-result, [role="alert"]\');
-
-                    result.forEach(function (line) {
-                        line.remove();
+                    root.querySelectorAll(\'[data-ws-mail-add-result]\').forEach(function (line) {
+                        line.hidden = true;
                     });
                     set(field(root, \'connection_id\'), \'\');
                     show(root, \'choose\');
@@ -844,6 +843,10 @@ function ws_mail_add_script()
                     if (!fill) {
                         return;
                     }
+
+                    root.querySelectorAll(\'[data-ws-mail-add-result]\').forEach(function (line) {
+                        line.hidden = false;
+                    });
 
                     set(field(root, \'provider\'), fill.fields.provider || \'\');
                     Object.keys(fill.fields).forEach(function (key) {

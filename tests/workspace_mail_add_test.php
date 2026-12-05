@@ -258,3 +258,17 @@ function test_workspace_mail_add_start_clears_another_starts_server()
 	pg_assert_contains("if ((card.value === '') || (card.value !== provider(root))) {", $script, 'No server, or another starting point');
 	pg_assert_true(strpos($script, 'clearServer(root);') < strpos($script, "set(field(root, 'provider'), card.value);"), 'cleared before the service is set');
 }
+
+// Add a mailbox opened by hand hides what a sign-in or a test found; the
+// waiting row's Continue shows it again. It was removed, so Details came
+// back without "<address> connected".
+function test_workspace_mail_add_result_hidden_not_removed()
+{
+	$script = ws_mail_add_script();
+	$source = workspace_mail_add_test_source('includes/workspace/mail_add.php');
+
+	pg_assert_contains("'<div data-ws-mail-add-result>' . ws_mail_add_result_html(\$pending['result']) . '</div>'", $source, 'the result line is marked');
+	pg_assert_false(strpos($script, 'line.remove();') !== false, 'never removed');
+	pg_assert_contains("line.hidden = true;", $script, 'hidden when opened by hand');
+	pg_assert_contains("line.hidden = false;", $script, 'shown again by Continue');
+}
