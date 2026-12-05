@@ -132,3 +132,15 @@ JS;
 	$answer = json_decode(implode("\n", $out), true);
 	pg_assert_same(array(array('start' => 5, 'end' => 9), null, 'done here'), $answer, implode("\n", $out));
 }
+
+// My highlights' chips All, Everyone, Only me stand inside their segmented
+// frame, not beside an empty one.
+function test_workspace_highlights_hunt_mine_chips_inside_their_frame()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_highlights.js');
+	$start = strpos($script, 'function drawChips()');
+	$chips = substr($script, $start, strpos($script, 'function placeLabel(', $start) - $start);
+
+	pg_assert_contains('seg.appendChild(chip);', $chips);
+	pg_assert_false(strpos($chips, 'chips.appendChild(chip);') !== false, 'not beside the frame');
+}

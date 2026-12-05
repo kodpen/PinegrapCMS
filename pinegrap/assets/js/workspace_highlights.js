@@ -969,7 +969,7 @@
                         load(true);
                     }
                 });
-                chips.appendChild(chip);
+                seg.appendChild(chip);
             });
         }
 
