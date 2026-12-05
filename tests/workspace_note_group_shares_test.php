@@ -116,3 +116,16 @@ function test_workspace_note_group_place_refusal()
 	pg_assert_same('no_group', ws_note_group_place_refusal('view', true, true, 0, 3), 'a reader puts nothing in');
 	pg_assert_same('no_group', ws_note_group_place_refusal('', false, true, 0, 3), 'nor does a stranger');
 }
+
+function test_workspace_note_group_owner_sees_members_notes_in_the_folder()
+{
+	// A member's note in the viewer's own group 10: the viewer keeps no place
+	// of it, the group's place row is the member's.
+	$notes = array(array('id' => 8, 'group_id' => 0, 'group_sort' => 0));
+	$places = array(array('note_id' => 8, 'group_id' => 10, 'sort' => 3));
+
+	$out = ws_note_groups_shared_assign($notes, array(10), $places);
+
+	pg_assert_same(array(10, 3), array($out[0]['group_id'], $out[0]['group_sort']), 'drawn in the owner\'s own folder, in the group\'s order');
+	pg_assert_same(0, $out[0]['shared_group'], 'an own folder is not a shared one');
+}

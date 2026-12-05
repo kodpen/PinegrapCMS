@@ -786,13 +786,14 @@ function ws_note_group_shares_present($viewer, $group)
  * Which folder each listed note is drawn in once groups are shared with the
  * person: a note in one of their own groups stays there; any other note that
  * sits in a group shared with them (put in by its owner, or by the person
- * themselves) takes that group and its place in the group's order. A note in
- * two shared groups goes to the lower group id, the same on every load.
+ * themselves), or that a member put into one of the person's own groups,
+ * takes that group and its place in the group's order. A note in two such
+ * groups goes to the lower group id, the same on every load.
  *
  * @param array[] $notes   listed notes with group_id, group_sort
  * @param int[]   $own_ids the person's own group ids
- * @param array[] $places  ws_note_places rows of the shared groups: note_id, group_id, sort
- * @return array[] the notes with group_id, group_sort and shared_group (0 or the group)
+ * @param array[] $places  ws_note_places rows of the shared groups and of members' notes in own groups: note_id, group_id, sort
+ * @return array[] the notes with group_id, group_sort and shared_group (0, or a group shared with the person)
  */
 function ws_note_groups_shared_assign($notes, $own_ids, $places)
 {
@@ -820,7 +821,9 @@ function ws_note_groups_shared_assign($notes, $own_ids, $places)
         if ($place) {
             $notes[$index]['group_id'] = $place['group_id'];
             $notes[$index]['group_sort'] = $place['sort'];
-            $notes[$index]['shared_group'] = $place['group_id'];
+            // A member's note in one of the person's own groups is drawn in
+            // that folder, which is not a shared one.
+            $notes[$index]['shared_group'] = isset($own[$place['group_id']]) ? 0 : $place['group_id'];
         }
     }
 
@@ -830,7 +833,8 @@ function ws_note_groups_shared_assign($notes, $own_ids, $places)
 /**
  * The groups shared with the person by name (not their own, not locked), as
  * Shared with me lists them: ws_note_group_present() with owner, reach
- * (edit | view) and shared; and the places of their notes.
+ * (edit | view) and shared; and the places of their notes, with the places
+ * of the notes members put into the person's own groups.
  *
  * @param array $viewer
  * @return array groups (array[]), places (note_id, group_id, sort rows)
@@ -850,8 +854,17 @@ function ws_note_groups_shared_with($viewer)
         ORDER BY g.name, g.id
         LIMIT " . WS_NOTE_GROUPS_MAX);
 
+    // The notes members put into the person's own shared groups reach the
+    // person through the group (via_group rows) and are kept by no place of
+    // theirs: their places put them in the owner's folder.
+    $members = (array) db_items("SELECT p.note_id, p.group_id, p.sort FROM ws_note_places p
+        INNER JOIN ws_note_groups g ON g.id = p.group_id
+        WHERE g.user_id = '" . $me . "' AND p.user_id <> '" . $me . "'
+            AND EXISTS (SELECT 1 FROM ws_note_shares s WHERE s.note_id = p.note_id AND s.user_id = '" . $me . "' AND s.via_group = p.group_id)
+        ORDER BY p.group_id, p.sort, p.note_id");
+
     if (!$rows) {
-        return array('groups' => array(), 'places' => array());
+        return array('groups' => array(), 'places' => $members);
     }
 
     $ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
@@ -869,6 +882,8 @@ function ws_note_groups_shared_with($viewer)
     foreach ($places as $place) {
         $counts[(int) $place['group_id']] = ($counts[(int) $place['group_id']] ?? 0) + 1;
     }
+
+    $places = array_merge($places, $members);
 
     $groups = array();
 
