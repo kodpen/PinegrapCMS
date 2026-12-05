@@ -1574,7 +1574,10 @@ function pg_contact_list_edit_link($id, $name, $list_url, $picture)
 
 /**
  * The duplicates view's order: within each address the copies tied to a
- * user account first, then the others, each in the order read.
+ * user account first, then the others, each in the order read. Addresses
+ * are compared without case, as the view finds them (pg_contact_list_view())
+ * and merge_contacts() pairs them: compared as typed, a copy with a user
+ * account written in other capitals stayed below the others.
  *
  * @param array $contacts rows read by e-mail address
  * @return array
@@ -1593,7 +1596,7 @@ function pg_contact_list_duplicates_order($contacts)
 
     foreach ($contacts as $contact) {
         foreach ($children as $key => $child) {
-            if ($child['email_address'] == $contact['email_address']) {
+            if (mb_strtolower((string) $child['email_address']) === mb_strtolower((string) $contact['email_address'])) {
                 $ordered[] = $child;
                 unset($children[$key]);
             }

@@ -35,3 +35,14 @@ function test_contact_list_hunt_advanced_filters_open_from_the_picked_group()
 
 	pg_assert_same($state, pg_contact_list_advanced_toggle($state, null), 'no toggle asked: nothing changes');
 }
+
+function test_contact_list_hunt_duplicates_order_ignores_case()
+{
+	$contacts = array(
+		array('id' => 1, 'email_address' => 'bob@example.com', 'user_id' => ''),
+		array('id' => 2, 'email_address' => 'Bob@Example.com', 'user_id' => '9'),
+		array('id' => 3, 'email_address' => 'zoe@example.com', 'user_id' => ''),
+	);
+
+	pg_assert_same(array(2, 1, 3), array_column(pg_contact_list_duplicates_order($contacts), 'id'), 'the copy with a user account leads its address whatever its case');
+}
