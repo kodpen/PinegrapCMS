@@ -210,3 +210,17 @@ function test_feedback_sends_link_signed_at_the_send()
 	pg_assert_true(($claim !== false) && ($sign !== false) && ($sign > $claim), 'signed again once claimed');
 	pg_assert_contains("'due_at' => (int) \$now", $source, 'the sender signs at the send time');
 }
+
+// The reminder looks again at the person since the send: "Don't ask me
+// again" on any of their surveys, a bounced or complained address, or a
+// commercial survey's consent withdrawn holds it back.
+function test_feedback_sends_reminder_looks_again()
+{
+	$source = pg_test_function_source('pg_feedback_job_run');
+	$remind = strpos($source, 'call_user_func($sender, $row, $survey, true);');
+	$consent = strpos($source, 'pg_feedback_consent_refusal($survey[\'purpose\'], $row[\'channel\']');
+	$stopped = strpos($source, 'SELECT MAX(stopped) FROM feedback_responses WHERE person_hash');
+	pg_assert_true(($remind !== false) && ($consent !== false) && ($consent < $remind), 'consent and bounce looked at before the reminder');
+	pg_assert_true(($stopped !== false) && ($stopped < $remind), 'a stop on any of the person\'s surveys');
+	pg_assert_contains('(reminded_at = 0) AND (stopped = 0)', $source, 'a stopped row never fills the reminder page');
+}

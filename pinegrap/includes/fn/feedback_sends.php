@@ -624,7 +624,7 @@ function pg_feedback_job_run($now)
 
     $sent = (array) db_items(
         "SELECT * FROM feedback_responses
-        WHERE (status = " . PG_FEEDBACK_SENT . ") AND (reminded_at = 0) AND (sent_at <= '" . ((int) $now - PG_FEEDBACK_REMIND_DAYS * 86400) . "')
+        WHERE (status = " . PG_FEEDBACK_SENT . ") AND (reminded_at = 0) AND (stopped = 0) AND (sent_at <= '" . ((int) $now - PG_FEEDBACK_REMIND_DAYS * 86400) . "')
         ORDER BY sent_at
         LIMIT " . PG_FEEDBACK_PASS_ROWS);
 
@@ -638,9 +638,20 @@ function pg_feedback_job_run($now)
         // Claimed first, so two overlapping passes never both remind.
         db("UPDATE feedback_responses SET reminded_at = '" . (int) $now . "' WHERE (id = '" . (int) $row['id'] . "') AND (reminded_at = 0)");
 
-        if ($survey && (mysqli_affected_rows(db::$con) === 1)) {
-            call_user_func($sender, $row, $survey, true);
+        if (!$survey || (mysqli_affected_rows(db::$con) !== 1)) {
+            continue;
         }
+
+        // Looked at again since the send: "Don't ask me again" said on any
+        // of the person's surveys, an address that bounced or complained,
+        // or a commercial survey's consent withdrawn holds the reminder back.
+        $stopped = (int) db_value("SELECT MAX(stopped) FROM feedback_responses WHERE person_hash = '" . e((string) $row['person_hash']) . "'");
+
+        if ($stopped || (pg_feedback_consent_refusal($survey['purpose'], $row['channel'], pg_feedback_consent_facts($survey['purpose'], $row['channel'], $row['recipient'])) !== '')) {
+            continue;
+        }
+
+        call_user_func($sender, $row, $survey, true);
     }
 }
 
