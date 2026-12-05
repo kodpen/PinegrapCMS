@@ -366,6 +366,41 @@ function pg_db_optimize_marker()
 }
 
 /**
+ * Whether a result row of OPTIMIZE, CHECK or REPAIR TABLE says the statement
+ * did not do its work.
+ *
+ * Besides an 'error' row, the server answers a failed operation with a
+ * 'status' row alone ("Operation failed", "Invalid argument", "Operation need
+ * committed state", "Unknown - internal error N during operation"), and an
+ * engine that has no such operation with the note "The storage engine for
+ * the table doesn't support repair". InnoDB's note "Table does not support
+ * optimize, doing recreate + analyze instead" is not one: the rebuild follows
+ * and ends with status OK. No database access.
+ *
+ * @param array $message a 'messages' row (Msg_type, Msg_text)
+ * @return bool
+ */
+function pg_db_admin_message_failed($message)
+{
+    $type = strtolower(trim(isset($message['Msg_type']) ? (string) $message['Msg_type'] : ''));
+    $text = strtolower(trim(isset($message['Msg_text']) ? (string) $message['Msg_text'] : ''));
+
+    if ($type === 'error') {
+        return true;
+    }
+
+    if ($type === 'status') {
+        foreach (array('operation failed', 'invalid argument', 'operation need committed state', 'unknown - internal error') as $failed) {
+            if (strpos($text, $failed) === 0) {
+                return true;
+            }
+        }
+    }
+
+    return (strpos($text, 'storage engine for the table doesn\'t support') !== false);
+}
+
+/**
  * Runs one table maintenance statement (OPTIMIZE, CHECK or REPAIR TABLE, and
  * the online rebuild of pg_visitor_shrink_run()) the way all of them are
  * run: the name is checked against the database's own list,
@@ -470,7 +505,7 @@ function pg_db_run_table_statement($table, $statement, $result, $marker = '', $l
                 'Msg_text' => isset($row['Msg_text']) ? (string) $row['Msg_text'] : '',
             );
             $result['messages'][] = $message;
-            if (strtolower($message['Msg_type']) === 'error') {
+            if (pg_db_admin_message_failed($message)) {
                 $errors[] = $message['Msg_text'];
             }
         }
@@ -536,8 +571,8 @@ function pg_db_forget_health_caches()
  *   running   another connection is running a maintenance statement on it
  *             ('running_seconds')
  *   busy      the table's lock could not be had within 20 s (MySQL 1205)
- *   failed    the statement failed, or a row of its answer is an error
- *             ('errno', 'error')
+ *   failed    the statement failed, or a row of its answer says it did not
+ *             do its work (pg_db_admin_message_failed(); 'errno', 'error')
  *   done      optimized; 'bytes_after' and 'free_after' read afresh
  *
  * @param string $table
@@ -631,6 +666,7 @@ function pg_db_check_table($table)
             $text = $message['Msg_text'];
 
             if (in_array($type, array('error', 'warning'), true)
+                || pg_db_admin_message_failed($message)
                 || (stripos($text, 'error') !== false)
                 || (stripos($text, 'corrupt') !== false)) {
                 $issue = true;
@@ -890,6 +926,13 @@ function pg_db_table_findings($catalog, $pending, $health, $facts)
         // The sweep reports an unreadable table as an error too; it is
         // already in the list above.
         if (isset($unreadable[$table])) {
+            continue;
+        }
+
+        // The report is up to an hour old: a table dropped since is no
+        // longer anything to look at. An empty catalog is one that could not
+        // be read, and then the report is all there is.
+        if ((count($catalog) > 0) && !isset($catalog[$table])) {
             continue;
         }
 
