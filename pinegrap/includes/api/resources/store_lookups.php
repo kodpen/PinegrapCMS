@@ -188,6 +188,27 @@ function api_store_arrival_date_stored_cutoff_items($rows) {
 
 }
 
+// A cut-off's shipping method id as a whole number above 0, or null. The
+// form helper compares ids as text and casts with (int), so "5.0" beside 5
+// passed as a second method and "5abc" was read as 5. Pure.
+function api_store_arrival_date_cutoff_method_id($value) {
+
+	if (is_int($value)) {
+
+		return ($value > 0) ? $value : null;
+
+	}
+
+	if (is_string($value) && (preg_match('/^\d{1,10}$/', trim($value)) === 1) && ((int)trim($value) > 0)) {
+
+		return (int)trim($value);
+
+	}
+
+	return null;
+
+}
+
 // The cut-offs a body sends, as they are stored; null when none are sent.
 // One the screen would leave out is refused here instead. Without
 // shipping_cutoffs an update keeps the stored ones, so they are checked
@@ -216,7 +237,17 @@ function api_store_arrival_date_cutoffs($params, $post, $row) {
 
 		$item = is_array($item) ? $item : array();
 
-		$cutoff = pg_arrival_date_form_cutoff($item['shipping_method_id'] ?? '', $item['date_and_time'] ?? '', $start, $end, $taken);
+		$method_id = $item['shipping_method_id'] ?? '';
+
+		if ($sent) {
+
+			$method_id = api_store_arrival_date_cutoff_method_id($method_id);
+
+			$method_id = ($method_id === null) ? '' : (string)$method_id;
+
+		}
+
+		$cutoff = pg_arrival_date_form_cutoff($method_id, $item['date_and_time'] ?? '', $start, $end, $taken);
 
 		if (!$sent && ($cutoff === null)) {
 

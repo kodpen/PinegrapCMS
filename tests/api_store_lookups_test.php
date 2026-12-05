@@ -125,6 +125,18 @@ function test_api_store_arrival_date_cutoff_rule()
 	pg_assert_same(null, pg_arrival_date_form_cutoff(array('2'), '2026-12-10T09:00', $start, $end, array()), 'a list as the method');
 }
 
+// A cut-off's method id is a whole number: "5.0" passed as a second method
+// beside 5 and both were stored, "5abc" was read as 5.
+function test_api_store_arrival_date_cutoff_method_id()
+{
+	pg_assert_same(5, api_store_arrival_date_cutoff_method_id(5));
+	pg_assert_same(5, api_store_arrival_date_cutoff_method_id('5'));
+	pg_assert_same(5, api_store_arrival_date_cutoff_method_id(' 5 '));
+	foreach (array('5.0', '5abc', 5.5, '', '0', 0, -3, array(5), null, true) as $bad) {
+		pg_assert_same(null, api_store_arrival_date_cutoff_method_id($bad), 'refused: ' . json_encode($bad));
+	}
+}
+
 function test_api_store_referral_source_values()
 {
 	$source = api_store_referral_source_values(array('name' => 'Radio', 'code' => 'RAD', 'sort_order' => '3'), array('code' => ' FM '));
