@@ -5,7 +5,7 @@ module: courses_admin
 ---
 
 ## Which area was it?
-- The Courses screen as the admin sees it: `view_courses.php`, `edit_course.php` and `includes/fn/courses_admin.php` (list, editor and its save, problems, learners list, CSV, Reset progress). The student side was read by #10601 (`commerce/course-student-hunt.md`).
+- The Courses screen as the admin sees it: `view_courses.php`, `edit_course.php` and `includes/fn/courses_admin.php` (list, editor and its save, problems, learners list, CSV, Reset progress). PR #13713. The student side was read by #10601 (`commerce/course-student-hunt.md`).
 
 ## What was fixed?
 - A lesson whose quiz page was no longer a quiz form (its quiz switched off) or was deleted showed "No quiz" in its "Quiz to pass" select while the lesson still asked the quiz, and the next save dropped the quiz unseen. The stored quiz stays on offer (`pg_course_quiz_choices()`, `pg_course_page_names()`).
