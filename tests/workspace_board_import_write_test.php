@@ -157,3 +157,14 @@ function test_workspace_board_import_comment_text()
 	pg_assert_same("**Can Demir** · 3 Mar 2026\n\nSecond note", ws_board_import_comment_text(array('author' => 'Can *Demir*', 'text' => ' Second note '), '3 Mar 2026'), 'writer and date first, the words under them');
 	pg_assert_same('Only words', ws_board_import_comment_text(array('author' => '', 'text' => 'Only words'), ''), 'nothing to put first');
 }
+
+function test_workspace_board_import_comment_when_is_a_whole_date()
+{
+	// The note keeps the words for good: a moment of today or yesterday must
+	// not be written as "14:22" or "Yesterday 14:22".
+	$now = time();
+
+	pg_assert_same(date('d.m.Y H:i', $now), ws_board_import_comment_when($now), 'today keeps its date');
+	pg_assert_same(date('d.m.Y H:i', $now - 86400), ws_board_import_comment_when($now - 86400), 'yesterday keeps its date');
+	pg_assert_same('', ws_board_import_comment_when(0), 'no time, no words');
+}
