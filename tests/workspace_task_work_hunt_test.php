@@ -223,3 +223,17 @@ function test_workspace_task_work_detach_moves_updated_at()
 	pg_assert_true(strpos((string) ($result['update'] ?? ''), 'updated_at') !== false, (string) ($result['error'] ?? $result['update']));
 	pg_assert_same(array('Bring the form', 'Call ahead', 'Take the spare parts with you'), $result['items']);
 }
+
+// A description with little room left takes the whole items that fit, never
+// an item cut in the middle of its words.
+function test_workspace_task_work_detach_keeps_whole_items()
+{
+	$result = workspace_task_work_hunt_run('detach_full_description');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('Bring the form'), $result['items'] ?? null, (string) ($result['error'] ?? ''));
+	pg_assert_true($result['length'] <= 8000, 'the description stays within 8,000 characters');
+}

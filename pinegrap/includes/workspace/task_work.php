@@ -1182,8 +1182,19 @@ function ws_checklist_tasks_detach($message)
             continue;
         }
 
+        // As many whole items as the 8,000 characters hold: an item cut in
+        // the middle of its words would count as another item.
         $description = rtrim((string) $task['description']);
-        $description = mb_substr((($description !== '') ? $description . "\n\n" : '') . implode("\n", $lines), 0, 8000);
+        $joint = ($description !== '') ? "\n\n" : '';
+
+        foreach ($lines as $line) {
+            if (mb_strlen($description) + mb_strlen($joint . $line) > 8000) {
+                break;
+            }
+
+            $description .= $joint . $line;
+            $joint = "\n";
+        }
 
         // updated_at moves with the new words, so the task list's
         // updated_since and an open screen see them.
