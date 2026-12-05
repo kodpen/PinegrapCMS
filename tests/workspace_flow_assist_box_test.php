@@ -292,7 +292,7 @@ function test_workspace_flow_assist_box_canvas()
 	pg_assert_contains("['message', 'people', 'assist', 'logic', 'records', 'system']", $source, 'in Steps');
 	pg_assert_contains("((item[0] !== 'assist') || !!stepLists().assist)", $source, 'offered while the server offers it');
 	pg_assert_contains("assist: [['instruction', 'fl_assist_instruction', 4000]],", $source, 'the instruction takes values');
-	pg_assert_contains("var tabs = (kind === 'assist') ? ['settings', 'perm', 'outputs', 'links'] : ['settings', 'links'];", $source, 'the Permissions and Outputs tabs');
+	pg_assert_contains("var tabs = (kind === 'assist') ? ['settings', 'perm', 'limits', 'outputs', 'links'] : ['settings', 'links'];", $source, 'the Permissions, Limits and Outputs tabs');
 	pg_assert_contains("memory: { kind: 'none', ids: [], tag: '' },", $source, 'a new box hands no memory over');
 	pg_assert_contains('channel_id: homeChannelId(), source:', $source, 'and reports in the flow\'s channel');
 

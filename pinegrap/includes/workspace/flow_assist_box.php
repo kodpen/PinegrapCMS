@@ -467,6 +467,15 @@ function ws_step_assist_form($viewer)
         'assistants'  => array_values(ws_step_assist_assistants($viewer)),
         'memory'      => ws_step_assist_memory_offered($viewer),
         'records_max' => WS_ASSIST_RECORDS_MAX,
+        // The Limits tab's bounds (ws_step_assist_normalize()).
+        'limits'      => array(
+            'changes_max' => WS_ASSIST_CHANGES_MAX,
+            'time_min'    => (int) (WS_ASSIST_TIME_MIN / 60),
+            'time_max'    => (int) (WS_ASSIST_TIME_MAX / 60),
+            'steps_max'   => WS_ASSIST_STEPS_SINGLE,
+            'tokens_max'  => WS_ASSIST_TOKENS_MAX,
+            'closes_max'  => WS_ASSIST_CLOSES_MAX,
+        ),
         'sources'     => $list['sources'],
         'filters'     => $list['filters'],
         'look_days'   => WS_ASSIST_LOOK_DAYS_DEFAULT,

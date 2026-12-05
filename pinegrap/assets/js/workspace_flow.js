@@ -7405,7 +7405,7 @@
     // The tabs a chosen box's panel shows: Settings and Connections, and
     // Try for the flow's owner editing it (ws_flow_box_try with their rights).
     function sideTabs(canTry, kind) {
-        var tabs = (kind === 'assist') ? ['settings', 'perm', 'outputs', 'links'] : ['settings', 'links'];
+        var tabs = (kind === 'assist') ? ['settings', 'perm', 'limits', 'outputs', 'links'] : ['settings', 'links'];
 
         return canTry ? tabs.concat(['try']) : tabs;
     }
@@ -7744,8 +7744,8 @@
         panel.setAttribute('aria-labelledby', 'wsf-side-tab-' + shown);
         tabs.forEach(function (tab) {
             // An assistant's job box names its settings Job and adds
-            // Permissions and Outputs.
-            var button = el('button', 'pg-seg-item', t({ settings: (node.kind === 'assist') ? 'fl_assist_tab_job' : 'fl_side_tab_settings', perm: 'fl_assist_tab_perm', outputs: 'fl_assist_tab_outputs', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
+            // Permissions, Limits and approval, and Outputs.
+            var button = el('button', 'pg-seg-item', t({ settings: (node.kind === 'assist') ? 'fl_assist_tab_job' : 'fl_side_tab_settings', perm: 'fl_assist_tab_perm', limits: 'fl_assist_tab_limits', outputs: 'fl_assist_tab_outputs', links: 'fl_side_tab_links', try: 'fl_side_tab_try' }[tab]));
             var on = tab === shown;
 
             button.type = 'button';
@@ -7781,6 +7781,8 @@
             panel.appendChild(assistOutputs());
         } else if (shown === 'perm') {
             assistPermissions(panel, node);
+        } else if (shown === 'limits') {
+            assistLimits(panel, node);
         } else {
             panel.appendChild(nodeForm(node, true));
         }
@@ -9118,6 +9120,7 @@
 
             if (!settingsOnly) {
                 assistPermissions(box, node);
+                assistLimits(box, node);
                 box.appendChild(assistOutputs());
             }
         }
@@ -12423,6 +12426,29 @@
         });
     }
 
+    // The Limits and approval tab
+    // (assets/js/workspace_flow_assist_limits.js) with the canvas's helpers.
+    function assistLimits(panel, node) {
+        if (!window.PGWsFlowAssistLimits) {
+            return;
+        }
+
+        var assist = stepLists().assist || {};
+
+        window.PGWsFlowAssistLimits.draw(panel, node, {
+            K: K,
+            bounds: assist.limits || { changes_max: 200, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
+            records_max: assist.records_max || 50,
+            edit: state.edit,
+            channelPick: function (config) { return channelPick(config, t('fl_post_pick')); },
+            changed: function () { refreshNode(node); },
+            redraw: function (focus) {
+                state.refocus = focus || '';
+                redrawFields();
+            }
+        });
+    }
+
     // "<assistant> · One job · <preset>", or the records a run looks at.
     function assistMeta(node) {
         var config = node.config;
@@ -12506,15 +12532,6 @@
             refreshNode(node);
         }, true, t('fl_assist_instruction_help')));
         assistMemoryField(box, node);
-
-        var report = channelPick(config, t('fl_post_pick'));
-
-        report.setAttribute('data-refocus', 'assist-report-' + node.id);
-        report.addEventListener('change', function () {
-            config.channel_id = parseInt(report.value, 10) || 0;
-            refreshNode(node);
-        });
-        box.appendChild(field(t('fl_assist_report'), report, t('fl_assist_report_help')));
     }
 
     // "Kind of job": one job, or over a list of records.
@@ -12737,10 +12754,10 @@
             part.appendChild(group);
         }
 
-        // "Continue where it left off" with "At most [20] a run" on its row.
+        // "Continue where it left off"; the records a run takes are set on
+        // the Limits and approval tab.
         var resume = K.form.switchRow(t('fl_assist_resume'), config.resume !== false);
-        var most = el('label', 'wsf-assist-most small');
-        var number = K.form.input('number', config.per_run || 20, true);
+        var row = el('div', 'wsf-assist-row');
 
         resume.row.classList.add('wsf-assist-switch', 'small');
         resume.input.disabled = !state.edit;
@@ -12749,28 +12766,7 @@
             config.resume = resume.input.checked;
             refreshNode(node);
         });
-        number.min = 1;
-        number.max = (stepLists().assist || {}).records_max || 50;
-        number.disabled = !state.edit;
-        number.setAttribute('data-refocus', 'assist-most-' + node.id);
-        number.addEventListener('change', function () {
-            var value = Math.max(1, Math.min(Number(number.max), parseInt(number.value, 10) || 20));
-
-            number.value = value;
-            config.per_run = value;
-            refreshNode(node);
-        });
-        // The number stands where the sentence's language puts it.
-        var words = t('fl_assist_most', '\u0001').split('\u0001');
-
-        number.setAttribute('aria-label', t('fl_assist_most', '').replace(/\s+/g, ' ').trim());
-        most.appendChild(document.createTextNode(words[0]));
-        most.appendChild(number);
-        most.appendChild(document.createTextNode(words.slice(1).join('')));
-        var row = el('div', 'wsf-assist-row');
-
         row.appendChild(resume.row);
-        row.appendChild(most);
         part.appendChild(row);
 
         var skip = K.form.switchRow(t('fl_assist_skip'), config.skip_same !== false);
