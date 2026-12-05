@@ -86,4 +86,11 @@
   .ws-tc-foot {
     margin-top: 8px;
   }
+
+  /* On a phone Open is its icon, so the name keeps the line. */
+  @media (max-width: 575.98px) {
+    .ws-tc-open .pg-btn-label {
+      display: none;
+    }
+  }
 }

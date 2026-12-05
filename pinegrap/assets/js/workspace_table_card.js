@@ -67,6 +67,13 @@
         return url;
     }
 
+    // Whether the reader may add a row from the card: a live table they may
+    // write in that has a column (with none, the table screen has no row
+    // drawer). Pure.
+    function mayAddRow(card) {
+        return !!card && (card.state === 'live') && !!card.can_write && !!card.columns && (card.columns.length > 0);
+    }
+
     // The ⋯ menu's items a reader gets, in order: a live table opens, takes
     // a new row from who may write, downloads and copies its link; a binned
     // or deleted one offers nothing. Pure.
@@ -77,7 +84,7 @@
 
         var items = ['open'];
 
-        if (card.can_write) {
+        if (mayAddRow(card)) {
             items.push('new_row');
         }
 
@@ -303,7 +310,13 @@
         var items = menuItems(card);
 
         if (items.length) {
-            var open = quietButton(kit, kit.t('tc_open'));
+            // Under 576 px its icon only (the stylesheet), so the name keeps
+            // the line.
+            var open = quietButton(kit, kit.t('tc_open'), 'bi-box-arrow-up-right');
+
+            open.classList.add('ws-tc-open');
+            open.setAttribute('aria-label', kit.t('tc_open'));
+            open.title = kit.t('tc_open');
 
             open.addEventListener('click', function (event) {
                 event.stopPropagation();
@@ -355,7 +368,7 @@
         } else {
             var add = null;
 
-            if (card.can_write) {
+            if (mayAddRow(card)) {
                 add = quietButton(kit, kit.t('tc_new_row'), 'bi-plus-lg');
                 add.addEventListener('click', function (event) {
                     event.stopPropagation();

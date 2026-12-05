@@ -73,12 +73,12 @@ function workspace_table_card_js_test_t()
 function test_workspace_table_card_js_urls_and_menu()
 {
 	$url = workspace_table_card_js_test_function('tableUrl');
-	$menu = workspace_table_card_js_test_function('menuItems');
+	$menu = workspace_table_card_js_test_function('menuItems') . workspace_table_card_js_test_function('mayAddRow');
 
-	pg_assert_true($url !== '' && $menu !== '', 'tableUrl() and menuItems() are in the card\'s script');
+	pg_assert_true($url !== '' && $menu !== '' && strpos($menu, 'function mayAddRow') !== false, 'tableUrl() and menuItems() are in the card\'s script');
 
 	$result = workspace_table_card_js_test_node($url . $menu . '
-var card = { url: "/pg/workspace_wtables.php?id=7", state: "live", can_write: true };
+var card = { url: "/pg/workspace_wtables.php?id=7", state: "live", can_write: true, columns: [{ id: 1, name: "Name", type: "text" }] };
 console.log(JSON.stringify({
 	open: tableUrl(card, "open"),
 	newRow: tableUrl(card, "new_row"),
@@ -86,7 +86,8 @@ console.log(JSON.stringify({
 	bin: tableUrl(card, "bin"),
 	none: tableUrl({ url: "" }, "open"),
 	writer: menuItems(card),
-	reader: menuItems({ state: "live", can_write: false }),
+	reader: menuItems({ state: "live", can_write: false, columns: card.columns }),
+	noColumns: menuItems({ state: "live", can_write: true, columns: [] }),
 	binned: menuItems({ state: "binned", can_write: false, can_restore: true }),
 	gone: menuItems({ state: "gone" }),
 	nothing: menuItems(null)
@@ -103,6 +104,7 @@ console.log(JSON.stringify({
 	pg_assert_same('', $result['none'], 'no address, nothing to open');
 	pg_assert_same(array('open', 'new_row', 'download', 'copy'), $result['writer'], 'a writer gets the drawing\'s four items in order');
 	pg_assert_same(array('open', 'download', 'copy'), $result['reader'], 'a reader gets no New row');
+	pg_assert_same(array('open', 'download', 'copy'), $result['noColumns'], 'a table with no column has no row drawer, so no New row');
 	pg_assert_same(array(), $result['binned'], 'a binned table has no menu');
 	pg_assert_same(array(), $result['gone'], 'a deleted table has no menu');
 	pg_assert_same(array(), $result['nothing'], 'no card, no menu');
