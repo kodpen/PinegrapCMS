@@ -98,7 +98,7 @@ function test_design_template_collection_forms()
 		'pinegrap-store'      => array('blog_new', 'staff_entry'),
 		'pinegrap-launch'     => array('blog_new', 'staff_entry'),
 		'pinegrap-dealership' => array('blog_new', 'staff_entry', 'vehicle_new'),
-		'pinegrap-hotel'      => array('blog_new', 'room_new', 'staff_entry'),
+		'pinegrap-hotel'      => array('blog_new', 'place_entry', 'room_new', 'staff_entry'),
 		'pinegrap-market'     => array('blog_new', 'seller_new', 'staff_entry'),
 		'pinegrap-photo'      => array('blog_new', 'gallery_new', 'staff_entry'),
 		'pinegrap-charity'    => array('blog_new', 'campaign_new', 'event_new', 'report_new', 'staff_entry'),

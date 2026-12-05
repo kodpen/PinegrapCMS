@@ -82,6 +82,7 @@
     "Name shown to members": "Üyelere görünen ad",
     "Name shown to visitors": "Ziyaretçiye gösterilen ad",
     "Name the agent first: /wake @agent every 30m, at 21:00 or off.": "Önce ajanı yazın: /uyandır @ajan her 30dk, saat 21:00 ya da kapat.",
+    "Name the code in the wishes of your booking request or tell it at the reception; it may be spent on the room, the restaurant and the spa.": "Kodu rezervasyon talebinizin isteklerinde belirtin ya da resepsiyonda söyleyin; oda, restoran ve spada harcanabilir.",
     "Name the code in your reservation request or give it to your waiter when you pay.": "Kodu rezervasyon talebinizde belirtin ya da öderken garsonunuza verin.",
     "Name the contact by its id or by one value, such as {{trigger.contact_id}}.": "Kişiyi numarasıyla ya da {{trigger.contact_id}} gibi tek bir değerle belirtin.",
     "Name the date in your request; we confirm your place within a day.": "Talebinizde tarihi belirtin; yerinizi bir gün içinde onaylarız.",
