@@ -506,7 +506,7 @@ function pg_label_geliver_offers_complete($offers)
  * The quotes of a GET /priceList answer: one per service code, the lower
  * when a service is listed twice, cheapest first. totalAmount is the price
  * with VAT and other taxes; Geliver writes Turkish lira as TL. An offer
- * without a service code or a total of 0 or more is left out.
+ * without a service code or a total below 0 is left out.
  *
  * @param array $answer the decoded answer (priceList is beside data, not in it)
  * @return array list of service, carrier, amount (minor units), currency
