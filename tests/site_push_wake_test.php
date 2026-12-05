@@ -2,8 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the message a woken site worker reads (includes/fn/site_push.php):
- * two wakes reading at once each get their own message.
+ * Tests for visitor notifications' read and send (includes/fn/site_push.php,
+ * site_push_panel.php): two wakes at once each get their own message, a
+ * wake before the sender writes the answer still gets it, a removed
+ * subscription counts as ended, the picker leaves private pages out.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
