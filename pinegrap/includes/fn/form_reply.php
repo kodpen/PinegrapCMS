@@ -20,7 +20,9 @@
  *
  * A content form (pg_form_is_content()) is one whose records are published
  * pages: the blog form and every collection. Its records wait for no reply,
- * so no count of submissions waiting for one includes them.
+ * so no count of submissions waiting for one includes them. Any other form
+ * waits by its "Waits for a reply" setting, or by its fields while it has
+ * not chosen (pg_form_awaits_reply()).
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -128,7 +130,167 @@ function pg_form_content_context()
     return array(
         'blog_page_id' => (int) pg_blog_form_page_id(),
         'collections'  => function_exists('pg_coll_ready') && pg_coll_ready(),
+        // custom_form_pages.awaits_reply (2026.11.0, 11.0.312): before the
+        // upgrade every form is "not chosen" and its fields decide.
+        'awaits_reply' => function_exists('pg_cf_awaits_reply_ready') && pg_cf_awaits_reply_ready(),
     );
+}
+
+/**
+ * custom_form_pages.awaits_reply as the rule reads it: 1 waits, 0 does not,
+ * 2 not chosen. A missing row or column, or any other value, is not
+ * chosen. Pure.
+ *
+ * @param mixed $stored
+ * @return int 0, 1 or 2
+ */
+function pg_form_awaits_reply_stored($stored)
+{
+    if (is_bool($stored)) {
+        return $stored ? 1 : 0;
+    }
+
+    if (is_int($stored) || (is_string($stored) && preg_match('/^\s*[0-9]+\s*$/', $stored))) {
+        $value = (int) $stored;
+
+        if (($value === 0) || ($value === 1)) {
+            return $value;
+        }
+    }
+
+    return 2;
+}
+
+/**
+ * Does a form wait for a reply? A content form never; a form that chose
+ * says so (1 waits, 0 does not); a form that did not choose (2) waits when
+ * it has a text area field, a place to write something to be answered.
+ * Pure; its SQL twin is pg_form_awaits_reply_sql().
+ *
+ * @param mixed $stored        custom_form_pages.awaits_reply
+ * @param bool  $has_text_area the form has a field of type 'text area'
+ * @param bool  $is_content    pg_form_is_content()
+ * @return bool
+ */
+function pg_form_awaits_reply($stored, $has_text_area, $is_content)
+{
+    if ($is_content) {
+        return false;
+    }
+
+    $stored = pg_form_awaits_reply_stored($stored);
+
+    return ($stored === 2) ? (bool) $has_text_area : ($stored === 1);
+}
+
+/**
+ * What a "Waits for a reply" switch stores at a save. The switch shows the
+ * rule's answer until it is changed: a form that never chose and is saved
+ * with the switch where the rule put it stays not chosen (2), so it keeps
+ * following its fields; any other state is a choice. Pure.
+ *
+ * @param mixed $stored        custom_form_pages.awaits_reply before the save
+ * @param bool  $on            the switch as saved
+ * @param bool  $has_text_area the form has a text area field
+ * @return int 0, 1 or 2
+ */
+function pg_form_awaits_reply_choice($stored, $on, $has_text_area)
+{
+    if ((pg_form_awaits_reply_stored($stored) === 2) && ((bool) $on === (bool) $has_text_area)) {
+        return 2;
+    }
+
+    return $on ? 1 : 0;
+}
+
+/**
+ * The condition true for a submission on a form that waits for a reply by
+ * its own setting and fields, the rule of pg_form_awaits_reply() without its
+ * content part (pg_form_content_sql() says that). A submission whose form
+ * row is gone has no setting and is judged by the fields left. Pure.
+ *
+ * @param string $forms_alias the forms table's name or alias in the query
+ * @param array  $context     pg_form_content_context()
+ * @return string a parenthesised SQL condition
+ */
+function pg_form_awaits_reply_sql($forms_alias, array $context)
+{
+    $f = pg_form_reply_alias($forms_alias, 'forms');
+
+    $text_area = "(EXISTS (SELECT 1 FROM form_fields AS reply_field"
+        . " WHERE (reply_field.page_id = $f.page_id)"
+        . " AND (reply_field.type = 'text area')))";
+
+    if (empty($context['awaits_reply'])) {
+        return $text_area;
+    }
+
+    $chose = function ($value) use ($f) {
+        return "(EXISTS (SELECT 1 FROM custom_form_pages AS reply_form"
+            . " WHERE (reply_form.page_id = $f.page_id)"
+            . " AND (reply_form.awaits_reply = $value)))";
+    };
+
+    return '((NOT ' . $chose(0) . ') AND (' . $chose(1) . ' OR ' . $text_area . '))';
+}
+
+/**
+ * What decides whether each of the given forms waits for a reply, read in
+ * two queries.
+ *
+ * @param array $page_ids
+ * @return array page id => array('stored' => 0|1|2, 'text_area' => bool,
+ *               'content' => bool, 'waits' => bool)
+ */
+function pg_form_awaits_reply_facts(array $page_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $page_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (!$ids) {
+        return array();
+    }
+
+    $context = pg_form_content_context();
+    $in = implode(', ', array_fill(0, count($ids), '?'));
+    $params = array_map('strval', $ids);
+    $rows = array();
+
+    if ($context['collections'] || $context['awaits_reply']) {
+        $result = db_q(
+            'SELECT page_id'
+            . ($context['collections'] ? ', collection' : '')
+            . ($context['awaits_reply'] ? ', awaits_reply' : '')
+            . " FROM custom_form_pages WHERE page_id IN ($in)",
+            $params);
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $rows[(int) $row['page_id']] = $row;
+        }
+    }
+
+    $text_area = array();
+    $result = db_q("SELECT DISTINCT page_id FROM form_fields WHERE (type = 'text area') AND (page_id IN ($in))", $params);
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $text_area[(int) $row['page_id']] = true;
+    }
+
+    $facts = array();
+
+    foreach ($ids as $id) {
+        $stored = pg_form_awaits_reply_stored($rows[$id]['awaits_reply'] ?? null);
+        $content = pg_form_is_content($id, $rows[$id]['collection'] ?? 0, $context['blog_page_id']);
+        $facts[$id] = array(
+            'stored'    => $stored,
+            'text_area' => isset($text_area[$id]),
+            'content'   => $content,
+            'waits'     => pg_form_awaits_reply($stored, isset($text_area[$id]), $content),
+        );
+    }
+
+    return $facts;
 }
 
 /**

@@ -1,7 +1,7 @@
 ---
 name: custom-form-awaits-reply
-description: custom_form_pages.awaits_reply (2026.11.0, 11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (default); carried by a copied form and a template's form
-module: custom_form
+description: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply()
+module: custom_form, form_reply
 ---
 
 ## What does the column hold?
@@ -20,9 +20,11 @@ module: custom_form
 - A template's form: an `'awaits_reply'` key in the page's `form` settings is written by `pg_cf_write_form_settings()` when the column is there. A form whose settings lack the key keeps what it holds. No template sets it yet.
 
 ## Who reads it?
-- Nobody yet. The rule and the readers (unanswered counts, the "Waits for a reply" switch) come with FN5 of `plans/forms-counted-right.md`.
+- The rule `pg_form_awaits_reply($stored, $has_text_area, $is_content)` (`includes/fn/form_reply.php`, pure): content never; 1 and 0 as stored; 2 (or no row, no column, any other value) waits when the form has a `form_fields` row of type `text area`. Its SQL twin `pg_form_awaits_reply_sql()` sits in `pg_submitted_form_list_unanswered_sql()`, so every unanswered count follows: `ui/submitted-forms-answered-filter.md`.
+- The switch "Waits for a reply" with the line "Submissions count as not answered until someone replies.": `form-awaits-reply-switch.md`.
 
 ## Tested?
 - `tests/custom_form_awaits_reply_test.php`: the stored value, the copy, the template write, the step.
+- `tests/form_awaits_reply_test.php`: the rule and the SQL for a contact form, a sign-up form, a form switched each way, the switch's stored choice.
 
 Related: docs/memory/designer/custom-form-model.md, docs/memory/plans/forms-counted-right.md
