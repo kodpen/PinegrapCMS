@@ -155,7 +155,9 @@ function pg_mail_html_href($value, $outgoing = false)
  * picture or an attribute, no escapes, no comments, no at-rules, no "<",
  * no expression() or bindings. Any url is refused, a data: one too: a
  * declaration split at the ";" of a data: address must not leave an
- * unclosed url( behind.
+ * unclosed url( behind. No data-pg- either: those markers are the
+ * cleaner's own attributes (a picture set aside, a Content-ID, a file), read
+ * from the cleaned HTML as text, so a sheet must not write them.
  *
  * In the outgoing mode an https url() (quoted or not, with no character
  * that could close it early) is set aside before the check, so it passes
@@ -171,7 +173,7 @@ function pg_mail_html_css_ok($value, $outgoing = false)
         $value = preg_replace('#url\(\s*([\'"]?)https://[^\s\'"()\\\\<>{};]+\1\s*\)#i', 'u0', (string) $value);
     }
 
-    return !preg_match('#[\\\\<@{}]|/\*|url|image-set|cross-fade|\b(element|image|src|attr)\s*\(|expression|javascript|vbscript|behavior|binding#i', (string) $value);
+    return !preg_match('#[\\\\<@{}]|/\*|url|image-set|cross-fade|\b(element|image|src|attr)\s*\(|expression|javascript|vbscript|behavior|binding|data-pg-#i', (string) $value);
 }
 
 /**

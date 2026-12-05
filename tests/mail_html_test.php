@@ -196,6 +196,17 @@ function test_mail_html_style_element_keeps_its_media()
 	mail_html_test_absent('}.screen-only', $clean, 'no print rule outside its @media');
 }
 
+function test_mail_html_style_sheet_cannot_write_the_cleaners_markers()
+{
+	$clean = pg_mail_html_clean('<style>p data-pg-src="http://x.example/a.png" {color:red} p data-pg-cid="logo" {color:red}'
+		. ' p {content: \' data-pg-background="http://x.example/b.png"\'} .ok {color:blue}</style><p class="ok">Hi</p>');
+
+	mail_html_test_absent('data-pg-', $clean, 'the markers live in attributes the cleaner writes, never in the sheet');
+	pg_assert_contains('.ok {color: blue}', $clean, 'the other rules stay');
+	pg_assert_same(array(), pg_mail_html_cids($clean), 'no Content-ID taken from the sheet');
+	pg_assert_same($clean, pg_mail_html_link_files($clean, array('logo' => 7)), 'no file id written into the sheet');
+}
+
 function test_mail_html_nested_at_rules_stop_at_three()
 {
 	$sheet = pg_mail_html_sheet('@media a { @media b { @media c { p { color: red } } } }');
