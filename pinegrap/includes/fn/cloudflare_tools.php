@@ -365,7 +365,8 @@ function pg_cloudflare_image_vary_rule()
 
 /**
  * Whether a rule Cloudflare holds does what pg_cloudflare_image_vary_rule()
- * asks: same expression and action, enabled, Accept normalised with
+ * asks: same expression and action, enabled, eligible for cache (a rule
+ * switched to Bypass cache keeps no copy), Accept normalised with
  * image/webp among its media types.
  *
  * @param mixed $rule a rule of the entrypoint ruleset
@@ -378,7 +379,8 @@ function pg_cloudflare_image_vary_rule_current($rule)
     if (!is_array($rule)
         || (($rule['expression'] ?? '') !== $wanted['expression'])
         || (($rule['action'] ?? '') !== $wanted['action'])
-        || (isset($rule['enabled']) && ($rule['enabled'] !== true))) {
+        || (isset($rule['enabled']) && ($rule['enabled'] !== true))
+        || (($rule['action_parameters']['cache'] ?? null) !== true)) {
         return false;
     }
 

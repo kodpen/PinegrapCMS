@@ -68,6 +68,17 @@ function test_cloudflare_image_vary_plan()
 	pg_assert_same('failed', pg_cloudflare_image_vary_plan($bad)['do'], 'an id that is not hex');
 }
 
+function test_cloudflare_image_vary_plan_bypass_is_not_in_place()
+{
+	// A rule switched to "Bypass cache" on Cloudflare keeps no copy at all:
+	// it is not in place and the card offers to write it again.
+	$ours = pg_cloudflare_image_vary_rule();
+	$ours['id'] = str_repeat('c', 32);
+	$ours['action_parameters']['cache'] = false;
+	pg_assert_false(pg_cloudflare_image_vary_rule_current($ours), 'bypass is not current');
+	pg_assert_same('update', pg_cloudflare_image_vary_plan(cloudflare_image_vary_ruleset(array($ours)))['do'], 'bypass gets written again');
+}
+
 function test_cloudflare_header_value()
 {
 	$block = "HTTP/1.1 100 Continue\r\n\r\nHTTP/2 200\r\ncontent-type: image/webp\r\nCF-Ray: 8c1f-IST\r\nVary: Accept\r\n";
