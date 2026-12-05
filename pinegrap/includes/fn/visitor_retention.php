@@ -606,6 +606,27 @@ function pg_visitor_day_add($day, $offset)
 }
 
 /**
+ * The first moment of a day and the first moment of the next, by the site's
+ * clock, as Unix times: a visit belongs to the day when it started at or
+ * after the first and before the second.
+ *
+ * The end is the next calendar day's own midnight, not "+1 day" from the
+ * start: where the clock springs forward at midnight the day starts at 01:00,
+ * and a day counted on from there took in the first hour of the next day,
+ * which was then summarized twice.
+ *
+ * @param string $date Y-m-d
+ * @return array(int, int)
+ */
+function pg_visitor_day_bounds($date)
+{
+    return array(
+        (int) strtotime($date . ' 00:00:00'),
+        (int) strtotime(pg_visitor_day_add($date, 1) . ' 00:00:00'),
+    );
+}
+
+/**
  * Days the summary may be behind before System Status reports it: the job
  * writes yesterday on its first run of the day, so one day back is normal
  * and two is a run that has not come yet.
@@ -847,8 +868,7 @@ function pg_visitor_summary_report_rows($from, $to, $groupings)
  */
 function pg_visitor_summarize_day($date)
 {
-    $from = strtotime($date . ' 00:00:00');
-    $to = strtotime('+1 day', $from);
+    list($from, $to) = pg_visitor_day_bounds($date);
 
     $range = "(start_timestamp >= " . (int) $from . ") AND (start_timestamp < " . (int) $to . ")";
 
