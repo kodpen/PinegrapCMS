@@ -1361,6 +1361,33 @@ function ws_guest_file_reached($row, $channel_id, $floor, $agent_apps, $mcp_answ
 }
 
 /**
+ * Whether the message a line answers is quoted to the guest: a message,
+ * decision or note the guest page lists, in the guest's room, after its
+ * clear floor, not deleted. What came before a clear is the team's, so an
+ * answer to it (a guest's parent_id is any id they send) quotes nothing.
+ * Pure.
+ *
+ * @param array|null|false $row        id, channel_id, deleted_at, sender_kind, sender_id, kind
+ * @param int              $channel_id the guest's room
+ * @param int              $floor      ws_guest_room_floor()
+ * @param int[]            $agent_apps ws_guest_agent_apps() keys
+ * @param bool             $mcp_answer the message is an MCP agent's answer
+ * @return bool
+ */
+function ws_guest_quote_reached($row, $channel_id, $floor, $agent_apps, $mcp_answer = false)
+{
+    if (!is_array($row) || ((int) ($row['deleted_at'] ?? 0) !== 0) || !in_array((string) ($row['kind'] ?? ''), array('message', 'decision', 'note'), true)) {
+        return false;
+    }
+
+    if (((int) $channel_id <= 0) || ((int) ($row['channel_id'] ?? 0) !== (int) $channel_id) || !ws_guest_message_in_reach((int) ($row['id'] ?? 0), $floor)) {
+        return false;
+    }
+
+    return ws_guest_line_sender($row, $agent_apps, $mcp_answer) !== '';
+}
+
+/**
  * How a guest is shown a canvas: its drawn picture only (no editor, layers,
  * versions or document), or a line saying the preview is not ready while
  * an agent's picture waits to be drawn. The version goes into the file's
@@ -1655,13 +1682,12 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
         );
 
         if ((int) $row['parent_id'] > 0) {
-            $quoted = db_item("SELECT id, sender_kind, sender_id, body, deleted_at, kind FROM ws_messages
+            $quoted = db_item("SELECT id, channel_id, sender_kind, sender_id, body, deleted_at, kind FROM ws_messages
                 WHERE id = '" . (int) $row['parent_id'] . "' AND channel_id = '" . $channel_id . "'");
 
             $quoted_mcp = is_array($quoted) && function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map(array((int) $quoted['id'])) : array();
-            $quoted_line = is_array($quoted) ? ws_guest_line_sender($quoted, array_keys($agent_apps), !empty($quoted_mcp)) : '';
 
-            if (is_array($quoted) && ((int) $quoted['deleted_at'] === 0) && in_array($quoted['kind'], array('message', 'decision', 'note'), true) && ($quoted_line !== '')) {
+            if (ws_guest_quote_reached($quoted, $channel_id, $floor, array_keys($agent_apps), !empty($quoted_mcp))) {
                 $quoted_body = (string) $quoted['body'];
 
                 if (!empty($quoted_mcp)) {
@@ -2071,8 +2097,10 @@ function ws_guest_send($context, $text, $parent_id = 0)
     $guest = $context['guest'];
     $parent_id = (int) $parent_id;
 
+    // Only a message of the current conversation: one from before a clear
+    // is never quoted back to the guest.
     if (($parent_id > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages
-        WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "' AND deleted_at = 0 AND kind = 'message'
+        WHERE id = '" . $parent_id . "' AND " . ws_guest_message_reach_sql($channel['id'], ws_guest_room_floor($channel['id'])) . " AND kind = 'message'
         AND " . ws_guest_lines_sql(array_keys(ws_guest_agent_apps()))) === 0)) {
         $parent_id = 0;
     }
