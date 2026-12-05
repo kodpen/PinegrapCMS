@@ -670,7 +670,7 @@ function ws_approval_agent_decide($agent, $approval, $decision, $note = '')
     }
 
     $value = ws_approval_agent_value($agent);
-    $note = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $note)), 0, 255);
+    $note = ws_approval_agent_note_clean($note);
     $now = time();
 
     // Pending first, so an answer sent twice counts once.
@@ -695,6 +695,19 @@ function ws_approval_agent_decide($agent, $approval, $decision, $note = '')
     ws_approval_evaluate($approval, 0);
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * An agent's note as it is kept: one line of at most 255 characters that
+ * mentions nobody, since the result line quotes it in the asker's name
+ * (ws_approval_note_unmentioned()). Pure.
+ *
+ * @param string $note
+ * @return string
+ */
+function ws_approval_agent_note_clean($note)
+{
+    return mb_substr(trim(preg_replace('/\s+/u', ' ', ws_approval_note_unmentioned((string) $note))), 0, 255);
 }
 
 /**
