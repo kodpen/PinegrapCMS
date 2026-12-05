@@ -310,15 +310,19 @@ function pg_smtp_tls_repaired_sentence($host, $failed_port, $reason, $new_port)
  * @param int|null $sibling_port    the other port tried, null when none was
  * @param bool     $sibling_reached the other port answered up to its handshake; a host that
  *                                  blocks it outbound never showed its certificate
+ * @param bool     $sibling_connected the other port took the connection, though it offered no
+ *                                    TLS handshake (no STARTTLS, or no SMTP greeting)
  * @return string
  */
-function pg_smtp_tls_failed_sentence($host, $port, $reason, $sibling_port, $sibling_reached = true)
+function pg_smtp_tls_failed_sentence($host, $port, $reason, $sibling_port, $sibling_reached = true, $sibling_connected = false)
 {
     $sentence = lang(array('string' => 'The mail server {var:1} cannot be reached securely on port {var:2}: {var:3}.',
         'vars' => array($host, (int) $port, pg_smtp_tls_reason_text($reason, $host))));
 
     if (($sibling_port !== null) && $sibling_reached) {
         $sentence .= ' ' . lang(array('string' => 'Port {var:1} did not verify either.', 'vars' => array((int) $sibling_port)));
+    } elseif (($sibling_port !== null) && $sibling_connected) {
+        $sentence .= ' ' . lang(array('string' => 'Port {var:1} answered but offers no secure connection.', 'vars' => array((int) $sibling_port)));
     } elseif ($sibling_port !== null) {
         $sentence .= ' ' . lang(array('string' => 'Port {var:1} could not be reached from this server.', 'vars' => array((int) $sibling_port)));
     }
@@ -429,12 +433,13 @@ function pg_smtp_tls_reply_end($line)
  * @param string $secure 'ssl' | 'tls'
  * @param array  $ssl    stream context ssl options
  * @param int    $timeout seconds
- * @return array reached (the server answered up to the handshake), ok (the handshake succeeded),
- *               cert (openssl_x509_parse() of the peer certificate, when captured)
+ * @return array connected (the TCP connection opened), reached (the server answered up to the
+ *               handshake), ok (the handshake succeeded), cert (openssl_x509_parse() of the peer
+ *               certificate, when captured)
  */
 function pg_smtp_tls_handshake($host, $port, $secure, $ssl, $timeout)
 {
-    $result = array('reached' => false, 'ok' => false, 'cert' => null);
+    $result = array('connected' => false, 'reached' => false, 'ok' => false, 'cert' => null);
 
     if (!function_exists('stream_socket_client') || !function_exists('stream_socket_enable_crypto')) {
         return $result;
@@ -450,6 +455,7 @@ function pg_smtp_tls_handshake($host, $port, $secure, $ssl, $timeout)
         return $result;
     }
 
+    $result['connected'] = true;
     stream_set_timeout($socket, $timeout);
 
     $reply = function () use ($socket) {
@@ -537,7 +543,7 @@ function pg_smtp_tls_handshake($host, $port, $secure, $ssl, $timeout)
  * @param string $secure
  * @param string $cafile
  * @param int    $timeout
- * @return array reached, verified, cert
+ * @return array connected, reached, verified, cert
  */
 function pg_smtp_tls_probe($host, $port, $secure, $cafile, $timeout)
 {
@@ -545,7 +551,7 @@ function pg_smtp_tls_probe($host, $port, $secure, $cafile, $timeout)
     $verified = pg_smtp_tls_handshake($host, $port, $secure, $options['ssl'], $timeout);
 
     if ($verified['ok'] || !$verified['reached']) {
-        return array('reached' => $verified['reached'], 'verified' => $verified['ok'], 'cert' => null);
+        return array('connected' => $verified['connected'], 'reached' => $verified['reached'], 'verified' => $verified['ok'], 'cert' => null);
     }
 
     // Read only: this connection is closed right after the handshake, before
@@ -557,7 +563,7 @@ function pg_smtp_tls_probe($host, $port, $secure, $cafile, $timeout)
         'capture_peer_cert' => true,
     ), $timeout);
 
-    return array('reached' => true, 'verified' => false, 'cert' => $read['cert']);
+    return array('connected' => true, 'reached' => true, 'verified' => false, 'cert' => $read['cert']);
 }
 
 /**
@@ -724,5 +730,5 @@ function pg_smtp_tls_repair($mail, $route, $box_id, $error, $cafile)
     }
 
     return array('repaired' => false, 'sentence' => pg_smtp_tls_failed_sentence($host, $port, $reason,
-        ($sibling !== null) ? $sibling['port'] : null, ($tried !== null) && $tried['reached']));
+        ($sibling !== null) ? $sibling['port'] : null, ($tried !== null) && $tried['reached'], ($tried !== null) && $tried['connected']));
 }

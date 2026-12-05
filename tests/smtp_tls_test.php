@@ -195,7 +195,7 @@ function test_smtp_tls_failed_sentence_unreached_sibling()
 
 	// pg_smtp_tls_repair() passes whether the sibling's probe reached it.
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
-	pg_assert_contains("(\$sibling !== null) ? \$sibling['port'] : null, (\$tried !== null) && \$tried['reached'])", $source);
+	pg_assert_contains("(\$sibling !== null) ? \$sibling['port'] : null, (\$tried !== null) && \$tried['reached'],", $source);
 }
 
 function test_smtp_tls_reply_line_with_code_alone_ends_the_reply()
@@ -232,4 +232,21 @@ function test_smtp_tls_certificate_not_valid_yet_is_no_issuer_fault()
 	// Already valid: still an issuer fault.
 	$cert['validFrom_time_t'] = gmmktime(0, 0, 0, 3, 1, 2026);
 	pg_assert_same('issuer', pg_smtp_tls_reason($cert, 'mail.shop.test', false, $now)['state']);
+}
+
+function test_smtp_tls_failed_sentence_sibling_answered_without_tls()
+{
+	// The other port answered but offered no STARTTLS (or no SMTP greeting):
+	// it was reached, so the sentence does not send the operator to a firewall.
+	$expired = array('state' => 'expired', 'expired_on' => '2026-03-01', 'valid_from' => '', 'names' => array());
+	$sentence = pg_smtp_tls_failed_sentence('mail.shop.test', 465, $expired, 587, false, true);
+	pg_assert_contains('Port 587 answered but offers no secure connection.', $sentence);
+	pg_assert_false(strpos($sentence, 'could not be reached') !== false, 'not told as unreachable');
+	pg_assert_contains('Port 587 could not be reached from this server.', pg_smtp_tls_failed_sentence('mail.shop.test', 465, $expired, 587, false, false));
+
+	// The handshake tells a connection apart from a TLS handshake reached,
+	// and pg_smtp_tls_repair() passes both.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
+	pg_assert_contains("'connected' => true", $source);
+	pg_assert_contains("(\$tried !== null) && \$tried['reached'], (\$tried !== null) && \$tried['connected'])", $source);
 }

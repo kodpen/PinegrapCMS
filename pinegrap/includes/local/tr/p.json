@@ -2296,6 +2296,7 @@
     "Port Stage": "Liman Sahnesi",
     "Port Works": "Liman Çalışması",
     "Port to port": "İskeleden iskeleye",
+    "Port {var:1} answered but offers no secure connection.": "{var:1} portu yanıt verdi ancak güvenli bağlantı sunmuyor.",
     "Port {var:1} could not be reached from this server.": "{var:1} portuna bu sunucudan erişilemedi.",
     "Port {var:1} did not verify either.": "{var:1} portu da doğrulanamadı.",
     "Port {var:1} of {var:2} failed: {var:3}. Port {var:4} verified, so the site now sends through port {var:4}.": "{var:2} sunucusunun {var:1} portu başarısız oldu: {var:3}. {var:4} portu doğrulandı; site artık {var:4} portundan gönderiyor.",
