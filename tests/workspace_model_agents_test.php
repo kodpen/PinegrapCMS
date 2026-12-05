@@ -533,3 +533,23 @@ function test_workspace_model_log_line_is_used()
 	pg_assert_contains($words, workspace_model_agents_test_source('ws_model_log_answered'));
 	pg_assert_contains($words, workspace_model_agents_test_source('ws_api_agent_request_answer'), 'the words of an application agent\'s answer');
 }
+
+// OpenAI's reasoning models (o-series, gpt-5) refuse temperature with HTTP
+// 400; the call is made again without it, so they answer like the Try button,
+// which sends none.
+function test_workspace_model_sampling_refused()
+{
+	$o3 = array('http' => 400, 'json' => array('error' => array('message' => "Unsupported parameter: 'temperature' is not supported with this model.", 'param' => 'temperature', 'code' => 'unsupported_parameter')), 'body' => '');
+	$gpt5 = array('http' => 400, 'json' => array('error' => array('message' => "Unsupported value: 'temperature' does not support 0.2 with this model. Only the default (1) value is supported.", 'param' => 'temperature', 'code' => 'unsupported_value')), 'body' => '');
+	$other = array('http' => 400, 'json' => array('error' => array('message' => 'The model `x` does not exist.')), 'body' => '');
+	$fine = array('http' => 200, 'json' => array('choices' => array()), 'body' => '');
+
+	pg_assert_true(ws_model_sampling_refused($o3), 'an unsupported parameter');
+	pg_assert_true(ws_model_sampling_refused($gpt5), 'an unsupported value');
+	pg_assert_false(ws_model_sampling_refused($other), 'another refusal');
+	pg_assert_false(ws_model_sampling_refused($fine), 'an answer');
+
+	$source = workspace_model_agents_test_source('ws_model_http');
+	pg_assert_true(strpos($source, 'ws_model_sampling_refused(') !== false, 'the call is made again');
+	pg_assert_true(strpos($source, "unset(\$payload['temperature']") !== false, 'without temperature');
+}

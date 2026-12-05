@@ -730,6 +730,54 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
         'allow_http'       => ($provider === 'custom'),
     );
 
+    $out = ws_model_http_once($agent, $method, $path, $payload, $options);
+
+    // A reasoning model (OpenAI's o-series and gpt-5) refuses the loop's
+    // temperature with HTTP 400: asked once more without it.
+    if (($method === 'POST') && (isset($payload['temperature']) || isset($payload['top_p'])) && ws_model_sampling_refused($out)) {
+        $payload = (array) $payload;
+        unset($payload['temperature'], $payload['top_p']);
+        $out = ws_model_http_once($agent, $method, $path, $payload, $options);
+    }
+
+    return $out;
+}
+
+/**
+ * Did a model's API refuse the call for its temperature or top_p (HTTP 400
+ * naming the setting)? Pure.
+ *
+ * @param array $response ws_model_http()
+ * @return bool
+ */
+function ws_model_sampling_refused($response)
+{
+    if ((int) ($response['http'] ?? 0) !== 400) {
+        return false;
+    }
+
+    $json = is_array($response['json'] ?? null) ? $response['json'] : array();
+    $error = (isset($json['error']) && is_array($json['error'])) ? $json['error'] : array();
+    $said = strtolower((string) ($error['param'] ?? '') . ' ' . (is_string($error['message'] ?? null) ? $error['message'] : (string) ($response['body'] ?? '')));
+
+    return (strpos($said, 'temperature') !== false) || (strpos($said, 'top_p') !== false);
+}
+
+/**
+ * One call of ws_model_http(), the body made fit for the assistant's API.
+ *
+ * @param array      $agent   the raw row
+ * @param string     $method  GET | POST
+ * @param string     $path    /chat/completions or /models
+ * @param array|null $payload
+ * @param array      $options pg_curl_run() options, the body left out
+ * @return array http, json, body, headers, errno, error
+ */
+function ws_model_http_once($agent, $method, $path, $payload, $options)
+{
+    $out = array('http' => 0, 'json' => null, 'body' => '', 'headers' => '', 'errno' => 0, 'error' => '');
+    $provider = (string) $agent['provider'];
+
     if ($method === 'POST') {
         $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
         $json = json_encode(ws_model_payload($provider, (string) $agent['model'], (array) $payload), $flags);
