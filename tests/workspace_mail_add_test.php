@@ -218,3 +218,17 @@ function test_workspace_mail_add_waiting_row()
 	pg_assert_contains('<button type="submit" name="ws_mail_add_discard" value="1" form="pg_form" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Discard')) . '</button>', $row);
 	pg_assert_contains("'ws_mail_add_discard'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_settings_tabs.php'), 'Discard is a Mailboxes action: no sending save');
 }
+
+// Return in a field presses the form's first submit button in tree order,
+// counting buttons joined by form="...". The drawers are printed before the
+// settings form, so a nameless submit must stand before them, or Return in
+// any field pressed the first mailbox's "Remove mailbox".
+function test_workspace_mail_add_return_never_presses_a_drawer_button()
+{
+	$screen = workspace_mail_add_test_source('includes/settings/screen.php');
+	$guard = strpos($screen, '<button type="submit" form="pg_settings_page_form" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>');
+	$modals = strpos($screen, "' . \$pg_settings_modals_html . '");
+
+	pg_assert_true($guard !== false, 'a nameless submit joined to the settings form');
+	pg_assert_true(($guard !== false) && ($modals !== false) && ($guard < $modals), 'it stands before the drawers');
+}
