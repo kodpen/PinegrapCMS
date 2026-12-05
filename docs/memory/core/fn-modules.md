@@ -609,7 +609,7 @@ description: Generated from the module field of the memory files: each includes/
 - `walk_in_queue_store`: [[walk-in-queue-store]]
 - `walk_in_queue_tickets`: [[walk-in-queue-notices]], [[walk-in-queue-number-page]]
 - `whatsapp`: [[whatsapp-connection]], [[whatsapp-outbox-queue]], [[whatsapp-overview]], [[whatsapp-templates]]
-- `whatsapp_design`: [[whatsapp-template-approval]], [[whatsapp-template-authentication]], [[whatsapp-template-designer]]
+- `whatsapp_design`: [[whatsapp-template-approval]], [[whatsapp-template-authentication]], [[whatsapp-template-designer]], [[whatsapp-template-header-files]], [[whatsapp-template-parameter-order]]
 - `whatsapp_forms`: [[whatsapp-form-messages]]
 - `whatsapp_media`: [[mail-phone-media]]
 - `whatsapp_messages`: [[whatsapp-order-messages]]
