@@ -390,3 +390,14 @@ function test_api_users_write_keeps_the_packing_right()
 	$fields = api_user_fields_from_row(api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'manage_packing' => '0')));
 	pg_assert_same('0', $fields['manage_packing'] ?? null, 'and so is a right not held');
 }
+
+// A customer record has one account at most (pg_user_form_contact_problem()):
+// the create refuses one already linked, as the Create User screen does.
+function test_api_users_create_refuses_a_customer_already_linked()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
+	pg_assert_same('', api_user_customer_problem(12, array('found' => true, 'username' => null)), 'a free customer');
+	pg_assert_same('customer_missing', api_user_customer_problem(12, array('found' => false, 'username' => null)));
+	pg_assert_same('customer_taken', api_user_customer_problem(12, array('found' => true, 'username' => 'ayse')), 'linked to another account');
+}

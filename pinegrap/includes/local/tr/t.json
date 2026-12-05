@@ -3762,6 +3762,7 @@
     "The customer gets the box's automatic answer with a link to follow the request.": "Müşteri, kutunun otomatik yanıtını talebi izleyebileceği bir bağlantıyla alır.",
     "The customer gets the shipping e-mail.": "Müşteriye kargo e-postası gider.",
     "The customer is added to the \"{var:1}\" contact group.": "Müşteri \"{var:1}\" iletişim grubuna eklenir.",
+    "The customer is already linked to the account {var:1}.": "Müşteri zaten {var:1} hesabına bağlı.",
     "The customer is asked who the card is for and when to send it.": "Müşteriye kartın kime ve ne zaman gönderileceği sorulur.",
     "The customer is in the contact group": "Müşteri rehber grubunda",
     "The customer is new": "Müşteri yeniyse",

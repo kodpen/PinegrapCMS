@@ -903,6 +903,24 @@ function api_user_fields_check_or_fail($fields, $id) {
 
 }
 
+// Why a new account may not be linked to this customer record, or '':
+// customer_missing, or customer_taken when another account holds it (a
+// customer has one account at most, as on the Create User screen). $lookup is
+// what pg_user_contact_holder() read. Pure.
+function api_user_customer_problem($customer_id, $lookup) {
+
+	$problem = pg_user_form_contact_problem((string)(int)$customer_id, $lookup);
+
+	if ($problem === 'contact_missing') {
+
+		return 'customer_missing';
+
+	}
+
+	return ($problem === 'contact_taken') ? 'customer_taken' : '';
+
+}
+
 // The answer of a write: the account as GET /users/{id} shows it.
 function api_user_answer($id, $status = 200) {
 
@@ -949,9 +967,19 @@ function api_users_create($params) {
 
 	if (isset($params['customer_id'])) {
 
-		if (api_row("SELECT id FROM contacts WHERE id = '" . (int)$params['customer_id'] . "' LIMIT 1") === null) {
+		$holder = pg_user_contact_holder((int)$params['customer_id']);
+
+		$problem = api_user_customer_problem((int)$params['customer_id'], $holder);
+
+		if ($problem === 'customer_missing') {
 
 			api_fail_validation(lang('The customer does not exist.'), 'customer_id');
+
+		}
+
+		if ($problem === 'customer_taken') {
+
+			api_fail(409, 'customer_taken', lang(array('string' => 'The customer is already linked to the account {var:1}.', 'vars' => (string)$holder['username'])), 'customer_id');
 
 		}
 
