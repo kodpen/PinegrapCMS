@@ -276,7 +276,9 @@ function pg_mail_html_sheet($text, $depth = 0, $outgoing = false)
         $body = (string) substr($text, $open + 1, $close - $open - 1);
         $i = $close + 1;
 
-        if (preg_match('/^@(media|supports)\s+(.+)$/i', $prelude, $at)) {
+        // "@media(max-width: 600px)" with no space is read as a browser
+        // reads it; "@media-x" or "@mediax" is another at-rule.
+        if (preg_match('/^@(media|supports)(?![\w-])\s*(.+)$/i', $prelude, $at)) {
             $inner = ($depth < 3) ? pg_mail_html_sheet($body, $depth + 1, $outgoing) : '';
 
             if (($inner !== '') && pg_mail_html_css_ok($at[2])) {

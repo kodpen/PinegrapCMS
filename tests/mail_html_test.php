@@ -175,6 +175,15 @@ function test_mail_html_keeps_the_mails_own_style_sheet_cleaned()
 	pg_assert_contains('</style><p class="btn">Go</p>', $clean, 'the content after the sheet');
 }
 
+function test_mail_html_at_rule_written_without_a_space_stays()
+{
+	// Minified newsletter sheets write @media(...) with no space; browsers
+	// read it as @media (...).
+	pg_assert_same('@media (max-width:600px) {.col {width: 100%!important}}', pg_mail_html_sheet('@media(max-width:600px){.col{width:100%!important}}'), '@media(');
+	pg_assert_same('@supports (display:grid) {p {color: red}}', pg_mail_html_sheet('@supports(display:grid){p{color:red}}'), '@supports(');
+	pg_assert_same('', pg_mail_html_sheet('@media-foo (x){p{color:red}} @mediascreen{p{color:red}}'), 'another at-rule whose name only starts with media is still left out');
+}
+
 function test_mail_html_nested_at_rules_stop_at_three()
 {
 	$sheet = pg_mail_html_sheet('@media a { @media b { @media c { p { color: red } } } }');
