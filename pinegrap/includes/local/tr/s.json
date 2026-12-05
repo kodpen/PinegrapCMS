@@ -7143,6 +7143,7 @@
     "subscription payment failed": "abonelik ödemesi başarısız oldu",
     "subscription price changed": "abonelik fiyatı değişti",
     "subscription renewed": "abonelik yenilendi",
+    "subscription, auto-renew, monthly payment, cancel, pause": "abonelik, otomatik yenileme, aylık ödeme, iptal, durdurma",
     "subscription, pause, skip, holiday": "abonelik, duraklat, atla, tatil",
     "subscription, renewed monthly, auto-renew, monthly payment, pause, cancel": "abonelik, her ay yenilenen, otomatik yenileme, aylık ödeme, duraklat, iptal",
     "subscription, subscribe, magazine, support": "abonelik, abone ol, dergi, destek",
