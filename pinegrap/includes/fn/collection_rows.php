@@ -712,7 +712,9 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
                 foreach ((is_array($values[$fid]) ? $values[$fid] : array($values[$fid])) as $one) {
                     $want[] = (string)prepare_form_data_for_input($one, (string)$f['type']);
                 }
-                if (isset($stored[$fid]) && $stored[$fid] === $want) continue;
+                // An empty check box group is stored with no value row, so
+                // the empty list posted for it is no change.
+                if (pg_coll_rows_same_values(isset($stored[$fid]) ? $stored[$fid] : array(), $want)) continue;
                 if (!$changed) {
                     $before = pg_record_revision_before($id);
                     $changed = true;

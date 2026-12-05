@@ -73,3 +73,18 @@ function test_collections_rows_check_passes_the_kept_values()
 	pg_assert_same(1, count($check['errors']), 'only the new row is refused');
 	pg_assert_same(1, $check['errors'][0]['row']);
 }
+
+// A row whose check box group is empty is stored with no value row for it;
+// the empty list the editor posts for it is no change, so saving the parent
+// does not write the row again (its Last modified stays).
+function test_collections_rows_same_values()
+{
+	pg_assert_true(pg_coll_rows_same_values(array(), array()), 'nothing stored, nothing posted');
+	pg_assert_true(pg_coll_rows_same_values(array(''), array()), 'an empty row and an empty list');
+	pg_assert_true(pg_coll_rows_same_values(array(), array('')), 'no row and an empty text');
+	pg_assert_true(pg_coll_rows_same_values(array('a', 'b'), array('a', 'b')));
+	pg_assert_true(!pg_coll_rows_same_values(array('a'), array('a', 'b')), 'a box ticked');
+	pg_assert_true(!pg_coll_rows_same_values(array('a'), array()), 'a box cleared');
+	pg_assert_true(!pg_coll_rows_same_values(array('b', 'a'), array('a', 'b')), 'the stored order counts');
+	pg_assert_true(pg_coll_rows_same_values('x', array('x')), 'one value or a list of one');
+}
