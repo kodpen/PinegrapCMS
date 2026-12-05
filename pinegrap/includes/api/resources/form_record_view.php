@@ -711,7 +711,8 @@ function api_form_live_filters($view_filters, $lists, $has_view) {
 
 // The frame of one form, kept for the request: everything GET
 // /forms/{id}/record-view answers, plus the filters a record must pass
-// (live_filters) and whether any public page shows the records (shown).
+// (live_filters), the designed view's own filters (view_filters) and whether
+// any public page shows the records (shown).
 function api_form_frame($form_page_id) {
 
 	static $frames = array();
@@ -740,6 +741,7 @@ function api_form_frame($form_page_id) {
 		'live_when' => array(),
 		'lists'     => array_map(function ($list) { return array('name' => $list['page_name'], 'url' => $list['url']); }, $lists),
 		'live_filters' => array(),
+		'view_filters' => array(),
 		'shown'     => ($record_page !== null) || !empty($lists)
 	);
 
@@ -756,6 +758,8 @@ function api_form_frame($form_page_id) {
 	}
 
 	$view_filters = ($view !== null) ? pg_sw_record_view_filters($view['cfg']) : array();
+
+	$frame['view_filters'] = $view_filters;
 
 	$frame['live_filters'] = api_form_live_filters($view_filters, $lists, $view !== null);
 
@@ -859,7 +863,18 @@ function api_form_visible_ids($form_page_id, $ids) {
 
 	}
 
-	$clause = pg_sw_record_filter_clause((int)$form_page_id, $frame['live_filters'], ($frame['page'] !== null) ? (int)$frame['page']['id'] : 0, true);
+	$detail_page_id = ($frame['page'] !== null) ? (int)$frame['page']['id'] : 0;
+
+	// The designed view's own filters, every row, with its strict rule: one
+	// that closes the view (an operator outside the list, a value from the
+	// address, a field the form lacks) shows no record on the page.
+	if (!empty($frame['view_filters']) && pg_sw_record_filter_clause((int)$form_page_id, $frame['view_filters'], $detail_page_id, true)['closed']) {
+
+		return array();
+
+	}
+
+	$clause = pg_sw_record_filter_clause((int)$form_page_id, $frame['live_filters'], $detail_page_id, true);
 
 	if ($clause['closed']) {
 
