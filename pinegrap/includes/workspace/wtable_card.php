@@ -267,7 +267,27 @@ function ws_wtable_card_words($table)
 }
 
 /**
- * Does the table's card stand in a message that is still there?
+ * Is the message the table's card, still there and in the channel the table
+ * belongs to now? A card left in the channel a table was moved from does
+ * not count, so the new home may get one. Pure.
+ *
+ * @param array      $table   ws_wtables row
+ * @param array|null $message ws_messages row (id, channel_id, deleted_at)
+ * @return bool
+ */
+function ws_wtable_card_in_home($table, $message)
+{
+    $message_id = (int) ($table['card_message_id'] ?? 0);
+
+    return ($message_id > 0) && is_array($message)
+        && ((int) ($message['id'] ?? 0) === $message_id)
+        && ((int) ($message['deleted_at'] ?? 0) === 0)
+        && ((int) ($message['channel_id'] ?? 0) === (int) ($table['channel_id'] ?? 0));
+}
+
+/**
+ * Does the table's card stand in a message that is still there, in the
+ * table's channel?
  *
  * @param array $table ws_wtables row
  * @return bool
@@ -276,7 +296,11 @@ function ws_wtable_card_live($table)
 {
     $message_id = (int) ($table['card_message_id'] ?? 0);
 
-    return ($message_id > 0) && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE id = '" . $message_id . "' AND deleted_at = 0") > 0);
+    if ($message_id <= 0) {
+        return false;
+    }
+
+    return ws_wtable_card_in_home($table, db_item("SELECT id, channel_id, deleted_at FROM ws_messages WHERE id = '" . $message_id . "'"));
 }
 
 /**
