@@ -547,3 +547,16 @@ function test_privacy_export_whatsapp_messages()
 	pg_assert_contains("_pg_privacy_export_in('from_number', \$phones)", isset($received[1]) ? $received[1] : '', 'received by number');
 	pg_assert_contains("_pg_privacy_export_in('contact_id', \$contact_ids)", isset($received[1]) ? $received[1] : '', 'received by contact');
 }
+
+// Text and WhatsApp messages are found by the person's own numbers, as the
+// erasure finds them: their contacts' and their orders' billing number, not
+// an address book's or a shipment's, which may be another person's.
+function test_privacy_export_messages_by_own_numbers()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	$collect = pg_test_function_source('pg_privacy_export_collect');
+
+	pg_assert_contains("\$phones = pg_privacy_export_phones(array_merge(\$contacts, \$sections['orders']['rows']));", $collect, 'own numbers');
+	pg_assert_false(strpos($collect, "\$sections['address_book']['rows'], \$sections['orders']['rows']") !== false, 'no address book or shipment numbers');
+}

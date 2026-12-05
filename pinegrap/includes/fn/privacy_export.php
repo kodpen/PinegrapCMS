@@ -1346,7 +1346,10 @@ function pg_privacy_export_collect(array $found)
         $sections['mail_bounces'] = _pg_privacy_export_select("SELECT id, address, kind, source, soft_count, first_at, last_at, message_id, campaign_id, suppressed, cleared_at FROM mail_bounces WHERE " . _pg_privacy_export_in('address', $emails) . " ORDER BY id", $emails);
     }
 
-    $phones = pg_privacy_export_phones(array_merge($contacts, $sections['address_book']['rows'], $sections['orders']['rows'], $sections['ship_tos']['rows']));
+    // The person's own mobile numbers, as the erasure takes them: not an
+    // address book's or a shipment's, which may be a recipient's, whose
+    // messages are theirs.
+    $phones = pg_privacy_export_phones(array_merge($contacts, $sections['orders']['rows']));
 
     if (pg_schema_has('sms_outbox', 'recipient')) {
         $sections['sms'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, body, reference FROM sms_outbox WHERE " . _pg_privacy_export_in('recipient', $phones) . " ORDER BY id", $phones);
