@@ -57,3 +57,32 @@ function test_workspace_mail_phone_ingest_twin_delivery_is_a_duplicate()
 	pg_assert_contains("rfc_message_hash = '\" . e(\$hash) . \"'", $tail, 'a refused row asks again whether the same message is kept');
 	pg_assert_contains("array('status' => 'duplicate', 'item_id' => \$existing)", $tail, 'and answers duplicate, so no second stop refusal is written');
 }
+
+function test_workspace_mail_phone_ingest_place()
+{
+	$live = array('id' => 7, 'archived_at' => 0);
+	$old = array('id' => 3, 'archived_at' => 1700000000);
+	$box_channel = array('id' => 9, 'archived_at' => 0);
+	$conversation = array('id' => 40, 'channel_id' => 7);
+
+	$place = ws_mail_phone_ingest_place($conversation, $live, $box_channel);
+	pg_assert_same(40, (int) $place['conversation']['id'], 'an open conversation in a live channel is joined');
+	pg_assert_same(7, (int) $place['channel']['id'], 'in its own channel, wherever the box points now');
+
+	$place = ws_mail_phone_ingest_place(array('id' => 41, 'channel_id' => 3), $old, $box_channel);
+	pg_assert_same(null, $place['conversation'], 'a conversation left in an archived channel is not joined');
+	pg_assert_same(9, (int) $place['channel']['id'], 'a new one opens in the box\'s channel');
+
+	$place = ws_mail_phone_ingest_place(array('id' => 42, 'channel_id' => 5), null, $box_channel);
+	pg_assert_same(null, $place['conversation'], 'nor one whose channel is gone');
+	pg_assert_same(9, (int) $place['channel']['id'], 'the box\'s channel again');
+
+	$place = ws_mail_phone_ingest_place(null, null, $box_channel);
+	pg_assert_same(9, (int) $place['channel']['id'], 'no conversation: the box\'s channel');
+
+	$place = ws_mail_phone_ingest_place(array('id' => 41, 'channel_id' => 3), $old, array('id' => 9, 'archived_at' => 5));
+	pg_assert_same(null, $place['channel'], 'both archived: nowhere, refused as no_channel');
+
+	$place = ws_mail_phone_ingest_place(null, null, null);
+	pg_assert_same(null, $place['channel'], 'no channel at all');
+}

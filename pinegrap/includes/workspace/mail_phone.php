@@ -288,6 +288,32 @@ function ws_mail_phone_received_at($at, $now)
 }
 
 /**
+ * Where a received phone message goes: the open conversation of its number
+ * in that conversation's own channel, while the channel is there and not
+ * archived; else a new conversation in the box's channel. A conversation
+ * left in an archived channel (the card pointed the box elsewhere, then the
+ * old channel was archived) would otherwise turn away every message of its
+ * number. Pure.
+ *
+ * @param array|null $conversation         the newest conversation not closed
+ * @param array|null $conversation_channel its channel
+ * @param array|null $box_channel          the box's channel now
+ * @return array conversation (null: open a new one), channel (null: refused)
+ */
+function ws_mail_phone_ingest_place($conversation, $conversation_channel, $box_channel)
+{
+    $live = function ($channel) {
+        return (is_array($channel) && ((int) ($channel['archived_at'] ?? 0) === 0)) ? $channel : null;
+    };
+
+    if (is_array($conversation) && $live($conversation_channel)) {
+        return array('conversation' => $conversation, 'channel' => $conversation_channel);
+    }
+
+    return array('conversation' => null, 'channel' => $live($box_channel));
+}
+
+/**
  * Brings a received WhatsApp message into the box's channel: it joins the
  * newest conversation of the number that is not closed, or opens one. The
  * whatsapp_inbox row stays as it is (the bell notice and the contact's
@@ -338,9 +364,12 @@ function ws_mail_phone_ingest($box, $message, $now)
         WHERE box_id = '" . $box_id . "' AND customer_phone = '" . e($digits) . "' AND status <> 'closed'
         ORDER BY id DESC LIMIT 1");
     $conversation = is_array($conversation) ? $conversation : null;
-    $channel = ws_channel($conversation ? (int) $conversation['channel_id'] : (int) $box['channel_id']);
+    $place = ws_mail_phone_ingest_place($conversation, $conversation ? ws_channel((int) $conversation['channel_id']) : null,
+        ws_channel((int) $box['channel_id']));
+    $conversation = $place['conversation'];
+    $channel = $place['channel'];
 
-    if (!$channel || ((int) $channel['archived_at'] > 0)) {
+    if (!$channel) {
         return array_merge($result, array('reason' => 'no_channel'));
     }
 
