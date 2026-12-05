@@ -5493,11 +5493,14 @@ function ws_handle_action($action, $request)
                 }
             }
 
+            $description = ws_recurrence_description($task);
+
             return ws_action_ok(array('defaults' => ws_task_duplicate_defaults(
                 $task,
-                ws_recurrence_description($task),
+                $description,
                 ws_task_assignees_map(array((int) $task['id']))[(int) $task['id']] ?? array(),
-                $labels
+                $labels,
+                ws_refs_resolve($viewer, ws_tokens($description))
             )));
 
         case 'ws_task_get':
@@ -5690,6 +5693,16 @@ function ws_handle_action($action, $request)
 
             if (!$result['ok']) {
                 return ws_action_error($result['error'], $result['field']);
+            }
+
+            // A duplicate wears its source's chosen cover, or none, while
+            // its description still tags that picture (ws_task_duplicate_cover()).
+            if (array_key_exists('cover_file_id', $request) && ws_task_cover_ready()) {
+                $cover = ws_task_duplicate_cover($request['cover_file_id'], (string) ($fields['description'] ?? ''));
+
+                if ($cover !== 0) {
+                    db("UPDATE ws_tasks SET cover_file_id = '" . (int) $cover . "' WHERE id = '" . (int) $result['task_id'] . "'");
+                }
             }
 
             if ($recurrence !== null) {

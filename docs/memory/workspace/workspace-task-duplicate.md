@@ -12,6 +12,8 @@ description: "Duplicate" in a task's menu (BD9): opens New task filled from the 
 - `ws_task_duplicate_defaults()` (`includes/workspace/tasks.php`, pure, tested in `tests/workspace_task_duplicate_test.php`): title, description, people, priority, department, channel ("Post the card in"), labels and column (`stage_id`, only with a channel).
 - The description goes through `ws_recurrence_description()`: "- [x]" lines come back "- [ ]", and a checklist the task carried from a channel message is added as unticked lines, as a repeating task's copy.
 - Never copied: start and due date, repeat, reminder, estimate, notes, time spent, links, approvals, sub-tasks, status (a copy starts "To do").
+- The tags of the description come with their names (`description_labels`, from `ws_refs_resolve()` for the reader) and the tagged records (`refs`, `#` tags each once): the form draws chips, not raw `<#file:N>`, and "Tagged records" lists them. Before #13209 neither came, so the form showed "#<#file:7004>" and "No tagged records."
+- The chosen cover comes as `cover_file_id` (-1 none kept; a picture only while the copy's description tags it, `ws_task_duplicate_cover()`); the form sends it with "Create the task" and `ws_task_save` stores it on the new task. Before #13209 a copy was back to the first picture.
 - The form drops people it does not offer (somebody without the assign right), so none is sent hidden.
 
 ## What is still to wire?
