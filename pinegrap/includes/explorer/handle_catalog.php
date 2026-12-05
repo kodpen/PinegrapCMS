@@ -789,6 +789,14 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
 
         } elseif ($item_kind == 'product') {
 
+            // Only a product still in the shop: one deleted since it was cut
+            // or copied would leave a listing of no product, and one binned
+            // since would come back out of the bin listed in a group the
+            // operator never put it in.
+            if ((int) db_value("SELECT COUNT(*) FROM products WHERE id = '" . e($item_id) . "'" . pg_catalog_live_filter('products')) == 0) {
+                continue;
+            }
+
             // Already here: nothing to add, and a cut from the same
             // group would only remove and re-add the same row.
             $exists = db_value(
