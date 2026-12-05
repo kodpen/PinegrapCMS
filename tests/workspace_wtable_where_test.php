@@ -389,3 +389,23 @@ function test_workspace_wtable_where_exponent_figures()
 	pg_assert_same(null, ws_wtable_where_value($number, 'e3'));
 	pg_assert_same(null, ws_wtable_where_value($number, '1e'));
 }
+
+// A moment written with seconds or with a T between the day and the time,
+// as a flow's own dates read it (ws_flow_derived_date()) and a webhook or an
+// application may give it, is that minute.
+function test_workspace_wtable_where_date_forms()
+{
+	$date = array('type' => 'date', 'options' => array('time' => true));
+
+	pg_assert_same('2026-11-09 10:30', ws_wtable_where_value($date, '2026-11-09T10:30'));
+	pg_assert_same('2026-11-09 10:30', ws_wtable_where_value($date, '2026-11-09 10:30:59'));
+	pg_assert_same('2026-11-09 10:30', ws_wtable_where_value($date, '2026-11-09T10:30:00'));
+	pg_assert_same('', ws_wtable_where_value_fault($date, 'gte', '2026-11-09T10:30:00'));
+	pg_assert_same(array(11), ws_wtable_where_test_ids(array(ws_wtable_where_test_one(11, 'eq', '2026-11-09T10:30:00'))));
+	pg_assert_same(array(11), ws_wtable_where_test_ids(array(ws_wtable_where_test_one(4, 'lt', '2026-11-10T00:00'))));
+
+	// A zone or a second past 59 is no date of a cell.
+	pg_assert_same(null, ws_wtable_where_value($date, '2026-11-09T10:30:00Z'));
+	pg_assert_same(null, ws_wtable_where_value($date, '2026-11-09 10:30:60'));
+	pg_assert_same(null, ws_wtable_where_value($date, '2026-11-09T'));
+}

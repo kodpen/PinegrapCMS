@@ -301,7 +301,8 @@ function ws_wtable_where_cell($column, $cell)
 /**
  * A condition's value as ws_wtable_where_cell() gives a cell of its column,
  * or null when it does not fit the column's type: a machine figure for a
- * number, money and a formula; YYYY-MM-DD or YYYY-MM-DD HH:MM for a date; 1
+ * number, money and a formula; YYYY-MM-DD or YYYY-MM-DD HH:MM for a date
+ * (a T for the space and seconds taken, the minute kept); 1
  * or 0 for a checkbox (an empty value is 0, as a read row gives an unticked
  * box); a whole number for a person or a record; an item of a list as its
  * kind (a text or a number) takes it. A text is folded, a status kept as
@@ -336,11 +337,22 @@ function ws_wtable_where_value($column, $value)
             return is_finite((float) $value) ? (float) $value : null;
 
         case 'date':
-            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?$/', $value, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+            // A T between the day and the time, and seconds, as a flow's
+            // own dates read them (ws_flow_derived_date()): the minute is
+            // kept, as a cell keeps it.
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/', $value, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
                 return null;
             }
 
-            return (isset($parts[4]) && (((int) $parts[4] > 23) || ((int) $parts[5] > 59))) ? null : $value;
+            if (!isset($parts[4])) {
+                return $value;
+            }
+
+            if (((int) $parts[4] > 23) || ((int) $parts[5] > 59) || ((int) ($parts[6] ?? 0) > 59)) {
+                return null;
+            }
+
+            return $parts[1] . '-' . $parts[2] . '-' . $parts[3] . ' ' . $parts[4] . ':' . $parts[5];
 
         case 'checkbox':
             $map = array('1' => 1, 'true' => 1, '0' => 0, 'false' => 0, '' => 0);
