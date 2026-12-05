@@ -429,10 +429,13 @@ function test_workspace_flow_assist_jobs_report_channel_allowed()
 	pg_assert_same('', ws_step_assist_channel_refusal('Nova', 'blog', true));
 	pg_assert_same('Nova may not be asked in #blog.', ws_step_assist_channel_refusal('Nova', 'blog', false));
 
-	$check = workspace_flow_assist_jobs_test_source('ws_step_assist_check');
-	pg_assert_contains('ws_model_channel_allowed($model, $channel)', $check);
-	pg_assert_contains('ws_ai_channel_allowed($channel)', $check);
-	pg_assert_contains('ws_step_assist_channel_refusal(', workspace_flow_assist_jobs_test_source('ws_assist_job_start'), 'and again as the job starts');
+	$allowed = workspace_flow_assist_jobs_test_source('ws_step_assist_channel_allowed');
+	pg_assert_contains('ws_model_channel_allowed($model, $channel)', $allowed);
+	pg_assert_contains('ws_ai_channel_allowed($channel)', $allowed);
+	pg_assert_contains('ws_claude_channel_allowed($channel)', $allowed, 'Claude by the channel\'s Claude access');
+	pg_assert_contains('ws_step_assist_channel_allowed(', workspace_flow_assist_jobs_test_source('ws_step_assist_check'));
+	pg_assert_contains('ws_step_assist_channel_allowed(', workspace_flow_assist_jobs_test_source('ws_assist_job_start'), 'and again as the job starts');
+	pg_assert_contains('ws_step_assist_channel_refusal(', workspace_flow_assist_jobs_test_source('ws_assist_job_start'));
 }
 
 // A job left open by a run that ended holds its box no more: a run

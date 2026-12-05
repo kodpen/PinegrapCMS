@@ -905,17 +905,22 @@ function ws_assist_card_post($job, $channel, $config)
 
 /**
  * Who writes as a job's assistant in its report channel: a model assistant
- * through its own application, Pinegrap AI through its own; null where
+ * and Claude through their own applications, Pinegrap AI through its own; null where
  * neither its owner nor the person the flow runs for may write there. The
  * card and the assistant's replies under it (assist_answers.php).
  *
  * @param array  $job
  * @param array  $channel
- * @param string $assistant the job's assistant (ai, model:<id>)
+ * @param string $assistant the job's assistant (ai, claude, model:<id>)
  * @return array|null writer, app_id
  */
 function ws_assist_card_writer($job, $channel, $assistant)
 {
+    // Claude writes through its own application (assist_claude.php).
+    if ((string) $assistant === 'claude') {
+        return ws_assist_claude_card_writer($job, $channel);
+    }
+
     $model = (strpos($assistant, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($assistant)) : null;
     $before = function_exists('ws_model_running') ? ws_model_running() : null;
 

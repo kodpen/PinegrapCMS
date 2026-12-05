@@ -674,7 +674,9 @@ function ws_assist_record_reader($viewer, $job, $edit)
     $assistant = (string) $job['assistant'];
     $name = 'Pinegrap AI';
 
-    if (strpos($assistant, 'model:') === 0) {
+    if ($assistant === 'claude') {
+        $name = 'Claude';
+    } elseif (strpos($assistant, 'model:') === 0) {
         $model = ws_model_agent_row(ws_model_agent_id_of($assistant));
         $name = $model ? (string) $model['name'] : lang('A model assistant');
     }
