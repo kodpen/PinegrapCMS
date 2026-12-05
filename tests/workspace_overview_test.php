@@ -202,3 +202,22 @@ function test_workspace_overview_waiting_badge_counts_all_that_is_asked()
 	pg_assert_contains('+ (data.waiting_asked || 0);', $draw, 'the badge reads that count, not the five rows of each sent');
 	pg_assert_false(strpos($draw, '(data.approvals || []).length') !== false, 'the badge no longer counts the rows sent');
 }
+
+function test_workspace_overview_talk_names_a_discussion_by_its_channel()
+{
+	pg_assert_true(function_exists('ws_home_talk_channel'), 'a waiting row names its place through one helper');
+
+	if (!function_exists('ws_home_talk_channel')) {
+		return;
+	}
+
+	$public = array('id' => 4, 'name' => 'sales', 'kind' => 'public');
+	$private = array('id' => 5, 'name' => 'board', 'kind' => 'private');
+	$thread = array('id' => 90, 'name' => 'Price of the March order', 'kind' => 'thread');
+
+	pg_assert_same(array('id' => 4, 'name' => 'sales', 'private' => false), ws_home_talk_channel($public, null), 'a public channel by its name');
+	pg_assert_same(array('id' => 5, 'name' => 'board', 'private' => true), ws_home_talk_channel($private, null), 'a private one with the lock');
+	pg_assert_same(array('id' => 90, 'name' => 'board', 'private' => true), ws_home_talk_channel($thread, $private), 'a discussion by the channel it is in, opened by its own id');
+	pg_assert_same(array('id' => 90, 'name' => 'sales', 'private' => false), ws_home_talk_channel($thread, $public));
+	pg_assert_same(array('id' => 7, 'name' => 'Support', 'private' => true), ws_home_talk_channel(array('id' => 7, 'name' => 'Support', 'kind' => 'mailbox'), null), 'a mailbox room is not open to all');
+}
