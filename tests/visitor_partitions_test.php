@@ -245,6 +245,18 @@ function test_visitor_partition_to_open()
 	});
 }
 
+// A failed opening is tried again every hour; the activity log gets its line
+// once, and again only for another error.
+function test_visitor_partition_failure_logged_once()
+{
+	$failed = array('state' => 'failed', 'error' => 'MySQL 1030: Got error 28', 'reason' => '');
+
+	pg_assert_true(pg_visitor_partition_failure_new(array('state' => 'ready', 'error' => ''), 'MySQL 1030: Got error 28'), 'the first failure');
+	pg_assert_true(!pg_visitor_partition_failure_new($failed, 'MySQL 1030: Got error 28'), 'the same error an hour later');
+	pg_assert_true(pg_visitor_partition_failure_new($failed, 'MySQL 1526: Table has no partition'), 'another error');
+	pg_assert_true(pg_visitor_partition_failure_new(array('state' => 'waiting', 'error' => 'MySQL 1030: Got error 28'), 'MySQL 1030: Got error 28'), 'after a look that did not fail');
+}
+
 // Every month wholly before the boundary goes; the month the boundary falls
 // in stays, and so does the last month however old.
 function test_visitor_partition_to_drop()
