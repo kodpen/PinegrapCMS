@@ -140,6 +140,18 @@ function test_workspace_task_duplicate_form_reads_the_labels_and_sends_the_cover
 	pg_assert_contains('data.cover_file_id = this.defaults.cover_file_id;', $js, 'the cover is sent with the copy');
 }
 
+function test_workspace_task_duplicate_form_text_set_off_the_page_adds_no_range()
+{
+	$file = PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js';
+	$js = is_file($file) ? str_replace("\r\n", "\n", (string) file_get_contents($file)) : '';
+	$start = strpos($js, '        caretToEnd: function () {');
+	$body = ($start === false) ? '' : substr($js, $start, 700);
+	$guard = strpos($body, 'if (!document.documentElement.contains(this.node)) {');
+	$add = strpos($body, 'selection.addRange(range);');
+
+	pg_assert_true(($guard !== false) && ($add !== false) && ($guard < $add), 'no addRange() on a box not yet on the page');
+}
+
 function test_workspace_task_duplicate_starts_the_checklist_unticked()
 {
 	$row = workspace_task_duplicate_row();
