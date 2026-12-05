@@ -373,7 +373,9 @@ function ws_canvas_split_path_box($d)
                 $prev = 'Z';
                 continue;
             }
-        } elseif ($cmd === '') {
+        } elseif (($cmd === '') || (strtoupper($cmd) === 'Z')) {
+            // Numbers with no command before them, or after a close, are an
+            // error: the browser draws the path up to it.
             return $box;
         }
 

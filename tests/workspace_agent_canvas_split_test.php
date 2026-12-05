@@ -192,6 +192,7 @@ function test_workspace_canvas_split_measures()
 	$near(array(0, -10, 20, 0), ws_canvas_split_path_box('M0 0a10 10 0 0120 0'), 'flags written together');
 	$near(array(0, 0, 20, 10), ws_canvas_split_path_box('M0 0 A1 1 0 0 0 20 0'), 'radii too small grow');
 	pg_assert_same(null, ws_canvas_split_path_box('10 10'), 'no command, no drawing');
+	$near(array(0, 0, 10, 10), ws_canvas_split_path_box('M0 0 L10 10 Z 20 20'), 'numbers after a close are an error: drawn up to it');
 
 	$doc = new DOMDocument();
 	$doc->loadXML('<svg xmlns="http://www.w3.org/2000/svg" font-size="20"><text x="100" y="50" text-anchor="middle">abcd</text>'
