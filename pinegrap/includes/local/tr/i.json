@@ -1903,6 +1903,7 @@
     "Iyzipay holds the renewal of subscription #{var:1} for a fraud review (payment {var:2}).": "Iyzipay #{var:1} numaralı aboneliğin yenilemesini dolandırıcılık incelemesi için bekletiyor (ödeme {var:2}).",
     "Iyzipay payment could not be cancelled because the payment id is empty ({var:1}).": "Iyzipay ödemesi iptal edilemedi, çünkü ödeme kimliği boş ({var:1}).",
     "Iyzipay payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}).": "#{var:1} numaralı sipariş için Iyzipay ödemesi kabul edilmedi: kod {var:2}, grup {var:3}, mesaj {var:4} (ödeme {var:5}, konuşma {var:6}).",
+    "Iyzipay payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.": "Sipariş #{var:1} için Iyzipay ödemesi başlatılmadı: korumalı para birimi {var:2} için döviz kuru yok. Para Birimleri altından kontrol edin.",
     "Iyzipay payment was not accepted: code {var:1}, message {var:2}": "Iyzipay ödemeyi kabul etmedi: kod {var:1}, mesaj {var:2}",
     "Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}": "Iyzipay ödemesi {var:1} iptal edilemedi ({var:2}). ELLE İADE GEREKİYOR. Ödeme altyapısının iletisi: {var:3}",
     "Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}": "Iyzipay ödemesi {var:1} iptal edilemedi ({var:2}). ELLE İADE GEREKİYOR. {var:3}",
