@@ -17,7 +17,11 @@ description: What stops a cancel under a send in flight and a hand-over to GİB 
 ## What does İşbaşı's status question answer when the invoice's record cannot be read?
 - `erp_edoc_isbasi_poll_list_read()` (pure): when `GET invoices/{id}` failed (not a 404) and the outgoing list has no row for the invoice, the question fails with İşbaşı's words. It used to answer `sent`: a draft lost its Hand to GİB button, and a refused hand-over, which reads the record back to judge itself, was reported done.
 
+## What does Cancel answer for an İşbaşı e-Archive past the cancellation window?
+- On the press, `erp_edoc_isbasi_cancel_invoice()` reads the record it already fetches: `erp_edoc_isbasi_earchive_window_closed()` (pure; e-Archive, `eStatus` 10, not cancelled, `isCancellable` false) refuses with the way out, the consumer's signed return section recorded with Return an Invoice. Before, it sent the operator back to İşbaşı's screen, which no longer cancels it: a loop (#13155).
+- The screen's offer reads no record (quota), so its note only says that when İşbaşı no longer offers Cancel the window has passed and the return section applies.
+
 ## What is still open?
-- İşbaşı e-Archive past the cancellation window: Cancel is still offered (issue #13155, needs the window's start and length decided).
+- The screen still offers Cancel past the window: disabling it before the press needs the window's start and length decided (`erp-edoc-cancel-paths.md`, `docs/erp_malimusavir_sorulacaklar.md`), or a record read per screen open.
 
 Related: erp-edoc-send-and-cancel.md, erp-edoc-cancel-paths.md, erp-isbasi-poll-documents-screens.md

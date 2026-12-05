@@ -99,7 +99,8 @@ function test_library_public_links_name_template_pages()
 
 // The home places the new arrivals, the coming events, the Google reviews
 // and the news, the widgets the catalogue, the events and the standard
-// parts define; this part defines none.
+// parts define, and the about page the Friends band of the membership
+// part; this part defines none.
 function test_library_public_home_widgets()
 {
 	pg_assert_same(array(), _test_lbp_load()['part']['widgets'], 'no widget of its own');
@@ -111,7 +112,7 @@ function test_library_public_home_widgets()
 			if (isset($n['props']['templateWidget'])) $widgets[$key][] = $n['props']['templateWidget'];
 		}
 	}
-	pg_assert_same(array('home' => array('home_arrivals', 'home_events', 'google_reviews', 'home_posts')), $widgets, 'only the home places widgets');
+	pg_assert_same(array('home' => array('home_arrivals', 'home_events', 'google_reviews', 'home_posts'), 'about' => array('friends_band')), $widgets, 'only the home and the about page place widgets');
 }
 
 // A link that opens the catalogue, the event list or the room booking

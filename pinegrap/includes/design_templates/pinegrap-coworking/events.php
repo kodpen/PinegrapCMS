@@ -6,8 +6,10 @@
  * sign-ups: the staff page that adds an event (the Events form, a
  * collection, with the sample events written in when it is made), the list
  * of the coming events with its topic filter, the event's own page and the
- * list the home page places; the sign-up, its own page with its messages,
- * My Sign-ups and the staff's list, and the e-mails of the sign-up.
+ * list the home page places; the event calendar (events of the site's
+ * calendars) with a page per date; the sign-up, its own page with its
+ * messages, My Sign-ups and the staff's list, and the e-mails of the
+ * sign-up.
  * Included after parts.php, mail.php, spaces.php and requests.php in the
  * same scope (their request pieces are reused here); returns
  * array('pages' => ..., 'widgets' => ...).
@@ -102,6 +104,13 @@ $event_filter_bar = function () use ($el, $link, $span, $query, $topic_titles) {
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-4', lang('Filters'), $children);
 };
 
+// The motion of the calendar pages, node interactions played by pg_fx (the
+// template carries no script; nothing moves under reduced motion): a part
+// fading in as it scrolls into view, and a list whose items rise one after
+// another.
+$event_fade = array('effect' => 'fade', 'trigger' => 'view', 'duration' => 800);
+$event_rise = array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120);
+
 // The sample sign-up the canvas shows.
 $guest_counts = array(lang('Just me'), lang('Me and one guest'), lang('Me and two guests'));
 $member_choices = array(lang('I am a member'), lang('Not a member yet'));
@@ -123,8 +132,78 @@ $event_page_list[] = array(
     'tree'             => $page(array(
         $page_header(lang('Community Events'), lang('Breakfasts, talks and evenings with the people who work here. Members come free; sign up from the event\'s page.')),
         $el('section', 'py-5', lang('Events'), array(
-            $container(array($event_filter_bar(), $widget('events_list'))),
+            $container(array(
+                $el('div', 'd-flex flex-wrap align-items-start justify-content-between gap-2', lang('Toolbar'), array(
+                    $event_filter_bar(),
+                    $link(lang('Event Calendar'), '{{page:event_calendar}}', 'btn btn-sm btn-outline-primary mb-4'),
+                )),
+                $widget('events_list'),
+            )),
         ), $searchable('cw-events', lang('events, community, talk, workshop, breakfast, drinks, networking, meetup'))),
+    )),
+);
+
+// The event calendar: the dates of the site's calendars (Calendars in the
+// control panel), each opening its own page; beside them how a place is
+// asked for. The calendar comes in as it scrolls into view and the steps
+// rise one after another.
+$event_page_list[] = array(
+    'key'              => 'event_calendar',
+    'name'             => lang('event-calendar'),
+    'folder'           => 'public',
+    'title'            => lang('Event Calendar'),
+    'meta_description' => lang('The month at the coworking space: breakfasts, talks, office hours and evenings on one calendar, with a page for every date.'),
+    'tree'             => $page(array(
+        $page_header(lang('Event Calendar'), lang('Every date of the month on one calendar. Open one for the time and the room, then sign up for your place.')),
+        $el('section', 'py-5', lang('Calendar'), array(
+            $container(array(
+                $row(array(
+                    $col(array(
+                        $el('div', '', lang('Calendar'), array($widget('event_calendar_view')), array('_fx' => $event_fade)),
+                    ), '', '8'),
+                    $col(array(
+                        $el('aside', 'p-4 rounded-3 bg-primary-subtle', lang('How to Join'), array(
+                            $heading('h2', lang('Found a date?'), 'pcw-display h5 mb-3'),
+                            $el('ol', 'list-unstyled mb-4', lang('Steps'), array(
+                                $step(1, lang('Open the date'), lang('Its page gives the time, the room and who the evening is for.')),
+                                $step(2, lang('Sign up'), lang('Members come free; the front desk confirms your place within a day.')),
+                                $step(3, lang('Follow it from your account'), lang('Your sign-ups and our answers wait under My Sign-ups.')),
+                            ), array('_fx' => $event_rise)),
+                            $link(lang('Sign Up for an Event'), '{{page:event_signup}}', 'btn btn-primary w-100 mb-2'),
+                            $link(lang('Community Events'), '{{page:events}}', 'btn btn-outline-primary w-100'),
+                        )),
+                    ), '', '4'),
+                ), '4', '', 'g-lg-5'),
+            )),
+        ), $searchable('cw-event-calendar', lang('calendar, dates, this month, schedule, when, upcoming events'))),
+    )),
+);
+
+// One date of the calendar: the calendar's event page, then the way to a
+// place.
+$event_page_list[] = array(
+    'key'              => 'calendar_event',
+    'name'             => lang('calendar-event'),
+    'folder'           => 'public',
+    'title'            => lang('Calendar Event'),
+    'meta_description' => lang('An event at the coworking space: the date, the time, the room and how to sign up for a place.'),
+    'sitemap'          => false,
+    'tree'             => $page(array(
+        $widget('event_calendar_event'),
+        $el('section', 'py-5 border-top bg-body-tertiary', lang('Sign Up'), array(
+            $container(array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3', lang('Text'), array(
+                    $el('div', '', lang('Title'), array(
+                        $heading('h2', lang('Coming along?'), 'pcw-display h4 mb-1'),
+                        $para(lang('Sign up and name the event; the front desk confirms your place within a day.'), 'text-body-secondary mb-0'),
+                    )),
+                    $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                        $link(lang('Sign Up'), '{{page:event_signup}}', 'btn btn-primary px-4'),
+                        $link(lang('Event Calendar'), '{{page:event_calendar}}', 'btn btn-outline-secondary px-4'),
+                    )),
+                )),
+            )),
+        ), array('_fx' => $event_fade)),
     )),
 );
 
@@ -508,6 +587,34 @@ $event_widgets['event_detail'] = array(
             ), $show_when('record_found')),
         ), 'py-5'),
     )),
+);
+
+// The event calendar: the coming dates of every calendar of the site, in
+// the editor's layout for the upcoming view; each date opens the calendar
+// event page.
+$event_widgets['event_calendar_view'] = array(
+    'page'   => 'event_calendar',
+    'slug'   => lang('calendar'),
+    'config' => array(
+        'regionType'                => 'calendar_view',
+        'calendar_ids'              => array(),
+        'default_view'              => 'upcoming',
+        'number_of_upcoming_events' => 12,
+        'event_page_id'             => '{{tab:calendar_event}}',
+        'empty_message'             => lang('No dates on the calendar yet. See the community events or subscribe to the newsletter to hear about the next ones.'),
+    ),
+    'tree'   => 'starter',
+);
+// One date of the calendar, in the editor's layout for an event.
+$event_widgets['event_calendar_event'] = array(
+    'page'   => 'calendar_event',
+    'slug'   => lang('calendar-event'),
+    'config' => array(
+        'regionType'        => 'calendar_event_view',
+        'calendar_ids'      => array(),
+        'not_found_message' => lang('This date could not be found. It may have passed; see the event calendar for the coming ones.'),
+    ),
+    'tree'   => 'starter',
 );
 
 return array('pages' => $event_page_list, 'widgets' => $event_widgets);

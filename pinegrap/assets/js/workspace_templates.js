@@ -842,7 +842,9 @@
                 }),
                 notes: notes.map(function (row) { return row.data; }).filter(function (note) {
                     return (note.title || '').trim() !== '' || (note.body || '').trim() !== '';
-                })
+                }),
+                // The board columns are not edited here: kept as they came.
+                columns: body.columns || []
             });
 
             rich.forEach(function (item) {

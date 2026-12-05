@@ -78,7 +78,7 @@ function test_workspace_templates_body_clean_refuses()
 
 	$empty = ws_template_body_clean('');
 	pg_assert_true($empty['ok'], 'an empty body is an empty template');
-	pg_assert_same(array('tasks' => array(), 'notes' => array()), $empty['body']);
+	pg_assert_same(array('tasks' => array(), 'notes' => array(), 'columns' => array()), $empty['body']);
 }
 
 // The assignment rules a task may carry; anything else becomes none.

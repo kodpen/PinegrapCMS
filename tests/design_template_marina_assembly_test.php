@@ -11,7 +11,8 @@
  * search sections; the pmn- rules match the classes in use; the comment
  * threads keep their settings and draw; the sample charter boats travel
  * with the template and every kind of berth has its page; the Google
- * reviews sit on the home page.
+ * reviews sit on the home page; the arriving page shows the harbour's
+ * places on the Map of places block.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -24,6 +25,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 
 function _test_mn_asm_tpl()
 {
@@ -54,7 +56,9 @@ function test_marina_assembly_template_offered()
 	pg_assert_same(105, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: the harbour office takes payment on arrival');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('forms', 'maps'), $tpl['features'], 'Publish switches on the forms and the map');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('minimal', $tpl['look']);
 	pg_assert_same('midnight', $tpl['palette'], 'the palette the e-mails\' navy is made for');
@@ -282,4 +286,51 @@ function test_marina_assembly_pages_on_marina_blocks()
 	pg_assert_contains('{"name":"data-bs-theme","value":"dark"}', $json, 'the arrival is a dark band');
 	pg_assert_contains('"trigger":"load"', $json, 'the hero rises in on load');
 	pg_assert_same(4, substr_count($json, 'pg-marina-pontoon flex-shrink-0'), 'four pontoons');
+}
+
+// The arriving page's Map of places block over the Harbour Places list, the
+// form that fills it with number coordinates, every place as a sample
+// record, its links and the block's rules in the look.
+function test_marina_assembly_harbour_map()
+{
+	$tpl = _test_mn_asm_tpl();
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$json = json_encode($pages['arriving']['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"harbour_places"') !== false, 'the page places the places list');
+	pg_assert_contains('"id":"mn-harbour-map"', $json, 'the map section is the anchor the links name');
+	pg_assert_contains('#mn-harbour-map', $json, 'the arrival band links the map');
+
+	$w = $tpl['widgets']['harbour_places'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('arriving', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = $pages['place_entry'];
+	pg_assert_same('private', $entry['folder'], 'the form is the staff\'s');
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array('name', 'address', 'hours', 'phone', 'latitude', 'longitude', 'getting_here') as $name) {
+		pg_assert_true(strpos($form, '{"name":"name","value":"' . $name . '"}') !== false, "the form has $name");
+	}
+	pg_assert_same(2, substr_count($form, '"kind":"number"'), 'the coordinates are number fields');
+	pg_assert_same(4, count($entry['form']['sample_records']), 'every place of the harbour is a sample record');
+	foreach ($entry['form']['sample_records'] as $sample) {
+		pg_assert_true($sample['latitude'] >= -90 && $sample['latitude'] <= 90 && $sample['longitude'] >= -180 && $sample['longitude'] <= 180,
+			$sample['name'] . ': coordinates');
+		pg_assert_true($sample['address'] !== '' && $sample['hours'] !== '' && $sample['getting_here'] !== '', $sample['name'] . ': address, hours, the way there');
+	}
+
+	pg_assert_contains('{{page:arriving}}#mn-harbour-map', json_encode($tpl['shared']['footer']['tree']), 'the footer links the map');
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links the form');
+	pg_assert_contains('{{page:place_entry}}', json_encode($pages['staff']['tree']), 'the staff area links the form');
+
+	$styles = json_decode($tpl['assets']['css'], true);
+	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
+	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
 }

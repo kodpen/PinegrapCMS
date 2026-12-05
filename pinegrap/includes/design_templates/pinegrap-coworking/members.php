@@ -17,7 +17,9 @@
  *
  * A plan's product renews the buyer's membership by the plan's days once
  * its order is paid (membership_days: 1 for the day pass, 30 for a monthly
- * plan, the Flex Ten's ten days included), and is not shipped. The
+ * plan, the Flex Ten's ten days included), and is not shipped. The Open
+ * Membership, Renewed Monthly is the same plan as a subscription charged
+ * every month (31 days a charge) until the member cancels it. The
  * members' pages sit in the members folder, whose access is the
  * membership: a member reads them, anybody else is asked to sign in or to
  * buy a plan. The prices are $plans' own (parts.php): the cards write
@@ -61,6 +63,22 @@ foreach ($plans as $key => $p) {
         $membership_products[] = $product;
     }
 }
+// The Open Membership paid by the month: a subscription the shop charges
+// again every month until the member cancels it from My Account. Each paid
+// month renews the membership like a plan bought again; 31 days, so a long
+// month never leaves a day between two charges.
+$membership_products[] = array(
+    'sku'             => 'CW-OPEN-MONTHLY',
+    'title'           => lang('Open Membership, Renewed Monthly'),
+    'description'     => lang('The Open Membership paid by card each month and renewed for you, so your desk is waiting every month; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['open']['points']),
+    'price'           => $plans['open']['price'],
+    'shippable'       => false,
+    'membership_days' => 31,
+    'recurring'       => array('period' => 'Monthly'),
+    'featured'        => false,
+    'sort_order'      => ++$n,
+    'keywords'        => lang('coworking membership, monthly subscription, auto-renew, pay monthly'),
+);
 $catalog = array(
     'folder'  => 'pinegrap_coworking_catalog',
     // The Details tab of every product's page.
@@ -145,7 +163,7 @@ $member_pages[] = array(
     'title'            => lang('Buy a Membership'),
     'meta_description' => lang('Buy a coworking day pass or a monthly plan online and start working the same day.'),
     'tree'             => $page(array(
-        $page_header(lang('Buy a Membership'), lang('Choose a monthly plan or a day pass, pay online and come and work the same day. A monthly plan runs for thirty days; buy it again to keep going.')),
+        $page_header(lang('Buy a Membership'), lang('Choose a monthly plan or a day pass, pay online and come and work the same day. A monthly plan runs for thirty days; buy it again, or choose the one renewed each month.')),
         $el('section', 'py-5', lang('Memberships'), array(
             $container(array(
                 $section_header(lang('Monthly'), lang('Monthly plans')),
@@ -164,6 +182,13 @@ $member_pages[] = array(
                     $col(array(
                         $section_header(lang('Memberships'), lang('How it works')),
                         $el('ol', 'list-unstyled mb-0', lang('Steps'), $membership_steps),
+                        $el('div', 'd-flex gap-3 p-4 rounded-3 bg-body border mt-4', lang('Monthly Renewal'), array(
+                            $icon('bi-arrow-repeat', 'fs-4 text-primary'),
+                            $el('div', '', lang('Text'), array(
+                                $heading('h3', lang('Rather not buy every month?'), 'pcw-display h6 mb-1'),
+                                $para(lang('Choose the Open Membership, Renewed Monthly: your card is charged each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                            )),
+                        ), $searchable('cw-monthly-renewal', lang('subscription, auto-renew, monthly payment, cancel, pause'))),
                     ), '', '6'),
                     $col(array(
                         $el('div', 'p-4 rounded-3 bg-body border', lang('Box'), array(
