@@ -4082,7 +4082,7 @@ function api_schema() {
 			'handler' => 'api_users_list',
 			'returns' => array('list' => 'User'),
 			'summary' => 'Panel users',
-			'description' => 'The panel accounts as the users screen lists them, for an HR, single sign-on or audit system: role, the stored rights, the linked contact (customer_id), when it was last online, its second factor (two_step) and Google link. No password, hint, token, PIN, key or second-factor secret is ever answered. An administrator owner\'s application reaches every account, a designer\'s only managers and users. Cursor paged by id; there is no updated_since.',
+			'description' => 'The panel accounts as the users screen lists them, for an HR, single sign-on or audit system: role, the stored rights, the linked contact (customer_id), whether it is switched off (disabled), when it was last online, its second factor (two_step) and Google link. No password, hint, token, PIN, key or second-factor secret is ever answered. An administrator owner\'s application reaches every account, a designer\'s only managers and users. Cursor paged by id; there is no updated_since.',
 			'details' => 'role is administrator, designer, manager or user. customer_id is as under GET /customers/{id}. two_step says whether the account signs in with an authenticator app or passkeys and whether its role is required to have one. Roles 0 to 2 hold the module rights by their role; the permissions are what is stored for the user role, which they decide. The reach follows the users screen. There is no updated_since because a sign-in or a second-factor change does not move updated_at.',
 			'params'  => array(
 				array('name' => 'role',        'in' => 'query', 'type' => 'enum', 'values' => array('administrator', 'designer', 'manager', 'user')),
@@ -4128,7 +4128,7 @@ function api_schema() {
 				array('name' => 'badge_label',   'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The badge text; empty for the site\'s default.'),
 				array('name' => 'reward_points', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295),
 				array('name' => 'permissions',   'in' => 'body', 'type' => 'object', 'description' => 'For the user role only (the other roles hold every right by their role; 422 otherwise): the rights as GET /users names them, each true or false, and page_types, the list of page types the account may give a page (replacing the stored list). A right or page type of a module switched off on this site is refused with 422. Rights left out keep their value.'),
-				array('name' => 'customer_id',   'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer record (GET /customers) the account is linked to; left out, none.')
+				array('name' => 'customer_id',   'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The customer record (GET /customers) the account is linked to; left out, none. A customer has one account at most: 409 customer_taken when another account is linked to it.')
 			)
 		),
 
