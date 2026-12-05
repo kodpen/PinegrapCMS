@@ -556,6 +556,18 @@ function pg_oauth_resource_normalise($resource) {
 
 }
 
+// The resource a code's tokens are issued for (RFC 8707 2.2): the one the
+// authorization request named ($stored), or, when it named none, the one the
+// token request names ($asked, already checked and in the site's own
+// spelling). Empty when neither did: the token is good on every resource.
+function pg_oauth_issued_resource($stored, $asked) {
+
+	$stored = is_string($stored) ? $stored : '';
+
+	return ($stored !== '') ? $stored : (is_string($asked) ? $asked : '');
+
+}
+
 // The link that opens Claude's "Add custom connector" dialog with the name and
 // the MCP server address filled in, or '' when the address cannot be a
 // connector: Claude connects only to https. The address is passed exactly as

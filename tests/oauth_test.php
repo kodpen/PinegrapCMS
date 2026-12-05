@@ -394,3 +394,15 @@ function test_oauth_redirect_registration_refuses_a_backslash()
 	pg_assert_false(pg_oauth_redirect_uri_is_acceptable('cursor://anysphere.cursor-mcp\\oauth/cb'), 'backslash in an app address');
 	pg_assert_true(pg_oauth_redirect_uri_is_acceptable('https://claude.ai/api/mcp/auth_callback'), 'a plain address still passes');
 }
+
+// RFC 8707 2.2: the token is for the resource the token request names. A
+// code from an authorization request that named none was issued for every
+// resource of the site, whatever the token request asked for.
+function test_oauth_issued_resource()
+{
+	$mcp = 'https://site.com/mcp.php';
+	pg_assert_same($mcp, pg_oauth_issued_resource('', $mcp), 'named only on the token request');
+	pg_assert_same($mcp, pg_oauth_issued_resource($mcp, ''), 'named only on the authorization request');
+	pg_assert_same($mcp, pg_oauth_issued_resource($mcp, 'https://site.com/pinegrap/mcp.php'), 'the code keeps its own spelling');
+	pg_assert_same('', pg_oauth_issued_resource('', ''), 'named nowhere');
+}
