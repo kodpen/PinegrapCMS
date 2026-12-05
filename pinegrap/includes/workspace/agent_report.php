@@ -133,7 +133,8 @@ function ws_agent_context_size_check($raw)
 
 /**
  * Is a value one printable line of UTF-8 text of at most $max characters?
- * Pure.
+ * The line and paragraph separators (U+2028, U+2029) break a line as a
+ * newline does, though they are not control characters. Pure.
  *
  * @param string $text
  * @param int    $max
@@ -141,7 +142,7 @@ function ws_agent_context_size_check($raw)
  */
 function ws_agent_report_line_ok($text, $max)
 {
-    return (preg_match('//u', $text) === 1) && (mb_strlen($text) <= $max) && (preg_match('/[\p{C}]/u', $text) !== 1);
+    return (preg_match('//u', $text) === 1) && (mb_strlen($text) <= $max) && (preg_match('/[\p{C}\p{Zl}\p{Zp}]/u', $text) !== 1);
 }
 
 /**
@@ -568,11 +569,14 @@ function ws_agent_report_context_save($agent_id, $context, $now)
 
 /**
  * The brief's line that asks an application agent in an agent channel for
- * its model: when it never reported or its last report is older than
- * WS_AGENT_REPORT_ASK_AFTER. '' when the report is fresh, for another kind
- * of agent or outside an agent channel. English, as the brief is. Pure.
+ * its model: when it never reported, its last report is older than
+ * WS_AGENT_REPORT_ASK_AFTER, or its last report named no model (a report
+ * replaces the one before, so windows or a context sent alone leave the
+ * model empty while the report's time stays fresh). '' when the report is
+ * fresh and names a model, for another kind of agent or outside an agent
+ * channel. English, as the brief is. Pure.
  *
- * @param array $agent         the raw ws_agents row: kind, report_at
+ * @param array $agent         the raw ws_agents row: kind, report_at, report_model
  * @param bool  $agent_channel the request was asked in an agent channel
  * @param int   $now
  * @return string
@@ -585,7 +589,7 @@ function ws_agent_report_brief_line($agent, $agent_channel, $now)
 
     $at = (int) ($agent['report_at'] ?? 0);
 
-    if (($at > 0) && (((int) $now - $at) < WS_AGENT_REPORT_ASK_AFTER)) {
+    if (($at > 0) && (((int) $now - $at) < WS_AGENT_REPORT_ASK_AFTER) && (trim((string) ($agent['report_model'] ?? '')) !== '')) {
         return '';
     }
 
