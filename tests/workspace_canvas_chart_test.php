@@ -412,3 +412,23 @@ function test_workspace_canvas_chart_donut_slices_keep_their_shape()
 		}
 	}
 }
+
+// The axis labels of a drawing, bottom up.
+function workspace_canvas_chart_axis_words($svg)
+{
+	preg_match_all('/<text id="axis(?:-\d+)?"[^>]*>([^<]*)</', $svg, $found);
+
+	return $found[1];
+}
+
+function test_workspace_canvas_chart_axis_writes_its_steps_exactly()
+{
+	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'bar', 'title' => 'Rate', 'labels' => array('A', 'B'), 'values' => array(1.2, 0.5)))['chart'])['svg'];
+	pg_assert_same(array('0', '0.25', '0.50', '0.75', '1.00', '1.25', '1.50'), workspace_canvas_chart_axis_words($svg), 'steps of a quarter keep two decimals');
+
+	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(array('kind' => 'line', 'title' => 'Rate', 'format' => 'tr', 'labels' => array('A', 'B'), 'values' => array(0.04, 0.03)))['chart'])['svg'];
+	pg_assert_same(array('0', '0,01', '0,02', '0,03', '0,04', '0,05'), workspace_canvas_chart_axis_words($svg), 'small steps in the tr format');
+
+	$svg = ws_canvas_chart_svg(ws_canvas_chart_check(workspace_canvas_chart_ops()['bar'])['chart'])['svg'];
+	pg_assert_same(array('0', '10K', '20K', '30K', '40K'), workspace_canvas_chart_axis_words($svg), 'whole steps as before');
+}

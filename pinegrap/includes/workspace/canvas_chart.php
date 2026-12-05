@@ -319,15 +319,21 @@ function ws_canvas_chart_check($op)
 
 /**
  * A number as the chart writes it: whole below 10,000, else in thousands
- * with one decimal and K (en) or B (tr). Pure.
+ * with one decimal and K (en) or B (tr). An axis gives the decimals of its
+ * step, so every label below 10,000 is written exactly. Pure.
  *
- * @param float  $n
- * @param string $format en or tr
+ * @param float    $n
+ * @param string   $format   en or tr
+ * @param int|null $decimals the axis step's decimals, null for a value
  * @return string
  */
-function ws_canvas_chart_number($n, $format)
+function ws_canvas_chart_number($n, $format, $decimals = null)
 {
     $tr = ($format === 'tr');
+
+    if (($decimals !== null) && ($n < 10000)) {
+        return ($n == 0) ? '0' : number_format($n, $decimals, $tr ? ',' : '.', $tr ? '.' : ',');
+    }
 
     if ($n >= 10000) {
         $k = round($n / 1000, 1);
@@ -526,6 +532,11 @@ class WsCanvasChartDraw
         $m = $this->v['marks'];
         $step = ws_canvas_chart_step($max, $m['ticks_max']);
         $n = max(1, (int) ceil($max / $step - 1e-9));
+        $decimals = 0;
+
+        while (($decimals < 6) && (abs($step * pow(10, $decimals) - round($step * pow(10, $decimals))) > 1e-6)) {
+            $decimals++;
+        }
 
         // The largest value carries its label above it: leave a step free when it would end near the top gridline.
         if ($max > $step * ($n - 0.25)) {
@@ -535,7 +546,7 @@ class WsCanvasChartDraw
         for ($i = 0; $i <= $n; $i++) {
             $y = $bot - ($bot - $top) * $i / $n;
             $this->rect($i ? 'grid' : 'baseline', $x0, $i ? $y : $y - $m['baseline'] / 2, $x1 - $x0, $i ? $m['grid'] : $m['baseline'], $i ? $this->p['grid'] : $this->p['baseline']);
-            $this->text('axis', $x0 - 14, $y + 6, ws_canvas_chart_number($step * $i, $this->format), 'axis', null, 'end');
+            $this->text('axis', $x0 - 14, $y + 6, ws_canvas_chart_number($step * $i, $this->format, $decimals), 'axis', null, 'end');
         }
 
         return $step * $n;
