@@ -280,3 +280,19 @@ function test_mail_dkim_key_from_quoted_chunks_on_lines()
 	pg_assert_same(MAIL_HEALTH_KEY, pg_mail_dkim_key('"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOC" "AQ8AMIIBCgKCAQEAx1y2"'));
 	pg_assert_same('match', pg_mail_dkim_check(array("\"v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOC\"\t\"AQ8AMIIBCgKCAQEAx1y2\""), 'p=' . MAIL_HEALTH_KEY, 'smtp')['reason']);
 }
+
+// A mailbox provider's SMTP server sends from the provider's own servers: the
+// SPF record covers it by the provider's include, never by a: of the host.
+function test_mail_spf_provider_smtp_host_is_covered_by_its_include()
+{
+	$google = pg_mail_spf_expected('smtp', 'smtp.gmail.com');
+	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 include:_spf.google.com ~all'), $google, 'example.com')['state'], 'Google Workspace include covers smtp.gmail.com');
+
+	$line = pg_mail_spf_check(array('v=spf1 mx ~all'), $google, 'example.com');
+	pg_assert_same('not_named', $line['reason']);
+	pg_assert_same('v=spf1 mx include:_spf.google.com ~all', $line['copy'], 'the provider include is offered, not a:smtp.gmail.com');
+
+	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 include:spf.protection.outlook.com -all'), pg_mail_spf_expected('smtp', 'smtp.office365.com'), 'example.com')['state'], 'Microsoft 365');
+	pg_assert_same('ok', pg_mail_spf_check(array('v=spf1 include:_spf.yandex.net ~all'), pg_mail_spf_expected('smtp', 'smtp.yandex.com.tr'), 'example.com')['state'], 'Yandex');
+	pg_assert_same('v=spf1 include:_spf.google.com ~all', pg_mail_spf_check(array(), pg_mail_spf_expected('smtp', 'smtp-relay.gmail.com'), 'example.com')['copy']);
+}

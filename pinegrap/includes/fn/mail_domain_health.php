@@ -47,13 +47,39 @@ function pg_mail_spf_includes()
 }
 
 /**
+ * The SPF include a mailbox provider asks for when the site sends through
+ * its SMTP server: the mail leaves from the provider's servers, which a:
+ * of the host name does not cover.
+ *
+ * @return array SMTP host name => domains, any of which covers it
+ */
+function pg_mail_spf_smtp_includes()
+{
+    $google = array('_spf.google.com');
+    $microsoft = array('spf.protection.outlook.com');
+    $yandex = array('_spf.yandex.net');
+
+    return array(
+        'smtp.gmail.com'        => $google,
+        'smtp.googlemail.com'   => $google,
+        'smtp-relay.gmail.com'  => $google,
+        'smtp.office365.com'    => $microsoft,
+        'smtp-mail.outlook.com' => $microsoft,
+        'smtp.yandex.com'       => $yandex,
+        'smtp.yandex.ru'        => $yandex,
+        'smtp.yandex.com.tr'    => $yandex,
+    );
+}
+
+/**
  * What the SPF record must name for the way the site sends.
  *
  * @param string $transport  pg_mail_transport(): a service key or 'smtp'
  * @param string $smtp_host  the system SMTP host name, '' for mail() or a
  *                           connected account
  * @return array array('includes' => domains, 'host' => host name or '');
- *               both empty: any SPF record will do
+ *               a known provider's SMTP host has both, and its include is
+ *               offered; both empty: any SPF record will do
  */
 function pg_mail_spf_expected($transport, $smtp_host)
 {
@@ -71,7 +97,9 @@ function pg_mail_spf_expected($transport, $smtp_host)
         $host = '';
     }
 
-    return array('includes' => array(), 'host' => $host);
+    $smtp_includes = pg_mail_spf_smtp_includes();
+
+    return array('includes' => isset($smtp_includes[$host]) ? $smtp_includes[$host] : array(), 'host' => $host);
 }
 
 /**
