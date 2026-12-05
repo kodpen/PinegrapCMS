@@ -173,3 +173,34 @@ function test_image_editor_detach_place_under_add_sound()
 	pg_assert_same(array(null, 1), $r['picked'], 'the selected one detached without a menu');
 	pg_assert_same(array(array('pgie-trrow pgie-sndadd'), array('pgie-btn pgie-sndaddbtn')), $r['none'], 'no sound track to detach: no button');
 }
+
+// A clip whose sound is already a row on the same file and times is not
+// detached twice: refused with its own reason, left out of Detach from a
+// video, and its sound added once; a copy moved elsewhere does not count.
+function test_image_editor_detach_place_twice()
+{
+	$r = image_editor_groups_fx_node(
+		image_editor_detach_place_dom()
+		. 'window.matchMedia = function () { return { matches: false }; }; window.location = { origin: "" };' . "\n"
+		. 'var out = {}, same = [{ src: "/v.mp4", from: 0, to: 4000, start: 0 }], moved = [{ src: "/v.mp4", from: 0, to: 4000, start: 2000 }];' . "\n"
+		. 'out.why = [M.clipDetachWhy(C("a", { muted: true }), 1, same, 0), M.clipDetachWhy(C("a"), 1, moved, 0), M.clipDetachWhy(C("a"), 1, same, 3000), M.clipDetachWhy(C("a", { start: 1000 }), 1, same, 0), M.clipDetachWhy(C("a", { src: "/w.mp4" }), 1, same, 0), M.clipDetachWhy(C("a", { muted: true }), 1)];' . "\n"
+		. 'out.list = M.clipDetachList([C("a", { muted: true }), C("b", { src: "/w.mp4" })], same, 0).map(function (l) { return l.id; });' . "\n"
+		. 'var e = clipEditor([C("a")]); e.soundRow = function () { return N("div"); }; e.soundsUpdate = none;' . "\n"
+		. 'e.clipDetachHere("a"); e.clipDetachHere("a"); out.sounds = (e.doc.sounds || []).length; out.said = e.said;' . "\n"
+		. 'var x = N("div"); e.soundList(x); out.button = find(x, "pgie-snddetach").length;' . "\n"
+		. 'console.log(JSON.stringify(out));',
+		true,
+		array('_artboard', '_sound', '_video', '_clip')
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('detached', '', '', '', '', ''), $r['why'], 'refused only on the same file, cut and place on the timeline');
+	pg_assert_same(array('b'), $r['list'], 'Detach from a video leaves out the clip already detached');
+	pg_assert_same(1, $r['sounds'], 'pressed twice: one sound');
+	pg_assert_same(array('clipDetachDone'), $r['said'], 'the second press says it is already detached');
+	pg_assert_same(0, $r['button'], 'no Detach from a video once its only clip is detached');
+}
