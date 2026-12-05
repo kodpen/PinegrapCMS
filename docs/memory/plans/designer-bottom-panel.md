@@ -27,7 +27,7 @@ priority: 6
 
 ## Who builds it, in which order?
 - This plan's holder, the architect, marks lines `free`: a step is a coordinator's to give out only once its line above carries that word.
-- Every step changes `assets/css/style_designer.css` and `assets/js/style_designer.src.js`: each waits for the one before it, and BP1 waits while another open PR holds either file (on 2026-12-05: #13618 and the draft #13087).
+- Every step changes `assets/css/style_designer.css` and `assets/js/style_designer.src.js`: each waits for the one before it. Beside another open PR the files are held by function and rule block (`workflow/held-file-bundled-sources.md`): a step waits only for a PR that changes the bottom panel's own.
 - One worker and one PR a step, titled `[plan:designer-bottom-panel] BP<n> — <topic>`.
 - Sizes: S about 300 product lines, M one PR.
 - Every new text goes through `_sdT()` or `lang()` and `php tools/tr_add.php`; the bundles are built by the landing, never by a PR.
