@@ -656,12 +656,22 @@ var PgDesignerPublish = (function () {
             name.className = 'flex-grow-1 text-truncate';
             name.textContent = String(it.label || '');
             var line = document.createElement('span');
-            // A reason may be a sentence: it wraps, a short note does not.
-            line.className = 'small fg-secondary' + (it.tone === 'warning' ? ' text-end' : ' text-nowrap');
+            line.className = 'small fg-secondary text-nowrap';
             line.textContent = String(it.line || '');
             li.appendChild(ic);
-            li.appendChild(name);
-            if (line.textContent) li.appendChild(line);
+            if (it.tone === 'warning') {
+                // A reason is a sentence: it goes under the name and wraps.
+                var col = document.createElement('div');
+                col.className = 'flex-grow-1 min-w-0';
+                name.className = 'd-block text-truncate';
+                line.className = 'd-block small fg-secondary';
+                col.appendChild(name);
+                if (line.textContent) col.appendChild(line);
+                li.appendChild(col);
+            } else {
+                li.appendChild(name);
+                if (line.textContent) li.appendChild(line);
+            }
             list.appendChild(li);
         });
         box.appendChild(list);
@@ -789,6 +799,8 @@ var PgDesignerPublish = (function () {
             var rp = ans && ans.replace;
             if (rp && bridge && bridge.template && typeof bridge.template.apply === 'function') {
                 try { bridge.template.apply(rp); } catch (e) { if (window.console) console.error('[pg-publish]', e); }
+                // The result lists the pages under the names they are saved with.
+                current = bridge.rows() || current;
             }
             fn();
         });
@@ -927,13 +939,15 @@ var PgDesignerPublish = (function () {
                         // The versions go after the save is over: the
                         // editor takes the reply in first (baselines).
                         var vs = saved(p.versions, reply.pages);
-                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: rows };
+                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: current };
                         setTimeout(versionsNext, 0);
                         return !!(root && root.open);
                     }
                     busy(false);
                     if (!reply) return false;
-                    drawResult(outcome(rows, reply.pages, p.hold));
+                    // The rows as read after the set-up: "Make this the
+                    // site's design" may have renamed the tabs.
+                    drawResult(outcome(current, reply.pages, p.hold));
                     view(true);
                     return !!(root && root.open);
                 };
