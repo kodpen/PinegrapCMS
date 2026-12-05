@@ -676,11 +676,18 @@ function ws_group_remove($viewer, $group_id)
     }
 
     $holders = array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_group_access WHERE group_id = '" . $id . "' ORDER BY user_id"));
+    $order = ws_group_remove_order(ws_groups_all(), $id);
 
     db("UPDATE ws_channels SET group_id = '" . $parent_id . "' WHERE group_id = '" . $id . "'");
     db("UPDATE ws_channel_groups SET parent_id = '" . $parent_id . "' WHERE parent_id = '" . $id . "'");
     db("DELETE FROM ws_channel_group_access WHERE group_id = '" . $id . "'");
     db("DELETE FROM ws_channel_groups WHERE id = '" . $id . "'");
+
+    // The groups that moved up keep their sorts of the level below, which
+    // would read them in among the ones already there.
+    foreach ($order as $index => $sibling_id) {
+        db("UPDATE ws_channel_groups SET sort = '" . ($index + 1) . "' WHERE id = '" . (int) $sibling_id . "'");
+    }
 
     ws_groups_forget();
 
@@ -716,6 +723,44 @@ function ws_group_remove($viewer, $group_id)
     ));
 
     return array('ok' => true, 'error' => '', 'synced' => $synced);
+}
+
+/**
+ * The level a group is on once it is taken away, in order: the groups that
+ * were inside it take its place, in their own order.
+ *
+ * @param array[] $groups   ws_groups_all(), in its order
+ * @param int     $group_id
+ * @return int[] the group ids of that level; [] for a group not there
+ */
+function ws_group_remove_order($groups, $group_id)
+{
+    $group_id = (int) $group_id;
+
+    if (!isset($groups[$group_id])) {
+        return array();
+    }
+
+    $parent_id = (int) $groups[$group_id]['parent_id'];
+    $inside = array();
+
+    foreach ($groups as $id => $row) {
+        if ((int) $row['parent_id'] === $group_id) {
+            $inside[] = (int) $id;
+        }
+    }
+
+    $out = array();
+
+    foreach ($groups as $id => $row) {
+        if ((int) $id === $group_id) {
+            $out = array_merge($out, $inside);
+        } elseif ((int) $row['parent_id'] === $parent_id) {
+            $out[] = (int) $id;
+        }
+    }
+
+    return $out;
 }
 
 /**
