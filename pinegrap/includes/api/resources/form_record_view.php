@@ -517,7 +517,9 @@ function api_form_frame_parts($parts, $roles, $rich, $live_when) {
 
 		}
 
-		if (($role === 'body') && ($body_width === null)) {
+		// The body field's own part gives the width, whatever role the
+		// form gives that field.
+		if (($body !== null) && ($part['field'] === $body) && ($body_width === null)) {
 
 			$body_width = $part['px_width'];
 
