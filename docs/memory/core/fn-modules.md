@@ -105,7 +105,7 @@ description: Generated from the module field of the memory files: each includes/
 - `checkout_next_page`: [[checkout-step-next-page]]
 - `classic_style_design`: [[classic-style-design-files]], [[classic-style-folder-pages]], [[classic-style-to-design]], [[legacy-frame-split]]
 - `cloud_file_picker`: [[cloud-file-picker]], [[cloud-file-picker-onedrive]]
-- `cloudflare_tools`: [[cloudflare-image-vary-rule]], [[cloudflare-tools-failed-reads]], [[cloudflare-tools-token-refused]], [[panel-turkish-terms-2]]
+- `cloudflare_tools`: [[cloudflare-image-vary-rule]], [[cloudflare-image-vary-rule-plan]], [[cloudflare-tools-failed-reads]], [[cloudflare-tools-read-dates]], [[cloudflare-tools-token-refused]], [[panel-turkish-terms-2]]
 - `collection_pages`: [[collection-pages]], [[collection-pages-made]]
 - `collection_rows`: [[collection-rows]], [[collection-rows-delete-history]], [[collection-rows-list]], [[collection-rows-outside]], [[collection-rows-site-form]], [[collection-rows-writer]]
 - `collections`: [[collection-references]]
