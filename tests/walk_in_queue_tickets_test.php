@@ -283,3 +283,17 @@ function test_walk_in_queue_tickets_people_ahead_of_a_new_number_follow_the_call
 	pg_assert_same(1, pg_waiting_join_ahead($waiting, 's2', '', 0, $now, 600));
 	pg_assert_same(0, pg_waiting_join_ahead(array(), 's1', '', 0, $now, 600));
 }
+
+function test_walk_in_queue_tickets_an_early_booking_keeps_its_ahead_notice()
+{
+	// A number taken with a booking before its time stands at the booked
+	// time: walk-ins taken until then stand before it, so the few ahead at
+	// the take are no reason to drop its "almost your turn" message.
+	$now = 1764000000;
+
+	pg_assert_same(2, pg_waiting_take_notices(1, 3, 0, $now, 600), 'a walk-in with few ahead: the taken notice says it');
+	pg_assert_same(0, pg_waiting_take_notices(5, 3, 0, $now, 600), 'more ahead than the setting');
+	pg_assert_same(0, pg_waiting_take_notices(0, 3, $now + 3600, $now, 600), 'an early booking is told later');
+	pg_assert_same(2, pg_waiting_take_notices(0, 3, $now - 120, $now, 600), 'a booking whose time has come stands now');
+	pg_assert_same(2, pg_waiting_take_notices(0, 3, $now - 3600, $now, 600), 'a late booking stands at its arrival');
+}
