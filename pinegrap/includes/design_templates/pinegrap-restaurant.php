@@ -209,7 +209,11 @@ $restaurant_css = implode("\n", array(
 
 return array(
     'name'        => lang('Restaurant'),
-    'version'     => '1.0.3',
+    'version'     => '1.1.0',
+    // Switched on at the first Publish where they are off: the forms the
+    // reservation, private dining and contact pages are, the shop the gift
+    // cards are sold in, and the map of the getting-here page.
+    'features'    => array('forms', 'commerce', 'maps'),
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
