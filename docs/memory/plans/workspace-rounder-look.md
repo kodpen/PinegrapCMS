@@ -19,7 +19,7 @@ priority: 6
 
 ## Where is it drawn?
 - In words, every line numbered: `workspace/workspace-rounder-look-drawing.md` (R0 shared parts, R1 phone), `-drawing-2.md` (R2 wide, R3 timeline, R4 Board), `workspace/workspace-rounder-look-lists-drawing.md` (L1 to L4). A step builds its boards' lines, all of them.
-- The canvases the owner chose from stand in the agent channel (messages 274, 277, 282).
+- Not built from the channel's canvases (messages 274, 277, 282): `workflow/drawing-is-real.md`; the channel screen (head, tabs, messages, the catch-up line, the rail): `workspace/workspace-channel-drawing.md`, built by issue #13399.
 
 ## Which steps are there?
 - RL1 (M, `free`) Board R0: the tokens and the shared parts on the Design examples screen.

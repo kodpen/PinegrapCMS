@@ -22,7 +22,7 @@ description: Decisions made, workspace part 54 (2026-12-04 on): the Workspace's 
 - Owner, under the wide-screen drawing (message 280): "bu biraz daha gelişmeli. Timeline scroll yerine dikey gelebilirmi?"
 - Asked with canvas 282. His answer: "A: Dikey, kaydırma çubuğunun yerinde". Not chosen: "B: Dikey, kaydırma çubuğu da kalsın", "C: Yatay kalsın".
 - On a wide screen the timeline is one upright rail at the conversation's right edge, in place of the scrollbar: days from top to bottom, writers as coloured bars, the part on screen marked and dragged to move the conversation, the zoom buttons at its foot; its card opens beside it.
-- It replaces the well at the end of the tabs row (`decisions-made-workspace-46.md`); that entry's zoom, wheel, keyboard and card rules stay. On a phone it stays at the foot of Channel info.
+- It replaces the well at the end of the tabs row (`decisions-made-workspace-46.md`); that entry's zoom, wheel, keyboard and card rules stay. On a phone it stood at the foot of Channel info until 2026-12-05: now a thin rail at the conversation's edge (`decisions-made-workspace-57.md`).
 - Not built yet: `workspace/workspace-channel-timeline.md` describes the well as built.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/plans/workspace-rounder-look.md, docs/memory/workspace/workspace-channel-composer.md, docs/memory/workspace/workspace-channel-timeline.md
