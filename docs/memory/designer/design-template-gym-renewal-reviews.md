@@ -1,6 +1,6 @@
 ---
 name: design-template-gym-renewal-reviews
-description: Gym template 1.2.0 (TR19): Unlimited renewed monthly (the catalog's 'recurring' key), member reviews with stars, Buy a Membership in the footer, subscriptions, features
+description: Gym template 1.2.0 (TR19): Unlimited renewed monthly (a recurring catalog product), member reviews with stars, Buy a Membership in the footer, subscriptions, features
 module: designer
 ---
 
@@ -13,13 +13,13 @@ module: designer
 - `features`: `commerce`, `forms` ([[design-template-features]]). Version 1.1.3 → 1.2.0, a fifth highlight.
 
 ## How does a template product become recurring?
-- `'recurring' => array('period' => …, 'payments' => …)` in a catalog product, read by `_pg_tpl_recurring_columns()` (`includes/fn/designer.php`): `recurring` 1, `payment_period` (a name of the product screen's Payment Period list), `number_of_payments` (0 or left out: until cancelled; counts the first order), `start` 0 (first charge on the order day), the schedule not editable by the customer. A period outside the list leaves a plain product.
+- `'recurring' => array('period' => 'Monthly')` in a catalog product, read by `_pg_tpl_recurring_columns()` (`includes/fn/designer.php`, landed with the magazine's subscription, [[design-template-magazine-refresh]]): `recurring` 1, the period, `number_of_payments` 0 (until cancelled), `start` 0 (first charge on the order day), not shipped. The customer cannot edit the schedule (the column's default).
 - Renewals are store-run subscriptions ([[commerce/subscriptions]]): each paid renewal is an order, so `membership_days` extends the membership again; an unpaid one lapses through the membership job.
 
 ## What could not be checked?
 - No sandbox run: a renewal needs a payment driver that runs subscriptions; without one the product sells like a plan bought once at checkout.
 
 ## Which tests cover it?
-- `tests/design_template_product_kind_test.php` (`test_tpl_product_recurring_columns`); `…_gym_members_test.php` (the monthly product, footer link, comment ids); `…_gym_assembly_test.php` (version, features, highlights, `product_reviews` thread); `…_gym_test.php` (the footer's link only with the shop).
+- `…_gym_members_test.php` (the monthly product, footer link, comment ids); `…_gym_assembly_test.php` (version, features, highlights, `product_reviews` thread); `…_gym_test.php` (the footer's link only with the shop).
 
 Related: docs/memory/designer/design-template-gym.md

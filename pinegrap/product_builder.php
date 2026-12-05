@@ -2117,8 +2117,7 @@ function pg_pb_apply_form_template($group_id)
         // changes in the copy. Doing it in one pass leaves the copy's triggers
         // pointing at the template's field and option rows — a variant's form
         // reacting to a field that is not on it.
-        $field_map  = array();
-        $option_map = array();
+        $field_map = array();
 
         /* pass 1 — fields */
         foreach ($template_fields as $template_field) {
@@ -2139,64 +2138,11 @@ function pg_pb_apply_form_template($group_id)
             $result['fields']++;
         }
 
-        /* pass 2 — options */
-        foreach ($template_fields as $template_field) {
-
-            $template_field_id = (int) $template_field['id'];
-
-            $options = db_items(
-                "SELECT *
-                FROM form_field_options
-                WHERE form_field_id = '$template_field_id'
-                ORDER BY sort_order, id");
-
-            foreach ($options as $option) {
-
-                $overrides = array(
-                    'form_field_id'    => $field_map[$template_field_id],
-                    'product_id'       => $product_id,
-                    'product_group_id' => 0,
-                );
-
-                // An option can point at another field on the same form. Remap
-                // it, or drop it if that field is not part of the template.
-                if (array_key_exists('target_form_field_id', $option) && (int) $option['target_form_field_id']) {
-                    $target = (int) $option['target_form_field_id'];
-                    $overrides['target_form_field_id'] = isset($field_map[$target]) ? $field_map[$target] : 0;
-                }
-
-                $option_map[(int) $option['id']] = pg_pb_insert_row(
-                    'form_field_options',
-                    pg_pb_copy_row($option, $overrides));
-            }
-        }
-
-        /* pass 3 — triggers */
-        foreach ($template_fields as $template_field) {
-
-            $triggers = db_items(
-                "SELECT *
-                FROM target_options
-                WHERE trigger_form_field_id = '" . (int) $template_field['id'] . "'");
-
-            foreach ($triggers as $trigger) {
-
-                $trigger_option = (int) $trigger['trigger_option_id'];
-
-                if (!isset($option_map[$trigger_option])) {
-                    continue;
-                }
-
-                pg_pb_insert_row('target_options', pg_pb_copy_row(
-                    $trigger,
-                    array(
-                        'trigger_form_field_id' => $field_map[(int) $template_field['id']],
-                        'trigger_option_id'     => $option_map[$trigger_option],
-                        'product_id'            => $product_id,
-                        'product_group_id'      => 0,
-                    )));
-            }
-        }
+        /* passes 2 and 3 — options, then the triggers through the option map */
+        pg_cf_copy_field_choices(array_keys($field_map), $field_map, array(
+            'product_id'       => $product_id,
+            'product_group_id' => 0,
+        ));
 
         // The four settings that live next to the fields. A product with rows
         // but form = 0 renders nothing, which reads as "the template did not

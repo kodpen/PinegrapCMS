@@ -582,7 +582,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $categorie
     $bake_links = array();
     foreach ($categories as $key => $c) $bake_links[] = $link($c['title'], '{{page:bakes}}#bky-cat-' . $key, $plain);
     $bake_links[] = $link(lang('Celebration Cakes'), '{{page:cakes}}', $plain);
-    $class_links = array($link(lang('Baking Classes'), '{{page:classes}}', $plain));
+    $class_links = array($link(lang('Baking Classes'), '{{page:classes}}', $plain), $link(lang('Workshop Calendar'), '{{page:workshops}}', $plain));
     foreach ($levels as $title) $class_links[] = $link($title, '{{page:classes}}?' . $query(array('level' => $title)), $plain);
     $social = function ($name, $label) use ($el, $icon, $attr) {
         return $el('a', 'link-body-emphasis fs-5', $label, array($icon($name)), array('href' => '#', '_attrs' => array($attr('aria-label', $label))));

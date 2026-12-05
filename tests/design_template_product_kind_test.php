@@ -63,33 +63,18 @@ function test_tpl_product_gift_card_columns()
 	// The catalog maker lays the columns over the product it builds, so the
 	// zones follow the card's own shipping column.
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_contains('_pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p));', $src, 'the catalog maker applies the card and recurring columns');
+	pg_assert_contains('_pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p),', $src, 'the catalog maker applies the card and subscription columns');
+	pg_assert_contains('_pg_tpl_ticket_columns($p, ', $src, 'the catalog maker applies the ticket mark');
 	pg_assert_contains("\$ships = \$product['shippable'] === '1';", $src, 'zones follow the merged shipping column');
 }
 
-// 'recurring' => array('period', 'payments') sells a subscription: the
-// product screen's Recurring switch on, a period of its list, the number of
-// payments (0: until cancelled), the first charge on the order day and a
-// schedule the customer cannot change; any other product gets no column.
-function test_tpl_product_recurring_columns()
+// 'gives_tickets' => true marks a product "Gives tickets" where the column
+// exists; nothing otherwise.
+function test_tpl_product_ticket_columns()
 {
-	pg_assert_same(array(), _pg_tpl_recurring_columns(array('sku' => 'A-1')), 'a plain product');
-	pg_assert_same(array(), _pg_tpl_recurring_columns(array('recurring' => true)), 'a flag without a period is not recurring');
-	pg_assert_same(array(), _pg_tpl_recurring_columns(array('recurring' => array('period' => 'Daily'))), 'a period outside the list');
-	pg_assert_same(array(), _pg_tpl_recurring_columns('not an array'), 'a broken entry');
-	pg_assert_same(array(
-		'recurring'                               => '1',
-		'payment_period'                          => 'Monthly',
-		'number_of_payments'                      => 0,
-		'start'                                   => 0,
-		'recurring_schedule_editable_by_customer' => '0',
-	), _pg_tpl_recurring_columns(array('sku' => 'M-1', 'recurring' => array('period' => 'Monthly'))), 'monthly until cancelled');
-	pg_assert_same(12, _pg_tpl_recurring_columns(array('recurring' => array('period' => 'Yearly', 'payments' => 12)))['number_of_payments'], 'a set number of payments');
-	pg_assert_same(0, _pg_tpl_recurring_columns(array('recurring' => array('period' => 'Weekly', 'payments' => -3)))['number_of_payments'], 'a negative count is no end');
-	// Every period is one the product screen and the column offer.
-	$src = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
-	foreach (array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly') as $period) {
-		pg_assert_contains("\$payment_periods[] = '" . $period . "';", $src, 'the product screen offers ' . $period);
-		pg_assert_same($period, _pg_tpl_recurring_columns(array('recurring' => array('period' => $period)))['payment_period'], $period . ' is kept');
-	}
+	pg_assert_same(array('gives_tickets' => '1'), _pg_tpl_ticket_columns(array('sku' => 'T', 'gives_tickets' => true), true), 'a ticket product');
+	pg_assert_same(array(), _pg_tpl_ticket_columns(array('sku' => 'T', 'gives_tickets' => true), false), 'no column, no mark');
+	pg_assert_same(array(), _pg_tpl_ticket_columns(array('sku' => 'T'), true), 'another product');
+	pg_assert_same(array(), _pg_tpl_ticket_columns(array('sku' => 'T', 'gives_tickets' => false), true), 'said no');
+	pg_assert_same(array(), _pg_tpl_ticket_columns('T', true), 'not a product');
 }

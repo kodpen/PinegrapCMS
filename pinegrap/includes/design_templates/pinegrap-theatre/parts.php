@@ -708,8 +708,11 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
 // The footer, on a dark band: the theatre in a sentence, how to reach it
 // and its profiles, the season by state, the productions by genre, the
 // audience's pages and the theatre's pages; at the bottom the year, the
-// site's name and the theatre's standing.
+// site's name and the theatre's standing. The shop's tickets, gift cards
+// and gifts are linked only while the shop is on when the template opens,
+// so a site without the shop has no dead link.
 $footer = function () use ($el, $para, $link, $icon, $span, $heading, $theatre, $production_statuses, $genre_titles, $query, $attr) {
+    $shop_on = defined('ECOMMERCE') && ECOMMERCE;
     $plain = 'link-body-emphasis text-decoration-none';
     $list = function ($links) use ($el) {
         $items = array();
@@ -758,27 +761,35 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $theatre, 
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Audience Links'), array(
                     $heading('h2', lang('Your Visit'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('What\'s On'), '{{page:whats_on}}', $plain),
+                        $link(lang('Theatre Calendar'), '{{page:calendar}}', $plain),
+                    ), $shop_on ? array(
+                        $link(lang('Tickets'), '{{page:tickets}}', $plain),
+                        $link(lang('Gift Cards'), '{{page:tickets}}#th-gift-cards', $plain),
+                    ) : array(), array(
                         $link(lang('Plan Your Visit'), '{{page:visit}}', $plain),
                         $link(lang('Access Performances'), '{{page:visit}}#th-access', $plain),
                         $link(lang('Learning'), '{{page:learning}}', $plain),
                         $link(lang('Book a School Workshop'), '{{page:school_group}}', $plain),
                         $link(lang('FAQ'), '{{page:faq}}', $plain),
-                    )),
+                    ))),
                 )),
                 $el('div', 'col-6 col-md-3 col-lg-2', lang('Footer Links'), array(
                     $heading('h2', lang('The Theatre'), 'h6 text-uppercase small fw-bold mb-3'),
-                    $list(array(
+                    $list(array_merge(array(
                         $link(lang('About Us'), '{{page:about}}', $plain),
                         $link(lang('Support Us'), '{{page:support}}', $plain),
+                    ), $shop_on ? array(
+                        $link(lang('Make a Gift'), '{{page:friends}}#th-gifts', $plain),
+                    ) : array(), array(
                         $link(lang('Hire a Space'), '{{page:hire}}', $plain),
                         $link(lang('News'), '{{page:blog}}', $plain),
                         $link(lang('Newsletter'), '{{page:newsletter}}', $plain),
                         $link(lang('Contact Us'), '{{page:contact}}', $plain),
                         $link(lang('My Account'), '{{page:my_account}}', $plain),
                         $link(lang('Privacy Policy'), '{{page:privacy}}', $plain),
-                    )),
+                    ))),
                 )),
             )),
             $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(

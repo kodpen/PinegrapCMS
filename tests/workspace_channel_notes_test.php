@@ -403,6 +403,28 @@ function test_workspace_channel_notes_word_fields()
 	pg_assert_same('Q1 plan.docx', pg_note_docx_name($fine['title'], 0), 'the file is named after the title, its spaces joined');
 }
 
+// A title that reads like another kind of file ("config.php") still names a
+// Word file the channel takes: its dots go, only for a name it would refuse.
+function test_workspace_channel_notes_word_send_name()
+{
+	if (!function_exists('pg_note_docx_name')) {
+		return;
+	}
+
+	foreach (array('config.php', 'index.html', 'deploy.sh', 'Notes on .htaccess', 'macro.docm', 'x.svg') as $title) {
+		$name = ws_note_word_send_name($title, 5);
+
+		pg_assert_false(ws_upload_refused($name), $title . ' names a file the channel takes: ' . $name);
+		pg_assert_same('.docx', substr($name, -5), $title . ' stays a Word file');
+	}
+
+	pg_assert_same('config_php.docx', ws_note_word_send_name('config.php', 5), 'the dot of the title becomes an underscore');
+	pg_assert_same('v2.3 plan.docx', ws_note_word_send_name('v2.3 plan', 5), 'a name the channel takes is kept as it is');
+	pg_assert_same('note-5.docx', ws_note_word_send_name('///', 5), 'an empty name is the note\'s');
+	pg_assert_contains('ws_note_word_send_name(', ws_channel_notes_test_source('ws_note_card_word'), 'the card\'s Send as Word names the file so');
+	pg_assert_contains('ws_note_word_send_name(', ws_channel_notes_test_source('ws_note_channel_word'), 'the window\'s too');
+}
+
 // The action, the screen and direct messages know Send as Word.
 function test_workspace_channel_notes_word_action()
 {
