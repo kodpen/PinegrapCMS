@@ -382,3 +382,16 @@ function test_campaign_profile_switch_tick_locked()
 	pg_assert_true(strpos($tick, 'pg_profile_flow_switch_state()', $claim) !== false, 'the state read again under the lock');
 	pg_assert_true(substr_count($tick, 'pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK)') >= 2, 'given back on both ways out');
 }
+
+// Inside the window the profile's campaign is found by the address or by the
+// contact: a profile writes to the order's contact's address, which may not
+// be the billing address the event's person reads; before, such an order
+// caught at the switch was mailed by the profile and by the flow.
+function test_campaign_profile_switch_mailed_person_sql()
+{
+	pg_assert_same("(r.email_address = 'ayse@example.org' OR r.contact_id = '12')", pg_profile_flow_event_person_sql('ayse@example.org', 12));
+	pg_assert_same("(r.email_address = 'ayse@example.org')", pg_profile_flow_event_person_sql('ayse@example.org', 0), 'no contact');
+	pg_assert_same("(r.contact_id = '12')", pg_profile_flow_event_person_sql('', 12), 'no address');
+	pg_assert_same('', pg_profile_flow_event_person_sql('', 0), 'nobody: nothing to find');
+	pg_assert_same("(r.email_address = 'o\\'neil@example.org')", pg_profile_flow_event_person_sql("o'neil@example.org", 0), 'escaped');
+}
