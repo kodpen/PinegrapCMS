@@ -6623,6 +6623,7 @@ function pg_image_editor_strings_clip()
         'clipDetachSpeed' => lang('The sound is detached only at 1× speed: set the clip\'s speed to 1× first.'),
         'clipDetachLocked' => lang('Unlock the clip to detach its sound.'),
         'clipDetachFull'  => lang('This canvas already holds {max} sounds: delete one to detach another.'),
+        'clipDetachDone'  => lang('This clip\'s sound is already detached: it is a row under Sounds.'),
         'clipReplace'     => lang('Replace'),
         'clipBroken'      => lang('This video could not be opened in this browser.'),
         'clipNote'        => lang('The video plays with the play bar in the Animate tool. A saved picture shows its frame at the source in.'),
