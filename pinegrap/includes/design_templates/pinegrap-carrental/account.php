@@ -137,6 +137,7 @@ $account_pages[] = array(
                     $staff_shortcut('bi-journal-text', lang('New Article'), lang('Write for the Road Trip Journal; the post appears there as soon as you send it.'), '{{page:blog_new}}'),
                     $staff_shortcut('bi-chat-dots', lang('All Conversations'), lang('Every message from the contact page. Answer below each one.'), '{{page:inbox}}'),
                     $staff_shortcut('bi-person-lines-fill', lang('Add to the Staff Directory'), lang('Add a colleague to the directory renters see.'), '{{page:staff_entry}}'),
+                    $staff_shortcut('bi-geo-alt', lang('Add a Desk'), lang('Add a pick-up desk to the map on the locations page, with its hours and the way there.'), '{{page:place_entry}}'),
                 ), '4'),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Access Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
@@ -244,6 +245,35 @@ $account_pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
+    ));
+
+// The desks on the locations page's map (its Desks list): the coordinates
+// come from the two number fields, the rest from the fields' names (name,
+// address, hours, phone). The three desks of the template are written in
+// when the form is made, so the map does not open empty.
+$desk_records = array();
+foreach ($locations as $l) {
+    $desk_hours = array();
+    foreach ($l['hours'] as $d) $desk_hours[] = $d[0] . ' ' . $d[1];
+    $desk_records[] = array(
+        'name'         => $l['title'],
+        'address'      => $l['address'],
+        'hours'        => implode(', ', $desk_hours),
+        'phone'        => $company['phone'],
+        'latitude'     => $l['lat'],
+        'longitude'    => $l['lng'],
+        'getting_here' => $l['way'],
+    );
+}
+$account_pages[] = $staff_form_page('place_entry', lang('add-a-desk'), lang('Add a Desk'),
+    lang('Each desk is a card on the locations page, and a marker once the map is on.'), 'place_form',
+    array(
+        'form_name'            => lang('Rental Desks'),
+        'collection'           => 1,
+        'schema_type'          => 'ItemPage',
+        'confirmation_message' => lang('The desk is on the locations page.'),
+        'confirmation_page_id' => '{{tab:locations}}',
+        'sample_records'       => $desk_records,
     ));
 
 // ── Account e-mails ─────────────────────────────────────────────────────
@@ -580,6 +610,30 @@ $account_widgets = array(
                 $col(array($field('cr-staff-phone', lang('Phone'), $input('cr-staff-phone', 'tel', 'phone', 'off', false))), '6'),
             ), '3'),
             $field('cr-staff-bio', lang('A few words'), $textarea('cr-staff-bio', 'bio', 3, false)),
+            $submit(lang('Add'), 'btn btn-primary rounded-pill px-4'),
+            $loop(array()),
+        )),
+    ),
+
+    // A pick-up desk: its name, address, hours and phone as the map's cards
+    // show them, its latitude and longitude for the marker, and the way
+    // there.
+    'place_form' => array(
+        'page'   => 'place_entry',
+        'slug'   => 'form',
+        'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
+        'tree'   => $widget_root(array(
+            $row(array(
+                $col(array($field('cr-place-name', lang('Name'), $input('cr-place-name', 'text', 'name', 'off'))), '6'),
+                $col(array($field('cr-place-phone', lang('Phone'), $input('cr-place-phone', 'tel', 'phone', 'off', false))), '6'),
+                $col(array($field('cr-place-address', lang('Address'), $input('cr-place-address', 'text', 'address', 'off'))), '12'),
+                $col(array($field('cr-place-hours', lang('Opening hours'), $input('cr-place-hours', 'text', 'hours', 'off', false))), '12'),
+                $col(array($field('cr-place-lat', lang('Latitude'), $input('cr-place-lat', 'number', 'latitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-90'), $attr('max', '90'))))), '6'),
+                $col(array($field('cr-place-lng', lang('Longitude'), $input('cr-place-lng', 'number', 'longitude', 'off', false, array('kind' => 'number'),
+                    array($attr('step', 'any'), $attr('min', '-180'), $attr('max', '180'))))), '6'),
+            ), '3'),
+            $field('cr-place-way', lang('How to get here'), $textarea('cr-place-way', 'getting_here', 2, false)),
             $submit(lang('Add'), 'btn btn-primary rounded-pill px-4'),
             $loop(array()),
         )),

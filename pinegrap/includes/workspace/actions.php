@@ -3157,6 +3157,19 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('message' => $payload ? $payload[0] : null));
 
+        // What a delete for everyone would say before it is asked: the
+        // tasks that keep the message's file (ws_message_delete_check()).
+        case 'ws_delete_check':
+            $message = ws_message((int) ($request['message_id'] ?? 0));
+
+            if (!$message) {
+                return ws_action_error(lang('That message could not be found.'));
+            }
+
+            $checked = ws_message_delete_check($viewer, $message);
+
+            return $checked['ok'] ? ws_action_ok(array('kept' => $checked['kept'])) : ws_action_error($checked['error']);
+
         case 'ws_delete':
             $message = ws_message((int) ($request['message_id'] ?? 0));
 
