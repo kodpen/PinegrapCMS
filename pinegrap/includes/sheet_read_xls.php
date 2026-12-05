@@ -19,7 +19,7 @@
  *   number format read from the file in full (the library cannot decode a
  *   format stored as UTF-16, as Excel and other writers store them).
  * - A boolean, an error and the result of a formula are told apart, and a
- *   LABEL or a formula's text is decoded from the workbook's code page.
+ *   LABEL, RSTRING or a formula's text is decoded from the workbook's code page.
  *
  * Loaded by pg_sheet_xls_load() after excel_reader2.php.
  *
@@ -296,6 +296,12 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
      * damaged file, not a row to pad out to 65,536 cells.
      */
     const PG_MAX_COLUMNS = 256;
+
+    /**
+     * The RSTRING record, a cell of styled text (Excel 5 and 95, and other
+     * writers), which the library does not know.
+     */
+    const PG_RSTRING = 0xD6;
 
     /**
      * @param int $wanted which worksheet to read, 0 for the first
@@ -622,6 +628,9 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
                     break;
 
                 case SPREADSHEET_EXCEL_READER_TYPE_LABEL:
+                case self::PG_RSTRING:
+                    // A rich text cell (RSTRING) starts as a LABEL does; its
+                    // formatting runs after the text are not read.
                     $this->pg_cells[$row][$column] = 's' . ($biff8 ? $this->pg_unicode($record, 6, false) : $this->pg_bytes(substr($record, 8, ord($record[6]) | (ord($record[7]) << 8))));
                     break;
             }
@@ -665,7 +674,7 @@ class Pg_Sheet_Xls_Reader extends Spreadsheet_Excel_Reader
 
         $cells = array(
             SPREADSHEET_EXCEL_READER_TYPE_NUMBER, SPREADSHEET_EXCEL_READER_TYPE_RK, SPREADSHEET_EXCEL_READER_TYPE_RK2,
-            SPREADSHEET_EXCEL_READER_TYPE_LABELSST, SPREADSHEET_EXCEL_READER_TYPE_LABEL, SPREADSHEET_EXCEL_READER_TYPE_BOOLERR,
+            SPREADSHEET_EXCEL_READER_TYPE_LABELSST, SPREADSHEET_EXCEL_READER_TYPE_LABEL, self::PG_RSTRING, SPREADSHEET_EXCEL_READER_TYPE_BOOLERR,
             SPREADSHEET_EXCEL_READER_TYPE_FORMULA, SPREADSHEET_EXCEL_READER_TYPE_FORMULA2,
         );
 

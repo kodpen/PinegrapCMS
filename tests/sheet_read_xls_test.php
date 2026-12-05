@@ -509,3 +509,24 @@ function test_sheet_read_xls_refuses_a_column_past_iv()
 	pg_assert_same('', $error, 'column IV is read');
 	pg_assert_same(array(1 => array(256, '5'), 2 => array(256, '6')), $read, 'the last column');
 }
+
+// -- rich text cells -----------------------------------------------------------
+
+// A cell of styled text written in its own RSTRING record (Excel 5 and 95,
+// and some other writers) rather than through the shared strings. The
+// library does not know the record, so the cell read empty; PHPExcel and
+// LibreOffice read its text.
+function test_sheet_read_xls_rich_text_cell()
+{
+	$cells = array(
+		sheet_read_xls_test_record(0xD6, pack('vvvvC', 0, 0, 16, 7, 0) . mb_convert_encoding('Ödeme X', 'ISO-8859-1', 'UTF-8') . pack('vvvvv', 2, 0, 1, 4, 2)),
+		sheet_read_xls_test_record(0xD6, pack('vvvvC', 1, 0, 16, 5, 1) . mb_convert_encoding('Şubat', 'UTF-16LE', 'UTF-8') . pack('vvv', 1, 0, 1)),
+	);
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book('', $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => 'Ödeme X', 2 => 'Şubat'), $read, 'each rich text cell');
+}
