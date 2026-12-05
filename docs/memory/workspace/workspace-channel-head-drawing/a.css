@@ -1,6 +1,0 @@
-/* Head and tabs stand on the conversation's surface: no card of their own. */
-.ws-channel-card { background: none; border-color: transparent; box-shadow: none; }
-/* A head icon button is the rounder scope's 30 px circle. */
-.ws-head-actions .pg-icon-button { width: var(--pg-icon-button-round); height: var(--pg-icon-button-round); }
-/* A bubble takes the look's card fill, one small step above the surface. */
-.ws-msg-bubble { background: var(--pg-surface-inset); }

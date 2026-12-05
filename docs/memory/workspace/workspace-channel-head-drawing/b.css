@@ -1,5 +1,0 @@
-/* The chosen tab, the chosen side row and the channel's tile take the Workspace's tone, by the icon tile's recipe. */
-.ws-tabs .pg-seg-item.active, .ws-channel-link.active { background: color-mix(in srgb, var(--pg-tone-violet) var(--pg-tint-to), transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone-violet) var(--pg-tint-line), transparent); }
-.ws-head-icon { border-radius: var(--pg-radius-round); background: color-mix(in srgb, var(--pg-tone-violet) var(--pg-tint-to), transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-tone-violet) var(--pg-tint-line), transparent); color: var(--pg-tone-violet); }
-/* A head icon button shows the look's quiet fill at rest. */
-.ws-head-actions .pg-icon-button { background: var(--pg-quiet); }

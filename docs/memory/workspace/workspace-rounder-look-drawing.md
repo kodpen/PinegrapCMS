@@ -6,7 +6,7 @@ description: Drawing in words of the Workspace's rounder look, part 1: board R0 
 ## What is it?
 - The drawings the owner chose (2026-12-04: canvas in agent channel message 274 for the phone, poll answer in message 278 for the writing box; `workflow/decisions-made-workspace-54.md`), line by line. Built by plan `plans/workspace-rounder-look.md`. The wide screen and the timeline: `workspace-rounder-look-drawing-2.md`.
 - Only corners, sizes and the order of controls in a row change. Every label, action and right stays.
-- No fill or colour is taken from the canvases: theirs are not the look's. The channel's head, tabs and bubble: `workspace-channel-head-drawing.md`.
+- No fill or colour is taken from the canvases: theirs are not the look's. The channel screen (head, tabs, messages with no bubble, the rail): `workspace-channel-drawing.md`.
 
 ## Board R0: the shared parts (step RL1)
 1. A button, a search field and a select standing in a row: corner 999 px. A button's height and text size stay the look's.
