@@ -360,6 +360,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-164.md: Where are the rules and the earlier parts?
 - decisions-made-product-164.md: Does Import Tracking Numbers mark the order's lines shipped? (owner, 2026-12-05, agent channel poll 44, message 528)
 - decisions-made-product-164.md: What are the architect's readings, not his words?
+- decisions-made-product-165.md: Where are the rules and the earlier parts?
+- decisions-made-product-165.md: Does an erasure wait for the download link of an information answer? (owner, 2026-12-05, agent channel poll 48, message 575)
+- decisions-made-product-165.md: What are the architect's readings, not his words?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
@@ -971,6 +974,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-62.md: Is what a cancel puts back stored on the line? (owner, 2026-12-02, agent channel poll 23, message 345)
 - decisions-made-schema-63.md: Where are the rules and the earlier parts?
 - decisions-made-schema-63.md: Does an order line keep its pre-order date? (owner, 2026-12-04, agent channel message 415)
+- decisions-made-schema-64.md: Where are the rules and the earlier parts?
+- decisions-made-schema-64.md: How many decimals does an ERP document's exchange rate keep? (owner, 2026-12-05, agent channel poll 49, message 580)
+- decisions-made-schema-64.md: What are the architect's readings, not his words?
+- decisions-made-schema-65.md: Where are the rules and the earlier parts?
+- decisions-made-schema-65.md: What does applying a stock count do with movements made while it was open? (owner, 2026-12-05, agent channel poll 47, message 574)
+- decisions-made-schema-65.md: What are the architect's readings, not his words?
 - decisions-made-schema-7.md: Where are the rules and the earlier parts?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
