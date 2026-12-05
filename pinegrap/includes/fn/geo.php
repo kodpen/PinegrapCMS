@@ -91,22 +91,65 @@ function pg_geo_db_source_urls($now)
 
 /**
  * Whether the general job should fetch the database now: a feature needs it,
- * and there is none or it is not this month's, and the last attempt was more
- * than twelve hours ago. Costs a stat and a small file read.
+ * there is no copy of this month's list, and no download was tried in the
+ * last twelve hours (a failing source is not asked on every tick). A design
+ * that shows an element by the visitor's country (__audience_country,
+ * includes/fn/page_audience.php) needs it too; the page trees are read for
+ * that only once the cheap checks would fetch.
  */
 function pg_geo_db_due()
 {
-    if (!pg_geo_db_needed()) {
-        return false;
-    }
-
     $meta = pg_geo_db_meta();
 
-    if (is_array($meta) && (($meta['version'] ?? '') === pg_geo_db_month(time()))) {
+    return pg_geo_db_due_by(
+        pg_geo_db_needed(),
+        is_array($meta) && (($meta['version'] ?? '') === pg_geo_db_month(time())),
+        pg_geo_db_tried_recently(),
+        'pg_geo_db_design_reads_country');
+}
+
+/**
+ * pg_geo_db_due() from what it reads. Pure but for $design_reads, which is
+ * called only when the settings ask for nothing, the copy is not this
+ * month's and no download was tried in twelve hours.
+ *
+ * @param bool     $needed         a setting reads the visitor's country
+ * @param bool     $current        the copy is this month's
+ * @param bool     $tried_recently a download was tried in twelve hours
+ * @param callable $design_reads   whether a design reads the country
+ * @return bool
+ */
+function pg_geo_db_due_by($needed, $current, $tried_recently, $design_reads)
+{
+    if ($current || $tried_recently) {
         return false;
     }
 
-    return !pg_geo_db_tried_recently();
+    return $needed || (bool) call_user_func($design_reads);
+}
+
+/**
+ * Whether a page or a shared component outside the recycle bin carries an
+ * audience condition on the visitor's country: one LIKE over the trees each,
+ * stopped at the first match. The token is stored as the condition's text,
+ * so a tree that names it in another value only costs a monthly download.
+ */
+function pg_geo_db_design_reads_country()
+{
+    $like = "LIKE '%\\_\\_audience\\_country%'";
+    $not_binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
+
+    if (function_exists('pg_page_tree_sql_expr')
+        && db_value(
+            "SELECT page.page_id
+             FROM page
+             INNER JOIN style ON page.page_style = style.style_id
+             WHERE " . pg_page_tree_sql_expr() . " " . $like . $not_binned . "
+             LIMIT 1")) {
+        return true;
+    }
+
+    return (bool) db_value("SELECT id FROM shared_components WHERE tree_json " . $like . " LIMIT 1");
 }
 
 /**

@@ -23,4 +23,4 @@ description: pg_geo_country() (includes/geo.php): edge header, server module or 
 - `meta.json` names the current pair `country-<stamp>-4.dat` / `-6.dat` (16-byte `PGGEO1` header, sorted fixed-size records). The new pair is written first and `meta.json` last by `rename()` (retried on Windows while a reader holds it); older pairs are deleted after, so a request reading the old pair keeps reading it. `refresh.lock` (`flock`, `pg_geo_db_refresh_lock()`) lets one refresh run at a time; a lock file that cannot be opened is a folder that cannot be written and the refresh fails with that reason, while only a lock held by another request answers "busy" (before #5975 every unwritable folder read as "being downloaded by another request").
 - Tests: `tests/geo_test.php`.
 
-Related: docs/memory/waf/waf-country-restriction.md
+Related: docs/memory/waf/waf-country-restriction.md, geo-db-audience-country.md (#13781)
