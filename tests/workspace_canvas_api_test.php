@@ -266,3 +266,12 @@ function test_workspace_canvas_one_writes_hold_claude()
 		pg_assert_contains('ws_api_canvas_one_write_target(', ws_test_canvas_one_body($name), $name . ' goes through the write target');
 	}
 }
+
+// A dry run says what the bind would do: a new binding is created, a bound
+// table's access updated.
+function test_workspace_canvas_one_bind_dry_run_word()
+{
+	pg_assert_same('created', ws_api_canvas_bind_would(null));
+	pg_assert_same('updated', ws_api_canvas_bind_would(array('access' => 'read')));
+	pg_assert_contains('api_dry_run_stop(ws_api_canvas_bind_would(', ws_test_canvas_one_body('ws_api_canvases_tables_bind'), 'the bind route says it');
+}

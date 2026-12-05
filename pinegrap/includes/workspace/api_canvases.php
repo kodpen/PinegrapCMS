@@ -511,7 +511,7 @@ function ws_api_canvases_tables_bind($params)
         ws_api_canvas_table_fail($code);
     }
 
-    api_dry_run_stop('updated', 'workspace_canvas_table', array(
+    api_dry_run_stop(ws_api_canvas_bind_would(ws_canvas_table_binding((int) $message['id'], $table_id)), 'workspace_canvas_table', array(
         'canvas_id' => (int) $message['id'],
         'table_id'  => $table_id,
         'access'    => $access,
@@ -560,6 +560,18 @@ function ws_api_canvases_tables_unbind($params)
     }
 
     api_ok(ws_api_canvas_one_present($viewer, ws_message($message['id'])));
+}
+
+/**
+ * What a bind would do, as its dry run says it: a table not bound yet is
+ * bound anew, a bound one has its access changed. Pure.
+ *
+ * @param array|null $bound ws_canvas_table_binding(), null when not bound
+ * @return string created | updated
+ */
+function ws_api_canvas_bind_would($bound)
+{
+    return $bound ? 'updated' : 'created';
 }
 
 /**
