@@ -1017,7 +1017,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
 
     // A channel's Data table card in the conversation (wtable_card.php).
     if (function_exists('ws_wtable_card_js_strings')) {
-        $strings = array_merge($strings, ws_wtable_card_js_strings());
+        $strings = array_merge($strings, ws_wtable_card_js_strings(), ws_wtable_window_js_strings());
     }
 
     // The notes lock on the My Notes screen (note_lock_screen.php).
@@ -1217,6 +1217,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'script'  => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_office_view.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js'),
             'strings' => pg_office_view_strings() + pg_office_format_view_strings(),
         ) : null,
+        // Insert's "Add a table" window (wtable_card.php).
+        'table_window' => function_exists('ws_wtable_window_js_config') ? ws_wtable_window_js_config($viewer) : null,
         'strings'      => $strings,
         'recurrence'   => function_exists('ws_recurrence_js_config') ? ws_recurrence_js_config() : array('ready' => false),
         'reminders'    => function_exists('ws_task_reminders_js_config') ? ws_task_reminders_js_config() : array('ready' => false),

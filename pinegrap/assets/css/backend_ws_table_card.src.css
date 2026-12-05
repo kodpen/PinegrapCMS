@@ -5,7 +5,8 @@
  * (assets/js/workspace_table_card.js): look A's plain card holding a head
  * (the Data tile, the name, Open and the ⋯ menu), the first rows as a small
  * table that scrolls sideways inside the card, and a muted foot. These
- * rules only place the parts. A source of backend.min.css
+ * rules only place the parts. Also the "Add a table" window of Insert's
+ * Table (assets/js/workspace_table_window.js). A source of backend.min.css
  * (includes/asset_lists/css/backend.txt).
  *
  * @author      Erdal Güral (Kodpen)
@@ -92,5 +93,33 @@
     .ws-tc-open .pg-btn-label {
       display: none;
     }
+  }
+
+  /* "Add a table": the choice cards one under the other on every width,
+     the chosen card's fields under the group. */
+  .ws-tw-choices.pg-start-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-tw-under {
+    margin-top: 16px;
+  }
+  .ws-tw-under:empty {
+    display: none;
+  }
+  .ws-tw-pick {
+    padding: 0;
+  }
+
+  /* Under 576 px a sheet from the bottom, as tall as it needs. */
+  .ws-tw-sheet {
+    --pg-drawer-height: auto;
+    max-height: 90vh;
+  }
+  .ws-tw-sheet.drawer-bottom {
+    border-start-start-radius: var(--pg-radius-sheet);
+    border-start-end-radius: var(--pg-radius-sheet);
+  }
+  .ws-tw-sheet .drawer-body {
+    overflow-y: auto;
   }
 }
