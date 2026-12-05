@@ -185,9 +185,13 @@ function test_workspace_agent_report_brief_line()
 	pg_assert_contains('"context": {"used"', ws_agent_report_brief_line($agent, true, $now), 'asks for the tokens used');
 	pg_assert_contains('never guess', ws_agent_report_brief_line($agent, true, $now));
 	pg_assert_contains('"model"', ws_agent_report_brief_line(array('report_at' => $now - WS_AGENT_REPORT_ASK_AFTER) + $agent, true, $now), 'an hour old');
-	pg_assert_same('', ws_agent_report_brief_line(array('report_at' => $now - 600) + $agent, true, $now), 'fresh: no line');
+	pg_assert_same('', ws_agent_report_brief_line(array('report_at' => $now - 600, 'report_model' => 'model-x') + $agent, true, $now), 'fresh with a model: no line');
 	pg_assert_same('', ws_agent_report_brief_line($agent, false, $now), 'outside an agent channel');
 	pg_assert_same('', ws_agent_report_brief_line(array('kind' => 'model') + $agent, true, $now), 'a model assistant');
+
+	// A fresh report that names no model (windows or context alone) still
+	// leaves the site without one: the brief asks for it.
+	pg_assert_contains('"model"', ws_agent_report_brief_line(array('report_at' => $now - 600, 'report_model' => '') + $agent, true, $now), 'fresh but no model: asked');
 
 	pg_assert_same(3600, WS_AGENT_REPORT_ASK_AFTER);
 	pg_assert_contains('ws_agent_report_brief_line(', pg_test_function_source('ws_agent_brief'), 'the brief carries it');
