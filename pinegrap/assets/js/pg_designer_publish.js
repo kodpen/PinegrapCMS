@@ -616,9 +616,11 @@ var PgDesignerPublish = (function () {
         var url = (d && d.apiUrl) ? d.apiUrl
             : ((window.OUTPUT_PATH || '/') + (typeof software_directory !== 'undefined' ? software_directory : 'pinegrap') + '/api.php');
         var body = { action: 'designer', sub_action: 'template_setup', template: setup.tpl, run: run ? 1 : 0, token: tok };
+        // The open tabs go with the preview too: a page of the same name
+        // whose template tab was closed is not asked about.
+        if (bridge && bridge.template) body.tabs = bridge.template.tabs();
         if (run && setup.choice === 'replace' && bridge && bridge.template) {
             body.replace = 1;
-            body.tabs = bridge.template.tabs();
             body.rows = bridge.template.rows();
         }
         return fetch(url, { method: 'POST', body: JSON.stringify(body), credentials: 'same-origin',
