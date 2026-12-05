@@ -8964,7 +8964,8 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders = array())
                     'google_product_category' => '', 'tax_rate' => null, 'default_quantity' => 1,
                 );
                 if ($kind['selection_type'] !== '') $product['selection_type'] = $kind['selection_type'];
-                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p));
+                $product = array_merge($product, _pg_tpl_product_access($p, $folders), _pg_tpl_gift_card_columns($p), _pg_tpl_recurring_columns($p),
+                    _pg_tpl_ticket_columns($p, function_exists('pg_event_tickets_product_mark_ready') && pg_event_tickets_product_mark_ready()));
                 $ships = $product['shippable'] === '1';
                 $img = isset($p['image']) ? _pg_tpl_catalog_file($tpl['id'], $p['image'], $folder_id, $user_id) : '';
                 $pid = (int)pg_pb_create_product($product, array('images' => ($img !== '') ? array($img) : array(), 'group_ids' => array(), 'zone_ids' => $ships ? $zone_ids : array(), 'attributes' => array(), 'submit_form' => array()));
@@ -9071,6 +9072,17 @@ function _pg_tpl_recurring_columns($p)
         'start'              => 0,
         'shippable'          => '0',
     );
+}
+
+// A ticket product's column: 'gives_tickets' => true marks the product
+// "Gives tickets" (the product screen's Event Tickets switch), so each unit
+// sold gives a ticket with its code while Tickets is on under Site
+// Settings, Features. $ready: products.gives_tickets exists; without it the
+// product is made without the mark. Empty for any other product. Pure.
+function _pg_tpl_ticket_columns($p, $ready)
+{
+    if (!$ready || !is_array($p) || empty($p['gives_tickets'])) return array();
+    return array('gives_tickets' => '1');
 }
 
 // The access a template product gives once its order is paid, as products
