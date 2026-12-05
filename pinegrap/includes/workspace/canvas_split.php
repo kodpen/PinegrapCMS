@@ -287,6 +287,24 @@ function ws_canvas_split_number($value)
 }
 
 /**
+ * One length of a text's placement: a number, in px or unitless, or in ems
+ * of the given size; null for a list, a percentage or another unit, which
+ * the split cannot place. Pure.
+ *
+ * @param mixed $value
+ * @param float $size the font size an em is
+ * @return float|null
+ */
+function ws_canvas_split_length($value, $size)
+{
+    if (!preg_match('/^\s*([-+]?(?:[0-9]*\.[0-9]+|[0-9]+\.?)(?:e[-+]?[0-9]+)?)\s*(px|em)?\s*$/i', (string) $value, $m)) {
+        return null;
+    }
+
+    return (float) $m[1] * ((strtolower($m[2] ?? '') === 'em') ? $size : 1);
+}
+
+/**
  * The bounds of a path's outline (its fill, as getBBox() gives it): lines,
  * curves to their turning points and arcs to their extremes. Pure.
  *
@@ -373,7 +391,9 @@ function ws_canvas_split_path_box($d)
                 $prev = 'Z';
                 continue;
             }
-        } elseif ($cmd === '') {
+        } elseif (($cmd === '') || (strtoupper($cmd) === 'Z')) {
+            // Numbers with no command before them, or after a close, are an
+            // error: the browser draws the path up to it.
             return $box;
         }
 
@@ -593,29 +613,44 @@ function ws_canvas_split_text_box($node)
     $x = ws_canvas_split_number(ws_canvas_svg_numbers($node->getAttribute('x'))[0] ?? 0);
     $y = ws_canvas_split_number(ws_canvas_svg_numbers($node->getAttribute('y'))[0] ?? 0);
     $runs = array();
-    $walk = function ($n, $x, $y) use (&$walk, &$runs) {
+    // A run's dx and dy move its first letter from where it would start, in
+    // px or ems of its size.
+    $shift = function ($n, $name) {
+        $size = ws_canvas_split_number(ws_canvas_split_inherited($n, 'font-size')) ?: 16;
+
+        return (float) ws_canvas_split_length(preg_split('/[\s,]+/', trim($n->getAttribute($name)))[0], $size);
+    };
+    $walk = function ($n, $x, $y, $dx, $dy) use (&$walk, &$runs, $shift) {
         foreach ($n->childNodes as $child) {
+            $before = count($runs);
+
             if (($child instanceof DOMText) && (trim($child->data) !== '')) {
-                $runs[] = array('node' => $n, 'x' => $x, 'y' => $y, 'text' => preg_replace('/\s+/', ' ', trim($child->data)));
+                $runs[] = array('node' => $n, 'x' => $x, 'y' => $y, 'dx' => $dx, 'dy' => $dy, 'text' => preg_replace('/\s+/', ' ', trim($child->data)));
+            } elseif (($child instanceof DOMElement) && ($child->localName === 'tspan')) {
+                $tx = $child->hasAttribute('x') ? ws_canvas_split_number(ws_canvas_svg_numbers($child->getAttribute('x'))[0] ?? 0) : $x;
+                $ty = $child->hasAttribute('y') ? ws_canvas_split_number(ws_canvas_svg_numbers($child->getAttribute('y'))[0] ?? 0) : $y;
+                $walk($child, $tx, $ty, $dx + $shift($child, 'dx'), $dy + $shift($child, 'dy'));
+            }
+
+            // The place and the move belong to the first letters only.
+            if (count($runs) > $before) {
                 $x = null;
                 $y = null;
-            } elseif (($child instanceof DOMElement) && ($child->localName === 'tspan')) {
-                $tx = $child->hasAttribute('x') ? ws_canvas_split_number(ws_canvas_svg_numbers($child->getAttribute('x'))[0] ?? 0) : null;
-                $ty = $child->hasAttribute('y') ? ws_canvas_split_number(ws_canvas_svg_numbers($child->getAttribute('y'))[0] ?? 0) : null;
-                $walk($child, $tx, $ty);
+                $dx = 0.0;
+                $dy = 0.0;
             }
         }
     };
 
-    $walk($node, $x, $y);
+    $walk($node, $x, $y, $shift($node, 'dx'), $shift($node, 'dy'));
 
     $at = array($x, $y);
 
     foreach ($runs as $run) {
         $size = ws_canvas_split_number(ws_canvas_split_inherited($run['node'], 'font-size')) ?: 16;
         $anchor = ws_canvas_split_inherited($run['node'], 'text-anchor');
-        $sx = ($run['x'] !== null) ? $run['x'] : $at[0];
-        $sy = ($run['y'] !== null) ? $run['y'] : $at[1];
+        $sx = (($run['x'] !== null) ? $run['x'] : $at[0]) + $run['dx'];
+        $sy = (($run['y'] !== null) ? $run['y'] : $at[1]) + $run['dy'];
         $w = mb_strlen($run['text']) * 0.5 * $size;
         $left = ($anchor === 'middle') ? $sx - $w / 2 : (($anchor === 'end') ? $sx - $w : $sx);
 
@@ -686,13 +721,52 @@ function ws_canvas_split_bbox($node, $ids, $depth = 0)
                 return null;
             }
 
-            $inner = ($target->localName === 'symbol') ? ws_canvas_split_children_box($target, $ids, $depth + 1)
+            $inner = ($target->localName === 'symbol') ? ws_canvas_split_through(ws_canvas_split_children_box($target, $ids, $depth + 1), ws_canvas_split_symbol_matrix($target, $node))
                 : ws_canvas_split_through(ws_canvas_split_bbox($target, $ids, $depth + 1), ws_canvas_split_transform($target->getAttribute('transform')));
 
             return ws_canvas_split_through($inner, array(1, 0, 0, 1, $num('x'), $num('y')));
         default:
             return in_array($node->localName, ws_canvas_split_defs(), true) ? null : ws_canvas_split_children_box($node, $ids, $depth + 1);
     }
+}
+
+/**
+ * The matrix a use draws a symbol's contents through: its viewBox fitted to
+ * the use's width and height (the symbol's, else the whole viewport), as
+ * preserveAspectRatio says; none for a symbol without a viewBox.
+ *
+ * @param DOMElement $symbol
+ * @param DOMElement $use
+ * @return float[]
+ */
+function ws_canvas_split_symbol_matrix($symbol, $use)
+{
+    $vb = ws_canvas_svg_numbers($symbol->getAttribute('viewBox'));
+
+    if ((count($vb) !== 4) || ($vb[2] <= 0) || ($vb[3] <= 0)) {
+        return array(1, 0, 0, 1, 0, 0);
+    }
+
+    // A size left out is 100%: the root's viewBox, or its own size.
+    $root = $use->ownerDocument->documentElement;
+    $view = ws_canvas_svg_numbers($root->getAttribute('viewBox'));
+    $view = ((count($view) === 4) && ($view[2] > 0) && ($view[3] > 0)) ? array($view[2], $view[3])
+        : array(ws_canvas_split_number($root->getAttribute('width')) ?: 300, ws_canvas_split_number($root->getAttribute('height')) ?: 150);
+    $w = ws_canvas_split_number($use->getAttribute('width')) ?: (ws_canvas_split_number($symbol->getAttribute('width')) ?: $view[0]);
+    $h = ws_canvas_split_number($use->getAttribute('height')) ?: (ws_canvas_split_number($symbol->getAttribute('height')) ?: $view[1]);
+    $fit = preg_split('/\s+/', trim($symbol->getAttribute('preserveAspectRatio')));
+
+    if ($fit[0] === 'none') {
+        return array($w / $vb[2], 0, 0, $h / $vb[3], -$vb[0] * $w / $vb[2], -$vb[1] * $h / $vb[3]);
+    }
+
+    $align = preg_match('/^x(Min|Mid|Max)Y(Min|Mid|Max)$/', $fit[0], $m) ? $m : array('', 'Mid', 'Mid');
+    $k = (($fit[1] ?? '') === 'slice') ? max($w / $vb[2], $h / $vb[3]) : min($w / $vb[2], $h / $vb[3]);
+    $share = array('Min' => 0, 'Mid' => 0.5, 'Max' => 1);
+    $tx = ($w - $vb[2] * $k) * $share[$align[1]] - $vb[0] * $k;
+    $ty = ($h - $vb[3] * $k) * $share[$align[2]] - $vb[1] * $k;
+
+    return array($k, 0, 0, $k, $tx, $ty);
 }
 
 /**
@@ -1046,7 +1120,10 @@ function ws_canvas_split_into($doc, $split, $frame)
 
         $body = preg_replace('/^<defs[^>]*>|<\/defs>$/', '', $defs);
         $now = (isset($doc['svgDefs']) && is_string($doc['svgDefs'])) ? $doc['svgDefs'] : '';
-        $doc['svgDefs'] = ($now !== '') ? preg_replace('/<\/defs>\s*$/', $body . '</defs>', $now) : '<defs>' . $body . '</defs>';
+        // A callback, so a "$1" or "\1" in the definitions stays as written.
+        $doc['svgDefs'] = ($now !== '') ? preg_replace_callback('/<\/defs>\s*$/', function () use ($body) {
+            return $body . '</defs>';
+        }, $now) : '<defs>' . $body . '</defs>';
     }
 
     if (($root_id === '') && ($scope !== '')) {
