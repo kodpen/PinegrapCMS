@@ -130,24 +130,42 @@ function pg_image_draw_data_js_number($n)
         return (string) $n;
     }
 
-    if ((floor($n) === $n) && (abs($n) < 1e15)) {
-        return sprintf('%.0f', $n);
+    if ($n == 0) {
+        return '0';
     }
 
-    // The shortest form that reads back as the same number.
-    for ($digits = 1; $digits <= 17; $digits++) {
-        $s = sprintf('%.' . $digits . 'G', $n);
+    // The shortest digits that read back as the same number, and where
+    // the point goes in them (Number::toString in ECMAScript).
+    for ($p = 0; $p < 17; $p++) {
+        $e = sprintf('%.' . $p . 'e', $n);
 
-        if ((float) $s === $n) {
+        if ((float) $e === $n) {
             break;
         }
     }
 
-    if (stripos($s, 'E') !== false) {
-        $s = rtrim(rtrim(number_format($n, 20, '.', ''), '0'), '.');
+    list($mantissa, $exponent) = explode('e', $e);
+    $digits = rtrim(str_replace(array('-', '.'), '', $mantissa), '0');
+    $digits = ($digits === '') ? '0' : $digits;
+    $k = strlen($digits);
+    $at = (int) $exponent + 1;
+    $minus = ($n < 0) ? '-' : '';
+
+    if (($k <= $at) && ($at <= 21)) {
+        return $minus . $digits . str_repeat('0', $at - $k);
     }
 
-    return $s;
+    if ((0 < $at) && ($at <= 21)) {
+        return $minus . substr($digits, 0, $at) . '.' . substr($digits, $at);
+    }
+
+    if ((-6 < $at) && ($at <= 0)) {
+        return $minus . '0.' . str_repeat('0', -$at) . $digits;
+    }
+
+    $power = (($at - 1 < 0) ? '-' : '+') . abs($at - 1);
+
+    return $minus . (($k === 1) ? $digits : $digits[0] . '.' . substr($digits, 1)) . 'e' . $power;
 }
 
 /**
