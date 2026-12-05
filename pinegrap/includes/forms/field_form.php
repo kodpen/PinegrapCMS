@@ -918,9 +918,16 @@ function pg_field_form_sorted_ids($other_ids, $field_id, $position)
     foreach ($other_ids as $id) {
         $fields[] = $id;
 
-        if ($id == $position) {
+        if ((string) $id === (string) $position) {
             $fields[] = $field_id;
         }
+    }
+
+    // A position that is none of the other fields (deleted while the screen
+    // was open) puts the field last: left out, it kept its old sort order
+    // and shared it with another field.
+    if (!in_array($field_id, $fields, true)) {
+        $fields[] = $field_id;
     }
 
     return $fields;

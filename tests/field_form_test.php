@@ -364,3 +364,12 @@ function test_field_form_option_line_numeric_value_kept()
 	$option = array('label' => '10', 'value' => '10', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '');
 	pg_assert_same('10', pg_field_form_option_line($option, array()), 'equal value left out');
 }
+
+// A position that is no longer one of the form's fields (deleted meanwhile)
+// puts the field last instead of leaving it out of the new order.
+function test_field_form_sorted_ids_unknown_position()
+{
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', '5'), 'gone position: last');
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', ''), 'no position: last');
+	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', '9'), 'its own id: last');
+}
