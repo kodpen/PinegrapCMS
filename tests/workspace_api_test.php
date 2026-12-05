@@ -1272,6 +1272,17 @@ function test_ws_api_inbox_claude_hears()
 	pg_assert_same(false, ws_api_inbox_claude_hears(5, array('id' => 5, 'kind' => 'guest'), true), 'a guest room stays closed to Claude');
 }
 
+// Claude's rule judges a scheduled action's notice by the channel the action
+// was written in, whether or not the person may still read it: the notice
+// says the action's own words, and a person out of the channel must not
+// open it to the application.
+function test_ws_api_inbox_claude_channel_id()
+{
+	pg_assert_same(7, ws_api_inbox_claude_channel_id(array('kind' => 'scheduled_notice', 'channel_id' => 0), array('channel_id' => '7', 'message_id' => '9')));
+	pg_assert_same(0, ws_api_inbox_claude_channel_id(array('kind' => 'scheduled_notice', 'channel_id' => 0), null), 'a notice of no action');
+	pg_assert_same(3, ws_api_inbox_claude_channel_id(array('kind' => 'mention', 'channel_id' => '3'), null));
+}
+
 // The inbox's addresses start at the site's root; an app gets them whole,
 // and any other address as it is.
 function test_ws_api_inbox_url()

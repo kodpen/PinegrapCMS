@@ -245,7 +245,28 @@ function ws_api_inbox_claude_hears($channel_id, $channel, $gone)
  */
 function ws_api_inbox_claude_may_read($viewer, $row)
 {
-    return ws_api_inbox_claude_may_hear(ws_api_inbox_place($viewer, $row)['channel_id']);
+    $notice = (($row['kind'] === 'scheduled_notice') && function_exists('ws_scheduled_notice')) ? ws_scheduled_notice((int) $row['id']) : null;
+
+    return ws_api_inbox_claude_may_hear(ws_api_inbox_claude_channel_id($row, $notice));
+}
+
+/**
+ * The channel Claude's rule judges a line by. A scheduled action's notice
+ * says the action's own words, so it is judged by the channel the action was
+ * written in even when the person may no longer read it and the line points
+ * at none (ws_api_inbox_place()).
+ *
+ * @param array      $row    ws_inbox row
+ * @param array|null $notice ws_scheduled_notice() of a scheduled_notice row
+ * @return int 0 for none
+ */
+function ws_api_inbox_claude_channel_id($row, $notice)
+{
+    if ($row['kind'] === 'scheduled_notice') {
+        return is_array($notice) ? (int) $notice['channel_id'] : 0;
+    }
+
+    return (int) $row['channel_id'];
 }
 
 /**
