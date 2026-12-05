@@ -21332,47 +21332,30 @@
             return true;
         },
 
-        tablePicker: function (x, y) {
+        // Insert's "Table": the "Add a table" window. A channel table is
+        // offered in a public or private channel the person may post in
+        // (not a thread or an older era); the Excel file where the
+        // paperclip's Office files are (officeHere).
+        tableWindow: function (officeHere) {
             var self = this;
-            var content = el('div', 'ws-table-pick');
-            var caption = el('div', 'ws-table-pick-size', t('insert_table'));
-            var grid = el('div', 'ws-table-pick-grid');
-            var cells = [];
+            var config = CFG.table_window || {};
+            var channel = self.channel;
+            var home = !!channel && ((channel.kind === 'public') || (channel.kind === 'private'));
 
-            function mark(rows, columns) {
-                cells.forEach(function (cell) {
-                    cell.classList.toggle('active', (cell.wsRows <= rows) && (cell.wsColumns <= columns));
-                });
-
-                caption.textContent = t('table_size', columns, rows);
-            }
-
-            for (var r = 1; r <= 6; r++) {
-                for (var c = 1; c <= 6; c++) {
-                    (function (rows, columns) {
-                        var cell = el('button', 'ws-table-pick-cell');
-
-                        cell.type = 'button';
-                        cell.wsRows = rows;
-                        cell.wsColumns = columns;
-                        cell.setAttribute('aria-label', t('table_size', columns, rows));
-                        cell.addEventListener('mouseenter', function () { mark(rows, columns); });
-                        cell.addEventListener('focus', function () { mark(rows, columns); });
-                        cell.addEventListener('click', function (event) {
-                            event.stopPropagation();
-                            closeCtx();
-                            self.insertTable(rows, columns);
-                        });
-                        cells.push(cell);
-                        grid.appendChild(cell);
-                    })(r, c);
+            window.PGWsTableWindow.open(window.PGWsKit, {
+                channelId: channel ? channel.id : 0,
+                channel: !!config.channel && home && !!channel.can_post && !channel.direct && !self.isThread && !self.era,
+                excel: !!officeHere,
+                starters: config.starters || [],
+                nameMax: config.name_max || 0,
+                insertTable: function (rows, columns) { self.insertTable(rows, columns); },
+                newExcel: function () { self.newOfficeFile('xlsx'); },
+                sync: function () {
+                    if (self.channel === channel) {
+                        self.sync(true);
+                    }
                 }
-            }
-
-            content.appendChild(caption);
-            content.appendChild(grid);
-            floatBox(x, y, content, 'ws-table-picker', true);
-            cells[0].focus({ preventScroll: true });
+            });
         },
 
         replaceTaskCard: function (taskId, markup) {
@@ -21949,13 +21932,10 @@
                 event.stopPropagation();
                 ctxFollow(insert);
                 ctxMenu(box.left, box.top - 6, [
-                    // Read again: the keyboard may have gone down since.
-                    { icon: 'bi-table', label: t('insert_table'), action: function () {
-                        var now = insert.getBoundingClientRect();
-
-                        ctxFollow(insert);
-                        self.tablePicker(now.left, now.top - 6);
-                    } },
+                    // The "Add a table" window (workspace_table_window.js):
+                    // a channel table, a small table in the message or an
+                    // Excel file.
+                    { icon: 'bi-table', label: t('insert_table'), action: function () { self.tableWindow(officeHere); } },
                     // A document is written as a note, or sent as a Word file,
                     // from the note window (workspace_channel_notes.js), where
                     // the paperclip's Write a note is offered.
