@@ -23,12 +23,12 @@ description: Start file for the design-template(s)-* files: the Choose a Templat
 - For every template: comment labels (`design-template-comment-labels.md`), blog cover input (`-blog-cover.md`), text colours and names (`-text-contrast.md`), header width, image sizes, tinted surfaces (`-fit.md`).
 
 ## Which file is each template's?
-- `design-template-<name>.md`: appstudio, architecture, bakery, brewery, campsite, carrental, charity, cityhall, construction, courses, coworking, dealership, drivingschool, events, ferry, filmstudio, florist, forum, gallery, gym, hello, homeservices, hotel, launch, law, library;
+- `design-template-<name>.md`: appstudio, architecture, bakery, boutique, brewery, campsite, carrental, charity, cityhall, construction, courses, coworking, dealership, drivingschool, events, ferry, filmstudio, florist, forum, gallery, gym, hello, homeservices, hotel, launch, law, library;
   magazine, marina, market, museum, music, news, pharmacy, photo, planetarium, podcast, portfolio, realestate, recruitment, restaurant, salon, school, skiresort, social, sportsclub, theatre, travel, veterinary, wedding, zoo.
 - Cafe and Clinic: `design-template-cafe.md`; Bookshop events: `-bookshop-events.md`.
 - Pages on a block family (`design-template-<name>-pages.md` or `-home`): architecture, campsite, carrental, cityhall, construction, coworking, drivingschool, events, ferry, florist, gym, hotel, launch, marina, museum, music, pharmacy, photo, school, sportsclub, travel, wedding.
 - More topics: forum (`-blog`, `-decisions`, `-layout`, `-moderation`, `-private-threads`, `-replies`), magazine (`-a11y`, `-issues`, `-layout`, `-publishing`), news (`-layout`, `-publishing`), events and salon (`-words`).
-- Boutique, Store, Playground: only in the shared files.
+- Store, Playground: only in the shared files.
 
 ## How is a new template added?
 1. Its plan starts with the block family, then the pages (`design-template-own-look.md`); while the pause holds, none is started.
