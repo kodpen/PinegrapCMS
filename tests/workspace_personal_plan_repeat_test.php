@@ -198,3 +198,39 @@ function test_workspace_personal_plan_repeat_wiring()
 	pg_assert_contains('ws_personal_plans_between((int) $viewer[\'id\'], $span[0], $span[1], false)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_personal_plans.php'), 'the API lists a series once');
 	pg_assert_contains("'ws_personal_plan_skips',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'get_tables()');
 }
+
+/**
+ * Runs a check under a time zone with clock changes, then restores the
+ * runner's own.
+ */
+function workspace_personal_plan_repeat_in_zone($zone, $check)
+{
+	$was = date_default_timezone_get();
+	date_default_timezone_set($zone);
+
+	try {
+		$check();
+	} finally {
+		date_default_timezone_set($was);
+	}
+}
+
+function test_workspace_personal_plan_repeat_last_day_on_a_clock_change()
+{
+	workspace_personal_plan_repeat_in_zone('Europe/Berlin', function () {
+		// Every Sunday all day, the last one on the day the clocks go forward.
+		$plan = workspace_personal_plan_repeat_row(array(
+			'all_day'          => 1,
+			'starts_at'        => strtotime('2027-03-07 00:00:00'),
+			'ends_at'          => strtotime('2027-03-08 00:00:00'),
+			'repeat_frequency' => 'weekly',
+		));
+		$rule = ws_personal_plan_repeat_clean($plan, array('repeat' => 'weekly', 'repeat_end' => 'until', 'repeat_until' => '2027-03-28'));
+		$plan = array_merge($plan, $rule);
+
+		pg_assert_same('2027-03-28', ws_personal_plan_repeat_present($plan)['repeat_until'], 'the drawer reads back the last day asked for');
+
+		$again = ws_personal_plan_repeat_clean($plan, ws_personal_plan_repeat_present($plan));
+		pg_assert_same($rule['repeat_until'], $again['repeat_until'], 'a save without a change keeps the last time');
+	});
+}

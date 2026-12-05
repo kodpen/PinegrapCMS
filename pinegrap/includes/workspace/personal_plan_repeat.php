@@ -360,8 +360,12 @@ function ws_personal_plan_repeat_present($plan)
     $last = '';
 
     if ($until > 0) {
-        // The last time is the one ending at the series' end.
-        $last = date('Y-m-d', $until - max(1, (int) $plan['ends_at'] - (int) $plan['starts_at']));
+        // The last time is the one ending at the series' end. Its start is
+        // read on the wall clock: a last time on a day the clocks go forward
+        // lasts an hour less than the first, so the elapsed length taken off
+        // its end would land on the evening before.
+        $wall_end = gmmktime((int) date('G', $until), (int) date('i', $until), (int) date('s', $until), (int) date('n', $until), (int) date('j', $until), (int) date('Y', $until));
+        $last = gmdate('Y-m-d', $wall_end - max(1, ws_personal_plan_wall_length($plan)));
     }
 
     return array(
