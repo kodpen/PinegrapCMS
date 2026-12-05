@@ -653,7 +653,8 @@ function pg_problem_report_leaks($text, array $roots = array())
     }
 
     if (preg_match('#(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])#', $text)
-        || preg_match('#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i', $text)) {
+        || preg_match('#(?<![\w:])(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{1,4}(?![\w:])#i', $text)
+        || preg_match('#(?<![\w:])(?=[0-9a-f:]*\d)(?:[0-9a-f]{1,4}:)*:(?::?[0-9a-f]{1,4})+(?![\w:])#i', $text)) {
         $found[] = 'ip';
     }
 

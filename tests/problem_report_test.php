@@ -349,3 +349,14 @@ function test_problem_report_fold_path_lists()
 	pg_assert_same('include_path=.:<path>:<path>', pg_problem_report_fold_message('include_path=.:/usr/share/php:/home/ada/lib', $roots));
 	pg_assert_same(array('path'), pg_problem_report_leaks('allowed path(s): (<path>:/home/ada/lib/)', $roots));
 }
+
+// The last check finds an IPv6 address in its compressed form too.
+function test_problem_report_leaks_compressed_ipv6()
+{
+	pg_assert_same(array('ip'), pg_problem_report_leaks('connect to fe80::1 failed'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('from 2001:db8::7334'));
+	pg_assert_same(array('ip'), pg_problem_report_leaks('server ::1 refused'));
+	pg_assert_same(array(), pg_problem_report_leaks('Feed::add() failed'));
+	pg_assert_same(array(), pg_problem_report_leaks('2026-12-05T10:00:00Z'));
+	pg_assert_same('connect to <ip> failed', pg_problem_report_scrub(array('m' => 'connect to fe80::1 failed'), array())['m']);
+}
