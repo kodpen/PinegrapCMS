@@ -161,7 +161,7 @@ function ws_canvas_chart_tone($channel, $palette)
  */
 function ws_canvas_chart_op_text()
 {
-    return 'chart (kind bar, stacked_bar, line, area, donut, sparkline or figure_tile; theme dark or light, light when left out; board card (the default), slide, square, portrait or story; title, subtitle and note; labels and values for one series, or series of up to five {name, values}, a value of 0 or more per label; highlight, the label whose value is written, the highest when left out; format en or tr for the numbers; a sparkline or a figure tile takes label, value and values, a tile also delta such as +12% and vs): the whole canvas drawn anew by the drawing guide, every text a text layer and every mark its own layer. A chart of one series takes the channel\'s colour at a tone that reads on its board; send it again with changed data to redraw it.';
+    return 'chart (kind bar, stacked_bar, line, area, donut, sparkline or figure_tile; theme dark or light, light when left out; board card (the default), slide, square, portrait or story; title, subtitle and note; labels and values for one series, or series of up to five {name, values}, a value of 0 or more per label; highlight, the label (its text, or its place from 0) whose value is written, the highest when left out; format en or tr for the numbers; a sparkline or a figure tile takes label, value and values, a tile also delta such as +12% and vs): the whole canvas drawn anew by the drawing guide, every text a text layer and every mark its own layer. A chart of one series takes the channel\'s colour at a tone that reads on its board; send it again with changed data to redraw it.';
 }
 
 /**
@@ -305,6 +305,12 @@ function ws_canvas_chart_check($op)
     }
 
     $highlight = $op['highlight'] ?? null;
+
+    // A highlight is the label's place, or the label itself as the operation describes it.
+    if (is_string($highlight)) {
+        $found = array_search(trim($highlight), $labels, true);
+        $highlight = ($found === false) ? -1 : $found;
+    }
 
     if (($highlight !== null) && (!is_int($highlight) || ($highlight < 0) || ($highlight >= count($labels)))) {
         return $fail('chart_data');

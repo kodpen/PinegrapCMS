@@ -487,3 +487,15 @@ function test_workspace_canvas_chart_axis_labels_never_overlap()
 		}
 	}
 }
+
+function test_workspace_canvas_chart_highlight_by_its_label()
+{
+	$op = workspace_canvas_chart_ops()['bar'];
+	$checked = ws_canvas_chart_check(array_merge($op, array('highlight' => 'Wed')));
+
+	pg_assert_same('', $checked['error'], 'a highlight named by its label');
+	pg_assert_same(2, $checked['chart']['highlight'], 'the label\'s place');
+	pg_assert_contains('>19.8K</text>', ws_canvas_chart_svg($checked['chart'])['svg'], 'its value is written');
+	pg_assert_same('chart_data', ws_canvas_chart_check(array_merge($op, array('highlight' => 'Holiday')))['error'], 'a label the chart does not have');
+	pg_assert_same(4, ws_canvas_chart_check(array_merge($op, array('highlight' => 4)))['chart']['highlight'], 'a place as before');
+}
