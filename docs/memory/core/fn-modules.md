@@ -581,7 +581,7 @@ description: Generated from the module field of the memory files: each includes/
 - `visitor_record_landing`: [[record-landing-page]]
 - `visitor_records`: [[visitor-record-rows]]
 - `visitor_report`: [[visitor-report-filters-and-form]]
-- `visitor_retention`: [[visitor-channel-rule]], [[visitor-daily-summary]], [[visitor-disk-unknown]], [[visitor-retention-bounds]]
+- `visitor_retention`: [[bug-hunt-areas-visitor-retention]], [[visitor-channel-rule]], [[visitor-daily-summary]], [[visitor-disk-unknown]], [[visitor-retention-bounds]]
 - `voice_text`: [[voice-browser-to-text]], [[workspace-voice-browser-route]]
 - `volunteer_board`: [[volunteer-board]]
 - `volunteer_board_view`: [[volunteer-board]]
