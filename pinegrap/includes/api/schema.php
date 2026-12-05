@@ -5749,6 +5749,7 @@ function api_schema() {
 			'returns' => 'Offer',
 			'summary' => 'One offer, with its conditions and results',
 			'description' => 'Adds the conditions the cart has to meet and what the offer then does, each flattened into readable objects: products and groups are named, amounts are minor units, percentages are 0-100, and an open-ended offer reports end_date null.',
+			'details' => 'conditions, each type at most once: subtotal {amount}; products {quantity, products}; product_group {quantity, groups}; cart_quantity {quantity}; usage_limit {total_limit, customer_limit, null for no limit}; new_customer {mode: no_orders, registered or both; days, null with no_orders}; contact_group {contact_group_id}. actions: discount_order {amount or percentage, the other null; tiers [{min_subtotal, percentage}]}; discount_product {target: product, group or cheapest; product or group, null when the target does not name one; amount or percentage}; add_product {product, quantity, amount or percentage off it}; discount_shipping {percentage, shipping_methods}. A product is {id, name, title, recycled}, a group {id, name, recycled}, a shipping method {id, name, code}; recycled means it is in the Recycle Bin, and a deleted one has its names null.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)

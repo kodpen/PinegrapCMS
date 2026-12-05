@@ -53,3 +53,49 @@ function test_api_offer_refs_flag_the_recycle_bin()
 	pg_assert_true(strpos(api_offer_lookup_select('groups', true), 'recycled') !== false, 'the group lookup reads the bin column');
 	pg_assert_true(strpos(api_offer_lookup_select('products', false), "'0' AS recycled") !== false, 'a site without the bin reads none');
 }
+
+function api_offers_read_test_route($id)
+{
+	foreach (api_schema() as $route) {
+		if ($route['id'] === $id) {
+			return $route;
+		}
+	}
+
+	return null;
+}
+
+// The conditions and the results are declared as bare objects, because their
+// fields differ by type; the single-offer route's text is where a client (or
+// an assistant reading the tool) learns each type and its fields.
+function test_api_offers_get_names_every_type_it_answers()
+{
+	$route = api_offers_read_test_route('offers.get');
+	pg_assert_true(is_array($route), 'get declared');
+	$text = $route['description'] . ' ' . (isset($route['details']) ? $route['details'] : '');
+
+	$lookups = array('products' => array(), 'groups' => array(), 'methods' => array());
+	$conditions = api_offer_conditions_out(array(
+		array('type' => 'subtotal', 'amount' => 100),
+		array('type' => 'products', 'product_ids' => array(1), 'quantity' => 1),
+		array('type' => 'product group', 'group_ids' => array(2), 'quantity' => 1),
+		array('type' => 'cart quantity', 'quantity' => 3),
+		array('type' => 'usage limit', 'total_limit' => 5, 'customer_limit' => 0),
+		array('type' => 'new customer', 'mode' => 'registered', 'days' => 30),
+		array('type' => 'contact group', 'group_id' => 8)), $lookups);
+	$base = array('value' => 10, 'unit' => 'percent', 'target' => 'product', 'product_id' => 1, 'group_id' => 0, 'quantity' => 1, 'tiers' => array(), 'shipping_method_ids' => array(3));
+	$actions = api_offer_actions_out(array(
+		array_merge($base, array('type' => 'discount order')),
+		array_merge($base, array('type' => 'discount product')),
+		array_merge($base, array('type' => 'add product')),
+		array_merge($base, array('type' => 'discount shipping'))), $lookups);
+
+	pg_assert_same(7, count($conditions));
+	pg_assert_same(4, count($actions));
+	foreach (array_merge($conditions, $actions) as $entry) {
+		pg_assert_true(strpos($text, $entry['type']) !== false, 'the route names ' . $entry['type']);
+		foreach (array_keys($entry) as $field) {
+			pg_assert_true(strpos($text, $field) !== false, 'the route names ' . $entry['type'] . '.' . $field);
+		}
+	}
+}
