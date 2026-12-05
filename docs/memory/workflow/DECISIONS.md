@@ -357,6 +357,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-163.md: Where are the rules and the earlier parts?
 - decisions-made-product-163.md: Does the panel get a new layout on a phone? (owner, 2026-12-05, agent channel poll 37, message 492)
 - decisions-made-product-163.md: What does a session do with it?
+- decisions-made-product-164.md: Where are the rules and the earlier parts?
+- decisions-made-product-164.md: Does Import Tracking Numbers mark the order's lines shipped? (owner, 2026-12-05, agent channel poll 44, message 528)
+- decisions-made-product-164.md: What are the architect's readings, not his words?
 - decisions-made-product-17.md: Where are the rules and the earlier parts?
 - decisions-made-product-17.md: WebP at a picture's own address: default, convert doors, editor export (2026-11-01)
 - decisions-made-product-17.md: The new dashboard: storage, visitor map, daily summary, role default and lock (2026-11-01)
@@ -1209,6 +1212,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-57.md: How does the timeline stand? (owner, 2026-12-05, agent channel poll 39)
 - decisions-made-workspace-57.md: How does the catch-up line look? (owner, 2026-12-05)
 - decisions-made-workspace-57.md: What does it change for running sites?
+- decisions-made-workspace-58.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-58.md: What does a delete for everyone do to a file a task also tags? (owner, 2026-12-05, agent channel poll 43, message 527)
+- decisions-made-workspace-58.md: What are the architect's readings, not his words?
 - decisions-made-workspace-6.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-6.md: What does a change made in the person's own calendar do to the Workspace task? (#4490)
 - decisions-made-workspace-6.md: Why does the pinned My Notes row open the Workspace list? (#4889)
@@ -1993,7 +1999,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
 - workflow/coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
-- workflow/coordinators-running.md: Who gives out work since 2026-12-04, by kind of work, never by name: plan steps and bug issues with 15 workers, bug hunts apart with 8, areas kept apart, one queue limit
+- workflow/coordinators-running.md: Who gives out work since 2026-12-04, by kind of work, never by name: plan steps and bug issues with 15 workers, bug hunts apart with 8, a plan step before a hunt, one queue limit
 - workflow/design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest
 - workflow/design-work-session.md: Who draws a screen's sheet or drawing (owner 2026-11-30: the session the owner assigns, on Fable 5.2 or stronger); which sheets are drawn, what a designer sheet shows, the cost
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
