@@ -386,8 +386,10 @@ $account_widgets = array(
         )),
     ),
 
-    // My Account: the member's card and menu beside the request cards. No
-    // orders: the apps sell in the stores, a project is quoted.
+    // My Account: the member's card and menu beside the request cards and
+    // the requests written by e-mail to a support box (the platform's
+    // "requests" section, drawn only for a member who has any). No orders:
+    // the apps sell in the stores, a project is quoted.
     'my_account' => array(
         'page'   => 'my_account',
         'slug'   => lang('my-account'),
@@ -416,6 +418,11 @@ $account_widgets = array(
                                 $link(lang('My Support Requests'), '{{page:my_tickets}}', 'btn btn-primary rounded-pill px-4'),
                                 $link(lang('Get Support'), '{{page:support}}', 'btn btn-outline-primary rounded-pill px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        $el('div', 'mb-4', lang('My E-mail Requests'), array(
+                            $heading('h2', lang('My e-mail requests'), 'h5 fw-semibold mb-3'),
+                            $el('div', '', lang('Requests'), array(), array('_bindings' => array('section' => 'requests'))),
+                            $link(lang('Support by E-mail'), '{{page:support_email}}', 'small link-primary'),
+                        ), $show_when('has_requests')),
                         $account_card('bi-briefcase', lang('Your projects'),
                             lang('The apps you asked us to build: the proposal, the progress and the messages.'),
                             array(
