@@ -51,3 +51,16 @@ function test_messages_sends_hunt_automatic_waits_for_its_start_time()
 
 	pg_assert_true(strpos(json_encode($row['cells']['result']), 'On the next run') === false, 'a later start time is shown, not the next run');
 }
+
+// Deleting an SMS campaign removes the campaign and its group links only
+// (pg_sms_campaigns_delete()): texts it has already queued stay in the SMS
+// queue and are sent. The question said its recipients would be deleted.
+function test_messages_sends_hunt_sms_campaign_delete_question_keeps_queued_texts()
+{
+	$sms = pg_messages_sends_delete_question(array('sid' => pg_messages_sends_sid(5, 5), 'row_kind' => 'campaign', 'state' => 'completed'));
+	$email = pg_messages_sends_delete_question(array('sid' => pg_messages_sends_sid(5, 4), 'row_kind' => 'campaign', 'state' => 'completed'));
+
+	pg_assert_true(strpos($sms, 'recipients will be deleted') === false, 'an SMS campaign does not promise its texts are deleted');
+	pg_assert_true(strpos($sms, 'queue') !== false, 'it says what was queued stays');
+	pg_assert_same('The campaign and its recipients will be deleted.', $email, 'an e-mail campaign deletes its recipients');
+}

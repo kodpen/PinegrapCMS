@@ -639,11 +639,17 @@ function pg_messages_sends_buttons(array $record, $expired = false)
  */
 function pg_messages_sends_delete_question(array $record)
 {
+    $parts = pg_messages_sends_sid_parts($record['sid']);
+
+    // An SMS campaign's delete keeps the texts it has queued: they are rows
+    // of the SMS queue, sent and deleted there.
+    if (($parts !== null) && ($parts['branch'] === 'sms_campaign')) {
+        return lang('The campaign will be deleted. Text messages it has already queued stay in the SMS queue and are sent.');
+    }
+
     if ((string) $record['row_kind'] === 'campaign') {
         return lang('The campaign and its recipients will be deleted.');
     }
-
-    $parts = pg_messages_sends_sid_parts($record['sid']);
 
     if (($parts !== null) && ($parts['branch'] === 'automatic')) {
         return lang('The automatic campaign send will be deleted.');
