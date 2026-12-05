@@ -836,6 +836,12 @@ function ws_model_http_error($agent, $response)
 
     if ($http > 0) {
         $json = is_array($response['json']) ? $response['json'] : array();
+
+        // Gemini's OpenAI-compatible API lists its error: [{"error": {...}}].
+        if (!isset($json['error']) && isset($json[0]['error']) && is_array($json[0])) {
+            $json = $json[0];
+        }
+
         $said = $json['error']['message'] ?? ($json['error'] ?? '');
         $said = is_string($said) ? mb_substr(trim($said), 0, 160) : '';
 

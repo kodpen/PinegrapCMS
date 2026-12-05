@@ -574,3 +574,13 @@ function test_workspace_model_run_stops_when_blocked()
 	pg_assert_true(($reread !== false) && ($asked !== false), 'the row read again is asked');
 	pg_assert_true(strpos($source, '?: $agent') === false, 'a deleted assistant is not run on its old row');
 }
+
+// Gemini's OpenAI-compatible API answers an error as a list of one error
+// object; its reason is told like any other API's.
+function test_workspace_model_http_error_reads_a_listed_error()
+{
+	$agent = workspace_model_agents_test_running();
+	$listed = array('http' => 400, 'json' => array(array('error' => array('code' => 400, 'message' => 'API key not valid. Please pass a valid API key.', 'status' => 'INVALID_ARGUMENT'))), 'body' => '', 'headers' => '', 'errno' => 0, 'error' => '');
+
+	pg_assert_true(strpos(ws_model_http_error($agent, $listed), 'API key not valid') !== false, 'the reason is told');
+}
