@@ -283,6 +283,10 @@
     gap: .75rem;
   }
 
+  .wsf-assist-tier3 > .ws-plan-switch { min-width: 0; }
+
+  .wsf-assist-tier3 > .pg-pill { flex: none; }
+
   /* A chip's second word ("site", a record's kind) in the meta tone. */
   .wsf-assist-chip-meta {
     margin-inline-start: .375rem;

@@ -557,15 +557,16 @@ function ws_assist_tokens_spent($agent_refusal, $quota)
  * @param array[] $items   ws_assist_items (status)
  * @param array[] $changes ws_ai_changes (status)
  * @return array looked (skipped and left out), proposed, applied, rejected,
- *               pending, questions, skipped, left
+ *               pending, questions, skipped, left, undone
  */
 function ws_assist_counts($items, $changes)
 {
-    $out = array('looked' => 0, 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0, 'skipped' => 0, 'left' => 0);
+    $out = array('looked' => 0, 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0, 'skipped' => 0, 'left' => 0, 'undone' => 0);
 
     foreach ((array) $changes as $change) {
         $status = (string) $change['status'];
-        $key = ($status === 'applied') ? 'applied' : (in_array($status, array('pending', 'applying'), true) ? 'pending' : 'rejected');
+        // An applied change put back later is neither applied nor rejected.
+        $key = ($status === 'applied') ? 'applied' : (in_array($status, array('pending', 'applying'), true) ? 'pending' : (($status === 'undone') ? 'undone' : 'rejected'));
         $out[$key]++;
     }
 

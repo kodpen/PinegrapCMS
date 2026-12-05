@@ -149,6 +149,14 @@ function test_workspace_flow_assist_undo_card()
 	pg_assert_same('Applied · approved by Ayşe', $card['rows'][0]['line']);
 }
 
+// An undone change counts neither as applied nor as rejected.
+function test_workspace_flow_assist_undo_counts()
+{
+	$counts = ws_assist_counts(array(), array(array('status' => 'applied'), array('status' => 'undone'), array('status' => 'dismissed')));
+
+	pg_assert_same(array(1, 1, 1), array($counts['applied'], $counts['undone'], $counts['rejected']));
+}
+
 // Undo this run: newest first through the one undo, and what it could not
 // undo counted with its reason (a record changed since).
 function test_workspace_flow_assist_undo_run()

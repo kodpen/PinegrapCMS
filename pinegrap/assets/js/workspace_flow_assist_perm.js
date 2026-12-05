@@ -195,10 +195,13 @@
         var K = h.K;
         var t = K.t;
         var row = K.el('div', 'wsf-assist-tier3 mb-5');
-        var on = K.form.switchRow(t('fl_assist_irreversible'), node.config.tier3 === true);
+        var on = K.form.switchRow('', node.config.tier3 === true);
+        var words = K.el('span', 'wsf-assist-tier3-words', t('fl_assist_irreversible'));
 
+        // The label and its help wrap as one sentence beside the switch.
+        words.appendChild(K.el('span', 'pg-text-meta', ' · ' + t('fl_assist_irreversible_help')));
         on.row.classList.add('wsf-assist-switch');
-        on.row.appendChild(K.el('span', 'pg-text-meta', ' · ' + t('fl_assist_irreversible_help')));
+        on.row.appendChild(words);
         on.input.disabled = !h.edit;
         on.input.setAttribute('data-refocus', 'assist-tier3-' + node.id);
         on.input.addEventListener('change', function () {

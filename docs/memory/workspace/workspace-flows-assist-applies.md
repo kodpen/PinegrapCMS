@@ -19,6 +19,7 @@ description: Level "Applies" of the assistant box: a job's change written at onc
 - One function for an agent's change and a job's: `ws_agent_change_undo()` (`agent-risk-tiers.md`), open for `ws_agent_undo_kinds()` = app, assist. A job's undo also logs `undone` {change, by} ("The change was undone").
 - The card: an applied change of the job reads "Applied" with "Undo" where `ws_changes_map()` gives `can_undo`; an undone one "Undone" with "Undone by X · time".
 - "Undo this run" (`ws_assist_undo_run()`, panel action `ws_assist_undo_run`): every change the job applied that is still open, newest first (`decided_at DESC, id DESC`), each through `ws_agent_change_undo()`; the answer says how many were undone and how many could not be, each reason once (`ws_assist_undo_run_text()`). Asked first.
+- `ws_assist_counts()` keeps an undone change apart (`undone`): neither applied nor rejected in the pill and the figures.
 - Offered on the card while `ws_assist_undo_run_count()` > 0, on the job record while `ws_assist_undo_run_offered()` > 0 (record key `undo_run`), with "within 7 days". The run view reads the run again after it.
 
 ## Where is it on the Permissions tab?
