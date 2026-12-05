@@ -175,3 +175,17 @@ function test_content_proposals_compare_entities_read_as_characters()
 	// The same words written once with entities, once without: the HTML differs.
 	pg_assert_same('markup', pg_content_proposals_compare_kind('Fish &amp; chips', 'Fish & chips'));
 }
+
+// A line break or a block between two words keeps them apart, as the page shows them.
+function test_content_proposals_compare_blocks_keep_words_apart()
+{
+	pg_assert_same('One Two', pg_content_proposals_compare_words('<p>One</p><p>Two</p>'));
+	pg_assert_same('Line two', pg_content_proposals_compare_words('Line<br>two'));
+	pg_assert_same('a b c', pg_content_proposals_compare_words("<ul><li>a</li><li>b</li></ul><div>c</div>"));
+	pg_assert_same('Bold word', pg_content_proposals_compare_words('<b>Bold</b> word'), 'an inline tag adds no space');
+	pg_assert_same('Bolded', pg_content_proposals_compare_words('<b>Bold</b>ed'), 'an inline tag splits no word');
+
+	// Two words joined by a line break and by a space: the HTML differs.
+	pg_assert_same('markup', pg_content_proposals_compare_kind('Line<br>two', 'Line two'));
+}
+
