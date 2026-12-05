@@ -471,3 +471,10 @@ function test_share_card_logo_stamp_stays_while_drawing_is_paused()
 	@unlink($directory . '/logo.png');
 	@rmdir($directory);
 }
+
+function test_share_card_custom_og_image_url_tag_wins()
+{
+	pg_assert_true(pg_share_card_meta_has_image(array(array('name' => 'og:image:url', 'content' => 'x.png'))), 'og:image:url is og:image itself');
+	pg_assert_true(pg_share_card_meta_has_image(array(), array(array('name' => ' OG:Image:URL ', 'content' => 'x.png'))));
+	pg_assert_false(pg_share_card_meta_has_image(array(array('name' => 'og:image:width', 'content' => '600'))), 'a picture\'s size is not a picture');
+}

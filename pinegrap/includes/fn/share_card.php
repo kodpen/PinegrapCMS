@@ -340,8 +340,9 @@ function pg_share_card_target($facts)
 }
 
 /**
- * Whether a custom meta tag list (the design's, the page's) sets og:image;
- * that tag then wins over a card. Pure.
+ * Whether a custom meta tag list (the design's, the page's) sets og:image
+ * (or og:image:url, the same property); that tag then wins over a card.
+ * Pure.
  *
  * @param array ...$lists pg_meta_tags_normalize()
  * @return bool
@@ -350,7 +351,8 @@ function pg_share_card_meta_has_image(...$lists)
 {
     foreach ($lists as $list) {
         foreach ((array) $list as $row) {
-            if (is_array($row) && (strtolower((string) ($row['name'] ?? '')) === 'og:image')) {
+            // og:image:url is the same property as og:image.
+            if (is_array($row) && in_array(strtolower(trim((string) ($row['name'] ?? ''))), array('og:image', 'og:image:url'), true)) {
                 return true;
             }
         }
