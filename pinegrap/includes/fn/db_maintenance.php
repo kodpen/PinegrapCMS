@@ -929,6 +929,13 @@ function pg_db_table_findings($catalog, $pending, $health, $facts)
             continue;
         }
 
+        // The report is up to an hour old: a table dropped since is no
+        // longer anything to look at. An empty catalog is one that could not
+        // be read, and then the report is all there is.
+        if ((count($catalog) > 0) && !isset($catalog[$table])) {
+            continue;
+        }
+
         $states = (array) $states;
 
         if (in_array('error', $states, true)) {

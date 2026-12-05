@@ -283,3 +283,33 @@ function test_db_maintenance_admin_message_failed()
 	pg_assert_false(pg_db_admin_message_failed($message('warning', 'Number of rows changed from 10 to 9')), 'a repair warning');
 	pg_assert_false(pg_db_admin_message_failed($message('status', 'Engine-independent statistics collected')), 'MariaDB statistics');
 }
+
+// The hourly check's report is up to an hour old. A table dropped since
+// (an uninstalled module, an upgrade step) is no danger to list; when the
+// catalog could not be read at all, every report entry stays.
+function test_db_maintenance_findings_skip_a_dropped_table()
+{
+	$catalog = array('page' => pg_test_db_catalog_row('myisam', 1048576, 0));
+
+	$health = array(
+		'checked_at' => 0,
+		'tables' => 2,
+		'issues' => array(
+			'page' => array('error'),
+			'gone_table' => array('check_failed'),
+		),
+	);
+
+	$tables = function ($findings) {
+		$list = array();
+		foreach ($findings as $finding) {
+			if ($finding['kind'] === 'health') {
+				$list[] = $finding['table'];
+			}
+		}
+		return $list;
+	};
+
+	pg_assert_same(array('page'), $tables(pg_db_table_findings($catalog, array(), $health, array())), 'the dropped table is left out');
+	pg_assert_same(array('page', 'gone_table'), $tables(pg_db_table_findings(array(), array(), $health, array())), 'no catalog: all stay');
+}
