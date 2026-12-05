@@ -237,3 +237,22 @@ function test_workspace_overview_calendar_leaves_out_what_ended_at_midnight()
 
 	pg_assert_same(array('Midnight reminder', 'Into today'), $titles, 'an item over at midnight or starting tomorrow is not today\'s');
 }
+
+function test_workspace_overview_coming_up_reads_dated_tasks_first()
+{
+	pg_assert_true(function_exists('ws_home_coming_filters'), 'Coming up asks with its own filters');
+
+	if (!function_exists('ws_home_coming_filters')) {
+		return;
+	}
+
+	pg_assert_same(
+		array(
+			array('scope' => 'mine', 'status' => 'open', 'priority' => 'hot', 'soon' => 7, 'limit' => 5),
+			array('scope' => 'mine', 'status' => 'open', 'from' => '0001-01-01', 'limit' => 10),
+			array('scope' => 'mine', 'status' => 'open', 'limit' => 10),
+		),
+		ws_home_coming_filters(),
+		'the pressing ones, then the dated ones by their day (an undated 0000-00-00 task sorts before every date), then any'
+	);
+}
