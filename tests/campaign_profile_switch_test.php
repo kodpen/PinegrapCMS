@@ -364,3 +364,21 @@ function test_campaign_profile_switch_quiet_after_thirty_days()
 	pg_assert_contains('<a href="edit_email_campaign_profile.php?id=4">“Left cart”</a>', $quiet, 'the profiles left, linked');
 	pg_assert_contains('!empty($profile_flows_quiet) ? $profile_flows_html', file_get_contents(PG_FUNCTIONS_DIR . '/messages_automatic.php'), 'drawn under the list');
 }
+
+// Two general-job ticks side by side (the job is not locked against itself)
+// both read no flow for a chain and both switched it: a second flow, live
+// until its head update found the head off, and a second bell line. A tick
+// switches only while it holds the conversion's lock, and reads the state
+// again once it holds it.
+function test_campaign_profile_switch_tick_locked()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+	$tick = substr($source, strpos($source, 'function pg_profile_flow_switch_tick('));
+	$tick = substr($tick, 0, strpos($tick, "\n}\n"));
+	$claim = strpos($tick, 'pg_cron_claim(PG_PROFILE_FLOW_SWITCH_LOCK');
+
+	pg_assert_true($claim !== false, 'the tick claims the lock');
+	pg_assert_true($claim < strpos($tick, 'pg_profile_flow_dry_run('), 'before it plans a chain');
+	pg_assert_true(strpos($tick, 'pg_profile_flow_switch_state()', $claim) !== false, 'the state read again under the lock');
+	pg_assert_true(substr_count($tick, 'pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK)') >= 2, 'given back on both ways out');
+}

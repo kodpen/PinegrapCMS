@@ -45,6 +45,13 @@ if (!defined('PG_PROFILE_FLOW_REPORT_DAYS')) {
 }
 
 /**
+ * The cron_runs lock one tick of the conversion holds (pg_cron_claim()).
+ */
+if (!defined('PG_PROFILE_FLOW_SWITCH_LOCK')) {
+    define('PG_PROFILE_FLOW_SWITCH_LOCK', 'job_profile_flows');
+}
+
+/**
  * Whether an event starts the flow a profile became: one recorded more than
  * the window before the switch never does (the profile served its action),
  * one more than the window after it always does, one in between only when
@@ -554,6 +561,26 @@ function pg_profile_flow_switch_tick($budget)
         return 0;
     }
 
+    // One tick at a time: the general job is not locked against itself, and
+    // two ticks side by side both found no flow for a chain and both switched
+    // it, a second flow live until its head update found the head off, and a
+    // second bell line. The state is read again under the lock, as the other
+    // tick may have written it meanwhile.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+
+    if (!pg_cron_claim(PG_PROFILE_FLOW_SWITCH_LOCK, 600)) {
+        return 0;
+    }
+
+    register_shutdown_function('pg_cron_release', PG_PROFILE_FLOW_SWITCH_LOCK);
+    $state = pg_profile_flow_switch_state();
+
+    if (!is_array($state) || ($state['status'] === 'done')) {
+        pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
+
+        return 0;
+    }
+
     $started = microtime(true);
     $now = time();
     $state['status'] = 'running';
@@ -588,6 +615,7 @@ function pg_profile_flow_switch_tick($budget)
 
     if ($pending) {
         pg_profile_flow_switch_write($state);
+        pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
 
         return $turned;
     }
@@ -606,6 +634,8 @@ function pg_profile_flow_switch_tick($budget)
     if (pg_profile_flow_switch_write($state)) {
         create_notification(array('action' => 'profile_flows', 'type' => 'info', 'title' => (string) count($state['switched']), 'user' => 'UNKNOWN'));
     }
+
+    pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
 
     return $turned;
 }
