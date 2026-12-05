@@ -1334,7 +1334,7 @@ function ws_thread_present($viewer, $thread, $channel)
     $people = array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
         WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY role = 'owner' DESC, joined_at"));
     $counts = db_item("SELECT COUNT(*) AS total, MAX(id) AS last_id, MAX(created_at) AS last_at FROM ws_messages
-        WHERE channel_id = '" . (int) $channel['id'] . "' AND deleted_at = 0 AND sender_kind <> 'system'");
+        WHERE channel_id = '" . (int) $channel['id'] . "' AND deleted_at = 0 AND sender_kind <> 'system'" . ws_file_group_counted_sql());
     $closed = ((int) $thread['closed_at'] > 0);
     $agents = array_values(array_filter(explode(',', (string) $thread['assistants'])));
     $followed = ws_thread_follow_ready() ? ws_thread_follow_clean($thread['follow_agent'] ?? '') : '';
