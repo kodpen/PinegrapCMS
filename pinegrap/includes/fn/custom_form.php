@@ -555,6 +555,23 @@ function pg_cf_form_is_orphaned($page_id)
 }
 
 /**
+ * The tables whose rows of a form are keyed by its page and move with it
+ * when an orphaned form is adopted by another page. A renamed record's old
+ * address names (form_old_address) are looked up by page and joined to
+ * forms on page_id, so they move too, or the old addresses stop answering.
+ * Pure.
+ *
+ * @param bool $old_address_ready whether form_old_address exists yet
+ * @return string[]
+ */
+function pg_cf_adopt_tables($old_address_ready)
+{
+    $tables = array('custom_form_pages', 'form_fields', 'form_field_options', 'target_options', 'forms');
+    if ($old_address_ready) $tables[] = 'form_old_address';
+    return $tables;
+}
+
+/**
  * Move an orphaned form onto a page that now renders it.
  *
  * Everything moves together - the settings row, the fields, their options and
@@ -585,11 +602,10 @@ function pg_cf_adopt_form($from_page_id, $to_page_id, $user)
     if (db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '$to'") > 0) {
         db("DELETE FROM custom_form_pages WHERE page_id = '$to'");
     }
-    db("UPDATE custom_form_pages   SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE form_fields         SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE form_field_options  SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE target_options      SET page_id = '$to' WHERE page_id = '$from'");
-    db("UPDATE forms               SET page_id = '$to' WHERE page_id = '$from'");
+    $old_address = function_exists('pg_record_old_address_ready') && pg_record_old_address_ready();
+    foreach (pg_cf_adopt_tables($old_address) as $table) {
+        db("UPDATE $table SET page_id = '$to' WHERE page_id = '$from'");
+    }
     pg_cf_ensure_form_page($to, $name);
 
     log_activity(lang(array(
