@@ -516,7 +516,7 @@ if (count($engine_findings) == 0) {
                         <li class="list-group-item d-flex gap-3 align-items-start">
                             <i class="bi ' . $findings_icons[$finding['level']] . ' mt-1" aria-hidden="true"></i>
                             <div class="flex-grow-1">' . h($finding['text']) . '</div>' . (($finding_actions !== '') ? '
-                            <div class="d-flex gap-1 flex-shrink-0">' . $finding_actions . '</div>' : '') . '
+                            <div class="d-flex flex-wrap justify-content-end gap-1">' . $finding_actions . '</div>' : '') . '
                         </li>';
     }
 
