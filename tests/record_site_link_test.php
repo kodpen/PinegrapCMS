@@ -74,3 +74,14 @@ function test_record_site_record_param()
 	pg_assert_same(0, pg_rec_site_record_param(array('1')));
 	pg_assert_same(0, pg_rec_site_record_param(null));
 }
+
+// The editor reads ?record= into its openRecord setting and opens the record as a "Content" row does.
+function test_record_site_designer_wiring()
+{
+	$screen = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/designer_screen.php');
+	pg_assert_contains("'openRecord'    => \$sd_component ? null : pg_rec_site_open_record_read(\$user, \$active_page_id,", $screen);
+
+	$src = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
+	pg_assert_contains("u.searchParams.delete('record');", $src, 'the parameter leaves the address');
+	pg_assert_contains('_pgPagesHost().openRecord(parseInt(r.page_id, 10) || 0, parseInt(r.sid, 10) || 0, parseInt(r.id, 10) || 0', $src);
+}

@@ -339,6 +339,10 @@ function pg_designer_screen_render($ctx)
         // ?layout=1 (the toolbar's Ctrl+G button, pg_layout_tab_param()):
         // the page whose layout tab opens once the editor is up, or 0.
         'openLayout'    => pg_layout_open_page_id(isset($_GET['layout']) ? $_GET['layout'] : '', $active_page_id, $layout_pages),
+        // ?record=<id> (a record page's "Edit record" on the site,
+        // pg_rec_site_designer_url()): the record the active page opens in
+        // the Preview with "Edit content here" on, or null.
+        'openRecord'    => $sd_component ? null : pg_rec_site_open_record_read($user, $active_page_id, isset($_GET['record']) ? $_GET['record'] : ''),
         // A classic page's type fields: read and saved by edit_page.php in
         // JSON (?properties=1), with the rights of that screen.
         'pageTypeUrl'   => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_page.php',

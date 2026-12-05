@@ -95448,6 +95448,20 @@ const StyleDesigner = (function () {
                 if (lp && lp.page_id === design.openLayout) _sdLayoutCodeOpen(lp, false);
             }, 400);
         }
+        // A record page's "Edit record" on the site (?record=): the record
+        // opens as a row of the Pages window's "Content" tab opens it. The
+        // parameter leaves the address so a reload opens the canvas.
+        if (design && design.openRecord) {
+            setTimeout(function () {
+                try {
+                    var u = new URL(window.location.href);
+                    u.searchParams.delete('record');
+                    history.replaceState(null, '', u.toString());
+                } catch (e) {}
+                var r = design.openRecord;
+                _pgPagesHost().openRecord(parseInt(r.page_id, 10) || 0, parseInt(r.sid, 10) || 0, parseInt(r.id, 10) || 0, String(r.title || ''));
+            }, 400);
+        }
         if (design && design.startDocument && _sdPartUrls('document')) {
             setTimeout(function () { _sdPartCall('document', 'auto', [_sdDocumentHost()]).catch(_sdPartFailed); }, 400);
         }
