@@ -100,6 +100,24 @@ function test_booking_settings_texts_clean()
 	pg_assert_same(array('title', 'intro', 'done', 'taken'), array_keys(pg_booking_settings_text_fields()));
 }
 
+// A "<" that opens no tag is text: "We <3 you" and "Kids <12" keep it and
+// what follows; a real tag is still taken out.
+function test_booking_settings_lone_angle_bracket_kept()
+{
+	pg_assert_same(array('done' => 'We <3 you, see you soon', 'taken' => 'Under <5 min: a < b now'), pg_booking_settings_texts_clean(array(
+		'done'  => 'We <3 you, see you soon',
+		'taken' => 'Under <5 min: a < b <i><i>now</i>',
+	)));
+
+	$values = pg_booking_settings_service_clean(array('name' => 'Kids <12', 'description' => 'Price<100 <script>x</script>', 'length' => '30'))['values'];
+
+	pg_assert_same('Kids <12', $values['name']);
+	pg_assert_same('Price<100 x', $values['description']);
+	pg_assert_same('Book', pg_booking_settings_texts_clean(array('title' => '<b>Book</b><!-- x -->'))['title']);
+	pg_assert_same('Hialert(1)', pg_booking_settings_plain("Hi<<b>script>alert(1)</b>", 100), 'a tag left behind by taking one out is taken out too');
+	pg_assert_same('Hiscript>x', pg_booking_settings_plain("Hi\x01script>x", 100));
+}
+
 // A price box reads both ways of writing a decimal and stores minor units.
 function test_booking_settings_price()
 {
