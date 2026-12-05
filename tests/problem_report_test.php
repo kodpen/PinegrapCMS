@@ -308,3 +308,17 @@ function test_problem_report_fold_non_ascii_path()
 	pg_assert_same('fopen(<path>): failed', pg_problem_report_fold_message('fopen(/home/kullanıcı/public_html/x.csv): failed'));
 	pg_assert_same(array('path'), pg_problem_report_leaks('in /home/çağrı/x.csv'));
 }
+
+// The MySQL error number is the one before the colon, never a step file's line
+// or a year; a step that failed without MySQL gives 0.
+function test_problem_report_upgrade_mysql_error_number()
+{
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'Call to undefined function x() (step.php:1234)', 'time' => 1));
+	pg_assert_same(0, $failed['mysql_error'], 'a line number is no MySQL error');
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => 'Table holds rows from 2025, cannot convert', 'time' => 1));
+	pg_assert_same(0, $failed['mysql_error'], 'a year is no MySQL error');
+
+	$failed = pg_problem_report_upgrade(array('version' => '2026.11.0', 'message' => "MySQL hatası 1146: Table 'x' doesn't exist", 'time' => 1));
+	pg_assert_same(1146, $failed['mysql_error'], 'translated message');
+}

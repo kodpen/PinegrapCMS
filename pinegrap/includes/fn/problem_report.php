@@ -557,8 +557,10 @@ function pg_problem_report_upgrade($marker = null, array $roots = array())
 
     return array(
         'version' => preg_match('/^[\d.]{1,20}$/', (string) $marker['version']) ? (string) $marker['version'] : '',
-        // "MySQL error 1062: ...", in any language.
-        'mysql_error' => preg_match('/\b([1-9]\d{3})\b/', $message, $match) ? (int) $match[1] : 0,
+        // "MySQL error 1062: ...", in any language: the number the colon
+        // follows, so a step file's line ("step.php:1234") or a year is not
+        // taken for it.
+        'mysql_error' => preg_match('/(?<![\d.:])\b([1-9]\d{3}): /', $message, $match) ? (int) $match[1] : 0,
         'message' => pg_problem_report_fold_message($message, $roots),
         'at' => !empty($marker['time']) ? gmdate('Y-m-d\TH:i:s\Z', (int) $marker['time']) : '',
     );
