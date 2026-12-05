@@ -193,3 +193,19 @@ function test_site_push_wake_before_the_sender_marks_the_push()
 	list($select) = _site_push_wake_test_steps($db, $now);
 	pg_assert_same(null, $select(), 'a row not on its way is not read');
 }
+
+function test_site_push_wake_dropped_subscription_counted_on_every_message()
+{
+	list($sql, $params) = pg_site_push_drop_counts_query(7, 31);
+
+	pg_assert_contains('SET m.removed_count = m.removed_count + 1', $sql, 'every other message still waiting for it counts the ended subscription');
+	pg_assert_contains('q.status = ?', $sql, 'only rows still waiting: a pushed or failed row is counted already');
+	pg_assert_contains('m.id <> ?', $sql, 'the message whose push answered gone counts it itself');
+	pg_assert_same(array('7', (string) PG_SITE_PUSH_WAITING, '31'), $params, 'bound');
+
+	$drop = pg_test_function_source('pg_site_push_subscription_drop');
+	pg_assert_true(strpos($drop, 'pg_site_push_drop_counts_query(') < strpos($drop, 'DELETE FROM site_push_queue'), 'counted before its rows are deleted');
+	$stop = pg_test_function_source('pg_site_push_subscription_remove');
+	pg_assert_true(strpos($stop, 'pg_site_push_drop_counts_query($id, 0)') < strpos($stop, 'DELETE FROM site_push_queue'), 'a Stop counts as ended on the messages still waiting for it');
+	pg_assert_contains('pg_site_push_subscription_drop($subscription_id, $message_id)', pg_test_function_source('pg_site_push_queue_run'), 'the pass names the message it counts');
+}

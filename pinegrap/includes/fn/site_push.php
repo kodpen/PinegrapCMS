@@ -662,7 +662,8 @@ function pg_site_push_subscription_by_secret($secret)
 
 /**
  * Removes the subscription of a secret ("Stop"), with its queue rows, and
- * writes the stop to the consent log.
+ * writes the stop to the consent log. Every message still waiting for it
+ * counts it as ended.
  *
  * @param string $secret
  * @return bool  a subscription was removed
@@ -681,6 +682,8 @@ function pg_site_push_subscription_remove($secret)
 
     $id = (int) $row['id'];
 
+    list($sql, $params) = pg_site_push_drop_counts_query($id, 0);
+    db_q($sql, $params);
     db_q("DELETE FROM site_push_queue WHERE subscription_id = ?", array((string) $id));
 
     if (!db_q("DELETE FROM site_push_subscription WHERE id = ?", array((string) $id))) {
@@ -1170,16 +1173,41 @@ function pg_site_push_failing($fail_count, $last_seen_at, $now)
 }
 
 /**
- * Deletes a subscription the sender gave up on (gone, or refused for good)
- * with its queue rows and its waits.
+ * The statement that counts a dropped subscription as ended on every other
+ * message still waiting to reach it: its rows go with it, so without this
+ * those messages' delivered, failed and ended no longer add up to their
+ * subscribers. The message whose push answered counts it itself. Pure.
  *
  * @param int $subscription_id
+ * @param int $counted_message_id  the message the caller counts, or 0
+ * @return array  array(sql, params)
+ */
+function pg_site_push_drop_counts_query($subscription_id, $counted_message_id)
+{
+    return array(
+        "UPDATE site_push_message AS m
+        INNER JOIN site_push_queue AS q ON q.message_id = m.id
+        SET m.removed_count = m.removed_count + 1
+        WHERE q.subscription_id = ? AND q.status = ? AND m.id <> ?",
+        array((string) (int) $subscription_id, (string) PG_SITE_PUSH_WAITING, (string) (int) $counted_message_id),
+    );
+}
+
+/**
+ * Deletes a subscription the sender gave up on (gone, or refused for good)
+ * with its queue rows and its waits; every other message still waiting for
+ * it counts it as ended.
+ *
+ * @param int $subscription_id
+ * @param int $counted_message_id  the message the caller counts it on
  * @return void
  */
-function pg_site_push_subscription_drop($subscription_id)
+function pg_site_push_subscription_drop($subscription_id, $counted_message_id = 0)
 {
     $id = (string) (int) $subscription_id;
 
+    list($sql, $params) = pg_site_push_drop_counts_query($subscription_id, $counted_message_id);
+    db_q($sql, $params);
     db_q("DELETE FROM site_push_queue WHERE subscription_id = ?", array($id));
     db_q("DELETE FROM site_push_subscription WHERE id = ?", array($id));
     pg_site_push_watch_forget((int) $subscription_id);
@@ -1516,7 +1544,7 @@ function pg_site_push_queue_run($budget_seconds = 10)
                     db_q("UPDATE site_push_subscription SET fail_count = 0 WHERE id = ?", array((string) $subscription_id));
                     $pushed++;
                 } elseif ($plan['action'] === 'remove') {
-                    pg_site_push_subscription_drop($subscription_id);
+                    pg_site_push_subscription_drop($subscription_id, $message_id);
                     $dropped[$subscription_id] = true;
                 } elseif ($plan['action'] === 'hold') {
                     // Rows of this service already on their way are judged by
@@ -1538,7 +1566,7 @@ function pg_site_push_queue_run($budget_seconds = 10)
                     $refused = pg_site_push_refused($result['status']);
 
                     if ($refused && pg_site_push_failing((int) $row['fail_count'] + 1, (int) $row['last_seen_at'], $time)) {
-                        pg_site_push_subscription_drop($subscription_id);
+                        pg_site_push_subscription_drop($subscription_id, $message_id);
                         $dropped[$subscription_id] = true;
                         $plan['count'] = 'removed_count';
                     } else {
