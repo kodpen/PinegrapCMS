@@ -45,3 +45,13 @@ function test_workspace_record_tags_contact_text()
 	pg_assert_same(array('label' => '', 'meta' => ''), ws_contact_ref_text(array('first_name' => null, 'last_name' => null, 'company' => null, 'email_address' => null)), 'nothing known');
 }
 
+// Where the record's Workspace drawer says a message was written: the
+// channel by its name; a direct message, whose row has no name, by the
+// other person, under a lock as only its two people read it.
+function test_workspace_record_tags_where_a_message_was_written()
+{
+	pg_assert_same(array('name' => 'sales', 'private' => false), ws_record_ref_where(array('name' => 'sales', 'kind' => 'public'), 'Ayşe Yılmaz'), 'a public channel');
+	pg_assert_same(array('name' => 'board', 'private' => true), ws_record_ref_where(array('name' => 'board', 'kind' => 'private'), ''), 'a private channel');
+	pg_assert_same(array('name' => 'Ayşe Yılmaz', 'private' => true), ws_record_ref_where(array('name' => '', 'kind' => 'direct'), 'Ayşe Yılmaz'), 'a direct message: the other person');
+	pg_assert_same(array('name' => lang('Direct message'), 'private' => true), ws_record_ref_where(array('name' => '', 'kind' => 'direct'), ''), 'a direct message whose other person is gone');
+}

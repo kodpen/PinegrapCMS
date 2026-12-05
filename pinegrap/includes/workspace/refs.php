@@ -2064,6 +2064,27 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 }
 
 /**
+ * Where the record's Workspace drawer says a message was written: its
+ * channel's name, under a lock when the channel is private. A direct
+ * message's row has no name: it reads as the other person, else "Direct
+ * message", and under a lock, as only its two people read it. Pure.
+ *
+ * @param array  $channel    ws_channels row (name, kind)
+ * @param string $other_name a direct message's other person, '' when gone
+ * @return array name, private
+ */
+function ws_record_ref_where($channel, $other_name)
+{
+    if ((string) ($channel['kind'] ?? '') === 'direct') {
+        $other_name = trim((string) $other_name);
+
+        return array('name' => ($other_name !== '') ? $other_name : lang('Direct message'), 'private' => true);
+    }
+
+    return array('name' => (string) ($channel['name'] ?? ''), 'private' => ((string) ($channel['kind'] ?? '') === 'private'));
+}
+
+/**
  * Where a record was talked about and which tasks point at it, for the
  * "Workspace" drawer on the record's own screen. Only what the reader may
  * see is counted: a mention in a channel they cannot read is not even
@@ -2118,11 +2139,14 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
             }
 
             if (count($out['messages']) < $limit) {
+                $direct = ($channels[$channel_id]['kind'] === 'direct') ? ws_direct_other_id($channels[$channel_id], (int) $viewer['id']) : 0;
+                $where = ws_record_ref_where($channels[$channel_id], ($direct > 0) ? ws_person_name($direct) : '');
+
                 $out['messages'][] = array(
                     'id'         => (int) $message['id'],
                     'channel_id' => $channel_id,
-                    'channel'    => $channels[$channel_id]['name'],
-                    'private'    => ($channels[$channel_id]['kind'] === 'private'),
+                    'channel'    => $where['name'],
+                    'private'    => $where['private'],
                     'sender'     => ws_person_name($message['sender_id']),
                     'kind'       => $message['kind'],
                     'excerpt'    => ws_plain_excerpt($viewer, $message['body'], 140),
