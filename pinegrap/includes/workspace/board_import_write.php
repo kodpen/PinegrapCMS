@@ -517,3 +517,39 @@ function ws_board_import_finish($viewer, $stage, $progress)
 
     return array('channel_id' => (int) $progress['channel_id'], 'text' => ws_board_import_done_text($progress));
 }
+
+/**
+ * The words of "From a Trello board" and its dialog
+ * (assets/js/workspace_board_import.js).
+ *
+ * @return array
+ */
+function ws_board_import_js_strings()
+{
+    return array(
+        'bi_row'            => lang('From a Trello board'),
+        'bi_row_help'       => lang('Bring its lists, cards and labels'),
+        'bi_title'          => lang('Import a Trello board'),
+        'bi_drop'           => lang('Drop the board’s JSON file here'),
+        'bi_choose'         => lang('or choose a file'),
+        'bi_how'            => ws_js_template('In Trello: the board’s menu, “Print, export and share”, “Export as JSON”. One board a file, {var:1} MB at most.', 1),
+        'bi_one_file'       => lang('Choose one board file (.json).'),
+        'bi_too_large'      => lang('The file is too large for the server.'),
+        'bi_reading'        => lang('Reading the board…'),
+        'bi_request_failed' => lang('The request did not reach the server. Check the connection and try again.'),
+        'bi_lists'          => ws_js_template('{var:1} lists', 1),
+        'bi_cards'          => ws_js_template('{var:1} cards', 1),
+        'bi_labels'         => ws_js_template('{var:1} labels', 1),
+        'bi_people'         => ws_js_template('{var:1} people', 1),
+        'bi_part_lists'     => lang('Lists'),
+        'bi_part_people'    => lang('People'),
+        'bi_card_count'     => ws_js_template('{var:1} cards', 1),
+        'bi_more'           => ws_js_template('{var:1} more', 1),
+        'bi_nobody'         => lang('Nobody'),
+        'bi_archived'       => ws_js_template('Bring archived cards as cancelled ({var:1})', 1),
+        'bi_warnings'       => ws_js_template('{var:1} warnings', 1),
+        'bi_import'         => lang('Import'),
+        'bi_progress'       => ws_js_template('{var:1} of {var:2} cards', 2),
+        'bi_open'           => lang('Open the channel'),
+    );
+}
