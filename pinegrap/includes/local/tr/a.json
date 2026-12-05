@@ -3734,6 +3734,7 @@
     "A task for you in the Workspace, reminded on that day.": "Çalışma Alanı'nda size bir görev; o gün hatırlatılır.",
     "A task for you on this channel, tagged with the customer. You are reminded on the day, in your inbox and by e-mail, at the time you pick or at {var:1}.": "Bu kanalda size müşterinin etiketlendiği bir görev açılır. O gün, seçtiğiniz saatte (seçmezseniz {var:1}) gelen kutunuzda ve e-postayla hatırlatılırsınız.",
     "A task is completed": "Görev tamamlandı",
+    "A task keeps this file.": "Bir görev bu dosyayı korur.",
     "A task needs a title.": "Görevin bir başlığı olmalı.",
     "A task repeats every 1 to 99 days, weeks, months or years.": "Bir görev 1 ile 99 arasında gün, hafta, ay ya da yılda bir tekrarlanır.",
     "A task that comes here: it is written in the channel": "Buraya gelen görev: kanala yazılır",

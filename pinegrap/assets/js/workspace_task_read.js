@@ -1230,7 +1230,7 @@
 
     function fileCard(ctx, file) {
         var h = ctx.h;
-        var card = h.el('div', 'ws-tr-file' + (file.cover ? ' is-cover' : ''));
+        var card = h.el('div', 'ws-tr-file');
         var tile = h.el(file.thumb ? 'img' : 'span', 'ws-tr-file-tile');
         var text = h.el('div', 'ws-tr-file-text');
         var name = h.el(file.url ? 'a' : 'span', 'ws-tr-file-name', file.name);
@@ -1253,11 +1253,14 @@
         }
 
         name.title = file.name;
-        meta.appendChild(document.createTextNode(h.sizeLabel(file.size || 0)));
 
+        // The cover is named quietly in the size line: "Cover · 1.2 MB".
         if (file.cover) {
-            meta.appendChild(h.el('span', 'ws-tr-file-cover', h.t('tr_cover')));
+            meta.appendChild(h.icon('bi-image', 'ws-tr-file-cover'));
+            meta.appendChild(document.createTextNode(h.t('tr_cover') + ' · '));
         }
+
+        meta.appendChild(document.createTextNode(h.sizeLabel(file.size || 0)));
 
         text.appendChild(name);
         text.appendChild(meta);
@@ -1284,8 +1287,7 @@
         var items = [];
 
         if (ctx.editable && file.picture) {
-            items.push({ icon: 'bi-image', label: h.t('tr_use_cover'), checked: !!file.cover, action: function () { setCover(ctx, file); } });
-            items.push('-');
+            items.push({ icon: 'bi-image', label: h.t('tr_use_cover'), checked: !!file.cover, tickEnd: true, action: function () { setCover(ctx, file); } });
         }
 
         items.push({ icon: 'bi-box-arrow-up-right', label: h.t('tr_file_open'), action: function () {
