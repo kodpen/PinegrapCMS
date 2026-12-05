@@ -319,7 +319,7 @@ function ws_board_rule_when($start, $statuses, $stages = array())
                 return lang('When a task is put in another column');
             }
 
-            return lang(array('string' => 'When a task comes to “{var:1}”', 'vars' => ($stage !== null) ? (string) $stage['name'] : lang('a column that is gone')));
+            return lang(array('string' => 'When a task comes to the column “{var:1}”', 'vars' => ($stage !== null) ? (string) $stage['name'] : lang('a column that is gone')));
     }
 
     $status = (string) ($start['status'] ?? '');

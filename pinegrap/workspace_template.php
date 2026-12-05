@@ -229,7 +229,7 @@ if (!empty($column_rows)) {
     $column_items = '';
 
     foreach ($column_rows as $row) {
-        $column_items .= '<li class="d-flex align-items-center gap-3"><span class="ws-stage-chip" title="' . h($row['name']) . '"><span class="ws-cb-dot ws-cb-tone-' . h($row['tone']) . '"></span><span class="ws-stage-chip-name">' . h($row['name']) . '</span></span><span class="small fg-secondary">' . h($row['line']) . '</span></li>';
+        $column_items .= '<li class="d-flex align-items-center gap-3"><span class="ws-stage-chip" title="' . h($row['name']) . '"><span class="ws-cb-dot ws-cb-tone-' . h($row['tone']) . '"></span><span class="ws-stage-chip-name">' . h($row['name']) . '</span></span>' . (($row['line'] !== '') ? '<span class="small fg-secondary">' . h($row['line']) . '</span>' : '') . '</li>';
     }
 
     $columns_card = '

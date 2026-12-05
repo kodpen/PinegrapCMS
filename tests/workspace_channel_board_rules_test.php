@@ -138,8 +138,8 @@ function test_workspace_channel_board_rules_start()
 	pg_assert_same('', ws_board_rule_key_of($column), 'no ready rule waits for a column');
 
 	$stages = array(array('id' => 7, 'name' => 'Review', 'status' => 'doing', 'position' => 1));
-	pg_assert_same('When a task comes to “Review”', ws_board_rule_when($column, ws_task_statuses(), $stages));
-	pg_assert_same('When a task comes to “a column that is gone”', ws_board_rule_when($column, ws_task_statuses(), array()));
+	pg_assert_same('When a task comes to the column “Review”', ws_board_rule_when($column, ws_task_statuses(), $stages));
+	pg_assert_same('When a task comes to the column “a column that is gone”', ws_board_rule_when($column, ws_task_statuses(), array()));
 	pg_assert_same('When a task is put in another column', ws_board_rule_when(array('event' => 'workspace.task.column_changed', 'stage' => 0), ws_task_statuses()));
 }
 

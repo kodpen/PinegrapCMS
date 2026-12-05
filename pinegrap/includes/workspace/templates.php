@@ -215,8 +215,8 @@ function ws_template_task_stage_id($column, $template, $stages)
 
 /**
  * The rows the template screen lists for a template's board columns, in
- * the board's order: name, tone, and the quiet line (the status, and the
- * work limit where one is set). Empty when the template carries none or
+ * the board's order: name, tone, and the quiet line (the status where the
+ * name does not say it, and the work limit where one is set). Empty when the template carries none or
  * they do not hold together (ws_template_columns_clean()). Pure.
  *
  * @param mixed $columns  the body's columns
@@ -228,10 +228,14 @@ function ws_template_columns_rows($columns, $statuses)
     $rows = array();
 
     foreach (ws_template_columns_clean($columns, $statuses) as $column) {
-        $line = (string) ($statuses[$column['status']] ?? $column['status']);
+        $status = (string) ($statuses[$column['status']] ?? $column['status']);
+        // A column named as its status says it already (ws_channel_stage_chip()).
+        $line = (ws_channel_stage_chip(array('id' => 1) + $column, $status) === '') ? '' : $status;
 
         if ((int) $column['work_limit'] > 0) {
-            $line = lang(array('string' => '{var:1} · at most {var:2} tasks', 'vars' => array($line, (int) $column['work_limit'])));
+            $line = ($line === '')
+                ? lang(array('string' => 'at most {var:1} tasks', 'vars' => (int) $column['work_limit']))
+                : lang(array('string' => '{var:1} · at most {var:2} tasks', 'vars' => array($line, (int) $column['work_limit'])));
         }
 
         $rows[] = array('name' => (string) $column['name'], 'tone' => (string) $column['tone'], 'line' => $line);

@@ -387,6 +387,10 @@ function test_workspace_channel_stages_template_rows()
 	pg_assert_same(7, count($rows));
 	pg_assert_same(array('name' => 'Building', 'tone' => 'violet', 'line' => 'In progress'), $rows[1]);
 	pg_assert_same('In progress · at most 4 tasks', $rows[2]['line']);
+	pg_assert_same('', $rows[0]['line'], 'a column named as its status repeats nothing');
+
+	$columns[3]['work_limit'] = 2;
+	pg_assert_same('at most 2 tasks', ws_template_columns_rows($columns, ws_stages_test_statuses())[3]['line'], 'Waiting named as its status, with a limit');
 	pg_assert_same(array(), ws_template_columns_rows(array_slice($columns, 0, 6), ws_stages_test_statuses()), 'columns that do not hold together are not listed');
 	pg_assert_same(array(), ws_template_columns_rows(null, ws_stages_test_statuses()), 'a template with none');
 }
