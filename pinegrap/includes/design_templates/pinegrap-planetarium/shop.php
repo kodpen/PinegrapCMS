@@ -186,7 +186,6 @@ $shop_pages[] = array_merge($shop_page('product', lang('product-detail'), lang('
         ), array('id' => 'plm-reviews'))),
     )),
     'comments' => array('label' => lang('Review'), 'allow_new' => true, 'rating' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New review of a product'),
                         'notify_email' => '{{site_email}}'),
 ));
 $shop_pages[] = $shop_page('cart', lang('cart'), lang('Shopping Cart'), 'cart');

@@ -7,7 +7,7 @@ module: designer
 ## What did 1.1.0 add?
 - `nights.php`: page `calendar` ("Sky Calendar", widget `calendar`: `calendar_view`, every calendar, monthly, `event_page_id` the event page) and `calendar_event` (widget `calendar_event`: `calendar_event_view`, the starter with its reservation form). Both public, the section fading in (`$fade_in`). Linked from the footer's The Sky column and under the telescope nights list.
 - `shop.php`: ticket products carry `'gives_tickets' => true`; membership products `'membership_days' => 365`, so a paid order renews the buyer's membership for a year (`_pg_tpl_product_access()`); the Details line says so.
-- Product page: `comments` with `rating`, label Review, signed in, published at once, `email_page` the reply e-mail, `notify_email`; widget `product_reviews` under `product_detail` in a fading `#plm-reviews` section, layout from `$comment_thread`.
+- Product page: `comments` with `rating`, label Review, signed in, published at once, `notify_email`; widget `product_reviews` under `product_detail` in a fading `#plm-reviews` section, layout from `$comment_thread`.
 - `pages_public.php`: widget `google_reviews` on the home between the moon strip and the News, its whole section under `has_reviews`, the cards rising on view.
 - `features`: forms, commerce, calendars, tickets ([[design-template-features]]). Version 1.0.3 → 1.1.0, a fifth highlight.
 

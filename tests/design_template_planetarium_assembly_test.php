@@ -228,7 +228,7 @@ function test_planetarium_assembly_comment_threads()
 		pg_assert_same('submitter_only', $tpl['widgets'][$view]['config']['access_control'], $view . ': the member\'s own');
 	}
 	_tpl_threads_check_email_card('pinegrap-planetarium', 'email_comment', 'email_reply',
-		array('blog_post', 'visit_view', 'conversation', 'product'));
+		array('blog_post', 'visit_view', 'conversation'));
 }
 
 // The sample shows and nights are parts.php's $shows and $nights, the
