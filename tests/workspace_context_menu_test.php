@@ -96,10 +96,20 @@ function test_workspace_ctx_menu_says_which_choice_is_on()
 {
 	$menu = workspace_context_menu_function(workspace_context_menu_source(), 'function ctxMenu(x, y, items, above) {');
 
-	pg_assert_contains("entry.setAttribute('role', ('checked' in item) ? 'menuitemradio' : 'menuitem');", $menu);
+	pg_assert_contains("entry.setAttribute('role', ('checked' in item) ? (item.tickEnd ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');", $menu);
 	pg_assert_contains("entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');", $menu);
 	pg_assert_contains("header.setAttribute('role', 'none');", $menu);
 	pg_assert_contains("menu.setAttribute('aria-label', item.header);", $menu);
+}
+
+// An on/off entry ("Use as cover") keeps its icon and wears the tick at the
+// right; one of a set of choices wears it in the icon's place.
+function test_workspace_ctx_menu_on_off_entry_ticks_at_the_right()
+{
+	$menu = workspace_context_menu_function(workspace_context_menu_source(), 'function ctxMenu(x, y, items, above) {');
+
+	pg_assert_contains("entry.appendChild(icon((item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));", $menu);
+	pg_assert_contains("entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));", $menu);
 }
 
 // Button openers announce their menu.
