@@ -95563,9 +95563,11 @@ const StyleDesigner = (function () {
                 if (lp && lp.page_id === design.openLayout) _sdLayoutCodeOpen(lp, false);
             }, 400);
         }
-        // A record page's "Edit record" on the site (?record=): the record
-        // opens as a row of the Pages window's "Content" tab opens it. The
-        // parameter leaves the address so a reload opens the canvas.
+        // A record page's "Edit record" on the site (?record=): a toast names
+        // the record, and its button opens it as a row of the Pages window's
+        // "Content" tab does. The Preview is a window of its own, which the
+        // pop-up blocker lets open only inside a click. The parameter leaves
+        // the address so a reload opens the canvas.
         if (design && design.openRecord) {
             setTimeout(function () {
                 try {
@@ -95574,7 +95576,14 @@ const StyleDesigner = (function () {
                     history.replaceState(null, '', u.toString());
                 } catch (e) {}
                 var r = design.openRecord;
-                _pgPagesHost().openRecord(parseInt(r.page_id, 10) || 0, parseInt(r.sid, 10) || 0, parseInt(r.id, 10) || 0, String(r.title || ''));
+                var el = sdToast('<strong>' + esc(String(r.title || '')) + '</strong>'
+                    + '<div class="mt-2"><button type="button" class="btn btn-sm btn-solid theme-primary">' + esc(_sdT('Edit this record\'s content')) + '</button></div>', 'info', 0);
+                var btn = el && el.querySelector('button.theme-primary');
+                if (!btn) return;
+                btn.addEventListener('click', function () {
+                    _dismissToast(el);
+                    _pgPagesHost().openRecord(parseInt(r.page_id, 10) || 0, parseInt(r.sid, 10) || 0, parseInt(r.id, 10) || 0, String(r.title || ''));
+                });
             }, 400);
         }
         if (design && design.startDocument && _sdPartUrls('document')) {

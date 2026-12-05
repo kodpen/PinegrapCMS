@@ -13,7 +13,9 @@ module: record_site_link
 
 ## What does the designer do with ?record=?
 - `designer_screen.php` sets `openRecord` from `pg_rec_site_open_record_read()`: the record (a collection's `forms` row), its first Title field, the active page's widgets. `pg_rec_site_open_record()` (pure) answers `{page_id, sid, id, title}` only when the page has a form item view of the record's collection (`pg_rec_content_record_pages()`) and the person may edit it on its own screen (`pg_rec_edit_may()`); else null. A shared component opened alone gets none.
-- The core, once the editor is up, drops `record` from the address and calls `_pgPagesHost().openRecord()`, as a row of the "Content" tab does (`record-write-content-tab.md`): a change that waits for approval leaves the bar's "Open the record" instead of the switch.
+- The core, once the editor is up, drops `record` from the address and shows a toast with the record's title and the button "Edit this record's content"; the button calls `_pgPagesHost().openRecord()`, as a row of the "Content" tab does (`record-write-content-tab.md`). A change that waits for approval leaves the bar's "Open the record" instead of the switch.
+- Why a button: the Preview is a window of its own (`window.open`), which the pop-up blocker lets open only inside a click; opened on load it met the blocker.
+- A record the page's view filters leave out (the strip's case) is not drawn by the Preview: it draws the default record and says so, with the switch off, as for a "Content" row (seen on a sandbox, 2026-12-05).
 
 ## Where does the site print it?
 - `pg_rec_site_record_link($record_id)`: the link for the page a visitor's request draws (`pg_rendered_page()`) and the signed-in person; '' in the designer's own Preview, which registers no page.

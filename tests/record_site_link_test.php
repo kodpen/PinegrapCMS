@@ -84,4 +84,6 @@ function test_record_site_designer_wiring()
 	$src = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js');
 	pg_assert_contains("u.searchParams.delete('record');", $src, 'the parameter leaves the address');
 	pg_assert_contains('_pgPagesHost().openRecord(parseInt(r.page_id, 10) || 0, parseInt(r.sid, 10) || 0, parseInt(r.id, 10) || 0', $src);
+	// The Preview is a window of its own: it opens from a click on the toast's button, never on load.
+	pg_assert_contains("esc(_sdT('Edit this record\\'s content')) + '</button></div>', 'info', 0);", $src);
 }
