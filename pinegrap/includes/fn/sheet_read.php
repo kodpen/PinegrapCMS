@@ -556,7 +556,9 @@ function pg_sheet_xlsx_cell($type, $parts, $strings, $is_date, $date1904)
     }
 
     if ($is_date) {
-        return array('t' => 'd', 'v' => $date1904 ? pg_sheet_float_text((float) $value + 1462) : $value);
+        // A time alone (under one day) stays a fraction of a day; a date
+        // of a workbook counting from 1904 moves to the 1900 count.
+        return array('t' => 'd', 'v' => ($date1904 && ((float) $value >= 1)) ? pg_sheet_float_text((float) $value + 1462) : $value);
     }
 
     return array('t' => 'n', 'v' => $value);

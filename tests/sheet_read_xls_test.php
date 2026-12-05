@@ -398,3 +398,20 @@ function test_sheet_read_xls_keeps_fifteen_significant_digits()
 		9 => '1.0E-5',
 	), $read);
 }
+
+// The same in an .xls counting from 1904 (its DATEMODE record): a time alone
+// stays a fraction of a day, a date moves to the 1900 count.
+function test_sheet_read_xls_a_time_alone_in_a_1904_workbook()
+{
+	$cells = array(
+		sheet_read_xls_test_record(0x203, pack('vvv', 0, 0, 17) . pack('d', 0.4375)),
+		sheet_read_xls_test_record(0x203, pack('vvv', 1, 0, 17) . pack('d', 45000)),
+	);
+	$path = tempnam(sys_get_temp_dir(), 'pg_sheet_xls') . '.xls';
+	file_put_contents($path, sheet_read_xls_test_ole(sheet_read_xls_test_book(sheet_read_xls_test_record(0x22, pack('v', 1)), $cells)));
+	list($read, $error) = sheet_read_xls_test_column($path);
+	unlink($path);
+
+	pg_assert_same('', $error, 'the file is read');
+	pg_assert_same(array(1 => '0.4375', 2 => '46462'), $read);
+}
