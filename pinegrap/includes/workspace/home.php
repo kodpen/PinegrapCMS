@@ -120,6 +120,9 @@ function ws_home($viewer)
         'approvals'     => array_slice($approvals, 0, 5),
         'acks'          => array_slice($acks, 0, 5),
         'questions'     => array_slice($questions, 0, 5),
+        // Waiting for you's badge counts every one asked, as the lead does,
+        // not the five of each the card lists.
+        'waiting_asked' => count($approvals) + count($acks) + count($questions),
         'decisions'     => ws_timeline_items($viewer, $timeline['rows'], $timeline['channels']),
         'join'          => ws_home_joinable($viewer, 5),
         'newcomer'      => ($written === 0),
