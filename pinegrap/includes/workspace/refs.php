@@ -1779,6 +1779,21 @@ function ws_refs_resolve($viewer, $tokens)
 }
 
 /**
+ * What the tag picker's search reads as a record's number: what is typed
+ * when it is a whole number (1045 or #1045), as the cart quote's search
+ * reads it; '' for anything else, so the digits in "Q4 report" or a company
+ * named "A101" do not turn a search by title or name into one by number.
+ * Pure.
+ *
+ * @param string $query
+ * @return string the digits, '' when the query is no number
+ */
+function ws_ref_search_number($query)
+{
+    return preg_match('/^#?([0-9]{1,20})$/', trim((string) $query), $match) ? $match[1] : '';
+}
+
+/**
  * Records of one type that match what is being typed after # or @, for the
  * picker. Only what the reader may see is offered.
  *
@@ -1793,7 +1808,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
     $query = trim((string) $query);
     $like = e(escape_like($query));
     $limit = max(1, min(20, (int) $limit));
-    $number = preg_replace('/[^0-9]/', '', $query);
+    $number = ws_ref_search_number($query);
     $out = array();
     $found = array();
 

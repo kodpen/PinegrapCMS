@@ -75,3 +75,19 @@ function test_workspace_record_tags_who_wrote_a_message()
 	pg_assert_same('', ws_record_ref_sender(array('sender_kind' => 'system', 'sender_id' => '7'), $by_kind), 'a system line');
 	pg_assert_same('person 7', ws_record_ref_sender(array('sender_id' => '7'), $by_kind), 'no kind read: a person, the column\'s default');
 }
+
+// The tag picker's search reads what is typed as a number only when it is
+// one (1045 or #1045), as the cart quote's search does: "Q4 report" is a
+// title and "A101" a company, never task 4 or order 101.
+function test_workspace_record_tags_search_number()
+{
+	pg_assert_same('1045', ws_ref_search_number('1045'), 'a number');
+	pg_assert_same('1045', ws_ref_search_number('#1045'), 'a number with #');
+	pg_assert_same('1045', ws_ref_search_number(' 1045 '), 'spaces around it');
+	pg_assert_same('', ws_ref_search_number('Q4 report'), 'a title with a digit');
+	pg_assert_same('', ws_ref_search_number('A101'), 'a company with digits');
+	pg_assert_same('', ws_ref_search_number('Release 2026.11'), 'a version in a title');
+	pg_assert_same('', ws_ref_search_number(''), 'nothing typed');
+	pg_assert_same('16212575071234', ws_ref_search_number('16212575071234'), 'a long order number');
+	pg_assert_same('', ws_ref_search_number('123456789012345678901'), 'longer than an order number');
+}
