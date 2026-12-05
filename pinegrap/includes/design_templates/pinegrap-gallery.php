@@ -214,7 +214,7 @@ $gallery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Art Gallery'),
-    'version'     => '1.0.3',
+    'version'     => '1.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 133,
     'icon'        => 'bi-easel2',
@@ -228,6 +228,12 @@ return array(
     'palette'     => 'graphite',
     'palettes'    => array('terracotta', 'warm-mono', 'graphite'),
     'looks'       => array('minimal', 'paper'),
+
+    // What Publish switches on when it is off: the calendars (the
+    // exhibitions calendar and its event page), the shop (its pages, the
+    // product reviews and Favourites) and the designed forms (the artists,
+    // works, exhibitions, enquiries and viewings).
+    'features'    => array('calendars', 'commerce', 'forms'),
 
     // What the installer lists on the template's card, after the points
     // every template shares.
