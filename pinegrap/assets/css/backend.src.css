@@ -20027,6 +20027,144 @@ a.ws-chip-message:hover,
   font-weight: 600;
   letter-spacing: -.02em;
 }
+/* The rounder look's writing box (.ws-composer.pg-round): the field on
+   top with the card's corners, under it one row of round icon buttons and
+   Send, the round filled button at the row's end; Send later makes the
+   pair one pill. "+" belongs to the phone's one-row box only. */
+.ws-composer.pg-round {
+  border-radius: var(--pg-radius-card);
+}
+@media (min-width: 576px) {
+  .ws-composer.pg-round {
+    --pg-icon-button-size-sm: var(--pg-icon-button-round);
+  }
+}
+.ws-composer > .ws-composer-plus {
+  display: none;
+}
+.ws-composer-tools .pg-button.ws-send,
+.ws-composer-tools .ws-send-group > .pg-button {
+  min-height: var(--pg-icon-button-size-sm);
+  height: var(--pg-icon-button-size-sm);
+  padding: 0;
+}
+.ws-composer-tools .pg-button.ws-send {
+  justify-content: center;
+  width: var(--pg-icon-button-size-sm);
+}
+.ws-composer-tools .ws-send-group > .ws-send-later {
+  width: calc(var(--pg-icon-button-size-sm) * .75);
+}
+/* The sheet "+" opens on a phone (toolsSheet()): the tools as worded
+   lines a finger hits, rounded at its top only. */
+.ws-tools-sheet.drawer-bottom {
+  height: auto;
+  max-height: 85vh;
+  border-radius: var(--pg-radius-bottom-sheet) var(--pg-radius-bottom-sheet) 0 0;
+}
+.ws-tools-sheet .drawer-header {
+  position: relative;
+  padding-top: var(--ws-space-3);
+}
+.ws-tools-sheet-grab {
+  position: absolute;
+  top: var(--ws-space-1);
+  left: 50%;
+  width: 2.5rem;
+  height: .25rem;
+  border-radius: var(--pg-radius-round);
+  background: var(--pg-border-color);
+  transform: translateX(-50%);
+}
+.ws-tools-sheet-list {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--ws-space-3) + env(safe-area-inset-bottom, 0px));
+}
+.ws-tools-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-height: 3rem;
+  padding: 0 var(--ws-space-3);
+  border: 0;
+  border-radius: var(--pg-radius-chip);
+  background: none;
+  color: var(--pg-fg-body);
+  text-align: start;
+}
+.ws-tools-sheet-item:hover,
+.ws-tools-sheet-item:focus-visible {
+  background: var(--pg-bg-1);
+}
+.ws-tools-sheet-item > .bi,
+.ws-tools-sheet-item > .pg-design-canvas {
+  width: 1.25rem;
+  color: var(--pg-fg-2);
+}
+/* Under 576 px the box is one row: "+", the pill field with its hint,
+   then the microphone or Send. The other tools wait in the sheet; the
+   expanded box (Aa) keeps its whole row under the field. The waiting
+   files and a recording take the row's width. */
+@media (max-width: 575.98px) {
+  /* The expanded box's row holds every tool, Aa and Send on one line at
+     375 px only with the 30 px circles. */
+  .ws-composer.pg-round.is-expanded {
+    --pg-icon-button-size-sm: var(--pg-icon-button-round);
+  }
+  .ws-composer.pg-round:not(.is-expanded) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0 var(--ws-space-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-files,
+  .ws-composer.pg-round > .ws-voice-rec {
+    grid-column: 1 / -1;
+  }
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-plus {
+    display: inline-grid;
+  }
+  .ws-composer.pg-round:not(.is-expanded) > :is(.ws-rich, textarea) {
+    grid-row: 2;
+    grid-column: 2;
+    min-height: var(--pg-icon-button-touch);
+    padding: .5rem .9rem;
+    border: 1px solid var(--pg-border-color);
+    border-radius: calc(var(--pg-icon-button-touch) / 2);
+    background: var(--pg-card-bg);
+  }
+  .ws-composer.pg-round:not(.is-expanded) > :is(.ws-rich, textarea):focus {
+    border-color: color-mix(in srgb, var(--ws-accent) 65%, transparent);
+  }
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools {
+    display: contents;
+  }
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > :not(.ws-send, .ws-send-group, .ws-voice-mic, .ws-composer-meter, .visually-hidden) {
+    display: none;
+  }
+  /* Placed by hand: the tools row's own children take the grid's cells. */
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-files {
+    grid-row: 1;
+  }
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-plus {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > :is(.ws-send, .ws-send-group, .ws-voice-mic) {
+    grid-row: 2;
+    grid-column: 3;
+  }
+  .ws-composer.pg-round:not(.is-expanded) > .ws-composer-tools > .ws-composer-meter {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
 /* The length meter near the message limit, before Send; empty while the
    text is short. */
 .ws-composer-meter {
@@ -26646,8 +26784,7 @@ button.ws-cal-more {
      375 px; the row still wraps where even that has no room. 44 px high,
      the touch target a finger hits; the height costs no width. */
   .ws-composer-tools .btn,
-  .ws-composer-tools .pg-button,
-  .ws-composer-tools .pg-icon-button {
+  .ws-composer-tools .pg-button {
     min-height: 2.75rem;
     padding: .3rem .4rem;
   }

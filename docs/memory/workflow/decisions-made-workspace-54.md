@@ -16,7 +16,7 @@ description: Decisions made, workspace part 54 (2026-12-04 on): the Workspace's 
 - Asked with canvas 274. His answer: "A: Çizimdeki gibi, araçlar "+" altında". Not chosen: "B: Alan üstte tam genişlik, altında "+" ve gönder", "C: Bugünkü düzen, yalnız yuvarlatılmış".
 - On a phone the box is one row: a round "+" that opens the tools (file, mention, channel, canvas, format), the pill field, the microphone or Send.
 - It replaces the phone layout of 2026-11-20 (`decisions-made-product-80.md`). A wide screen keeps the field on top and the tools row under it. His words of 2026-10-31 stay: the box rides on the keyboard.
-- Not built yet: until the plan's step lands the phone draws the 2026-11-20 layout (`workspace/workspace-channel-composer.md`).
+- Built by step RL4 (#13800): `workspace/workspace-channel-composer.md`.
 
 ## Does the conversation timeline lie or stand on a wide screen? (owner, 2026-12-04, agent channel poll 2, message 283)
 - Owner, under the wide-screen drawing (message 280): "bu biraz daha gelişmeli. Timeline scroll yerine dikey gelebilirmi?"
