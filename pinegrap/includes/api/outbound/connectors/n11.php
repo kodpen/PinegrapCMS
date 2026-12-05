@@ -713,7 +713,8 @@ function mp_n11_reason_text($reasons) {
 // keyed on the package id and refuses a repeat.
 //
 // Answers data['read_to'], the moment the cursor may move to. When the feed
-// ran out that is now. When the page cap ran out first it is the modification
+// ran out that is now, held to the end of the window asked for
+// (mp_n11_read_to()). When the page cap ran out first it is the modification
 // time of the last package read: the feed is asked in ascending order of that
 // time, so everything not yet read was modified at or after it, and the next
 // pass starts there and reads on.
@@ -852,7 +853,7 @@ function mp_n11_pull_orders($account, $since, $transport = null) {
 
 	if (!$more) {
 
-		return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => time()));
+		return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => mp_n11_read_to($end, time())));
 
 	}
 
@@ -865,6 +866,18 @@ function mp_n11_pull_orders($account, $since, $transport = null) {
 	// Even the ceiling did not get past the start. The packages are imported
 	// and the cursor stays where it was rather than jumping over the rest.
 	return mp_ok(array('packages' => $packages, 'complete' => false, 'more' => true));
+
+}
+
+// How far a pull that read its feed to the end may move the cursor: now, but
+// never past the end of the window it asked for ($end, milliseconds). That
+// end is fixed when the pull starts; a pass that took longer than the window's
+// minute and the next pass's five-minute overlap would otherwise step over
+// every package modified after the window closed, and never import them.
+// Pure.
+function mp_n11_read_to($end, $now) {
+
+	return min((int)$now, (int)floor($end / 1000));
 
 }
 

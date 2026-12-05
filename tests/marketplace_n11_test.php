@@ -602,3 +602,12 @@ function test_marketplace_n11_amounts_keep_a_thousands_mark()
 	pg_assert_same(123456700, mp_n11_minor(array('p' => '1.234.567'), 'p'), 'thousands marks only');
 	pg_assert_same(0, mp_n11_minor(array('p' => 'abc'), 'p'));
 }
+
+// A pull that reads to the end of its feed moves the cursor to the end of the
+// window it asked for, never past it: a pass that outlived its window would
+// otherwise step over what changed after the window closed.
+function test_marketplace_n11_cursor_never_passes_the_window_asked_for()
+{
+	pg_assert_same(1000, mp_n11_read_to(1000 * 1000 + 999, 1000), 'a short pass reads to now');
+	pg_assert_same(1060, mp_n11_read_to(1060 * 1000, 2000), 'a slow pass reads to the end of its window');
+}
