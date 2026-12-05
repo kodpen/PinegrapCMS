@@ -119,7 +119,7 @@ function test_nothing_chosen_reads_defaults()
 
 	$export = forms_missing_rows_test_source('view_submitted_forms.php');
 
-	pg_assert_true(strpos($export, "['custom_forms'][0] ?? '')") !== false, 'no form in the advanced filter');
+	pg_assert_true(strpos($export, "\$custom_form_page_id = (string) (\$export_page_ids[0] ?? '');") !== false, 'no form in the advanced filter');
 	pg_assert_true(strpos($export, "\$quiz = \$row['quiz'] ?? '';") !== false, 'no form row');
 }
 
