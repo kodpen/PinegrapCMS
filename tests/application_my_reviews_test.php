@@ -143,3 +143,17 @@ function test_application_review_open_until_the_round_is_over()
 
 	pg_assert_contains("'open'     => pg_application_review_open(\$review, \$program, time()),", pg_test_function_source('_pg_application_review_context'), 'the scoring screen and its saves read it');
 }
+
+// A post on a review that can no longer be changed says why: sent, its
+// round over or no longer current, or not the reviewer's any more. The
+// typed scores are not kept, so the reviewer must not read "sent".
+function test_application_review_closed_message_names_the_reason()
+{
+	pg_assert_same(lang('This review was sent and can no longer be changed.'), pg_application_review_closed_message(array('review' => array('status' => 2))), 'sent');
+	pg_assert_same(lang('The round is over: this review can no longer be changed.'), pg_application_review_closed_message(array('review' => array('status' => 1))), 'round over');
+	pg_assert_same(lang('This review is not yours, or it was taken back.'), pg_application_review_closed_message(null), 'not theirs');
+
+	$post = pg_test_function_source('pg_application_review_post');
+	pg_assert_contains('$message = pg_application_review_closed_message($mr);', $post, 'one message for both answers');
+	pg_assert_contains('$liveform->add_error(h($message));', $post, 'the form post says it too');
+}

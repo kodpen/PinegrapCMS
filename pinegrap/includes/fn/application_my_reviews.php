@@ -738,6 +738,24 @@ function pg_application_review_screen_html(array $mr, $action, $hidden, callable
 }
 
 /**
+ * Why a post on a review changes nothing: it was sent, its round is over
+ * or no longer current, or it is not the sender's any more.
+ *
+ * @param array|null $mr the review, null when it is not the sender's
+ * @return string
+ */
+function pg_application_review_closed_message($mr)
+{
+    if ($mr === null) {
+        return lang('This review is not yours, or it was taken back.');
+    }
+
+    return ((int) $mr['review']['status'] === 2)
+        ? lang('This review was sent and can no longer be changed.')
+        : lang('The round is over: this review can no longer be changed.');
+}
+
+/**
  * A post of the scoring screen, after its page checked who sends it and
  * the form token (an autosave checks the token itself): saves, sends, moves
  * on, or passes the entry on with "I know this applicant". Ends the request
@@ -759,10 +777,13 @@ function pg_application_review_post($mr, $liveform, callable $url, $autosave)
     };
 
     if (($mr === null) || !$mr['open']) {
+        $message = pg_application_review_closed_message($mr);
+
         if ($autosave) {
-            $json(409, array('ok' => false, 'message' => lang('This review was sent and can no longer be changed.')));
+            $json(409, array('ok' => false, 'message' => $message));
         }
 
+        $liveform->add_error(h($message));
         go($url(($mr !== null) ? (int) $mr['review']['id'] : 0));
     }
 
