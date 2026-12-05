@@ -178,9 +178,29 @@ function ws_approval_guest_note_clean($note)
     // Tags (<@user:1>, <#order:5>, <!…>) are the panel's: an outsider writes none.
     $note = preg_replace('/<[@#!][a-z_]*:?\d*>/i', '', (string) $note);
     $note = str_replace(array('<', '>'), array('‹', '›'), (string) $note);
-    $note = trim(preg_replace('/\s+/u', ' ', (string) $note));
+    $note = trim(preg_replace('/\s+/u', ' ', ws_approval_note_unmentioned((string) $note)));
 
     return mb_substr($note, 0, WS_APPROVAL_GUEST_NOTE_MAX);
+}
+
+/**
+ * A note as the result line quotes it: ws_approval_settle() posts that line
+ * in the asker's name through ws_message_send(), where a people tag
+ * (<@user:N>, <@dept:N>, <@app:N>) or a typed @name (ws_mentions_typed())
+ * mentions somebody and @herkes / @everyone rings the whole channel. The
+ * person tags go, and the @ of a typed mention becomes the full-width ＠, so
+ * the word still reads and nobody is mentioned; an e-mail address stays as
+ * it is (its @ follows a letter). Pure.
+ *
+ * @param string $note
+ * @return string
+ */
+function ws_approval_note_unmentioned($note)
+{
+    $note = preg_replace('/<@[a-z_]+:\d*>/i', '', (string) $note);
+
+    // The boundary of ws_mentions_typed(): not after a letter, a digit, @, ., < or -.
+    return (string) preg_replace('/(?<![\p{L}\p{N}@.<-])@(?=[\p{L}\p{N}_])/u', '＠', (string) $note);
 }
 
 /**

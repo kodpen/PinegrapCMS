@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/approval_guests.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php');
 
 function test_approval_guests_clean_keeps_name_and_lower_cased_address()
 {
@@ -128,6 +129,18 @@ function test_approval_guest_note_clean_takes_tags_and_markup_out()
 	pg_assert_same('Logo ‹b›bigger‹/b›', ws_approval_guest_note_clean('Logo <@user:1><b>bigger</b><#order:5>'));
 	pg_assert_same('one two three', ws_approval_guest_note_clean("  one\ntwo\r\n\tthree "));
 	pg_assert_same('', ws_approval_guest_note_clean("\n\t "));
+}
+
+function test_approval_guest_note_clean_mentions_nobody()
+{
+	// The note is quoted in the asker's name in the channel, where a typed
+	// @name becomes a mention and @herkes rings the whole channel.
+	$note = ws_approval_guest_note_clean('Ask @ahmet, @herkes and @everyone (me: ayse@example.com)');
+
+	pg_assert_same(false, ws_message_everyone($note));
+	pg_assert_same(0, preg_match('/(?<![\p{L}\p{N}@.<-])@\w/u', $note));
+	pg_assert_true(strpos($note, 'ayse@example.com') !== false);
+	pg_assert_true(mb_strpos($note, 'ahmet') !== false);
 }
 
 function test_approval_guest_note_clean_cuts_at_the_most()
