@@ -13,7 +13,7 @@ description: Bug hunt of the marketplace order import (orders.php, the order par
 - Auto-accept left the row Created until the next pull, so the same pull's ERP invoice never pushed Invoiced. Both accept paths write `mp_sync_accepted_sql()`.
 
 ## What became an issue?
-- #13586: every connector's `placed_at` is the feed's modification time, and `mp_order_write()` dates the order by it; a package first imported after it moved on is dated wrong. The fix touches six connectors.
+- #13586: the order was dated by `placed_at`, the feed's modification time; fixed in #13635 (`commerce/marketplace-order-date.md`).
 
 ## What read clean?
 - The claim (unique key, `db_q()` and 1062, the failed-row re-claim, the half-written `importing` row), cancelled at first sight, cancellations first and newest copy, the cancel's `'success'`/`'already'`, the totals and line tax, matching (exact, case-blind single, barcode, sku, code, `INSERT IGNORE`), relay addresses, the order number lock, the stock take with bundles and locations, the cursor's compare-and-set, the shipment report's pages and calls.

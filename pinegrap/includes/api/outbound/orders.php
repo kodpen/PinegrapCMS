@@ -57,7 +57,11 @@ require_once(dirname(__FILE__) . '/webhooks.php');
 //   remote_order_id    their order number, shown to the customer
 //   remote_package_id  the unit that ships, and the unit this is keyed on
 //   remote_status      their word for where it is
-//   placed_at          unix seconds
+//   placed_at          unix seconds: the feed's modification time, kept as
+//                      the map row's remote_timestamp, where "Try again"
+//                      moves the pull cursor back to
+//   ordered_at         optional unix seconds: when the buyer placed the order;
+//                      the order is dated by it (mp_order_date())
 //   customer           array(first_name, last_name, email, phone, company,
 //                      and optionally nickname: the buyer's marketplace name)
 //   billing            array(address_1, address_2, city, state, zip, country)
@@ -638,6 +642,39 @@ function mp_order_cancel_returns_stock($status) {
 
 }
 
+// The moment an imported order is dated by: its order date, paid_at and the
+// day its charged rate is read for. The order's own creation time
+// (ordered_at), not placed_at: placed_at is the package's last modification,
+// so a package first imported after it shipped, or retried days later, would
+// be dated the day it moved on. A feed without a creation time falls back to
+// placed_at, then to $now. A creation time later than the last modification
+// or than $now is not believed and gives way to the earlier one. Pure.
+function mp_order_date($package, $now) {
+
+	$now = (int)$now;
+
+	$placed_at = isset($package['placed_at']) ? (int)$package['placed_at'] : 0;
+
+	$ordered_at = isset($package['ordered_at']) ? (int)$package['ordered_at'] : 0;
+
+	$date = ($ordered_at > 0) ? $ordered_at : $placed_at;
+
+	if (($placed_at > 0) && ($date > $placed_at)) {
+
+		$date = $placed_at;
+
+	}
+
+	if (($date <= 0) || ($date > $now)) {
+
+		$date = $now;
+
+	}
+
+	return $date;
+
+}
+
 // The three rows, plus the stock. Answers the order id, or 0 with the reason on
 // the map row.
 function mp_order_write($account, $package, $map_id) {
@@ -696,18 +733,12 @@ function mp_order_write($account, $package, $map_id) {
 
 	$total = $totals['total'];
 
-	$placed_at = isset($package['placed_at']) ? (int)$package['placed_at'] : time();
-
-	if ($placed_at <= 0) {
-
-		$placed_at = time();
-
-	}
+	$order_date = mp_order_date($package, time());
 
 	// The order is kept in the marketplace's currency, with the rate of its
 	// day beside it (includes/fn/order_currency.php), so the sums count it in
 	// base units. Left out while the columns are not there yet.
-	$charged = pg_order_charged_for((string)$package['currency'], $placed_at);
+	$charged = pg_order_charged_for((string)$package['currency'], $order_date);
 
 	$charged_sql = ($charged === null) ? '' : "
 		charged_currency = '" . e($charged['currency']) . "',
@@ -727,8 +758,8 @@ function mp_order_write($account, $package, $map_id) {
 	db("INSERT INTO orders SET
 		type            = 'marketplace',
 		status          = 'complete',
-		order_date      = '" . e($placed_at) . "',
-		paid_at         = '" . e($placed_at) . "',
+		order_date      = '" . e($order_date) . "',
+		paid_at         = '" . e($order_date) . "',
 		reference_code  = '" . e(generate_order_reference_code()) . "',
 		contact_id      = '" . e((int)$contact_id) . "',
 		user_id         = 0,

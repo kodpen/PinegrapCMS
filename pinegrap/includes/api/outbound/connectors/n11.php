@@ -942,7 +942,11 @@ function mp_n11_package($entry) {
 		'remote_order_id'   => isset($entry['orderNumber']) ? (string)$entry['orderNumber'] : $package_id,
 		'remote_package_id' => $package_id,
 		'remote_status'     => isset($entry['shipmentPackageStatus']) ? (string)$entry['shipmentPackageStatus'] : '',
+		// The modification time, on the scale the feed is asked on: "Try
+		// again" moves the pull cursor back to it. The order is dated by the
+		// creation time.
 		'placed_at'         => mp_n11_seconds($entry, 'lastModifiedDate'),
+		'ordered_at'        => mp_n11_seconds($entry, 'createDate'),
 		'currency'          => 'TRY',
 		'customer' => array(
 			// One field, and the surname is the last word of it. Wrong for a

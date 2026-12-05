@@ -1826,6 +1826,8 @@ function pg_ebay_order_package($order)
         // The modification time, on the scale the feed is asked on: "Try
         // again" moves the pull cursor back to it.
         'placed_at'         => pg_ebay_seconds(isset($order['lastModifiedDate']) ? $order['lastModifiedDate'] : null),
+        // When the buyer placed it: the order is dated by this.
+        'ordered_at'        => pg_ebay_seconds(isset($order['creationDate']) ? $order['creationDate'] : null),
         'currency'          => strtoupper($currency),
         'customer'          => array(
             'first_name' => ($space === false) ? $name : trim(substr($name, 0, $space)),
