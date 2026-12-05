@@ -26,7 +26,7 @@ function api_webhook_event_payloads() {
 
 	$order = array(
 		'id'           => array('integer', 'The order (GET /orders/{id}).'),
-		'order_number' => array('string', 'The order number customers see (a counter sale sends it as a number).')
+		'order_number' => array('string', 'The order number customers see.')
 	);
 
 	$order_sample = array('id' => 1042, 'order_number' => '100318');

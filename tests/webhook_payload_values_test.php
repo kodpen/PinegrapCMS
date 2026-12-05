@@ -42,3 +42,26 @@ function test_webhook_payload_values_inventory_sources_are_named()
 		pg_assert_true(preg_match('/\b' . $source . '\b/', $meaning) === 1, 'inventory.changed source names ' . $source);
 	}
 }
+
+// order.created carries order_number as a string from every path: the web
+// checkout read it from the counter table (an integer for a shop's very
+// first order) and the counter sale cast it to an integer.
+function test_webhook_payload_values_order_created_number_is_a_string()
+{
+	$calls = 0;
+
+	foreach (array('includes/fn/order_completion.php', 'includes/fn/local_order.php') as $file) {
+		$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		if (!preg_match_all('/pg_announce\(\'order\.created\',\s*array\((.*?)\)\s*(,|\);)/s', $code, $matches)) {
+			continue;
+		}
+
+		foreach ($matches[1] as $payload) {
+			$calls++;
+			pg_assert_true(preg_match('/\'order_number\'\s*=>\s*\(string\)\s*\$/', $payload) === 1, $file . ': order.created sends order_number as a string');
+		}
+	}
+
+	pg_assert_same(2, $calls, 'both order.created announcements are read');
+}
