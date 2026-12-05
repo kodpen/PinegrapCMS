@@ -1074,15 +1074,11 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
             // Read again: the file may have changed since the dry run.
             $code = pg_ltd_type_file_code($page_id, $facts);
             $widget = ($code === null) ? null : pg_ltd_type_file_widget($target, $facts, $code, $starters);
-            if ($widget === null) {
-                $state = pg_ltd_state_line($state, 'skipped', lang(array('string' => '"{var:1}" keeps its System region: its layout has pieces that have no design element.', 'vars' => array($page['page_name']))));
-                continue;
-            }
         } else {
             $widget = pg_ltd_type_widget($target, $facts, $starters);
         }
         if ($widget === null) {
-            $state = pg_ltd_state_line($state, 'skipped', lang(array('string' => '"{var:1}" keeps its System region: its widget\'s layout did not come with Convert.', 'vars' => array($page['page_name']))));
+            $state = pg_ltd_state_line($state, 'skipped', pg_ltd_type_kept_reason($target, $starters, (string)$page['page_name']));
             continue;
         }
         if (!pg_collab_may_edit_page('', (int)$page_id)) {
@@ -1107,6 +1103,28 @@ function pg_ltd_run_types($state, $row, $user, $set_at, $starters)
         $state = pg_ltd_state_line($state, 'made', lang(array('string' => 'The page "{var:1}" is now drawn by the widget {var:2}.', 'vars' => array($page['page_name'], $w['name']))), 'widgets');
     }
     return $state;
+}
+
+/**
+ * The report line of a 'convert' page type target the types step leaves
+ * its System region: its kind's starter layout did not come with Convert,
+ * else (a page drawn by its own layout file) the file now drops a piece or
+ * cannot be read.
+ *
+ * Pure: no query.
+ *
+ * @param array  $target    pg_ltd_type_target()
+ * @param array  $starters  kind => tree
+ * @param string $page_name
+ * @return string
+ */
+function pg_ltd_type_kept_reason($target, $starters, $page_name)
+{
+    $kind = (string)($target['kind'] ?? '');
+    if (!empty($target['file']) && $kind !== '' && isset($starters[$kind]) && is_array($starters[$kind])) {
+        return lang(array('string' => '"{var:1}" keeps its System region: its layout has pieces that have no design element.', 'vars' => array((string)$page_name)));
+    }
+    return lang(array('string' => '"{var:1}" keeps its System region: its widget\'s layout did not come with Convert.', 'vars' => array((string)$page_name)));
 }
 
 /**
