@@ -30437,12 +30437,56 @@ const StyleDesigner = (function () {
         return '<div class="sd-bp-none">' + esc(_sdT('No element selected')) + '</div>';
     }
 
-    // Whether the Styles head, `w` px wide, shows "Export to a File" and the
-    // rules' search as icon buttons. 0 is a part not laid out yet (the shut
-    // panel), which keeps the words.
-    function _sdBpStylesNarrow(w) {
+    // The panel's parts by its own width `w`: 3 (HTML, Attributes and the
+    // third part side by side) from 860 px, 2 (HTML and one part with tabs)
+    // from 520 px, 1 (one part, every part a tab) under it. 0 or less is a
+    // panel not laid out (shut, docked), which keeps the three parts.
+    function _sdBpForm(w) {
         w = +w;
-        return w > 0 && w < 460;
+        if (!(w > 0) || w >= 860) return 3;
+        return w >= 520 ? 2 : 1;
+    }
+
+    // The tab the third part shows in form `form`, from the one this browser
+    // kept: a tab that is a part of its own in this form gives "styles".
+    function _sdBpTab(stored, form) {
+        if (form === 1 && (stored === 'html' || stored === 'attrs')) return stored;
+        if (form === 2 && stored === 'attrs') return stored;
+        return 'styles';
+    }
+
+    // The column widths (--sd-bp-col-w-1 HTML, -2 Attributes; 0 = not set)
+    // fitted to a grid `total` px wide in form `form`: no part under its
+    // floor (HTML 200, Attributes 200, the third part 300 px). What does not
+    // fit is taken from HTML first, then from Attributes. An unset HTML is
+    // a share of the rest (200 px at least), an unset Attributes 240 px.
+    function _sdBpFitCols(form, total, w1, w2) {
+        total = +total || 0;
+        w1 = +w1 > 0 ? Math.round(+w1) : 0;
+        w2 = +w2 > 0 ? Math.round(+w2) : 0;
+        if (form === 2 && w1) return [Math.max(200, Math.min(w1, total - 305)), w2];
+        if (form !== 3) return [w1, w2];
+        var a = w1 ? Math.max(200, w1) : 200;
+        var b = w2 ? Math.max(200, w2) : 240;
+        var over = a + b + 310 - total;
+        if (over > 0 && w1) { var cut = Math.min(over, a - 200); a -= cut; over -= cut; }
+        if (over > 0 && w2) b = Math.max(200, b - over);
+        return [w1 ? a : 0, w2 ? b : 0];
+    }
+
+    // One splitter drag of `dx` px in a grid `total` px wide whose HTML and
+    // Attributes parts were `a` and `b` px at the drag's start: the new
+    // [HTML, Attributes] widths. The first splitter keeps the sum of the two
+    // parts beside it, the second keeps HTML; no part goes under its floor.
+    // With two parts (form 2) only the first splitter is there, against the
+    // third part; `b` is then the stored Attributes width, kept.
+    function _sdBpDragCols(which, form, total, a, b, dx) {
+        a = +a || 0; b = +b || 0; dx = +dx || 0; total = +total || 0;
+        function clamp(v, lo, hi) { return Math.round(Math.max(lo, Math.min(hi, v))); }
+        if (form === 2) return [clamp(a + dx, 200, total - 305), b];
+        if (which === 1) return [clamp(a + dx, 200, a + b - 200), Math.round(a + b) - clamp(a + dx, 200, a + b - 200)];
+        var c = total - 10 - a - b;
+        return [Math.round(a), clamp(b + dx, 200, b + c - 300)];
     }
 
     function initBottomPanel() {
@@ -30473,7 +30517,7 @@ const StyleDesigner = (function () {
                 // with selectors that still target the legacy quad name)
                 '<div class="sd-bp-quad sd-bp-quad-tl" id="sd-bp-quad-tl">' +
                     '<div class="sd-bp-quad-hdr">' +
-                        '<span class="bi bi-code-slash me-1"></span>' + esc(_sdT('HTML')) + '' +
+                        '<span class="sd-bp-quad-name"><span class="bi bi-code-slash me-1"></span>' + esc(_sdT('HTML')) + '</span>' +
                         '<span class="sd-bp-quad-spacer"></span>' +
                     '</div>' +
                     '<div class="sd-bp-quad-body">' +
@@ -30486,7 +30530,7 @@ const StyleDesigner = (function () {
                 // Column 2: Attributes (middle — id kept as -bl for compat)
                 '<div class="sd-bp-quad sd-bp-quad-bl" id="sd-bp-quad-bl">' +
                     '<div class="sd-bp-quad-hdr" id="sd-bp-header-right">' +
-                        '<span class="bi bi-braces me-1"></span>' + esc(_sdT('Attributes')) + '' +
+                        '<span class="sd-bp-quad-name"><span class="bi bi-braces me-1"></span>' + esc(_sdT('Attributes')) + '</span>' +
                         '<span class="sd-attrs-elem-badge" id="sd-attrs-elem-badge"></span>' +
                     '</div>' +
                     '<div class="sd-bp-quad-body" id="sd-bp-attrs">' +
@@ -30494,30 +30538,37 @@ const StyleDesigner = (function () {
                     '</div>' +
                 '</div>' +
 
-                // Column 3: Styles (id kept as -tr for compat)
+                // Column 3: Styles (id kept as -tr for compat). Its head holds
+                // only the tabs and the chevron, so it is whole at every
+                // width; with three parts its one tab is drawn as its name.
+                // The tools row under it belongs to the open tab.
                 '<div class="sd-bp-quad sd-bp-quad-tr" id="sd-bp-quad-tr">' +
                     '<div class="sd-bp-quad-hdr">' +
-                        '<span class="bi bi-palette me-1"></span>' + esc(_sdT('Styles')) + '' +
-                        '<span class="sd-attrs-elem-badge" id="sd-styles-elem-badge"></span>' +
+                        '<span class="sd-bp-quad-name"><span class="bi bi-palette me-1"></span>' + esc(_sdT('Styles')) + '</span>' +
+                        '<div class="sd-bp-tabs" id="sd-bp-tabs" role="tablist" aria-label="' + esc(_sdT('Bottom panel')) + '">' +
+                            '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="html" aria-controls="sd-bp-quad-tl" aria-selected="false">' + esc(_sdT('HTML')) + '</button>' +
+                            '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="attrs" aria-controls="sd-bp-quad-bl" aria-selected="false">' + esc(_sdT('Attributes')) + '</button>' +
+                            '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="styles" aria-controls="sd-bp-styles" aria-selected="true">' + esc(_sdT('Styles')) + '</button>' +
+                        '</div>' +
                         '<span class="sd-bp-quad-spacer"></span>' +
+                        // The one way to shut the panel, at its right end;
+                        // the shut strip shows it in the same place.
+                        '<button type="button" class="bi bi-chevron-down sd-panel-caret sd-bp-collapse" id="sd-bp-collapse" title="' + esc(_sdT('Collapse/Expand')) + '" aria-label="' + esc(_sdT('Collapse/Expand')) + '" aria-controls="sd-bottom-panel" aria-expanded="true"></button>' +
+                    '</div>' +
+                    '<div class="sd-bp-tools" id="sd-styles-tools">' +
+                        '<span class="sd-attrs-elem-badge" id="sd-styles-elem-badge"></span>' +
+                        '<input type="text" class="sd-styles-find" id="sd-styles-find" placeholder="' + esc(_sdT('Search rules...')) + '" aria-label="' + esc(_sdT('Search rules...')) + '">' +
                         '<button type="button" class="sd-styles-tool sd-styles-create" id="sd-styles-create" title="' + esc(_sdT('Add new rule')) + '">' +
                             '<span class="bi bi-plus-lg me-1"></span>' + esc(_sdT('Create')) + '' +
                         '</button>' +
                         // Extract button: dumps all User Styles (which currently
                         // live in <head> as pg-user-styles) into a managed CSS
                         // file. After a successful extract, the rules cascade
-                        // from that file via <link>, not from <head>.
-                        // Under 460 px (_sdBpStylesNarrow()) the export
-                        // button is its icon and the search is a button that
-                        // lays its field over the head; the tips keep the words.
-                        '<button type="button" class="sd-styles-tool sd-styles-extract" id="sd-styles-extract" title="' + esc(_sdT('Move all of User Styles into a CSS file — it leaves the head and is loaded from the file')) + '" aria-label="' + esc(_sdT('Export to a File')) + '">' +
-                            '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span><span class="sd-styles-tool-txt">' + esc(_sdT('Export to a File')) + '</span>' +
+                        // from that file via <link>, not from <head>. Drawn as
+                        // its icon, the words in its tip.
+                        '<button type="button" class="sd-styles-tool sd-styles-extract" id="sd-styles-extract" title="' + esc(_sdT('Export to a File')) + '" aria-label="' + esc(_sdT('Export to a File')) + '">' +
+                            '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span>' +
                         '</button>' +
-                        '<button type="button" class="sd-styles-tool sd-styles-find-btn" id="sd-styles-find-btn" title="' + esc(_sdT('Search rules...')) + '" aria-label="' + esc(_sdT('Search rules...')) + '" aria-controls="sd-styles-find" aria-expanded="false"><span class="bi bi-search" aria-hidden="true"></span></button>' +
-                        '<input type="text" class="sd-styles-find" id="sd-styles-find" placeholder="' + esc(_sdT('Search rules...')) + '" aria-label="' + esc(_sdT('Search rules...')) + '">' +
-                        // The one way to shut the panel, at its right end;
-                        // the shut strip shows it in the same place.
-                        '<button type="button" class="bi bi-chevron-down sd-panel-caret sd-bp-collapse" id="sd-bp-collapse" title="' + esc(_sdT('Collapse/Expand')) + '" aria-label="' + esc(_sdT('Collapse/Expand')) + '" aria-controls="sd-bottom-panel" aria-expanded="true"></button>' +
                     '</div>' +
                     '<div class="sd-bp-quad-body" id="sd-bp-styles">' +
                         _sdBpNoneHtml() +
@@ -30552,6 +30603,7 @@ const StyleDesigner = (function () {
             var isNowCollapsed = p.classList.contains('collapsed');
             _bpShowState();
             _bpRemember();
+            _sdBpLayout();
             if (!isNowCollapsed) _sdPanelsFlush();
         }
         var _bpStored = null;
@@ -30658,37 +30710,49 @@ const StyleDesigner = (function () {
 
         // ── Grid column splitters (HTML | Attrs | Styles) ──
         // Two vertical splitters drive the column widths via CSS vars
-        // (--sd-bp-col-w-1 sizes col 1; --sd-bp-col-w-2 sizes col 3; col 5
-        // gets the remaining 1fr). Defaults are 1fr/1fr/1fr until the user
-        // drags. Persisted via saveLayout().
+        // (--sd-bp-col-w-1 HTML, --sd-bp-col-w-2 Attributes; the third part
+        // gets the rest). Unset, HTML and the third part share what
+        // Attributes' 240 px leaves. A drag sets both from the parts' real
+        // widths and never takes a part under its floor (_sdBpDragCols()).
         var gridEl = p.querySelector('.sd-bp-grid');
-        function _bindColResize(handleId, varName, startSiblingFn) {
+        function _bpColPx(id) {
+            var el = document.getElementById(id);
+            return el ? el.getBoundingClientRect().width : 0;
+        }
+        function _bindColResize(handleId, which) {
             var handle = document.getElementById(handleId);
             if (!gridEl || !handle) return;
             handle.addEventListener('pointerdown', function (e) {
                 if (e.button !== 0) return;
                 e.preventDefault();
                 var startX = e.clientX;
-                var startW = startSiblingFn();
+                var form = _sdBpForm(_sdBpLayoutWidth(p));
+                var a = _bpColPx('sd-bp-quad-tl');
+                var b = form === 3 ? _bpColPx('sd-bp-quad-bl') : (parseFloat(gridEl.style.getPropertyValue('--sd-bp-col-w-2')) || 0);
                 _sdBpDrag(handle, e, 'sd-resizing', function (ev) {
-                    var rect = gridEl.getBoundingClientRect();
-                    var newW = Math.max(160, Math.min(rect.width - 320, startW + (ev.clientX - startX)));
-                    gridEl.style.setProperty(varName, newW + 'px');
+                    var w = _sdBpDragCols(which, form, gridEl.getBoundingClientRect().width, a, b, ev.clientX - startX);
+                    gridEl.style.setProperty('--sd-bp-col-w-1', w[0] + 'px');
+                    if (w[1]) gridEl.style.setProperty('--sd-bp-col-w-2', w[1] + 'px');
                 }, saveLayout);
             });
         }
-        // Left handle resizes col 1 (HTML). Read its current pixel width
-        // straight off the DOM so a drag picks up where the previous one
-        // left off, regardless of how the var was set last.
-        _bindColResize('sd-bp-grid-col-resize-1', '--sd-bp-col-w-1', function () {
-            var el = document.getElementById('sd-bp-quad-tl');
-            return el ? el.getBoundingClientRect().width : 280;
+        _bindColResize('sd-bp-grid-col-resize-1', 1);
+        _bindColResize('sd-bp-grid-col-resize-2', 2);
+
+        // ── The parts by the panel's own width ──
+        // A resize observer on the panel, as the canvas bar folds: a window
+        // drag or a side column opened or folded changes the form at once.
+        var tabs = document.getElementById('sd-bp-tabs');
+        if (tabs) tabs.addEventListener('click', function (e) {
+            var t = e.target.closest ? e.target.closest('.sd-bp-tab') : null;
+            if (!t) return;
+            e.stopPropagation();
+            try { localStorage.setItem(_SD_BP_TAB_KEY, t.getAttribute('data-bp-tab')); } catch (err) {}
+            _sdBpLayout();
+            _sdPanelsFlush();
         });
-        // Right handle resizes col 3 (Attrs/middle).
-        _bindColResize('sd-bp-grid-col-resize-2', '--sd-bp-col-w-2', function () {
-            var el = document.getElementById('sd-bp-quad-bl');
-            return el ? el.getBoundingClientRect().width : 280;
-        });
+        if (typeof ResizeObserver === 'function') new ResizeObserver(function () { _sdBpLayout(); }).observe(p);
+        _sdBpLayout();
 
         // Wire Create button + Find inputs once.
         var createBtn = document.getElementById('sd-styles-create');
@@ -30706,45 +30770,46 @@ const StyleDesigner = (function () {
         });
         var findInp = document.getElementById('sd-styles-find');
         if (findInp) findInp.addEventListener('input', function () { renderStylesPanel(); });
-        _sdBpStylesHeadInit(findInp);
         var compFindInp = document.getElementById('sd-computed-find');
         if (compFindInp) compFindInp.addEventListener('input', function () { renderStylesPanel(); });
     }
 
-    // The Styles head's narrow form: below 460 px of its own width the part
-    // carries sd-bp-styles-narrow; the search button then opens the field
-    // over the head (sd-find-open), and it shuts again on Escape or when it
-    // loses the focus empty. A typed search keeps the field open.
-    function _sdBpStylesHeadInit(findInp) {
-        var quad = document.getElementById('sd-bp-quad-tr');
-        var btn = document.getElementById('sd-styles-find-btn');
-        if (!quad || !btn || !findInp) return;
-        function setOpen(on) {
-            quad.classList.toggle('sd-find-open', on);
-            btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-        }
-        function fit() {
-            var narrow = _sdBpStylesNarrow(quad.offsetWidth);
-            quad.classList.toggle('sd-bp-styles-narrow', narrow);
-            if (!narrow) setOpen(false);
-            else if (findInp.value) setOpen(true);
-        }
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            setOpen(true);
-            findInp.focus();
+    // The open tab of the third part, kept per browser ('html', 'attrs',
+    // 'styles'); selecting an element never changes it.
+    var _SD_BP_TAB_KEY = 'pinegrap_designer_bp_tab';
+
+    // The width the panel's form follows: 0 while it is shut or docked,
+    // which keeps the three parts (the strips name all three).
+    function _sdBpLayoutWidth(p) {
+        if (!p || p.classList.contains('collapsed') || p.classList.contains('sd-docked')) return 0;
+        return p.clientWidth;
+    }
+
+    // Lays the panel out for its width: the form's class (sd-bp-n2,
+    // sd-bp-n1; none for three parts), the open tab (data-bp-tab and the
+    // tabs' state), and the stored column widths fitted and written back.
+    function _sdBpLayout() {
+        var p = document.getElementById('sd-bottom-panel');
+        if (!p) return;
+        var form = _sdBpForm(_sdBpLayoutWidth(p));
+        var stored = null;
+        try { stored = localStorage.getItem(_SD_BP_TAB_KEY); } catch (e) {}
+        var tab = _sdBpTab(stored, form);
+        p.classList.toggle('sd-bp-n2', form === 2);
+        p.classList.toggle('sd-bp-n1', form === 1);
+        if (p.getAttribute('data-bp-tab') !== tab) p.setAttribute('data-bp-tab', tab);
+        p.querySelectorAll('.sd-bp-tab').forEach(function (t) {
+            var on = t.getAttribute('data-bp-tab') === tab;
+            t.classList.toggle('active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        findInp.addEventListener('keydown', function (e) {
-            if (e.key !== 'Escape' || !quad.classList.contains('sd-find-open')) return;
-            e.stopPropagation();
-            setOpen(false);
-            btn.focus();
-        });
-        findInp.addEventListener('blur', function () {
-            if (!findInp.value) setOpen(false);
-        });
-        if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(quad);
-        fit();
+        var grid = p.querySelector('.sd-bp-grid');
+        if (!grid || !_sdBpLayoutWidth(p)) return;
+        var w1 = parseFloat(grid.style.getPropertyValue('--sd-bp-col-w-1')) || 0;
+        var w2 = parseFloat(grid.style.getPropertyValue('--sd-bp-col-w-2')) || 0;
+        var fit = _sdBpFitCols(form, grid.clientWidth, w1, w2);
+        if (fit[0] && fit[0] !== w1) grid.style.setProperty('--sd-bp-col-w-1', fit[0] + 'px');
+        if (fit[1] && fit[1] !== w2) grid.style.setProperty('--sd-bp-col-w-2', fit[1] + 'px');
     }
 
     // ========================= ATTRIBUTES PANEL (alt panel) =========================
@@ -31242,13 +31307,12 @@ const StyleDesigner = (function () {
     }
 
     function renderStylesTabPane(panel, el) {
-        // Element badge in the quadrant header
+        // The selected element's bare tag at the tools row's left, as the
+        // Attributes part shows it.
         var badge = document.getElementById('sd-styles-elem-badge');
-        if (badge) {
-            badge.textContent = el ? ('<' + (el.tagName || '').toLowerCase() + '>') : '';
-        }
+        if (badge) badge.textContent = el ? (el.tagName || '').toLowerCase() : '';
         if (!el) {
-            panel.innerHTML = '<div class="sd-attrs-empty"><span class="bi bi-cursor"></span> ' + esc(_sdT('No element selected')) + '</div>';
+            panel.innerHTML = _sdBpNoneHtml();
             return;
         }
 
@@ -63746,11 +63810,19 @@ const StyleDesigner = (function () {
             // Clamp so badge stays within wrapper
             var maxLeft = wrapperRect.width - 80;
             left = Math.min(Math.max(0, left), maxLeft);
-
             badge.textContent = w + ' × ' + h;
+            badge.style.display = 'block';
+
+            // and its top above the bottom panel (the wrapper's foot when
+            // there is none): an element running under the panel keeps its
+            // badge on the canvas, never over the panel's head. 6 px covers
+            // the badge's 4 px shift down and a gap.
+            var bp = document.getElementById('sd-bottom-panel');
+            var floor = (bp && bp.getClientRects().length ? bp.getBoundingClientRect().top : wrapperRect.bottom) - wrapperRect.top - badge.offsetHeight - 6;
+            top = Math.max(0, Math.min(top, floor));
+
             badge.style.left    = Math.round(left) + 'px';
             badge.style.top     = Math.round(top)  + 'px';
-            badge.style.display = 'block';
         } catch(e) { badge.style.display = 'none'; }
     }
 
@@ -65997,6 +66069,7 @@ const StyleDesigner = (function () {
         if (!bp) return;
         bp.classList.toggle('sd-docked', !!on);
         if (!on) _sdBpSheet(null);
+        _sdBpLayout();
     }
 
     function _sdDockApply() {
