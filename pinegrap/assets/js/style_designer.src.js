@@ -88927,7 +88927,7 @@ const StyleDesigner = (function () {
     var _sdRevisionSourceLabels = null;
     function _sdRevisionSourceLabel(source) {
         if (!_sdRevisionSourceLabels) {
-            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI') };
+            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle') };
         }
         return _sdRevisionSourceLabels[source] || source;
     }

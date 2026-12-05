@@ -442,3 +442,16 @@ function test_page_revisions_history_more_asks_once()
 
 	pg_assert_contains('if (!revState.pageId || revState.loading) return;', $fn, 'a list already asked for is not asked again');
 }
+
+// Every source a revision can carry has its name in History: a revision a
+// release bundle wrote showed the bare word "bundle", untranslated.
+function test_page_revisions_history_names_every_source()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($source, '_sdRevisionSourceLabels = {');
+	$map = ($from === false) ? '' : substr($source, $from, strpos($source, '};', $from) - $from);
+
+	foreach (pg_page_revision_sources() as $label) {
+		pg_assert_true(preg_match("/[{,]\\s*'?" . preg_quote($label, '/') . "'?:\\s*_sdT\\(/", $map) === 1, $label . ' has a name');
+	}
+}
