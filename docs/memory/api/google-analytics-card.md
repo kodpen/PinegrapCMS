@@ -15,8 +15,11 @@ module: google_analytics
 ## When is Google called?
 - One `properties/<id>:batchRunReports` call (four `runReport` bodies from `pg_ga_report_requests()`: totals with two named date ranges `current`/`previous`, daily `date`, top `pagePath`, top `sessionSourceMedium`) by `pg_ga_refresh()`.
 - `google_analytics_job.php` (cron entry `google_analytics_job`, hourly, light lane) reads again once the report is older than `PG_GA_TTL` (6 h, `pg_ga_due()`); choosing a property puts the job in the dispatch list (`pg_ga_job_switch_on()`) and reads at once; "Read the figures now" forces it. The card only draws the kept report.
+- A reading saves its result only while the property it read is still chosen (`pg_ga_state_merge()`): one finishing after a change or "stop" writes nothing (#13785).
 
 ## How are the figures shown?
+- A failed reading keeps the last report; both cards then say "The Google Analytics figures could not be read: …" (`pg_ga_failure_text()`) beside it, above widget 32's figures and under the new card's dates (#13785).
+- The new card's "Traffic sources" bar: shares of all the period's sessions, the sources past the first three and the ones the report does not list folded into "Other" (`pg_dashboard_v2_source_shares()`, #13785).
 - `pg_ga_card_figures()`: counts with their change as a fraction (`null` when the period before had none, no percentage drawn), the engagement rate in percent with its change in percentage points (`{var:1} points`). Signs sit outside the translated `{var:1}%`, each change carries a visually-hidden "Against the 28 days before" (`ui/dashboard-hover-figures.md`).
 
 ## Who sees it?
