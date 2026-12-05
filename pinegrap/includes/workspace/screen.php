@@ -1100,8 +1100,6 @@ function ws_screen_config($viewer, $mode, $extra = array())
     // The work card of an assistant's job (assist_card.php,
     // assets/js/workspace_assist.js).
     $strings = array_merge($strings, ws_assist_card_js_strings());
-    // The Permissions tab of the box (assist_areas.php).
-    $strings = array_merge($strings, ws_assist_areas_js_strings());
     // The canvas core under the flow canvas (includes/fn/graph_canvas.php,
     // assets/js/pg_graph_canvas.js).
     $strings = array_merge($strings, pg_graph_canvas_js_strings());

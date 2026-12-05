@@ -272,7 +272,7 @@ function ws_assist_preset_label($preset)
     $labels = array(
         'reads'  => lang('Reads only'),
         'editor' => lang('Content editor'),
-        'full'   => lang('Full'),
+        'full'   => lang('Full access'),
     );
 
     return $labels[(string) $preset] ?? lang('Custom');
@@ -698,40 +698,4 @@ function ws_assist_scope_reaches($scope, $type, $action, $id)
     }
 
     return ws_assist_scope_inside($narrowed, $record);
-}
-
-/**
- * The words of the Permissions tab for the flow canvas.
- *
- * @return array
- */
-function ws_assist_areas_js_strings()
-{
-    return array(
-        'fl_assist_tab_perm'     => lang('Permissions'),
-        'fl_assist_preset'       => lang('Preset'),
-        'fl_assist_preset_reads' => lang('Reads only'),
-        'fl_assist_preset_editor' => lang('Content editor'),
-        'fl_assist_preset_full'  => lang('Full'),
-        'fl_assist_preset_custom' => lang('Custom'),
-        'fl_assist_area'         => lang('Area'),
-        'fl_assist_level_off'    => lang('Off'),
-        'fl_assist_level_read'   => lang('Reads'),
-        'fl_assist_level_propose' => lang('Proposes'),
-        'fl_assist_scope'        => lang('Scope'),
-        'fl_assist_narrow'       => lang('Narrow'),
-        'fl_assist_scope_forms'  => lang('Blog and collection records · only these forms'),
-        'fl_assist_scope_folder' => lang('Pages · only this folder'),
-        'fl_assist_scope_any'    => lang('Every folder'),
-        'fl_assist_scope_note'   => lang('An area that is not narrowed covers every record the person can reach.'),
-        'fl_assist_never'        => lang('Do not touch'),
-        'fl_assist_never_add'    => lang('Add to "Do not touch"'),
-        'fl_assist_never_search' => lang('Search pages, forms and records by name'),
-        'fl_assist_never_site'   => lang('site'),
-        'fl_assist_never_note'   => lang('A record of the list is read but never changed at any level.'),
-        'fl_assist_never_remove' => ws_js_template('Remove {var:1}', 1),
-        'fl_assist_done'         => lang('Done'),
-        'fl_assist_meta_preset'  => ws_js_template('{var:1} · One job · {var:2}', 2),
-        'fl_assist_meta_list_preset' => ws_js_template('{var:1} · {var:2} records · {var:3}', 3),
-    );
 }
