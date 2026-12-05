@@ -18,6 +18,10 @@ module: privacy
 - Erase screen (`privacy_erase.php`): the warning "This person has an open privacy request. Answer or refuse it first, then erase." with each request as a link to `privacy_centre.php?view=requests&request=<id>&tab=answer`: the kind, "Received <day>", its due pill (`pg_privacy_request_open_links()`). No Erase card; "Export this person's data" stays in the side card.
 - Retention: the passive contacts rule (`entries` null) skips such a person, reason `request` ("Open privacy request") in `pg_privacy_rule_skip_reasons()`, after `booking`, before `active`. The other rules do not ask: they never erase a person.
 
+## Is there another hold?
+- A live download link not yet used holds the erasure too, status `link` right after `request`: `core/privacy-erase-after-information-answer.md`.
+- Architect (2026-12-05, PR #13525): an open erasure request will not hold another erasure request of the same person; not built yet, tracked in its own `bug` issue.
+
 ## What does the erasure do to the requests?
 - The entry counts and anonymises proven rows only (its `where` key, `(received_at > 0)`, read by `pg_privacy_erase_run()`): answered, refused and the one let through, as before.
 - Unproven rows are deleted after the apply (`_pg_privacy_erase_unproven_requests()`), not listed: a proof link pressed later opens no request without an address and answers as a swept one does. With nothing else found the erasure does not run and the 7-day sweep takes the row.

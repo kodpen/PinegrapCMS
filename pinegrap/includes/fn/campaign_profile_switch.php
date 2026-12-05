@@ -45,6 +45,13 @@ if (!defined('PG_PROFILE_FLOW_REPORT_DAYS')) {
 }
 
 /**
+ * The cron_runs lock one tick of the conversion holds (pg_cron_claim()).
+ */
+if (!defined('PG_PROFILE_FLOW_SWITCH_LOCK')) {
+    define('PG_PROFILE_FLOW_SWITCH_LOCK', 'job_profile_flows');
+}
+
+/**
  * Whether an event starts the flow a profile became: one recorded more than
  * the window before the switch never does (the profile served its action),
  * one more than the window after it always does, one in between only when
@@ -118,6 +125,61 @@ function pg_profile_flow_event_email($event, $payload)
 }
 
 /**
+ * The contact of the person an event is about, 0 for none: the one a
+ * profile's campaign names as its recipient (create_auto_email_campaigns()
+ * writes to that contact's address when it has one, whatever the order's
+ * billing address says).
+ *
+ * @param string $event
+ * @param array  $payload
+ * @return int
+ */
+function pg_profile_flow_event_contact($event, $payload)
+{
+    if (!function_exists('ws_flow_mail_person_source')) {
+        return 0;
+    }
+
+    list($kind, $id) = ws_flow_mail_person_source('', 0, array('event' => (string) $event, 'event_payload' => (array) $payload));
+
+    switch ($kind) {
+        case 'order':
+            return (int) db_value("SELECT contact_id FROM orders WHERE id = '" . (int) $id . "'");
+
+        case 'form':
+            return (int) db_value("SELECT contact_id FROM forms WHERE id = '" . (int) $id . "'");
+
+        case 'contact':
+            return (int) $id;
+    }
+
+    return 0;
+}
+
+/**
+ * The condition on email_recipients (as r) that finds a campaign to the
+ * event's person: by the address or by the contact, '' for nobody. Pure.
+ *
+ * @param string $email
+ * @param int    $contact_id
+ * @return string
+ */
+function pg_profile_flow_event_person_sql($email, $contact_id)
+{
+    $or = array();
+
+    if ((string) $email !== '') {
+        $or[] = "r.email_address = '" . e((string) $email) . "'";
+    }
+
+    if ((int) $contact_id > 0) {
+        $or[] = "r.contact_id = '" . (int) $contact_id . "'";
+    }
+
+    return empty($or) ? '' : '(' . implode(' OR ', $or) . ')';
+}
+
+/**
  * Whether an event starts the flow a profile became, from the event's row:
  * its second, and inside the window whether the profile mailed its person.
  *
@@ -144,12 +206,14 @@ function pg_profile_flow_event_starts($rule, $event_id, $event, $payload)
         return pg_profile_flow_switch_starts($event_at, $switched_at, false);
     }
 
-    $email = pg_profile_flow_event_email($event, $payload);
-    $made = ($email !== '') && ((int) db_value("SELECT COUNT(*) FROM email_campaigns c
+    // A profile writes to the contact's address when the call names a
+    // contact, so the campaign is found by either.
+    $person = pg_profile_flow_event_person_sql(pg_profile_flow_event_email($event, $payload), pg_profile_flow_event_contact($event, $payload));
+    $made = ($person !== '') && ((int) db_value("SELECT COUNT(*) FROM email_campaigns c
         JOIN email_recipients r ON r.email_campaign_id = c.id
         WHERE c.email_campaign_profile_id = '" . $profile_id . "' AND c.type = 'automatic'
         AND c.created_timestamp >= '" . ($event_at - PG_PROFILE_FLOW_SWITCH_WINDOW) . "'
-        AND r.email_address = '" . e($email) . "'") > 0);
+        AND " . $person) > 0);
 
     return pg_profile_flow_switch_starts($event_at, $switched_at, $made);
 }
@@ -554,6 +618,26 @@ function pg_profile_flow_switch_tick($budget)
         return 0;
     }
 
+    // One tick at a time: the general job is not locked against itself, and
+    // two ticks side by side both found no flow for a chain and both switched
+    // it, a second flow live until its head update found the head off, and a
+    // second bell line. The state is read again under the lock, as the other
+    // tick may have written it meanwhile.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cron.php');
+
+    if (!pg_cron_claim(PG_PROFILE_FLOW_SWITCH_LOCK, 600)) {
+        return 0;
+    }
+
+    register_shutdown_function('pg_cron_release', PG_PROFILE_FLOW_SWITCH_LOCK);
+    $state = pg_profile_flow_switch_state();
+
+    if (!is_array($state) || ($state['status'] === 'done')) {
+        pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
+
+        return 0;
+    }
+
     $started = microtime(true);
     $now = time();
     $state['status'] = 'running';
@@ -588,6 +672,7 @@ function pg_profile_flow_switch_tick($budget)
 
     if ($pending) {
         pg_profile_flow_switch_write($state);
+        pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
 
         return $turned;
     }
@@ -606,6 +691,8 @@ function pg_profile_flow_switch_tick($budget)
     if (pg_profile_flow_switch_write($state)) {
         create_notification(array('action' => 'profile_flows', 'type' => 'info', 'title' => (string) count($state['switched']), 'user' => 'UNKNOWN'));
     }
+
+    pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
 
     return $turned;
 }

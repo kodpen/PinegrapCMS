@@ -99,6 +99,7 @@
 - bug-hunt-areas-click-scroll-map.md: The bug hunt of the click and scroll map (architect 2026-11-20, channel message 10776): the three faults fixed, what was read clean, what is no fault [decision: here]
 - bug-hunt-areas-code-view.md: The bug hunt of the visual designer's Code view (style_designer_code.js, 2026-11-26, #12006): the five faults fixed, what was read clean, what was not run
 - bug-hunt-areas-collection-pages.md: Bug hunt of "New collection with pages" (2026-12-01, #12750) on a sandbox at 1,440 and 390 px; a card's second link and the phone sheet fixed, issue #12751 for the folder name
+- bug-hunt-areas-comments-recent.md: Bug hunt of the Comments widget's recent mode, kind comments_recent (2026-12-05): no fault found; the gates, statements, merge, links and renderer that read clean
 - bug-hunt-areas-comments-reviews.md: Bug hunt 23, page comments and product reviews (2026-11-24): links in a comment's text, a deleted page's comment notifications, the deleted product finding, what read clean
 - bug-hunt-areas-connections-merges.md: The bug hunt in Connections after the CX11 merges (area connections-merges): Claude's, the chat services' and the MCP connectors' pages; the faults fixed and what was read clean
 - bug-hunt-areas-contacts-screens.md: Bug hunt of the Contacts list and Edit Contact (2026-12-02, PR #12961): what it fixed, what read clean, what was left
@@ -320,7 +321,7 @@
 - bug-hunt-areas-site-identity.md: Bug hunt of the site's identity (2026-12-02): site name, logo, site icon, app icon, default share image, from Settings to every page's head; what it fixed, what read clean
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
 - bug-hunt-areas-site-page-toolbar.md: Bug hunt of the editor toolbar over a site page (2026-12-01): open bar shut on slow pages, cookie notice over it, bar inserted twice, Ctrl+E, touch targets; what read clean
-- bug-hunt-areas-site-problem-report.md: Bug hunt of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: six folding faults fixed, what read clean
+- bug-hunt-areas-site-problem-report.md: Bug hunts of the site problem report summary (SR1) and the panel JavaScript error collector (SR4), 2026-12-05: folding faults fixed in two rounds, what read clean
 - bug-hunt-areas-site-search.md: Bug hunt of the visitor site search (area 20, 2026-11-24): four faults fixed in the hunt's PR, what was read clean, and the noindex question left as it is
 - bug-hunt-areas-site-themes-and-style-switch.md: The bug hunt in site themes and the style switch (area 51, #11474): activating a theme, copying and deleting a style, what a page keeps when its style goes; what was fixed, read clean and left
 - bug-hunt-areas-site-units.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
@@ -403,7 +404,7 @@
 - coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task [decision: here]
 - coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota [decision: here]
 - coordinator.md: Coordinator session: one per account, keeps its worker sessions on free plan steps, looks at them every 30 minutes, writes no code, merges nothing; questions go to the architect [decision: decisions-made-workspace-14.md]
-- coordinators-running.md: Who gives out work since 2026-12-04, by kind of work, never by name: plan steps and bug issues with 15 workers, bug hunts apart with 8, a plan step before a hunt, one queue limit [decision: here]
+- coordinators-running.md: Who gives out work since 2026-12-05: three coordinators of one kind, 10 workers each, plan steps then bug issues then hunts, a file held by an open PR is left alone, the architect coordinates [decision: here]
 - decisions-made-access.md: Decisions list, access part: public pi.php/si.php and test_secure_mode.php, guest order linking, backup, dashboard and role 3 gates, secrets shown on screen, the TLS escape flag, escape_url().
 - decisions-made-customers.md: Decisions list, customer data (owner, 2026-10-28): marketing boxes stay ticked, İYS never narrows sending, export unchanged, review order and photos, merge re-points all but consent_log
 - decisions-made-data.md: Decisions list, data part: starter dumps, orders.notes, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
@@ -502,6 +503,7 @@
 - decisions-made-product-162.md: Decisions made, product part 162 (2026-12-04): no year-long map; the open plans are finished before the launch, the Board plan keeps every step, the rest follows the launch
 - decisions-made-product-163.md: Decisions made, product part 163 (2026-12-05): no new phone layout for the panel for now; on a phone only the faults found are fixed, by the rules already decided
 - decisions-made-product-164.md: Decisions made, product part 164 (2026-12-05): Import Tracking Numbers marks every line of an order it gives a tracking number shipped in full
+- decisions-made-product-165.md: Decisions made, product part 165 (2026-12-05): a person's erasure waits while the download link of their information answer still works and was not downloaded
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
@@ -653,6 +655,8 @@
 - decisions-made-schema-61.md: Decisions made, schema part 61 (2026-12-01): a form field may take the RSS role "content" and go into the feed as the item's full text; form_fields.rss_field gains the value
 - decisions-made-schema-62.md: Decisions made, schema part 62 (2026-12-02): the units a cancel puts back are stored on the order line and on a bundle's component row, in two new stock_returned columns
 - decisions-made-schema-63.md: Decisions made, schema part 63 (2026-12-04): an order line keeps the pre-order date it was sold with, in a new order_items.preorder_date column; no backfill
+- decisions-made-schema-64.md: Decisions made, schema part 64 (2026-12-05): the exchange_rate column of the six ERP document and ledger tables is widened from DECIMAL(15,6) to DECIMAL(18,8)
+- decisions-made-schema-65.md: Decisions made, schema part 65 (2026-12-05): applying an ERP stock count keeps the sales and purchases made while it was open; a count line keeps the store's stock at its scan in a new column
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp

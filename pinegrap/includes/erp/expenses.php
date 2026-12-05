@@ -1009,7 +1009,7 @@ function erp_expense_save_check($data, $id = 0)
         $columns += array(
             'expense_date' => $expense_date,
             'currency' => $currency,
-            'exchange_rate' => number_format($exchange_rate, 6, '.', ''),
+            'exchange_rate' => erp_rate_text($exchange_rate),
             'exchange_rate_date' => preg_match($date_pattern, (string) ($data['exchange_rate_date'] ?? '')) ? (string) $data['exchange_rate_date'] : $expense_date,
             'exchange_rate_source' => ($currency === $base) ? 'base' : mb_substr((string) ($data['exchange_rate_source'] ?? 'manual'), 0, 32),
             'net_amount' => $figures['net'],

@@ -1892,9 +1892,9 @@ function api_schema() {
 			'scope'   => 'store:write',
 			'handler' => 'api_store_states_update',
 			'dry_run' => true,
-			'returns' => 'StoreCountryState',
+			'returns' => array('id' => 'integer', 'country_id' => 'integer', 'country_code' => 'string?', 'code' => 'string', 'name' => 'string', 'zone_changes' => 'StoreStateZoneChanges'),
 			'summary' => 'Change a state',
-			'description' => 'Only the fields sent change; country_id or country_code moves it to another country. A new code (or country) whose code another state of that country has is 409 code_taken. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only the fields sent change; country_id or country_code moves it to another country. A moved state leaves every shipping and tax zone, and a zone that lists its old country and no other state of it drops that country too; zone_changes names them, and the dry run shows the same. A new code (or country) whose code another state of that country has is 409 code_taken. PATCH is accepted as well; on an IIS server send POST.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',         'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The name the address forms show.'),
@@ -1911,9 +1911,9 @@ function api_schema() {
 			'scope'   => 'store:write',
 			'handler' => 'api_store_states_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'zone_changes' => 'StoreStateZoneChanges'),
 			'summary' => 'Delete a state',
-			'description' => 'Deletes the state outright, as the state screen does: it leaves every shipping and tax zone and its verified shipping addresses are deleted. Cannot be undone.',
+			'description' => 'Deletes the state outright, as the state screen does: it leaves every shipping and tax zone and its verified shipping addresses are deleted. A zone that lists its country and no other state of it drops that country too, so it never widens to the whole country; zone_changes names them, and the dry run shows the same. Cannot be undone.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -1926,7 +1926,7 @@ function api_schema() {
 			'scope'   => 'store:write',
 			'handler' => 'api_store_states_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'zone_changes' => 'StoreStateZoneChanges'),
 			'summary' => 'Delete a state, addressed as a POST',
 			'description' => 'The same delete as DELETE /store/states/{id}, for clients that cannot send DELETE.',
 			'params'  => array(

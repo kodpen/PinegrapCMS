@@ -28,10 +28,17 @@ if (!defined('ERP_MAX_LINE_AMOUNT')) {
 if (!defined('ERP_MAX_QUANTITY')) {
     define('ERP_MAX_QUANTITY', 1000000000000);
 }
-// The largest exchange rate a document takes: the rate columns are
-// DECIMAL(15,6), nine whole digits.
+// The largest exchange rate a document takes: nine whole digits, which the
+// DECIMAL(18,8) rate columns hold.
 if (!defined('ERP_MAX_EXCHANGE_RATE')) {
     define('ERP_MAX_EXCHANGE_RATE', 999999999.999999);
+}
+// The decimals an exchange rate keeps: the scale of the DECIMAL(18,8) rate
+// columns, the same as currency_rates.rate and orders.charged_rate, so a weak
+// currency against a strong home currency (IDR in USD, 0.00006130) keeps its
+// digits from the feed to the document.
+if (!defined('ERP_RATE_DECIMALS')) {
+    define('ERP_RATE_DECIMALS', 8);
 }
 // The largest document total in kurus once converted into the home currency
 // (ten quadrillion in the main unit): erp_to_base() casts the product of an
@@ -602,6 +609,32 @@ function erp_rate_amount($total, $rate)
 function erp_to_base($kurus, $exchange_rate)
 {
     return (int) round(((int) $kurus) * ((float) $exchange_rate));
+}
+
+/**
+ * An exchange rate as the text a rate column stores: ERP_RATE_DECIMALS
+ * decimals and a dot, never the scientific form a float cast gives a small
+ * rate (6.13E-5).
+ *
+ * @param float|string $exchange_rate  Base units per unit of the document currency
+ * @return string
+ */
+function erp_rate_text($exchange_rate)
+{
+    return number_format((float) $exchange_rate, ERP_RATE_DECIMALS, '.', '');
+}
+
+/**
+ * Whether two exchange rates are the same once stored: within half of the
+ * last decimal a rate column keeps.
+ *
+ * @param float|string $a
+ * @param float|string $b
+ * @return bool
+ */
+function erp_rate_same($a, $b)
+{
+    return abs((float) $a - (float) $b) < (0.5 / pow(10, ERP_RATE_DECIMALS));
 }
 
 /**
