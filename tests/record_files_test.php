@@ -880,3 +880,33 @@ function test_record_files_poster_binding_prints()
 	preg_match_all("/'([a-z]+)'/", $ours[1], $have);
 	pg_assert_same($want[1], $have[1], 'the renderable props of _apply_bindings()');
 }
+
+// A collection's reference field compared with "is (not) equal to" and a
+// value: pg_sw_form_list_filter_sql() looks the value up among the target
+// form's records (address name or code, old addresses too) and, for a text
+// box holding several codes, asks whether the list holds it. The copy has
+// neither lookup, and comparing the raw text let "is not equal to news"
+// pass a record holding "news, sport" that the page keeps out: it closes.
+function test_record_files_filter_sql_closes_reference_equality()
+{
+	$fields = _record_files_fields();
+	$fields['topic'] = array('id' => '47', 'name' => 'topic', 'type' => 'text box', 'multiple' => '0', 'collection_kind' => 'reference', 'reference_page_id' => '30');
+	$fields['kind']  = array('id' => '48', 'name' => 'kind', 'type' => 'pick list', 'multiple' => '0', 'collection_kind' => 'Reference', 'reference_page_id' => '30');
+	$fields['loose'] = array('id' => '49', 'name' => 'loose', 'type' => 'text box', 'multiple' => '0', 'collection_kind' => 'reference', 'reference_page_id' => '0');
+	$fields['size']  = array('id' => '50', 'name' => 'size', 'type' => 'date', 'multiple' => '0', 'collection_kind' => 'reference', 'reference_page_id' => '30');
+	$filter = function ($field, $operator, $value = 'news') {
+		return array(array('field' => $field, 'operator' => $operator, 'value' => $value, 'dynamic_value' => '', 'dynamic_value_attribute' => ''));
+	};
+
+	pg_assert_true(pg_record_file_filter_sql($filter('topic', 'is not equal to'), $fields)['closed'], 'a text box reference, not equal');
+	pg_assert_true(pg_record_file_filter_sql($filter('topic', 'is equal to'), $fields)['closed'], 'a text box reference, equal');
+	pg_assert_true(pg_record_file_filter_sql($filter('kind', 'is equal to'), $fields)['closed'], 'a pick list reference');
+	pg_assert_false(pg_record_file_filter_sql($filter('topic', 'contains'), $fields)['closed'], 'another operator compares the text, as there');
+	pg_assert_false(pg_record_file_filter_sql($filter('topic', 'is equal to', ''), $fields)['closed'], 'no value: no lookup there');
+	pg_assert_false(pg_record_file_filter_sql($filter('loose', 'is equal to'), $fields)['closed'], 'a reference to no form');
+	pg_assert_false(pg_record_file_filter_sql($filter('size', 'is equal to', '2024-01-01'), $fields)['closed'], 'a type the reference kind does not take');
+	pg_assert_false(pg_record_file_filter_sql($filter('status', 'is equal to'), $fields)['closed'], 'a field of no kind');
+
+	// The kinds' types are those of pg_coll_kinds().
+	pg_assert_same(pg_coll_kinds()['reference'], pg_record_file_reference_types());
+}

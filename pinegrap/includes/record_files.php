@@ -347,13 +347,17 @@ function pg_record_file_sql_operation($operator, $operand_1, $operand_2)
  * fiftieth, or names a field the form does not have; with $strict (a record
  * view) also for a filter valued from the address, which a list leaves out.
  * It is also true for a filter this file does not build: one on a standard
- * field, one compared with the viewer or the viewer's e-mail address, and a
- * date typed in the site's own format. Those keep the file closed, never open.
+ * field, one compared with the viewer or the viewer's e-mail address, a
+ * date typed in the site's own format, and a collection's reference field
+ * compared with "is (not) equal to" a value. Those keep the file closed,
+ * never open.
  *
  * @param mixed $filters the widget's `filters`
  * @param array $fields  the form's fields keyed by lower-case name (id, name,
- *                       type, multiple), information blocks and nameless
- *                       fields left out (pg_sw_filter_form_fields())
+ *                       type, multiple, and collection_kind with
+ *                       reference_page_id where the columns exist),
+ *                       information blocks and nameless fields left out
+ *                       (pg_sw_filter_form_fields())
  * @param bool  $strict
  * @return array where (string), closed (bool)
  */
@@ -405,6 +409,15 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
         $field_id = (int)$fields[$key]['id'];
         $type     = isset($fields[$key]['type']) ? (string)$fields[$key]['type'] : '';
         $multiple = isset($fields[$key]['multiple']) ? (int)$fields[$key]['multiple'] : 0;
+
+        // A collection's reference field compared with a value: the forms
+        // module looks the value up among the target form's records and
+        // asks whether a text box's list of codes holds it. Neither is
+        // here, and the raw text would pass records the page keeps out.
+        if (($operator === 'is equal to' || $operator === 'is not equal to') && $value !== ''
+            && pg_record_file_reference_field($fields[$key])) {
+            return $closed;
+        }
 
         if (($type === 'pick list' && $multiple === 1) || $type === 'check box') {
             if ($operator === 'is equal to' || $operator === 'is not equal to') {
@@ -460,6 +473,32 @@ function pg_record_file_filter_sql($filters, $fields, $strict = false)
     }
 
     return $out;
+}
+
+/**
+ * The field types a collection's reference kind takes (pg_coll_kinds()).
+ *
+ * @return string[]
+ */
+function pg_record_file_reference_types()
+{
+    return array('text box', 'pick list', 'radio button', 'check box');
+}
+
+/**
+ * Whether a form field is a collection's reference to another form, read
+ * as pg_sw_form_list_filter_sql() reads it (pg_coll_field_kind()): kind
+ * 'reference' on a type that kind takes, naming a target form.
+ *
+ * @param mixed $field a row of pg_record_file_filter_sql()'s $fields
+ * @return bool
+ */
+function pg_record_file_reference_field($field)
+{
+    if (!is_array($field) || empty($field['reference_page_id'])) return false;
+    $kind = (isset($field['collection_kind']) && is_string($field['collection_kind'])) ? strtolower(trim($field['collection_kind'])) : '';
+    $type = isset($field['type']) ? (string)$field['type'] : '';
+    return $kind === 'reference' && in_array($type, pg_record_file_reference_types(), true);
 }
 
 /**
@@ -947,8 +986,10 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
     }
 
     $fields = array();
+    $kinds  = (pg_auth_column_exists('form_fields', 'collection_kind') && pg_auth_column_exists('form_fields', 'reference_page_id'))
+        ? ', collection_kind, reference_page_id' : '';
     foreach (pg_record_file_rows(
-        "SELECT id, name, type, multiple FROM form_fields
+        "SELECT id, name, type, multiple" . $kinds . " FROM form_fields
          WHERE page_id = '" . $custom_form_page_id . "'
            AND type != 'information'
            AND name != ''") as $row) {
