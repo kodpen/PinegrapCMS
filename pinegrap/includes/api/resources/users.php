@@ -874,10 +874,25 @@ function api_user_writable_row_or_fail($id, $owner) {
 
 }
 
+// The start page a write must find, or 0: only one the request sends. A
+// stored page deleted since is no reason to refuse an update that does not
+// touch it. Pure.
+function api_user_start_page_to_check($fields, $params) {
+
+	if (!array_key_exists('start_page_id', $params)) {
+
+		return 0;
+
+	}
+
+	return max(0, (int)($fields['home_page'] ?? 0));
+
+}
+
 // The checks every write makes on the fields it will save: a username, a
-// valid e-mail address, both free (409 username_taken, email_taken), a start
-// page that is a page.
-function api_user_fields_check_or_fail($fields, $id) {
+// valid e-mail address, both free (409 username_taken, email_taken), and a
+// sent start page that is a page.
+function api_user_fields_check_or_fail($fields, $id, $params) {
 
 	$problem = pg_user_write_problem($fields['username'] ?? '', $fields['email'] ?? '', $id);
 
@@ -893,7 +908,7 @@ function api_user_fields_check_or_fail($fields, $id) {
 
 	}
 
-	$page = (int)($fields['home_page'] ?? 0);
+	$page = api_user_start_page_to_check($fields, $params);
 
 	if (($page > 0) && (api_row("SELECT page_id FROM page WHERE page_id = '" . $page . "' LIMIT 1") === null)) {
 
@@ -963,7 +978,7 @@ function api_users_create($params) {
 
 	$fields = $applied['fields'];
 
-	api_user_fields_check_or_fail($fields, 0);
+	api_user_fields_check_or_fail($fields, 0, $params);
 
 	if (isset($params['customer_id'])) {
 
@@ -1040,7 +1055,7 @@ function api_users_update($params) {
 
 	$fields = $applied['fields'];
 
-	api_user_fields_check_or_fail($fields, $id);
+	api_user_fields_check_or_fail($fields, $id, $params);
 
 	// The "Account enabled" switch of the edit screen, with its own guard
 	// (pg_user_form_may_disable()).

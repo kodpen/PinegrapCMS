@@ -401,3 +401,15 @@ function test_api_users_create_refuses_a_customer_already_linked()
 	pg_assert_same('customer_missing', api_user_customer_problem(12, array('found' => false, 'username' => null)));
 	pg_assert_same('customer_taken', api_user_customer_problem(12, array('found' => true, 'username' => 'ayse')), 'linked to another account');
 }
+
+// The start page is looked up only when the request sends one: a stored page
+// deleted since must not refuse an update that only switches the account
+// off or changes its address.
+function test_api_users_write_checks_the_start_page_only_when_sent()
+{
+	$fields = api_user_fields_from_row(api_users_test_row(array('user_badge' => '0', 'user_badge_label' => '', 'user_reward_points' => '0', 'user_home' => '44')));
+
+	pg_assert_same(0, api_user_start_page_to_check($fields, array('id' => 17, 'disabled' => true)), 'the stored page is not looked up');
+	pg_assert_same(9, api_user_start_page_to_check(array('home_page' => '9'), array('start_page_id' => 9)), 'a sent page is');
+	pg_assert_same(0, api_user_start_page_to_check(array('home_page' => '0'), array('start_page_id' => '')), 'a cleared page needs no lookup');
+}
