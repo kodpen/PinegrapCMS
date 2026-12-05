@@ -13723,16 +13723,16 @@
             var center = clear(self.center);
 
             // Header, one line: the channel's sign and name, how its work
-            // stands, its department and its customer; then its people,
-            // search, its info, a new task, the workspace's tour and its
-            // menu. The purpose is in the info (showMembers()) and on the
-            // name's tooltip. On a phone the line keeps the way back, the
-            // name and the menu, which then holds the rest.
+            // stands, its department and its customer; then its people, a
+            // new task, search, its info, the calls, the workspace's tour
+            // and its menu. The purpose is in the info (showMembers()) and
+            // on the name's tooltip. On a phone the line keeps the way back,
+            // the name and the menu, which then holds the rest.
             //
-            // The header, the bars under it and the tabs are one card; the
-            // channel's colour is set on the card so every row of it (the
-            // tabs too) sees it: its border, a wash from the sign's side,
-            // the icon tile and the open tab.
+            // The header, the bars under it and the tabs are one block with
+            // no fill or line of its own; the channel's colour is set on it
+            // so every row (the tabs too) sees it: the icon tile and the
+            // open tab take two tones of it.
             var card = el('div', 'ws-channel-card pg-round');
             var head = el('div', 'ws-head ws-head-channel');
             head.appendChild(channelsToggle());
@@ -13766,6 +13766,10 @@
             faces.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(faces);
 
+            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-plus-lg');
+            addTask.addEventListener('click', function () { self.newChannelTask(); });
+            actions.appendChild(addTask);
+
             var find = button('pg-icon-button pg-icon-button-sm ws-head-wide', '', 'bi-search', t('channel_search'));
             find.addEventListener('click', function () { self.searchChannel(); });
             actions.appendChild(find);
@@ -13775,10 +13779,6 @@
             info.classList.toggle('active', !!self.infoOpen);
             info.addEventListener('click', function () { self.showMembers(); });
             actions.appendChild(info);
-
-            var addTask = button('pg-button pg-button-quiet pg-button-sm ws-head-wide', t('new_task'), 'bi-check2-square');
-            addTask.addEventListener('click', function () { self.newChannelTask(); });
-            actions.appendChild(addTask);
 
             // A voice or video call, in a channel of two people or more.
             var callTools = window.PGWsCalls ? window.PGWsCalls.headButtons(channel, { calls: !!CFG.calls, era: !!self.era, thread: !!self.isThread }, callHooks()) : null;
