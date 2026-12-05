@@ -894,6 +894,13 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     $rate_date = ($currency === $base) ? $issue_date : (string) $invoice['exchange_rate_date'];
     $rate_source = ($currency === $base) ? 'base' : (string) $invoice['exchange_rate_source'];
 
+    // A currency taken off the ERP's list after the draft was saved is
+    // refused as the save would refuse it.
+    if (!erp_fx_currency_allowed($currency)) {
+        erp_tx_rollback();
+        return $fail(lang('That currency is not enabled for the ERP.'));
+    }
+
     if (($currency !== $base) && ($exchange_rate <= 0)) {
         $recorded = erp_fx_rate_for($currency, $issue_date);
 

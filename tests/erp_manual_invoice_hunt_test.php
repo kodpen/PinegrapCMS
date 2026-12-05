@@ -93,3 +93,14 @@ function test_erp_manual_invoice_hunt_waybill_draft_stays_a_sale()
 	pg_assert_contains('erp_invoice_waybill_direction_refusal(',
 		erp_manual_invoice_hunt_body('includes/erp/invoice_manual.php', 'erp_invoice_issue'));
 }
+
+// A draft saved in a currency the ERP has stopped working in is refused at
+// issue, as its save would be: erp_manual_header_build() promises the two
+// steps accept the same currencies.
+function test_erp_manual_invoice_hunt_issue_refuses_a_currency_taken_off()
+{
+	$body = erp_manual_invoice_hunt_body('includes/erp/invoice_manual.php', 'erp_invoice_issue');
+
+	pg_assert_contains('!erp_fx_currency_allowed($currency)', $body);
+	pg_assert_true(strpos($body, '!erp_fx_currency_allowed($currency)') < strpos($body, 'erp_next_number('), 'refused before a number is taken');
+}
