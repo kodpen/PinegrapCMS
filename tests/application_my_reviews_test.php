@@ -157,3 +157,15 @@ function test_application_review_closed_message_names_the_reason()
 	pg_assert_contains('$message = pg_application_review_closed_message($mr);', $post, 'one message for both answers');
 	pg_assert_contains('$liveform->add_error(h($message));', $post, 'the form post says it too');
 }
+
+// Previous, Next and Enter save the review on the way: a review nothing was
+// typed in stays To do instead of turning Started.
+function test_application_review_untouched_stays_to_do()
+{
+	pg_assert_true(pg_application_review_scores_blank(array('7' => array('score' => null, 'note' => ''), '8' => array('score' => null, 'note' => ''))), 'nothing typed');
+	pg_assert_false(pg_application_review_scores_blank(array('7' => array('score' => null, 'note' => ''), '8' => array('score' => 4, 'note' => ''))), 'a score');
+	pg_assert_false(pg_application_review_scores_blank(array('7' => array('score' => null, 'note' => 'Strong plan'))), 'a note');
+	pg_assert_true(pg_application_review_scores_blank(array()), 'no criteria');
+
+	pg_assert_contains("if (((int) \$review['status'] === 0) && pg_application_review_scores_blank(\$scores)) {", pg_test_function_source('pg_application_review_save'), 'an untouched To do is not written');
+}

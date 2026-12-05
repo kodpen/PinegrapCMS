@@ -91,6 +91,23 @@ function pg_application_review_scores_stored($json)
 }
 
 /**
+ * Whether nothing is typed in a review: no score and no note.
+ *
+ * @param array $scores pg_application_review_scores_input()
+ * @return bool
+ */
+function pg_application_review_scores_blank(array $scores)
+{
+    foreach ($scores as $criterion) {
+        if (($criterion['score'] !== null) || ((string) $criterion['note'] !== '')) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Criterion id => whole score, the shape pg_application_weighted_sum() reads.
  *
  * @param array $scores pg_application_review_scores_input()
@@ -414,6 +431,12 @@ function pg_application_review_save(array $context, array $scores, $send)
     $json = json_encode($scores, JSON_UNESCAPED_UNICODE);
 
     if (!$send) {
+        // Previous, Next and Enter pass through a review: one nothing was
+        // typed in stays To do.
+        if (((int) $review['status'] === 0) && pg_application_review_scores_blank($scores)) {
+            return true;
+        }
+
         return (bool) db_q("UPDATE application_reviews SET scores = ?, status = 1 WHERE id = ? AND status IN (0, 1)", array($json, (int) $review['id']));
     }
 
