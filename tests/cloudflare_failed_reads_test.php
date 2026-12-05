@@ -100,6 +100,16 @@ function test_cloudflare_page_reports_failures()
 	pg_assert_contains("\$audit_error .= ': ' . h(", $source, 'the audit log reason is escaped');
 }
 
+// The Audit Logs API returns logs older than "before": the end date itself
+// is asked as the next day, so today's changes are in the default list.
+function test_cloudflare_audit_log_includes_its_end_date()
+{
+	pg_assert_same('2026-12-06', pg_cloudflare_audit_before('2026-12-05'), 'the day after');
+	pg_assert_same('2027-01-01', pg_cloudflare_audit_before('2026-12-31'), 'over a year end');
+	pg_assert_same('2026-03-30', pg_cloudflare_audit_before('2026-03-29'), 'over a clock change');
+	pg_assert_contains('&before=" . pg_cloudflare_audit_before($audit_before)', cloudflare_failed_reads_source(), 'the audit read asks the day after');
+}
+
 // Bandwidth and cached bandwidth sit side by side in MB: the same bytes read
 // the same, so the cached share never looks larger or smaller than it is.
 function test_cloudflare_analytics_cards_use_one_megabyte()

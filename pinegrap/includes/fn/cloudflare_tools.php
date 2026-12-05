@@ -327,6 +327,21 @@ function pg_cloudflare_analytics_range($days, $start_date, $end_date, $now)
 }
 
 /**
+ * The "before" date of an audit log read that ends on $end: the Audit Logs
+ * API returns logs older than "before", so the end date itself is asked as
+ * the next day. Counted on UTC midnights. Pure.
+ *
+ * @param string $end Y-m-d
+ * @return string Y-m-d
+ */
+function pg_cloudflare_audit_before($end)
+{
+    $time = strtotime((string) $end . ' 00:00:00 UTC');
+
+    return ($time === false) ? (string) $end : gmdate('Y-m-d', $time + 86400);
+}
+
+/**
  * The ref that marks the Cache Rule Pinegrap writes for WebP at a picture's
  * own address, so the rule is found again among the zone's other rules.
  *
