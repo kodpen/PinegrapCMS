@@ -487,6 +487,26 @@ function pg_oauth_effective_scopes($app, $owner, $consented) {
 
 }
 
+// What a connection (its api_devices row) may do now: the effective scopes
+// within the set its last refresh narrowed the token to (access_scopes, absent
+// before the upgrade adds it). Empty while OAuth is off or the owner can no
+// longer sign in. The API and the Connected applications screen both read it.
+function pg_oauth_connection_scopes($app, $owner, $connection) {
+
+	if (!is_array($app) || !is_array($owner) || !is_array($connection)) {
+
+		return array();
+
+	}
+
+	$narrowed = pg_oauth_stored_access_scopes(isset($connection['access_scopes']) ? $connection['access_scopes'] : null);
+
+	return pg_oauth_access_scopes(
+		pg_oauth_effective_scopes($app, $owner, json_decode((string)$connection['scopes'], true)),
+		is_array($narrowed) ? api_scopes_expand($narrowed) : null);
+
+}
+
 /* ---------------------------------------------------------------------------
    Discovery documents
    --------------------------------------------------------------------------- */
@@ -840,7 +860,11 @@ function pg_oauth_connections_of_user($user_id) {
 
 	}
 
-	$rows = db_items("SELECT api_devices.id, api_devices.scopes, api_devices.resource,
+	// access_scopes is read for the scopes the screen shows; the column is
+	// absent before the upgrade adds it.
+	$access_scopes_sql = pg_schema_has('api_devices', 'access_scopes') ? 'api_devices.access_scopes, ' : '';
+
+	$rows = db_items("SELECT api_devices.id, api_devices.scopes, " . $access_scopes_sql . "api_devices.resource,
 			api_devices.created_timestamp, api_devices.last_used_timestamp, api_devices.last_used_ip,
 			oauth_clients.id AS client_row_id, oauth_clients.client_id, oauth_clients.name,
 			oauth_clients.registered_by, oauth_clients.status
