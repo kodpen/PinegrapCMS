@@ -138,7 +138,7 @@ function test_workspace_flow_assist_card_working()
 	pg_assert_same('Reading Page 1', $single['line']);
 }
 
-// Waiting: the sentence, a row for each proposal with View change and the
+// Waiting: the sentence, a row for each proposal with See the difference and the
 // buttons the reader may use, the question with its choices as text, the
 // foot with what the reader may decide and the time left.
 function test_workspace_flow_assist_card_waiting()
@@ -160,8 +160,8 @@ function test_workspace_flow_assist_card_waiting()
 	pg_assert_same('3 proposals · 1 question', $card['pill']['label']);
 	pg_assert_same('Looked at 20 records: 3 changes wait for a yes, 16 are up to date.', $card['line']);
 	pg_assert_same(3, count($card['rows']), 'a row a proposal, the unchanged ones in the sentence');
-	pg_assert_same(array('view', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
-	pg_assert_same(array('view', 'dismiss'), $card['rows'][2]['buttons'], 'only what the reader may do');
+	pg_assert_same(array('diff', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
+	pg_assert_same(array('diff', 'dismiss'), $card['rows'][2]['buttons'], 'only what the reader may do');
 	pg_assert_same('Page · Shorter meta description', $card['rows'][0]['line']);
 	pg_assert_same(array(array('title' => 'Page 4', 'text' => 'Take it out of search?', 'choices' => array('Take out', 'Add a note'))), $card['questions']);
 	pg_assert_same(2, $card['foot']['approve']);
@@ -175,12 +175,12 @@ function test_workspace_flow_assist_card_waiting()
 	pg_assert_contains('data-ws-assist="apply-all" data-count="2"', $html);
 	pg_assert_contains('data-ws-assist="dismiss-all"', $html);
 	pg_assert_contains('Choices: Take out · Add a note', $html, 'the choices as plain text, no button');
-	pg_assert_contains('data-ws-assist="view" data-change="101"', $html);
+	pg_assert_contains('data-ws-assist="diff" data-change="101"', $html);
 	pg_assert_contains('aria-label="Approve the change to Page 1"', $html);
 }
 
 // A reader who may decide none sees each row's state and whom it waits
-// for, and no button but View change.
+// for, and no button but See the difference.
 function test_workspace_flow_assist_card_reader_decides_none()
 {
 	list($changes, $entries) = workspace_flow_assist_card_test_changes(array(workspace_flow_assist_card_test_change(1, 'pending', false), workspace_flow_assist_card_test_change(2, 'pending', false)));
@@ -189,7 +189,7 @@ function test_workspace_flow_assist_card_reader_decides_none()
 		workspace_flow_assist_card_test_reader(array('sees' => array('page' => false), 'may_stop' => false)), 2000);
 	$html = ws_assist_card_html($card);
 
-	pg_assert_same(array('view'), $card['rows'][0]['buttons']);
+	pg_assert_same(array('diff'), $card['rows'][0]['buttons']);
 	pg_assert_same('Proposal', $card['rows'][0]['pill']['label']);
 	pg_assert_same('A record', $card['rows'][0]['title'], 'a record of a kind the reader does not see is not named');
 	pg_assert_same('Page', $card['rows'][0]['line'], 'nor are its values');
@@ -420,7 +420,7 @@ function test_workspace_flow_assist_card_wiring()
 	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_assist.js');
 	pg_assert_contains("'ws_ai_change_apply'", $card, 'a row\'s approve is today\'s route');
 	pg_assert_contains("'ws_ai_change_dismiss'", $card);
-	pg_assert_contains('view.changesNode(', $card, 'View change opens today\'s card of the proposal');
+	pg_assert_contains("'ws_assist_diff'", $card, 'See the difference opens the proposal\'s drawer');
 }
 
 // A job its run left (the run was cancelled while proposals waited) keeps
@@ -434,7 +434,7 @@ function test_workspace_flow_assist_card_run_ended_keeps_proposals_decidable()
 
 	pg_assert_same('unfinished', $card['state']);
 	pg_assert_same('The run was cancelled.', $card['line']);
-	pg_assert_same(array('view', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
+	pg_assert_same(array('diff', 'apply', 'dismiss'), $card['rows'][0]['buttons']);
 
 	// While the job works a proposal is only shown.
 	$working = ws_assist_card_data(workspace_flow_assist_card_test_job(), workspace_flow_assist_card_test_items(array(array('proposed'))), array($change), array(101 => $entry), workspace_flow_assist_card_test_reader(), 2000);

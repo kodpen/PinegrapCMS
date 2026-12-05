@@ -142,11 +142,11 @@ function test_workspace_assist_deciders_only_a_decider_gets_buttons()
 	// The card draws a row's buttons from the entry the box decided.
 	$change = array('id' => 7, 'status' => 'pending', 'error' => '');
 	$none = ws_assist_card_change_row('waiting', 'Page', 'page', $change, array('can_apply' => false, 'can_dismiss' => false, 'approvals' => '1 / 2 approvals (Ayşe)'), true);
-	pg_assert_same(array('view'), $none['buttons'], 'a reader who decides nothing has View change only');
+	pg_assert_same(array('diff'), $none['buttons'], 'a reader who decides nothing has See the difference only');
 	pg_assert_contains('1 / 2 approvals (Ayşe)', $none['line']);
 
 	$decider = ws_assist_card_change_row('waiting', 'Page', 'page', $change, array('can_apply' => true, 'can_dismiss' => true), true);
-	pg_assert_same(array('view', 'apply', 'dismiss'), $decider['buttons']);
+	pg_assert_same(array('diff', 'apply', 'dismiss'), $decider['buttons']);
 
 	$entries = workspace_assist_deciders_test_source('ws_assist_decide_entries');
 	pg_assert_contains("!in_array((int) \$viewer['id'], \$approvals, true)", $entries, 'Approve is not offered twice');

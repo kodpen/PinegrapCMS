@@ -5009,6 +5009,19 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
+        // The difference drawer of one proposal of an assistant's job, and
+        // Edit in it: a person who may approve it types a value again
+        // (assist_diff.php).
+        case 'ws_assist_diff':
+            $result = ws_assist_diff($viewer, (int) ($request['change_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('job_id' => $result['job_id'], 'head' => $result['head'], 'body' => $result['body'], 'foot' => $result['foot'])) : ws_action_error($result['error']);
+
+        case 'ws_assist_change_edit':
+            $result = ws_assist_change_edit($viewer, (int) ($request['change_id'] ?? 0), (string) ($request['field'] ?? ''), (string) ($request['value'] ?? ''));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
         // Undo this run: every change an assistant's job applied that is
         // still open, undone newest first (assist_card.php).
         case 'ws_assist_undo_run':

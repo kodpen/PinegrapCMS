@@ -2684,6 +2684,8 @@
     "Rule": "Kural",
     "Rule Options": "Kural Seçenekleri",
     "Rule and result records that no offer uses will be permanently deleted.": "Hiçbir teklifin kullanmadığı kural ve sonuç kayıtları kalıcı olarak silinecek.",
+    "Rule followed": "Uyduğu kural",
+    "Rule followed:": "Uyduğu kural:",
     "Rule run": "Kural çalıştı",
     "Rule: Amazon orders": "Kural: Amazon siparişleri",
     "Rule: TikTok Shop orders": "Kural: TikTok Shop siparişleri",

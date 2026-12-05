@@ -576,6 +576,7 @@
     "You may not erase this person: they hold a role equal to or above yours.": "Bu kişiyi silemezsiniz: sizinkiyle aynı veya daha yüksek bir rolü var.",
     "You may not hand this task to an assistant.": "Bu görevi bir asistana veremezsiniz.",
     "You may not publish calendar events.": "Takvim etkinliği yayınlama yetkiniz yok.",
+    "You may not read records of this kind, so the values are not shown.": "Bu türdeki kayıtları okuyamadığınız için değerler gösterilmiyor.",
     "You may not read the general memory.": "Genel belleği okuyamazsınız.",
     "You may not remove yourself as a watcher because you are not currently a watcher. <a href=\"javascript:history.go(-1);\">Go back</a>.": "Şu anda izleyici olmadığınız için kendinizi izleyicilerden kaldıramazsınız. <a href=\"javascript:history.go(-1);\">Geri git</a>.",
     "You may not see records of this kind.": "Bu türdeki kayıtları göremezsiniz.",
