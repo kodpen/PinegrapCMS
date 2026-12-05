@@ -641,3 +641,24 @@ function test_carrier_label_kargonomi_place_spelled_otherwise()
 	pg_assert_same('', pg_label_kargonomi_place_id($cities, 'Eyüp'), 'a part of a name is no match');
 	pg_assert_same('', pg_label_kargonomi_place_id($cities, '...'));
 }
+
+// The status is read in any case, as track() reads it: a failed carrier
+// order written in capitals is a plain failure after one read.
+function test_carrier_label_kargonomi_order_failed_in_capitals()
+{
+	$failed = json_decode(carrier_label_kargonomi_test_fixture('shipment_failed.json'), true);
+	$failed['status'] = 'WEBSERVICE_ORDER_FAILED';
+
+	carrier_label_kargonomi_test_stub(carrier_label_kargonomi_test_places_and_draft() + array(
+		'POST /confirm-shipping-price' => array('confirm.json'),
+		'GET /shipments/8'             => array(array(200, json_encode($failed))),
+	));
+	$answer = pg_label_call('kargonomi', 'create', array(carrier_label_kargonomi_test_shipment(), carrier_label_kargonomi_test_account()));
+	$reads = count(array_keys(carrier_label_kargonomi_test_sent(), 'GET /shipments/8'));
+	carrier_label_kargonomi_test_done();
+
+	pg_assert_false($answer['success']);
+	pg_assert_false($answer['unclear']);
+	pg_assert_contains('could not make the carrier\'s order', $answer['error']);
+	pg_assert_same(1, $reads);
+}

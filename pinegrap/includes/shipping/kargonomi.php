@@ -921,7 +921,7 @@ function pg_label_kargonomi_create($shipment, $account)
     // order failed.
     $data = pg_label_kargonomi_shipment_of($confirm['data']);
 
-    for ($round = 0; ($round < 5) && (pg_label_kargonomi_number_of($data) === '') && (pg_label_kargonomi_text($data, 'status') !== 'webservice_order_failed'); $round++) {
+    for ($round = 0; ($round < 5) && (pg_label_kargonomi_number_of($data) === '') && (strtolower(pg_label_kargonomi_text($data, 'status')) !== 'webservice_order_failed'); $round++) {
         pg_label_kargonomi_sleep(2);
         $again = pg_label_kargonomi_api('GET', '/shipments/' . $id, $account);
 
@@ -930,7 +930,7 @@ function pg_label_kargonomi_create($shipment, $account)
         }
     }
 
-    if (pg_label_kargonomi_text($data, 'status') === 'webservice_order_failed') {
+    if (strtolower(pg_label_kargonomi_text($data, 'status')) === 'webservice_order_failed') {
         $words = pg_label_kargonomi_text($data, 'status_label');
 
         return array(
