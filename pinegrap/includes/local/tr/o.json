@@ -1203,6 +1203,7 @@
     "Only designers can ask an assistant to change a page.": "Bir sayfayı değiştirmesini asistandan yalnız tasarımcılar isteyebilir.",
     "Only designers can restore a revision of a page.": "Sayfanın bir sürümünü yalnız tasarımcılar geri yükleyebilir.",
     "Only designers can set when a page goes on the site.": "Sayfanın ne zaman yayına alınacağını yalnız tasarımcılar belirleyebilir.",
+    "Only designers may add an assistant's job on this site.": "Bu sitede asistan işini yalnızca tasarımcılar ekleyebilir.",
     "Only designs made in the Page Design Studio can be deleted here.": "Burada yalnız Sayfa Tasarım Stüdyosu'nda yapılmış tasarımlar silinebilir.",
     "Only designs made in the Page Design Studio can be renamed here.": "Burada yalnız Sayfa Tasarım Stüdyosu'nda yapılmış tasarımların adı değiştirilebilir.",
     "Only for Azure OpenAI and a custom address: the chat API's address.": "Yalnız Azure OpenAI ve özel adres için: sohbet API'sinin adresi.",
