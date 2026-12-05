@@ -276,6 +276,7 @@
 - bug-hunt-areas-record-edit-in-place.md: Bug hunt of record edit in place ("Edit content here", "Edit this record's content", 2026-11-26): what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-record-old-address.md: Bug hunt of renamed records' old addresses (form_old_address, the 301 from an old name, 2026-12-04): what was fixed, what read clean, what was left
 - bug-hunt-areas-record-revisions.md: The bug hunt of collection record revisions (2026-12-02): three faults fixed (non-UTF-8 item stored as {}, erasure missing older revisions, the sweep's pick), what was read clean
+- bug-hunt-areas-record-write-on-page.md: Bug hunt of writing a record on its page (the Content tab, New post, Fields not on this page, 2026-12-05): what was fixed, what read clean, what was left
 - bug-hunt-areas-redirects-urls.md: The bug hunt of redirects and URL handling (2026-11-24, hunt 22): the three faults fixed, the findings left for a decision, what was read clean
 - bug-hunt-areas-referral-programme.md: Bug hunt of the referral programme (2026-12-02): My Account part, link and arrival, take-back, referral sources and their routes; what was fixed, what read clean
 - bug-hunt-areas-release-bundle.md: Bug hunt of publishing and taking back a release bundle (agent channel message 10241, area a, #10614): five faults fixed, what was read clean [decision: here]

@@ -11,7 +11,7 @@ description: The bug hunt of Mark Shipped Selected and the Import Tracking Numbe
 - Mark Shipped Selected sent every address of a picked order: an address shipped in full before got today's ship date and was named in the e-mail again (`pg_shipping_bulk_mark_request()`).
 
 ## What became an issue?
-- #13380: the CSV import writes no shipped quantities, so an order given its tracking number by file stays under the Unshipped filter (a behaviour question).
+- #13380: the CSV import writes no shipped quantities, so an order given its tracking number by file stays under the Unshipped filter; fixed by shipping every line in full (`shipping-bulk-import.md`).
 
 ## What was read clean?
 - Separator, byte order mark, CR-only files, Windows-1254 cells, row lines, the row limit, the row checks, the list an address is sent (its numbers plus the new ones), the notify switch (`shipped` false keeps mail and SMS back), refusals for cancelled, incomplete, address-less and multi-address orders, the skip rule and the one call per order of the bulk mark, the marketplace buyer kept unmailed by `update_order()`.

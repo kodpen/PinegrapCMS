@@ -355,3 +355,42 @@ function test_shipping_bulk_mark_request_leaves_shipped_address()
 	$items[7][0]['shipped_quantity'] = '1';
 	pg_assert_same(array(7, 8), array_column(pg_shipping_bulk_mark_request($recipients, $items, '2026-12-04'), 'id'));
 }
+
+// A row that adds a number ships every line of the address in full, as the
+// order screen's "Mark as shipped" and the bulk mark do, so the order leaves
+// the Unshipped filter. An address without a ship date gets today's, with its
+// delivery date sent back unchanged; one with a ship date keeps it.
+function test_shipping_import_request()
+{
+	$items = array(
+		array('id' => '41', 'quantity' => '2', 'shipped_quantity' => '0'),
+		array('id' => '42', 'quantity' => '5', 'shipped_quantity' => '3'),
+	);
+
+	pg_assert_same(array(
+		'id'               => 9,
+		'shipped'          => true,
+		'tracking_numbers' => array('A1', array('number' => 'B2', 'carrier' => 'aras')),
+		'items'            => array(
+			array('id' => 41, 'shipped_quantity' => 2),
+			array('id' => 42, 'shipped_quantity' => 5),
+		),
+		'ship_date'        => '2026-12-05',
+		'delivery_date'    => '2026-12-09',
+	), pg_shipping_import_request(
+		array('id' => '9', 'ship_date' => '0000-00-00', 'delivery_date' => '2026-12-09'),
+		array('A1', array('number' => 'B2', 'carrier' => 'aras')),
+		$items, true, '2026-12-05'));
+
+	$kept = pg_shipping_import_request(
+		array('id' => '9', 'ship_date' => '2026-12-01', 'delivery_date' => ''),
+		array('A1'), $items, false, '2026-12-05');
+
+	pg_assert_false($kept['shipped']);
+	pg_assert_false(array_key_exists('ship_date', $kept));
+	pg_assert_false(array_key_exists('delivery_date', $kept));
+	pg_assert_same(array(
+		array('id' => 41, 'shipped_quantity' => 2),
+		array('id' => 42, 'shipped_quantity' => 5),
+	), $kept['items']);
+}

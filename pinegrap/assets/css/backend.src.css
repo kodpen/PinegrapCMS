@@ -22328,9 +22328,6 @@ button.ws-tr-row:focus-visible > .ws-tr-pen {
   border: 1px solid var(--pg-border-color);
   background: var(--pg-card-bg);
 }
-.ws-tr-file.is-cover {
-  border-color: var(--pg-primary-border-subtle);
-}
 .ws-tr-file-tile {
   display: inline-grid;
   flex: 0 0 44px;
@@ -22363,16 +22360,15 @@ a.ws-tr-file-name:hover {
 .ws-tr-file-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
+  overflow: hidden;
+  white-space: nowrap;
 }
+/* The cover is quiet text in the size line: an image icon, "Cover · 1.2 MB". */
 .ws-tr-file-cover {
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--pg-primary-bg-subtle);
-  color: var(--pg-primary-fg-emphasis);
-  font-weight: var(--pg-weight-medium);
+  font-size: 12px;
 }
 .ws-tr-file-more {
   flex: 0 0 auto;
@@ -22483,6 +22479,11 @@ a.ws-tr-file-name:hover {
   }
   .ws-tr-files {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* A finger's target, over .pg-icon-button-sm's 28 px. */
+  .ws-tr-file .ws-tr-file-more {
+    width: 40px;
+    height: 40px;
   }
 }
 
@@ -25239,6 +25240,14 @@ button.ws-file-name {
 }
 .ws-ctx .ws-ctx-danger {
   color: var(--pg-danger-fg-emphasis) !important;
+}
+/* An on/off entry's tick at the right, its icon kept at the left. */
+.ws-ctx .ws-ctx-item .ws-ctx-tick {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: .75rem;
+  box-sizing: content-box;
+  opacity: 1;
 }
 .ws-ctx .ws-ctx-checked {
   font-weight: 600;

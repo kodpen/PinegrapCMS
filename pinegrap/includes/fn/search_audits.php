@@ -768,11 +768,7 @@ function pg_search_audits_refuse($code, $message, $status)
  */
 function pg_search_audits_gate_allows($row)
 {
-    if (!is_array($row) || !isset($row['user_role']) || pg_user_is_disabled($row)) {
-        return false;
-    }
-
-    return (int) $row['user_role'] < 3;
+    return pg_user_row_runs_manager_tools($row);
 }
 
 /**
@@ -792,12 +788,7 @@ function pg_search_audits_json_gate()
 
     // The session outlives a disabled account (validate_user() ends it on the
     // next screen), so the account is read again here.
-    $row = db_item(
-        "SELECT user_role" . (pg_user_has_disabled_at() ? ', user_disabled_at' : '') . "
-        FROM user
-        WHERE user_id = '" . $user_id . "'");
-
-    if (!pg_search_audits_gate_allows($row)) {
+    if (!pg_search_audits_gate_allows(pg_session_manager_row($user_id))) {
         pg_search_audits_refuse('denied', lang('Access denied.'), 403);
     }
 

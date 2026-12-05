@@ -14,7 +14,7 @@ module: designer
 - The meetups on `events` stay records of the Events form with their registration. The calendar shows the site's Calendars events, booked from their page; while Tickets is on each place booked comes as a ticket with its code ([[commerce/event-tickets-model]]).
 
 ## When does a pass give a ticket?
-- `gives_tickets` is read by `_pg_tpl_ticket_columns()` in `_pg_tpl_catalog()`, added by the theatre's step (TR13, #13464). Before that lands the key is ignored and the passes are made as before.
+- `_pg_tpl_catalog()` turns `gives_tickets` into the product's column through `_pg_tpl_ticket_columns()` when `products.gives_tickets` exists ([[design-template-theatre-refresh]]); without the column the pass is made as before.
 
 ## What is not built?
 - No sample calendar or calendar event: a template has no key for them, so the calendar shows its empty text until the staff add events under Calendars. The PR names it under "Needs from the designer".
@@ -22,4 +22,4 @@ module: designer
 ## Which tests cover it?
 - `test_events_calendar_page_and_event_page` and the pass check in `test_events_tickets_catalog_and_shop_pages` (`design_template_events_test.php`); features, version and highlights in `test_events_template_offered` (`…_assembly_test.php`).
 
-Related: docs/memory/designer/design-template-events.md
+Related: docs/memory/designer/design-template-events.md, docs/memory/designer/design-template-theatre-refresh.md

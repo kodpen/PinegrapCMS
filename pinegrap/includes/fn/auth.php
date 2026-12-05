@@ -2048,6 +2048,38 @@ function pg_user_id_is_disabled($user_id)
     return (int) db_value("SELECT user_disabled_at FROM user WHERE user_id = '" . (int) $user_id . "'") > 0;
 }
 
+// May this user row run a manager tool from its session: a manager or above
+// whose account is not disabled? The scripts that sign nobody in (the audit
+// buttons, the search index run, the Search and audits JSON calls) read the
+// session's account again with pg_session_manager_row(), because the session
+// outlives a disabled account until the next validate_user(). Pure.
+function pg_user_row_runs_manager_tools($row)
+{
+    if (!is_array($row) || !isset($row['user_role']) || pg_user_is_disabled($row)) {
+        return false;
+    }
+
+    return (int) $row['user_role'] < 3;
+}
+
+// The role and, once the column exists, the disabled stamp of a session's
+// account, for pg_user_row_runs_manager_tools(). Null for no or an unknown id.
+function pg_session_manager_row($user_id)
+{
+    $user_id = (int) $user_id;
+
+    if ($user_id <= 0) {
+        return null;
+    }
+
+    $row = db_item(
+        "SELECT user_role" . (pg_user_has_disabled_at() ? ', user_disabled_at' : '') . "
+        FROM user
+        WHERE user_id = '" . $user_id . "'");
+
+    return is_array($row) ? $row : null;
+}
+
 // A WHERE fragment that keeps disabled accounts out of a credential lookup
 // (leading AND, nothing on a schema that predates the column).
 function pg_user_enabled_sql($alias = '')

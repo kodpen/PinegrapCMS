@@ -271,9 +271,15 @@ StyleDesigner.definePart('recordedit', function (K) {
             R.base = {};
             if (R.read) takeFields(R.read.fields);
             K._sdRecEditBar();
-            // Opened from the canvas row "Edit this record's content": the
-            // switch turns on by itself unless the change would wait.
-            if (K._sdRecEditWant(false)) {
+            // Opened from the canvas row "Edit this record's content" or a
+            // row of the Content tab: the switch turns on by itself unless
+            // the change would wait, or the Preview draws another record
+            // than the one asked for (it does not pass the record page's
+            // view filters), whose fields must not be written by mistake.
+            // The want is kept then: the answer may be a late one for the
+            // record drawn before.
+            var want = K._sdRecEditWant(false);
+            if (want && !(want.record && want.record !== id)) {
                 if (R.read && !R.read.waits) setOn(true);
                 else K._sdRecEditWant(true);
             }

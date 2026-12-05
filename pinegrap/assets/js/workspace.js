@@ -2743,18 +2743,25 @@
                 return;
             }
 
-            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + (item.checked ? ' ws-ctx-checked' : ''));
+            var entry = el('button', 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate ws-ctx-item' + (item.danger ? ' ws-ctx-danger' : '') + ((item.checked && !item.tickEnd) ? ' ws-ctx-checked' : ''));
             entry.type = 'button';
             // One of a set of choices (a notification level): which one is on
             // is said, not only drawn.
-            entry.setAttribute('role', ('checked' in item) ? 'menuitemradio' : 'menuitem');
+            entry.setAttribute('role', ('checked' in item) ? (item.tickEnd ? 'menuitemcheckbox' : 'menuitemradio') : 'menuitem');
 
             if ('checked' in item) {
                 entry.setAttribute('aria-checked', item.checked ? 'true' : 'false');
             }
 
-            entry.appendChild(icon(item.checked ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
+            // tickEnd: an on/off entry keeps its icon and wears the tick at
+            // the right ("Use as cover"); otherwise the tick takes the icon's
+            // place, one of a set of choices.
+            entry.appendChild(icon((item.checked && !item.tickEnd) ? 'bi-check2' : (item.icon || 'bi-dot'), 'me-3'));
             entry.appendChild(document.createTextNode(item.label));
+
+            if (item.tickEnd && item.checked) {
+                entry.appendChild(icon('bi-check2', 'ws-ctx-tick'));
+            }
             entry.disabled = !!item.disabled;
             entry.addEventListener('click', function (event) {
                 event.preventDefault();
@@ -16548,7 +16555,35 @@
             var group = self.groupFiles(message);
             var everyone = group ? t('group_delete_confirm', group.length) : t('delete_confirm');
 
-            ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details).then(function (yes) {
+            // A file a task tags stays in the task: the server names the
+            // tasks that keep it, said under the question of a delete for
+            // everyone.
+            var kept = (message.can_delete && (message.file || group))
+                ? api('ws_delete_check', { message_id: message.id }).then(function (data) {
+                    return (data && data.kept) || '';
+                }).catch(function () {
+                    return '';
+                })
+                : Promise.resolve('');
+
+            kept.then(function (line) {
+                if (line) {
+                    var box = el('div', '');
+                    var note = el('p', 'small fg-secondary mb-0', line);
+
+                    note.setAttribute('data-ws-delete-kept', '');
+
+                    if (details) {
+                        box.appendChild(details);
+                        note.className = 'small fg-secondary mt-2 mb-0';
+                    }
+
+                    box.appendChild(note);
+                    details = box;
+                }
+
+                return ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details);
+            }).then(function (yes) {
                 if (!yes) {
                     return;
                 }

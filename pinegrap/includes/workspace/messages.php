@@ -2448,7 +2448,9 @@ function ws_message_edit($viewer, $message, $body, $as_app = 0)
  * @param array $message
  * @param int   $as_app an agent's application deleting its own message
  *                      (ws_api_agent_own_app()), 0 for a person
- * @return array ok, error, mine
+ * @return array ok, error, mine, kept (the confirmation's line naming the
+ *               tasks that keep the message's file, '' for none: the
+ *               delete takes only the message, ws_task_files_kept_line())
  */
 function ws_message_delete_check($viewer, $message, $as_app = 0)
 {
@@ -2461,7 +2463,7 @@ function ws_message_delete_check($viewer, $message, $as_app = 0)
         }
 
         return ws_can_read_channel($viewer, ws_channel($message['channel_id']))
-            ? array('ok' => true, 'error' => '', 'mine' => true)
+            ? array('ok' => true, 'error' => '', 'mine' => true, 'kept' => ws_task_files_kept_by($viewer, $message))
             : array('ok' => false, 'error' => lang('Access denied.'), 'mine' => true);
     }
 
@@ -2478,13 +2480,14 @@ function ws_message_delete_check($viewer, $message, $as_app = 0)
         return array('ok' => false, 'error' => lang('Access denied.'), 'mine' => $mine);
     }
 
-    return array('ok' => true, 'error' => '', 'mine' => $mine);
+    return array('ok' => true, 'error' => '', 'mine' => $mine, 'kept' => ws_task_files_kept_by($viewer, $message));
 }
 
 /**
  * Deletes a message: the author their own, staff anyone's. The row stays as
  * "message deleted" so the conversation around it still reads; its text,
- * file link and tags go.
+ * file link and tags go. A task that tags its file keeps the file, the tag
+ * and its cover: no task text is rewritten here.
  *
  * @param array $viewer
  * @param array $message
