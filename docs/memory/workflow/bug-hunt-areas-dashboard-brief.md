@@ -13,7 +13,7 @@ description: Bug hunt of the dashboard brief (the greeting sentence, 2026-12-05,
 - Tests: `tests/dashboard_brief_hunt_test.php`.
 
 ## What went to an issue?
-- #13622: low system health advice ("the security checks") links Passwords and sessions, where no check is listed; where it should point needs a decision.
+- #13622: low system health advice ("the security checks") linked Passwords and sessions, where no check is listed; now it names and links the worst check (`ui/dashboard-brief-health-advice.md`).
 
 ## What was read clean or left as decided?
 - "Today" in the brief is the last 24 hours against the 24 before (`ui/dashboard-card-figures.md`), so "No orders yet today, and there are hours left in it" was left.
