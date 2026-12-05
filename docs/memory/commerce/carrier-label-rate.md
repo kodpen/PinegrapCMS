@@ -24,7 +24,7 @@ module: carrier_labels
 
 ## How do Sendcloud and Shippo quote?
 - Sendcloud: the checks of create() first (recipient country, sender address, `pg_label_sendcloud_route_error()`; a customs route only with the customs block filled, then the account's incoterm), then `POST /shipping-options` with `calculate_quotes`. Every option `pg_label_sendcloud_option_priced()` allows (the rules of `_option_pick()`: no letter, no service point, no export documents unless declared) is a quote, `price.total` in its currency. Test mode is quoted too: pricing costs nothing.
-- Shippo: `POST /shipments/` without the order reference, 8-second timeout (a customer waits), never read again; `pg_label_shippo_rate_quotes()`: one per `servicelevel.token` (the lower), `amount_local`/`currency_local` when given, else `amount`/`currency`.
+- Shippo: `POST /shipments/` without the order reference, 8-second timeout (a customer waits), never read again; `pg_label_shippo_rate_quotes()`: one per `servicelevel.token` (the lower), `amount`/`currency` (the sender's currency, what Shippo charges), `amount_local`/`currency_local` (the recipient's) only when `amount` is missing (#13665).
 - Unverified: whether Sendcloud's and Shippo's totals include VAT (the quote is taken as charged).
 
 ## How is it tested?
