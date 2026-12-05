@@ -86,6 +86,22 @@ function pg_contact_list_filters($role)
 }
 
 /**
+ * Whether the user may read this view (pg_contact_list_filter_name()'s
+ * answer): the default one or one of the menu for their role. The screen
+ * refuses the duplicates view to the user role itself; the list's source
+ * asks this, as its rows action and the selected-row actions take the view
+ * from the request.
+ *
+ * @param array  $user   the viewer (role)
+ * @param string $filter
+ * @return bool
+ */
+function pg_contact_list_view_allowed($user, $filter)
+{
+    return ($filter === 'default') || array_key_exists((string) $filter, pg_contact_list_filters((int) ($user['role'] ?? 3)));
+}
+
+/**
  * Whether the scores the Hot Contacts view reads are kept (the visitor
  * journey's contact_scores table, LJ1b).
  *
@@ -379,6 +395,35 @@ function pg_contact_list_sent_groups(array $request)
     }
 
     return $groups;
+}
+
+/**
+ * The list's session values after the advanced filters' toggle link
+ * (?advanced_filters=true|false): turned on from off, the boxes ticked the
+ * last time are dropped, so pg_contact_list_prepare() ticks them again from
+ * the group picked meanwhile. Kept, a group picked while the filters were
+ * off was lost the moment they opened and the list changed to the old
+ * boxes. Pure.
+ *
+ * @param array $state the list's session values
+ * @param mixed $value the request's advanced_filters, null when not sent
+ * @return array
+ */
+function pg_contact_list_advanced_toggle(array $state, $value)
+{
+    if ($value === null) {
+        return $state;
+    }
+
+    $on = ($value === 'true');
+
+    if ($on && empty($state['advanced_filters'])) {
+        unset($state['contact_groups']);
+    }
+
+    $state['advanced_filters'] = $on;
+
+    return $state;
 }
 
 /**
@@ -1414,7 +1459,7 @@ function pg_contact_list_shows_groups($filter)
  * @param array $user   the signed-in user
  * @param array $params the list's parameters: 'filter' (the view)
  * @return array|null pg_list_table_source(), or null when the user may not
- *                    open the list
+ *                    open the list or this view
  */
 function pg_contact_list_source($user, $params)
 {
@@ -1425,6 +1470,11 @@ function pg_contact_list_source($user, $params)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
     $filter = pg_contact_list_filter_name((is_array($params) && isset($params['filter']) && is_string($params['filter'])) ? $params['filter'] : '');
+
+    if (!pg_contact_list_view_allowed($user, $filter)) {
+        return null;
+    }
+
     $groups = pg_contact_list_groups($user);
     pg_contact_list_prepare($user, $groups);
     $list = pg_contact_list_filter($user, $filter, $groups);
@@ -1545,7 +1595,10 @@ function pg_contact_list_edit_link($id, $name, $list_url, $picture)
 
 /**
  * The duplicates view's order: within each address the copies tied to a
- * user account first, then the others, each in the order read.
+ * user account first, then the others, each in the order read. Addresses
+ * are compared without case, as the view finds them (pg_contact_list_view())
+ * and merge_contacts() pairs them: compared as typed, a copy with a user
+ * account written in other capitals stayed below the others.
  *
  * @param array $contacts rows read by e-mail address
  * @return array
@@ -1564,7 +1617,7 @@ function pg_contact_list_duplicates_order($contacts)
 
     foreach ($contacts as $contact) {
         foreach ($children as $key => $child) {
-            if ($child['email_address'] == $contact['email_address']) {
+            if (mb_strtolower((string) $child['email_address']) === mb_strtolower((string) $contact['email_address'])) {
                 $ordered[] = $child;
                 unset($children[$key]);
             }
