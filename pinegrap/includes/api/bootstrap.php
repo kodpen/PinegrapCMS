@@ -184,6 +184,28 @@ function api_fail_database_unavailable() {
 
 }
 
+// Narrows a call that carries an assistant job's token (X-Pinegrap-Job) to
+// that job, before the handler runs: the Workspace module checks the token
+// and passes the call through the job's gate. Without the module no job
+// exists, so a token is refused rather than ignored.
+function api_job_scope($route, $params) {
+
+	if (function_exists('ws_assist_api_scope')) {
+
+		ws_assist_api_scope($route, $params);
+
+		return;
+
+	}
+
+	if (trim((string)api_header('X-Pinegrap-Job')) !== '') {
+
+		api_fail(403, 'forbidden', lang('This job token is not valid for this application.'));
+
+	}
+
+}
+
 function api_run() {
 
 	$settings = api_settings();
@@ -394,6 +416,10 @@ function api_run() {
 	// An update sent with If-Match is refused with 412 when the record has
 	// changed since the client read it (includes/api/preconditions.php).
 	api_if_match_check($route);
+
+	// A call that carries an assistant job's token is narrowed to the job
+	// (includes/workspace/api_assist_jobs.php).
+	api_job_scope($route, $params);
 
 	call_user_func($route['handler'], $params);
 
