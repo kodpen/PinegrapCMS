@@ -469,6 +469,7 @@
     "If yours is not here, say hi.": "Seninki burada yoksa bir merhaba de.",
     "If {var:1} {var:2} {var:3}": "{var:1} {var:2} {var:3} ise",
     "If {var:1}: {var:2} {var:3}{var:4}": "{var:1}: {var:2} {var:3}{var:4} ise",
+    "If İşbaşı no longer offers Cancel, the cancellation window has passed: the consumer's signed return section takes it back instead, recorded here with Return an Invoice.": "İşbaşı artık İptal Et seçeneğini sunmuyorsa iptal süresi geçmiştir: fatura bunun yerine tüketicinin imzaladığı iade bölümüyle geri alınır ve burada İade Faturası Kes ile kaydedilir.",
     "Ignore": "Yoksay",
     "Ignore on this page": "Bu sayfada yok say",
     "Ignore this finding": "Bu bulguyu yok say",
