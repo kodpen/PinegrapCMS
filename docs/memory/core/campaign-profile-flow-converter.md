@@ -17,13 +17,12 @@ module: campaign_profile_flow
 - Follower: after its leader's `mail_<id>` a Condition `{{node.mail_<leader>.sent}}` gte 1 (`sent_<id>`), its Wait (`wait_<id>`), its e-mail (`mail_<id>`).
 
 ## When does a chain stay whole?
-- Any profile of it with: no start for its action, a wait no box carries, a `^^field^^` (any name, read as `replace_variables()` does: a form field's hyphen or space too, #13359) that neither its event's start outputs nor the contact (name, first_name, last_name) fill (`pg_profile_flow_fields_missing()`; the page's text read from `pregion`), its page gone, a limit, or the graph over `WS_FLOW_MAX_NODES`. Its partners say "A profile of its chain stays: <name>."
-- A follower of a gone profile, or followers in a ring, send nothing today: listed, never converted.
+- [[campaign-profile-flow-chain-stays]].
 
 ## Owner and limits?
 - `pg_profile_flow_owner()`: the head's creator while enabled and an administrator (role 0, no reason given), or role 1-2 holding the event's right (`ws_events_catalog()` right), else the first enabled role 0 account, with the reason.
 - The right is read from `ws_change_viewer_for_id()` (`ws_viewer()`: ecommerce, contacts…), never `ws_rights_for_id()` (workspace rights only, MA9e #9490).
-- `pg_profile_flow_limit_reason()`: the head's busiest hour of 30 days over 80% of min(`WS_FLOW_STARTS_HOURLY`, `WS_SCHEDULED_CHAIN_HOURLY`), or open runs (`pg_profile_flow_open_runs()`: 30 days' campaigns spread per minute × the chain's waits added up, a send time counted as a day) over 80% of `WS_FLOW_MAX_OPEN_RUNS`.
+- `pg_profile_flow_limit_reason()`: the head's busiest hour of 30 days over 80% of min(`WS_FLOW_STARTS_HOURLY`, `WS_SCHEDULED_CHAIN_HOURLY`), or open runs (`pg_profile_flow_open_runs()`: 30 days' campaigns spread per minute × the chain's waits added up, a send time counted as a day, a wait until a calendar event's start as its campaigns' average time from making to send, facts `ahead`; before #13361 it counted 0) over 80% of `WS_FLOW_MAX_OPEN_RUNS`.
 
 ## What does the report say?
 - `pg_profile_flow_report_lines()`: counts; per flow its name, state, owner and why it changed, one line per box (`pg_profile_flow_box_line()`), per profile its last 30 days (automatic campaigns, busiest hour, ready or paused ones left to the campaign job, for commercial the recipients no contact holds; no line when all are 0); per profile left its name, action, state and reason.
