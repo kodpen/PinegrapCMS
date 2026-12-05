@@ -69,3 +69,26 @@ function test_workspace_highlights_hunt_card_offers_a_note_only_where_written()
 	pg_assert_contains('if (one.can_note) {', $script, 'the card reads can_note');
 	pg_assert_false(strpos($script, 'if (one.mine) {') !== false, 'not every highlight of his');
 }
+
+// My highlights counts only what its list can show: rows on channels he no
+// longer reads (his "For everyone" ones stay there when he leaves) are left
+// out, so a chip's count and Select all's "Remove n" match the rows.
+function test_workspace_highlights_hunt_mine_counts_readable_channels_only()
+{
+	$rows = array(
+		array('channel_id' => 2, 'scope' => 'all', 'n' => '3'),
+		array('channel_id' => 2, 'scope' => 'me', 'n' => '1'),
+		array('channel_id' => 5, 'scope' => 'all', 'n' => '4'),
+		array('channel_id' => 6, 'scope' => 'odd', 'n' => '2'),
+	);
+	$readable = function ($channel_id) {
+		return $channel_id !== 5;
+	};
+
+	pg_assert_same(array('every' => 6, 'all' => 3, 'me' => 3), ws_highlights_mine_counts($rows, $readable));
+	pg_assert_same(array('every' => 0, 'all' => 0, 'me' => 0), ws_highlights_mine_counts(array(), $readable), 'none');
+
+	$source = pg_test_function_source('ws_highlights_mine');
+	pg_assert_contains('GROUP BY h.channel_id, h.scope', $source);
+	pg_assert_contains('ws_highlights_mine_counts(', $source);
+}
