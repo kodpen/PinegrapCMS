@@ -162,7 +162,7 @@ function ws_canvas_board_shift($layer, $dx, $dy)
         $layer['x'] = ($layer['x'] + $w / 2 - $dx) - $w / 2;
         $layer['y'] = (($layer['y'] ?? 0) + $h / 2 - $dy) - $h / 2;
 
-        if (!in_array((string) ($layer['type'] ?? ''), array('text', 'sticker', 'image', 'glyph'), true)) {
+        if (!in_array((string) ($layer['type'] ?? ''), array('text', 'sticker', 'image', 'glyph', 'data'), true)) {
             $rot = ws_canvas_board_round((0 + (ws_canvas_board_is_number($layer['rot'] ?? null) ? $layer['rot'] : 0)) * 1e6) / 1e6;
             $rot = fmod(fmod($rot, 360) + 360, 360);
             $rot = ($rot > 180) ? $rot - 360 : $rot;
