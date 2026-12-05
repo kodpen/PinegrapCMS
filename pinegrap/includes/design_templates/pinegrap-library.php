@@ -32,8 +32,12 @@
  * Opening the template gives the site the newsletter's contact group
  * ('contact_groups'), made once and found again by its name the next time
  * (_pg_tpl_contact_groups()); the library sends the newsletter to it by
- * hand. There is no catalog: a public library takes no payment online, and
- * only the address book needs the shop.
+ * hand. The card is free; the catalog ('catalog', _pg_tpl_catalog()) holds
+ * only the Friends of the Library group, a supporter's membership for a
+ * year, and every page and widget of the Friends needs the shop.
+ *
+ * Publish switches on what the template needs ('features'): the forms,
+ * the calendar, the map and the shop.
  *
  * A title and an event are records of their forms, collections: the staff
  * add one on the new title or new event page and the lists show it at
@@ -51,6 +55,7 @@
  *   {{tab:<key>}}                   that page in a widget setting; its id once published
  *   {{folder:<key>}}                id of that template folder
  *   {{contact_group:<key>}}         id of a contact group below
+ *   {{product_group:<key>}}         id of a group of the catalog
  *   {{site_name}}, {{site_email}}, {{year}}
  * See includes/design_templates/hello-pinegrap.php for widgets, shared
  * components, 'catalog' and 'requires'.
@@ -60,7 +65,9 @@
  * draws the home, the visit page, the Central Library's page and the
  * catalogue on the Library blocks (the Shelf Hero, the Card and Loans,
  * the Shelf Mark Guide) and the general Seasonal Hours and Floor
- * Directory.
+ * Directory. 2.1.0 adds the library calendar, the Friends of the Library,
+ * the accessibility statement, the volunteering page and the branches on
+ * the contact page's map.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -113,6 +120,7 @@ $search_sections = array(
     'contact' => array(
         lang('Contact Details') => array('contact-details', lang('address, phone, e-mail, enquiry desk, ask a librarian, opening hours')),
         lang('Inbox Note')      => array('inbox-note', lang('answer, reply, conversation, inbox')),
+        lang('Getting Here')    => array('getting-here', lang('map, directions, branches, address, bus, tram, parking')),
     ),
 );
 $searchable_tree = function ($node, $marks, &$used) use (&$searchable_tree) {
@@ -215,7 +223,7 @@ $library_css = implode("\n", array(
 
 return array(
     'name'        => lang('Public Library'),
-    'version'     => '2.0.3',
+    'version'     => '2.1.0',
     'framework'   => 'bootstrap5',
     'order'       => 103,
     'icon'        => 'bi-book',
@@ -226,6 +234,8 @@ return array(
     // inline colours are a darker shade of this palette's green, readable
     // as white button text. The template's own look travels in its User
     // Styles ('assets'), so it holds under any look and palette.
+    'features'    => array('forms', 'calendars', 'maps', 'commerce'),
+
     'look'        => 'elegant',
     'palette'     => 'forest',
     'palettes'    => array('ink-sand', 'pine', 'forest'),
@@ -237,6 +247,7 @@ return array(
         lang('The visit: opening hours day by day, a page per branch with what it offers, getting here and access.'),
         lang('The catalogue as a collection: a page per title with author, format, shelf and branch, filters by format and audience, and new arrivals on the home page.'),
         lang('Events and reading clubs with a page each and place requests; library card requests, title reservations and room bookings followed from the account with the status and the library\'s answers.'),
+        lang('A library calendar, every branch on a map, a volunteering page, an accessibility statement and the Friends of the Library sold in the shop.'),
         lang('Children and teens, the digital library, rooms and spaces, News, a newsletter, an inbox, a staff area and a help center.'),
     ),
 
@@ -247,6 +258,8 @@ return array(
         'registration' => array('name' => 'registration', 'parent' => 'root', 'access' => 'registration'),
         'private'      => array('name' => 'private', 'parent' => 'root', 'access' => 'private'),
     ),
+
+    'catalog'     => $membership_part['catalog'],
 
     'contact_groups' => array(
         'newsletter' => array(
@@ -273,10 +286,10 @@ return array(
 
     // The template's own look: the rules of the blocks its pages are drawn
     // on (the Shelf Hero, the Card and Loans, the Shelf Mark Guide, the
-    // Seasonal Hours and the Floor Directory) and its plb- rules in one
+    // Seasonal Hours, the Floor Directory and the Map of places) and its plb- rules in one
     // User Styles entry, and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('library-hero', 'library-card', 'library-shelfmark', 'hours-seasons', 'locations-floors'), $library_css),
+        'css'   => pg_design_template_user_styles(array('library-hero', 'library-card', 'library-shelfmark', 'hours-seasons', 'locations-floors', 'locations-map'), $library_css),
         'fonts' => json_encode($library_fonts),
     ),
 );
