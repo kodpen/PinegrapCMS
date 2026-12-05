@@ -3521,14 +3521,16 @@ const StyleDesigner = (function () {
             _cfWriteRules(fl, r);
             commit(false);
         });
-        var ratingSet = function (fn, is) {
+        // A text box redraws only the canvas: redrawing the panel while it
+        // loses focus would take the box out from under its own blur.
+        var ratingSet = function (fn, is, keepPanel) {
             var fl = _cfFieldLeadOf(node, w.tree), k = _cfKindOf(fl);
             if (!k || k.is !== (is || 'rating')) return;
             fn(k, fl);
             var r = _cfRulesOf(fl);
             r.kind = k;
             _cfWriteRules(fl, r);
-            commit(true);
+            commit(!keepPanel);
         };
         on('sd-cf-rating-count', 'change', function (el) {
             ratingSet(function (k, fl) {
@@ -3569,7 +3571,8 @@ const StyleDesigner = (function () {
                     k[side] = _cfScaleEndClean(el.value);
                     var end = _cfScaleEndNodes(fl)[at];
                     if (end) end.props.text = k[side];
-                }, 'scale');
+                    el.value = k[side];
+                }, 'scale', true);
             });
         });
         _cfBindRuleRows(host, node, w, commit);
