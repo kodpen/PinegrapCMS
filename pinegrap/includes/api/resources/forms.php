@@ -740,6 +740,9 @@ function api_form_submission_present($row, $values) {
 		// the panel or the API, or a comment in its conversation on the site
 		// (pg_form_answered_sql(), the Submitted Forms screen's "Answered").
 		'answered'          => !empty($row['answered']),
+		// A public record's own SEO score (includes/fn/seo_record.php), set
+		// by the handler beside the row; null when it has none.
+		'seo_score'         => isset($row['seo_score']) ? (int)$row['seo_score'] : null,
 		'values'            => $values
 	);
 
@@ -1498,6 +1501,10 @@ function api_form_submissions($params) {
 
 	$visible = api_form_visible_ids($id, $ids);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+	$seo_scores = pg_seo_record_scores($ids);
+
 	foreach ($rows as $row) {
 
 		$key = (int)$row['id'];
@@ -1505,6 +1512,8 @@ function api_form_submissions($params) {
 		$row['record_url'] = api_form_submission_url($row);
 
 		$row['record_visible'] = isset($visible[$key]);
+
+		$row['seo_score'] = isset($seo_scores[$key]) ? $seo_scores[$key] : null;
 
 		$out[] = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$key]) ? $values[$key] : array(), false, $app['owner']));
 
@@ -1586,6 +1595,12 @@ function api_form_submission_owned($form_id, $submission_id) {
 	$visible = api_form_visible_ids($row['page_id'], array($row['id']));
 
 	$row['record_visible'] = isset($visible[(int)$row['id']]);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+	$seo_scores = pg_seo_record_scores(array((int)$row['id']));
+
+	$row['seo_score'] = isset($seo_scores[(int)$row['id']]) ? $seo_scores[(int)$row['id']] : null;
 
 	return $row;
 
@@ -3470,6 +3485,7 @@ function api_form_submission_schema() {
 		'preview_url'       => 'string',
 		'preview_kind'      => 'string',
 		'answered'          => 'boolean',
+		'seo_score'         => 'integer?',
 		'values'            => array(array(
 			'field_id' => 'integer',
 			'name'     => 'string',

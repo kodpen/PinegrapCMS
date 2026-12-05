@@ -2517,6 +2517,13 @@ function pg_seo_check_label($check)
         case 'source_unresolved':
             return lang('This page inherits its title and description, but no source is linked to it');
 
+        // A record's meta line, read from its stored flags
+        // (pg_seo_record_analysis()): the flag's label, or none set.
+        case 'record_flag':
+            $labels = pg_seo_flag_labels((int) ($d['flag'] ?? 0), 1);
+
+            return $labels ? $labels[0] : lang('The title and description pass every check.');
+
         case 'source_form_fields':
             if ($check['s'] == 'ok') {
                 return lang('Form fields provide the title and description');
@@ -2735,7 +2742,7 @@ function pg_seo_render_checklist($row, $type = '', $id = 0)
             '<div class="d-flex align-items-center py-1 border-bottom border-subtle">
                 ' . $icon . '
                 <span class="flex-grow-1 small">' . h(pg_seo_check_label($check)) . '</span>
-                <span class="small fg-secondary ms-3">' . (int) $check['e'] . '/' . (int) $check['w'] . '</span>
+                ' . (isset($check['w']) ? '<span class="small fg-secondary ms-3">' . (int) $check['e'] . '/' . (int) $check['w'] . '</span>' : '') . '
             </div>';
 
         if (strpos((string) $check['c'], 'speed_') === 0) {
@@ -2861,6 +2868,12 @@ function pg_seo_render_run_buttons($type, $id)
                 data-seo-url="' . $base . '&amp;action=structure"
                 title="' . h(lang('Renders this record and examines the resulting HTML. Slower than the score.')) . '">
                 <span class="bi bi-code-slash me-1"></span>' . lang('Analyze HTML') . '</button>';
+    }
+
+    // A record's score is made only while its record page renders it
+    // (pg_seo_record_audit()), so it has no cheap half to refresh.
+    if ($type === 'record') {
+        return ($structure !== '') ? '<div class="d-flex flex-wrap gap-3 mt-5">' . $structure . '</div>' : '';
     }
 
     return
@@ -2991,7 +3004,7 @@ function pg_seo_render_run_script()
 // data-pg-seo-badge / data-pg-seo-bar names the same "type:id" key.
 function pg_seo_render_fresh_indicators($row, $type, $id)
 {
-    if (!in_array($type, array('page', 'product', 'product_group'), true) || !(int) $id) {
+    if (!in_array($type, array('page', 'product', 'product_group', 'record'), true) || !(int) $id) {
         return '';
     }
 

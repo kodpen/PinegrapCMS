@@ -455,6 +455,20 @@ if (!$_POST) {
     )));
     $output_summary_buttons = trim($output_page_button . ' ' . $output_workspace_button);
 
+    // A record of a content form (a blog post, a collection record) is
+    // audited for SEO as a page of its own (includes/fn/seo_record.php): its
+    // panel as Edit Page draws it. A form visitors only submit has none.
+    $output_seo_card = '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    if (pg_schema_has('seo_record') && pg_form_content_page_ids(array((int) $custom_form_page_id))) {
+        require_once(PG_FUNCTIONS_DIR . '/seo.php');
+        require_once(PG_FUNCTIONS_DIR . '/seo_structure.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
+
+        $output_seo_card = pg_submitted_form_status_card(lang('Search Engine Optimization'), pg_seo_record_panel($id) . pg_seo_render_run_script());
+    }
+
     // The page a site's Edit button opened this screen from
     // (pg_sw_backend_edit_url()): saving or cancelling goes back there.
     // Only a path on this site.
@@ -518,6 +532,7 @@ if (!$_POST) {
                                         </dl>'
                                 . (($output_summary_buttons !== '') ? '
                                         <div class="mt-3 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))
+                            . $output_seo_card
                             . $output_reply['card']
                             . $output_application['card']
                             . pg_submitted_form_status_card(lang('Form Editor'), '

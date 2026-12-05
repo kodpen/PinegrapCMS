@@ -1356,10 +1356,24 @@ function pg_submitted_form_list_source($user, $params)
         $columns = pg_submitted_form_list_vote_columns($columns);
     }
 
+    // Narrowed to content forms, each record's own SEO score
+    // (includes/fn/seo_record.php) beside the form's name, as the Pages
+    // list has it; a click opens its analysis in the Details panel.
+    $seo = (pg_schema_has('seo_record') && pg_submitted_form_list_content_only($state));
+    $tables = $filter['tables'];
+
+    if ($seo) {
+        require_once(PG_FUNCTIONS_DIR . '/seo.php');
+
+        $columns = pg_submitted_form_list_insert_after($columns, 'custom_form', 'seo', pg_list_table_seo_column('seo_record.seo_score'));
+        $tables .= '
+            LEFT JOIN seo_record ON seo_record.submitted_form_id = forms.id';
+    }
+
     return pg_list_table_source(array(
         'list' => 'view_submitted_forms',
         'columns' => $columns,
-        'from' => $filter['tables'],
+        'from' => $tables,
         'where' => $filter['condition'],
         'params' => $filter['params'],
         'id' => 'forms.id',
@@ -1378,7 +1392,10 @@ function pg_submitted_form_list_source($user, $params)
             " . pg_form_answered_sql('forms') . " AS answered" . ($page_column ? ',
             page.page_name' : '') . ($payment ? ',
             forms.order_id,
-            forms.paid_at' : ''),
+            forms.paid_at' : '') . ($seo ? ',
+            seo_record.seo_score,
+            seo_record.seo_flags,
+            COALESCE(seo_record.seo_checked_at, 0) AS seo_checked_at' : ''),
         'search' => pg_submitted_form_list_search(),
         'levels' => $filter['sort_levels'],
         // A whole-list selection leaves out the forms submitted after it.
@@ -1512,6 +1529,12 @@ function pg_submitted_form_list_row($row, $contacts_access)
     // Page cell, after the form's name as in pg_submitted_form_list_columns().
     if (array_key_exists('page_name', $row)) {
         $cells = pg_submitted_form_list_insert_after($cells, 'custom_form', 'page', pg_list_cell(h((string) $row['page_name'])));
+    }
+
+    // A record read with its SEO score (a list narrowed to content forms)
+    // has the SEO cell, after the form's name as in the source's columns.
+    if (array_key_exists('seo_checked_at', $row)) {
+        $cells = pg_submitted_form_list_insert_after($cells, 'custom_form', 'seo', pg_list_table_seo_cell('record', $id, $row));
     }
 
     // A record read with the fee columns (pg_form_payment_ready()) has the

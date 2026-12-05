@@ -54,7 +54,8 @@ function pg_visitors_pages_sort_key($asked, $linked)
 
 /**
  * The SEO score cell: the number in its band's colour, linked to the page's
- * edit screen where its SEO panel is; a dash when there is no score.
+ * edit screen (a record's: Edit Submitted Form) where its SEO panel is; a
+ * dash when there is no score.
  *
  * @param array $row pg_visitor_pages_join() row
  * @return array pg_visitors_table() cell
@@ -70,7 +71,10 @@ function pg_visitors_pages_score_cell(array $row)
         $text = '<span class="fw-semibold' . $class . '"' . $style . '>' . (int) $row['score'] . '</span>';
     }
 
-    if ($row['page_id'] > 0) {
+    // A record's row opens the record's own screen, where its SEO panel is.
+    if (!empty($row['record_id'])) {
+        $text = '<a href="edit_submitted_form.php?id=' . (int) $row['record_id'] . '" class="text-decoration-none" title="' . h(lang('SEO Detail')) . '">' . $text . '</a>';
+    } elseif ($row['page_id'] > 0) {
         $text = '<a href="edit_page.php?id=' . (int) $row['page_id'] . '" class="text-decoration-none" title="' . h(lang('SEO Detail')) . '">' . $text . '</a>';
     }
 
