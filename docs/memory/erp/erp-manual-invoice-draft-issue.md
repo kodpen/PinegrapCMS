@@ -13,7 +13,7 @@ description: Manual ERP invoices: files and endpoints, the draft boundary (_D se
 - A draft is rewritten whole on every save (lines DELETE + INSERT; a draft's lines carry no return link) and is deleted (`erp_invoice_draft_delete()`), never cancelled.
 
 ## How is a draft issued?
-- `erp_invoice_issue($invoice_id, $created_by)`, one transaction: status check `FOR UPDATE`; active account; the account fields the e-document provider needs (`erp_edoc_invoice_party_missing()`); lines read from the DB and RECALCULATED with `erp_manual_lines_build()` (header totals are not trusted); a second tax refused while a provider is active; period lock; no `_D` series; the rate; credit limit (sales). Only then `erp_next_number()`, so a refusal spends no number.
+- `erp_invoice_issue($invoice_id, $created_by)`, one transaction: status check `FOR UPDATE`; active account; delivery note rules; the e-document buyer fields on the card (`erp-manual-invoice-issue-checks.md`); lines RECALCULATED from the DB with `erp_manual_lines_build()`; a sale's second tax refused while a provider is active; period lock; no `_D` series; currency enabled; the rate; credit limit (sales). Only then `erp_next_number()`, so a refusal spends no number.
 - Then: header UPDATE (`AND status = 'draft'`), `erp_invoice_snapshot_account()`, line figures rewritten, `erp_account_post()`, `erp_account_refresh_balance()`, `erp_stock_post_invoice()`; after the commit `erp_stock_apply_pending()` and the `erp.invoice.created` event.
 
 ## What may change on an issued invoice?

@@ -20,6 +20,6 @@ description: ERP tax captions (erp_tax_label, config.erp_tax_name), the zone rat
 - Line: `tax2_rate`, `tax2_amount` (the second tax's part) and `tax_total` = both taxes, so the ledger and every total read unchanged. Header: `tax2_total`. Where VAT must stand alone: `tax_total - tax2_total`.
 - A new line or header write appends `erp_tax2_line_sql($line)` / `erp_tax2_total_sql($totals)` (both empty before the upgrade).
 - The column over a line's tax amount is `erp_line_tax_label($which, $has_tax2)` ("VAT + PST"): the amount holds both, so "VAT" alone would be wrong. The rate is printed with `erp_percent_text()` for each ("%5 + %7").
-- Withholding comes from the first tax only. A sale with a second tax is not issued while an e-document provider is active (`erp_invoice_issue()` refuses): a Turkish e-document knows VAT and GİB's own taxes only.
+- Withholding comes from the first tax only. A sale with a second tax is not issued while an e-document provider is active (`erp_invoice_issue()` and the API's issue refuse): a Turkish e-document knows VAT and GİB's own taxes only. A purchase bill never goes to the provider and is issued with it (PR #13671).
 
 Related: docs/memory/erp/erp-vat-withholding.md, docs/memory/erp/erp-invoice-editor-catalog-offers.md
