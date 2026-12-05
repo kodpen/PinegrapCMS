@@ -21,8 +21,9 @@
  * it twice.
  *
  * A reminder whose moment was missed goes as soon as it is seen, as long as
- * the task is not yet due; after that, and for a task that is finished, it is
- * dropped. Changing the date, the time or the reminder arms it again.
+ * the task is not yet due; after that it is dropped. One that finds the task
+ * finished is taken off, so opening the task again arms it anew. Changing the
+ * date, the time or the reminder arms it again.
  *
  * A repeating task asks, in its drawer, whether every copy is reminded
  * (ws_task_recurrences.remind_each). Each copy takes the newest one's time
@@ -641,6 +642,20 @@ function ws_task_reminder_still_worth_sending($task, $now)
 }
 
 /**
+ * Whether a claimed reminder that is not sent is taken off instead of kept as
+ * sent: the task is finished. Its reminder never went, so the drawer must not
+ * say it did, and a task opened again before its due time is armed anew by
+ * ws_task_reminder_sync().
+ *
+ * @param array|null $task
+ * @return bool
+ */
+function ws_task_reminder_skip_disarms($task)
+{
+    return is_array($task) && !ws_task_is_open((string) ($task['status'] ?? ''));
+}
+
+/**
  * Sends the reminders whose time has come: a line in the inbox of each
  * person told, and an e-mail to each of them with an address.
  *
@@ -683,6 +698,10 @@ function ws_task_reminders_run($limit = WS_TASK_REMIND_BATCH)
         $task = ws_task($task_id);
 
         if (!ws_task_reminder_still_worth_sending($task, $now)) {
+            if (ws_task_reminder_skip_disarms($task)) {
+                db("UPDATE ws_tasks SET remind_at = 0, reminded_at = 0 WHERE id = '" . (int) $task_id . "' AND reminded_at = '" . $now . "'");
+            }
+
             $result['skipped']++;
             continue;
         }

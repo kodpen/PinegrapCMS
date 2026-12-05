@@ -1181,6 +1181,12 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
             updated_at = '" . $now . "'
         WHERE id = '" . (int) $task['id'] . "'");
 
+    // Opened again: a reminder the finished task skipped is armed anew
+    // (reminders.php).
+    if (!ws_task_is_open((string) $task['status']) && ws_task_is_open($status) && function_exists('ws_task_reminder_sync')) {
+        ws_task_reminder_sync($task['id']);
+    }
+
     $assignees = ws_task_assignee_ids($task['id']);
     $updated = ws_task($task['id']);
 

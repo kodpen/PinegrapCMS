@@ -1,0 +1,45 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a task reminder skipped because the task was finished
+ * (ws_task_reminder_skip_disarms() in includes/workspace/reminders.php): the
+ * skip takes the reminder off, so the drawer does not say it went and a task
+ * opened again before its due time is reminded.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/reminders.php');
+
+// A finished or cancelled task's skipped reminder is taken off, not kept as sent.
+function test_ws_task_reminder_skip_of_a_closed_task_disarms()
+{
+	pg_assert_true(ws_task_reminder_skip_disarms(array('id' => 3, 'status' => 'done')), 'done disarms');
+	pg_assert_true(ws_task_reminder_skip_disarms(array('id' => 3, 'status' => 'cancelled')), 'cancelled disarms');
+}
+
+// An open task skipped for being long past due, or a missing task, stays claimed.
+function test_ws_task_reminder_skip_of_an_open_or_missing_task_stays_claimed()
+{
+	pg_assert_true(!ws_task_reminder_skip_disarms(array('id' => 3, 'status' => 'todo')), 'open stays claimed');
+	pg_assert_true(!ws_task_reminder_skip_disarms(null), 'missing stays claimed');
+}
+
+// Opening a finished task again works its reminder out again.
+function test_ws_task_set_status_rearms_the_reminder_when_reopened()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+	$start = strpos($source, 'function ws_task_set_status(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_true(strpos($body, 'ws_task_reminder_sync(') !== false, 'ws_task_set_status() calls ws_task_reminder_sync()');
+}
