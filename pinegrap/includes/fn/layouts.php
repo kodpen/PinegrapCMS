@@ -61,6 +61,26 @@ function pg_layout_strip_template_header($content)
     );
 }
 
+// The path of the page's own layout file that draws it, or '' when the
+// generated layout does: the file only while the page is modified, on a
+// site that is not hosted, and when it is there. A page marked modified
+// without its file (copied in by the Migration screen, a restored database,
+// a file deleted on the server) draws the generated layout instead of an
+// empty region; render_layout() and pg_layout_read() both ask here, so the
+// editor shows what the site draws.
+function pg_layout_own_file($dir, $page_id, $modified, $hosted)
+{
+    $file = pg_layout_file_name($page_id);
+
+    if (($file === '') || !$modified || $hosted) {
+        return '';
+    }
+
+    $path = $dir . '/' . $file;
+
+    return is_file($path) ? $path : '';
+}
+
 function pg_layout_generated($page_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/generate_layout_content.php');
@@ -69,8 +89,9 @@ function pg_layout_generated($page_id)
 }
 
 // The page's layout as the site draws it: the saved file while the page is
-// modified, else the generated text (always the generated text on a hosted
-// site, which ignores the file). False when the page does not exist.
+// modified and the file is there, else the generated text (always the
+// generated text on a hosted site, which ignores the file)
+// (pg_layout_own_file()). False when the page does not exist.
 function pg_layout_read($page_id)
 {
     $file = pg_layout_file_name($page_id);
@@ -94,8 +115,10 @@ function pg_layout_read($page_id)
         return false;
     }
 
-    if ($layout['modified'] && !pg_hosted()) {
-        $layout['content'] = (string) @file_get_contents(LAYOUT_DIRECTORY_PATH . '/' . $file);
+    $own = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, (int) $layout['id'], (int) $layout['modified'], pg_hosted());
+
+    if ($own !== '') {
+        $layout['content'] = (string) @file_get_contents($own);
     } else {
         $layout['content'] = pg_layout_generated($layout['id']);
     }
