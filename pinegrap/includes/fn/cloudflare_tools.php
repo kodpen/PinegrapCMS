@@ -397,7 +397,8 @@ function pg_cloudflare_image_vary_rule_current($rule)
  * http_request_cache_settings entrypoint ({status, json} of cf_request()):
  * create (no entrypoint yet, HTTP 404: PUT it with the rule), add (POST the
  * rule to the ruleset), update (PATCH the rule found by its ref), none (it is
- * in place) or failed (the read failed: no permission, no answer).
+ * in place, written here or by hand with the same expression and action) or
+ * failed (the read failed: no permission, no answer).
  *
  * @param array $answer
  * @return array do, ruleset_id, rule_id
@@ -426,10 +427,18 @@ function pg_cloudflare_image_vary_plan($answer)
 
     $plan['ruleset_id'] = $ruleset_id;
     $plan['do'] = 'add';
+    $by_hand = false;
 
     foreach ((is_array($ruleset['rules'] ?? null) ? $ruleset['rules'] : array()) as $rule) {
 
-        if (!is_array($rule) || (($rule['ref'] ?? '') !== pg_cloudflare_image_vary_ref())) {
+        if (!is_array($rule)) {
+            continue;
+        }
+
+        // A rule made with the card's "Add the rule by hand" steps carries
+        // the ref the dashboard gave it; one that does the same is in place.
+        if (($rule['ref'] ?? '') !== pg_cloudflare_image_vary_ref()) {
+            $by_hand = $by_hand || pg_cloudflare_image_vary_rule_current($rule);
             continue;
         }
 
@@ -446,6 +455,10 @@ function pg_cloudflare_image_vary_plan($answer)
         }
 
         return $plan;
+    }
+
+    if ($by_hand) {
+        $plan['do'] = 'none';
     }
 
     return $plan;

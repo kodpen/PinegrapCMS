@@ -79,6 +79,23 @@ function test_cloudflare_image_vary_plan_bypass_is_not_in_place()
 	pg_assert_same('update', pg_cloudflare_image_vary_plan(cloudflare_image_vary_ruleset(array($ours)))['do'], 'bypass gets written again');
 }
 
+function test_cloudflare_image_vary_plan_finds_a_hand_written_rule()
+{
+	// The card's "Add the rule by hand" steps make a rule the dashboard
+	// gives its own ref: it is in place, and writing ours beside it would
+	// put the same rule in the zone twice.
+	$hand = pg_cloudflare_image_vary_rule();
+	$hand['id'] = str_repeat('d', 32);
+	$hand['ref'] = str_repeat('d', 32);
+	$hand['description'] = 'WebP';
+	pg_assert_same('none', pg_cloudflare_image_vary_plan(cloudflare_image_vary_ruleset(array($hand)))['do'], 'hand-written rule');
+
+	// A hand rule that does something else is not ours to count.
+	$other = $hand;
+	$other['action_parameters']['vary']['headers']['accept']['action'] = 'passthrough';
+	pg_assert_same('add', pg_cloudflare_image_vary_plan(cloudflare_image_vary_ruleset(array($other)))['do'], 'a different rule');
+}
+
 function test_cloudflare_header_value()
 {
 	$block = "HTTP/1.1 100 Continue\r\n\r\nHTTP/2 200\r\ncontent-type: image/webp\r\nCF-Ray: 8c1f-IST\r\nVary: Accept\r\n";
