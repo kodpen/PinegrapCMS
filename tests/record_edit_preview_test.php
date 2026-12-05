@@ -212,3 +212,27 @@ function test_record_edit_preview_want_names_the_record()
 	pg_assert_contains('if (want && !(want.record && want.record !== id)) {', $read, 'another record drawn: the switch stays off');
 	pg_assert_contains('if (R.read && !R.read.waits) setOn(true);', $read);
 }
+
+// A draft's foot bar carries the "Draft" pill and "Publish"; Publish saves the changes waiting first, then asks record_edit_publish.
+function test_record_edit_preview_publish()
+{
+	$part = record_edit_preview_source('assets/js/style_designer_recordedit.js');
+
+	pg_assert_contains('R.read.record.complete === false', record_edit_preview_cut($part, 'draft'), 'a draft is a record not complete');
+
+	$foot = record_edit_preview_cut($part, 'footHtml');
+	pg_assert_contains("var pub = draft() ?", $foot, 'Publish only for a draft');
+	pg_assert_contains('data-re-act="publish"', $foot);
+	pg_assert_contains("var pill = draft() ?", $foot, 'the Draft pill only for a draft');
+	pg_assert_contains('draft() ||', record_edit_preview_cut($part, 'foot'), 'a draft keeps the bar for its Publish');
+
+	$publish = record_edit_preview_cut($part, 'publish');
+	$first = strpos($publish, 'if (counted().length) { R.pending = publish; save(); return; }');
+	$ask = strpos($publish, "api('record_edit_publish'");
+	pg_assert_true($first !== false && $ask !== false && $first < $ask, 'the changes waiting are saved before the record is published');
+
+	$done = record_edit_preview_cut($part, 'published');
+	pg_assert_contains('R.read.record = res.record', $done, 'the answer\'s record, complete now, takes the pill and the button away');
+	pg_assert_contains('K._sdRecEditRedraw();', $done, 'the Preview is drawn again');
+	pg_assert_contains("else if (a === 'publish') publish();", $part);
+}

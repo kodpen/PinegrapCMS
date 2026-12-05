@@ -30,7 +30,7 @@ module: record_new
 - Its rows include records saved for later, not live (`pg_rec_content_rows()` no longer asks `complete = 1`; `pg_rec_content_live()` counts only complete ones). The count in a group's head counts them too.
 
 ## What is left for later steps?
-- Publish (marking the record complete): RW4. Fields not on the page, pictures included: RW3.
+- Publish: `record-write-publish.md`; the panel: `record-write-fields-panel.md`.
 - A record that is not complete is still drawn by its address on a designed record page (`record-view-filters.md`: `complete = 0` is not hidden); nothing links to it.
 
 ## Which test guards it?

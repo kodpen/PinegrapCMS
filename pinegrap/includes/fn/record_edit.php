@@ -302,6 +302,7 @@ function pg_rec_edit_record($form_id)
             forms.reference_code,
             forms.address_name,
             forms.complete,
+            forms.contact_id,
             page.page_folder AS folder_id,
             custom_form_pages.form_name
         FROM forms
@@ -622,6 +623,7 @@ function pg_rec_edit_record_out($record, $fields)
         'address_name' => (string) $record['address_name'],
         'title' => pg_rec_edit_title($record, $fields),
         'form_name' => (string) $record['form_name'],
+        'complete' => !empty($record['complete']),
     );
 }
 
@@ -988,6 +990,100 @@ function pg_rec_edit_write($user, $record, $fields, $write, $liveform)
     if (!empty($record['complete']) && function_exists('pg_tr_records_saved')) {
         pg_tr_records_saved($record['page_id'], $user_id);
     }
+}
+
+/**
+ * Publishes an item saved for later from the Preview's foot bar: marks it
+ * complete by the rule of its own screen's Convert Complete and the list's
+ * Status (pg_submitted_form_complete(): every required field filled, its
+ * revision, the custom form's e-mails and programme entry), with the
+ * designer as the revision's source. Under the item's lock, so a save and
+ * a publish of one item run one after the other.
+ *
+ * @param array $user
+ * @param int   $form_id
+ * @return array status (published, unchanged, approval, denied, missing,
+ *               invalid, refused); message; record and fields when the
+ *               item is read
+ */
+function pg_rec_edit_publish($user, $form_id)
+{
+    $form_id = (int) $form_id;
+
+    if ($form_id <= 0) {
+        return array('status' => 'missing', 'message' => lang('This item could not be found.'));
+    }
+
+    $lock = pg_rec_edit_lock_name($form_id);
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+        return array('status' => 'refused', 'message' => lang('Someone else is saving this item. Please try again.'));
+    }
+
+    $answer = pg_rec_edit_publish_locked($user, $form_id);
+
+    db("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    return $answer;
+}
+
+/**
+ * pg_rec_edit_publish() inside the item's lock.
+ *
+ * @param array $user
+ * @param int   $form_id
+ * @return array
+ */
+function pg_rec_edit_publish_locked($user, $form_id)
+{
+    $record = pg_rec_edit_record($form_id);
+
+    if (!$record) {
+        return array('status' => 'missing', 'message' => lang('This item could not be found.'));
+    }
+
+    $rights = pg_rec_edit_rights($user, $record);
+
+    if (!$rights['may']) {
+        return array('status' => 'denied', 'message' => lang('Access denied.'));
+    }
+
+    if ($rights['waits']) {
+        return array('status' => 'approval', 'message' => lang('Content changes wait for approval on this site, so this item is not changed from the Preview.'));
+    }
+
+    if (!empty($record['complete'])) {
+        $fields = pg_rec_edit_fields($record);
+
+        return array('status' => 'unchanged', 'message' => '', 'record' => pg_rec_edit_record_out($record, $fields), 'fields' => pg_rec_edit_fields_out($fields));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+
+    $refusal = pg_submitted_form_complete($record, (int) $user['id'], 'designer');
+
+    if ($refusal !== '') {
+        return array('status' => 'invalid', 'message' => $refusal);
+    }
+
+    log_activity(lang(array(
+        'string' => 'submitted form (form name: {var:1}, reference code: {var:2}) was completed in the Page Design Studio',
+        'vars' => array((string) $record['form_name'], (string) $record['reference_code']),
+    )), (string) ($user['username'] ?? ''));
+
+    if (function_exists('pg_tr_records_saved')) {
+        pg_tr_records_saved($record['page_id'], (int) $user['id']);
+    }
+
+    $record = pg_rec_edit_record($record['id']) ?: $record;
+    $fields = pg_rec_edit_fields($record);
+
+    return array(
+        'status' => 'published',
+        'message' => '',
+        'record' => pg_rec_edit_record_out($record, $fields),
+        'fields' => pg_rec_edit_fields_out($fields),
+    );
 }
 
 /**
