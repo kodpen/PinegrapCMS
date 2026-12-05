@@ -737,3 +737,25 @@ function test_sheet_read_xlsx_row_without_its_number()
 	pg_assert_same(array(1, 3, 4, 7, 9), array_keys($rows), 'each row where its cells say');
 	pg_assert_same(array(null, array('t' => 'n', 'v' => '9')), $rows[9], 'a cell in its column');
 }
+
+// A row number no spreadsheet application writes (Excel stops at 1,048,576,
+// LibreOffice's largest sheets at 16,777,216) is a damaged file, as a cell
+// past column ZZZ is. A 300-byte .xlsx whose second row said r="2000000000"
+// had the import write two billion empty lines into its CSV.
+function test_sheet_read_xlsx_refuses_a_row_past_any_sheet()
+{
+	foreach (array('2000000000', '16777217', '0', '-3') as $given) {
+		$path = sheet_read_test_xlsx('<row r="1"><c r="A1"><v>1</v></c></row><row r="' . $given . '"><c><v>2</v></c></row>');
+		list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+		unlink($path);
+
+		pg_assert_same('read', $error, 'row ' . $given . ' refused');
+	}
+
+	$path = sheet_read_test_xlsx('<row r="1"><c r="A1"><v>1</v></c></row><row r="16777216"><c><v>2</v></c></row>');
+	list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+	unlink($path);
+
+	pg_assert_same('', $error, 'the last row is read');
+	pg_assert_same(array(1, 16777216), array_keys($rows), 'both rows');
+}

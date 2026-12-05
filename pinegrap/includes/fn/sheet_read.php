@@ -60,6 +60,13 @@ define('PG_SHEET_ODS_MAX_RANGE', 1024 * 1024);
 define('PG_SHEET_MAX_COLUMNS', 18278);
 
 /**
+ * The last row a .xlsx row may name (LibreOffice's largest sheets; Excel
+ * stops at 1,048,576): a row past it is a damaged file, not a gap of
+ * billions of empty rows for an importer to write out.
+ */
+define('PG_SHEET_MAX_ROWS', 16777216);
+
+/**
  * The reader for a file name: xlsx (also .xlsm), ods, xls, or ''.
  *
  * @param string $file_name
@@ -363,6 +370,11 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
             }
 
             $row[$column] = $cell;
+        }
+
+        if (($number < 1) || ($number > PG_SHEET_MAX_ROWS)) {
+            $error = 'read';
+            break;
         }
 
         $last_number = $number;
