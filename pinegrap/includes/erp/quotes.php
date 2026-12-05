@@ -309,7 +309,7 @@ function erp_quote_save($data, $quote_id, $user_id)
             issue_date = '" . escape($header['issue_date']) . "',
             valid_until = '" . escape($valid_until) . "',
             currency = '" . escape($header['currency']) . "',
-            exchange_rate = '" . escape(number_format((float) $header['exchange_rate'], 6, '.', '')) . "',
+            exchange_rate = '" . escape(erp_rate_text((float) $header['exchange_rate'])) . "',
             subtotal = '" . (int) $totals['subtotal'] . "',
             discount_total = '" . (int) $totals['discount_total'] . "',
             tax_total = '" . (int) $totals['tax_total'] . "',

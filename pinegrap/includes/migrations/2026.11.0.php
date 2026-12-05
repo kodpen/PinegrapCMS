@@ -301,6 +301,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_preorder();     // 11.0.313
 	upgrade_2026_11_0_ws_wtable_card();          // 11.0.314
 	upgrade_2026_11_0_ws_assist_applied_kind(); // 11.0.315
+	upgrade_2026_11_0_erp_rate_decimals();       // 11.0.316
 
 }
 
@@ -10620,5 +10621,53 @@ function upgrade_2026_11_0_ws_assist_applied_kind() {
 	}
 
 	install_note('Workspace: the journal of record changes can tell a change an assistant\'s job in a flow wrote. Existing changes keep their value.');
+
+}
+
+// 11.0.316 - ERP exchange rates keep eight decimals (includes/erp/money.php,
+// erp_rate_text()). The exchange_rate column of the six tables that carry a
+// document's or a ledger row's rate goes from DECIMAL(15,6) to DECIMAL(18,8),
+// the scale of currency_rates.rate and orders.charged_rate, so a weak currency
+// against a strong home currency (IDR in USD, 0.00006130) is no longer cut to
+// 0.000061. Stored rows keep the six decimals they were saved with; nothing
+// is rewritten. A column that is already DECIMAL(18,8) is skipped, so a rerun
+// copies no table. A precision change copies the table where the server
+// cannot change it in place, so the step pauses before a table once the
+// pass's budget is spent.
+function upgrade_2026_11_0_erp_rate_decimals() {
+
+	$tables = array('erp_invoices', 'erp_quotes', 'erp_purchase_orders', 'erp_expenses', 'erp_account_transactions', 'erp_cash_transactions');
+
+	foreach ($tables as $table) {
+
+		$column = install_column_info($table, 'exchange_rate');
+
+		if (!is_array($column)) {
+
+			install_skipped($table . '.exchange_rate does not exist, skipped');
+
+			continue;
+
+		}
+
+		if (strtolower(str_replace(' ', '', (string) $column['Type'])) === 'decimal(18,8)') {
+
+			install_skipped($table . '.exchange_rate already keeps eight decimals');
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'ERP: exchange rates are being widened; {var:1} follows in the next pass', 'vars' => $table)));
+
+		}
+
+		install_modify_column($table, 'exchange_rate', "DECIMAL(18,8) NOT NULL DEFAULT 1.00000000");
+
+	}
+
+	install_note('ERP: exchange rates keep eight decimals. Rates saved before keep the six decimals they were saved with.');
 
 }
