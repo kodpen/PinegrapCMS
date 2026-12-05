@@ -80,7 +80,7 @@ function test_content_proposals_compare_script_escaped()
 	$was = 'Hello';
 	$now = 'Hello<script>alert(1)</script>';
 
-	// The words differ (strip_tags keeps the script's text): the plain line.
+	// Only a script was added: no raw script on the line.
 	$line = pg_content_proposals_compare_line('Text', $was, $now);
 	pg_assert_false(stripos($line, '<script') !== false, 'plain line: no raw script');
 
@@ -189,3 +189,16 @@ function test_content_proposals_compare_blocks_keep_words_apart()
 	pg_assert_same('markup', pg_content_proposals_compare_kind('Line<br>two', 'Line two'));
 }
 
+// A script's or a style's text is no word of the page.
+function test_content_proposals_compare_script_and_style_text_not_words()
+{
+	pg_assert_same('Hi there', pg_content_proposals_compare_words('Hi<style>p{color:red}</style> there'));
+	pg_assert_same('Hi', pg_content_proposals_compare_words('Hi<SCRIPT type="text/javascript">alert(1)</SCRIPT>'));
+	pg_assert_same('Hi', pg_content_proposals_compare_words('Hi<script>alert(1)'), 'a script left open');
+
+	// Only a script was added: the HTML is shown, escaped.
+	$line = pg_content_proposals_compare_line('Text', 'Hello', 'Hello<script>alert(1)</script>');
+	pg_assert_contains('Only the markup changed', $line);
+	pg_assert_contains('&lt;script&gt;alert(1)&lt;/script&gt;', $line);
+	pg_assert_false(stripos($line, '<script') !== false, 'no raw script');
+}
