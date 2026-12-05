@@ -1008,6 +1008,23 @@ function ws_guest_cookie($secret, $expires = 0)
 }
 
 /**
+ * Is the cookie of this session sent again, to run WS_GUEST_IDLE from now?
+ * A session from a one-time link has no end of its own and lasts while it is
+ * used; its cookie, set at the claim, would end WS_GUEST_IDLE after it
+ * however often the guest came back. Renewed when the session's seen time is
+ * written (once a minute at most); a timed link's cookie runs to the link's
+ * end. Pure.
+ *
+ * @param array $session ws_guest_sessions row: expires_at, last_seen_at
+ * @param int   $now
+ * @return bool
+ */
+function ws_guest_cookie_renewed($session, $now)
+{
+    return ((int) ($session['expires_at'] ?? 0) === 0) && ((int) ($session['last_seen_at'] ?? 0) < ((int) $now - 60));
+}
+
+/**
  * The first three parts of the guest's address (IPv4), or the first four
  * groups (IPv6): enough to tell two places apart, not a person.
  *
@@ -1100,6 +1117,10 @@ function ws_guest_context($fresh = false)
     if ((int) $session['last_seen_at'] < ($now - 60)) {
         db("UPDATE ws_guest_sessions SET last_seen_at = '" . $now . "' WHERE id = '" . (int) $session['id'] . "'");
         db("UPDATE ws_guests SET last_seen_at = '" . $now . "' WHERE id = '" . (int) $guest['id'] . "'");
+
+        if (ws_guest_cookie_renewed($session, $now) && !headers_sent()) {
+            ws_guest_cookie($secret, 0);
+        }
     }
 
     return $context = array('session' => $session, 'guest' => $guest, 'channel' => $channel);

@@ -104,3 +104,22 @@ function test_ws_guest_clean_text_keeps_marks_inside_a_line()
 {
 	pg_assert_same('see a/b and ```x```', ws_guest_clean_text('see a/b and ```x```'));
 }
+
+function test_ws_guest_cookie_renewed_keeps_an_open_ended_session_in_use()
+{
+	$now = 1800000000;
+
+	// From a one-time link: no end of its own, idle for 30 days ends it.
+	pg_assert_same(true, ws_guest_cookie_renewed(array('expires_at' => 0, 'last_seen_at' => $now - 61), $now));
+	pg_assert_same(true, ws_guest_cookie_renewed(array('expires_at' => '0', 'last_seen_at' => $now - 86400 * 29), $now));
+}
+
+function test_ws_guest_cookie_renewed_leaves_a_timed_or_just_seen_session()
+{
+	$now = 1800000000;
+
+	// A timed link's cookie runs to the link's end, set at the claim.
+	pg_assert_same(false, ws_guest_cookie_renewed(array('expires_at' => $now + 3600, 'last_seen_at' => $now - 600), $now));
+	// Seen within the minute: nothing written, nothing sent.
+	pg_assert_same(false, ws_guest_cookie_renewed(array('expires_at' => 0, 'last_seen_at' => $now - 30), $now));
+}
