@@ -1215,6 +1215,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-58.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-58.md: What does a delete for everyone do to a file a task also tags? (owner, 2026-12-05, agent channel poll 43, message 527)
 - decisions-made-workspace-58.md: What are the architect's readings, not his words?
+- decisions-made-workspace-59.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-59.md: Can a person hide the timeline? (owner, 2026-12-05, agent channel poll 45, message 529)
+- decisions-made-workspace-59.md: What does the rail draw when the whole conversation is on the screen? (owner, 2026-12-05, agent channel poll 46, message 542)
+- decisions-made-workspace-59.md: What are the architect's readings, not his words?
+- decisions-made-workspace-59.md: What does it change for running sites?
 - decisions-made-workspace-6.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-6.md: What does a change made in the person's own calendar do to the Workspace task? (#4490)
 - decisions-made-workspace-6.md: Why does the pinned My Notes row open the Workspace list? (#4889)
@@ -2185,6 +2190,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-channel-composer.md: The channel's writing box in one row (C5 of workspace-channel-screen.md): no hint line, marks behind Aa; on a phone the field on top and the tools with Send under it, the keyboard rules
 - workspace/workspace-channel-decision-fold.md: A decision longer than about eight lines on a channel's Decisions tab is folded behind Show more / Show less (foldLong() in workspace.js, TD1)
 - workspace/workspace-channel-decisions-tab.md: The channel's Decisions tab draws each decision as a card of its own with a gap between them, not stacked like the conversation's messages
+- workspace/workspace-channel-drawing-rail.md: Boards 5 and 6 of the Workspace channel drawing (2026-12-05): the timeline's switch, shown wide and hidden on a phone at first, and a conversation whole on the screen filling the rail with no window
 - workspace/workspace-channel-drawing.md: Drawing of the Workspace channel on the real screen (2026-12-05): head, channel colour in three tones, no bubble, catch-up pill, tick box, plain upright rail; wide and phone
 - workspace/workspace-channel-files-tab.md: A channel's Files tab (drawFiles() in workspace.js): its groups, the gallery of 320 px copies 60 at a time, the server's pages of 200 files, the count on the tab, the file row
 - workspace/workspace-channel-head.md: The channel header in one line (C1 of workspace-channel-screen.md, tour #6281): name and tags, people, search, info, task, tour, menu; a phone keeps back, name, ⋯; the purpose in the info panel

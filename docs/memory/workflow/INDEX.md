@@ -707,6 +707,7 @@
 - decisions-made-workspace-56.md: Decisions made, workspace part 56 (2026-12-04): a table is added to a channel from one place as a channel's Data table, a document is a note, the rounder look takes every Workspace screen now
 - decisions-made-workspace-57.md: Decisions made, workspace part 57 (2026-12-05): the channel screen: no head card, the channel's colour in three tones, no bubble, a plain rail on a phone too, the catch-up pill
 - decisions-made-workspace-58.md: Decisions made, workspace part 58 (2026-12-05): a message deleted for everyone leaves its file in the task that tags it, and the delete confirmation says so
+- decisions-made-workspace-59.md: Decisions made, workspace part 59 (2026-12-05): the timeline's switch, shown wide and hidden on a phone at first; a conversation whole on the screen fills the rail with no window
 - decisions-made-workspace-6.md: Decisions list, workspace part 6 (2026-11-01 on): calendar move writes a due date back; the pinned My Notes row opens the Workspace list; the list's top and the tour's place; flow draft card read-only
 - decisions-made-workspace-7.md: Decisions list, workspace part 7 (2026-11-06 on): the agent channel: an agent's own messages, how far an unattended flow goes, decision marks, the loop-guard text, agents woken from the channel
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
