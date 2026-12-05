@@ -892,6 +892,16 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
                 <i class="bi ' . h($health_check['icon']) . '"></i>
                 <span class="pg-check-name">' . h($health_check['label']) . '</span>' . $check_value;
 
+        // The checks are cached for every reader, so the Repair Software
+        // link is dropped here for whoever that screen would refuse: anyone
+        // but an administrator, and everyone on a hosted site.
+        $health_check['href'] = isset($health_check['href']) ? (string) $health_check['href'] : '';
+
+        if (($health_check['href'] === 'software_repair.php')
+            && !pg_software_repair_open_to($role, pg_hosted())) {
+            $health_check['href'] = '';
+        }
+
         $check_key = isset($health_check['key']) ? (string) $health_check['key'] : '';
         $check_fix = (($check_key !== '') && isset($fixes[$check_key])) ? (string) $fixes[$check_key] : '';
 
@@ -928,6 +938,16 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
                     <p class="pg-job-panel-note fg-secondary">' . h($health_check['message']) . '</p>';
             }
 
+            // An opening chip is no link, so the screen that acts on
+            // the check (Payment Methods, Webhooks, Backups, ...)
+            // waits under its rows.
+            $check_link = ($health_check['href'] !== '')
+                ? '
+                    <div class="d-flex justify-content-end pt-1">
+                        <a class="pg-job-btn" href="' . h($health_check['href']) . '" title="' . h($health_check['title']) . '"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Open it')) . '</a>
+                    </div>'
+                : '';
+
             // The popover would fire on the same hover that
             // opens the panel, so a chip that expands carries
             // the collapse attributes instead and its
@@ -940,7 +960,7 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
                     <i class="bi bi-chevron-down pg-check-caret"></i>
                 </button>
                 <div class="collapse pg-job-slot" id="' . $check_id . '">
-                    <div class="pg-job-panel">' . $check_rows . $check_fix . '</div>
+                    <div class="pg-job-panel">' . $check_rows . $check_link . $check_fix . '</div>
                 </div>';
 
         } else {
@@ -955,15 +975,7 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
             // data API cancels every click on one, so a link chip
             // would never be followed. no-popover keeps the
             // generic title popover off the chip.
-            //
-            // The checks are cached for every reader, so the
-            // Repair Software link is dropped here for whoever
-            // that screen would refuse: anyone but an
-            // administrator, and everyone on a hosted site.
-            if (($health_check['href'] === 'software_repair.php')
-                && !pg_software_repair_open_to($role, pg_hosted())) {
-                $health_check['href'] = '';
-            }
+
 
             $check_open = ($health_check['href'] !== '')
                 ? '<a href="' . h($health_check['href']) . '"'
