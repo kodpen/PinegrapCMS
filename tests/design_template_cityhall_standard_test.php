@@ -77,7 +77,7 @@ function test_cityhall_standard_pages_load()
 		}
 		$keys[] = $p['key'];
 	}
-	pg_assert_same(array('contact', 'newsletter', 'blog', 'blog_post', 'inbox', 'conversation', 'search', 'error',
+	pg_assert_same(array('contact', 'accessibility', 'newsletter', 'blog', 'blog_post', 'inbox', 'conversation', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome'), $keys);
 	foreach (array('inbox', 'conversation') as $key) pg_assert_same('registration', _test_cys_page($key)['folder'], "$key: signed in");
 	foreach (array('email_new_message', 'email_message_received', 'email_welcome') as $key) {
