@@ -313,19 +313,54 @@ function pg_booking_settings_price_text($cents, $separators)
 /**
  * The products a service's deposit may name, as the deposit picker lists
  * them: id => name, the first 2000 by name (the designed form's fee product
- * list, list_fee_products).
+ * list, list_fee_products), and every product a service's deposit already
+ * names, so a picker never loses its stored product.
  *
  * @return array
  */
 function pg_booking_settings_deposit_products()
 {
-    $products = array();
+    $read = function ($sql) {
+        $products = array();
 
-    foreach ((array) db_items("SELECT id, name FROM products ORDER BY name ASC, id ASC LIMIT 2000") as $row) {
-        $products[(int) $row['id']] = (string) $row['name'];
+        foreach ((array) db_items($sql) as $row) {
+            $products[(int) $row['id']] = (string) $row['name'];
+        }
+
+        return $products;
+    };
+
+    return pg_booking_settings_deposit_merge(
+        $read("SELECT id, name FROM products ORDER BY name ASC, id ASC LIMIT 2000"),
+        $read("SELECT products.id, products.name FROM products
+            INNER JOIN booking_services ON booking_services.deposit_product_id = products.id
+            GROUP BY products.id, products.name"));
+}
+
+/**
+ * The deposit picker's products: the listed ones and the ones a deposit
+ * names, once each, by name (any case), then by id. Pure.
+ *
+ * @param array $listed id => name
+ * @param array $named  id => name
+ * @return array id => name
+ */
+function pg_booking_settings_deposit_merge($listed, $named)
+{
+    $products = (array) $listed + (array) $named;
+    $ids = array_keys($products);
+
+    usort($ids, function ($a, $b) use ($products) {
+        return strcasecmp($products[$a], $products[$b]) ?: ($a - $b);
+    });
+
+    $sorted = array();
+
+    foreach ($ids as $id) {
+        $sorted[$id] = $products[$id];
     }
 
-    return $products;
+    return $sorted;
 }
 
 /**

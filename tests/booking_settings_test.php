@@ -118,6 +118,20 @@ function test_booking_settings_lone_angle_bracket_kept()
 	pg_assert_same('Hiscript>x', pg_booking_settings_plain("Hi\x01script>x", 100));
 }
 
+// The deposit picker lists the products a service's deposit already names
+// beside the first 2000: one past them was drawn as "No product", and the
+// pane's Save was refused with "Choose the product" on a product it could
+// not choose.
+function test_booking_settings_deposit_products_keep_named()
+{
+	$listed = array(3 => 'Apple', 1 => 'Banana');
+	$named = array(9 => 'Zucchini deposit', 1 => 'Banana');
+
+	pg_assert_same(array(3 => 'Apple', 1 => 'Banana', 9 => 'Zucchini deposit'), pg_booking_settings_deposit_merge($listed, $named));
+	pg_assert_same(array(2 => 'apple', 3 => 'Banana'), pg_booking_settings_deposit_merge(array(3 => 'Banana'), array(2 => 'apple')), 'by name, any case');
+	pg_assert_same(array(), pg_booking_settings_deposit_merge(array(), array()));
+}
+
 // A price box reads both ways of writing a decimal and stores minor units.
 function test_booking_settings_price()
 {
