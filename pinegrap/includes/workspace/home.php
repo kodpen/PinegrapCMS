@@ -602,6 +602,7 @@ function ws_home_talk($viewer, $limit = 5)
     }
 
     $channels = array();
+    $places = array();
     $tokens = array();
     $kept = array();
 
@@ -613,6 +614,10 @@ function ws_home_talk($viewer, $limit = 5)
             // A direct message's lines are told as mentions but stay out of
             // Today: they are read in the talk itself.
             $channels[$channel_id] = ($channel && !ws_channel_is_direct($channel) && ws_can_read_channel($viewer, $channel)) ? $channel : null;
+
+            if ($channels[$channel_id] !== null) {
+                $places[$channel_id] = ws_home_talk_channel($channel, function_exists('ws_thread_parent_channel') ? ws_thread_parent_channel($channel) : null);
+            }
         }
 
         if ($channels[$channel_id] === null) {
@@ -658,16 +663,33 @@ function ws_home_talk($viewer, $limit = 5)
             'sender'  => $sender,
             'text'    => $text,
             'time'    => ws_time_label($row['created_at']),
-            'channel' => array(
-                'id'      => (int) $channel['id'],
-                'name'    => (string) $channel['name'],
-                'private' => ($channel['kind'] === 'private'),
-            ),
+            'channel' => $places[(int) $channel['id']],
             'url'     => $base . '?channel=' . (int) $channel['id'] . '&message=' . $id,
         );
     }
 
     return $out;
+}
+
+/**
+ * The place a waiting row names: its channel, or for a discussion the
+ * channel the discussion is in (its own title is no channel name), with the
+ * lock unless that channel is open to all. The id stays the row's own: the
+ * channel screen opens a discussion beside its channel.
+ *
+ * @param array      $channel the message's channel
+ * @param array|null $parent  ws_thread_parent_channel() of a discussion
+ * @return array id, name, private
+ */
+function ws_home_talk_channel($channel, $parent)
+{
+    $place = ((string) ($channel['kind'] ?? '') === 'thread' && is_array($parent)) ? $parent : $channel;
+
+    return array(
+        'id'      => (int) $channel['id'],
+        'name'    => (string) ($place['name'] ?? ''),
+        'private' => ((string) ($place['kind'] ?? '') !== 'public'),
+    );
 }
 
 /**
