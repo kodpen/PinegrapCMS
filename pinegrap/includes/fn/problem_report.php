@@ -177,7 +177,8 @@ function pg_problem_report_fold_message($message, array $roots = array())
         '#\'[^\']*\'#' => '\'?\'',
         '#"[^"]*"#' => '"?"',
         '#“[^”]*”#u' => '"?"',
-        '#[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}#i' => '<email>',
+        // An address's name and domain may hold letters outside ASCII.
+        '#[A-Z0-9._%+\-\x80-\xFF]+@[A-Z0-9.\-\x80-\xFF]+\.[A-Z]{2,}#i' => '<email>',
         // Windows and UNC paths, then Unix paths not part of a word; a
         // folder's name may hold letters outside ASCII (bytes 0x80-0xFF).
         '#\b[A-Z]:[\\\\/][^\s\'"<>(),;]*#i' => '<path>',
@@ -647,7 +648,7 @@ function pg_problem_report_leaks($text, array $roots = array())
     $text = (string) $text;
     $found = array();
 
-    if (preg_match('#[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}#i', $text)) {
+    if (preg_match('#[A-Z0-9._%+\-\x80-\xFF]+@[A-Z0-9.\-\x80-\xFF]+\.[A-Z]{2,}#i', $text)) {
         $found[] = 'email';
     }
 

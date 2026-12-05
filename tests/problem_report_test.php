@@ -330,3 +330,12 @@ function test_problem_report_fold_static_call_is_no_ip()
 	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to fe80::1 refused'));
 	pg_assert_same('Connect to <ip> refused', pg_problem_report_fold_message('Connect to ::1 refused'));
 }
+
+// An e-mail address with letters outside ASCII, in its name or its domain,
+// goes whole; the leak check sees it.
+function test_problem_report_fold_non_ascii_email()
+{
+	pg_assert_same('Mail to <email> failed', pg_problem_report_fold_message('Mail to ayşe.yılmaz@example.com failed'));
+	pg_assert_same('Mail to <email> failed', pg_problem_report_fold_message('Mail to ali@çiçek.com failed'));
+	pg_assert_same(array('email'), pg_problem_report_leaks('to ali@çiçek.com'));
+}
