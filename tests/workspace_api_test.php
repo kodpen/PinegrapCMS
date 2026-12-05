@@ -1260,6 +1260,18 @@ function test_ws_api_inbox_deleted_present()
 	pg_assert_same('boolean', ws_api_inbox_schema()['deleted']);
 }
 
+// The application Claude works through hears that a line is gone even when
+// what it was about went with it: a discussion purged takes its channel
+// row, and a line Claude held about it would otherwise never be dropped. A
+// live line about a channel that is no more is never shown.
+function test_ws_api_inbox_claude_hears()
+{
+	pg_assert_same(true, ws_api_inbox_claude_hears(0, null, false), 'a line about no channel');
+	pg_assert_same(true, ws_api_inbox_claude_hears(5, null, true), 'gone, its channel gone too');
+	pg_assert_same(false, ws_api_inbox_claude_hears(5, null, false), 'a live line about no channel left');
+	pg_assert_same(false, ws_api_inbox_claude_hears(5, array('id' => 5, 'kind' => 'guest'), true), 'a guest room stays closed to Claude');
+}
+
 // The inbox's addresses start at the site's root; an app gets them whole,
 // and any other address as it is.
 function test_ws_api_inbox_url()
