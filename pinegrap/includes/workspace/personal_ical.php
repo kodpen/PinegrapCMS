@@ -699,7 +699,12 @@ function ws_personal_ical_events($text, $from, $to)
         $given = 0;
         $kept = 0;
 
-        for ($period = $first; ($period < $first + WS_PERSONAL_ICAL_REPEAT_MAX) && ($kept < WS_PERSONAL_ICAL_REPEAT_MAX); $period++) {
+        // A rule with COUNT walks from its first occurrence, so its periods
+        // before the window are walked too: up to COUNT of them (bounded) on
+        // top of the window's own.
+        $periods = WS_PERSONAL_ICAL_REPEAT_MAX + ($count ? min($count, 100000) : 0);
+
+        for ($period = $first; ($period < $first + $periods) && ($kept < WS_PERSONAL_ICAL_REPEAT_MAX); $period++) {
             $base = clone $start;
 
             if (($period > 0) && ($frequency === '')) {
