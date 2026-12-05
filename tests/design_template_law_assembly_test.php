@@ -7,7 +7,8 @@
  * template without a catalog, carries every part's pages in order and each
  * widget once, every placed widget, shared part and page placeholder names
  * something the template defines, the contact page's parts are search
- * sections, the plw- classes equal their rules, the comment threads run on
+ * sections, the offices' map reads the Offices collection, the plw-
+ * classes equal their rules, the comment threads run on
  * the Comments widget with the reply e-mail's card, and the home page's
  * Google Reviews come after the sample words.
  *
@@ -22,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/template_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/place_list.php');
 
 function _test_law_tpl()
 {
@@ -52,7 +54,9 @@ function test_law_template_offered()
 	pg_assert_same(68, $tpl['order']);
 	pg_assert_true(!isset($tpl['requires']), 'the template opens without the shop');
 	pg_assert_true(!isset($tpl['catalog']), 'no catalog: the firm sells nothing online');
-	pg_assert_same(4, count($tpl['highlights']));
+	pg_assert_same(5, count($tpl['highlights']));
+	pg_assert_same(array('forms', 'maps'), $tpl['features'], 'Publish switches on the forms and the map');
+	pg_assert_same(array(), pg_design_template_features_unknown($tpl), 'every feature name is known');
 	pg_assert_same(array('root', 'public', 'registration', 'private'), array_keys($tpl['folders']));
 	pg_assert_same('midnight', $tpl['palette'], 'the palette the e-mails\' navy is made for');
 	pg_assert_true(!empty($tpl['contact_groups']['newsletter']['subscription']), 'the newsletter contact group');
@@ -122,6 +126,7 @@ function test_law_template_search_and_look()
 		pg_assert_same(count($ids), count(array_unique($ids)), $p['key'] . ': unique search anchors');
 		if ($p['key'] === 'contact') {
 			pg_assert_true(in_array('contact-details', $ids, true) && in_array('inbox-note', $ids, true), 'contact search sections');
+			pg_assert_true(in_array('getting-here', $ids, true), 'the map section is the anchor "How to get here" links');
 		}
 	}
 
@@ -190,4 +195,43 @@ function test_law_google_reviews()
 	$sample = strpos($home, lang('“They explained the shareholder agreement line by line and the fee never changed from the first quote.”'));
 	$widget = strpos($home, '"templateWidget":"google_reviews"');
 	pg_assert_true($sample !== false && $widget !== false && $sample < $widget, 'the sample words stay, the widget after them');
+}
+
+// The contact page's Map of places block over the Offices list, the form
+// that fills it with number coordinates, and the block's rules in the look.
+function test_law_template_offices_map()
+{
+	$tpl = _test_law_tpl();
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+	$json = json_encode($pages['contact']['tree']);
+	foreach (array('data-pg-map', 'data-pg-map-search', 'data-pg-map-picture', 'data-pg-map-status', 'data-pg-map-list', 'data-pg-map-sample') as $a) {
+		pg_assert_true(strpos($json, '"' . $a . '"') !== false, "the block carries $a");
+	}
+	pg_assert_true(pg_place_list_tree_holds_block($json, function () { return ''; }), 'places.php finds the block on the page');
+	pg_assert_true(strpos($json, '"templateWidget":"firm_offices"') !== false, 'the page places the offices list');
+
+	$w = $tpl['widgets']['firm_offices'];
+	pg_assert_same('form_list_view', $w['config']['regionType']);
+	pg_assert_same('contact', $w['page']);
+	pg_assert_same('{{tab:place_entry}}', $w['config']['custom_form_page_id']);
+	pg_assert_true(pg_sw_form_widget_public($w['config']), 'the list is public');
+
+	$entry = $pages['place_entry'];
+	pg_assert_same('private', $entry['folder'], 'the form is the staff\'s');
+	pg_assert_same(1, $entry['form']['collection']);
+	$form = json_encode($tpl['widgets']['place_form']['tree']);
+	foreach (array('name', 'address', 'hours', 'phone', 'latitude', 'longitude', 'getting_here') as $name) {
+		pg_assert_true(strpos($form, '{"name":"name","value":"' . $name . '"}') !== false, "the form has $name");
+	}
+	pg_assert_same(2, substr_count($form, '"kind":"number"'), 'the coordinates are number fields');
+	$sample = $entry['form']['sample_records'][0];
+	pg_assert_true(is_numeric($sample['latitude']) && is_numeric($sample['longitude']), 'the sample office has coordinates');
+
+	pg_assert_contains('{{page:contact}}#getting-here', json_encode($tpl['shared']['footer']['tree']), 'the footer links the map');
+	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links the form');
+
+	$styles = json_decode($tpl['assets']['css'], true);
+	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
+	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
 }
