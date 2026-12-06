@@ -35,7 +35,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 define('FREE_WORK_REPO', 'repos/kodpen/pinegrapcms');
-define('FREE_WORK_QUEUE_LIMIT', 60);
+define('FREE_WORK_QUEUE_LIMIT', 25);
 define('FREE_WORK_LINE', 110);
 // While true the low-priority list (the design templates) is not printed:
 // none of its steps is given out and no new template is started. Set back to

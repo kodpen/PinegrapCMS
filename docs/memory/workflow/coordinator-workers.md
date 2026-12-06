@@ -10,7 +10,6 @@ description: How many workers a coordinator keeps: 10 working (since 2026-11-29;
 ## How many?
 - Each coordinator keeps 10 workers working. Nothing is read from the quota to raise or lower it.
 - Owner (2026-11-29): "koordinatör işçi sınırı 10 olsun", said of a day he found slow. The queue limit (`queue-limit.md`) stays and still stops a start, whatever the count.
-- A coordinator for which `coordinators-running.md` gives another number keeps that one, for the time that file describes.
 
 ## What counts as a worker?
 - A session working on its step, from its start until it marks its PR ready; a fix the merging session asks for later is worked as a short new start.
