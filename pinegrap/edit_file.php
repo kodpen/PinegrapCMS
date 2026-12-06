@@ -838,7 +838,7 @@ $liveform->remove_form('edit_file');
 
         pg_audit_record('delete', 'files', (int) $file_id, $audit_before);
 
-        log_activity(lang(array('string'=>'file ({var:1}) was deleted','vars'=>$name)), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'file ({var:1}) was deleted','vars'=>$row['name'])), $_SESSION['sessionusername']);
 
         if ($notice_form !== '') {
             $liveform = new liveform($notice_form);
