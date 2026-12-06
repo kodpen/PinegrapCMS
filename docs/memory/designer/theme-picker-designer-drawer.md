@@ -14,7 +14,7 @@ module: design_themes
 - `z-index: 52`: above the right column's resize handle (20) and the bottom panel docked on a phone (51), under the docked sheet's backdrop (55). At 40 the phone's bottom strip covered "Undo" and "Done".
 
 ## What does the picker get?
-- `_sdThemeDrawerMount()`: `PGThemePicker.mount()` on `#sd-theme-drawer-body` with `width: 'drawer'`, `open: true` (the fold open), `head: false` (the drawer draws its head), `own: false`, the catalogue `sdDesign.themes`, the texts by `_sdT()` (`_sdThemeDrawerTexts()`, the keys of `pg_design_theme_picker_texts()`).
+- `_sdThemeDrawerMount()`: `PGThemePicker.mount()` on `#sd-theme-drawer-lists` (inside `#sd-theme-drawer-body`) with `width: 'drawer'`, `open: true` (the fold open), `head: false` (the drawer draws its head), `own: true` ("Yours" and the dashed tiles, [[theme-picker-settings-row]]), the catalogue `sdDesign.themes`, the texts by `_sdT()` (`_sdThemeDrawerTexts()`, the keys of `pg_design_theme_picker_texts()`).
 - `templatePairs` are the `pairs` of the request `designer/template_theme`, kept by `_sdThemeSuggestions()` beside `looks` and `palettes`; the picker is updated when they arrive. A design without a template starts at "Other ready themes".
 - The script and stylesheet load on the first opening through `_sdThemePickerLoad()` (`sdDesign.themes.picker`); a failure writes "The themes could not be loaded. Try again." in the body.
 
@@ -23,11 +23,11 @@ module: design_themes
 - A change made in Settings › Theme while the drawer is open moves the picker's ring through the same event.
 
 ## What do "Undo", "Done" and the switch do?
-- "Undo" wears the pair worn when the drawer opened; it is disabled until the worn pair differs from it. "Done", the close button and Escape only close the drawer.
+- "Undo" drops an open builder and wears the pair worn when the drawer opened; it is disabled until the worn pair differs from it. "Done", the close button and Escape only close the drawer.
 - "Light | Dark" redraws the cards only (`picker.mode()`), never the canvas; each opening starts from the design's colour mode (`_sdColorModeDark()`).
 
-## What is left for TP6?
-- `own: true` ("Yours" chips, "Make your own look" and "Your own colours" inside the drawer), Settings › Theme's "Theme" row that opens the drawer, and the old cards' code.
+## What opens it besides the button?
+- Settings › Theme's "Change" and the Themes tab's head row, through `_sdThemeDrawerFromSettings()`; the dashed tiles open their builder inside it: [[theme-picker-settings-row]].
 
 ## Where is it tested?
 - `tests/designer_theme_drawer_test.php`: the markup, the button before "Preview", the stylesheet in the bundle list, the mount options and the pick wiring.
