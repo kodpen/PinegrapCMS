@@ -30,7 +30,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                           '.pg-clinic-rota tbody th { min-width: 12rem; } ' +
                           '.pg-clinic-rota td { text-align: center; } ' +
                           '.pg-clinic-rota .pg-clinic-session { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .65rem; border-radius: 50rem; font-size: .8125em; font-weight: 600; background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); } ' +
-                          '.pg-clinic-rota .pg-clinic-off { font-size: .8125em; color: var(--bs-tertiary-color); }',
+                          '.pg-clinic-rota .pg-clinic-off { font-size: .8125em; color: var(--bs-secondary-color); }',
         // The care guide: a card per level, its tone on a thick top edge.
         'pg-clinic-care': '.pg-clinic-care { height: 100%; border: 1px solid var(--bs-border-color); border-top: .375rem solid var(--bs-primary); border-radius: var(--bs-border-radius-lg); background: var(--bs-body-bg); } ' +
                           '.pg-clinic-care.pg-clinic-now { border-top-color: var(--bs-danger); } ' +

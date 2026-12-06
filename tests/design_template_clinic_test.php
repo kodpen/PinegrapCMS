@@ -133,3 +133,85 @@ function test_design_template_clinic_places_map()
 	pg_assert_contains('.pg-map-list', $styles[0]['content'], 'the cards\' grid rule');
 	pg_assert_contains('.pg-map-picture', $styles[0]['content'], 'the picture rule');
 }
+
+// Every node of a tree, depth first.
+function _test_tpl_clinic_nodes($node, &$out)
+{
+	if (!is_array($node)) return;
+	if (isset($node['props'])) $out[] = $node;
+	if (!empty($node['children'])) foreach ($node['children'] as $child) _test_tpl_clinic_nodes($child, $out);
+}
+
+// The home and the practice's own pages (1.5.0) place the Clinic blocks and
+// general ones, move, ship the rules of what they place, have one h1 and no
+// fixed colour class.
+function test_design_template_clinic_pages_on_clinic_blocks()
+{
+	$tpl = _tpl_threads_tpl('pinegrap-clinic');
+	pg_assert_true(version_compare($tpl['version'], '1.5.0', '>='), 'version raised for the pages');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	$pages = array();
+	foreach ($tpl['pages'] as $p) $pages[$p['key']] = $p;
+
+	foreach (array('home', 'services', 'doctors', 'checkups', 'patient_guide', 'appointment') as $key) {
+		$nodes = array();
+		_test_tpl_clinic_nodes($pages[$key]['tree'], $nodes);
+		$classes = '';
+		$h1 = 0;
+		$moves = 0;
+		foreach ($nodes as $n) {
+			$classes .= ' ' . (isset($n['props']['cssClass']) && is_string($n['props']['cssClass']) ? $n['props']['cssClass'] : '');
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$moves++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		preg_match_all('/(?<![\w-])pg-clinic-[a-z-]+/', $classes, $m);
+		foreach (array_unique($m[0]) as $class) pg_assert_contains('.' . $class, $css, "$key: the rule of $class ships");
+		pg_assert_same(1, $h1, "$key: one h1");
+		pg_assert_true($moves >= 2, "$key: the page moves");
+		pg_assert_false((bool)preg_match('/(?<![\w-])(text-white|text-dark|bg-dark|bg-white|bg-light|btn-light|btn-dark|alert-light|alert-info)(?![\w-])/', $classes), "$key: no fixed colour class");
+	}
+
+	// The Doctors' Week on the home and the doctors page: a column per day
+	// and the doctor's, a row per doctor whose name opens their profile, a
+	// cell per day, in a named region.
+	foreach (array('home' => '{{page:doctors}}#doctor-', 'doctors' => '"href":"#doctor-') as $key => $href) {
+		$json = json_encode($pages[$key]['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		pg_assert_contains('pg-clinic-rota', $json, "$key: the Doctors' Week");
+		pg_assert_same(7, substr_count($json, '{"name":"scope","value":"col"}'), "$key: seven column heads");
+		pg_assert_same(4, substr_count($json, '{"name":"scope","value":"row"}'), "$key: a row per doctor");
+		pg_assert_same(24, substr_count($json, '{"tag":"td","cssClass":"","_label":"' . lang('Day') . '"'), "$key: a cell per day");
+		pg_assert_same(4, substr_count($json, $href), "$key: each name opens its profile");
+		pg_assert_contains('{"name":"role","value":"region"}', $json, "$key: the table is a named region");
+	}
+	pg_assert_contains('"id":"doctors-week"', json_encode($pages['doctors']['tree']), 'the week is a search section');
+
+	// The Care Guide on the home and in the patient guide: three levels,
+	// the emergency number and the practice's phone.
+	foreach (array('home', 'patient_guide') as $key) {
+		$json = json_encode($pages[$key]['tree'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		pg_assert_same(3, preg_match_all('/"cssClass":"pg-clinic-care[ "]/', $json), "$key: three levels");
+		pg_assert_contains('"href":"tel:112"', $json, "$key: the emergency number");
+		pg_assert_contains('"href":"tel:+905550000000"', $json, "$key: the practice's phone");
+	}
+	pg_assert_contains('"effect":"sticky"', json_encode($pages['patient_guide']['tree']), 'the guide\'s contents stay in view');
+
+	// The fees on the structure of Services: Price List, the check-up's
+	// preparation and the home's booking on Steps: Numbered.
+	pg_assert_same(6, substr_count(json_encode($pages['services']['tree']), 'list-group-item d-flex'), 'services: a fee per service');
+	pg_assert_same(3, substr_count(json_encode($pages['checkups']['tree']), '"_label":"' . lang('Step Card') . '"'), 'check-ups: three steps');
+	pg_assert_same(3, substr_count(json_encode($pages['home']['tree']), '"_label":"' . lang('Step Card') . '"'), 'home: three steps');
+	pg_assert_false(strpos(json_encode($pages['home']['tree']), '"_label":"' . lang('Numbers') . '"'), 'home: the figures band left');
+
+	// The theme check's contrast: a day off reads in the secondary text
+	// colour (the tertiary one fell under 4.5:1 in every palette), the
+	// breadcrumb's link in the emphasis colour on the tinted page header.
+	pg_assert_contains('.pg-clinic-off { font-size: .8125em; color: var(--bs-secondary-color); }', $css, 'a day off is readable');
+	pg_assert_false(strpos($css, 'tertiary-color'), 'no text in the tertiary colour');
+	pg_assert_contains('link-body-emphasis text-decoration-none', json_encode($pages['doctors']['tree']), 'the breadcrumb link is readable');
+}
