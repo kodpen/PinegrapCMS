@@ -93,3 +93,31 @@ function test_import_zip_converts_the_page_to_utf8()
 	pg_assert_true($convert !== false, 'the page is converted');
 	pg_assert_true($convert < strpos($source, "preg_replace('/<meta\\s+[^>]*charset.*?>/i'"), 'before its charset tag is taken out');
 }
+
+// The value of a meta description or keywords tag runs to its own closing
+// quote: "Türkiye'nin" in double quotes was read as "Türkiye".
+function test_imported_page_take_meta()
+{
+	list($value, $html) = pg_imported_page_take_meta("<head><meta name=\"description\" content=\"Türkiye'nin en iyi &amp; ucuz\"><meta name=\"keywords\" content='a, \"b\"'></head>", 'description');
+	pg_assert_same("Türkiye'nin en iyi & ucuz", $value, 'apostrophe inside double quotes');
+	pg_assert_same("<head><meta name=\"keywords\" content='a, \"b\"'></head>", $html, 'the description tag taken out');
+
+	list($value, $html) = pg_imported_page_take_meta($html, 'keywords');
+	pg_assert_same('a, "b"', $value, 'double quotes inside single quotes');
+	pg_assert_same('<head></head>', $html, 'the keywords tag taken out');
+
+	list($value, $html) = pg_imported_page_take_meta('<META CONTENT="x" NAME="Description" />', 'description');
+	pg_assert_same('x', $value, 'content before name, any case');
+	pg_assert_same('', $html, 'tag taken out');
+
+	list($value, $html) = pg_imported_page_take_meta('<meta name="twitter:description" content="t">', 'description');
+	pg_assert_same('', $value, 'another name is not read');
+	pg_assert_same('<meta name="twitter:description" content="t">', $html, 'and stays');
+}
+
+function test_import_zip_reads_meta_with_helper()
+{
+	$source = import_zip_hunt_source();
+	pg_assert_contains("pg_imported_page_take_meta(\$content, 'description')", $source, 'description');
+	pg_assert_contains("pg_imported_page_take_meta(\$content, 'keywords')", $source, 'keywords');
+}

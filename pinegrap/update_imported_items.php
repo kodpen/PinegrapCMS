@@ -42,6 +42,37 @@ function pg_imported_page_take_title($content)
 }
 
 /**
+ * The value of an imported page's meta tag of one name (description,
+ * keywords) and the page without those tags, which the page draws itself.
+ * The value runs to its own closing quote, so an apostrophe inside double
+ * quotes ("Türkiye'nin") stays in it; entities are decoded. The first tag
+ * of the name gives the value, every one is taken out. Pure.
+ *
+ * @param string $content
+ * @param string $name
+ * @return array array(<value>, <content>)
+ */
+function pg_imported_page_take_meta($content, $name)
+{
+    $content = (string) $content;
+    $tag = '/<meta\s(?=[^>]*\bname\s*=\s*["\']\s*' . preg_quote((string) $name, '/') . '\s*["\'])[^>]*>/i';
+
+    if (!preg_match($tag, $content, $match)) {
+        return array('', $content);
+    }
+
+    $value = '';
+
+    if (preg_match('/\scontent\s*=\s*(?:"([^"]*)"|\'([^\']*)\')/i', $match[0], $attribute)) {
+        $value = unhtmlspecialchars(trim(isset($attribute[2]) ? $attribute[2] : $attribute[1]));
+    }
+
+    $stripped = preg_replace($tag, '', $content);
+
+    return array($value, ($stripped === null) ? $content : $stripped);
+}
+
+/**
  * An imported HTML file as UTF-8. The import takes the file's charset tags
  * out and writes its own utf-8 one, so a file saved in another encoding
  * (windows-1254, iso-8859-9) is converted first: kept as it was, its letters
