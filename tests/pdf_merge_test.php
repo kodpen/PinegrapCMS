@@ -309,3 +309,24 @@ function test_pdf_merge_reads_only_a_dictionary_s_own_keys()
 	pg_assert_same(1, count($pages), 'its page kept');
 	pg_assert_same(1, preg_match('#/CropBox \[1 1 8 8\]#', $pages[0]), 'the inherited crop box copied on');
 }
+
+// A page tree node's /Kids may be a reference to the array, and a node's
+// /Type may be left out (readers take a node with /Kids as a tree node and
+// one without as a page): such a label is merged, not left out.
+function test_pdf_merge_follows_an_indirect_kids_array()
+{
+	$page = "BT /F1 12 Tf 10 10 Td (INDIRECT) Tj ET";
+	$pdf = pdf_merge_test_document(array(
+		1 => "<< /Type /Catalog /Pages 2 0 R >>",
+		2 => "<< /Type /Pages /Kids 6 0 R /Count 1 /MediaBox [0 0 9 9] >>",
+		3 => "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+		4 => "<< /Length " . strlen($page) . " >>\nstream\n" . $page . "\nendstream",
+		6 => "[3 0 R]",
+	), 1);
+	$skipped = array();
+	$pages = pdf_merge_test_pages(pg_pdf_merge(array($pdf), $skipped));
+
+	pg_assert_same(array(), $skipped, 'not left out');
+	pg_assert_same(1, count($pages), 'its page kept');
+	pg_assert_same(1, preg_match('#/MediaBox \[0 0 9 9\]#', $pages[0]), 'with its inherited size');
+}

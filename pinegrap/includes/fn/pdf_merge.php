@@ -301,7 +301,14 @@ function pg_pdf_page_numbers($document, &$inherited = array())
         }
 
         if (preg_match('#/Type\s*/Pages\b#', $dictionary)) {
-            preg_match_all('#(\d+)\s+\d+\s+R#', pg_pdf_value($dictionary, 'Kids'), $kids);
+            $list = pg_pdf_value($dictionary, 'Kids');
+
+            // The array may stand in an object of its own.
+            if (preg_match('/^(\d+)\s+\d+\s+R$/', $list, $reference) && isset($document['objects'][(int) $reference[1]])) {
+                $list = pg_pdf_dictionary($document['objects'][(int) $reference[1]]);
+            }
+
+            preg_match_all('#(\d+)\s+\d+\s+R#', $list, $kids);
             $children = array();
 
             foreach ($kids[1] as $kid) {
