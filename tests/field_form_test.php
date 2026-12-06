@@ -50,6 +50,20 @@ function test_checkout_form_readers_pin_form_type()
 	pg_assert_contains('pg_field_form_page_type_filter($page_type, $form_type)', $view, 'the field list pins the form type');
 }
 
+function test_form_info_and_form_save_pin_form_type()
+{
+	// The checkout's system layout and widgets, the submitted billing /
+	// shipping form views and the save of a submitted billing or shipping form
+	// take only the rows of their own form_type on every billing or shipping
+	// page, not only on an Express Order page.
+	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
+	pg_assert_contains('pg_field_form_page_type_filter($page_type, $express_order_form_type)', $content, 'get_form_info() pins the form type');
+	pg_assert_same(2, substr_count($content, "pg_field_form_page_type_filter(\$page_type, (\$type == 'custom_shipping_form') ? 'shipping' : 'billing')"), 'both submitted form views pin the form type');
+	pg_assert_same(false, strpos($content, "if (\$page_type == 'express order') {\n            \$sql_where .= \" AND (form_type = '\""), 'no reader pins the form type on an Express Order page only');
+	$custom_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	pg_assert_contains('pg_field_form_page_type_filter($page_type, $form_type)', $custom_form, 'submit_custom_form() pins the form type');
+}
+
 function test_field_form_type_name()
 {
 	pg_assert_same(lang('custom form'), pg_field_form_type_name('custom'), 'custom');

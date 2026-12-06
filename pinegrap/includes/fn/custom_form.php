@@ -5303,7 +5303,7 @@ function prepare_custom_form($properties)
 
         WHERE
 
-            (page_id = '" . e($page_id) . "')
+            (form_fields.page_id = '" . e($page_id) . "')
 
             $form_type_filter
 
@@ -5537,12 +5537,10 @@ function submit_custom_form($properties)
                     AND (order_item_id = '0')");
             break;
     }
-    // Prepare sql filter in order to get correct fields
-    $form_type_filter = "";
-    // If the page type is express order then we need to add an extra filter for the form type
-    if ($page_type == 'express order') {
-        $form_type_filter .= " AND (form_type = '" . e($form_type) . "')";
-    }
+    // Only the rows of the form's own form_type: an express order page holds
+    // two forms, and a page type change keeps the page's earlier form rows.
+    require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+    $form_type_filter = pg_field_form_page_type_filter($page_type, $form_type);
     // Get fields for this form.
     $fields = db_items("SELECT
 
