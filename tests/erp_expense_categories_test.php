@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the Expense Categories save: a name another category already
- * carries is refused, and a name of spaces only is no name.
+ * carries is refused, a name of spaces only is no name, and a new account
+ * code without a name is refused rather than dropped.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +24,11 @@ function test_erp_expense_category_name_clean()
 	pg_assert_same('Rent', erp_expense_category_name_clean("  Rent \t"), 'spaces around are dropped');
 	pg_assert_same('Office supplies', erp_expense_category_name_clean("Office \xC2\xA0 supplies"), 'inner runs of spaces and no-break spaces become one space');
 	pg_assert_same('', erp_expense_category_name_clean("\xC2\xA0 \xC2\xA0"), 'no-break spaces only are no name');
+}
+
+function test_erp_expense_categories_blank_row_counts_no_break_spaces()
+{
+	pg_assert_same(5, erp_expense_categories_blank_row(array(5 => array('name' => "\xC2\xA0")), array(5)), 'a name of no-break spaces is blank');
 }
 
 function test_erp_expense_categories_name_clash()
@@ -51,4 +57,18 @@ function test_erp_expense_categories_screen_marks_the_new_row()
 {
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_expense_categories.php');
 	pg_assert_contains("(\$refused_id === -1) ? ' is-invalid' : ''", $screen, 'a refused new category marks the new name box');
+}
+
+function test_erp_expense_categories_new_row_without_name()
+{
+	pg_assert_true(erp_expense_categories_new_row_blank(array('name' => '', 'code' => '770')), 'a new account code with no name is refused, not dropped');
+	pg_assert_true(erp_expense_categories_new_row_blank(array('name' => "\xC2\xA0", 'code' => '770')), 'a name of no-break spaces is no name');
+	pg_assert_true(!erp_expense_categories_new_row_blank(array('name' => '', 'code' => ' ')), 'an empty new row adds nothing and is no refusal');
+	pg_assert_true(!erp_expense_categories_new_row_blank(array('name' => 'Travel', 'code' => '770')), 'a named new row passes');
+	pg_assert_true(!erp_expense_categories_new_row_blank(array()), 'no new row passes');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+	$start = (int) strpos($source, 'function erp_expense_categories_save(');
+	$body = substr($source, $start, 6000);
+	pg_assert_true(strpos($body, 'erp_expense_categories_new_row_blank(') < strpos($body, 'erp_tx_begin()'), 'the new row is checked before any write');
 }

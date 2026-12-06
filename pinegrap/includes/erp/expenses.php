@@ -298,7 +298,7 @@ function erp_expense_categories_blank_row($rows, $known_ids)
             continue;
         }
 
-        if (!is_array($row) || trim((string) ($row['name'] ?? '')) === '') {
+        if (!is_array($row) || erp_expense_category_name_clean($row['name'] ?? '') === '') {
             return $id;
         }
     }
@@ -371,6 +371,22 @@ function erp_expense_categories_name_clash($stored, $rows, $new_name)
 }
 
 /**
+ * Whether the new category's row holds an account code but no name. The
+ * save adds a new category only when it is named, so the code typed was
+ * dropped behind "The categories were saved."
+ *
+ * @param array $new  ['name', 'code', ...]
+ * @return bool
+ */
+function erp_expense_categories_new_row_blank($new)
+{
+    $new = (array) $new;
+
+    return (erp_expense_category_name_clean($new['name'] ?? '') === '')
+        && (erp_expense_category_name_clean($new['code'] ?? '') !== '');
+}
+
+/**
  * Save the category list: the rows shown, and at most one new one. Every
  * row is checked first and the writes go in one transaction, so a refusal
  * leaves the list as it was.
@@ -400,6 +416,10 @@ function erp_expense_categories_save($rows, $new = array())
 
     if ($blank > 0) {
         return array('success' => false, 'error' => lang('Every category needs a name.'), 'added' => 0, 'id' => $blank);
+    }
+
+    if (erp_expense_categories_new_row_blank($new)) {
+        return array('success' => false, 'error' => lang('Every category needs a name.'), 'added' => 0, 'id' => -1);
     }
 
     if (!erp_tx_begin()) {
