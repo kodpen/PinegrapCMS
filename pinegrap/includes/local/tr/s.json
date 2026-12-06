@@ -5677,6 +5677,7 @@
     "Starts and ends": "Başlangıç ve bitiş",
     "Starts at": "Başlangıç saati",
     "Starts at: {var}": "Başlangıç: {var}",
+    "Starts before {var:1} ends": "{var:1} bitmeden başlıyor",
     "Starts found: {var:1}": "Bulunan başlangıçlar: {var:1}",
     "Starts itself again": "Kendini yeniden başlatır",
     "Starts itself again when: {var:1}": "Kendini yeniden başlattığı durum: {var:1}",

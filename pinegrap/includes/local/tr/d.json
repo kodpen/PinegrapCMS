@@ -1794,6 +1794,7 @@
     "Due today; the amount is owed on the account.": "Vadesi bugün; tutar cariye borç yazılır.",
     "Due within 7 days": "7 gün içinde vadesi gelen",
     "Due within a week": "Bir hafta içinde vadesi gelen",
+    "Due {var:1}": "Bitiş {var:1}",
     "Due {var:1}; the amount is owed on the account.": "Vade {var:1}; tutar cariye borç yazılır.",
     "Due: {var:1}": "Bitiş: {var:1}",
     "Duplicate": "Çoğalt",
