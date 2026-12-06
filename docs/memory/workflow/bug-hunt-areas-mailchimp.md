@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-mailchimp
-description: Bug hunt of the MailChimp sync (2026-12-06, PR #13963): four faults fixed (paging, empty titles, two stuck orders), what read clean, issue #13968 left for a decision
+description: Bug hunt of the MailChimp sync (2026-12-06, PR #13963): four faults fixed (paging, empty titles, two stuck orders), what read clean, issue #13968 settled after it
 module: mailchimp_sync
 ---
 
@@ -18,7 +18,7 @@ module: mailchimp_sync
 - The running flag's one-statement claim; the data center and key masking of `mailchimp_request()` (`core/mailchimp-key-kept.md`); quiet 404 of the member read; SELF_GIFT merging; prices in minor units divided by 100; the order date filter of Sync Days.
 
 ## What was left, and why?
-- Issue #13968: `opt_in_status` now follows the order's own box (`api/mailchimp-sync-lists-and-orders.md`); still open for the owner: a site opt-out never reaches a member already in MailChimp.
+- Issue #13968: `opt_in_status` now follows the order's own box (`api/mailchimp-sync-lists-and-orders.md`); a site opt-out is sent as the member's status `unsubscribed` (`api/mailchimp-site-opt-out.md`).
 - A run that dies keeps `mailchimp_sync_running` at 1 until cleared by hand, as described in (`api/mailchimp-sync-running-claim.md`).
 - Products deleted on the site stay in MailChimp, and a product added to an unchanged select group gets no variant until the group is saved: behaviour, not asked.
 
