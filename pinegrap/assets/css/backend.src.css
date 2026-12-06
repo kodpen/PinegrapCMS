@@ -45158,6 +45158,12 @@ main#content.pg-install {
 .ws-btl-dia.is-lifted {
   box-shadow: var(--pg-shadow-float);
 }
+/* A row's face keeps its size beside a long title. */
+.ws-btl-row > .avatar,
+.ws-btl-nodate-row > .avatar,
+.ws-btl-week-row > .avatar {
+  flex-shrink: 0;
+}
 /* Moving a bar (BD14): who may change the task grabs its body or a grip;
    the others keep the default pointer. */
 .ws-btl-bar,
@@ -45168,6 +45174,7 @@ main#content.pg-install {
 .ws-btl-dia.is-movable {
   cursor: grab;
   touch-action: none;
+  user-select: none;
 }
 .ws-btl-bar.is-movable {
   padding: 0 16px;
