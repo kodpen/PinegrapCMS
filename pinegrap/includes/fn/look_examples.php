@@ -584,6 +584,8 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_menu_icon_pattern();
     $patterns[] = pg_look_examples_person_status_pattern($p);
     $patterns[] = pg_look_examples_picture_tiles_pattern();
+    // The theme picker in its three widths (pg_theme_picker.js).
+    $patterns[] = pg_look_examples_theme_picker_pattern($p);
 
     // The e-mail settings drawing (Site Settings › E-mail, boards A to E):
     // the parts the one E-mail category is built from.
@@ -2051,6 +2053,66 @@ function pg_look_examples_not_done()
             ),
         ),
     );
+}
+
+/**
+ * The theme picker (assets/js/pg_theme_picker.js) in its three widths, each
+ * a host the screen's script mounts with PGThemePicker.mount(): wide (a
+ * dialog or a page, the fold open), column (the installer's Design step,
+ * the fold closed) and drawer (the designer, 380 px, the fold open with the
+ * dashed tiles). The dark pane draws the cards dark. What every host shares
+ * (the catalogue, the words, the Restaurant template's pairs) is printed
+ * once by pg_look_examples_theme_picker_data().
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array array('id', 'title', 'classes', 'html')
+ */
+function pg_look_examples_theme_picker_pattern($p)
+{
+    $frames = array(
+        array('wide', lang('Wide: a dialog or a screen of its own'), '', true, false),
+        array('column', lang('Column: the installer\'s Design step'), 'max-width:440px', false, false),
+        array('drawer', lang('Drawer: the designer, 380 px'), 'max-width:380px', true, true),
+    );
+    $html = '<div class="pg-look-stack">';
+
+    foreach ($frames as $frame) {
+        $options = array('width' => $frame[0], 'open' => $frame[3], 'own' => $frame[4], 'mode' => ($p === 'dark') ? 'dark' : 'light');
+        $html .= '<div class="pg-group-label">' . h($frame[1]) . '</div>'
+            . '<div class="pg-card pg-look-pad"' . ($frame[2] !== '' ? ' style="' . $frame[2] . '"' : '')
+            . ' data-pg-theme-picker="' . h(json_encode($options)) . '"></div>';
+    }
+
+    return array(
+        'id'      => 'pattern-theme-picker',
+        'title'   => lang('Theme picker'),
+        'classes' => array('.pg-group-label', '.pg-card', 'data-pg-theme-picker', 'PGThemePicker.mount()'),
+        'html'    => $html . '</div>'
+            . '<p class="pg-text-meta"><code>PGThemePicker.mount()</code> ' . h(lang('The Restaurant template\'s ready themes first, then the other ready themes, then the looks and the palettes one by one. The host sets the colours of its frame and wears what is picked.')) . '</p>',
+    );
+}
+
+/**
+ * What every theme picker of the screen shares, printed once as JSON: the
+ * built-in catalogue, the words and the Restaurant template's pairs.
+ *
+ * @return string a <script type="application/json"> element
+ */
+function pg_look_examples_theme_picker_data()
+{
+    if (!function_exists('pg_design_template_pairs')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+    }
+
+    $tpl = _pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-restaurant.php');
+    $data = array(
+        'catalog'       => pg_design_theme_builtin_catalog(),
+        'texts'         => pg_design_theme_picker_texts(),
+        'templatePairs' => pg_design_template_pairs($tpl),
+    );
+
+    return '<script type="application/json" id="pg_look_theme_picker_data">'
+        . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>';
 }
 
 /**

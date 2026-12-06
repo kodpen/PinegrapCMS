@@ -2321,6 +2321,7 @@
     "No pages yet. Open it to add one.": "Henüz sayfası yok. Sayfa eklemek için açın.",
     "No pages — open it to add one, or delete it from the toolbar": "Sayfası yok — açıp sayfa ekleyin ya da araç çubuğundan silin",
     "No paid order waiting to be sent has this code.": "Gönderilmeyi bekleyen ödenmiş hiçbir siparişte bu kod yok.",
+    "No palette matches": "Eşleşen palet yok",
     "No panel JavaScript errors were deleted.": "Hiçbir panel JavaScript hatası silinmedi.",
     "No panel screen answered slowly": "Yavaş yanıt veren panel ekranı yok",
     "No paragraph can be added after paragraph {var:1} here: it is in a content control, a text box, a merged cell or a tracked change.": "{var:1}. paragraftan sonra burada paragraf eklenemez: bir içerik denetiminde, metin kutusunda, birleştirilmiş hücrede ya da izlenen bir değişiklikte.",

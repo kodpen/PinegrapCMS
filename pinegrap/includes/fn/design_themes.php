@@ -562,20 +562,6 @@ function pg_design_palette_colors($palette)
 // What the editor needs to offer every choice without another request.
 function pg_design_theme_catalog()
 {
-    $looks = array();
-    foreach (pg_design_looks() as $key => $l) {
-        $looks[] = array('key' => $key, 'name' => $l['name'], 'family' => $l['family'], 'description' => $l['description'],
-                         'preview' => $l['preview'], 'url' => pg_design_theme_url('looks/' . $key . '.css'));
-    }
-    $palettes = array();
-    foreach (pg_design_palettes() as $key => $p) {
-        $paper  = isset($p['paper']) ? $p['paper'] : '';
-        $accent = isset($p['accent']) ? $p['accent'] : '';
-        $palettes[] = array('key' => $key, 'name' => $p['name'], 'tone' => $p['tone'], 'primary' => $p['primary'], 'secondary' => $p['secondary'],
-                            'paper' => $paper, 'accent' => $accent,
-                            'dark' => pg_design_palette_dark_colors($p['primary'], $p['secondary'], $paper, $accent),
-                            'url' => pg_design_theme_url('palettes/' . $key . '.css'));
-    }
     $custom_looks = array();
     foreach (pg_design_theme_files('look') as $f) {
         $custom_looks[] = array('key' => 'file-' . $f['id'], 'name' => $f['name'], 'url' => $f['url'],
@@ -590,18 +576,47 @@ function pg_design_theme_catalog()
                                    'primary' => $primary, 'secondary' => $secondary,
                                    'dark' => pg_design_palette_dark_colors($primary, $secondary));
     }
+    $catalog = pg_design_theme_builtin_catalog();
+    $catalog['customLooks']    = $custom_looks;
+    $catalog['customPalettes'] = $custom_palettes;
     return array(
         'ready'          => pg_design_look_ready(),
         'colorModeReady' => pg_design_color_mode_ready(),
         'bridge'         => pg_design_theme_url('bridge.css'),
         'base'           => pg_design_theme_url('base.css'),
-        'looks'          => $looks,
-        'palettes'       => $palettes,
-        'customLooks'    => $custom_looks,
-        'customPalettes' => $custom_palettes,
-        'bootstrap'      => pg_design_bootstrap_colors(),
+    ) + $catalog + array(
         'defaultLook'    => pg_design_default_look(),
         'lookControls'   => pg_design_look_controls(),
+    );
+}
+
+// The catalogue's built-in part, which reads no database: the looks and
+// palettes with their stylesheets, Bootstrap's colours and the theme
+// picker's lists; customLooks and customPalettes are empty. The theme
+// picker of a screen that offers no look or palette of one's own (the
+// Design examples screen) is drawn from it.
+function pg_design_theme_builtin_catalog()
+{
+    $looks = array();
+    foreach (pg_design_looks() as $key => $l) {
+        $looks[] = array('key' => $key, 'name' => $l['name'], 'family' => $l['family'], 'description' => $l['description'],
+                         'preview' => $l['preview'], 'url' => pg_design_theme_url('looks/' . $key . '.css'));
+    }
+    $palettes = array();
+    foreach (pg_design_palettes() as $key => $p) {
+        $paper  = isset($p['paper']) ? $p['paper'] : '';
+        $accent = isset($p['accent']) ? $p['accent'] : '';
+        $palettes[] = array('key' => $key, 'name' => $p['name'], 'tone' => $p['tone'], 'primary' => $p['primary'], 'secondary' => $p['secondary'],
+                            'paper' => $paper, 'accent' => $accent,
+                            'dark' => pg_design_palette_dark_colors($p['primary'], $p['secondary'], $paper, $accent),
+                            'url' => pg_design_theme_url('palettes/' . $key . '.css'));
+    }
+    return array(
+        'looks'          => $looks,
+        'palettes'       => $palettes,
+        'customLooks'    => array(),
+        'customPalettes' => array(),
+        'bootstrap'      => pg_design_bootstrap_colors(),
     ) + pg_design_theme_picker_lists();
 }
 
@@ -625,6 +640,38 @@ function pg_design_theme_picker_lists()
         'emptyPlaces'   => pg_design_theme_empty_places(),
         'bootstrapDark' => pg_design_palette_dark_colors($bs['primary'], $bs['secondary']),
         'pairs'         => pg_design_theme_pairs(),
+    );
+}
+
+// The theme picker's words for a PHP host (PGThemePicker.mount()'s texts):
+// {n} in showAll is the number of ready themes, {looks} and {palettes} in
+// foldCount the numbers of looks and palettes; the script fills them in.
+function pg_design_theme_picker_texts()
+{
+    return array(
+        'theme'             => lang('Theme'),
+        'light'             => lang('Light'),
+        'dark'              => lang('Dark'),
+        'madeFor'           => lang('Made for this template'),
+        'otherReady'        => lang('Other ready themes'),
+        'showAll'           => lang(array('string' => 'Show all {var:1}', 'vars' => array('{n}'))),
+        'fold'              => lang('Choose the look and the colours one by one'),
+        'foldCount'         => lang(array('string' => '{var:1} looks, {var:2} palettes', 'vars' => array('{looks}', '{palettes}'))),
+        'look'              => lang('Look'),
+        'lookHint'          => lang('corners, shadows, lines and type'),
+        'palette'           => lang('Colour palette'),
+        'all'               => lang('All'),
+        'yours'             => lang('Yours'),
+        'search'            => lang('Search palettes'),
+        'noMatch'           => lang('No palette matches'),
+        'clearSearch'       => lang('Clear the search'),
+        'noLook'            => lang('No theme'),
+        'noLookDescription' => lang('Plain Bootstrap, as it comes.'),
+        'noPalette'         => lang('Bootstrap'),
+        'newLook'           => lang('Make your own look'),
+        'newPalette'        => lang('Your own colours'),
+        'families'          => lang('Look families'),
+        'tones'             => lang('Palette tones'),
     );
 }
 

@@ -520,7 +520,10 @@ function pg_designer_screen_render($ctx)
         'startAction'   => !empty($ctx['start_action']) ? $ctx['start_action'] : null,
         // Looks and colour palettes (includes/fn/design_themes.php): every
         // choice with its stylesheet, the saved custom ones included.
-        'themes'        => pg_design_theme_catalog() + array('variables' => pg_design_variables_url($style_id), 'variablesTry' => $sd_start_vars['try']),
+        // 'picker': the theme picker's stylesheet and script, appended on
+        // the Theme pane's first drawing (pg_theme_picker.js).
+        'themes'        => pg_design_theme_catalog() + array('variables' => pg_design_variables_url($style_id), 'variablesTry' => $sd_start_vars['try'],
+            'picker' => array_merge(pg_css_bundle_urls('assets/css/pg_theme_picker.min.css'), pg_js_bundle_urls('assets/js/pg_theme_picker.min.js'))),
         // The design's stored easing curves (its own variables of kind
         // curve), offered in every Easing list.
         'curves'        => pg_design_variables_curves(pg_design_variables_stored($style_id)),
