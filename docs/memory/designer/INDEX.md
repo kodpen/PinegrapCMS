@@ -368,6 +368,7 @@
 - design-template-shop-comments.md: Shop templates (store, boutique, bookshop 1.2.0, hello 2.6.0) on the Comments widget: post_comments, conversation_replies, the reply e-mail card before the System region, why explicit trees [decision: decisions-made-product-16.md]
 - design-template-skiresort-reviews.md: Ski Resort template 1.1.0 (TR43): guests' reviews with stars under every pass and rental product, the resort's Google reviews on the home page, its features
 - design-template-skiresort.md: Ski Resort template (pinegrap-skiresort): slopes, lifts and events as collections, lesson requests and stay or group enquiries, passes and rental in the shop, conditions, News, psk- look, tests.
+- design-template-social-pages.md: Social Community 1.0.4 (social-2): home, post, member and photo-grid pages on the Social block family, motion, what is not built (counts, Save, Share), the theme check, tests
 - design-template-social-theme.md: Social Community template's psc- look, and 1.0.3 (social-1): what was fixed so its pages follow the palette and the look, what keeps a fixed colour and why, what was opened on a sandbox, the tests
 - design-template-social.md: Social Community template (pinegrap-social): member photo posts and profiles as collections, comments, tags, saved posts, reports and the live rule, psc- look, tests. [decision: decisions-made-product-24.md]
 - design-template-sportsclub-pages.md: Sports Club template 2.0.0: home, fixtures, results and teams on its palette blocks (match day, league table, squad by position), blocks.php, motion, tests
