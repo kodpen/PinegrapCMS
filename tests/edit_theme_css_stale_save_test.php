@@ -78,3 +78,14 @@ function test_edit_theme_css_send_to_and_from_are_single_values()
 	pg_assert_true($single < strpos($source, "urlencode(\$_POST['send_to'] ?? '')"), 'before a redirect carries send_to');
 	pg_assert_true($single < strpos($source, "h(\$_REQUEST['from'] ?? '')"), 'before the form prints from');
 }
+
+// A file on the disk PHP may not read opened as an empty editor (and its
+// digest as a missing file), so Save wrote the empty or typed text over it.
+function test_edit_theme_css_does_not_open_an_unreadable_file()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+	$read = strpos($source, "\$code = file_get_contents(FILE_DIRECTORY_PATH . '/' . \$file_name);");
+	$stop = strpos($source, "if (!is_string(\$code)) {\n            output_error(lang(array('string' => '{var:1} could not be read.', 'vars' => h(\$file_name))) . ' <a href=\"javascript:history.go(-1)\">' . lang('Go back') . '</a>.');");
+
+	pg_assert_true(($read !== false) && ($stop !== false) && ($read < $stop), 'an unreadable file stops the screen instead of opening empty');
+}

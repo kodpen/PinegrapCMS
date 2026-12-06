@@ -75,6 +75,12 @@ if (!$_POST) {
         $code = $kept_code;
     } elseif (is_file(FILE_DIRECTORY_PATH . '/' . $file_name)) {
         $code = file_get_contents(FILE_DIRECTORY_PATH . '/' . $file_name);
+
+        // A file PHP may not read opened as an empty editor, and Save wrote
+        // the empty or typed text over it.
+        if (!is_string($code)) {
+            output_error(lang(array('string' => '{var:1} could not be read.', 'vars' => h($file_name))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
     } else {
         $code = '';
         $output_file_missing = '<div class="alert theme-warning">' . lang('The file is recorded here but is not on the disk.') . '</div>';
