@@ -190,6 +190,23 @@ function test_design_templates_tokenize_config()
 	pg_assert_same('shopping_cart', $out['regionType']);
 }
 
+// A form widget set to an existing form names the form's page as form_id,
+// which the site reads before custom_form_page_id: a page of the design
+// becomes {{tab:<key>}} like any page setting, or a design made from the
+// template sends its submissions to the form of the design it was made from.
+function test_design_templates_tokenize_config_existing_form()
+{
+	$out = pg_dtc_tokenize_config(array(
+		'regionType' => 'custom_form', 'form_source' => 'existing', 'form_id' => 12, 'custom_form_page_id' => 12,
+	), _test_dtc_ctx());
+	pg_assert_same('{{tab:blog}}', $out['form_id'], 'form page of the design');
+	pg_assert_same('{{tab:blog}}', $out['custom_form_page_id']);
+	$other = pg_dtc_tokenize_config(array('regionType' => 'custom_form', 'form_id' => '500'), _test_dtc_ctx());
+	pg_assert_same('500', $other['form_id'], 'a form outside the design keeps its id');
+	$filled = _pg_tpl_fill($out, array('tabs' => array('blog' => 'tplabc_blog'), 'pages' => array()));
+	pg_assert_same('tab:tplabc_blog', $filled['form_id'], 'Publish resolves it to the new page');
+}
+
 // Form settings: the pages, the contact group, the site's address.
 function test_design_templates_tokenize_form()
 {

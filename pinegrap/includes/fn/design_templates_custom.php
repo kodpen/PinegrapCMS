@@ -408,9 +408,11 @@ function pg_dtc_asset_page_keys($json, $ctx)
  * of the template a widget row was made for (template_origin) goes. A
  * setting whose name holds 'page_id' and names a page of the design becomes
  * {{tab:<key>}}, 'folder_id' a template folder {{folder:<key>}},
- * 'contact_group_id' a template contact group {{contact_group:<key>}}. Any
- * other id - a product group, a page outside the design - stays as it is.
- * A list under such a name is read item by item.
+ * 'contact_group_id' a template contact group {{contact_group:<key>}}. A form
+ * widget's 'form_id' is a page id too (the page of the existing form it
+ * shows, read before custom_form_page_id). Any other id - a product group, a
+ * page outside the design - stays as it is. A list under such a name is read
+ * item by item.
  */
 function pg_dtc_tokenize_config($cfg, $ctx, $parent_key = '', $depth = 0)
 {
@@ -424,7 +426,7 @@ function pg_dtc_tokenize_config($cfg, $ctx, $parent_key = '', $depth = 0)
         }
         $id = _pg_dtc_id_value($v);
         if ($id <= 0) continue;
-        if (strpos($name, 'page_id') !== false && isset($ctx['page_ids'][$id])) {
+        if ((strpos($name, 'page_id') !== false || $name === 'form_id') && isset($ctx['page_ids'][$id])) {
             $cfg[$k] = '{{tab:' . $ctx['page_ids'][$id] . '}}';
         } elseif (strpos($name, 'folder_id') !== false && isset($ctx['folders_by_id'][$id])) {
             $cfg[$k] = '{{folder:' . $ctx['folders_by_id'][$id] . '}}';
