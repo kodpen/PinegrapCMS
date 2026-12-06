@@ -96,6 +96,19 @@ function pg_sm_flags($has_recipient, $multi_recipient, $methods, $has_arrival, $
     return $sm_flags;
 }
 
+/**
+ * A method row's flags: the widget's flags, which a block inside the row
+ * may be bound to as well, and the row's own shipping_method_discounted.
+ *
+ * @param array $sm_flags pg_sm_flags()
+ * @param array $method   a get_shipping_methods() row
+ * @return array
+ */
+function pg_sm_row_flags($sm_flags, $method)
+{
+    return array('shipping_method_discounted' => !empty($method['discounted'])) + (array)$sm_flags;
+}
+
 // The recipient's items, as the classic page lists them: name, quantity
 // and amount, a product that cannot go to this address marked, with the
 // link that takes it out of the cart.
@@ -273,7 +286,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         foreach ($methods as $m) {
             $mid = (int)$m['id'];
             $t = $row_tree;
-            _eo_apply_visibility_bindings($t, array('shipping_method_discounted' => !empty($m['discounted'])));
+            _eo_apply_visibility_bindings($t, pg_sm_row_flags($sm_flags, $m));
             _pg_member_edit_control($t, 'shipping_method', function (&$node) use ($mid) {
                 _pg_member_set_attr($node, 'value', (string)$mid);
             });

@@ -64,6 +64,16 @@ function test_shipping_method_widget_flags()
 	pg_assert_false($f['has_shipping_methods'] || $f['no_shipping_methods'] || $f['has_arrival_date'], 'the form blocks need a recipient');
 }
 
+function test_shipping_method_widget_row_flags()
+{
+	$sm = pg_sm_flags(true, true, 2, true);
+	$row = pg_sm_row_flags($sm, array('id' => 5, 'discounted' => true));
+	pg_assert_true($row['shipping_method_discounted'], 'the row flag');
+	pg_assert_true($row['has_arrival_date'] && $row['is_multi_recipient'] && $row['has_several_shipping_methods'], 'the widget flags hold inside a row too');
+	$row = pg_sm_row_flags($sm, array('id' => 6, 'discounted' => false));
+	pg_assert_false($row['shipping_method_discounted'], 'a method no offer lowers');
+}
+
 function test_shipping_method_widget_registered()
 {
 	$labels = pg_sw_type_labels();
