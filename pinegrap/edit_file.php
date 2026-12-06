@@ -1043,7 +1043,13 @@ $liveform->remove_form('edit_file');
     }
 
     // SVG → RASTER CONVERSION
-    if (!empty($_POST['convert_svg_raster']) && !empty($_POST['svg_convert_data'])) {
+    //
+    // The screen draws it for an SVG and sends the picture only with Save or
+    // Save & Return; the replace goes on through that save below.
+    $save_pressed = (!empty($_POST['submit_save']) || !empty($_POST['submit_save_and_return']));
+    $saved_notice = lang('The file was edited successfully.');
+
+    if ($save_pressed && ($stored_file_extension === 'svg') && !empty($_POST['convert_svg_raster']) && !empty($_POST['svg_convert_data'])) {
         $data_url = $_POST['svg_convert_data'];
 
         // Validate data URL format — only accept PNG, JPEG or WebP
@@ -1109,28 +1115,24 @@ $liveform->remove_form('edit_file');
             }
 
             @unlink(FILE_DIRECTORY_PATH . '/' . $row['name']);
-            $new_size = filesize($new_path);
-
-            db("UPDATE files SET
-                name      = '" . escape($new_name) . "',
-                type      = '" . escape($target_ext) . "',
-                size      = '" . escape($new_size) . "',
-                timestamp = UNIX_TIMESTAMP()
-                WHERE id  = '" . $file_id . "'");
-
-            pg_audit_record('update', 'files', (int) $file_id, $audit_before);
+            clearstatcache(true, $new_path);
 
             log_activity(lang(array('string' => 'file ({var:1}) was converted to {var:2}', 'vars' => array($name, strtoupper($target_ext)))), $_SESSION['sessionusername']);
 
-            $liveform_redirect = new liveform('edit_file');
-            $liveform_redirect->add_notice(lang('SVG was converted successfully.'));
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . urlencode($_POST['id']) . '&send_to=' . urlencode(pg_send_to_url('')));
-            exit();
+            // The save below stores the raster under its name and type with
+            // the form's other fields (folder, description, design flag),
+            // and the site settings that named the SVG follow it. With the
+            // SVG gone from the disk, its rename there is skipped.
+            $name = $new_name;
+            $file_path = $new_path;
+            $file_extension = $target_ext;
+            $sql_size = "size = '" . (int) filesize($new_path) . "',";
+            $saved_notice = lang('SVG was converted successfully.');
         }
     }
 
     // SAVE / SAVE & RETURN
-    if (!empty($_POST['submit_save']) || !empty($_POST['submit_save_and_return'])) {
+    if ($save_pressed) {
         // Under another name the signing key would be served.
         if (($name !== $row['name']) && pg_file_withheld($row['name'])) {
             output_error(lang('Access denied'));
@@ -1216,7 +1218,7 @@ $liveform->remove_form('edit_file');
 
         if (!empty($_POST['submit_save']) && ($_POST['submit_save'] ?? '') === 'Save') {
             $liveform = new liveform('edit_file');
-            $liveform->add_notice(lang('The file was edited successfully.'));
+            $liveform->add_notice($saved_notice);
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . urlencode($_POST['id']) . '&send_to=' . urlencode(pg_send_to_url('')));
             exit();
         } elseif (!empty($_POST['submit_save_and_return']) && ($_POST['submit_save_and_return'] ?? '') === 'Save & Return') {
@@ -1226,7 +1228,7 @@ $liveform->remove_form('edit_file');
             $notice_form = pg_redirect_notice_form($location);
             if ($notice_form !== '') {
                 $liveform = new liveform($notice_form);
-                $liveform->add_notice(lang('The file was edited successfully.'));
+                $liveform->add_notice($saved_notice);
             }
             header('Location: ' . URL_SCHEME . HOSTNAME . $location);
             exit();

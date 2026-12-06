@@ -54,3 +54,27 @@ function test_edit_file_destination_folder_is_checked_and_stored_as_checked()
 	pg_assert_contains('($folder_id <= 0)', $source, 'no file without a folder');
 	pg_assert_same(2, substr_count($source, "\$_POST['folder']"), 'the posted folder is read only there');
 }
+
+// Replacing an SVG with its PNG, JPEG or WebP goes on through the save: the
+// name, folder, description and design flag typed beside it are stored, and
+// the site settings that named the SVG (logo, icon) follow the new name. The
+// replace used to write its own row and leave, dropping all of that.
+function test_edit_file_svg_replace_goes_on_through_the_save()
+{
+	$source = edit_file_save_source();
+	$start = strpos($source, '// SVG → RASTER CONVERSION');
+	$replace = strpos($source, '// Overwrite: replace SVG');
+	$save = strpos($source, '// SAVE / SAVE & RETURN');
+
+	pg_assert_true(($start !== false) && ($replace > $start) && ($save > $replace), 'the conversion block is found');
+
+	$block = substr($source, $start, $replace - $start);
+	$branch = substr($source, $replace, $save - $replace);
+
+	pg_assert_contains("\$stored_file_extension === 'svg'", $block, 'only an SVG is converted');
+	pg_assert_contains('$save_pressed', $block, 'only on Save and Save & Return, as the screen sends it');
+	pg_assert_true(strpos($branch, 'UPDATE files') === false, 'no row of its own');
+	pg_assert_true(strpos($branch, 'exit();') === false, 'no redirect of its own');
+	pg_assert_contains('$sql_size = ', $branch, 'the save stores the new size');
+	pg_assert_contains('$file_extension = $target_ext;', $branch, 'and the new type');
+}
