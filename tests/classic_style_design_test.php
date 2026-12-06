@@ -212,3 +212,15 @@ function test_classic_style_folder_page_tree()
 	pg_assert_same(pg_classic_style_page_tree(array(), 3, 'Frame'), $plain, 'no classes: the style\'s own page tree');
 	pg_assert_same(array('cssClass' => 'x'), pg_classic_style_folder_page_tree(pg_di_root(array()), 'x')['props'], 'a root with no class');
 }
+
+// A classic style listed on the designer home (a page of it has a tree) opens
+// without ?classic=1 and its editor posts the row's framework key, Bootstrap 5
+// for a classic row. The converting save marks it 'legacy' whatever is posted:
+// a Bootstrap 5 design drops the activated theme its pages printed and loads
+// Bootstrap 5 over the pages that still draw the style's code.
+function test_classic_style_converting_save_marks_legacy()
+{
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_true(strpos($src, "pg_classic_style_mark_design(\$style_id, 'legacy', ") !== false, 'the converting save marks the design legacy');
+	pg_assert_true(strpos($src, "pg_classic_style_mark_design(\$style_id, \$style_data['framework']") === false, 'not the posted framework');
+}

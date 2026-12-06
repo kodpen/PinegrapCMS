@@ -3856,11 +3856,14 @@ function pg_designer_screen_post($ctx)
             $style_data['look'], $style_data['palette'], $user['id']);
         if ($sd_vars_saved !== true) $warnings[] = $sd_vars_saved;
         // An update never changes a design's framework; a converted style
-        // takes the one the editor opened it with (custom: the theme keeps
-        // its own Bootstrap and scripts).
+        // is always 'legacy' (no framework files, the activated theme its
+        // classic head printed stays). The posted key is not read: a classic
+        // style opened from the designer home (no ?classic=1) posts its
+        // row's key, Bootstrap 5, which would drop the theme and load
+        // Bootstrap 5 over the pages still drawing the style's code.
         if ($converting) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_style_design.php');
-            pg_classic_style_mark_design($style_id, $style_data['framework'], $_SESSION['sessionusername']);
+            pg_classic_style_mark_design($style_id, 'legacy', $_SESSION['sessionusername']);
         }
     }
 
