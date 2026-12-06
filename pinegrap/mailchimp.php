@@ -26,6 +26,8 @@ if (!defined('PG_INIT_LOADED')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/mailchimp_sync.php');
+
 // Get MailChimp settings from the DB and create global constants that various functions will use.
 
 function mailchimp_init() {
@@ -142,16 +144,16 @@ function mailchimp_sync_products() {
     }
 
     // Get current products in MailChimp, so we can determine if we need to create or update.
-    // The count query string parameter is necessary so MailChimp will respond with all products.
+    // Every page is read: a product past the first page would otherwise be posted again, and
+    // MailChimp refuses a product id it already has, which stopped every later sync.
 
-    $response = mailchimp_request(array(
-        'path' => '/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/products?count=999999'));
+    $response = mailchimp_request_all('/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/products', 'products');
 
     if ($response['status'] == 'error') {
         return $response;
     }
 
-    $mailchimp_products = $response['mailchimp_response']['products'];
+    $mailchimp_products = $response['items'];
 
     // Get the primary catalog detail page name, so we can prepare a URL for each product. We don't
     // have a good way of determining which catalog detail page is the primary one, so for now, we
@@ -223,7 +225,7 @@ function mailchimp_sync_products() {
 
             $variant = array();
             $variant['id'] = $product['id'];
-            $variant['title'] = $product['short_description'];
+            $variant['title'] = pg_mailchimp_title($product['short_description'], $product['name']);
             $variant['url'] = $mailchimp_product['url'];
             $variant['sku'] = $product['name'];
             $variant['price'] = sprintf("%01.2lf", $product['price'] / 100);
@@ -305,7 +307,7 @@ function mailchimp_sync_products() {
 
         $variant = array();
         $variant['id'] = $product['id'];
-        $variant['title'] = $product['short_description'];
+        $variant['title'] = pg_mailchimp_title($product['short_description'], $product['name']);
         $variant['url'] = $url . encode_url_path($product['address_name']);
         $variant['sku'] = $product['name'];
         $variant['price'] = sprintf("%01.2lf", $product['price'] / 100);
@@ -356,7 +358,7 @@ function mailchimp_sync_products() {
 
             $mailchimp_product = array();
             $mailchimp_product['id'] = 'p-' . $product['id'];
-            $mailchimp_product['title'] = $product['short_description'];
+            $mailchimp_product['title'] = pg_mailchimp_title($product['short_description'], $product['name']);
             $mailchimp_product['handle'] = $product['address_name'];
             $mailchimp_product['url'] = $url . encode_url_path($product['address_name']);
             $mailchimp_product['description'] = $product['short_description'];
@@ -507,27 +509,25 @@ function mailchimp_sync_orders() {
 
     // Get current products in MailChimp, so for each order item, we can check if a product
     // already exists or if we need to create one, because MailChimp requires that a product exist
-    // before adding a line item.  The count query string parameter is necessary so MailChimp will
-    // respond with all products.
+    // before adding a line item.  Every page of the store's products is read.
 
-    $response = mailchimp_request(array(
-        'path' => '/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/products?count=999999'));
+    $response = mailchimp_request_all('/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/products', 'products');
 
     if ($response['status'] == 'error') {
         return $response;
     }
 
-    $mailchimp_products = $response['mailchimp_response']['products'];
+    $mailchimp_products = $response['items'];
 
     // Check if there is a SELF_GIFT merge field, so we know if we need to deal with updating
     // that field for the member for each order.  The merge field is used in order to remember
     // if a customer has ordered for him/herself (S), a gift recipient (G), or both (B).
 
-    $response = mailchimp_request(array(
-        'path' => '/lists/' . MAILCHIMP_LIST_ID . '/merge-fields?fields=merge_fields.tag&count=999999'));
+    $response = mailchimp_request_all('/lists/' . MAILCHIMP_LIST_ID . '/merge-fields?fields=merge_fields.tag,total_items', 'merge_fields');
 
-    $merge_fields = $response['mailchimp_response']['merge_fields'];
-    
+    // A refused request was logged and mailed; the orders are still synced, without SELF_GIFT.
+    $merge_fields = $response['items'];
+
     $self_gift_field = array_finder($merge_fields, 'tag', 'SELF_GIFT');
 
     require_once(dirname(__FILE__) . '/get_product_group_for_product.php');
@@ -812,9 +812,13 @@ function mailchimp_sync_orders() {
             GROUP BY order_items.product_id
             ORDER BY order_items.id ASC");
 
-        // If there are no order items for this order, then skip to the next order.  This should not
-        // happen unless the db is corrupted.  This just prevents an error from MailChimp.
+        // An order with no line to send (only recurring items that start after the order date,
+        // or a damaged order) is not posted, because MailChimp refuses an order without lines.
+        // It is marked as synced: left unmarked it was read again by every run and, with Limit
+        // Sync, such orders took the places of the orders after them in every batch.
         if (!$items) {
+            db("UPDATE orders SET mailchimp_sync_timestamp = '" . e($timestamp) . "'
+                WHERE id = '" . e($order['id']) . "'");
             continue;
         }
 
@@ -935,6 +939,23 @@ function mailchimp_sync_orders() {
             'path' => '/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/orders',
             'data' => $mailchimp_order));
 
+        // A refused post of an order MailChimp already has (a run that stopped after posting
+        // it and before marking it) is the order synced: without this check the refusal stopped
+        // every later run at the same order.
+        if ($response['status'] == 'error' and isset($response['mailchimp_response']['status'])
+            and $response['mailchimp_response']['status'] == 400
+        ) {
+
+            $existing = mailchimp_request(array(
+                'path' => '/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/orders/' .
+                    rawurlencode($order['id']) . '?fields=id',
+                'quiet' => true));
+
+            if ($existing['status'] == 'success') {
+                $response = $existing;
+            }
+        }
+
         if ($response['status'] == 'error') {
 
             // If MailChimp responded with a 400 Invalid Resource error, then there is probably
@@ -944,7 +965,8 @@ function mailchimp_sync_orders() {
             // MailChimp won't allow addresses like "example.@example.com" and "spam@example.com".
 
             if (
-                $response['mailchimp_response']['status'] == 400
+                isset($response['mailchimp_response']['status'], $response['mailchimp_response']['title'])
+                and $response['mailchimp_response']['status'] == 400
                 and $response['mailchimp_response']['title'] == 'Invalid Resource'
             ) {
 
@@ -1217,6 +1239,37 @@ function mailchimp_request($request) {
     return array(
         'status' => 'success',
         'mailchimp_response' => $response);
+}
+
+// Read every page of a MailChimp list (pg_mailchimp_page_path()). Answers the request's error,
+// or success with 'items' holding the rows under $list_key of all pages.
+
+function mailchimp_request_all($path, $list_key) {
+
+    $items = array();
+    $offset = 0;
+
+    while ($offset !== null) {
+
+        $response = mailchimp_request(array('path' => pg_mailchimp_page_path($path, $offset)));
+
+        if ($response['status'] == 'error') {
+            $response['items'] = array();
+            return $response;
+        }
+
+        $answer = $response['mailchimp_response'];
+
+        if (is_array($answer) && isset($answer[$list_key]) && is_array($answer[$list_key])) {
+            $items = array_merge($items, $answer[$list_key]);
+        }
+
+        $offset = pg_mailchimp_next_offset($answer, $list_key, $offset);
+    }
+
+    return array(
+        'status' => 'success',
+        'items' => $items);
 }
 
 // Used to send an email to a technical contact when a MailChimp error happens.
