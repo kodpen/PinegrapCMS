@@ -37,13 +37,14 @@ function test_list_table_phone_card_value_wraps()
 	pg_assert_true(($phone !== false) && ($rule !== false) && ($rule > $phone), 'a nowrap cell wraps inside the phone card block');
 }
 
-// The Planning board's bar has no search to give way: on a phone it wraps
-// rather than push "Filter" past the screen's edge.
-function test_list_table_phone_board_bar_wraps()
+// The Planning board's bar has no search to give way: on a phone it keeps
+// one row, New task, Clashes and "Filter" going into "⋯" (board T6).
+function test_list_table_phone_board_bar_one_row()
 {
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js');
 
-	pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar ws-bar-wraps');", $js, 'the board marks its bar');
-	pg_assert_contains("  .pg-toolbar.ws-bar.ws-bar-wraps {\n    flex-wrap: wrap;\n    row-gap: 8px;\n  }", $css, 'a marked bar wraps on a phone');
+	pg_assert_contains("var bar = el('nav', 'pg-toolbar ws-bar ws-bar-board');", $js, 'the board marks its bar');
+	pg_assert_true(strpos($css, 'ws-bar-wraps') === false, 'no bar wraps to a second line');
+	pg_assert_contains("  .ws-bar-board > .ws-bar-filter {\n    display: none;\n  }", $css, '"Filter" leaves the line on a phone');
 }

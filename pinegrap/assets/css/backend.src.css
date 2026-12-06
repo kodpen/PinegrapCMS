@@ -26247,26 +26247,78 @@ button.ws-cal-more {
     display: none;
   }
 }
-/* Hidden from 576 px; the panel's .pg-button sets a display of its own. */
-.ws-mycal-screen .ws-mycal-fab {
-  display: none;
-}
 @media (max-width: 575.98px) {
-  /* The Work Calendar is reached from the Workspace menu's Tools. */
+  /* New plan is the round icon button at the bar's start; the Work
+     Calendar is reached from the Workspace menu's Tools. */
   .ws-mycal-screen .ws-bar > [data-ws-new-plan],
   .ws-mycal-screen .ws-bar > [data-ws-work-calendar] {
     display: none;
   }
-  .ws-mycal-screen .ws-mycal-fab {
-    display: inline-flex;
-    position: fixed;
-    right: 16px;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    z-index: 1010;
+}
+/* The calendars' and the Planning Board's bars in the rounder look (boards
+   T6 and T7): each stays one row at 375 px, the month's name or the range
+   cut with three dots before a control is. */
+.ws-bar-frame.pg-round .ws-bar .ws-cal-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The Work Calendar's "Filter" is a round icon button at every width (its
+   word for screen readers), a pill of the same height while it carries a
+   count. */
+.ws-bar-cal .ws-bar-filter-button {
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--pg-icon-button-round);
+  height: var(--pg-icon-button-round);
+  padding-block: 0;
+  padding-inline: 7px;
+}
+.ws-bar-cal .ws-bar-filter-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The board's "⋯" carries the clash count as a badge on its corner. */
+.ws-bar-board-more {
+  position: relative;
+}
+.ws-bar-board-more > .ws-bar-count {
+  position: absolute;
+  top: -4px;
+  inset-inline-end: -4px;
+}
+@media (max-width: 575.98px) {
+  .ws-bar-cal .ws-bar-filter-button {
+    min-width: var(--pg-icon-button-touch);
+    height: var(--pg-icon-button-touch);
   }
-  /* Room under the last line for the floating New plan. */
-  .ws-mycal-screen .ws-mycal {
-    margin-bottom: 64px;
+  /* "Filter" of the board is in "⋯"; its box opens under "⋯", which ends
+     the row. */
+  .ws-bar-board > .ws-bar-filter {
+    display: none;
+  }
+  .ws-bar-board > .ws-bar-board-more {
+    margin-inline-start: auto;
+  }
+  /* My calendar's views keep their width: the month's name gives way. */
+  .ws-mycal-screen .ws-bar > .ws-bar-views {
+    flex: none;
+  }
+  .ws-mycal-screen .ws-bar .ws-cal-title {
+    margin-inline: 0;
+  }
+}
+/* Under a 400 px bar (a 375 px phone) the four controls leave the name no
+   room for a word and its dots: it leaves the row rather than show a
+   sliver. */
+@container ws-bar (max-width: 400px) {
+  .ws-mycal-screen .ws-bar .ws-cal-title {
+    display: none;
   }
 }
 .ws-cal-day.ws-cal-chosen {
@@ -30287,14 +30339,6 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-pane .ws-cb-picker,
 .ws-wt-board .ws-cb-picker {
     display: none;
-}
-/* A floating button on a phone (My calendar's New plan) stands over the
-   page's end: the panel footer keeps room for it under its last line, so
-   the button never covers the version text. */
-@media (max-width: 575.98px) {
-  html:has(.ws-mycal-screen .ws-mycal-fab:not(.d-none)) #footer {
-    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-  }
 }
 .ws-cb-cols {
     display: flex;
@@ -41906,13 +41950,6 @@ textarea.pg-campaign-text {
      the bar stays over the empty card of a screen with no note. */
   #ws-root.ws-nb-open > .ws-bar-frame:not(.ws-bar-none) {
     display: none;
-  }
-  /* A bar with no search (the Planning board) has nothing that gives way:
-     its main action, the week's steps, Clashes and "Filter" need about
-     400 px, so it wraps rather than run past a 390 px screen. */
-  .pg-toolbar.ws-bar.ws-bar-wraps {
-    flex-wrap: wrap;
-    row-gap: 8px;
   }
 }
 

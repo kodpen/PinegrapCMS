@@ -34,6 +34,6 @@ The phone block in `backend.src.css` sets `min-width: 0`,
 `--ws-board-person: 7.25rem` and `--ws-board-day: 6.25rem`. The `min(11rem, …)`
 keeps the person column at 7.25rem there instead of forcing 11rem.
 
-## Why does the board's toolbar wrap on a phone?
-- Its bar (`startBoard()`, `assets/js/workspace.js`) has no search to give way: Add to the plan, New task, the week's steps, Clashes and "Filter" need about 400 px, and at 390 px "Filter" stood 16 px past the screen, the page scrolling sideways (bug hunt, #13122).
-- The bar carries `ws-bar-wraps`; below 576 px `.pg-toolbar.ws-bar.ws-bar-wraps` wraps with an 8 px row gap, so "Filter" takes a second line. Other bars keep "never a second row". Pinned by `tests/list_table_phone_label_test.php`.
+## How does the board's toolbar fit a phone?
+- Its bar (`startBoard()`, `assets/js/workspace.js`) has no search to give way: at 390 px "Filter" once stood 16 px past the screen (#13122), then the bar wrapped to two lines (`ws-bar-wraps`).
+- Since RL13 it is one row under 576 px: the round "Add to the plan", the week's steps and "⋯" with New task, Clashes and "Filter" (`workspace-calendars-rounder-look.md`). `ws-bar-wraps` is gone; pinned by `tests/list_table_phone_label_test.php`.

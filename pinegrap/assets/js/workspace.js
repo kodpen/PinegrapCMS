@@ -29032,22 +29032,35 @@
         // New task; the week's arrows and "Today", the range, 1 week or 2
         // weeks; then "Just me", the agents toggle, Clashes with its count
         // and "Filter" (department, priority).
-        // ws-bar-wraps: no search gives way on this bar, so on a phone its
-        // right-hand part takes a second line instead of leaving the screen.
-        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-wraps');
-        var frame = el('div', 'ws-bar-frame');
+        // Under 576 px one row (board T6 of the rounder look): Add to the
+        // plan as the round filled icon button, the week's steps, then "⋯"
+        // with New task, Clashes and "Filter".
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-board');
+        var frame = el('div', 'ws-bar-frame pg-round');
         var wrap = el('div', 'ws-board-wrap');
         var legend = el('div', 'd-flex flex-wrap gap-5 small fg-secondary mt-3');
 
         frame.appendChild(bar);
         root.appendChild(frame);
 
-        var addEvent = lookButton('pg-button pg-button-fill', t('add_plan_item'), 'bi-calendar-plus');
-        addEvent.addEventListener('click', function () { eventForm(null, {}, load); });
+        function addPlanItem() {
+            eventForm(null, {}, load);
+        }
+
+        function newTask() {
+            taskDrawer.open(0, {}, load);
+        }
+
+        var addEvent = lookButton('pg-button pg-button-fill d-none sm:d-inline-flex', t('add_plan_item'), 'bi-calendar-plus');
+        addEvent.addEventListener('click', addPlanItem);
         bar.appendChild(addEvent);
 
-        var addTask = barLabel(lookButton('pg-button pg-button-quiet', t('new_task'), 'bi-check2-square'));
-        addTask.addEventListener('click', function () { taskDrawer.open(0, {}, load); });
+        var addEventRound = button('pg-icon-button pg-icon-button-fill ws-bar-new sm:d-none', '', 'bi-plus-lg', t('add_plan_item'));
+        addEventRound.addEventListener('click', addPlanItem);
+        bar.appendChild(addEventRound);
+
+        var addTask = barLabel(lookButton('pg-button pg-button-quiet d-none sm:d-inline-flex', t('new_task'), 'bi-check2-square'));
+        addTask.addEventListener('click', newTask);
         bar.appendChild(addTask);
 
         function shift(days) {
@@ -29099,7 +29112,7 @@
         bar.appendChild(agents);
 
         // Clashes of the two weeks its drawer lists, counted after each load.
-        var conflicts = barLabel(lookButton('pg-button pg-button-quiet', t('conflicts'), 'bi-exclamation-triangle'));
+        var conflicts = barLabel(lookButton('pg-button pg-button-quiet d-none sm:d-inline-flex', t('conflicts'), 'bi-exclamation-triangle'));
         var conflictCount = el('span', 'ws-bar-count');
 
         conflictCount.hidden = true;
@@ -29134,6 +29147,33 @@
             onChange: load
         });
         bar.appendChild(filter.slot);
+
+        // "⋯" of a phone: New task, Clashes and "Filter", each with its icon
+        // and its word; the clash count is its badge.
+        var more = menuButton(button('pg-icon-button ws-more ws-bar-board-more sm:d-none', '', 'bi-three-dots', t('more')));
+        var moreCount = el('span', 'ws-bar-count');
+        var filterOpener = filter.slot.querySelector('.ws-bar-filter-button');
+
+        moreCount.hidden = true;
+        moreCount.setAttribute('aria-hidden', 'true');
+        more.appendChild(moreCount);
+
+        // The box of "Filter" opens under "⋯" while "Filter" is off the line.
+        filterOpener.getBoundingClientRect = function () {
+            return more.offsetParent ? more.getBoundingClientRect() : Element.prototype.getBoundingClientRect.call(filterOpener);
+        };
+
+        more.addEventListener('click', function (event) {
+            var box = more.getBoundingClientRect();
+
+            event.stopPropagation();
+            ctxMenu(Math.max(8, box.right - 220), box.bottom + 4, [
+                { icon: 'bi-check2-square', label: t('new_task'), action: newTask },
+                { icon: 'bi-exclamation-triangle', label: t('conflicts'), action: showConflicts },
+                { icon: 'bi-funnel', label: t('bar_filter'), action: function () { filterOpener.click(); } }
+            ]);
+        });
+        bar.appendChild(more);
         root.appendChild(filter.tags);
         root.appendChild(wrap);
         root.appendChild(legend);
@@ -29178,9 +29218,13 @@
                     conflictCount.textContent = String(number);
                     conflictCount.hidden = !number;
                     conflicts.setAttribute('aria-label', number ? t('conflicts_count', number) : t('conflicts'));
+                    moreCount.textContent = String(number);
+                    moreCount.hidden = !number;
+                    more.setAttribute('aria-label', number ? t('more') + ', ' + t('conflicts_count', number) : t('more'));
                 }
             }).catch(function () {
                 conflictCount.hidden = true;
+                moreCount.hidden = true;
             });
         }
 
@@ -29566,9 +29610,10 @@
         // One line (board S2 of plans/workspace-interface): the month's
         // arrows and "This month", the month's name; Tasks, Conversations
         // and Plan items as pressed segments; then the agents toggle and
-        // "Filter" (person, department, priority, status).
-        var bar = el('nav', 'pg-toolbar ws-bar');
-        var frame = el('div', 'ws-bar-frame');
+        // "Filter" (person, department, priority, status). "Figures" and
+        // "Filter" are round icon buttons (board T7 of the rounder look).
+        var bar = el('nav', 'pg-toolbar ws-bar ws-bar-cal');
+        var frame = el('div', 'ws-bar-frame pg-round');
         var layout = el('div', 'row g-7');
         var mainCol = el('div', 'xl:col-9');
         var sideCol = el('div', 'xl:col-3');
@@ -29668,6 +29713,8 @@
         [personSelect, dept, priority, statusFilter].forEach(function (control) {
             control.addEventListener('change', filter.refresh);
         });
+        // Its word is off the line at every width: the name is the title.
+        filter.slot.querySelector('.ws-bar-filter-button').title = t('bar_filter');
         bar.appendChild(filter.slot);
         root.appendChild(filter.tags);
         root.appendChild(layout);
