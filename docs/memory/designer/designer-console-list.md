@@ -4,11 +4,11 @@ description: Page Design Studio bottom panel, the Console tab's list (BP2): the 
 ---
 
 ## Where does the Console stand?
-- A tab "Console" beside "Styles" in the third part's head, in every form of the panel (`_sdBpTab()` keeps `console` in all three). With three parts the head shows the tabs "Styles", "Console"; shut or docked it shows its name and the Console is not drawn. Plan designer-bottom-panel, step BP2 (#13791).
+- A tab "Console" beside "Styles" in the third part's head, in every form of the panel (`_sdBpTab()` keeps `console` in all three). With three parts the head shows the tabs "Styles", "Console"; shut it shows its name. Plan designer-bottom-panel, step BP2 (#13791).
 - Its tools row (`#sd-console-tools`): the filter "All", "Errors", "Warnings", each with its count, and Clear (`bi-ban`, the word in its tip). Its list is `#sd-bp-console`, drawn only while it can be seen (`_sdPanelDefer('console')`, painted again by `_sdPanelsFlush()`).
 - The tab carries the count of errors in red (`#sd-console-count`, hidden at 0).
 - Its rules are their own source, `assets/css/style_designer_console.css` (in `@layer custom`, listed after `style_designer.css`). The script stays in the core: the hook is written into every canvas document as it is created.
-- Its line: `designer-console-line.md`.
+- Its line: `designer-console-line.md`; the count outside the tab and the docked form: `designer-console-count.md`.
 
 ## How are the page's messages caught?
 - `_sdConsoleHook()` is written as the canvas document's first script after the motion shim (`_sdConsoleHookScript()` in `_sdInitCanvasDoc()`), named `pg-console-hook.js` so its frames are skipped in a caller's place. Its helpers `_sdConsoleArgText()` and `_sdConsoleStackFrame()` go in as arguments: the canvas runs the functions' own text, so they read nothing outside themselves.
