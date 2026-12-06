@@ -238,6 +238,30 @@ function test_guarded_frame_mail_policy()
 	pg_assert_true(in_array('Content-Security-Policy: ' . pg_guarded_frame_policy('mail', 'abc', true), pg_guarded_frame_headers('mail', 'abc', true), true));
 }
 
+// A mail's own picture moved to the object store is answered by a redirect
+// to the store (get_file.php), which the picture policy must allow.
+function test_guarded_frame_mail_policy_names_the_file_store()
+{
+	$policy = guarded_frame_test_directives(pg_guarded_frame_policy('mail', 'n0nce', false, array('https://files.example.com')));
+
+	pg_assert_same("'self' data: https://files.example.com", $policy['img-src'], 'the store\'s answer to a redirected kept file');
+
+	$shown = guarded_frame_test_directives(pg_guarded_frame_policy('mail', 'n0nce', true, array('https://files.example.com')));
+
+	pg_assert_same("'self' data: https: http:", $shown['img-src'], 'pictures shown already cover the store');
+	pg_assert_same(pg_guarded_frame_policy('static', 'n0nce'), pg_guarded_frame_policy('static', 'n0nce', false, array('https://files.example.com')), 'only the mail mode names it');
+	pg_assert_same(pg_guarded_frame_policy('script', 'n0nce'), pg_guarded_frame_policy('script', 'n0nce', false, array('https://files.example.com')), 'never a live page');
+
+	foreach (array("https://a.example.com 'unsafe-inline'", "https://a.example.com; script-src *", '*', 'https:', 'javascript:alert(1)', 'https://a.example.com/path', '') as $bad) {
+		pg_assert_same("'self' data:", guarded_frame_test_directives(pg_guarded_frame_policy('mail', 'n0nce', false, array($bad)))['img-src'], 'not an origin: ' . $bad);
+	}
+
+	pg_assert_same('https://bucket.s3.example.com:9000', pg_guarded_frame_origin('https://Bucket.S3.example.com:9000'));
+	pg_assert_same('http://127.0.0.1:9000', pg_guarded_frame_origin('http://127.0.0.1:9000'));
+	pg_assert_same('', pg_guarded_frame_origin('ftp://files.example.com'));
+	pg_assert_true(in_array('Content-Security-Policy: ' . pg_guarded_frame_policy('mail', 'abc', false, array('https://files.example.com')), pg_guarded_frame_headers('mail', 'abc', false, array('https://files.example.com')), true), 'the header carries it');
+}
+
 function test_guarded_frame_mail_sandbox_attributes()
 {
 	pg_assert_same('allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox', pg_guarded_frame_panel_sandbox('mail'));
@@ -272,4 +296,47 @@ function test_guarded_frame_shell_mail_mode()
 	pg_assert_true(strpos($script, 'a.setAttribute("target","_blank")') !== false, 'links open a new tab');
 	pg_assert_true(strpos($script, 'rel","noopener noreferrer"') !== false);
 	pg_assert_false(strpos(pg_guarded_frame_shell_script('static'), 'dress(') !== false, 'the static mode is not dressed');
+}
+
+// An anchor link of a live page jumps within it: "#name" in a srcdoc
+// document would load the shell's address, which frame-src 'none' blocks
+// into an error page. Under Node, with stand-in windows.
+function test_guarded_frame_reporter_keeps_anchor_links_in_the_page()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$reporter = preg_replace('#^<script>|</script>$#', '', pg_guarded_frame_reporter());
+	$script = "'use strict';\nvar clicks = [];\n"
+		. "var window = {parent: {postMessage: function () {}}, addEventListener: function (t, f) { if (t === 'click') { clicks.push(f); } }};\n"
+		. "var document = {documentElement: {getBoundingClientRect: function () { return {height: 10}; }}};\n"
+		. "var location = {href: 'about:srcdoc'};\n"
+		. "function a(href, target) { var at = {href: href}; if (target) { at.target = target; } var n = {getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(at, k) ? at[k] : null; }};"
+		. " n.closest = function () { return n; }; return n; }\n"
+		. $reporter . "\n"
+		. "function click(node, prevented) { var e = {target: node, defaultPrevented: !!prevented, stopped: false, preventDefault: function () { e.stopped = true; }};"
+		. " location.href = 'about:srcdoc'; clicks.forEach(function (f) { f(e); }); return [e.stopped, location.href]; }\n"
+		. "console.log(JSON.stringify([clicks.length, click(a('#end')), click(a('#')), click(a('#end', '_SELF')), click(a('https://example.com/')),"
+		. " click(a('#end', '_blank')), click(a('#end'), true), click({closest: function () { return null; }})]));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgguardedanchor');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+
+	pg_assert_true(is_array($answer), 'Node printed JSON: ' . implode("\n", $out));
+	pg_assert_same(1, $answer[0], 'one click listener');
+	pg_assert_same(array(true, 'about:srcdoc#end'), $answer[1], 'an anchor jumps within the page');
+	pg_assert_same(array(true, 'about:srcdoc#'), $answer[2], 'back to the top');
+	pg_assert_same(array(true, 'about:srcdoc#end'), $answer[3], 'the frame itself named');
+	pg_assert_same(array(false, 'about:srcdoc'), $answer[4], 'another address is the browser\'s');
+	pg_assert_same(array(false, 'about:srcdoc'), $answer[5], 'another target is the browser\'s');
+	pg_assert_same(array(false, 'about:srcdoc'), $answer[6], 'a click the page handled is left alone');
+	pg_assert_same(array(false, 'about:srcdoc'), $answer[7], 'not a link');
 }
