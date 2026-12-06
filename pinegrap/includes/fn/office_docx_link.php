@@ -126,7 +126,8 @@ function pg_office_docx_run_link($run, $rels)
  * @param string|null $xml    word/_rels/document.xml.rels; null when the file has none
  * @param bool        $strict whether the document is a strict one
  * @return array|null strict, dom (the relationships read), ids (taken), added (id => target);
- *                    null when the part cannot be read
+ *                    null when the part cannot be read; a save adds styles
+ *                    (pg_office_docx_link_style_ids())
  */
 function pg_office_docx_link_context($xml, $strict = false)
 {
@@ -238,13 +239,51 @@ function pg_office_docx_link_rels_xml($context)
 }
 
 /**
+ * The ids of a document's link character styles, lowercase: the styles
+ * whose built-in name is Hyperlink or FollowedHyperlink. Word writes the id
+ * in the document's language (a Turkish Word writes Kpr and zlenenKpr) but
+ * the name in English; the English ids are always among them.
+ *
+ * @param DOMDocument|null $styles word/styles.xml; null when it has none or cannot be read
+ * @return array list of ids
+ */
+function pg_office_docx_link_style_ids($styles)
+{
+    $ids = array('hyperlink', 'followedhyperlink');
+
+    if (!($styles instanceof DOMDocument)) {
+        return $ids;
+    }
+
+    foreach ($styles->getElementsByTagNameNS('*', 'style') as $style) {
+        $id = strtolower(pg_office_attr($style, 'styleId'));
+
+        if (($id === '') || in_array($id, $ids, true)) {
+            continue;
+        }
+
+        foreach ($style->childNodes as $name) {
+            if (($name instanceof DOMElement) && ($name->localName === 'name')
+                && in_array(strtolower(trim(pg_office_attr($name, 'val'))), array('hyperlink', 'followedhyperlink'), true)) {
+                $ids[] = $id;
+                break;
+            }
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * Takes the look of a link's character style (Hyperlink, FollowedHyperlink)
  * off a run that leaves its link, as a word processor's "Remove link" does.
  *
  * @param DOMElement $run
+ * @param array|null $styles pg_office_docx_link_style_ids(); null for the English ids
  */
-function pg_office_docx_link_style_off($run)
+function pg_office_docx_link_style_off($run, $styles = null)
 {
+    $styles = is_array($styles) ? $styles : pg_office_docx_link_style_ids(null);
     $properties = pg_office_docx_child($run, 'rPr');
 
     if ($properties === null) {
@@ -253,7 +292,7 @@ function pg_office_docx_link_style_off($run)
 
     $style = pg_office_docx_child($properties, 'rStyle');
 
-    if (($style !== null) && in_array(strtolower(pg_office_attr($style, 'val')), array('hyperlink', 'followedhyperlink'), true)) {
+    if (($style !== null) && in_array(strtolower(pg_office_attr($style, 'val')), $styles, true)) {
         $properties->removeChild($style);
 
         if (!$properties->hasChildNodes()) {
@@ -302,8 +341,9 @@ function pg_office_docx_link_runs($paragraph)
  * @param int              $end
  * @param SplObjectStorage $reached   the runs taken out are added
  * @param bool             $style_off whether the runs taken out lose the link style
+ * @param array|null       $styles    pg_office_docx_link_style_ids(); null for the English ids
  */
-function pg_office_docx_link_unwrap($paragraph, $start, $end, $reached, $style_off = true)
+function pg_office_docx_link_unwrap($paragraph, $start, $end, $reached, $style_off = true, $styles = null)
 {
     $inside = new SplObjectStorage();
 
@@ -361,7 +401,7 @@ function pg_office_docx_link_unwrap($paragraph, $start, $end, $reached, $style_o
 
                 if (($node instanceof DOMElement) && ($node->localName === 'r')) {
                     if ($style_off) {
-                        pg_office_docx_link_style_off($node);
+                        pg_office_docx_link_style_off($node, $styles);
                     }
 
                     $reached[$node] = true;
@@ -406,7 +446,8 @@ function pg_office_docx_run_child_text_length($run)
  */
 function pg_office_docx_paragraph_link($paragraph, $start, $end, $address, &$context, $reached)
 {
-    pg_office_docx_link_unwrap($paragraph, $start, $end, $reached, $address === false);
+    $styles = (is_array($context) && isset($context['styles'])) ? $context['styles'] : null;
+    pg_office_docx_link_unwrap($paragraph, $start, $end, $reached, $address === false, $styles);
 
     if ($address === false) {
         return;
