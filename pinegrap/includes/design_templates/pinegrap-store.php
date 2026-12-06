@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Design template "Online Store": a shop front. A home page that shows four
- * categories, each in a layout of its own (a grid, a list, a lookbook, a
+ * categories, each in a layout of its own (a grid, a pinned look, a lookbook, a
  * strip), a header whose menu opens the categories, the shop with its
  * filters, one product page for every product, the cart, checkout and the
  * order summary, the sign-in and account pages, a help page, a contact page
@@ -124,6 +124,12 @@ $fx = function ($node, $effect) {
 };
 $rise = function ($node, $stagger = 90) use ($fx) {
     return $fx($node, array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => $stagger));
+};
+// A widget's listing fades in as it scrolls into view; the motion sits on a
+// plain wrapper, as a widget's own tree is the widget's.
+$listing_in = function ($widget_node) use ($fx) {
+    return $fx(array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '', 'customName' => lang('Products')), 'children' => array($widget_node)),
+        array('effect' => 'fade', 'trigger' => 'view', 'duration' => 600));
 };
 // A part of a page the site search can point a result at (Search and SERP in
 // the editor's options): its anchor, the switch, and the topics a visitor
@@ -442,7 +448,7 @@ $section_header = function ($eyebrow, $title, $more_text = '', $more_href = '') 
 };
 
 // The four promises of the store, under the products.
-$benefits = function ($class = 'py-5 border-top') use ($el, $icon, $para, $container, $row, $col) {
+$benefits = function ($class = 'py-5 border-top') use ($el, $icon, $para, $container, $row, $col, $rise) {
     $item = function ($icon_name, $title, $text) use ($el, $icon, $para, $col) {
         return $col(array(
             $el('div', 'd-flex align-items-start gap-3', lang('Benefit'), array(
@@ -458,17 +464,17 @@ $benefits = function ($class = 'py-5 border-top') use ($el, $icon, $para, $conta
     };
     return $el('section', $class, lang('Benefits'), array(
         $container(array(
-            $row(array(
+            $rise($row(array(
                 $item('bi-truck', lang('Free shipping'), lang('On every order over $50, sent the same working day.')),
                 $item('bi-arrow-repeat', lang('Easy returns'), lang('Changed your mind? Send it back within 14 days.')),
                 $item('bi-shield-check', lang('Secure payment'), lang('Card details are encrypted and never stored by us.')),
                 $item('bi-headset', lang('Friendly support'), lang('A real person answers, on weekdays from 9 to 6.')),
-            ), '4'),
+            ), '4')),
         )),
     ));
 };
 
-// ── Product cards: four layouts for the home page's four categories ─────
+// ── Product cards: the layouts of the home page's category listings ─────
 
 // The product's name, linked to its page; the whole card is the link.
 $product_title = function ($tag, $class) use ($el, $link) {
@@ -504,29 +510,6 @@ $card_grid = function () use ($el, $col, $product_title, $product_picture, $pric
             )),
         )),
     ), '4', '3', '', '6');
-};
-
-// List: the picture beside the words, two to a row.
-$card_list = function () use ($el, $col, $product_title, $product_picture, $price, $add_to_cart, $heart) {
-    return $col(array(
-        $el('div', 'card h-100 border-0 bg-body-tertiary overflow-hidden', lang('Product Card'), array(
-            $heart(),
-            $el('div', 'row g-0 h-100 align-items-stretch', lang('Card Row'), array(
-                $el('div', 'col-5', lang('Picture'), array(
-                    $product_picture('ratio ratio-1x1 h-100'),
-                )),
-                $el('div', 'col-7', lang('Details'), array(
-                    $el('div', 'card-body d-flex flex-column h-100 p-3 p-lg-4', lang('Card Body'), array(
-                        $product_title('h3', 'h5 card-title mb-2'),
-                        $price('fw-bold mb-3'),
-                        $el('div', 'mt-auto position-relative z-2', lang('Button'), array(
-                            $add_to_cart(lang('Add to Cart'), 'primary', '', true),
-                        )),
-                    )),
-                )),
-            )),
-        )),
-    ), '6', '6');
 };
 
 // Lookbook: a square picture with the name and the price on a frosted
@@ -891,8 +874,9 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
 
 $pages = array();
 
-// Home: a campaign, the categories, the four categories' products each in
-// a layout of its own, and the store's promises.
+// Home, on the Online Store family: the campaign hero, the categories, the
+// four categories each in a layout of its own (a grid, the pinned look, a
+// lookbook, a strip), the blog, the Google reviews and the promises.
 $category_tiles = array();
 foreach ($categories as $key => $c) {
     $category_tiles[] = $el('a', 'col-6 col-lg-3 text-decoration-none link-body-emphasis', $c['title'], array(
@@ -908,6 +892,51 @@ foreach ($categories as $key => $c) {
     ), array('href' => $category_url($key)));
 }
 
+// The campaign hero's parts (Online Store: Campaign Hero, store-campaign):
+// a promise under the buttons, and a smaller offer beside the panel whose
+// words and category picture are one link to that category.
+$campaign_promise = function ($icon_name, $text) use ($el, $icon, $span) {
+    return $el('li', 'd-flex align-items-center gap-2', $text, array(
+        $icon($icon_name, ''),
+        $span($text, ''),
+    ));
+};
+$campaign_offer = function ($surface, $kicker, $kicker_class, $title, $more, $category, $alt) use ($el, $para, $heading, $span, $icon, $image, $category_url) {
+    return $el('a', 'flex-fill rounded-4 p-4 ' . $surface . ' text-decoration-none link-body-emphasis d-flex align-items-center gap-3', lang('Offer'), array(
+        $el('div', 'flex-grow-1', lang('Text'), array(
+            $para($kicker, 'small text-uppercase fw-semibold mb-1 ' . $kicker_class),
+            $heading('h3', $title, 'h4 fw-bold mb-2'),
+            $el('span', 'small fw-semibold d-inline-flex align-items-center gap-1', lang('Link Text'), array(
+                $span($more, ''),
+                $icon('bi-arrow-right', ''),
+            )),
+        )),
+        $image('{{product_group_image:' . $category . '}}', $alt, 'pg-store-offer-pic'),
+    ), array('href' => $category_url($category)));
+};
+
+// Online Store: Shop the Look (store-look), filled from the Home & Living
+// category: its picture with a numbered pin on each piece in it (hidden
+// from a screen reader, which reads the list), beside the same pieces with
+// their prices and the total. The catalog's product pictures have no
+// address a page can name, so each piece shows its category icon.
+$look_pin = function ($n) use ($span, $attr) {
+    return $span((string)$n, 'pg-store-pin pg-store-pin-' . $n . ' text-bg-primary', lang('Pin'), array('_attrs' => array($attr('aria-hidden', 'true'))));
+};
+$look_piece = function ($n, $icon_name, $title, $kind, $price) use ($el, $span, $icon, $heading, $para, $attr) {
+    return $el('li', 'd-flex align-items-center gap-3', $title, array(
+        $span((string)$n, 'pg-store-num text-bg-primary', lang('Number')),
+        $el('span', 'pg-store-thumb d-flex align-items-center justify-content-center fs-4 text-body-secondary', lang('Thumbnail'), array(
+            $icon($icon_name, ''),
+        ), array('_attrs' => array($attr('aria-hidden', 'true')))),
+        $el('div', 'flex-grow-1 min-w-0', lang('Text'), array(
+            $heading('h3', $title, 'h6 fw-semibold mb-0'),
+            $para($kind, 'small text-body-secondary mb-0'),
+        )),
+        $span($price, 'pg-store-price fw-semibold', lang('Price')),
+    ));
+};
+
 $pages[] = array(
     'key'              => 'home',
     'name'             => lang('home'),
@@ -915,45 +944,35 @@ $pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Electronics, home goods, fashion and sports gear, delivered to your door.'),
     'tree'             => $page(array(
-        // The campaign: a large panel in the palette's colour and two
-        // smaller ones beside it.
-        $el('section', 'py-4 py-lg-5', lang('Hero'), array(
+        // Online Store: Campaign Hero (store-campaign): the season's offer
+        // on a panel in the palette's colour with the three promises,
+        // beside this week's two offers, each opening a category. The panel
+        // rises on load, the offers fade in after it.
+        $el('section', 'py-4 py-lg-5', lang('Store Campaign'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'h-100 rounded-4 p-4 p-lg-5 text-bg-primary d-flex flex-column justify-content-center', lang('Campaign'), array(
-                            $el('span', 'badge rounded-pill text-bg-secondary align-self-start mb-3', lang('Badge'), array(), array('text' => lang('New season'))),
+                        $fx($el('div', 'h-100 rounded-4 p-4 p-lg-5 text-bg-primary d-flex flex-column justify-content-center', lang('Campaign'), array(
+                            $span(lang('New season'), 'badge text-bg-secondary align-self-start mb-3', lang('Badge')),
                             $heading('h1', lang('Everything you love, delivered to your door'), 'display-5 fw-bold mb-3'),
                             $para(lang('Fresh arrivals in every category, free shipping over $50 and returns within 14 days.'), 'lead mb-4'),
-                            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                            $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
                                 $link(lang('Shop Now'), '{{page:shop}}', 'btn btn-secondary btn-lg px-4'),
                                 $link(lang('See the Offers'), $category_url('electronics'), 'btn btn-link btn-lg text-reset'),
                             )),
-                        )),
+                            $el('ul', 'list-unstyled d-flex flex-wrap gap-3 small fw-semibold mb-0', lang('Promises'), array(
+                                $campaign_promise('bi-truck', lang('Free shipping')),
+                                $campaign_promise('bi-arrow-repeat', lang('Easy returns')),
+                                $campaign_promise('bi-shield-check', lang('Secure payment')),
+                            )),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
                     ), '', '8'),
                     $col(array(
-                        $el('div', 'd-flex flex-column gap-4 h-100', lang('Side Offers'), array(
-                            $el('a', 'flex-fill rounded-4 p-4 bg-secondary-subtle text-decoration-none link-body-emphasis d-flex align-items-center gap-3', lang('Offer'), array(
-                                $el('div', 'flex-grow-1', lang('Text'), array(
-                                    $para(lang('This week'), 'small text-uppercase fw-semibold text-secondary-emphasis mb-1'),
-                                    $heading('h2', lang('Up to 30% off fashion'), 'h4 fw-bold mb-2'),
-                                    $span(lang('Shop the collection'), 'small fw-semibold', lang('Link Text')),
-                                )),
-                                $el('div', 'flex-shrink-0 w-25', lang('Picture'), array(
-                                    $image('{{product_group_image:fashion}}', lang('Fashion'), 'img-fluid rounded-3'),
-                                )),
-                            ), array('href' => $category_url('fashion'))),
-                            $el('a', 'flex-fill rounded-4 p-4 bg-body-tertiary text-decoration-none link-body-emphasis d-flex align-items-center gap-3', lang('Offer'), array(
-                                $el('div', 'flex-grow-1', lang('Text'), array(
-                                    $para(lang('New in'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                                    $heading('h2', lang('Make your home yours'), 'h4 fw-bold mb-2'),
-                                    $span(lang('Shop home & living'), 'small fw-semibold', lang('Link Text')),
-                                )),
-                                $el('div', 'flex-shrink-0 w-25', lang('Picture'), array(
-                                    $image('{{product_group_image:home}}', lang('Home & Living'), 'img-fluid rounded-3'),
-                                )),
-                            ), array('href' => $category_url('home'))),
-                        )),
+                        $fx($el('aside', 'd-flex flex-column gap-4 h-100', lang('Side Offers'), array(
+                            $heading('h2', lang('This week\'s offers'), 'small text-uppercase fw-semibold text-body-secondary mb-0'),
+                            $campaign_offer('bg-secondary-subtle', lang('This week'), 'text-secondary-emphasis', lang('Up to 30% off fashion'), lang('Shop the collection'), 'fashion', lang('Fashion')),
+                            $campaign_offer('bg-body-tertiary', lang('New in'), 'text-body-secondary', lang('Make your home yours'), lang('Shop home & living'), 'home', lang('Home & Living')),
+                        )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 300)),
                     ), '', '4'),
                 ), '4'),
             )),
@@ -963,7 +982,7 @@ $pages[] = array(
         $el('section', 'pb-5', lang('Categories'), array(
             $container(array(
                 $section_header(lang('Categories'), lang('Shop by category'), lang('All Products'), '{{page:shop}}'),
-                $el('div', 'row g-3 g-lg-4', lang('Category Tiles'), $category_tiles),
+                $rise($el('div', 'row g-3 g-lg-4', lang('Category Tiles'), $category_tiles)),
             )),
         )),
 
@@ -971,15 +990,40 @@ $pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Electronics'), array(
             $container(array(
                 $section_header(lang('Electronics'), lang('Technology that keeps up with you'), lang('See all'), $category_url('electronics')),
-                $widget('home_electronics'),
+                $listing_in($widget('home_electronics')),
             )),
         )),
 
-        // Home & Living: the picture beside the words.
-        $el('section', 'py-5', lang('Home & Living'), array(
+        // Home & Living as a look: the category's picture pinned, its
+        // pieces listed beside it. The photo fades in, the list rises.
+        $el('section', 'py-5', lang('Store (Shop the Look)'), array(
             $container(array(
-                $section_header(lang('Home & Living'), lang('Small things that make a home'), lang('See all'), $category_url('home')),
-                $widget('home_living'),
+                $row(array(
+                    $col(array(
+                        $fx($el('figure', 'pg-store-look ps-look', lang('Look Photo'), array(
+                            $image('{{product_group_image:home}}', lang('Home & Living'), '', array('_attrs' => array($attr('loading', 'lazy')))),
+                            $look_pin(1), $look_pin(2), $look_pin(3),
+                        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+                    ), '', '7'),
+                    $col(array(
+                        $para(lang('Home & Living'), 'small text-uppercase fw-semibold mb-2 text-primary'),
+                        $heading('h2', lang('Small things that make a home'), 'h2 fw-bold mb-3'),
+                        $para(lang('Everything in the picture is in the store today: find its number below.'), 'text-body-secondary mb-4'),
+                        $rise($el('ol', 'list-unstyled d-grid gap-3 mb-4', lang('Pieces'), array(
+                            $look_piece(1, 'bi-lamp', lang('Desk Lamp'), lang('Home & Living'), lang('$49.00')),
+                            $look_piece(2, 'bi-cup-hot', lang('Ceramic Mug'), lang('Home & Living'), lang('$19.00')),
+                            $look_piece(3, 'bi-clock', lang('Wall Clock'), lang('Home & Living'), lang('$39.00')),
+                        )), 100),
+                        $el('dl', 'pg-store-sum mb-4', lang('Summary'), array(
+                            $el('dt', 'pg-store-total fw-bold text-body-emphasis', lang('Term'), array($span(lang('The whole look'), ''))),
+                            $el('dd', 'pg-store-total fw-bold text-body-emphasis', lang('Value'), array($span(lang('$107.00'), 'pg-store-price'))),
+                        )),
+                        $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                            $link(lang('Shop home & living'), $category_url('home'), 'btn btn-primary px-4'),
+                            $link(lang('All Products'), '{{page:shop}}', 'btn btn-secondary px-4'),
+                        )),
+                    ), '', '5'),
+                ), '4', '', 'g-lg-5 align-items-center'),
             )),
         )),
 
@@ -988,13 +1032,15 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('Fashion'), 'text-primary fw-semibold text-uppercase small mb-2'),
-                        $heading('h2', lang('The lookbook'), 'display-6 fw-bold mb-3'),
-                        $para(lang('Pieces that go with everything you already own, picked for the season.'), 'text-body-secondary mb-4'),
-                        $link(lang('Shop fashion'), $category_url('fashion'), 'btn btn-primary px-4'),
+                        $rise($el('div', '', lang('Text'), array(
+                            $para(lang('Fashion'), 'text-primary fw-semibold text-uppercase small mb-2'),
+                            $heading('h2', lang('The lookbook'), 'display-6 fw-bold mb-3'),
+                            $para(lang('Pieces that go with everything you already own, picked for the season.'), 'text-body-secondary mb-4'),
+                            $link(lang('Shop fashion'), $category_url('fashion'), 'btn btn-primary px-4'),
+                        ))),
                     ), '', '3'),
                     $col(array(
-                        $widget('home_fashion'),
+                        $listing_in($widget('home_fashion')),
                     ), '', '9'),
                 ), '4', '', 'align-items-center'),
             )),
@@ -1004,7 +1050,7 @@ $pages[] = array(
         $el('section', 'py-5', lang('Sports & Outdoors'), array(
             $container(array(
                 $section_header(lang('Sports & Outdoors'), lang('Ready for the road and the trail'), lang('See all'), $category_url('sports')),
-                $widget('home_sports'),
+                $listing_in($widget('home_sports')),
             )),
         )),
 
@@ -1012,7 +1058,7 @@ $pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('From the Blog'), array(
             $container(array(
                 $section_header(lang('Blog'), lang('Guides, tips and news from the store'), lang('All posts'), '{{page:blog}}'),
-                $widget('home_posts'),
+                $listing_in($widget('home_posts')),
             )),
         )),
 
@@ -1025,6 +1071,22 @@ $pages[] = array(
     )),
 );
 
+// The shop's quick ways into a category: its icon, name and what is in it.
+$category_links = array();
+foreach ($categories as $key => $c) {
+    $category_links[] = $col(array(
+        $el('a', 'h-100 d-flex align-items-center gap-3 p-3 rounded-4 border text-decoration-none link-body-emphasis', $c['title'], array(
+            $el('span', 'd-inline-flex align-items-center justify-content-center rounded-3 bg-primary-subtle text-primary p-2 flex-shrink-0', lang('Icon Box'), array(
+                $icon($c['icon'], 'fs-5'),
+            )),
+            $el('span', 'overflow-hidden', lang('Text'), array(
+                $span($c['title'], 'd-block fw-semibold', lang('Name')),
+                $span($c['text'], 'd-none d-md-block small text-body-secondary text-truncate', lang('Description')),
+            )),
+        ), array('href' => $category_url($key))),
+    ), '', '3', '', '6');
+}
+
 // The shop: every category, opened in place, with the search, the sorting
 // and the filters.
 $pages[] = array(
@@ -1036,7 +1098,12 @@ $pages[] = array(
     'meta_description' => lang('Every product of the store, by category, ready to order online.'),
     'tree'             => $page(array(
         $page_header(lang('Shop'), lang('Every product of the store, by category. Search, sort and filter to find yours.')),
-        $widget('shop_catalog'),
+        $el('nav', 'pt-4', lang('Categories'), array(
+            $container(array(
+                $rise($el('div', 'row g-2 g-md-3', lang('Category Tiles'), $category_links), 70),
+            )),
+        ), array('_attrs' => array($attr('aria-label', lang('Categories'))))),
+        $listing_in($widget('shop_catalog')),
     )),
 );
 
@@ -1058,14 +1125,14 @@ $pages[] = array(
         $el('section', 'py-5 border-top', lang('Reviews'), array(
             $container(array(
                 $row(array(
-                    $col(array($widget('product_reviews')), '', '8'),
+                    $col(array($listing_in($widget('product_reviews'))), '', '8'),
                 ), '', 'center'),
             )),
         )),
         $el('section', 'py-5 border-top', lang('Questions'), array(
             $container(array(
                 $row(array(
-                    $col(array($widget('product_questions')), '', '8'),
+                    $col(array($listing_in($widget('product_questions'))), '', '8'),
                 ), '', 'center'),
             )),
         )),
@@ -1081,7 +1148,8 @@ $pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'noindex'  => true,
-    'tree'     => $page(array($widget('cart')), false),
+    // The store's promises under the cart, before the visitor checks out.
+    'tree'     => $page(array($widget('cart'), $benefits('py-5 border-top bg-body-tertiary')), false),
 );
 $pages[] = array(
     'key'      => 'checkout',
@@ -1950,9 +2018,9 @@ $widgets = array(
         'tree'     => 'starter',
     ),
 
-    // The home page's four categories, each in its own layout.
+    // The home page's categories in their layouts (Home & Living is the
+    // pinned look, drawn on the page itself).
     'home_electronics' => $home_listing('electronics', $card_grid),
-    'home_living'      => $home_listing('home', $card_list),
     'home_fashion'     => $home_listing('fashion', $card_lookbook, '', '3'),
     'home_sports'      => $home_listing('sports', $card_strip, 'flex-nowrap overflow-x-auto pb-2'),
 
@@ -3125,11 +3193,15 @@ $store_css = implode("\n", array(
     '.bg-primary-subtle :is(.btn-outline-primary,.btn-link){--bs-btn-color:var(--bs-primary-text-emphasis)}',
     '.bg-primary-subtle .link-secondary{color:var(--bs-secondary-text-emphasis)!important}',
     '.bg-primary-subtle .btn-outline-secondary{--bs-btn-color:var(--bs-secondary-text-emphasis)}',
+    // The home's pinned look: the pins on the lamp, the mug and the clock
+    // of the Home & Living picture (the family places them for its own
+    // sample photo).
+    '.ps-look .pg-store-pin-1{top:36%;left:28%}.ps-look .pg-store-pin-2{top:50%;left:68%}.ps-look .pg-store-pin-3{top:76%;left:52%}',
 ));
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.3.1',
+    'version'     => '1.4.0',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.
@@ -3201,6 +3273,8 @@ return array(
     ),
 
     'assets'      => array(
-        'css' => pg_design_template_user_styles(array(), $store_css),
+        // The Online Store family's rules for the blocks the pages place
+        // (designer-blocks-store), then the template's own.
+        'css' => pg_design_template_user_styles(array('store-campaign', 'store-look'), $store_css),
     ),
 );

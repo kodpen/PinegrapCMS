@@ -4,7 +4,7 @@ description: Online Store block family (store-, own group): campaign hero with t
 ---
 
 ## Where does it live?
-- `assets/js/style_designer_blocks_store.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `store-`, rule classes `pg-store-`, palette group "Online Store" (`bi-bag`). Built in the Store template's polishing round (`plans/design-template-own-looks-order.md`, `store-1`, PR #14169); the template's pages place the blocks in `store-2`.
+- `assets/js/style_designer_blocks_store.js`, one `StyleDesigner.registerBlockFamily()` call ([[designer-block-family-files]]); prefix `store-`, rule classes `pg-store-`, palette group "Online Store" (`bi-bag`). Built in the Store template's polishing round (`plans/design-template-own-looks-order.md`, `store-1`, PR #14169). The template's home places `store-campaign` and `store-look` (1.4.0, `store-2`); `store-bundle` is not placed ([[design-template-store-pages]]).
 - Boutique and Bookshop place these rather than copy them.
 
 ## Which blocks does it hold?
@@ -25,6 +25,6 @@ description: Online Store block family (store-, own group): campaign hero with t
 
 ## How is it tested?
 - `tests/designer_blocks_store_test.php` through `tests/helpers/designer_family_run.php`: own group, one `h2` a block, no fixed colour, status colour, `rounded-pill` or `ps-` class, `{var}` filled, no year or month, entrances kept; two offers, four pins and four numbers, two plus signs, the struck price; the hidden pins and signs read from the file; the rules through `_pg_designer_block_css_parse()` with theme variables and no hex or rgb.
-- On the sandbox (store-1) the three blocks were drawn in the home preview in coral, berry, deep-teal × modern-sharp, pill × light, dark at 1440 and 390 px: `pg_contrast.js` found no text under its minimum, no sideways scroll.
+- On the sandbox (store-1) the three blocks passed `pg_contrast.js` in the three palettes, two looks, light and dark, at 1440 and 390 px.
 
 Related: docs/memory/designer/design-template-store-theme.md, docs/memory/designer/designer-blocks-general.md
