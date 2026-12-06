@@ -114,3 +114,15 @@ function test_shipping_address_step_refuses_a_passed_custom_day_by_name()
 	pg_assert_true(strpos($source, "lang('Sorry, the requested arrival date has already passed. Please choose a later date.')", (int) $at) !== false, 'with the passed-day words');
 	pg_assert_true($at < (int) strpos($source, 'We could not find a shipping method'), 'before the shipping method check');
 }
+
+// The designed Express Order checkout listed an arrival date until the end
+// of its last day while the purchase (express_order.php) stops offering it
+// at ECOMMERCE_END_OF_DAY_TIME: after that hour the visitor could pick it
+// and was refused on Purchase. Both lists read the one window now.
+function test_express_order_widget_offers_the_same_arrival_window()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_express_order.php');
+
+	pg_assert_same(2, substr_count($source, 'FROM arrival_dates WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME)'), 'the list and the default choice read the offered window');
+	pg_assert_false(strpos($source, "end_date >= '\$today_sql'") !== false, 'no window that ends at midnight');
+}
