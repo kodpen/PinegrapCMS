@@ -1781,6 +1781,11 @@ const StyleDesigner = (function () {
         return true;
     }
 
+    // A table question (board N3): <table data-pg-table="id">.
+    function _cfIsTableQ(n) {
+        return _cfTagOf(n) === 'table' && _cfHasAttr(n, 'data-pg-table');
+    }
+
     function _cfIsCheck(node) {
         var it = _cfInputType(node);
         return it === 'checkbox' || it === 'radio';
@@ -1988,7 +1993,7 @@ const StyleDesigner = (function () {
         })(root);
 
         var out = [];
-        (function walk(n, legend, fieldset) {
+        (function walk(n, legend, fieldset, table) {
             if (!n) return;
             var tag = _cfTagOf(n);
             if (tag === 'fieldset' && Array.isArray(n.children)) {
@@ -1998,17 +2003,21 @@ const StyleDesigner = (function () {
                     if (_cfTagOf(n.children[i]) === 'legend') { legend = n.children[i]; break; }
                 }
             }
+            // A table question's row is a radio group of its own; the
+            // legend around the table stays its title.
+            if (_cfIsTableQ(n)) table = n;
+            if (table && tag === 'tr') fieldset = n;
             if (_cfIsFormControl(n)) {
                 var id = _cfNodeAttr(n, 'id') || '';
                 out.push({
                     node: n, tag: tag, itype: _cfInputType(n), check: _cfIsCheck(n),
                     name: _cfControlName(n), id: id,
                     label: (id && labels[id]) ? labels[id] : null,
-                    legend: legend, fieldset: fieldset
+                    legend: legend, fieldset: fieldset, table: table
                 });
             }
-            if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset); });
-        })(root, null, null);
+            if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset, table); });
+        })(root, null, null, null);
         return out;
     }
 
@@ -2019,6 +2028,16 @@ const StyleDesigner = (function () {
         var owner = lead || c.node;
         var rec = (owner.props && owner.props._cf) || {};
         var cfLabel = String(rec.label || '').trim();
+        // A table question's row: its statement, listed as "Table · Row"
+        // (pg_cf_table_row_label()).
+        if (c.check && c.table && _cfTagOf(c.fieldset) === 'tr') {
+            var rowHead = _cfTableRowHead(c.fieldset);
+            var rowText = _cfTableRowClean(rowHead ? _cfNodeText(rowHead) : '');
+            if (rowText !== '') {
+                var title = c.legend ? _cfNodeText(c.legend) : '';
+                return { el: rowHead, kind: 'row', row: rowText, text: title !== '' ? title + ' · ' + rowText : rowText };
+            }
+        }
         if (c.check) {
             if (c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
             if (cfLabel !== '')                           return { el: null,     kind: 'cf',     text: cfLabel };
@@ -2250,7 +2269,8 @@ const StyleDesigner = (function () {
      * and they can rename it in the panel.
      */
     function _cfSuggestFieldName(c, taken) {
-        var base = _cfSlugName(_cfLabelSource(c).text);
+        var suggestSrc = _cfLabelSource(c);
+        var base = _cfSlugName(suggestSrc.row || suggestSrc.text);
         if (!base) {
             base = (c.tag === 'select') ? 'secim' : (c.tag === 'textarea' ? 'mesaj'
                  : (c.check ? (c.itype === 'radio' ? 'tercih' : 'onay') : 'alan'));
@@ -2280,7 +2300,7 @@ const StyleDesigner = (function () {
      * Idempotent. Returns true when anything changed.
      */
     function _cfEnsureNames(root, sid) {
-        var touched = false;
+        var touched = _cfTableSync(root);
         var list    = _cfControls(root);
         var taken   = {};
         list.forEach(function (c) { if (c.name) taken[c.name.toLowerCase()] = true; });
@@ -2633,7 +2653,8 @@ const StyleDesigner = (function () {
         var settings = _cfPageSettings();
 
         var labelHint;
-        if (src.kind === 'legend')      labelHint = _sdT('Read from the group\'s <code>&lt;legend&gt;</code>; what you type here is written there.');
+        if (src.kind === 'row')         labelHint = _sdT('Read from the row\'s statement in the table; what you type here is written there. The lists show the table\'s title before it.');
+        else if (src.kind === 'legend') labelHint = _sdT('Read from the group\'s <code>&lt;legend&gt;</code>; what you type here is written there.');
         else if (src.kind === 'label')  labelHint = _sdT('Read from the <code>&lt;label&gt;</code> bound to the control; what you type here is written there.');
         else if (src.kind === 'cf')     labelHint = _sdT('There is no label element; this name is used in the submission lists and in the email.');
         else                            labelHint = _sdT('There is no label element. Enter the name that appears in the submission lists and in the email.');
@@ -2641,7 +2662,7 @@ const StyleDesigner = (function () {
         var html = '<div class="sd-cf-panel" data-node="' + esc(node._id) + '">';
 
         html += row(_sdT('Form label'),
-            '<input type="text" class="form-control form-control-sm sd-cf-label" maxlength="255" value="' + esc(src.text) + '"' +
+            '<input type="text" class="form-control form-control-sm sd-cf-label" maxlength="255" value="' + esc(src.kind === 'row' ? src.row : src.text) + '"' +
                 ' placeholder="' + esc(name) + '">' + _cfHint(labelHint));
 
         html += row(_sdT('Field Name'),
@@ -2786,7 +2807,8 @@ const StyleDesigner = (function () {
         }
         // A star rating: how many and in what shape. The numbers are its
         // options, so the Options panel stays closed for it.
-        var ratingKind = _cfKindOf(ruleLead);
+        var fieldKind = _cfKindOf(ruleLead);
+        var ratingKind = (fieldKind && fieldKind.is === 'rating') ? fieldKind : null;
         if (ratingKind) {
             var counts = [];
             for (var rc = 3; rc <= 10; rc++) counts.push([rc, String(rc)]);
@@ -2795,6 +2817,43 @@ const StyleDesigner = (function () {
                 _cfSel('sd-cf-rating-shape', ratingKind.shape,
                     [['star', _sdT('Star')], ['heart', _sdT('Heart')], ['number', _sdT('Number')]], null) +
                 _cfHint(esc(_sdT('The answer is the number chosen; e-mails and record pages show it as 4 / 5. A second click on the chosen one clears a field that is not required.'))));
+        }
+        // A scale (board N2): its first and last number and the texts under
+        // the two ends. The numbers are its options, as for a rating.
+        var scaleKind = (fieldKind && fieldKind.is === 'scale') ? fieldKind : null;
+        if (scaleKind) {
+            var tos = [];
+            for (var st = 5; st <= 10; st++) tos.push([st, String(st)]);
+            var scaleEnds = _cfScaleEndsText(ruleLead, scaleKind);
+            html += row(_sdT('Lowest number'), _cfSel('sd-cf-scale-from', scaleKind.from, [[0, '0'], [1, '1']], null));
+            html += row(_sdT('Highest number'), _cfSel('sd-cf-scale-to', scaleKind.to, tos, null));
+            html += row(_sdT('Left text'),
+                '<input type="text" class="form-control form-control-sm sd-cf-scale-left" maxlength="80" value="' + esc(scaleEnds[0]) + '">');
+            html += row(_sdT('Right text'),
+                '<input type="text" class="form-control form-control-sm sd-cf-scale-right" maxlength="80" value="' + esc(scaleEnds[1]) + '">' +
+                _cfHint(esc(_sdT('The answer is the number chosen; e-mails and record pages show it as 7 / 10.'))));
+        }
+        // A table question (board N3): its rows and columns, each a list.
+        var tableAt = (fieldKind && fieldKind.is === 'table') ? _cfTableAt(w.tree, ruleLead) : null;
+        if (tableAt) {
+            var tqList = function (cls, items, itemLabel, addLabel, min) {
+                var h = '';
+                items.forEach(function (t, i) {
+                    // The Options panel's row look (.sd-choice-btn).
+                    h += '<div class="d-flex align-items-center gap-1 mb-1">' +
+                         '<input type="text" class="form-control form-control-sm ' + cls + '" data-i="' + i + '" maxlength="200" value="' + esc(t) + '"' +
+                            ' aria-label="' + esc(itemLabel) + ' ' + (i + 1) + '">' +
+                         (items.length <= min ? '' :
+                         '<button type="button" class="sd-choice-btn ' + cls + '-del" data-i="' + i + '"' +
+                            ' title="' + esc(_sdT('Remove')) + '" aria-label="' + esc(_sdT('Remove')) + '"><span class="bi bi-x-lg"></span></button>') + '</div>';
+                });
+                return h + '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 ' + cls + '-add"><span class="bi bi-plus-lg me-1"></span>' + esc(addLabel) + '</button>';
+            };
+            html += row(_sdT('Rows'), tqList('sd-cf-tq-row',
+                _cfTableParts(tableAt.table).rows.map(function (tr) { var th = _cfTableRowHead(tr); return th ? _cfNodeText(th) : ''; }),
+                _sdT('Row'), _sdT('Add row'), 1));
+            html += row(_sdT('Columns'), tqList('sd-cf-tq-col', _cfTableCols(tableAt.table), _sdT('Column'), _sdT('Add column'), 2) +
+                _cfHint(esc(_sdT('Each row is a field of its own, listed as "Table · Row"; the columns are its answers. A required table asks every row.'))));
         }
         // "Require this field if" and "Show this field if" (board C1): up to
         // three condition rows on the other fields of the form. On the site a
@@ -2852,14 +2911,62 @@ const StyleDesigner = (function () {
 
     var CF_RATING_SHAPES = ['star', 'heart', 'number'];
 
-    // The control's rating kind {is, count 3..10, shape}, or null.
+    // The control's kind: a rating {is, count 3..10, shape}, a scale
+    // {is, from 0|1, to 5..10, left, right} or a table question's row
+    // {is, table, row}; null for any other control.
     function _cfKindOf(lead) {
         var k = _cfRulesOf(lead).kind;
-        if (!k || typeof k !== 'object' || k.is !== 'rating' || _cfInputType(lead) !== 'radio') return null;
+        if (!k || typeof k !== 'object' || _cfInputType(lead) !== 'radio') return null;
+        if (k.is === 'table') {
+            var tid = _cfTableIdClean(k.table);
+            return tid ? { is: 'table', table: tid, row: _cfTableRowClean(k.row) } : null;
+        }
+        if (k.is === 'scale') {
+            var to = parseInt(k.to, 10);
+            if (isNaN(to)) to = 10;
+            return { is: 'scale', from: parseInt(k.from, 10) === 1 ? 1 : 0, to: Math.max(5, Math.min(10, to)),
+                     left: _cfScaleEndClean(k.left), right: _cfScaleEndClean(k.right) };
+        }
+        if (k.is !== 'rating') return null;
         var count = parseInt(k.count, 10);
         if (isNaN(count)) count = 5;
         return { is: 'rating', count: Math.max(3, Math.min(10, count)),
                  shape: CF_RATING_SHAPES.indexOf(k.shape) !== -1 ? k.shape : CF_RATING_SHAPES[0] };
+    }
+
+    // A scale's end text: plain, one line, at most 80 characters
+    // (pg_cf_scale_end_clean()).
+    function _cfScaleEndClean(v) {
+        if (typeof v !== 'string') return '';
+        return v.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    }
+
+    // The row a scale's radios stand in (class `pg-scale`), or null.
+    function _cfScaleRowOf(node) {
+        var found = _sdAnyParent(node);
+        var p = found && found.parent;
+        return (p && /(^|\s)pg-scale(\s|$)/.test(String((p.props && p.props.cssClass) || ''))) ? p : null;
+    }
+
+    // The two end texts of a scale's row: the nodes under the row (class
+    // `pg-scale-ends`), or [] when the design has none.
+    function _cfScaleEndNodes(lead) {
+        var sRow = _cfScaleRowOf(lead);
+        var found = sRow && _sdAnyParent(sRow);
+        var kids = (found && found.parent && found.parent.children) || [];
+        for (var i = 0; i < kids.length; i++) {
+            if (/(^|\s)pg-scale-ends(\s|$)/.test(String((kids[i].props && kids[i].props.cssClass) || ''))) {
+                return (kids[i].children || []).slice(0, 2);
+            }
+        }
+        return [];
+    }
+
+    // The end texts as drawn, falling back to the kind's copy.
+    function _cfScaleEndsText(lead, k) {
+        var ends = _cfScaleEndNodes(lead);
+        return [ends[0] ? String(ends[0].props.text || '') : k.left,
+                ends[1] ? String(ends[1].props.text || '') : k.right];
     }
 
     // The row a rating's radios stand in (class `pg-rating`), or null.
@@ -2870,13 +2977,15 @@ const StyleDesigner = (function () {
     }
 
     /**
-     * Give a rating's row its radios 1 to `count`, each a Bootstrap
-     * `.btn-check` and its numbered label: the radios already there are kept
-     * in order (the first carries the field's `_cf`), the rest are new.
-     * Returns the nodes taken out.
+     * Give a rating's or a scale's row `count` radios numbered from `from`
+     * (default 1), each a Bootstrap `.btn-check` and its numbered label (new
+     * labels get `labelClass`): the radios already there are kept in order
+     * (the first carries the field's `_cf`), the rest are new. Returns the
+     * nodes taken out.
      */
     /* @pg-site-output */
-    function _cfRatingFill(row, name, stem, count, required) {
+    function _cfRatingFill(row, name, stem, count, required, from, labelClass) {
+        if (typeof from !== 'number') from = 1;
         var kids = row.children || [];
         var inputs = kids.filter(function (k) { return _cfInputType(k) === 'radio'; });
         var labelOf = function (inp) {
@@ -2888,26 +2997,270 @@ const StyleDesigner = (function () {
         };
         var out = [];
         for (var i = 1; i <= count; i++) {
+            var num = from + i - 1;
             var inp = inputs[i - 1];
             if (!inp) {
-                var oid = stem + '_' + i;
+                var oid = stem + '_' + num;
                 inp = createNode('semantic', { tag: 'input', cssClass: 'btn-check', id: oid,
                     _attrs: [{ name: 'type', value: 'radio' }, { name: 'autocomplete', value: 'off' }] });
             }
             _cfSetAttr(inp, 'name', name);
-            _cfSetAttr(inp, 'value', String(i));
+            _cfSetAttr(inp, 'value', String(num));
             _cfSetAttr(inp, 'required', required ? '' : null);
             var lb = labelOf(inp);
             if (!lb) {
-                lb = createNode('semantic', { tag: 'label', cssClass: 'btn btn-outline-secondary rounded-circle', customName: _sdT('Label'),
+                lb = createNode('semantic', { tag: 'label', cssClass: labelClass || 'btn btn-outline-secondary rounded-circle', customName: _sdT('Label'),
                     _attrs: [{ name: 'for', value: _cfNodeAttr(inp, 'id') || '' }] });
             }
-            lb.props.text = String(i);
+            lb.props.text = String(num);
             out.push(inp, lb);
         }
         var gone = kids.filter(function (k) { return out.indexOf(k) === -1; });
         row.children = out;
         return gone;
+    }
+
+    /* ── A table question (board N3) ─────────────────────────────────────
+       A <table data-pg-table="id">: the head the answers (columns), each
+       body row a statement and a radio group of its own whose options are
+       the columns. Each row's first radio carries the kind
+       {is: 'table', table: id, row: statement}; twin of pg_cf_kind_clean(). */
+
+    // A table question's id (pg_cf_table_id_clean()).
+    function _cfTableIdClean(v) {
+        return (typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v)) ? v : '';
+    }
+
+    // A row's statement: plain, one line, at most 200 characters
+    // (pg_cf_table_row_clean()).
+    function _cfTableRowClean(v) {
+        if (typeof v !== 'string') return '';
+        return v.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    }
+
+    function _cfTableUid() {
+        return Math.random().toString(36).slice(2, 8);
+    }
+
+    function _cfTableKids(n, tag) {
+        return ((n && n.children) || []).filter(function (k) { return _cfTagOf(k) === tag; });
+    }
+
+    // The head row, the body and its rows of a table question.
+    function _cfTableParts(table) {
+        var head = _cfTableKids(table, 'thead')[0], body = _cfTableKids(table, 'tbody')[0] || null;
+        return { headRow: head ? (_cfTableKids(head, 'tr')[0] || null) : null, body: body,
+                 rows: body ? _cfTableKids(body, 'tr') : [] };
+    }
+
+    // The answers: the head's column cells, in order.
+    function _cfTableCols(table) {
+        var p = _cfTableParts(table);
+        return p.headRow ? _cfTableKids(p.headRow, 'th').map(_cfNodeText) : [];
+    }
+
+    // A body row's statement cell (<th scope="row">), or null.
+    function _cfTableRowHead(tr) {
+        return _cfTableKids(tr, 'th')[0] || null;
+    }
+
+    // A body row's radios, one a cell, in column order.
+    function _cfTableRadios(tr) {
+        var out = [];
+        _cfTableKids(tr, 'td').forEach(function (td) {
+            (td.children || []).forEach(function (k) { if (_cfInputType(k) === 'radio') out.push(k); });
+        });
+        return out;
+    }
+
+    // The table question a node stands in within `root`: {table, tr}, tr
+    // null outside a row; null when it stands in none.
+    function _cfTableAt(root, node) {
+        var hit = null;
+        (function walk(n, table, tr) {
+            if (!n || hit) return;
+            if (_cfIsTableQ(n)) table = n;
+            if (table && _cfTagOf(n) === 'tr') tr = n;
+            if (n === node) { if (table) hit = { table: table, tr: tr }; return; }
+            (n.children || []).forEach(function (c) { walk(c, table, tr); });
+        })(root, null, null);
+        return hit;
+    }
+
+    // Whether a node stands in a table question, climbing its parents.
+    function _cfInTableQ(n) {
+        for (var i = 0; n && i < 5; i++) {
+            if (_cfIsTableQ(n)) return true;
+            var found = _sdAnyParent(n);
+            n = found && found.parent;
+        }
+        return false;
+    }
+
+    // An answer's head cell.
+    /* @pg-site-output */
+    function _cfTableHeadCell(text) {
+        return createNode('semantic', { tag: 'th', text: text, customName: _sdT('Header cell'),
+            _attrs: [{ name: 'scope', value: 'col' }] });
+    }
+
+    // One answer of a row: its radio and the label the whole cell is.
+    /* @pg-site-output */
+    function _cfTableCell(name, oid, value, required) {
+        var attrs = [{ name: 'type', value: 'radio' }, { name: 'name', value: name }, { name: 'value', value: value }];
+        if (required) attrs.push({ name: 'required', value: '' });
+        return createNode('semantic', { tag: 'td', customName: _sdT('Cell') }, [
+            createNode('semantic', { tag: 'input', cssClass: 'form-check-input', id: oid, _attrs: attrs }),
+            createNode('semantic', { tag: 'label', text: value, customName: _sdT('Label'), _attrs: [{ name: 'for', value: oid }] })
+        ]);
+    }
+
+    // A body row: its statement, then a radio named `name` for every answer.
+    /* @pg-site-output */
+    function _cfTableRow(tid, text, name, cols, required) {
+        var stem = tid + '_' + _cfTableUid();
+        var cells = [createNode('semantic', { tag: 'th', cssClass: 'fw-normal', text: text, customName: _sdT('Row'),
+            _attrs: [{ name: 'scope', value: 'row' }] })];
+        cols.forEach(function (col, i) { cells.push(_cfTableCell(name, stem + '_' + i, col, required)); });
+        var tr = createNode('semantic', { tag: 'tr', customName: _sdT('Row') }, cells);
+        _cfRec(_cfTableRadios(tr)[0]).rules = { kind: { is: 'table', table: tid, row: text } };
+        return tr;
+    }
+
+    // A field name for a new row, from its statement, that no field of the
+    // form has (compared as the database compares names).
+    function _cfTableRowName(root, text) {
+        var taken = {};
+        _cfControls(root).forEach(function (c) { if (c.name) taken[_cfNameFold(c.name)] = true; });
+        var base = _cfSlugName(text) || 'satir', name = base, i = 2;
+        while (taken[_cfNameFold(name)]) { name = base + '_' + i; i++; }
+        return name;
+    }
+
+    // A text none of `list` has: `base` and a number from `n` on.
+    function _cfTableFresh(list, base, n) {
+        var t = base + ' ' + n;
+        while (list.indexOf(t) !== -1) { n++; t = base + ' ' + n; }
+        return t;
+    }
+
+    /**
+     * Change a table question's rows or columns: op 'row-add', 'row-set',
+     * 'row-del', 'col-add', 'col-set' or 'col-del', `i` the row's or the
+     * column's place, `text` its new text. A column is one cell in every
+     * row, so every row keeps the same answers; a removed row's field leaves
+     * the form as any removed field does. At least one row and two columns
+     * stay, and two columns never share a text (it is the stored answer).
+     * Returns whether the table changed.
+     */
+    /* @pg-site-output */
+    function _cfTableEdit(root, table, op, i, text) {
+        var p = _cfTableParts(table);
+        if (!p.headRow || !p.body) return false;
+        var tid = _cfTableIdClean(_cfNodeAttr(table, 'data-pg-table'));
+        var cols = _cfTableCols(table);
+        var heads = _cfTableKids(p.headRow, 'th');
+        var required = p.rows.some(function (tr) { return _cfTableRadios(tr).some(function (r) { return _cfHasAttr(r, 'required'); }); });
+        var t = _cfTableRowClean(text);
+        if (op === 'row-add') {
+            var rt = t || _sdT('Statement {var}', p.rows.length + 1);
+            p.body.children.push(_cfTableRow(tid, rt, _cfTableRowName(root, rt), cols, required));
+            return true;
+        }
+        if (op === 'row-set') {
+            var tr = p.rows[i];
+            if (!tr || t === '') return false;
+            var th = _cfTableRowHead(tr);
+            if (th) _cfSetNodeText(th, t);
+            var lead = _cfTableRadios(tr)[0];
+            if (lead) {
+                var rr = _cfRulesOf(lead);
+                rr.kind = { is: 'table', table: tid, row: t };
+                _cfWriteRules(lead, rr);
+            }
+            return true;
+        }
+        if (op === 'row-del') {
+            if (p.rows.length <= 1 || !p.rows[i]) return false;
+            p.body.children.splice(p.body.children.indexOf(p.rows[i]), 1);
+            return true;
+        }
+        if (op === 'col-add') {
+            var ct = (t && cols.indexOf(t) === -1) ? t : _cfTableFresh(cols, _sdT('Answer'), cols.length + 1);
+            p.headRow.children.push(_cfTableHeadCell(ct));
+            p.rows.forEach(function (row) {
+                var first = _cfTableRadios(row)[0];
+                var name = first ? (_cfNodeAttr(first, 'name') || '') : '';
+                var req = first ? _cfHasAttr(first, 'required') : required;
+                row.children.push(_cfTableCell(name, tid + '_' + _cfTableUid() + '_' + cols.length, ct, req));
+            });
+            return true;
+        }
+        if (op === 'col-set') {
+            if (!heads[i] || t === '' || (cols.indexOf(t) !== -1 && cols.indexOf(t) !== i)) return false;
+            _cfSetNodeText(heads[i], t);
+            p.rows.forEach(function (row) {
+                var td = _cfTableKids(row, 'td')[i];
+                (td && td.children || []).forEach(function (k) {
+                    if (_cfInputType(k) === 'radio') _cfSetAttr(k, 'value', t);
+                    else if (_cfTagOf(k) === 'label') _cfSetNodeText(k, t);
+                });
+            });
+            return true;
+        }
+        if (op === 'col-del') {
+            if (cols.length <= 2 || !heads[i]) return false;
+            p.headRow.children.splice(p.headRow.children.indexOf(heads[i]), 1);
+            p.rows.forEach(function (row) {
+                var td = _cfTableKids(row, 'td')[i];
+                if (!td) return;
+                var wasLead = _cfTableRadios(row)[0];
+                row.children.splice(row.children.indexOf(td), 1);
+                // The row's kind and record live on its first radio.
+                var now = _cfTableRadios(row)[0];
+                if (now && wasLead && now !== wasLead && wasLead.props && wasLead.props._cf) {
+                    now.props._cf = wasLead.props._cf;
+                }
+            });
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Every table question of a form, before its names are checked: each
+     * row's first radio carries the kind with the statement drawn in the
+     * row, so the server lists the row as "Table · Row"; a copied table gets
+     * an id of its own. Returns whether anything changed.
+     */
+    function _cfTableSync(root) {
+        var touched = false, seen = {};
+        (function walk(n) {
+            if (!n) return;
+            if (_cfIsTableQ(n)) {
+                var tid = _cfTableIdClean(_cfNodeAttr(n, 'data-pg-table'));
+                if (!tid || seen[tid]) {
+                    tid = 't' + _cfTableUid();
+                    _cfSetAttr(n, 'data-pg-table', tid);
+                    touched = true;
+                }
+                seen[tid] = true;
+                _cfTableParts(n).rows.forEach(function (tr) {
+                    var first = _cfTableRadios(tr)[0];
+                    if (!first) return;
+                    var th = _cfTableRowHead(tr);
+                    var want = { is: 'table', table: tid, row: _cfTableRowClean(th ? _cfNodeText(th) : '') };
+                    var r = _cfRulesOf(first), k = r.kind;
+                    if (k && k.is === 'table' && k.table === want.table && k.row === want.row) return;
+                    r.kind = want;
+                    _cfWriteRules(first, r);
+                    touched = true;
+                });
+                return;
+            }
+            (n.children || []).forEach(walk);
+        })(root);
+        return touched;
     }
 
     /* ── The condition rows of a rule (board C1) ─────────────────────────
@@ -3002,8 +3355,8 @@ const StyleDesigner = (function () {
         before.forEach(function (b, i) {
             var was = String(b.value || ''), now = String(after[i].value || '');
             if (was === '' || now === '' || was === now) return;
-            _cfControls(w.tree).forEach(function (c) {
-                var rules = _cfRulesOf(c.node);
+            _cfRuleNodesOf(w.tree).forEach(function (n) {
+                var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameAnswer(rules[kind], field, was, now); });
             });
         });
@@ -3054,17 +3407,18 @@ const StyleDesigner = (function () {
         }).map(function (op) { return [op, names[op]]; });
     }
 
-    // The rows of one rule in the Form Field panel.
-    function _cfRuleRowsHtml(kind, rule, others) {
+    // The rows of one rule in the Form Field panel. `hint` replaces the
+    // line under the empty rule (a field group's or a step's own).
+    function _cfRuleRowsHtml(kind, rule, others, hint) {
         var shape = _cfRuleShape(rule);
         var picks = others.map(function (o) { return [o.name, o.label]; });
         var html = '<div class="sd-cf-rule" data-kind="' + esc(kind) + '">';
         if (!shape.conds.length) {
             html += _cfSel('sd-cf-rule-start', '', picks,
                 kind === 'shown_when' ? _sdT('— Always shown —') : _sdT('— Never required by a rule —'));
-            html += _cfHint(esc(kind === 'shown_when'
+            html += _cfHint(esc(hint || (kind === 'shown_when'
                 ? _sdT('Show the field only for some answers of another field.')
-                : _sdT('Make the field required only for some answers of another field.')));
+                : _sdT('Make the field required only for some answers of another field.'))));
             return html + '</div>';
         }
         if (shape.conds.length > 1) {
@@ -3126,12 +3480,16 @@ const StyleDesigner = (function () {
 
     // Wire the rows of both rules in the Form Field panel. Every change
     // writes the rule in the shape of conditions; an untouched rule stays.
-    function _cfBindRuleRows(host, node, w, commit) {
+    // `holder` ({node, others()}) writes onto a field group or a step
+    // instead of the field's first control.
+    function _cfBindRuleRows(host, node, w, commit, holder) {
+        var targetOf = function () { return holder ? holder.node : _cfFieldLeadOf(node, w.tree); };
+        var othersOf = function () { return holder ? holder.others() : _cfRuleOthers(w.tree, _cfFieldLeadOf(node, w.tree), node); };
         host.querySelectorAll('.sd-cf-rule').forEach(function (box) {
             var kind = box.getAttribute('data-kind');
             var change = function (fn) {
                 saveState();
-                var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+                var fl = targetOf(), r = _cfRulesOf(fl);
                 var shape = _cfRuleShape(r[kind]);
                 if (fn(shape) === false) return;
                 var stored = _cfRuleStore(shape);
@@ -3144,7 +3502,7 @@ const StyleDesigner = (function () {
                 return rowEl ? parseInt(rowEl.getAttribute('data-i'), 10) : -1;
             };
             var numericOf = function (name) {
-                var hit = _cfRuleOthers(w.tree, _cfFieldLeadOf(node, w.tree), node).filter(function (o) { return o.name.toLowerCase() === String(name).toLowerCase(); })[0];
+                var hit = othersOf().filter(function (o) { return o.name.toLowerCase() === String(name).toLowerCase(); })[0];
                 return !!(hit && hit.numeric);
             };
             box.addEventListener('change', function (e) {
@@ -3197,7 +3555,7 @@ const StyleDesigner = (function () {
                 } else if (btn.classList.contains('sd-cf-rule-add')) {
                     change(function (s) {
                         if (s.conds.length >= CF_RULE_MAX_CONDS) return false;
-                        var others = _cfRuleOthers(w.tree, _cfFieldLeadOf(node, w.tree), node);
+                        var others = othersOf();
                         var used = s.conds.map(function (c) { return c.field.toLowerCase(); });
                         var next = others.filter(function (o) { return used.indexOf(o.name.toLowerCase()) === -1; })[0] || others[0];
                         if (!next) return false;
@@ -3208,10 +3566,127 @@ const StyleDesigner = (function () {
         });
     }
 
+    /* ── A rule on a field group and on a step (board C2) ────────────────
+       "Show this group if" / "Show this step if": `_cf.rules.shown_when` on
+       the group's node or on the step break. The design save writes it into
+       every field in it as `shown_with` (_pg_cf_controls()); the site hides
+       the whole group or step (pg_cf_validation_script()). */
+
+    // Every node of a tree that carries visitor rules: the controls, the
+    // field groups and the step breaks.
+    function _cfRuleNodesOf(root) {
+        var out = [];
+        (function walk(n) {
+            if (!n || typeof n !== 'object') return;
+            if (n.props && n.props._cf && n.props._cf.rules) out.push(n);
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(root);
+        return out;
+    }
+
+    // The nodes a step break opens: its siblings after it, up to the next
+    // break (pg_cf_step_groups() on the site).
+    function _cfStepSpan(root, brk) {
+        var parent = null;
+        (function find(n) {
+            if (parent || !n || !Array.isArray(n.children)) return;
+            if (n.children.indexOf(brk) !== -1) { parent = n; return; }
+            n.children.forEach(find);
+        })(root);
+        if (!parent) return [];
+        var span = [];
+        for (var i = parent.children.indexOf(brk) + 1; i < parent.children.length; i++) {
+            if (_sdIsFormStepBreak(parent.children[i])) break;
+            span.push(parent.children[i]);
+        }
+        return span;
+    }
+
+    // What the subtrees `nodes` hold: the names of their fields (lower
+    // case) and whether a submit button is among them.
+    function _cfHolderContents(nodes) {
+        var names = {}, submit = false;
+        (function walk(list) {
+            list.forEach(function (n) {
+                if (!n || typeof n !== 'object') return;
+                if (_cfIsFormControl(n)) {
+                    var nm = String(_cfControlName(n) || '').toLowerCase();
+                    if (nm) names[nm] = true;
+                }
+                var t = _cfTagOf(n), it = String(_cfNodeAttr(n, 'type') || '').toLowerCase();
+                if ((t === 'button' && (it === '' || it === 'submit')) || (t === 'input' && it === 'submit')) submit = true;
+                if (Array.isArray(n.children)) walk(n.children);
+            });
+        })(nodes);
+        return { names: names, submit: submit };
+    }
+
+    // A selected node that may carry a rule of its own: a step break, or a
+    // box of the form holding two fields or more (or one that has a rule
+    // already). { kind: 'group'|'step', w, names, submit } or null.
+    function _cfRuleHolderOf(node) {
+        if (!node || node.type !== 'semantic' || !node.props || _cfIsFormControl(node)) return null;
+        var tag = _cfTagOf(node);
+        if (['form', 'label', 'legend', 'option', 'button', 'input', 'select', 'textarea'].indexOf(tag) !== -1) return null;
+        var w = _cfWidgetOf(node);
+        if (!w || !w.owns || !w.tree) return null;
+        var step = _sdIsFormStepBreak(node);
+        var got  = _cfHolderContents(step ? _cfStepSpan(w.tree, node) : [node]);
+        if (!step && !_cfRulesOf(node).shown_when && Object.keys(got.names).length < 2) return null;
+        return { kind: step ? 'step' : 'group', w: w, names: got.names, submit: got.submit };
+    }
+
+    // The fields a group's or a step's rule may name: those outside it.
+    function _cfHolderOthers(h) {
+        return _cfRuleOthers(h.w.tree, null, null).filter(function (o) { return !h.names[o.name.toLowerCase()]; });
+    }
+
+    // The section of a field group or a step: "Show this group if" or
+    // "Show this step if", the rows of board C1 without "Required when".
+    function _cfHolderSection(n) {
+        var h = _cfRuleHolderOf(n);
+        if (!h) return '';
+        var rule = _cfRulesOf(n).shown_when, others = _cfHolderOthers(h);
+        if (!others.length && !rule) return '';
+        var step = (h.kind === 'step');
+        var html = '<div class="sd-cf-holder-panel"><div class="sd-prop-row sd-row-stack"><label class="sd-prop-label">' +
+            esc(step ? _sdT('Show this step if') : _sdT('Show this group if')) + '</label><div class="sd-prop-control">' +
+            _cfRuleRowsHtml('shown_when', rule, others, step
+                ? _sdT('Show the step only for some answers of a field outside it. A hidden step is skipped, and its answers are not sent.')
+                : _sdT('Show the group only for some answers of a field outside it. The answers of a hidden group are not sent.'));
+        if (step && rule && h.submit) {
+            html += '<div style="font-size:.66rem;color:#b45309;margin-top:2px;line-height:1.4"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                esc(_sdT('This step holds the Submit button: while it is hidden the form cannot be sent.')) + '</div>';
+        }
+        html += '</div></div></div>';
+        return sect('bi-eye', step ? _sdT('Step') : _sdT('Field group'), html);
+    }
+
+    function _cfBindHolderSection() {
+        var host = document.querySelector('.sd-cf-holder-panel');
+        if (!host || !selectedNode) return;
+        var node = selectedNode, h = _cfRuleHolderOf(node);
+        if (!h) return;
+        var commit = function (redraw) {
+            _sharedDirty[h.w.sid] = true;
+            render();
+            if (redraw && typeof renderProperties === 'function') renderProperties();
+        };
+        _cfBindRuleRows(host, node, h.w, commit, {
+            node: node,
+            others: function () { return _cfHolderOthers(_cfRuleHolderOf(node) || h); }
+        });
+    }
+
     // Write the label where it lives (see _cfLabelSource).
     function _cfWriteLabel(c, lead, text) {
         var src = _cfLabelSource(c, lead);
         text = String(text || '').trim();
+        if (src.kind === 'row') {
+            var rows = _cfTableParts(c.table).rows;
+            _cfTableEdit(null, c.table, 'row-set', rows.indexOf(c.fieldset), text);
+            return;
+        }
         if (src.el) { _cfSetNodeText(src.el, text); return; }
         _cfRec(lead).label = text;
     }
@@ -3230,8 +3705,8 @@ const StyleDesigner = (function () {
         // (the server finds it by name, pg_cf_rule_other_field()): it moves
         // to the new name, else the rule would quietly stop holding.
         if (was && was !== name.toLowerCase()) {
-            _cfControls(root).forEach(function (c) {
-                var rules = _cfRulesOf(c.node);
+            _cfRuleNodesOf(root).forEach(function (n) {
+                var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
             });
         }
@@ -3371,6 +3846,13 @@ const StyleDesigner = (function () {
             // reorder; the server reads the first.
             if (_cfInputType(lead) === 'radio') {
                 _cfGroupOf(lead, w.tree).forEach(function (n) { _cfSetAttr(n, 'required', el.checked ? '' : null); });
+                // A required table question asks every row.
+                var reqTable = _cfTableAt(w.tree, lead);
+                if (reqTable) {
+                    _cfTableParts(reqTable.table).rows.forEach(function (tr) {
+                        _cfTableRadios(tr).forEach(function (n) { _cfSetAttr(n, 'required', el.checked ? '' : null); });
+                    });
+                }
             }
             commit(false);
         });
@@ -3459,14 +3941,16 @@ const StyleDesigner = (function () {
             _cfWriteRules(fl, r);
             commit(false);
         });
-        var ratingSet = function (fn) {
+        // A text box redraws only the canvas: redrawing the panel while it
+        // loses focus would take the box out from under its own blur.
+        var ratingSet = function (fn, is, keepPanel) {
             var fl = _cfFieldLeadOf(node, w.tree), k = _cfKindOf(fl);
-            if (!k) return;
+            if (!k || k.is !== (is || 'rating')) return;
             fn(k, fl);
             var r = _cfRulesOf(fl);
             r.kind = k;
             _cfWriteRules(fl, r);
-            commit(true);
+            commit(!keepPanel);
         };
         on('sd-cf-rating-count', 'change', function (el) {
             ratingSet(function (k, fl) {
@@ -3484,6 +3968,57 @@ const StyleDesigner = (function () {
                 var rRow = _cfRatingRowOf(fl);
                 if (rRow) _cfSetAttr(rRow, 'data-pg-rating', k.shape);
             });
+        });
+        // A scale: a new From or To redraws its buttons, the radios already
+        // there kept in order; an end text is written to the kind and to
+        // the text drawn under that end.
+        var scaleRange = function (k, fl) {
+            var sRow = _cfScaleRowOf(fl);
+            if (!sRow) return;
+            var gone = _cfRatingFill(sRow, _cfControlName(fl), _cfNodeAttr(fl, 'id') || ('f_' + Math.random().toString(36).slice(2, 7)),
+                k.to - k.from + 1, _cfHasAttr(fl, 'required'), k.from, 'btn btn-outline-primary');
+            if (gone.indexOf(selectedNode) !== -1) selectedNode = fl;
+        };
+        on('sd-cf-scale-from', 'change', function (el) {
+            ratingSet(function (k, fl) { k.from = el.value === '1' ? 1 : 0; scaleRange(k, fl); }, 'scale');
+        });
+        on('sd-cf-scale-to', 'change', function (el) {
+            ratingSet(function (k, fl) { k.to = Math.max(5, Math.min(10, parseInt(el.value, 10) || 10)); scaleRange(k, fl); }, 'scale');
+        });
+        ['left', 'right'].forEach(function (side, at) {
+            on('sd-cf-scale-' + side, 'change', function (el) {
+                ratingSet(function (k, fl) {
+                    k[side] = _cfScaleEndClean(el.value);
+                    var end = _cfScaleEndNodes(fl)[at];
+                    if (end) end.props.text = k[side];
+                    el.value = k[side];
+                }, 'scale', true);
+            });
+        });
+        // A table question's rows and columns (_cfTableEdit()).
+        var tableEdit = function (op, i, text) {
+            var at = _cfTableAt(w.tree, _cfFieldLeadOf(node, w.tree));
+            if (!at) return;
+            saveState();
+            if (!_cfTableEdit(w.tree, at.table, op, i, text)) {
+                if (typeof renderProperties === 'function') renderProperties();
+                return;
+            }
+            if (!_cfTableAt(w.tree, selectedNode)) {
+                var firstRow = _cfTableParts(at.table).rows[0];
+                selectedNode = (firstRow && _cfTableRadios(firstRow)[0]) || selectedNode;
+            }
+            commit(true);
+        };
+        [['sd-cf-tq-row', 'row'], ['sd-cf-tq-col', 'col']].forEach(function (pair) {
+            host.querySelectorAll('input.' + pair[0]).forEach(function (el) {
+                el.addEventListener('change', function () { tableEdit(pair[1] + '-set', parseInt(el.getAttribute('data-i'), 10), el.value); });
+            });
+            host.querySelectorAll('.' + pair[0] + '-del').forEach(function (el) {
+                el.addEventListener('click', function () { tableEdit(pair[1] + '-del', parseInt(el.getAttribute('data-i'), 10), ''); });
+            });
+            var add = host.querySelector('.' + pair[0] + '-add');
+            if (add) add.addEventListener('click', function () { tableEdit(pair[1] + '-add', -1, ''); });
         });
         _cfBindRuleRows(host, node, w, commit);
         on('sd-cf-folder', 'change', function (el) {
@@ -3519,6 +4054,8 @@ const StyleDesigner = (function () {
         checkgroup: { label: _sdT('Checkbox group'),       control: 'group',    type: 'checkbox',       icon: 'bi-ui-checks',                name: 'secenekler' },
         radiogroup: { label: _sdT('Radio group'),      control: 'group',    type: 'radio',          icon: 'bi-record-circle',            name: 'tercih' },
         rating:     { label: _sdT('Star rating'),      control: 'rating',   type: 'radio',          icon: 'bi-star-half',                name: 'puan' },
+        scale:      { label: _sdT('Scale question'),   control: 'scale',    type: 'radio',          icon: 'bi-speedometer2',             name: 'olcek' },
+        table:      { label: _sdT('Table question'),   control: 'table',    type: 'radio',          icon: 'bi-table',                    name: 'tablo' },
         toggle:     { label: _sdT('Switch'),          control: 'check',    type: 'checkbox',       icon: 'bi-toggle-on',                name: 'anahtar', cssExtra: 'form-switch' },
         date:       { label: _sdT('Date'),            control: 'input',    type: 'date',           icon: 'bi-calendar-date',            name: 'tarih' },
         time:       { label: _sdT('Time'),             control: 'input',    type: 'time',           icon: 'bi-clock',                    name: 'saat' },
@@ -3539,7 +4076,7 @@ const StyleDesigner = (function () {
 
     // The palette's Form category, from the table above, in this order.
     var CF_PALETTE_ORDER = ['text', 'email', 'tel', 'number', 'url', 'password', 'textarea', 'select', 'multi',
-                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'toggle', 'date', 'time', 'datetime', 'file',
+                            'checkbox', 'checkgroup', 'radiogroup', 'rating', 'scale', 'table', 'toggle', 'date', 'time', 'datetime', 'file',
                             'color', 'range', 'hidden', 'floating', 'label', 'group', 'step', 'submit', 'reset', 'captcha', 'form'];
 
     /**
@@ -3629,6 +4166,47 @@ const StyleDesigner = (function () {
                 return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
                     createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
                     rRow
+                ]);
+            }
+            case 'scale': {
+                // A radio group of 0 to 10 in equal buttons (board N2): the
+                // kind sits on the first radio; the two end texts stand in a
+                // row of their own under the buttons.
+                var left = _sdT('Not at all likely'), right = _sdT('Extremely likely');
+                var sRow = createNode('semantic', { tag: 'div', cssClass: 'pg-scale', customName: def.label,
+                    _attrs: [{ name: 'data-pg-scale', value: '' }] }, []);
+                _cfRatingFill(sRow, def.name, id, 11, false, 0, 'btn btn-outline-primary');
+                _cfRec(sRow.children[0]).rules = { kind: { is: 'scale', from: 0, to: 10, left: left, right: right } };
+                return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
+                    createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
+                    sRow,
+                    createNode('semantic', { tag: 'div', cssClass: 'pg-scale-ends d-flex justify-content-between gap-3 small text-body-secondary mt-1', customName: _sdT('End texts') }, [
+                        createNode('semantic', { tag: 'span', text: left, customName: _sdT('Left text') }),
+                        createNode('semantic', { tag: 'span', cssClass: 'text-end', text: right, customName: _sdT('Right text') })
+                    ])
+                ]);
+            }
+            case 'table': {
+                // A table question (board N3): the head the answers, each
+                // body row a radio group of its own named after its
+                // statement; the kind sits on each row's first radio.
+                var tid = 't' + _cfTableUid();
+                var tCols = [_sdT('Disagree'), _sdT('Neutral'), _sdT('Agree')];
+                var tHead = [createNode('semantic', { tag: 'td', customName: _sdT('Cell') })];
+                tCols.forEach(function (col) { tHead.push(_cfTableHeadCell(col)); });
+                var tRows = [1, 2].map(function (n) {
+                    var st = _sdT('Statement {var}', n);
+                    return _cfTableRow(tid, st, _cfSlugName(st) || (def.name + '_' + n), tCols, false);
+                });
+                return createNode('semantic', { tag: 'fieldset', cssClass: 'mb-3', customName: def.label }, [
+                    createNode('semantic', { tag: 'legend', cssClass: 'form-label fs-6', text: def.label, customName: _sdT('Title') }),
+                    createNode('semantic', { tag: 'table', cssClass: 'table align-middle pg-table', customName: def.label,
+                        _attrs: [{ name: 'data-pg-table', value: tid }] }, [
+                        createNode('semantic', { tag: 'thead', customName: _sdT('Table Head') }, [
+                            createNode('semantic', { tag: 'tr', customName: _sdT('Header Row') }, tHead)
+                        ]),
+                        createNode('semantic', { tag: 'tbody', customName: _sdT('Table Body') }, tRows)
+                    ])
                 ]);
             }
             case 'check': {
@@ -7548,6 +8126,26 @@ const StyleDesigner = (function () {
         '.sd-system-wrap.sd-band-right > .sd-shared-inner > .sd-system-template-band { left:auto; right:0; }',
         '.sd-system-template-band .sd-session-chip { border-color:rgba(255,255,255,.7); }',
         '.sd-system-template-band .sd-session-chip.is-on { background:#312e81; border-color:#fff; color:#fff; }',
+        // "Try the form" (_sdCfTryChip()): while on, the band stays shown,
+        // the widget has a green frame and its line, the canvas's own marks
+        // inside it go, and what the rules hide is hidden.
+        '.sd-system-wrap.sd-cf-trying > .sd-shared-inner > .sd-system-template-band { display:inline-flex; }',
+        '.sd-system-template-band .sd-session-chip.sd-cf-try-chip.is-on { background:#198754; border-color:#fff; }',
+        // The frame lies over the form: an outline of the wrapper was hidden
+        // under the form's own boxes.
+        '.sd-system-wrap.sd-cf-trying { position:relative; }',
+        '.sd-system-wrap.sd-cf-trying::after { content:""; position:absolute; inset:0; z-index:38; border:2px solid #198754; pointer-events:none; }',
+        '.sd-cf-try-note { margin:0 0 .5rem; padding:2px 8px; border-radius:3px; background:#d1e7dd; color:#0a3622; font:600 .75rem/1.5 system-ui,-apple-system,sans-serif; }',
+        '.sd-cf-try-note.sd-cf-try-flash { animation:sd-cf-try-flash .6s ease-out; }',
+        '@keyframes sd-cf-try-flash { from { background:#75b798; } to { background:#d1e7dd; } }',
+        // An id's weight, as for sd-state-off: a wrapper made see-through
+        // (display:contents) in a flex row or a nav would stay visible.
+        '.sd-cf-trying .sd-cf-try-off:not(#sd-cf-try-shown), .sd-cf-trying .sd-cf-try-step-off:not(#sd-cf-try-shown) { display:none !important; }',
+        '.sd-cf-trying .sd-chip-row, .sd-cf-trying .sd-tb, .sd-cf-trying .sd-persistent-note, .sd-cf-trying .sd-issue-badge { display:none !important; }',
+        // A legend's wrapper stands between it and the next box, so
+        // Bootstrap's "legend + * { clear:left }" missed it and a radio
+        // group's first answer floated to the right of the floated legend.
+        'fieldset > .sd-wrap:has(> legend) + * { clear:left; }',
         // ─── LOOP AREA ────────────────────────────────────────────────────
         // Visually-distinct repetition zone inside a system widget. Pseudo-elements
         // for the label band + empty drop hint keep the JS render path simple.
@@ -7701,6 +8299,12 @@ const StyleDesigner = (function () {
         '.sd-chip { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0 6px; border-radius:3px; color:#fff; font:700 .6rem/1.5 system-ui,-apple-system,sans-serif; letter-spacing:0; text-transform:none; pointer-events:auto; cursor:default; }',
         '.sd-chip-cond { background:#6f42c1; }',
         '.sd-chip-shown { background:#0d6efd; }',
+        // A form field's row, a group or a step with a "Shown when" rule is
+        // drawn at 55 % while the form is not being tried (board C3 line 2;
+        // the part 'formtry' marks them, fade()). Its chip keeps full colour
+        // where it stands in the row or one box down.
+        '.sd-wrap.sd-cf-rule-fade > :not(.sd-tb):not(.sd-chip-row):not(:has(> .sd-chip-row)) { opacity:.55; }',
+        '.sd-wrap.sd-cf-rule-fade > .sd-wrap:has(> .sd-chip-row) > :not(.sd-tb):not(.sd-chip-row) { opacity:.55; }',
         '.sd-chip-off { background:#64748b; letter-spacing:.02em; text-transform:uppercase; }',
         // A placed row over a short element (_sdChipRowSpot()): a dot on its
         // corner, the chips' text in the dot's title.
@@ -7836,6 +8440,18 @@ const StyleDesigner = (function () {
         '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem;clear:left}.pg-rating .btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.pg-rating[data-pg-rating=number] .btn-check:checked+.btn,.pg-rating[data-pg-rating=number] .btn:has(~.btn-check:checked){color:#000;background-color:var(--bs-warning);border-color:var(--bs-warning)}.pg-rating[data-pg-rating=star] .btn,.pg-rating[data-pg-rating=heart] .btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}.pg-rating[data-pg-rating=star] .btn::before{content:"\\2606";font-size:28px;line-height:1}.pg-rating[data-pg-rating=star] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star] .btn:has(~.btn-check:checked)::before{content:"\\2605"}.pg-rating[data-pg-rating=heart] .btn::before{content:"\\2661";font-size:28px;line-height:1}.pg-rating[data-pg-rating=heart] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart] .btn:has(~.btn-check:checked)::before{content:"\\2665"}',
         // On the canvas every node stands in its own wrapper (.sd-wrap).
         '.pg-rating > .sd-wrap { display:inline-flex; align-items:center; }',
+        // A scale's row (board N2): the same text as the site's
+        // pg_cf_scale_css() (includes/fn/custom_form_kind.php).
+        '.pg-scale{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.25rem;clear:left}.pg-scale .btn{min-height:44px;min-width:0;padding-left:0;padding-right:0;display:inline-flex;align-items:center;justify-content:center}@media (max-width:479.98px){.pg-scale{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr))}}',
+        // On the canvas a label's wrapper is the grid cell and a radio's
+        // wrapper takes none, as the hidden radio takes none on the site.
+        '.pg-scale > .sd-wrap { display:flex; } .pg-scale > .sd-wrap > .btn { flex:1 1 auto; } .pg-scale > .sd-wrap:has(> .btn-check) { position:absolute; }',
+        // A table question (board N3): the same text as the site's
+        // pg_cf_table_css() (includes/fn/custom_form_kind.php).
+        '.pg-table{clear:left}.pg-table thead th{text-align:center;font-weight:500}.pg-table td{position:relative;height:44px;min-width:44px;text-align:center;vertical-align:middle}.pg-table td input{position:relative;z-index:1;float:none;margin:0;width:1.25em;height:1.25em}.pg-table td label{position:absolute;inset:0;cursor:pointer;overflow:hidden;color:transparent;font-size:0}@media (max-width:575.98px){.pg-table thead{display:none}.pg-table,.pg-table tbody,.pg-table tr,.pg-table tbody th,.pg-table td{display:block;width:100%}.pg-table tr{border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);padding:.5rem .75rem;margin-bottom:.5rem}.pg-table tbody th{border:0;padding:0 0 .25rem;font-weight:600}.pg-table td{display:flex;align-items:center;gap:.5rem;height:auto;min-height:44px;padding:0;border:0;text-align:start}.pg-table td label{position:static;flex:1 1 auto;display:flex;align-items:center;min-height:44px;color:inherit;font-size:inherit}}',
+        // On the canvas a cell's radio and label stand in wrappers: the
+        // label stays in the cell's flow, so the radio can be picked.
+        '.pg-table td > .sd-wrap { display:inline-block; } .pg-table td > .sd-wrap > label { position:static; }',
     ];
 
     // The canvas stylesheet for this design: everything for a Bootstrap design,
@@ -8831,12 +9447,14 @@ const StyleDesigner = (function () {
         doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1">' +
             '<script>' + _sdMotionShim(_sdMotionPaused()) + '<\/script>' +
+            _sdConsoleHookScript() +
             (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_fwInfo.css) + '">' : '') +
             '<link rel="stylesheet" id="sd-icons-css" crossorigin="anonymous" href="' + esc(_sdIconsUrl()) + '">' +
             '<style id="sd-canvas-css">' + _sdIframeCss() + '</style></head><body' +
             (_bodyCls.length ? ' class="' + _bodyCls.join(' ') + '"' : '') + '></body></html>');
         doc.close();
         canvasDoc = doc;
+        _sdConsoleAttach(doc.defaultView);
         _sdMirrorRebind();
         if (canvasZoom !== 1.0 && doc.documentElement) doc.documentElement.style.zoom = canvasZoom;
 
@@ -9292,6 +9910,7 @@ const StyleDesigner = (function () {
         _sdHoverWrap = null;
         _sdHovMarked = _sdPartHovMarked = null;
         old.parentNode.replaceChild(fresh, old);
+        _sdConsoleReloaded();
         _sdInitCanvasDoc();
         if (typeof window._sdSyncTheme === 'function') window._sdSyncTheme();
     }
@@ -10866,7 +11485,7 @@ const StyleDesigner = (function () {
 
     // The element whose visibility decides whether panel `name` is drawn.
     function _sdPanelHost(name) {
-        var id = { tree: 'sd-overview-tree-wrap', html: 'sd-html-tree', attrs: 'sd-bp-attrs', styles: 'sd-bp-styles' }[name];
+        var id = { tree: 'sd-overview-tree-wrap', html: 'sd-html-tree', attrs: 'sd-bp-attrs', styles: 'sd-bp-styles', console: 'sd-bp-console' }[name];
         return id ? document.getElementById(id) : null;
     }
 
@@ -10899,7 +11518,7 @@ const StyleDesigner = (function () {
 
     // Draws every stale panel that can be seen now.
     function _sdPanelsFlush() {
-        var paint = { tree: renderTree, html: renderHtmlTree, attrs: renderAttrsPanel, styles: renderStylesPanel };
+        var paint = { tree: renderTree, html: renderHtmlTree, attrs: renderAttrsPanel, styles: renderStylesPanel, console: _sdConsoleDrawList };
         Object.keys(_sdPanelStale).forEach(function (n) {
             if (paint[n] && !_sdPanelHidden(_sdPanelHost(n))) paint[n]();
         });
@@ -13661,6 +14280,70 @@ const StyleDesigner = (function () {
             _sdSessionPreview, _sdSetSessionPreview, '');
     }
 
+    // "Try the form" on a Custom Form widget's band (board C3): off at
+    // every load, kept per widget (sid) for this editor only. While on, the
+    // widget is drawn with a green frame and its line, and the part
+    // 'formtry' runs its controls as on the site; nothing typed enters the
+    // tree. Turning it off forgets what was typed.
+    var _sdCfTrying = {};
+
+    function _sdCfTryChip(doc, refNode, sid) {
+        var on = !!_sdCfTrying[sid];
+        var wrap = doc.createElement('span');
+        wrap.className = 'sd-session-chips sd-cf-try-chips';
+        var b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'sd-session-chip sd-cf-try-chip' + (on ? ' is-on' : '');
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.setAttribute('data-sd-cf-try', '');
+        b.textContent = _sdT('Try the form');
+        b.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        b.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            _sdCfTrySet(sid, refNode, !_sdCfTrying[sid]);
+        });
+        wrap.appendChild(b);
+        return wrap;
+    }
+
+    function _sdCfTrySet(sid, refNode, on) {
+        // While trying nothing is chosen, so no ring or handle lies over
+        // the form; going off chooses the widget again, its band in view.
+        selectedNodes = [];
+        if (on) {
+            _sdCfTrying[sid] = true;
+            selectedNode = null;
+        } else {
+            delete _sdCfTrying[sid];
+            selectedNode = refNode;
+            if (_sdPartLoaded('formtry') && _sdPartApis.formtry && _sdPartApis.formtry.drop) _sdPartApis.formtry.drop(sid);
+        }
+        render();
+    }
+
+    // Whether a form tree holds a "Shown when" rule (a field, group or step).
+    function _sdCfHasShownRule(widgetTree) {
+        return _cfRuleNodesOf(widgetTree).some(function (n) { return !!_cfRulesOf(n).shown_when; });
+    }
+
+    // The widget just drawn while trying: its frame, its line, then the part.
+    function _sdCfTryRun(wrapper, inner, widgetTree, sid) {
+        wrapper.classList.add('sd-cf-trying');
+        var note = inner.ownerDocument.createElement('div');
+        note.className = 'sd-cf-try-note';
+        note.setAttribute('data-sd-band', '1');
+        note.setAttribute('contenteditable', 'false');
+        note.textContent = _sdT('Trying the form. Nothing is sent.');
+        var band = inner.querySelector(':scope > .sd-system-template-band');
+        inner.insertBefore(note, band ? band.nextSibling : inner.firstChild);
+        _sdPartCall('formtry', 'apply', [inner, widgetTree, sid]).catch(function () {
+            delete _sdCfTrying[sid];
+            _sdPartFailed();
+            render();
+        });
+    }
+
     // A shared component's or system widget's name tag: its name and its
     // kind ("Header · Shared", "Cart · System").
     function _sdPartTag(name, sys) {
@@ -13878,6 +14561,8 @@ const StyleDesigner = (function () {
                     band.appendChild(_sdStateChips(doc, node, _condStates, _sdCondStateOf(cached.tree),
                         _sdSetCondCanvasState, 'sd-chips-wrap'));
                 }
+                // A Custom Form: "Try the form" (_sdCfTryChip()).
+                if (_bandKind === 'custom_form' && sid > 0) band.appendChild(_sdCfTryChip(doc, node, sid));
                 inner.appendChild(band);
             }
             var _hasKids = cached.tree.children && cached.tree.children.length > 0;
@@ -13934,6 +14619,10 @@ const StyleDesigner = (function () {
                 _sysWidgetRenderTreeRoot = _prevRoot;
                 // Real records after the card being designed (canvas only).
                 _sdAppendGhosts(doc, inner, sid, cached, _sysCfg);
+                if (_isSysWidget && _sdCfTrying[sid]) _sdCfTryRun(wrapper, inner, cached.tree, sid);
+                else if (_isSysWidget && _bandKind === 'custom_form' && _sdCfHasShownRule(cached.tree)) {
+                    _sdPartCall('formtry', 'fade', [inner, cached.tree]).catch(function () {});
+                }
             }
             // Stamp every rendered descendant with the widget's sid so that
             // querySelector-based lookups (scrollCanvasToNode, selection highlight)
@@ -30342,12 +31031,58 @@ const StyleDesigner = (function () {
         return '<div class="sd-bp-none">' + esc(_sdT('No element selected')) + '</div>';
     }
 
-    // Whether the Styles head, `w` px wide, shows "Export to a File" and the
-    // rules' search as icon buttons. 0 is a part not laid out yet (the shut
-    // panel), which keeps the words.
-    function _sdBpStylesNarrow(w) {
+    // The panel's parts by its own width `w`: 3 (HTML, Attributes and the
+    // third part side by side) from 860 px, 2 (HTML and one part with tabs)
+    // from 520 px, 1 (one part, every part a tab) under it. 0 or less is a
+    // panel not laid out (shut, docked), which keeps the three parts.
+    function _sdBpForm(w) {
         w = +w;
-        return w > 0 && w < 460;
+        if (!(w > 0) || w >= 860) return 3;
+        return w >= 520 ? 2 : 1;
+    }
+
+    // The tab the third part shows in form `form`, from the one this browser
+    // kept: a tab that is a part of its own in this form gives "styles".
+    // "console" is a tab in every form.
+    function _sdBpTab(stored, form) {
+        if (stored === 'console') return stored;
+        if (form === 1 && (stored === 'html' || stored === 'attrs')) return stored;
+        if (form === 2 && stored === 'attrs') return stored;
+        return 'styles';
+    }
+
+    // The column widths (--sd-bp-col-w-1 HTML, -2 Attributes; 0 = not set)
+    // fitted to a grid `total` px wide in form `form`: no part under its
+    // floor (HTML 200, Attributes 200, the third part 300 px). What does not
+    // fit is taken from HTML first, then from Attributes. An unset HTML is
+    // a share of the rest (200 px at least), an unset Attributes 240 px.
+    function _sdBpFitCols(form, total, w1, w2) {
+        total = +total || 0;
+        w1 = +w1 > 0 ? Math.round(+w1) : 0;
+        w2 = +w2 > 0 ? Math.round(+w2) : 0;
+        if (form === 2 && w1) return [Math.max(200, Math.min(w1, total - 305)), w2];
+        if (form !== 3) return [w1, w2];
+        var a = w1 ? Math.max(200, w1) : 200;
+        var b = w2 ? Math.max(200, w2) : 240;
+        var over = a + b + 310 - total;
+        if (over > 0 && w1) { var cut = Math.min(over, a - 200); a -= cut; over -= cut; }
+        if (over > 0 && w2) b = Math.max(200, b - over);
+        return [w1 ? a : 0, w2 ? b : 0];
+    }
+
+    // One splitter drag of `dx` px in a grid `total` px wide whose HTML and
+    // Attributes parts were `a` and `b` px at the drag's start: the new
+    // [HTML, Attributes] widths. The first splitter keeps the sum of the two
+    // parts beside it, the second keeps HTML; no part goes under its floor.
+    // With two parts (form 2) only the first splitter is there, against the
+    // third part; `b` is then the stored Attributes width, kept.
+    function _sdBpDragCols(which, form, total, a, b, dx) {
+        a = +a || 0; b = +b || 0; dx = +dx || 0; total = +total || 0;
+        function clamp(v, lo, hi) { return Math.round(Math.max(lo, Math.min(hi, v))); }
+        if (form === 2) return [clamp(a + dx, 200, total - 305), b];
+        if (which === 1) return [clamp(a + dx, 200, a + b - 200), Math.round(a + b) - clamp(a + dx, 200, a + b - 200)];
+        var c = total - 10 - a - b;
+        return [Math.round(a), clamp(b + dx, 200, b + c - 300)];
     }
 
     function initBottomPanel() {
@@ -30378,7 +31113,7 @@ const StyleDesigner = (function () {
                 // with selectors that still target the legacy quad name)
                 '<div class="sd-bp-quad sd-bp-quad-tl" id="sd-bp-quad-tl">' +
                     '<div class="sd-bp-quad-hdr">' +
-                        '<span class="bi bi-code-slash me-1"></span>' + esc(_sdT('HTML')) + '' +
+                        '<span class="sd-bp-quad-name"><span class="bi bi-code-slash me-1"></span>' + esc(_sdT('HTML')) + '</span>' +
                         '<span class="sd-bp-quad-spacer"></span>' +
                     '</div>' +
                     '<div class="sd-bp-quad-body">' +
@@ -30391,7 +31126,7 @@ const StyleDesigner = (function () {
                 // Column 2: Attributes (middle — id kept as -bl for compat)
                 '<div class="sd-bp-quad sd-bp-quad-bl" id="sd-bp-quad-bl">' +
                     '<div class="sd-bp-quad-hdr" id="sd-bp-header-right">' +
-                        '<span class="bi bi-braces me-1"></span>' + esc(_sdT('Attributes')) + '' +
+                        '<span class="sd-bp-quad-name"><span class="bi bi-braces me-1"></span>' + esc(_sdT('Attributes')) + '</span>' +
                         '<span class="sd-attrs-elem-badge" id="sd-attrs-elem-badge"></span>' +
                     '</div>' +
                     '<div class="sd-bp-quad-body" id="sd-bp-attrs">' +
@@ -30399,40 +31134,65 @@ const StyleDesigner = (function () {
                     '</div>' +
                 '</div>' +
 
-                // Column 3: Styles (id kept as -tr for compat)
+                // Column 3: Styles (id kept as -tr for compat). Its head holds
+                // only the tabs and the chevron, so it is whole at every
+                // width; with three parts its one tab is drawn as its name.
+                // The tools row under it belongs to the open tab.
                 '<div class="sd-bp-quad sd-bp-quad-tr" id="sd-bp-quad-tr">' +
                     '<div class="sd-bp-quad-hdr">' +
-                        '<span class="bi bi-palette me-1"></span>' + esc(_sdT('Styles')) + '' +
-                        '<span class="sd-attrs-elem-badge" id="sd-styles-elem-badge"></span>' +
+                        '<span class="sd-bp-quad-name"><span class="bi bi-palette me-1"></span>' + esc(_sdT('Styles')) + '</span>' +
+                        '<div class="sd-bp-tabs" id="sd-bp-tabs" role="tablist" aria-label="' + esc(_sdT('Bottom panel')) + '">' +
+                            '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="html" aria-controls="sd-bp-quad-tl" aria-selected="false">' + esc(_sdT('HTML')) + '</button>' +
+                            '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="attrs" aria-controls="sd-bp-quad-bl" aria-selected="false">' + esc(_sdT('Attributes')) + '</button>' +
+                            '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="styles" aria-controls="sd-bp-styles" aria-selected="true">' + esc(_sdT('Styles')) + '</button>' +
+                            '<button type="button" class="sd-bp-tab" role="tab" data-bp-tab="console" aria-controls="sd-bp-console" aria-selected="false">' + esc(_sdT('Console')) +
+                                '<em class="sd-bp-count" id="sd-console-count" hidden></em>' +
+                            '</button>' +
+                        '</div>' +
                         '<span class="sd-bp-quad-spacer"></span>' +
+                        // The one way to shut the panel, at its right end;
+                        // the shut strip shows it in the same place.
+                        '<button type="button" class="bi bi-chevron-down sd-panel-caret sd-bp-collapse" id="sd-bp-collapse" title="' + esc(_sdT('Collapse/Expand')) + '" aria-label="' + esc(_sdT('Collapse/Expand')) + '" aria-controls="sd-bottom-panel" aria-expanded="true"></button>' +
+                    '</div>' +
+                    '<div class="sd-bp-tools" id="sd-styles-tools">' +
+                        '<span class="sd-attrs-elem-badge" id="sd-styles-elem-badge"></span>' +
+                        '<input type="text" class="sd-styles-find" id="sd-styles-find" placeholder="' + esc(_sdT('Search rules...')) + '" aria-label="' + esc(_sdT('Search rules...')) + '">' +
                         '<button type="button" class="sd-styles-tool sd-styles-create" id="sd-styles-create" title="' + esc(_sdT('Add new rule')) + '">' +
                             '<span class="bi bi-plus-lg me-1"></span>' + esc(_sdT('Create')) + '' +
                         '</button>' +
                         // Extract button: dumps all User Styles (which currently
                         // live in <head> as pg-user-styles) into a managed CSS
                         // file. After a successful extract, the rules cascade
-                        // from that file via <link>, not from <head>.
-                        // Under 460 px (_sdBpStylesNarrow()) the export
-                        // button is its icon and the search is a button that
-                        // lays its field over the head; the tips keep the words.
-                        '<button type="button" class="sd-styles-tool sd-styles-extract" id="sd-styles-extract" title="' + esc(_sdT('Move all of User Styles into a CSS file — it leaves the head and is loaded from the file')) + '" aria-label="' + esc(_sdT('Export to a File')) + '">' +
-                            '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span><span class="sd-styles-tool-txt">' + esc(_sdT('Export to a File')) + '</span>' +
+                        // from that file via <link>, not from <head>. Drawn as
+                        // its icon, the words in its tip.
+                        '<button type="button" class="sd-styles-tool sd-styles-extract" id="sd-styles-extract" title="' + esc(_sdT('Export to a File')) + '" aria-label="' + esc(_sdT('Export to a File')) + '">' +
+                            '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span>' +
                         '</button>' +
-                        '<button type="button" class="sd-styles-tool sd-styles-find-btn" id="sd-styles-find-btn" title="' + esc(_sdT('Search rules...')) + '" aria-label="' + esc(_sdT('Search rules...')) + '" aria-controls="sd-styles-find" aria-expanded="false"><span class="bi bi-search" aria-hidden="true"></span></button>' +
-                        '<input type="text" class="sd-styles-find" id="sd-styles-find" placeholder="' + esc(_sdT('Search rules...')) + '" aria-label="' + esc(_sdT('Search rules...')) + '">' +
-                        // The one way to shut the panel, at its right end;
-                        // the shut strip shows it in the same place.
-                        '<button type="button" class="bi bi-chevron-down sd-panel-caret sd-bp-collapse" id="sd-bp-collapse" title="' + esc(_sdT('Collapse/Expand')) + '" aria-label="' + esc(_sdT('Collapse/Expand')) + '" aria-controls="sd-bottom-panel" aria-expanded="true"></button>' +
                     '</div>' +
                     '<div class="sd-bp-quad-body" id="sd-bp-styles">' +
                         _sdBpNoneHtml() +
                     '</div>' +
+                    // The Console tab: its filter and Clear, the canvas
+                    // page's messages (_sdConsoleDraw()).
+                    '<div class="sd-bp-tools sd-console-tools" id="sd-console-tools">' +
+                        '<div class="sd-console-filter" id="sd-console-filter" role="group" aria-label="' + esc(_sdT('Filter')) + '">' +
+                            '<button type="button" data-console-filter="all" aria-pressed="true">' + esc(_sdT('All')) + ' <em>0</em></button>' +
+                            '<button type="button" data-console-filter="error" aria-pressed="false">' + esc(_sdT('Errors')) + ' <em>0</em></button>' +
+                            '<button type="button" data-console-filter="warn" aria-pressed="false">' + esc(_sdT('Warnings')) + ' <em>0</em></button>' +
+                        '</div>' +
+                        '<span class="sd-bp-quad-spacer"></span>' +
+                        '<button type="button" class="sd-styles-tool sd-console-clear" id="sd-console-clear" title="' + esc(_sdT('Clear')) + '" aria-label="' + esc(_sdT('Clear')) + '">' +
+                            '<span class="bi bi-ban" aria-hidden="true"></span>' +
+                        '</button>' +
+                    '</div>' +
+                    '<div class="sd-bp-quad-body sd-console-list" id="sd-bp-console" role="log" aria-live="off"></div>' +
                 '</div>' +
             '</div>';
         canvas.appendChild(p);
 
         // The code view's switch and host live in the HTML column.
         _sdCodeInit();
+        _sdConsoleInit();
 
         // ── Open or closed ──
         // Closed, the panel is a thin strip naming its three columns and
@@ -30457,6 +31217,7 @@ const StyleDesigner = (function () {
             var isNowCollapsed = p.classList.contains('collapsed');
             _bpShowState();
             _bpRemember();
+            _sdBpLayout();
             if (!isNowCollapsed) _sdPanelsFlush();
         }
         var _bpStored = null;
@@ -30563,37 +31324,49 @@ const StyleDesigner = (function () {
 
         // ── Grid column splitters (HTML | Attrs | Styles) ──
         // Two vertical splitters drive the column widths via CSS vars
-        // (--sd-bp-col-w-1 sizes col 1; --sd-bp-col-w-2 sizes col 3; col 5
-        // gets the remaining 1fr). Defaults are 1fr/1fr/1fr until the user
-        // drags. Persisted via saveLayout().
+        // (--sd-bp-col-w-1 HTML, --sd-bp-col-w-2 Attributes; the third part
+        // gets the rest). Unset, HTML and the third part share what
+        // Attributes' 240 px leaves. A drag sets both from the parts' real
+        // widths and never takes a part under its floor (_sdBpDragCols()).
         var gridEl = p.querySelector('.sd-bp-grid');
-        function _bindColResize(handleId, varName, startSiblingFn) {
+        function _bpColPx(id) {
+            var el = document.getElementById(id);
+            return el ? el.getBoundingClientRect().width : 0;
+        }
+        function _bindColResize(handleId, which) {
             var handle = document.getElementById(handleId);
             if (!gridEl || !handle) return;
             handle.addEventListener('pointerdown', function (e) {
                 if (e.button !== 0) return;
                 e.preventDefault();
                 var startX = e.clientX;
-                var startW = startSiblingFn();
+                var form = _sdBpForm(_sdBpLayoutWidth(p));
+                var a = _bpColPx('sd-bp-quad-tl');
+                var b = form === 3 ? _bpColPx('sd-bp-quad-bl') : (parseFloat(gridEl.style.getPropertyValue('--sd-bp-col-w-2')) || 0);
                 _sdBpDrag(handle, e, 'sd-resizing', function (ev) {
-                    var rect = gridEl.getBoundingClientRect();
-                    var newW = Math.max(160, Math.min(rect.width - 320, startW + (ev.clientX - startX)));
-                    gridEl.style.setProperty(varName, newW + 'px');
+                    var w = _sdBpDragCols(which, form, gridEl.getBoundingClientRect().width, a, b, ev.clientX - startX);
+                    gridEl.style.setProperty('--sd-bp-col-w-1', w[0] + 'px');
+                    if (w[1]) gridEl.style.setProperty('--sd-bp-col-w-2', w[1] + 'px');
                 }, saveLayout);
             });
         }
-        // Left handle resizes col 1 (HTML). Read its current pixel width
-        // straight off the DOM so a drag picks up where the previous one
-        // left off, regardless of how the var was set last.
-        _bindColResize('sd-bp-grid-col-resize-1', '--sd-bp-col-w-1', function () {
-            var el = document.getElementById('sd-bp-quad-tl');
-            return el ? el.getBoundingClientRect().width : 280;
+        _bindColResize('sd-bp-grid-col-resize-1', 1);
+        _bindColResize('sd-bp-grid-col-resize-2', 2);
+
+        // ── The parts by the panel's own width ──
+        // A resize observer on the panel, as the canvas bar folds: a window
+        // drag or a side column opened or folded changes the form at once.
+        var tabs = document.getElementById('sd-bp-tabs');
+        if (tabs) tabs.addEventListener('click', function (e) {
+            var t = e.target.closest ? e.target.closest('.sd-bp-tab') : null;
+            if (!t) return;
+            e.stopPropagation();
+            try { localStorage.setItem(_SD_BP_TAB_KEY, t.getAttribute('data-bp-tab')); } catch (err) {}
+            _sdBpLayout();
+            _sdPanelsFlush();
         });
-        // Right handle resizes col 3 (Attrs/middle).
-        _bindColResize('sd-bp-grid-col-resize-2', '--sd-bp-col-w-2', function () {
-            var el = document.getElementById('sd-bp-quad-bl');
-            return el ? el.getBoundingClientRect().width : 280;
-        });
+        if (typeof ResizeObserver === 'function') new ResizeObserver(function () { _sdBpLayout(); }).observe(p);
+        _sdBpLayout();
 
         // Wire Create button + Find inputs once.
         var createBtn = document.getElementById('sd-styles-create');
@@ -30611,45 +31384,423 @@ const StyleDesigner = (function () {
         });
         var findInp = document.getElementById('sd-styles-find');
         if (findInp) findInp.addEventListener('input', function () { renderStylesPanel(); });
-        _sdBpStylesHeadInit(findInp);
         var compFindInp = document.getElementById('sd-computed-find');
         if (compFindInp) compFindInp.addEventListener('input', function () { renderStylesPanel(); });
     }
 
-    // The Styles head's narrow form: below 460 px of its own width the part
-    // carries sd-bp-styles-narrow; the search button then opens the field
-    // over the head (sd-find-open), and it shuts again on Escape or when it
-    // loses the focus empty. A typed search keeps the field open.
-    function _sdBpStylesHeadInit(findInp) {
-        var quad = document.getElementById('sd-bp-quad-tr');
-        var btn = document.getElementById('sd-styles-find-btn');
-        if (!quad || !btn || !findInp) return;
-        function setOpen(on) {
-            quad.classList.toggle('sd-find-open', on);
-            btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    // The open tab of the third part, kept per browser ('html', 'attrs',
+    // 'styles'); selecting an element never changes it.
+    var _SD_BP_TAB_KEY = 'pinegrap_designer_bp_tab';
+
+    // The width the panel's form follows: 0 while it is shut or docked,
+    // which keeps the three parts (the strips name all three).
+    function _sdBpLayoutWidth(p) {
+        if (!p || p.classList.contains('collapsed') || p.classList.contains('sd-docked')) return 0;
+        return p.clientWidth;
+    }
+
+    // Lays the panel out for its width: the form's class (sd-bp-n2,
+    // sd-bp-n1; none for three parts), the open tab (data-bp-tab and the
+    // tabs' state), and the stored column widths fitted and written back.
+    function _sdBpLayout() {
+        var p = document.getElementById('sd-bottom-panel');
+        if (!p) return;
+        var form = _sdBpForm(_sdBpLayoutWidth(p));
+        var stored = null;
+        try { stored = localStorage.getItem(_SD_BP_TAB_KEY); } catch (e) {}
+        var tab = _sdBpTab(stored, form);
+        p.classList.toggle('sd-bp-n2', form === 2);
+        p.classList.toggle('sd-bp-n1', form === 1);
+        if (p.getAttribute('data-bp-tab') !== tab) p.setAttribute('data-bp-tab', tab);
+        p.querySelectorAll('.sd-bp-tab').forEach(function (t) {
+            var on = t.getAttribute('data-bp-tab') === tab;
+            t.classList.toggle('active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        var grid = p.querySelector('.sd-bp-grid');
+        if (!grid || !_sdBpLayoutWidth(p)) return;
+        var w1 = parseFloat(grid.style.getPropertyValue('--sd-bp-col-w-1')) || 0;
+        var w2 = parseFloat(grid.style.getPropertyValue('--sd-bp-col-w-2')) || 0;
+        var fit = _sdBpFitCols(form, grid.clientWidth, w1, w2);
+        if (fit[0] && fit[0] !== w1) grid.style.setProperty('--sd-bp-col-w-1', fit[0] + 'px');
+        if (fit[1] && fit[1] !== w2) grid.style.setProperty('--sd-bp-col-w-2', fit[1] + 'px');
+    }
+
+    // ========================= CONSOLE (the canvas page's messages) =========================
+    // The Console tab lists what the page being designed writes to its
+    // console and its errors, never the editor's own: the canvas is a window
+    // of its own, so a hook written as the canvas document's first script
+    // (_sdConsoleHookScript(), _sdInitCanvasDoc()) wraps that window's
+    // console and listens on it. What it takes and why:
+    // docs/memory/designer/designer-canvas-console-capture.md.
+
+    // The rows the list keeps, the filter shown ('all', 'error', 'warn').
+    var _SD_CONSOLE_MAX = 500;
+    var _sdConsoleRows = [];
+    var _sdConsoleFilter = 'all';
+    var _sdConsoleRaf = 0;
+
+    // The text of one console call's arguments, as the browser's console
+    // writes it: a format string's %s %d %i %f %o %O %c are filled (a %c
+    // style is dropped), an Error is its name and message, an element its
+    // tag, an object or an array its JSON cut at 200 characters. Runs in
+    // the canvas window too (_sdConsoleHookScript()), so it reads nothing
+    // outside itself and tells an Error by its fields, not instanceof.
+    function _sdConsoleArgText(args) {
+        args = Array.prototype.slice.call(args || []);
+        function one(v) {
+            if (typeof v === 'string') return v;
+            if (v === null) return 'null';
+            if (typeof v === 'undefined') return 'undefined';
+            if (typeof v === 'function') return 'function ' + (v.name || '') + '()';
+            if (typeof v !== 'object') return String(v);
+            if (typeof v.message === 'string' && typeof v.name === 'string' && 'stack' in v) {
+                return v.name + (v.message ? ': ' + v.message : '');
+            }
+            if (v.nodeType === 1 && typeof v.tagName === 'string') {
+                var cls = typeof v.className === 'string' ? v.className.trim() : '';
+                return '<' + v.tagName.toLowerCase() + (v.id ? '#' + v.id : '') + (cls ? '.' + cls.split(/\s+/).join('.') : '') + '>';
+            }
+            var seen = [];
+            var json;
+            try {
+                json = JSON.stringify(v, function (k, x) {
+                    if (x && typeof x === 'object') {
+                        if (seen.indexOf(x) !== -1) return '[Circular]';
+                        seen.push(x);
+                    }
+                    return typeof x === 'function' ? 'function ' + (x.name || '') + '()' : x;
+                });
+            } catch (e) { json = undefined; }
+            if (typeof json !== 'string') json = Object.prototype.toString.call(v);
+            return json.length > 200 ? json.slice(0, 200) + '…' : json;
         }
-        function fit() {
-            var narrow = _sdBpStylesNarrow(quad.offsetWidth);
-            quad.classList.toggle('sd-bp-styles-narrow', narrow);
-            if (!narrow) setOpen(false);
-            else if (findInp.value) setOpen(true);
+        var out = [];
+        if (typeof args[0] === 'string' && args[0].indexOf('%') !== -1 && args.length > 1) {
+            var rest = args.slice(1);
+            var first = args[0].replace(/%([sdifoOc%])/g, function (m, c) {
+                if (c === '%') return '%';
+                if (!rest.length) return m;
+                var v = rest.shift();
+                if (c === 'c') return '';
+                if (c === 'd' || c === 'i') return String(parseInt(v, 10));
+                if (c === 'f') return String(parseFloat(v));
+                return one(v);
+            });
+            out.push(first);
+            args = rest;
+        } else if (args.length) {
+            out.push(one(args.shift()));
         }
-        btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            setOpen(true);
-            findInp.focus();
+        for (var i = 0; i < args.length; i++) out.push(one(args[i]));
+        return out.join(' ');
+    }
+
+    // The caller's file and line from a `new Error().stack` taken inside the
+    // hook: the first frame that is not the hook's own (its script is named
+    // pg-console-hook.js). Chrome writes "at fn (url:line:col)", Firefox and
+    // Safari "fn@url:line:col". Null when no frame has a place. Runs in the
+    // canvas window too, reading nothing outside itself.
+    function _sdConsoleStackFrame(stack) {
+        var lines = String(stack || '').split('\n');
+        for (var i = 0; i < lines.length; i++) {
+            var l = lines[i].trim();
+            if (!l || l.indexOf('pg-console-hook.js') !== -1) continue;
+            var m = /(\S+?):(\d+):\d+\)?$/.exec(l);
+            if (!m) continue;
+            var url = m[1].replace(/^\(/, '').replace(/^.*@/, '').replace(/^at\s+/, '');
+            return { url: url, line: parseInt(m[2], 10) || 0 };
+        }
+        return null;
+    }
+
+    // A row's place as it stands at the row's right end: the file's name
+    // without its folder, query or hash, and the line ("slider.js:42"). The
+    // canvas document itself has no file name, so its own lines read ":3";
+    // code run by eval ("<anonymous>") has no place.
+    function _sdConsolePlace(url, line) {
+        url = String(url || '');
+        if (/^<.*>$/.test(url)) return '';
+        var name = url;
+        if (/^(about:|data:|blob:)/i.test(url)) name = '';
+        else name = url.replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/^.*\//, '');
+        line = parseInt(line, 10) || 0;
+        if (!name && !line) return '';
+        return name + (line ? ':' + line : '');
+    }
+
+    // Adds one row to `rows`: the same message again (level, text and place
+    // as the last row's) counts on that row instead; a "Page loaded again"
+    // row ('reload') never repeats and is not the first row. The list keeps
+    // its last `max` rows. Returns `rows`.
+    function _sdConsoleAdd(rows, row, max) {
+        var last = rows.length ? rows[rows.length - 1] : null;
+        if (row.level === 'reload') {
+            if (!last || last.level === 'reload') return rows;
+        } else if (last && last.level === row.level && last.text === row.text && last.url === row.url && last.line === row.line) {
+            last.n = (last.n || 1) + 1;
+            return rows;
+        }
+        row.n = 1;
+        rows.push(row);
+        if (max > 0 && rows.length > max) rows.splice(0, rows.length - max);
+        return rows;
+    }
+
+    // The counts of the rows after the last "Page loaded again" row: all
+    // messages, errors, warnings, a repeated message counting each time.
+    function _sdConsoleCounts(rows) {
+        var c = { all: 0, error: 0, warn: 0 };
+        for (var i = rows.length - 1; i >= 0; i--) {
+            var r = rows[i];
+            if (r.level === 'reload') break;
+            var n = r.n || 1;
+            c.all += n;
+            if (r.level === 'error') c.error += n;
+            else if (r.level === 'warn') c.warn += n;
+        }
+        return c;
+    }
+
+    // The rows the filter shows: every row for 'all', the errors or the
+    // warnings for 'error' and 'warn'; "Page loaded again" rows stay, so
+    // the list still shows where the page was replaced.
+    function _sdConsoleShown(rows, filter) {
+        if (filter !== 'error' && filter !== 'warn') return rows.slice();
+        return rows.filter(function (r) { return r.level === filter || r.level === 'reload'; });
+    }
+
+    // The name a design's inline script runs under on the canvas
+    // (//# sourceURL=), so a row reads "slider.js:3": its file name with
+    // only letters, digits, dot, dash and underscore kept, or
+    // "inline-<n>.js" for a file without one.
+    function _sdConsoleSourceName(name, idx) {
+        var n = String(name || '').replace(/^.*[\\\/]/, '').replace(/[^\w.\-]+/g, '-').replace(/^[.\-]+/, '');
+        if (!n) n = 'inline-' + ((parseInt(idx, 10) || 0) + 1);
+        if (!/\.m?js$/i.test(n)) n += '.js';
+        return n;
+    }
+
+    // The hook itself, written into the canvas document as its first script
+    // (_sdConsoleHookScript()). `w` is the canvas window; the two helpers
+    // come in as arguments, as the function's own text is what the canvas
+    // runs. What it catches is posted to the editor's sink on the window
+    // (w.__pgConsoleSink, set by _sdConsoleAttach()) or queued until the
+    // sink is there. It can run again on a window document.open() kept: the
+    // console is wrapped once, the listeners are put back once.
+    function _sdConsoleHook(w, argText, stackFrame) {
+        var q = w.__pgConsoleQ || (w.__pgConsoleQ = []);
+        function send(e) {
+            if (typeof w.__pgConsoleSink === 'function') {
+                try { w.__pgConsoleSink(e); } catch (x) {}
+            } else if (q.length < 500) {
+                q.push(e);
+            }
+        }
+        var con = w.console;
+        if (con && !con.__pgHooked) {
+            con.__pgHooked = true;
+            ['log', 'info', 'warn', 'error'].forEach(function (lv) {
+                var orig = con[lv];
+                if (typeof orig !== 'function') return;
+                con[lv] = function () {
+                    try {
+                        var f = stackFrame(new Error().stack);
+                        send({ level: lv, text: argText(arguments), url: f ? f.url : '', line: f ? f.line : 0 });
+                    } catch (x) {}
+                    return orig.apply(this, arguments);
+                };
+            });
+        }
+        var old = w.__pgConsoleOn;
+        if (old) {
+            w.removeEventListener('error', old.error, true);
+            w.removeEventListener('unhandledrejection', old.rejection);
+            w.removeEventListener('securitypolicyviolation', old.policy);
+            if (old.observer) { try { old.observer.disconnect(); } catch (x) {} }
+        }
+        function status(url) {
+            try {
+                var list = w.performance.getEntriesByName(url);
+                var e = list[list.length - 1];
+                return e && e.responseStatus ? e.responseStatus : 0;
+            } catch (x) { return 0; }
+        }
+        var on = w.__pgConsoleOn = {
+            error: function (ev) {
+                var t = ev.target;
+                if (t && t !== w && t.nodeType === 1) {
+                    var url = t.currentSrc || t.src || t.href || '';
+                    if (url) send({ level: 'error', kind: 'load', text: '', url: String(url), line: 0, status: status(String(url)) });
+                    return;
+                }
+                var err = ev.error;
+                var f = err && err.stack ? stackFrame(err.stack) : null;
+                send({ level: 'error', text: String(ev.message || (err ? argText([err]) : 'Script error.')), url: ev.filename || (f ? f.url : ''), line: ev.lineno || (f ? f.line : 0) });
+            },
+            rejection: function (ev) {
+                var r = ev.reason;
+                var f = r && r.stack ? stackFrame(r.stack) : null;
+                send({ level: 'error', kind: 'rejection', text: argText([r]), url: f ? f.url : '', line: f ? f.line : 0 });
+            },
+            policy: function (ev) {
+                if (ev.disposition !== 'enforce') return;
+                send({ level: 'error', kind: 'policy', text: String(ev.effectiveDirective || ev.violatedDirective || ''), url: String(ev.blockedURI || ''), line: 0 });
+            },
+            observer: null
+        };
+        w.addEventListener('error', on.error, true);
+        w.addEventListener('unhandledrejection', on.rejection);
+        w.addEventListener('securitypolicyviolation', on.policy);
+        // A font a stylesheet names that fails to load fires no error on an
+        // element: its resource entry carries the status.
+        if (typeof w.PerformanceObserver === 'function') {
+            try {
+                on.observer = new w.PerformanceObserver(function (list) {
+                    list.getEntries().forEach(function (e) {
+                        if (e.initiatorType === 'css' && e.responseStatus >= 400 && /\.(woff2?|ttf|otf|eot)([?#]|$)/i.test(e.name)) {
+                            send({ level: 'error', kind: 'load', text: '', url: e.name, line: 0, status: e.responseStatus });
+                        }
+                    });
+                });
+                on.observer.observe({ type: 'resource', buffered: false });
+            } catch (x) { on.observer = null; }
+        }
+    }
+
+    // The hook as the canvas document's first script. Its own name keeps
+    // its frames out of a caller's place (_sdConsoleStackFrame()).
+    function _sdConsoleHookScript() {
+        return '<script>(' + String(_sdConsoleHook) + ')(window,' + String(_sdConsoleArgText) + ',' + String(_sdConsoleStackFrame) + ');\n//# sourceURL=pg-console-hook.js<\/script>';
+    }
+
+    // Takes what the hook of a fresh canvas window caught: the sink is set
+    // and what it queued before is listed.
+    function _sdConsoleAttach(win) {
+        if (!win) return;
+        try {
+            win.__pgConsoleSink = _sdConsoleTake;
+            var q = win.__pgConsoleQ;
+            if (q && q.length) q.splice(0, q.length).forEach(_sdConsoleTake);
+        } catch (e) {}
+    }
+
+    // One caught message from the canvas into the list. The words the page
+    // did not write itself (a file that failed to load, a refused promise,
+    // a blocked file) are the editor's.
+    function _sdConsoleTake(e) {
+        if (!e || typeof e !== 'object') return;
+        var level = e.level === 'error' || e.level === 'warn' || e.level === 'info' ? e.level : 'log';
+        var text = String(e.text == null ? '' : e.text);
+        if (e.kind === 'load') {
+            text = e.status ? _sdT('Failed to load resource: {var:1}', String(e.status)) : _sdT('Failed to load resource');
+        } else if (e.kind === 'rejection') {
+            text = _sdT('Uncaught (in promise): {var:1}', text);
+        } else if (e.kind === 'policy') {
+            text = _sdT('Blocked by the content security policy: {var:1}', text);
+        }
+        if (text.length > 4000) text = text.slice(0, 4000) + '…';
+        _sdConsoleAdd(_sdConsoleRows, { level: level, text: text, url: String(e.url || ''), line: parseInt(e.line, 10) || 0 }, _SD_CONSOLE_MAX);
+        _sdConsoleSoon();
+    }
+
+    // The canvas document is being replaced: the list keeps its rows and
+    // gets "Page loaded again"; the counts start again after it.
+    function _sdConsoleReloaded() {
+        var had = _sdConsoleRows.length;
+        _sdConsoleAdd(_sdConsoleRows, { level: 'reload', text: '', url: '', line: 0 }, _SD_CONSOLE_MAX);
+        if (_sdConsoleRows.length !== had) _sdConsoleSoon();
+    }
+
+    // The list and the counts are drawn once per frame, however many
+    // messages arrive in it.
+    function _sdConsoleSoon() {
+        if (_sdConsoleRaf) return;
+        _sdConsoleRaf = requestAnimationFrame(function () { _sdConsoleRaf = 0; _sdConsoleDraw(); });
+    }
+
+    // The count of errors on the tab, the filter's counts and, while the
+    // Console can be seen, the list. The list stays at its end unless the
+    // user scrolled up.
+    function _sdConsoleDraw() {
+        var c = _sdConsoleCounts(_sdConsoleRows);
+        var badge = document.getElementById('sd-console-count');
+        if (badge) {
+            badge.textContent = c.error > 99 ? '99+' : String(c.error);
+            badge.hidden = !c.error;
+            badge.title = _sdT('{var:1} errors', c.error);
+        }
+        var filter = document.getElementById('sd-console-filter');
+        if (filter) {
+            filter.querySelectorAll('[data-console-filter]').forEach(function (b) {
+                var f = b.getAttribute('data-console-filter');
+                var on = f === _sdConsoleFilter;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                var em = b.querySelector('em');
+                if (em) em.textContent = String(f === 'error' ? c.error : f === 'warn' ? c.warn : c.all);
+            });
+        }
+        _sdConsoleDrawList();
+    }
+
+    // The list, drawn only while it can be seen (_sdPanelDefer()).
+    function _sdConsoleDrawList() {
+        var list = document.getElementById('sd-bp-console');
+        if (!list || _sdPanelDefer('console')) return;
+        var atEnd = list._sdAtEnd !== false;
+        var rows = _sdConsoleShown(_sdConsoleRows, _sdConsoleFilter);
+        var hasMsg = rows.some(function (r) { return r.level !== 'reload'; });
+        if (!hasMsg && _sdConsoleFilter === 'all') {
+            list.innerHTML = '<div class="sd-bp-none sd-console-empty">' + esc(_sdT('No messages. What this page writes to the console, and its errors, appear here.')) + '</div>';
+            return;
+        }
+        var icons = { error: 'bi-x-circle-fill', warn: 'bi-exclamation-triangle-fill', info: 'bi-info-circle', log: 'bi-dot' };
+        var html = '';
+        rows.forEach(function (r) {
+            if (r.level === 'reload') {
+                html += '<div class="sd-console-row sd-console-reload" role="separator">' + esc(_sdT('Page loaded again')) + '</div>';
+                return;
+            }
+            var place = _sdConsolePlace(r.url, r.line);
+            html += '<div class="sd-console-row sd-console-' + r.level + '">' +
+                '<span class="bi ' + icons[r.level] + '" aria-hidden="true"></span>' +
+                '<span class="sd-console-msg">' + esc(r.text) + '</span>' +
+                (r.n > 1 ? '<span class="sd-console-rep" title="' + esc(_sdT('Repeated {var:1} times', r.n)) + '">' + esc(String(r.n)) + '</span>' : '') +
+                (place ? '<span class="sd-console-src" title="' + esc(r.url + (r.line ? ':' + r.line : '')) + '">' + esc(place) + '</span>' : '') +
+                '</div>';
         });
-        findInp.addEventListener('keydown', function (e) {
-            if (e.key !== 'Escape' || !quad.classList.contains('sd-find-open')) return;
-            e.stopPropagation();
-            setOpen(false);
-            btn.focus();
+        list.innerHTML = html;
+        if (atEnd) list.scrollTop = list.scrollHeight;
+    }
+
+    // The Console's tools row: the filter and Clear. The list remembers
+    // whether it stands at its end, and stays there when the panel's size
+    // changes the rows' wrapping.
+    function _sdConsoleInit() {
+        var box = document.getElementById('sd-bp-console');
+        if (box) {
+            box.addEventListener('scroll', function () {
+                box._sdAtEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 8;
+            }, { passive: true });
+            if (typeof ResizeObserver === 'function') new ResizeObserver(function () {
+                if (box._sdAtEnd !== false) box.scrollTop = box.scrollHeight;
+            }).observe(box);
+        }
+        var filter = document.getElementById('sd-console-filter');
+        if (filter) filter.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('[data-console-filter]') : null;
+            if (!b) return;
+            _sdConsoleFilter = b.getAttribute('data-console-filter');
+            if (box) box._sdAtEnd = true;
+            _sdConsoleDraw();
         });
-        findInp.addEventListener('blur', function () {
-            if (!findInp.value) setOpen(false);
+        var clear = document.getElementById('sd-console-clear');
+        if (clear) clear.addEventListener('click', function () {
+            _sdConsoleRows.length = 0;
+            _sdConsoleDraw();
         });
-        if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(quad);
-        fit();
+        _sdConsoleDraw();
     }
 
     // ========================= ATTRIBUTES PANEL (alt panel) =========================
@@ -31147,13 +32298,12 @@ const StyleDesigner = (function () {
     }
 
     function renderStylesTabPane(panel, el) {
-        // Element badge in the quadrant header
+        // The selected element's bare tag at the tools row's left, as the
+        // Attributes part shows it.
         var badge = document.getElementById('sd-styles-elem-badge');
-        if (badge) {
-            badge.textContent = el ? ('<' + (el.tagName || '').toLowerCase() + '>') : '';
-        }
+        if (badge) badge.textContent = el ? (el.tagName || '').toLowerCase() : '';
         if (!el) {
-            panel.innerHTML = '<div class="sd-attrs-empty"><span class="bi bi-cursor"></span> ' + esc(_sdT('No element selected')) + '</div>';
+            panel.innerHTML = _sdBpNoneHtml();
             return;
         }
 
@@ -33985,6 +35135,8 @@ const StyleDesigner = (function () {
                     scr.type = 'module';
                 }
                 scr.textContent = _sdSitePath(f.content);
+                // Named, so the Console's rows read "slider.js:3".
+                if (f.type !== 'json') scr.textContent += '\n//# sourceURL=' + _sdConsoleSourceName(f.name, idx);
                 canvasDoc.head.appendChild(scr);
             });
         }
@@ -49473,8 +50625,8 @@ const StyleDesigner = (function () {
         };
         var nav = function (k) {
             return box('<div class="pg-cf-step-nav d-flex gap-2 mt-3 mb-3">' +
-                (k > 0 ? '<button type="button" class="btn btn-outline-secondary" tabindex="-1">' + esc(_sdT('Back')) + '</button>' : '') +
-                (k < total - 1 ? '<button type="button" class="btn btn-primary ms-auto" tabindex="-1">' + esc(_sdT('Next')) + '</button>' : '') +
+                (k > 0 ? '<button type="button" class="btn btn-outline-secondary" tabindex="-1" data-sd-step="back">' + esc(_sdT('Back')) + '</button>' : '') +
+                (k < total - 1 ? '<button type="button" class="btn btn-primary ms-auto" tabindex="-1" data-sd-step="next">' + esc(_sdT('Next')) + '</button>' : '') +
                 '</div>');
         };
         var out = [];
@@ -49498,6 +50650,36 @@ const StyleDesigner = (function () {
             }
         });
         return out;
+    }
+
+    // "Try the form" (the part 'formtry'): the samples above follow the
+    // step shown. `at` is PgFormRules.stepPlace()'s answer, `off[k]` true for
+    // a step a rule hides; `navs` the Back / Next samples by step.
+    /* @pg-site-output */
+    function _sdFormStepSamplesShow(progress, navs, at, off) {
+        (navs || []).forEach(function (nav, k) {
+            if (!nav) return;
+            var back = nav.querySelector('[data-sd-step="back"]'), next = nav.querySelector('[data-sd-step="next"]');
+            if (back) back.hidden = at.prev === -1;
+            if (next) next.hidden = at.next === -1;
+        });
+        if (!progress) return;
+        var line = progress.querySelector('p');
+        if (line) line.textContent = _sdT('Step {var:1} of {var:2}', [String(at.n), String(at.of)]);
+        var bar = progress.querySelector('.progress-bar');
+        if (bar) bar.style.width = (Math.round(10000 * at.n / Math.max(1, at.of)) / 100) + '%';
+        Array.prototype.forEach.call(progress.querySelectorAll('li'), function (li, k) {
+            li.hidden = !!off[k];
+            li.classList.toggle('fw-semibold', k === at.to);
+            li.classList.toggle('text-body-secondary', k !== at.to);
+        });
+    }
+
+    // "Try the form": the boxes `els` show the browser's checks, as the
+    // site's was-validated does.
+    /* @pg-site-output */
+    function _sdFormChecksShow(els) {
+        (els || []).forEach(function (el) { el.classList.add('was-validated'); });
     }
 
     // A form section the server fills, drawn as a sample: the CAPTCHA
@@ -55876,6 +57058,8 @@ const StyleDesigner = (function () {
         // Form controls: dedicated input options panel — and, inside a custom
         // form widget, the field this control IS (label, name, role, rules).
         var cfSection        = (isFormInputTag && _cfFieldPanelApplies(n)) ? _cfFieldSection(n) : '';
+        // A field group or a step break: "Show this group if" / "Show this step if".
+        var cfHolderSection  = (!isFormInputTag && typeof _cfHolderSection === 'function') ? _cfHolderSection(n) : '';
         // Inside a registration widget: the sign-up field this control is.
         var memberSection    = (isFormInputTag && _memberFieldPanelApplies(n)) ? _memberFieldSection(n) : '';
         var formInputSection = isFormInputTag ? propsFormInputOptions(n) : '';
@@ -55937,6 +57121,7 @@ const StyleDesigner = (function () {
                navActiveSection +
                formSection +
                cfSection +
+               cfHolderSection +
                memberSection +
                formInputSection +
                labelSection +
@@ -57409,7 +58594,7 @@ const StyleDesigner = (function () {
         var kind = _sdChoiceKind(n);
         if (!kind) return '';
         // A star rating's options are its numbers (Form Field: "How many").
-        if (kind === 'check' && _cfRatingRowOf(n)) return '';
+        if (kind === 'check' && (_cfRatingRowOf(n) || _cfScaleRowOf(n) || _cfInTableQ(n))) return '';
         var list = _sdReadChoices(n);
 
         var rows = '';
@@ -63660,11 +64845,19 @@ const StyleDesigner = (function () {
             // Clamp so badge stays within wrapper
             var maxLeft = wrapperRect.width - 80;
             left = Math.min(Math.max(0, left), maxLeft);
-
             badge.textContent = w + ' × ' + h;
+            badge.style.display = 'block';
+
+            // and its top above the bottom panel (the wrapper's foot when
+            // there is none): an element running under the panel keeps its
+            // badge on the canvas, never over the panel's head. 6 px covers
+            // the badge's 4 px shift down and a gap.
+            var bp = document.getElementById('sd-bottom-panel');
+            var floor = (bp && bp.getClientRects().length ? bp.getBoundingClientRect().top : wrapperRect.bottom) - wrapperRect.top - badge.offsetHeight - 6;
+            top = Math.max(0, Math.min(top, floor));
+
             badge.style.left    = Math.round(left) + 'px';
             badge.style.top     = Math.round(top)  + 'px';
-            badge.style.display = 'block';
         } catch(e) { badge.style.display = 'none'; }
     }
 
@@ -65911,6 +67104,7 @@ const StyleDesigner = (function () {
         if (!bp) return;
         bp.classList.toggle('sd-docked', !!on);
         if (!on) _sdBpSheet(null);
+        _sdBpLayout();
     }
 
     function _sdDockApply() {
@@ -68541,6 +69735,8 @@ const StyleDesigner = (function () {
         if (_splitLinkBtn) _splitLinkBtn.addEventListener('click', function () { _sdSplitTextLink(selectedNode); });
         // The Form Field panel of a control inside a custom form widget.
         if (typeof _cfBindFieldSection === 'function') _cfBindFieldSection();
+        // The rule of a field group or a step inside a custom form widget.
+        if (typeof _cfBindHolderSection === 'function') _cfBindHolderSection();
         // The Membership Field panel of a control inside a registration widget.
         if (typeof _memberBindFieldSection === 'function') _memberBindFieldSection();
     }
@@ -88646,7 +89842,7 @@ const StyleDesigner = (function () {
     var _sdRevisionSourceLabels = null;
     function _sdRevisionSourceLabel(source) {
         if (!_sdRevisionSourceLabels) {
-            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI') };
+            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle') };
         }
         return _sdRevisionSourceLabels[source] || source;
     }
@@ -88760,7 +89956,7 @@ const StyleDesigner = (function () {
 
         // The revisions section: the rows the server answered, kept here so
         // "Show more" extends the same list.
-        var revState = { rows: [], more: false, ready: true, loading: false, pageId: _sdRevisionPageId() };
+        var revState = { rows: [], more: false, ready: true, loading: false, failed: false, pageId: _sdRevisionPageId() };
 
         function revisionsHtml() {
             var html = '<div class="sd-snap-sect"><span class="bi bi-clock-history me-1"></span>' + esc(_sdT('Published revisions')) + '</div>';
@@ -88772,6 +89968,10 @@ const StyleDesigner = (function () {
             }
             if (revState.loading && !revState.rows.length) {
                 return html + '<div class="sd-snap-empty"><span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading…')) + '</div>';
+            }
+            // A read that failed is not a page without revisions.
+            if (revState.failed && !revState.rows.length) {
+                return html + '<div class="sd-snap-empty">' + esc(_sdT('The revisions could not be read.')) + '</div>';
             }
             // No row yet: the page was published before revisions were kept
             // (or copied from another page); the server records the stored
@@ -88811,19 +90011,22 @@ const StyleDesigner = (function () {
         }
 
         function loadRevisions(beforeNo) {
-            if (!revState.pageId) return;
+            if (!revState.pageId || revState.loading) return;
             revState.loading = true;
             _pgApiPost('revisions_list', { page_id: revState.pageId, before_no: beforeNo || 0 }).then(function (res) {
                 revState.loading = false;
                 if (!res || res.status !== 'success') {
+                    revState.failed = true;
                     if (res && res.message) sdToast(esc(res.message), 'error');
+                    renderList();
                     return;
                 }
+                revState.failed = false;
                 revState.ready = res.ready !== false;
                 revState.rows  = beforeNo ? revState.rows.concat(res.revisions || []) : (res.revisions || []);
                 revState.more  = !!res.more;
                 renderList();
-            }, function () { revState.loading = false; renderList(); });
+            }, function () { revState.loading = false; revState.failed = true; renderList(); });
         }
 
         function renderList() {
@@ -88934,8 +90137,10 @@ const StyleDesigner = (function () {
             });
         }
 
-        renderList();
+        // Asked for first, so the panel opens on "Loading…" rather than on
+        // the line a page without revisions gets.
         loadRevisions(0);
+        renderList();
         document.body.appendChild(panel);
         _sdTipAsk('history', _sdT('Every save is kept here. Open one to look at it, or bring it back.'), panel.querySelector('.sd-snap-hdr'), panel);
         // History opens on "This page" every time.
@@ -95475,6 +96680,29 @@ const StyleDesigner = (function () {
                 } catch (e) {}
                 var lp = _pgActivePage();
                 if (lp && lp.page_id === design.openLayout) _sdLayoutCodeOpen(lp, false);
+            }, 400);
+        }
+        // A record page's "Edit record" on the site (?record=): a toast names
+        // the record, and its button opens it as a row of the Pages window's
+        // "Content" tab does. The Preview is a window of its own, which the
+        // pop-up blocker lets open only inside a click. The parameter leaves
+        // the address so a reload opens the canvas.
+        if (design && design.openRecord) {
+            setTimeout(function () {
+                try {
+                    var u = new URL(window.location.href);
+                    u.searchParams.delete('record');
+                    history.replaceState(null, '', u.toString());
+                } catch (e) {}
+                var r = design.openRecord;
+                var el = sdToast('<strong>' + esc(String(r.title || '')) + '</strong>'
+                    + '<div class="mt-2"><button type="button" class="btn btn-sm btn-solid theme-primary">' + esc(_sdT('Edit this record\'s content')) + '</button></div>', 'info', 0);
+                var btn = el && el.querySelector('button.theme-primary');
+                if (!btn) return;
+                btn.addEventListener('click', function () {
+                    _dismissToast(el);
+                    _pgPagesHost().openRecord(parseInt(r.page_id, 10) || 0, parseInt(r.sid, 10) || 0, parseInt(r.id, 10) || 0, String(r.title || ''));
+                });
             }, 400);
         }
         if (design && design.startDocument && _sdPartUrls('document')) {
@@ -102317,6 +103545,10 @@ const StyleDesigner = (function () {
             _SD_CODE_KEY: _SD_CODE_KEY,
             _backfillIds: _backfillIds,
             _cfAdoptOnDrop: _cfAdoptOnDrop,
+            _cfControlName: _cfControlName,
+            _cfFieldsOf: _cfFieldsOf,
+            _cfIsFormControl: _cfIsFormControl,
+            _cfRulesOf: _cfRulesOf,
             _collab: _collab,
             _collabKey: _collabKey,
             _findNodeAnywhereById: _findNodeAnywhereById,
@@ -102386,6 +103618,8 @@ const StyleDesigner = (function () {
             _sdFocusBind: _sdFocusBind,
             _sdFocusPlace: _sdFocusPlace,
             _sdFocusTakes: _sdFocusTakes,
+            _sdFormChecksShow: _sdFormChecksShow,
+            _sdFormStepSamplesShow: _sdFormStepSamplesShow,
             _sdFrameRowText: _sdFrameRowText,
             _sdFxAttrs: _sdFxAttrs,
             _sdFxCanvas: _sdFxCanvas,
@@ -102393,6 +103627,7 @@ const StyleDesigner = (function () {
             _sdFxSpec: _sdFxSpec,
             _sdFxTakes: _sdFxTakes,
             _sdImgInRatio: _sdImgInRatio,
+            _sdIsFormStepBreak: _sdIsFormStepBreak,
             _sdIsSentence: _sdIsSentence,
             _sdLegacyRegionForget: _sdLegacyRegionForget,
             _sdLineDiff: _sdLineDiff,

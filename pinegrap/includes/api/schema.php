@@ -7354,6 +7354,9 @@ function api_error_catalogue() {
 		'mfa_required'             => array(401, 'The account uses two-step verification. POST /auth/login wants the code from the authenticator app, or a recovery code, in otp.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
+		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
+		'job_ended'                => array(403, 'The assistant job the token was given for has ended; its token ended with it.'),
+		'outside_permission'       => array(403, 'The call is beyond what the assistant job may do: the flow box\'s permission, the site\'s settings or the rights of the person the flow runs for. Leave that record and go on.'),
 		'application_disabled'     => array(403, 'The application was switched off in the panel.'),
 		'application_expired'      => array(403, 'The application reached the date it was set to stop working.'),
 		'owner_unavailable'        => array(403, 'The account that owns the application is gone or cannot be used.'),
@@ -7381,6 +7384,7 @@ function api_error_catalogue() {
 		'file_too_large'           => array(413, 'The upload is over the limit reported by /meta.'),
 
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
+		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
 		'period_locked'            => array(422, 'The date falls in a period whose books are locked: nothing dated there can be issued, cancelled or paid. Date it after the lock, or have the lock moved in the panel.'),
 		'note_locked'              => array(423, 'The workspace note is behind its owner\'s notes lock, which the API never holds open: read it as title only, and change, delete or read its versions on the notes screen with the PIN.'),
 		'location'                 => array(422, 'location is not one of the site\'s stock locations, or the site keeps no stock per location. Leave it out to use the default.'),

@@ -423,34 +423,49 @@ function pg_image_draw_data_text($v)
 
 /**
  * A number as the chart writes it (M.dataFormat(), ws_canvas_chart_number()):
- * whole below 10,000 with a decimal when it has one, else in thousands
- * with one decimal and K (en) or B (tr); a minus kept. Full: a plain
- * table's cell, every digit with up to two decimals.
+ * whole below 10,000 with a decimal when it has one, else with one suffix
+ * per step of a thousand (en K, M, B, T; tr B, Mn, Mr, Tn) and one
+ * decimal; a minus kept. Full: a plain table's cell, every digit with up
+ * to two decimals. Axis: up to two decimals, so a label stays on its
+ * gridline.
  *
  * @param float  $n
  * @param string $format en | tr
  * @param bool   $full
+ * @param bool   $axis
  * @return string
  */
-function pg_image_draw_data_format($n, $format, $full = false)
+function pg_image_draw_data_format($n, $format, $full = false, $axis = false)
 {
     $tr = ($format === 'tr');
     $minus = ($n < 0) ? '-' : '';
     $a = abs($n);
     $short = !$full && ($a >= 10000);
+    $step = 0;
 
-    if ($full) {
+    if ($short) {
+        // A value that rounds to 1,000 of a step is written in the next; the divisors stay whole numbers.
+        $most = $axis ? 100 : 10;
+        $v = pg_image_draw_data_js_round($a / (1000 / $most)) / $most;
+
+        while (($v >= 1000) && ($step < 3)) {
+            $step++;
+            $v = pg_image_draw_data_js_round($a / (pow(1000, $step + 1) / $most)) / $most;
+        }
+
+        $a = $v;
+    } elseif ($full || $axis) {
         $a = pg_image_draw_data_js_round($a * 100) / 100;
-        $places = (floor($a) == $a) ? 0 : ((pg_image_draw_data_js_round($a * 10) / 10 == $a) ? 1 : 2);
     } else {
-        $a = $short ? pg_image_draw_data_js_round($a / 100) / 10 : pg_image_draw_data_js_round($a * 10) / 10;
-        $places = (floor($a) == $a) ? 0 : 1;
+        $a = pg_image_draw_data_js_round($a * 10) / 10;
     }
 
+    $places = (floor($a) == $a) ? 0 : ((pg_image_draw_data_js_round($a * 10) / 10 == $a) ? 1 : 2);
     $parts = explode('.', number_format($a, $places, '.', ''));
     $whole = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', $tr ? '.' : ',', $parts[0]);
+    $suffixes = $tr ? array(' B', ' Mn', ' Mr', ' Tn') : array('K', 'M', 'B', 'T');
 
-    return $minus . $whole . (isset($parts[1]) ? ($tr ? ',' : '.') . $parts[1] : '') . ($short ? ($tr ? ' B' : 'K') : '');
+    return $minus . $whole . (isset($parts[1]) ? ($tr ? ',' : '.') . $parts[1] : '') . ($short ? $suffixes[$step] : '');
 }
 
 /**
@@ -478,8 +493,10 @@ function pg_image_draw_data_step($max, $steps)
 }
 
 /**
- * Two labels compared as the model sorts them: as numbers when both are,
- * else as words without case.
+ * Two labels compared as the model sorts them (dataCompare()): numbers
+ * first in numeric order, then the rest as words without case. A number
+ * never meets a word as words, so the order is transitive and one whatever
+ * the rows' order.
  *
  * @param string $a
  * @param string $b
@@ -492,6 +509,10 @@ function pg_image_draw_data_compare($a, $b)
 
     if (($x !== null) && ($y !== null)) {
         return $x - $y;
+    }
+
+    if (($x !== null) || ($y !== null)) {
+        return ($x !== null) ? -1 : 1;
     }
 
     return strcmp(mb_strtolower((string) $a), mb_strtolower((string) $b));
@@ -735,7 +756,7 @@ function pg_image_draw_data_marks($d, $w, $h, $read, $words)
                 $rect($x0, $y - $mk['baseline'] / 2, $x1 - $x0, $mk['baseline'], $p['baseline']);
             }
 
-            $text($x0 - 14, $y + 6, pg_image_draw_data_format($step * $i, $d['format']), 'axis', null, 'end');
+            $text($x0 - 14, $y + 6, pg_image_draw_data_format($step * $i, $d['format'], false, true), 'axis', null, 'end');
         }
 
         return $step * $k;

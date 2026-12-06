@@ -358,6 +358,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $back .= '#ws-wt-home';
             break;
 
+        case 'card_post':
+            // A channel's table that has no card posts one in its channel
+            // (wtable_card.php); the screen stays on the table.
+            $result = ws_wtable_card_post($viewer, $table);
+            $result['ok']
+                ? $liveform->add_notice(h(lang('The table\'s card was posted in its channel.')))
+                : $liveform->add_error(h(ws_wtable_card_refusal_text($result)));
+            break;
+
         case 'import_read':
             // A file read and kept, its columns shown for confirmation. With
             // message, the sheet of a channel's file its preview window
@@ -2088,6 +2097,12 @@ if (!$table) {
 
     if ($home_card !== '') {
         $menu[] = array('label' => lang('Belongs to'), 'icon' => 'bi-house', 'drawer' => 'ws-wt-home');
+    }
+
+    // A channel's table made in Data has no card in its conversation until
+    // this posts one; offered to who may post it, while it has none.
+    if (ws_wtable_card_post_check($viewer, $table)['ok']) {
+        $menu[] = array('label' => lang('Show in the channel'), 'icon' => 'bi-chat-square-text', 'action' => 'card_post');
     }
 
     if ($details_card !== '') {

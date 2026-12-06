@@ -62,6 +62,20 @@ function test_volunteer_programme_input_cleans_the_set_up_form()
 	pg_assert_same('', $programme['texts']['call']['body']);
 }
 
+function test_volunteer_roles_input_never_gives_a_removed_role_key_to_a_new_role()
+{
+	// r3 was removed in an earlier save, but shifts and sign-ups still carry
+	// it: a new role must not take its key and inherit its places.
+	$post = array('role_row' => array('r1', 'n1'), 'role_name' => array('Packer', 'Cook'), 'role_trainings' => array());
+	$roles = pg_volunteer_roles_input($post, array(), array('r1', 'r3', 'x'));
+	pg_assert_same(array('r1', 'r4'), array_keys($roles), 'a new role takes a key past every key used before');
+
+	$read = pg_volunteer_programme_input(_volunteer_programme_test_post(), array(40), array(), array(), array(), array('r2', 'r5'));
+	pg_assert_same(array('r2', 'r6'), array_keys($read['programme']['roles']), 'the Set-up form passes the used keys on');
+
+	pg_assert_same(array('r1', 'r2'), array_keys(pg_volunteer_roles_input($post, array())), 'with no used keys the next free one is taken');
+}
+
 function test_volunteer_programme_input_refuses_a_missing_name_and_a_foreign_form()
 {
 	$read = pg_volunteer_programme_input(_volunteer_programme_test_post(array('name' => ' ', 'page_id' => '99')), array(40), array(), array(), array());

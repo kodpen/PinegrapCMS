@@ -5009,6 +5009,13 @@ function ws_handle_action($action, $request)
 
             return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
 
+        // A question of an assistant's job answered on its card by a choice,
+        // a typed answer or "Leave it" (assist_answers.php).
+        case 'ws_assist_answer':
+            $result = ws_assist_answer($viewer, (int) ($request['job_id'] ?? 0), (int) ($request['item_id'] ?? 0), (string) ($request['answer'] ?? ''), !empty($request['leave']));
+
+            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+
         // The difference drawer of one proposal of an assistant's job, and
         // Edit in it: a person who may approve it types a value again
         // (assist_diff.php).

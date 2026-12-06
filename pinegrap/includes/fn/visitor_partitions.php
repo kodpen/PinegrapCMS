@@ -87,7 +87,36 @@ function pg_visitor_partition_month($timestamp)
 {
     $timestamp = (int) $timestamp;
 
-    return (int) mktime(0, 0, 0, (int) date('n', $timestamp), 1, (int) date('Y', $timestamp));
+    return pg_visitor_partition_month_start((int) date('n', $timestamp), (int) date('Y', $timestamp));
+}
+
+/**
+ * The first second of a month by the site's clock; $month may run past 12 or
+ * below 1, as with mktime().
+ *
+ * Where the clock falls back from 01:00 to midnight on the first of the month
+ * (Havana on the first Sunday of November), midnight comes twice and mktime()
+ * answers the second one: the hour before it would fall in the month before,
+ * and that month's partition would be named after this one. The month starts
+ * at the first midnight.
+ *
+ * No database access.
+ *
+ * @param int $month
+ * @param int $year
+ * @return int
+ */
+function pg_visitor_partition_month_start($month, $year)
+{
+    $start = (int) mktime(0, 0, 0, (int) $month, 1, (int) $year);
+
+    foreach (array(3600, 1800) as $back) {
+        if (date('Y-m-d H:i', $start - $back) === date('Y-m-d H:i', $start)) {
+            return $start - $back;
+        }
+    }
+
+    return $start;
 }
 
 /**
@@ -102,7 +131,7 @@ function pg_visitor_partition_next_month($timestamp)
 {
     $timestamp = (int) $timestamp;
 
-    return (int) mktime(0, 0, 0, (int) date('n', $timestamp) + 1, 1, (int) date('Y', $timestamp));
+    return pg_visitor_partition_month_start((int) date('n', $timestamp) + 1, (int) date('Y', $timestamp));
 }
 
 /**
@@ -137,8 +166,8 @@ function pg_visitor_partition_plan($oldest, $now)
 
     $first = ((int) $oldest > 0) ? pg_visitor_partition_month($oldest) : $current;
 
-    $earliest = (int) mktime(0, 0, 0, (int) date('n', $current) - PG_VISITOR_PARTITION_PAST, 1, (int) date('Y', $current));
-    $last = (int) mktime(0, 0, 0, (int) date('n', $current) + PG_VISITOR_PARTITION_AHEAD, 1, (int) date('Y', $current));
+    $earliest = pg_visitor_partition_month_start((int) date('n', $current) - PG_VISITOR_PARTITION_PAST, (int) date('Y', $current));
+    $last = pg_visitor_partition_month_start((int) date('n', $current) + PG_VISITOR_PARTITION_AHEAD, (int) date('Y', $current));
 
     $first = min(max($first, $earliest), $current);
 
@@ -287,7 +316,7 @@ function pg_visitor_partition_to_open($layout, $now)
         return array();
     }
 
-    $target = pg_visitor_partition_next_month((int) mktime(0, 0, 0, (int) date('n', (int) $now) + PG_VISITOR_PARTITION_AHEAD, 1, (int) date('Y', (int) $now)));
+    $target = pg_visitor_partition_next_month(pg_visitor_partition_month_start((int) date('n', (int) $now) + PG_VISITOR_PARTITION_AHEAD, (int) date('Y', (int) $now)));
 
     $bound = (int) end($layout['months']);
     $open = array();
@@ -685,6 +714,24 @@ function pg_visitor_partition_due()
 }
 
 /**
+ * Whether a failed opening of the coming months is worth a line in the
+ * activity log: the job tries again every hour, so the same error comes back
+ * until somebody acts on it. Only a failure after a look that did not fail,
+ * or with another error, is new.
+ *
+ * No database access.
+ *
+ * @param array  $previous pg_visitor_partition_last() before this look
+ * @param string $error    this look's error
+ * @return bool
+ */
+function pg_visitor_partition_failure_new($previous, $error)
+{
+    return !((isset($previous['state']) && ($previous['state'] === 'failed'))
+        && (isset($previous['error']) && ((string) $previous['error'] === (string) $error)));
+}
+
+/**
  * Open the months `visitors` does not have yet, up to
  * PG_VISITOR_PARTITION_AHEAD months after the current one: pmax is
  * reorganized into those months and a new, empty pmax.
@@ -697,6 +744,9 @@ function pg_visitor_partition_due()
  *
  * Takes the cleanup's lock, so it never runs during the cleanup, the move or
  * the rebuild.
+ *
+ * 'text' is the line for the activity log, only for a failure that is new
+ * (pg_visitor_partition_failure_new()).
  *
  * @return array('state' => 'busy'|'none'|'ready'|'opened'|'waiting'|'failed',
  *               'opened' => array, 'text' => string)
@@ -714,6 +764,7 @@ function pg_visitor_partition_open_run()
     }
 
     $last = pg_visitor_partition_last();
+    $previous = $last;
     $last['checked_at'] = time();
     $last['reason'] = '';
     $last['error'] = '';
@@ -751,10 +802,12 @@ function pg_visitor_partition_open_run()
                 } else {
                     $last['state'] = 'failed';
                     $last['error'] = $run['error'];
-                    $result['text'] = lang(array(
-                        'string' => 'Opening the coming months of the visitors table stopped: {var:1}. Visits are recorded all the same, in the partition for later visits.',
-                        'vars' => array($run['error']),
-                    ));
+                    $result['text'] = pg_visitor_partition_failure_new($previous, $run['error'])
+                        ? lang(array(
+                            'string' => 'Opening the coming months of the visitors table stopped: {var:1}. Visits are recorded all the same, in the partition for later visits.',
+                            'vars' => array($run['error']),
+                        ))
+                        : '';
                 }
             }
         }

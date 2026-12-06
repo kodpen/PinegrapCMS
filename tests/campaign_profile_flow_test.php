@@ -344,3 +344,27 @@ function test_campaign_profile_flow_calendar_ahead()
 
 	pg_assert_same(array(1), array_keys($convert(array())['flows']), 'no reservation in 30 days: nothing to judge by');
 }
+
+// A profile whose action never fires for the item it names sends nothing
+// today: an order, subscription, booking or credit action is asked for item
+// 0 alone, a form, contact group or calendar event action for its item. Its
+// flow would have mailed every order, or every form sent, so it stays.
+function test_campaign_profile_flow_item_never_fired()
+{
+	$profiles = array(
+		1 => campaign_profile_flow_test_row(1, array('name' => 'Old shipped', 'action' => 'order_shipped', 'action_item_id' => 7)),
+		2 => campaign_profile_flow_test_row(2, array('name' => 'No form', 'action' => 'custom_form_submitted', 'action_item_id' => 0)),
+		3 => campaign_profile_flow_test_row(3, array('name' => 'Shipped', 'action' => 'order_shipped', 'action_item_id' => 0)),
+		4 => campaign_profile_flow_test_row(4, array('name' => 'Form', 'action' => 'custom_form_submitted', 'action_item_id' => 9)),
+		5 => campaign_profile_flow_test_row(5, array('name' => 'After old', 'action' => 'email_campaign_sent', 'action_item_id' => 1)),
+	);
+	$plan = pg_profile_flow_convert($profiles, campaign_profile_flow_test_facts($profiles));
+
+	pg_assert_same(array(3, 4), array_keys($plan['flows']), 'only the profiles that fire become flows');
+	pg_assert_contains('never fires', pg_profile_flow_reason_text($plan['left'][1]));
+	pg_assert_contains('never fires', pg_profile_flow_reason_text($plan['left'][2]));
+	pg_assert_contains('Old shipped', pg_profile_flow_reason_text($plan['left'][5]), 'its follower stays with it');
+	pg_assert_true(pg_profile_flow_item_fires(array('action' => 'order_shipped', 'action_item_id' => '')), 'an empty item is item 0');
+	pg_assert_true(!pg_profile_flow_item_fires(array('action' => 'contact_group_joined', 'action_item_id' => 0)));
+	pg_assert_true(pg_profile_flow_item_fires(array('action' => 'calendar_event_reserved', 'action_item_id' => 5)));
+}

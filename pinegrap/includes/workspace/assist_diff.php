@@ -666,6 +666,8 @@ function ws_assist_diff_data($viewer, $change_id)
         'may_apply' => !empty($entry['can_apply']) && ((string) $change['status'] === 'pending'),
         'may_dismiss' => !empty($entry['can_dismiss']) && ((string) $change['status'] === 'pending'),
         'may_edit'  => !$hidden && !empty($entry['can_apply']) && ((string) $change['status'] === 'pending') && ($approvals === 0),
+        // A decider's reply under the card corrects it (assist_answers.php).
+        'may_correct' => !$hidden && ((string) $change['status'] === 'pending') && ((string) $job['status'] === 'waiting') && ws_assist_reply_may($viewer, $job),
     );
 }
 
@@ -782,6 +784,8 @@ function ws_assist_diff_html($data)
             . '<button type="button" class="pg-button pg-button-quiet" data-ws-diff="cancel" hidden>' . h(lang('Cancel')) . '</button>';
     }
 
+    $foot .= ws_assist_diff_correct_html($data);
+
     if (!$data['may_apply'] && ($data['status'] !== 'pending')) {
         $foot .= '<span class="pg-text-meta">' . h(ws_assist_diff_status_text($data['status'])) . '</span>';
     }
@@ -797,6 +801,24 @@ function ws_assist_diff_html($data)
     }
 
     return array('head' => $head, 'body' => $body, 'foot' => $foot);
+}
+
+/**
+ * "Have the assistant correct it": opens the reply field under the card
+ * with the record named, for a decider while the job waits. Pure but for
+ * lang().
+ *
+ * @param array $data ws_assist_diff_data() (title, may_correct)
+ * @return string
+ */
+function ws_assist_diff_correct_html($data)
+{
+    if (empty($data['may_correct'])) {
+        return '';
+    }
+
+    return '<button type="button" class="pg-button pg-button-quiet" data-ws-diff="correct" data-title="' . h((string) $data['title']) . '"><i class="bi bi-chat-left-text" aria-hidden="true"></i>'
+        . h(lang('Have the assistant correct it')) . '</button>';
 }
 
 /**

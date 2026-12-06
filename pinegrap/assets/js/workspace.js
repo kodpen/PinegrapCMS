@@ -21856,25 +21856,28 @@
             // marks and steps, then Send (or the microphone in its place).
             var parts = [];
 
-            // A file from this device, or one of the file manager's; a note
-            // written here (workspace_channel_notes.js) for who may post.
+            // The paperclip holds files only: one from this device or one of
+            // the file manager's. A note, a document and an Office file are
+            // made from Insert's "Document" and "Table".
             var attach = button('pg-icon-button pg-icon-button-sm', '', 'bi-paperclip', t('attach'));
             // A direct message takes messages only (direct.php): no note,
             // new document, checklist, poll, approval or status in it.
             var direct = !!(self.channel && self.channel.direct);
             var noteHere = !!CFG.notes && !!window.PGWsChannelNotes && !self.isThread && !self.era && !!self.channel && !!self.channel.can_post && !direct;
-            // An empty workbook or document posted here and opened for
-            // editing (ws_file_office_new), where the preview can edit it.
+            // An empty workbook posted here and opened for editing
+            // (ws_file_office_new): the "Add a table" window's "Excel file".
             var officeHere = !!CFG.office && !self.isThread && !self.era && !!self.channel && !!self.channel.can_post && !direct;
 
-            if (CFG.library || noteHere || officeHere) {
+            // Without the file manager there is one door: the click picks a
+            // file at once.
+            if (CFG.library) {
                 menuButton(attach);
             }
 
             attach.addEventListener('click', function (event) {
                 var box = attach.getBoundingClientRect();
 
-                if (!CFG.library && !noteHere && !officeHere) {
+                if (!CFG.library) {
                     self.attach();
                     return;
                 }
@@ -21882,13 +21885,8 @@
                 event.stopPropagation();
                 ctxFollow(attach);
                 ctxMenu(box.left, box.top - 6, [
-                    { icon: 'bi-laptop', label: t(CFG.library ? 'lib_from_device' : 'attach'), action: function () { self.attach(); } },
-                    CFG.library ? { icon: 'bi-folder2-open', label: t('lib_from_manager'), action: function () { self.attachFromLibrary(); } } : null,
-                    noteHere ? { icon: 'bi-journal-plus', label: t('cn_write'), action: function () {
-                        window.PGWsChannelNotes.write(window.PGWsKit, self.noteHooks());
-                    } } : null,
-                    officeHere ? { icon: 'bi-file-earmark-excel', label: t('file_new_sheet'), action: function () { self.newOfficeFile('xlsx'); } } : null,
-                    officeHere ? { icon: 'bi-file-earmark-word', label: t('file_new_doc'), action: function () { self.newOfficeFile('docx'); } } : null
+                    { icon: 'bi-laptop', label: t('lib_from_device'), action: function () { self.attach(); } },
+                    { icon: 'bi-folder2-open', label: t('lib_from_manager'), action: function () { self.attachFromLibrary(); } }
                 ], true);
             });
             parts.push(attach);
@@ -21937,8 +21935,7 @@
                     // Excel file.
                     { icon: 'bi-table', label: t('insert_table'), action: function () { self.tableWindow(officeHere); } },
                     // A document is written as a note, or sent as a Word file,
-                    // from the note window (workspace_channel_notes.js), where
-                    // the paperclip's Write a note is offered.
+                    // from the note window (workspace_channel_notes.js).
                     noteHere ? { icon: 'bi-journal-plus', label: t('cn_document'), action: function () {
                         window.PGWsChannelNotes.write(window.PGWsKit, self.noteHooks());
                     } } : null,
@@ -23913,9 +23910,9 @@
             input.click();
         },
 
-        // "New spreadsheet" or "New document": an empty .xlsx or .docx is
-        // posted as the person's message at once and opened in the preview
-        // window for editing, where Save puts the edited file in its place.
+        // The "Add a table" window's "Excel file": an empty .xlsx is posted
+        // as the person's message at once and opened in the preview window
+        // for editing, where Save puts the edited file in its place.
         newOfficeFile: function (kind) {
             var self = this;
             var channel = self.channel;

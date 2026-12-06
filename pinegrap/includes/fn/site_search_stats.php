@@ -532,22 +532,26 @@ function pg_site_search_overview_query($raw, $now = 0)
 
 /**
  * The totals of a period: searches, zero_results, clicks and the number of
- * terms. Rows are summed, never counted as searches. Pure; the first and the
- * last day (Y-m-d, both included) are bound.
+ * terms searched for. Rows are summed, never counted as searches. A row a
+ * result click added on a day without a counted search of its term (the
+ * search before midnight, the click after it) holds no search, so its term
+ * is not counted. Pure; the first and the last day (Y-m-d, both included)
+ * are bound.
  *
  * @return string
  */
 function pg_site_search_summary_sql()
 {
     return "SELECT COALESCE(SUM(searches), 0) AS searches, COALESCE(SUM(zero_results), 0) AS zero_results,"
-        . " COALESCE(SUM(clicks), 0) AS clicks, COUNT(DISTINCT term) AS terms"
+        . " COALESCE(SUM(clicks), 0) AS clicks, COUNT(DISTINCT CASE WHEN searches > 0 THEN term END) AS terms"
         . " FROM site_search_daily WHERE day >= ? AND day <= ?";
 }
 
 /**
- * The terms of a period, summed: 'top' by searches, 'zero' only those that
- * found nothing at least once, by those searches. Pure; the first and the
- * last day are bound.
+ * The terms of a period, summed: 'top' by searches, only terms searched for
+ * in the period (a term with clicks alone is left out), 'zero' only those
+ * that found nothing at least once, by those searches. Pure; the first and
+ * the last day are bound.
  *
  * @param string $kind 'top' or 'zero'
  * @param int    $limit
@@ -560,7 +564,7 @@ function pg_site_search_terms_sql($kind, $limit = 100)
     return "SELECT term, SUM(searches) AS searches, SUM(zero_results) AS zero_results, SUM(clicks) AS clicks"
         . " FROM site_search_daily WHERE day >= ? AND day <= ?"
         . " GROUP BY term"
-        . (($kind === 'zero') ? " HAVING SUM(zero_results) > 0" : "")
+        . (($kind === 'zero') ? " HAVING SUM(zero_results) > 0" : " HAVING SUM(searches) > 0")
         . " ORDER BY " . $order . " DESC, term ASC"
         . " LIMIT " . max(1, min(1000, (int) $limit));
 }

@@ -236,3 +236,25 @@ function test_record_edit_preview_publish()
 	pg_assert_contains('K._sdRecEditRedraw();', $done, 'the Preview is drawn again');
 	pg_assert_contains("else if (a === 'publish') publish();", $part);
 }
+
+// "Warnings for this post": checked on the Preview's body with the unsaved
+// values, after a change, a discard and on each new document (a save or a
+// publish draws the Preview again); a late answer is dropped; a line whose
+// field fixes it marks that field.
+function test_record_edit_preview_warnings()
+{
+	$part = record_edit_preview_source('assets/js/style_designer_recordedit.js');
+
+	pg_assert_contains("api('record_edit_warnings', body)", record_edit_preview_cut($part, 'check'));
+	pg_assert_contains('if (seq !== R.warn.seq) return;', record_edit_preview_cut($part, 'check'), 'an overtaken answer is dropped');
+	pg_assert_contains('counted().map(', record_edit_preview_cut($part, 'check'), 'the unsaved values go with it');
+	pg_assert_contains('[id^="pg-pv"],[id^="pg-re-"]', record_edit_preview_cut($part, 'bodyHtml'), 'the editor\'s own parts are left out');
+	pg_assert_contains('check(false);', record_edit_preview_cut($part, 'change'));
+	pg_assert_contains('check(false);', record_edit_preview_cut($part, 'discard'));
+	pg_assert_contains('check(true);', record_edit_preview_cut($part, 'frame'), 'a new document, after a save too, is checked at once');
+	pg_assert_contains("id=\"pg-re-wn\"", record_edit_preview_cut($part, 'side'));
+	pg_assert_contains("_sdT('No warnings.')", record_edit_preview_cut($part, 'warnHtml'));
+	pg_assert_contains("data-re-act=\"warn\"", record_edit_preview_cut($part, 'warnHtml'));
+	pg_assert_contains("a === 'warn'", record_edit_preview_cut($part, 'onClick'));
+	pg_assert_contains('s.el.focus();', record_edit_preview_cut($part, 'markField'));
+}

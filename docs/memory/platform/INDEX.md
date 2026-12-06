@@ -230,7 +230,7 @@
 - office-formula-numbers.md: Number functions of the formula engine and twin: ROUND family on Excel's 15 shown digits, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN, Turkish names, the calculator tie test
 - office-formula-site-figures.md: Sheet formulas typed and shown with the site's figures (SC4): "=B2*1,5" where the decimal is a comma, ";" and ", " part arguments, pg_office_formula_typed() and its twin [decision: here]
 - office-formula-twin-traps.md: Where the formula twins (office_formula.php, pg_office_formula.js) once answered apart or the browser broke, found by the sheet-formulas hunt (#12498), and how a new case is checked
-- office-new-files.md: New spreadsheet and New document (OE5, PR #11119): the File Manager's New menu and a channel's attach menu make an empty .xlsx or .docx with the product's writer and open it for editing
+- office-new-files.md: New spreadsheet and New document (OE5, PR #11119): the File Manager's New menu makes an empty .xlsx or .docx, a channel's "Add a table" window an empty .xlsx, opened for editing [decision: here]
 - office-ods-preview.md: .ods as a workbook in Quick Look, the file window and a channel's Preview (PR #10519): read through the sheet reader, the preview's limits, the cell ceiling, the shared walk, view only
 - office-overview.md: Start file for the office-* files: Office files shown and edited by own code in the File Manager and channels; decisions, parts by screen label, which file holds what [decision: decisions-made-product-115.md, decisions-made-product-79.md]
 - office-paragraph-edits.md: Word paragraph text saved from the file window and the Workspace (office_edit.php, PR #702): which paragraphs, the save entry, new text in the runs (#1149, #1158), refusals

@@ -175,3 +175,18 @@ function test_audit_list_is_a_driver_list()
 	pg_assert_same('9', $row['id']);
 	pg_assert_same(array_keys($columns), array_keys($row['cells']), 'one cell per column');
 }
+
+// A side cut to its names hides only its own values: the other side's kept
+// values (a large text cleared to '') are still shown.
+function test_audit_list_changes_html_one_side_names_only()
+{
+	$changes = pg_audit_view_changes('{"truncated":true,"fields":["body"]}', '{"body":"","status":"draft"}');
+
+	pg_assert_true($changes[0]['before_names_only'], 'before cut to names');
+	pg_assert_true(!$changes[0]['after_names_only'], 'after kept');
+
+	$html = pg_audit_list_changes_html($changes);
+	pg_assert_same(2, substr_count($html, lang('Too large to keep')), 'the before column of each field, never the after');
+	pg_assert_contains(lang('empty'), $html, 'the cleared value is shown');
+	pg_assert_contains('draft', $html, 'the kept value is shown');
+}

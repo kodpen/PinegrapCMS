@@ -36,6 +36,6 @@ description: Drawing in words of the rounder look on the Workspace's list screen
 4. The note's toolbar is one row of round icon buttons, 40 px on a phone; what does not fit goes to its "⋯", never cut.
 
 ## What is not drawn here?
-- The channel's Files tab and the remaining Workspace screens: each gets its board here before its step is given out.
+- The channel's Files tab and the remaining Workspace screens: boards T1 to T7 in `workspace-rounder-look-rest-drawing.md` and `-rest-drawing-2.md`.
 
 Related: docs/memory/plans/workspace-rounder-look.md, docs/memory/workspace/workflow-tables-data-list.md, docs/memory/workspace/workflow-tables-screen-bar.md

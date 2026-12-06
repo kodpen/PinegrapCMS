@@ -81,6 +81,31 @@ function test_dashboard_v2_source_shares()
 	pg_assert_same(array(34, 33, 33), array_column($rows, 'share'));
 }
 
+// The kept report holds only the first sources; the sessions they leave out
+// of the period's total belong to "Other", so no share is drawn larger than
+// it is.
+function test_dashboard_v2_source_shares_count_every_session()
+{
+	$rows = pg_dashboard_v2_source_shares(array(
+		array('name' => 'google', 'value' => 60),
+		array('name' => 'direct', 'value' => 20),
+		array('name' => 'social', 'value' => 10),
+		array('name' => 'mail', 'value' => 10),
+	), 3, 'Other', 400);
+
+	pg_assert_same(array('google', 'direct', 'social', 'Other'), array_column($rows, 'name'));
+	pg_assert_same(array(15, 5, 3, 77), array_column($rows, 'share'), 'shares of all 400 sessions');
+	pg_assert_same(310, $rows[3]['value'], 'the folded source and the sessions left out');
+
+	// A total below the listed sources (rounding between two reports) changes nothing.
+	pg_assert_same(array(60, 20, 10, 10), array_column(pg_dashboard_v2_source_shares(array(
+		array('name' => 'google', 'value' => 60),
+		array('name' => 'direct', 'value' => 20),
+		array('name' => 'social', 'value' => 10),
+		array('name' => 'mail', 'value' => 10),
+	), 3, 'Other', 90), 'share'));
+}
+
 function test_dashboard_v2_page_state()
 {
 	pg_assert_same('live', pg_dashboard_v2_page_state(false, 2000, 1000));

@@ -1637,7 +1637,10 @@ if (!$_POST) {
                     create_or_update_page_type_record($_POST['type'], $properties);
                 }
                 
-                $sql_page_type = " page_type = '" . escape($_POST['type'] ?? '') . "',";
+                // A layout edited for the old type is not drawn for the new one.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+                $sql_page_type = " page_type = '" . escape($_POST['type'] ?? '') . "',"
+                    . pg_layout_type_change_sql($current_page_type, $_POST['type'] ?? '');
                 
             // else we cannot update the page type, so don't allow page type to be updated
             } else {

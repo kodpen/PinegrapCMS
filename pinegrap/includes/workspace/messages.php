@@ -1145,6 +1145,14 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
 {
     $body = ws_tokens_normalise(trim((string) $body));
     $skip = ws_message_ask_skip($skip);
+
+    // A reply under an assistant's work card is the job's (a decider's while
+    // it waits is a further instruction, assist_answers.php), not a request
+    // to Pinegrap AI unless it asks it by name.
+    if (function_exists('ws_assist_reply_after_send') && ws_assist_reply_after_send($viewer, $channel, $message_id, $body) && !ws_ai_asked($body)) {
+        $skip['ai'] = true;
+    }
+
     $follows = ws_channel_is_thread($channel) && function_exists('ws_thread_follow_ready') && ws_thread_follow_ready();
 
     // The agents it asks by name, or by answering one of their answers:

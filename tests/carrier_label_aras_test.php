@@ -588,6 +588,9 @@ function test_carrier_label_aras_helpers()
 	pg_assert_same('', pg_label_aras_code('10042/483920'));
 
 	pg_assert_same(gmmktime(11, 35, 0, 10, 28, 2026), pg_label_aras_time('28.10.2026', '14:35'));
+	pg_assert_same(gmmktime(11, 35, 0, 10, 28, 2026), pg_label_aras_time('28.10.2026 00:00:00', '14:35'), 'a date written with a midnight time takes the delivery hour');
+	pg_assert_same(gmmktime(11, 35, 0, 10, 28, 2026), pg_label_aras_time('2026-10-28T00:00:00+03:00', '14:35'), 'the date\'s offset with the delivery hour');
+	pg_assert_same(gmmktime(6, 5, 0, 10, 28, 2026), pg_label_aras_time('28.10.2026 09:05:00', '14:35'), 'a date with its own hour keeps it');
 	pg_assert_same(gmmktime(6, 5, 30, 10, 28, 2026), pg_label_aras_time('28/10/2026 09:05:30'));
 	pg_assert_same(gmmktime(21, 0, 0, 10, 26, 2026), pg_label_aras_time('2026-10-27T00:00:00+03:00'));
 	pg_assert_same(gmmktime(8, 0, 0, 10, 27, 2026), pg_label_aras_time('2026-10-27T08:00:00Z'));

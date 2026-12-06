@@ -710,8 +710,10 @@ function ws_assist_recheck_verdict($job, $request, $now)
 
     $config = json_decode((string) ($job['config'] ?? ''), true);
     $time = (int) ($config['time'] ?? WS_ASSIST_TIME);
+    // A further request (an answer, a reply on the card) has its own time.
+    $from = max((int) $job['started_at'], (int) ($request['created_at'] ?? 0));
 
-    if ((int) $now - (int) $job['started_at'] < $time) {
+    if ((int) $now - $from < $time) {
         return 'wait';
     }
 
@@ -1408,14 +1410,28 @@ function ws_assist_start($row, $asker)
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
     $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_language_name());
 
+    // An answer to its question or a reply on its card: the job's brief and
+    // that (assist_answers.php); the proposals waiting may be replaced.
+    $follow = ws_assist_followup_brief($row, $job, $asker, $brief);
+
+    if (is_array($follow)) {
+        if (!$follow['ok']) {
+            return array('ok' => false, 'error' => $follow['error'], 'state' => null);
+        }
+
+        $brief = $follow['brief'];
+        $item = $follow['item'];
+        $changes_max = max(max(0, $changes_max - $proposed), (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'"));
+    }
+
     // Memory is read once a job, by its first request.
-    if (!empty($memory['ids']) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
+    if (!empty($memory['ids']) && ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
         ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut']));
     }
 
     // A turn of a list: its record and its fields as they are now, as data,
     // and what is left of the job's changes.
-    if ((string) $job['mode'] === 'list') {
+    if (((string) $job['mode'] === 'list') && ($follow === null)) {
         $fields = $item ? ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
@@ -1445,7 +1461,7 @@ function ws_assist_start($row, $asker)
     // Records the instruction names (a value of the run, such as the form
     // submitted) may be proposed for without being looked up first; so may
     // a list's record in hand.
-    ws_ai_seen_add($state, $instruction);
+    ws_ai_seen_add($state, ($follow === null) ? $instruction : $brief);
 
     if ($item) {
         $state['record'] = (string) $item['record_type'] . ':' . (int) $item['record_id'];
@@ -1608,8 +1624,8 @@ function ws_assist_answered($row, $text)
         return;
     }
 
-    db_q("UPDATE ws_assist_jobs SET summary = ?, updated_at = ? WHERE id = ?",
-        array(mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
+    db_q("UPDATE ws_assist_jobs SET summary = IF(? > 0, summary, ?), updated_at = ? WHERE id = ?",
+        array((int) $row['message_id'], mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
@@ -1626,6 +1642,14 @@ function ws_assist_answered($row, $text)
 
     // What the request cost goes onto its record and the job.
     ws_assist_request_tokens($row);
+
+    // An answer or a reply on the card: its proposals replace the ones
+    // waiting for the same records (assist_answers.php).
+    ws_assist_replace_older($job, $row);
+
+    if (ws_assist_followup_answered($row, $job, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text))) {
+        return;
+    }
 
     // A list's record is done; the job goes on with the next.
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
@@ -1753,6 +1777,11 @@ function ws_assist_request_failed($row, $reason)
         return;
     }
 
+    // An answer or a reply on the card fails alone (assist_answers.php).
+    if (ws_assist_followup_failed($row, $job, (string) $reason)) {
+        return;
+    }
+
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
 
     // A list keeps a record's reason on its item; the job's error is the
@@ -1842,12 +1871,14 @@ function ws_assist_job_settle($job_id)
         return false;
     }
 
-    $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id DESC LIMIT 1");
-    $status = is_array($request) ? (string) $request['status'] : 'failed';
-
-    if (in_array($status, array('queued', 'sent', 'running'), true)) {
+    if (db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND status IN ('queued', 'sent', 'running') LIMIT 1")) {
         return false;
     }
+
+    // The job's own request decides whether it failed; an answer or a reply
+    // on the card (a message of its own) does not.
+    $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = '0' ORDER BY id DESC LIMIT 1");
+    $status = is_array($request) ? (string) $request['status'] : 'failed';
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
     $list = ((string) $job['mode'] === 'list');
@@ -1861,14 +1892,17 @@ function ws_assist_job_settle($job_id)
     $counts = ws_assist_counts($items, $changes);
     $now = time();
 
-    if ($counts['pending'] > 0) {
+    // Proposals pending, or questions open while the decision time runs
+    // (answered on the card, assist_answers.php), keep the job waiting.
+    if (ws_assist_job_holds($counts['pending'], $counts['questions'], (int) $job['decide_until'], $now)) {
         if ((string) $job['status'] === 'running') {
             $config = json_decode((string) $job['config'], true);
-            $until = $now + (int) ($config['closes_in'] ?? WS_ASSIST_CLOSES_DEFAULT) * 3600;
+            // A further turn keeps the deadline the job waits for.
+            $until = ((int) $job['decide_until'] > 0) ? (int) $job['decide_until'] : $now + (int) ($config['closes_in'] ?? WS_ASSIST_CLOSES_DEFAULT) * 3600;
 
             db("UPDATE ws_assist_jobs SET status = 'waiting', decide_until = '" . $until . "', proposed = '" . (int) $counts['proposed'] . "', updated_at = '" . $now . "'
                 WHERE id = '" . (int) $job['id'] . "' AND status = 'running'");
-            ws_assist_log((int) $job['id'], 'waiting', array('pending' => $counts['pending'], 'until' => $until));
+            ws_assist_log((int) $job['id'], 'waiting', array('pending' => $counts['pending'], 'questions' => $counts['questions'], 'until' => $until));
             db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $until) . "'
                 WHERE id = '" . (int) $job['step_id'] . "' AND status = 'waiting'");
         }
@@ -2052,7 +2086,8 @@ function ws_assist_recheck($step)
     if (in_array($verdict, array('stale', 'time'), true)) {
         $config = json_decode((string) $job['config'], true);
 
-        if ($verdict === 'time') {
+        // An answer or a reply on the card that ran out of time fails alone.
+        if (($verdict === 'time') && ((int) $request['message_id'] === 0)) {
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'time'));
         }
 

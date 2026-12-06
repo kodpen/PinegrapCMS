@@ -592,6 +592,44 @@ function pg_profile_flow_switch_final($plan, $failed, $profiles)
 }
 
 /**
+ * The heads of switched chains still on: a tick cut between its flow's
+ * publish and the head's turning off left them so, and as their flow carries
+ * the profile no later tick switches the chain again. Pure.
+ *
+ * @param int[] $done     head id => flow id (pg_profile_flow_convert() done)
+ * @param array $profiles id => row (enabled)
+ * @return int[]
+ */
+function pg_profile_flow_heads_left_on($done, $profiles)
+{
+    $on = array();
+
+    foreach (array_keys((array) $done) as $head) {
+        if (isset($profiles[$head]) && ((int) ($profiles[$head]['enabled'] ?? 0) === 1)) {
+            $on[] = (int) $head;
+        }
+    }
+
+    return $on;
+}
+
+/**
+ * Whether a tick goes on to its next chain: always to its first, whatever
+ * the plan before it cost (the budget counts from before the dry run, which
+ * on a large site may take all of it), else while the budget lasts. Pure.
+ *
+ * @param float $started microtime() the tick began at
+ * @param float $now
+ * @param float $budget  seconds
+ * @param int   $tried   chains this tick already tried
+ * @return bool
+ */
+function pg_profile_flow_switch_goes_on($started, $now, $budget, $tried)
+{
+    return ((int) $tried === 0) || (((float) $now - (float) $started) < (float) $budget);
+}
+
+/**
  * A pass of the general job: switches the chains still to switch within the
  * budget, one Site Log line each; with none left, writes the result and
  * rings the administrators' bell once.
@@ -643,6 +681,20 @@ function pg_profile_flow_switch_tick($budget)
     $state['status'] = 'running';
     $run = pg_profile_flow_dry_run($now, pg_profile_flow_switched(), (int) $state['ceiling']);
     $turned = 0;
+    $tried = 0;
+
+    // A head left on by a tick cut after its flow went live: off now, or
+    // the profile and its flow would both mail every event.
+    foreach (pg_profile_flow_heads_left_on($run['plan']['done'], $run['profiles']) as $head) {
+        db("UPDATE email_campaign_profiles SET enabled = 0 WHERE id = '" . (int) $head . "' AND enabled = 1");
+
+        if ((int) mysqli_affected_rows(db::$con) === 1) {
+            $state['switched'][$head] = (int) $run['plan']['done'][$head];
+            log_activity(lang(array('string' => 'e-mail campaign profile ({var:1}) was turned into flow #{var:2}', 'vars' => array((string) $run['profiles'][$head]['name'], (int) $run['plan']['done'][$head]))), 'UNKNOWN');
+            pg_profile_flow_switch_write($state);
+        }
+    }
+
     $pending = false;
 
     foreach ($run['plan']['flows'] as $head => $flow) {
@@ -650,11 +702,12 @@ function pg_profile_flow_switch_tick($budget)
             continue;
         }
 
-        if ((microtime(true) - $started) >= (float) $budget) {
+        if (!pg_profile_flow_switch_goes_on($started, microtime(true), (float) $budget, $tried)) {
             $pending = true;
             break;
         }
 
+        $tried++;
         $result = pg_profile_flow_switch_chain((int) $head, $flow);
 
         if ($result['ok']) {

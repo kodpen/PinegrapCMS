@@ -167,13 +167,12 @@ function test_site_search_report_sql_sums_rows()
 {
 	$summary = pg_site_search_summary_sql();
 	pg_assert_contains('COALESCE(SUM(searches), 0) AS searches', $summary);
-	pg_assert_contains('COUNT(DISTINCT term) AS terms', $summary);
+	pg_assert_contains('COUNT(DISTINCT CASE WHEN searches > 0 THEN term END) AS terms', $summary, 'a click-only row is no search term');
 	pg_assert_contains('WHERE day >= ? AND day <= ?', $summary, 'both ends of the period are bound');
 
 	$top = pg_site_search_terms_sql('top', 100);
 	pg_assert_contains('SUM(searches) AS searches', $top);
-	pg_assert_contains('GROUP BY term ORDER BY searches DESC, term ASC LIMIT 100', $top);
-	pg_assert_false(strpos($top, 'HAVING') !== false);
+	pg_assert_contains('GROUP BY term HAVING SUM(searches) > 0 ORDER BY searches DESC, term ASC LIMIT 100', $top, 'a term only clicked in the period is no searched term');
 
 	$zero = pg_site_search_terms_sql('zero', 5000);
 	pg_assert_contains('HAVING SUM(zero_results) > 0 ORDER BY zero_results DESC, term ASC LIMIT 1000', $zero, 'capped at 1000');

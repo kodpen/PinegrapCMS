@@ -195,13 +195,41 @@ function test_image_draw_data_series()
 	pg_assert_same(array('900.5', '0.3', '1200', '1, 2'), array(pg_image_draw_data_text(900.5), pg_image_draw_data_text(0.3), pg_image_draw_data_text(1200.0), pg_image_draw_data_text(array(1, '', 2))));
 }
 
+// Sorted by label as the browser's model: numbers first, then words, one order whatever the rows' order (the fixture's label_sort).
+function test_image_draw_data_label_sort()
+{
+	$f = image_draw_data_test_fixture();
+
+	foreach ($f['label_sort']['orders'] as $o) {
+		$name = implode(', ', array_map('strval', $o['labels']));
+		$rows = array();
+
+		foreach ($o['labels'] as $label) {
+			$rows[] = array('cells' => array('11' => $label, '12' => 1));
+		}
+
+		foreach (array('asc', 'desc') as $dir) {
+			$d = pg_image_draw_data_check(array('table' => 7, 'label' => '11', 'values' => array('12'), 'sort' => 'label', 'dir' => $dir))['data'];
+			pg_assert_same($o[$dir], pg_image_draw_data_series($d, $f['columns'], $rows, $f['words'])['labels'], $name . ' ' . $dir);
+		}
+	}
+}
+
 // Numbers, axis steps and the guide's values are the chart operation's.
 function test_image_draw_data_matches_the_chart_guide()
 {
-	foreach (array(0, 7, 12.5, 999, 1234, 9999, 10000, 12345, 15250, 250000, 1234567, -1500) as $n) {
+	foreach (array(0, 7, 12.5, 999, 1234, 9999, 10000, 12345, 15250, 250000, 1234567, -1500, 999949, 999960, 1500000, 1200000000, 999500000000, 999960000000, 3400000000000, 1e15) as $n) {
 		pg_assert_same(ws_canvas_chart_number($n, 'en'), pg_image_draw_data_format($n, 'en'), 'en ' . $n);
 		pg_assert_same(ws_canvas_chart_number($n, 'tr'), pg_image_draw_data_format($n, 'tr'), 'tr ' . $n);
 	}
+
+	// An axis label above 10,000 keeps up to two decimals in both.
+	foreach (array(12500, 250000, 1250000, 2750000000, 1e15) as $n) {
+		pg_assert_same(ws_canvas_chart_number($n, 'en', 0), pg_image_draw_data_format($n, 'en', false, true), 'axis en ' . $n);
+		pg_assert_same(ws_canvas_chart_number($n, 'tr', 0), pg_image_draw_data_format($n, 'tr', false, true), 'axis tr ' . $n);
+	}
+
+	pg_assert_same(array('0.25', '1,000T', '-1.5M'), array(pg_image_draw_data_format(0.25, 'en', false, true), pg_image_draw_data_format(1e15, 'en'), pg_image_draw_data_format(-1500000, 'en')));
 
 	pg_assert_same(array('1,234.5', '1.234,56', '12,345', '0.1'), array(pg_image_draw_data_format(1234.5, 'en', true), pg_image_draw_data_format(1234.555, 'tr', true),
 		pg_image_draw_data_format(12345, 'en', true), pg_image_draw_data_format(0.1, 'en', true)), 'a plain table writes every digit');

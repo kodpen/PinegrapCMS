@@ -252,6 +252,7 @@ function pg_panel_actions()
         'record_edit_read' => array('file' => 'record_edit.php', 'handler' => 'pg_panel_record_edit_read', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'record_edit_save' => array('file' => 'record_edit.php', 'handler' => 'pg_panel_record_edit_save', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
         'record_edit_publish' => array('file' => 'record_edit.php', 'handler' => 'pg_panel_record_edit_publish', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => true),
+        'record_edit_warnings' => array('file' => 'record_edit.php', 'handler' => 'pg_panel_record_edit_warnings', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'shared_component' => array('file' => 'shared_component.php', 'handler' => 'pg_panel_shared_component', 'exempt' => true, 'token' => true, 'write' => true),
 
         'file_explorer' => array('file' => 'explorer.php', 'handler' => 'pg_panel_file_explorer', 'exempt' => true, 'token' => true, 'write' => true),
@@ -374,7 +375,7 @@ function pg_panel_actions()
         'ws_task_tick', 'ws_task_item_add', 'ws_task_item_task', 'ws_task_note_add',
         'ws_task_note_edit', 'ws_task_note_delete',
         'ws_task_recurrence_end', 'ws_channel_claude', 'ws_ai_draft_accept',
-        'ws_ai_draft_dismiss', 'ws_ai_change_apply', 'ws_ai_change_dismiss', 'ws_assist_decide_all', 'ws_assist_diff', 'ws_assist_change_edit', 'ws_assist_stop', 'ws_assist_undo_run', 'ws_agent_change_undo', 'ws_agent_card', 'ws_channel_activity',
+        'ws_ai_draft_dismiss', 'ws_ai_change_apply', 'ws_ai_change_dismiss', 'ws_assist_decide_all', 'ws_assist_diff', 'ws_assist_change_edit', 'ws_assist_stop', 'ws_assist_answer', 'ws_assist_undo_run', 'ws_agent_change_undo', 'ws_agent_card', 'ws_channel_activity',
         'ws_ai_bulk_step', 'ws_ai_design_apply', 'ws_ai_design_revert',
         'ws_ai_design_dismiss', 'ws_claude_kick', 'ws_ai_kick', 'ws_mcp_agent_kick',
         'ws_mcp_agent_cancel', 'ws_agent_feedback', 'ws_channel_ai', 'ws_channel_voice', 'ws_voice_kick',

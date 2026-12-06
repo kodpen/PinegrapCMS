@@ -139,3 +139,25 @@ function test_workspace_table_window_js_wiring()
 		pg_assert_true(strpos($script, "'" . $key . "'") !== false || strpos($script, "'tw_' + key") !== false, 'the script reads ' . $key);
 	}
 }
+
+// Board T3: the paperclip holds files only, and a channel's table made in
+// Data gets its card from the "⋯" menu of its screen.
+function test_workspace_table_window_js_paperclip_files_only()
+{
+	$workspace = workspace_table_window_js_test_source('assets/js/workspace.js');
+	$screen = workspace_table_window_js_test_source('workspace_wtables.php');
+	$from = strpos($workspace, "var attach = button('pg-icon-button pg-icon-button-sm', '', 'bi-paperclip'");
+	pg_assert_true($from !== false, 'the paperclip is in workspace.js');
+	$attach = substr($workspace, $from, strpos($workspace, 'parts.push(attach);', $from) - $from);
+
+	pg_assert_true(strpos($attach, "t('lib_from_device')") !== false && strpos($attach, "t('lib_from_manager')") !== false, 'From this device and From the file manager');
+	pg_assert_same(2, substr_count($attach, '{ icon: '), 'and nothing else');
+
+	foreach (array('cn_write', 'file_new_sheet', 'file_new_doc', 'newOfficeFile') as $gone) {
+		pg_assert_true(strpos($attach, $gone) === false, $gone . ' is no longer under the paperclip');
+	}
+
+	pg_assert_true(strpos($screen, "'label' => lang('Show in the channel')") !== false, 'the table screen\'s menu offers Show in the channel');
+	pg_assert_true(strpos($screen, "if (ws_wtable_card_post_check(\$viewer, \$table)['ok']) {") !== false, 'only where a card may be posted');
+	pg_assert_true(strpos($screen, "case 'card_post':\n            // A channel's table that has no card posts one in its channel\n            // (wtable_card.php); the screen stays on the table.\n            \$result = ws_wtable_card_post(\$viewer, \$table);") !== false, 'and posts it through ws_wtable_card_post()');
+}

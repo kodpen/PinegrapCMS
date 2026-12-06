@@ -12,6 +12,8 @@
  *                      meanwhile comes back as a conflict, unwritten.
  *   record_edit_publish Marks an item saved for later complete by its
  *                      own screen's rule (the foot bar's Publish).
+ *   record_edit_warnings The item's SEO issues on its unsaved values
+ *                      (the side panel's "Warnings for this post").
  *
  * The general gate checks the session (any_role); who may write the item is
  * the item edit screen's own rule, checked here.
@@ -111,6 +113,27 @@ function pg_panel_record_edit_publish($request, $action)
     validate_token();
 
     $answer = pg_rec_edit_publish($user, is_scalar($request['item_id'] ?? null) ? (int) $request['item_id'] : 0);
+
+    http_response_code(pg_panel_record_edit_http($answer['status']));
+
+    return $answer;
+}
+
+/**
+ * @param array  $request  item_id, body, head_title, head_description,
+ *                         changes (list of field_id, value, base)
+ * @param string $action
+ * @return array
+ */
+function pg_panel_record_edit_warnings($request, $action)
+{
+    global $user;
+
+    $user = validate_user();
+
+    validate_token();
+
+    $answer = pg_rec_edit_warnings($user, is_scalar($request['item_id'] ?? null) ? (int) $request['item_id'] : 0, $request);
 
     http_response_code(pg_panel_record_edit_http($answer['status']));
 

@@ -13,8 +13,10 @@
 //
 // A field's control decides its form_fields.type; a kind says what the
 // control stands for when the markup alone cannot: a "Star rating" is a
-// radio group whose options are the numbers 1 to N. The kind is a key of
-// form_fields.rules, so no column or type value is added, and a field
+// radio group whose options are the numbers 1 to N, a "Scale" one whose
+// options are the numbers From to To with a text under each end, a
+// "Table question" row one radio group of a table whose columns are its
+// options. The kind is a key of form_fields.rules, so no column or type value is added, and a field
 // without one is exactly what its control says.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
@@ -33,6 +35,14 @@ function pg_cf_rating_shapes()
  * rating: array('is' => 'rating', 'count' => 3..10 (default 5),
  *               'shape' => star|heart|number (default star)), on a radio
  *         group only.
+ * scale:  array('is' => 'scale', 'from' => 0|1 (default 0),
+ *               'to' => 5..10 (default 10), 'left' => text, 'right' => text),
+ *         on a radio group only; the end texts are plain, at most 80
+ *         characters (pg_cf_scale_end_clean()).
+ * table:  array('is' => 'table', 'table' => id, 'row' => text), one row of
+ *         a table question, on a radio group only; the id names the table
+ *         the row stands in (pg_cf_table_id_clean()), the row is its
+ *         statement (pg_cf_table_row_clean()). A kind without an id is none.
  *
  * @param mixed  $kind the stored or posted `kind` value
  * @param string $type form_fields.type; '' when not known
@@ -51,7 +61,86 @@ function pg_cf_kind_clean($kind, $type = '')
             ? $kind['shape'] : $shapes[0];
         return array('is' => 'rating', 'count' => $count, 'shape' => $shape);
     }
+    if ($kind['is'] === 'scale') {
+        if ($type !== '' && $type !== 'radio button') return null;
+        $from = (isset($kind['from']) && is_numeric($kind['from']) && (int)$kind['from'] === 1) ? 1 : 0;
+        $to = (isset($kind['to']) && is_numeric($kind['to'])) ? (int)$kind['to'] : 10;
+        return array('is' => 'scale', 'from' => $from, 'to' => max(5, min(10, $to)),
+            'left'  => pg_cf_scale_end_clean(isset($kind['left']) ? $kind['left'] : ''),
+            'right' => pg_cf_scale_end_clean(isset($kind['right']) ? $kind['right'] : ''));
+    }
+    if ($kind['is'] === 'table') {
+        if ($type !== '' && $type !== 'radio button') return null;
+        $table = pg_cf_table_id_clean(isset($kind['table']) ? $kind['table'] : '');
+        if ($table === '') return null;
+        return array('is' => 'table', 'table' => $table,
+            'row' => pg_cf_table_row_clean(isset($kind['row']) ? $kind['row'] : ''));
+    }
     return null;
+}
+
+// A table question's id: letters, digits, '_' and '-', at most 40; '' for
+// anything else. The designer's twin is _cfTableIdClean().
+function pg_cf_table_id_clean($id)
+{
+    if (!is_string($id) || !preg_match('/^[A-Za-z0-9_-]{1,40}$/', $id)) return '';
+    return $id;
+}
+
+// A table question's row statement: plain, on one line, at most 200
+// characters. The designer's twin is _cfTableRowClean().
+function pg_cf_table_row_clean($text)
+{
+    if (!is_string($text)) return '';
+    $text = trim(preg_replace('/\s+/u', ' ', preg_replace('/<[^>]*>/', '', $text)));
+    return mb_substr($text, 0, 200, 'UTF-8');
+}
+
+/**
+ * The label of a table question's row as the lists show it: "Table · Row",
+ * the table's title (the legend around it) and the row's statement; the
+ * statement alone without a title. '' when the rules are not a table row
+ * with a statement, so the field is labelled as any radio group. Pure; the
+ * designer's twin is _cfLabelSource().
+ *
+ * @param string $legend the enclosing <fieldset>'s legend, '' for none
+ * @param mixed  $rules  the field's raw `rules` (array or JSON text)
+ * @return string
+ */
+function pg_cf_table_row_label($legend, $rules)
+{
+    $kind = pg_cf_field_kind(array('type' => 'radio button', 'rules' => $rules));
+    if ($kind['is'] !== 'table' || $kind['row'] === '') return '';
+    $legend = trim(preg_replace('/\s+/u', ' ', is_string($legend) ? $legend : ''));
+    return ($legend === '') ? $kind['row'] : $legend . ' · ' . $kind['row'];
+}
+
+// A scale's end text: plain, on one line, at most 80 characters. The
+// designer's twin is _cfScaleEndClean().
+function pg_cf_scale_end_clean($text)
+{
+    if (!is_string($text)) return '';
+    $text = trim(preg_replace('/\s+/u', ' ', preg_replace('/<[^>]*>/', '', $text)));
+    return mb_substr($text, 0, 80, 'UTF-8');
+}
+
+/**
+ * The options of a rating or a scale as text: a rating's 1 to its count,
+ * a scale's From to To; array() for any other kind.
+ *
+ * @param array $kind a cleaned kind (pg_cf_field_kind())
+ * @return string[]
+ */
+function pg_cf_kind_numbers($kind)
+{
+    if (!is_array($kind) || !isset($kind['is'])) return array();
+    if ($kind['is'] === 'rating') return pg_cf_rating_options($kind['count']);
+    if ($kind['is'] !== 'scale') return array();
+    $out = array();
+    for ($i = $kind['from']; $i <= $kind['to']; $i++) {
+        $out[] = (string)$i;
+    }
+    return $out;
 }
 
 /**
@@ -89,8 +178,9 @@ function pg_cf_rating_options($count)
 
 /**
  * A stored answer as plain text for Submitted Forms, the export, the mails
- * and the API: a rating's number as "4 / 5"; any other answer, and a
- * rating's answer that is not one of its numbers, unchanged.
+ * and the API: a rating's number as "4 / 5", a scale's as "7 / 10" (its
+ * To); any other answer, and an answer that is not one of the numbers,
+ * unchanged.
  *
  * @param array  $field a form_fields row (see pg_cf_field_kind())
  * @param string $value the stored answer
@@ -100,9 +190,9 @@ function pg_cf_kind_answer_text($field, $value)
 {
     $value = is_scalar($value) ? (string)$value : '';
     $kind = pg_cf_field_kind($field);
-    if ($kind['is'] === 'rating' && preg_match('/^[1-9][0-9]?$/', trim($value))
-        && (int)trim($value) <= $kind['count']) {
-        return (int)trim($value) . ' / ' . $kind['count'];
+    $numbers = pg_cf_kind_numbers($kind);
+    if ($numbers && in_array(trim($value), $numbers, true)) {
+        return trim($value) . ' / ' . ($kind['is'] === 'rating' ? $kind['count'] : $kind['to']);
     }
     return $value;
 }
@@ -180,8 +270,9 @@ function pg_cf_rating_draw(&$tree, $map)
 }
 
 /**
- * A rating field's options: the numbers 1 to its count, the one the design
- * marks chosen kept as the default. Any other field is returned unchanged.
+ * A rating's or a scale's options: its numbers (pg_cf_kind_numbers()), the
+ * one the design marks chosen kept as the default. Any other field is
+ * returned unchanged.
  * Pure; used by _pg_cf_controls().
  *
  * @param array $control one control of _pg_cf_controls()
@@ -190,15 +281,82 @@ function pg_cf_rating_draw(&$tree, $map)
 function pg_cf_kind_options($control)
 {
     $kind = pg_cf_field_kind($control);
-    if ($kind['is'] !== 'rating') return $control;
+    $numbers = pg_cf_kind_numbers($kind);
+    if (!$numbers) return $control;
     $chosen = '';
     foreach ((isset($control['options']) && is_array($control['options'])) ? $control['options'] : array() as $o) {
         if (!empty($o['default'])) { $chosen = (string)$o['value']; break; }
     }
     $control['options'] = array();
-    foreach (pg_cf_rating_options($kind['count']) as $n) {
+    foreach ($numbers as $n) {
         $control['options'][] = array('label' => $n, 'value' => $n, 'default' => ($n === $chosen),
             'email_address' => '', 'upload_folder' => 0, 'trigger' => '');
     }
     return $control;
+}
+
+/**
+ * The stylesheet of a scale's row (`.pg-scale`, board N2): equal buttons in
+ * one row, 44 px high; under 480 px they wrap into rows of six. The chosen
+ * one is filled by Bootstrap's `.btn-check:checked + .btn-outline-primary`.
+ * The end texts under the row are Bootstrap utilities. The designer's
+ * canvas carries the same text in IFRAME_CSS.
+ *
+ * @return string
+ */
+function pg_cf_scale_css()
+{
+    return '.pg-scale{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:.25rem;clear:left}'
+         . '.pg-scale .btn{min-height:44px;min-width:0;padding-left:0;padding-right:0;display:inline-flex;align-items:center;justify-content:center}'
+         . '@media (max-width:479.98px){.pg-scale{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr))}}';
+}
+
+/**
+ * The scale's stylesheet, once per page. A scale needs no script.
+ *
+ * @return string
+ */
+function pg_cf_scale_assets()
+{
+    static $emitted = false;
+    if ($emitted) return '';
+    $emitted = true;
+    return '<style>' . pg_cf_scale_css() . '</style>';
+}
+
+/**
+ * The stylesheet of a table question (`.pg-table`, board N3): the head the
+ * answers, one radio a cell whose whole cell (44 px high) is its label, the
+ * answer's text read by a screen reader only; under 576 px each row is a
+ * card, its statement first and its answers one under the other with their
+ * text. Without script. The designer's canvas carries the same text in
+ * IFRAME_CSS.
+ *
+ * @return string
+ */
+function pg_cf_table_css()
+{
+    return '.pg-table{clear:left}.pg-table thead th{text-align:center;font-weight:500}'
+         . '.pg-table td{position:relative;height:44px;min-width:44px;text-align:center;vertical-align:middle}'
+         . '.pg-table td input{position:relative;z-index:1;float:none;margin:0;width:1.25em;height:1.25em}'
+         . '.pg-table td label{position:absolute;inset:0;cursor:pointer;overflow:hidden;color:transparent;font-size:0}'
+         . '@media (max-width:575.98px){.pg-table thead{display:none}'
+         . '.pg-table,.pg-table tbody,.pg-table tr,.pg-table tbody th,.pg-table td{display:block;width:100%}'
+         . '.pg-table tr{border:1px solid var(--bs-border-color);border-radius:var(--bs-border-radius);padding:.5rem .75rem;margin-bottom:.5rem}'
+         . '.pg-table tbody th{border:0;padding:0 0 .25rem;font-weight:600}'
+         . '.pg-table td{display:flex;align-items:center;gap:.5rem;height:auto;min-height:44px;padding:0;border:0;text-align:start}'
+         . '.pg-table td label{position:static;flex:1 1 auto;display:flex;align-items:center;min-height:44px;color:inherit;font-size:inherit}}';
+}
+
+/**
+ * The table question's stylesheet, once per page. It needs no script.
+ *
+ * @return string
+ */
+function pg_cf_table_assets()
+{
+    static $emitted = false;
+    if ($emitted) return '';
+    $emitted = true;
+    return '<style>' . pg_cf_table_css() . '</style>';
 }

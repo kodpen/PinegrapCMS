@@ -8,8 +8,10 @@
  * with its tick while the job works; this file binds its buttons: a row's
  * approve and dismiss (today's change routes), See the difference (the
  * proposal's drawer, drawn by includes/workspace/assist_diff.php, with
- * Approve and apply, Edit, Dismiss and Open the record), Undo of a change the job applied, Approve all,
- * Dismiss all, Undo this run and Stop.
+ * Approve and apply, Edit, Dismiss, Have the assistant correct it and Open
+ * the record), Undo of a change the job applied, Approve all, Dismiss all,
+ * Undo this run and Stop, and the answers to a question of the job (a
+ * choice, Leave it or a typed answer, includes/workspace/assist_answers.php).
  *
  * assets/js/workspace.js draws the conversation and calls in here with its
  * own helpers. What a reader may do is decided by the server and checked
@@ -203,7 +205,25 @@
             loadDiff();
         } else if (what === 'save') {
             saveEdits(button);
+        } else if (what === 'correct') {
+            correct(button);
         }
+    }
+
+    // "Have the assistant correct it": a reply to the card in the writing
+    // box, the record named; a decider's reply is read by the job.
+    function correct(button) {
+        var shown = diff;
+        var view = shown.view;
+
+        if (!view.channel || !view.channel.can_post || !view.drawReplyBar) {
+            return;
+        }
+
+        shown.h.hideOffcanvas(shown.node);
+        view.reply = (view.findMessage && view.findMessage(shown.message)) || { id: shown.message };
+        view.drawReplyBar();
+        view.insertText((button.getAttribute('data-title') || '') + ': ');
     }
 
     // One request at a time: the buttons wait while it runs, and every
@@ -247,7 +267,11 @@
             var what = button.getAttribute('data-ws-assist');
             var changeId = parseInt(button.getAttribute('data-change') || '0', 10);
 
-            if (what === 'diff') {
+            var itemId = parseInt(button.getAttribute('data-item') || '0', 10);
+
+            if ((what === 'answer') || (what === 'leave') || (what === 'answer-text')) {
+                answer(wrap, button, view, h, card.job_id, itemId, what);
+            } else if (what === 'diff') {
                 openDiff(message, view, h, changeId);
             } else if (what === 'apply') {
                 send([button], view, h, 'ws_ai_change_apply', { change_id: changeId });
@@ -288,7 +312,44 @@
             }
         });
 
+        // Enter in a typed answer sends it.
+        wrap.addEventListener('keydown', function (event) {
+            var input = event.target.closest('[data-ws-assist-input]');
+
+            if (input && (event.key === 'Enter') && !event.isComposing) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                var go = wrap.querySelector('[data-ws-assist="answer-text"][data-item="' + input.getAttribute('data-ws-assist-input') + '"]');
+
+                if (go && !go.disabled) {
+                    go.click();
+                }
+            }
+        });
+
         return wrap;
+    }
+
+    // A question answered: a choice, Leave it or the typed words; the job
+    // works again for the record unless it is left.
+    function answer(wrap, button, view, h, jobId, itemId, what) {
+        var input = wrap.querySelector('[data-ws-assist-input="' + itemId + '"]');
+        var words = (what === 'answer') ? (button.getAttribute('data-answer') || '') : ((what === 'answer-text') && input ? input.value.trim() : '');
+
+        if ((what === 'answer-text') && !words) {
+            if (input) {
+                input.focus();
+            }
+
+            return;
+        }
+
+        var buttons = Array.prototype.slice.call(wrap.querySelectorAll('button[data-item="' + itemId + '"]'));
+
+        send(buttons, view, h, 'ws_assist_answer', { job_id: jobId, item_id: itemId, answer: words, leave: (what === 'leave') ? 1 : 0 }, function () {
+            h.toast(h.t('assist_answered'), 'success');
+        });
     }
 
     window.PGWsAssist = { node: node };

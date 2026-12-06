@@ -146,3 +146,15 @@ function test_volunteer_shift_call_skips_a_removed_role()
 
 	pg_assert_same(array(1), pg_volunteer_shift_call_ids($programme, $shift, $people, '2026-12-01 10:00:00'), 'a role the programme no longer has calls nobody: nobody could take its place');
 }
+
+function test_volunteer_shift_call_asks_nobody_for_a_paused_programme()
+{
+	// A paused programme takes no sign-ups: a call would ask volunteers for
+	// a place their page never offers.
+	$programme = array('state' => 'paused', 'roles' => array('r1' => array('name' => 'Driver')), 'call_days' => 3);
+	$shift = array('id' => 7, 'start' => '2026-12-03 09:00:00', 'end' => '2026-12-03 12:00:00', 'roles' => array('r1' => 1), 'filled' => array(), 'signups' => array());
+	$people = array(1 => array('id' => 1, 'state' => 'active', 'skills' => array(), 'trainings' => array(), 'documents' => array(), 'hours' => array(), 'shifts' => array(), 'calls' => true, 'called' => false));
+
+	pg_assert_same(array(), pg_volunteer_shift_call_ids($programme, $shift, $people, '2026-12-01 10:00:00'), 'nobody is called while the programme is paused');
+	pg_assert_same(array(1), pg_volunteer_shift_call_ids(array('state' => 'open') + $programme, $shift, $people, '2026-12-01 10:00:00'), 'an open programme calls who fits');
+}
