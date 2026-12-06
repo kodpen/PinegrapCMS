@@ -166,6 +166,81 @@ function pg_page_type_posted($posted, $fallback)
 }
 
 /**
+ * The rows a page keeps for its type, which go when the type changes: the
+ * type's own options row and the records it keeps beside it (the calendars
+ * a calendar page shows, a form list view's filters, browse fields and
+ * directory links, a directory's form list views). Left behind, they came
+ * back when the page took the type again: a calendar page showed calendars
+ * nobody ticked, and a form list view filtered the new form's records by
+ * the old form's fields, which its editor no longer lists. The page's
+ * custom form fields stay: a custom form with submitted forms keeps its
+ * type, and the fields are what a page set back to its form finds. Pure.
+ *
+ * @param string $current_type The type the page has
+ * @param string $new_type     The type it is saved as
+ * @return array  Each array(table, page id column), none for the same type
+ */
+function pg_page_type_change_leftovers($current_type, $new_type)
+{
+    $current_type = (string) $current_type;
+
+    if ($current_type === (string) $new_type) {
+        return array();
+    }
+
+    $rows = array();
+
+    // The table name comes from the page type list, never from the request.
+    if (check_for_page_type_properties($current_type)) {
+        $rows[] = array(str_replace(' ', '_', $current_type) . '_pages', 'page_id');
+    }
+
+    switch ($current_type) {
+        case 'form list view':
+            $rows[] = array('form_view_directories_form_list_views_xref', 'form_list_view_page_id');
+            $rows[] = array('form_list_view_filters', 'page_id');
+            $rows[] = array('form_list_view_browse_fields', 'page_id');
+            break;
+
+        case 'form view directory':
+            $rows[] = array('form_view_directories_form_list_views_xref', 'form_view_directory_page_id');
+            break;
+
+        case 'calendar view':
+            $rows[] = array('calendar_views_calendars_xref', 'page_id');
+            break;
+
+        case 'calendar event view':
+            $rows[] = array('calendar_event_views_calendars_xref', 'page_id');
+            break;
+    }
+
+    return $rows;
+}
+
+/**
+ * Deletes what a page kept for its old type when its type changes
+ * (pg_page_type_change_leftovers()). edit_page.php and the Pages list's
+ * quick edit change a page's type through it.
+ *
+ * @param string $current_type
+ * @param string $new_type
+ * @param int    $page_id
+ * @return bool  false when a delete failed; the caller answers it in its
+ *               own way (an error page, or JSON)
+ */
+function pg_page_type_change_drop($current_type, $new_type, $page_id)
+{
+    foreach (pg_page_type_change_leftovers($current_type, $new_type) as $row) {
+        if (db_q("DELETE FROM " . $row[0] . " WHERE " . $row[1] . " = ?", array((string) (int) $page_id)) === false) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The layout type a save leaves on the page, as edit_page.php decides it: a
  * type without a layout keeps what it has; administrators and designers pick
  * either one, everybody else may only go back to the system layout.
