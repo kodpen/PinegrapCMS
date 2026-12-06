@@ -55,6 +55,21 @@ function pg_booking_link_screen_services($services, $member)
 }
 
 /**
+ * Whether the member's link works: they can be booked through a link and it
+ * offers at least one of their services. book_with.php answers 404 when it
+ * offers none (each takes a deposit or is switched off), so the screen does
+ * not hand that link out as working. Pure.
+ *
+ * @param array $member   booking_staff row with user_role and service_ids
+ * @param array $services booking_services rows (pg_booking_widget_data())
+ * @return bool
+ */
+function pg_booking_link_screen_bookable($member, $services)
+{
+    return pg_booking_link_bookable($member) && (pg_booking_link_services($services, $member) !== array());
+}
+
+/**
  * The site path a short address of the member's link points at, '' without
  * a key. A path, not a whole address, so a new host name keeps it. The page
  * sits in the software folder, as pg_booking_link_url() writes it: the same
