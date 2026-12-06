@@ -179,3 +179,43 @@ function test_designer_vocab_js_reader_on_a_small_source()
 	pg_assert_same(array('data-bs-toggle' => array('thing' => true), 'data-bs-foo-bar' => array(), 'data-bs-label' => array()), $info['attrs']);
 	pg_assert_true($info['dismiss'], 'dismiss trigger');
 }
+
+// A line or block comment after a member of Default or DefaultType must not
+// swallow the member that follows it (Carousel's keyboard, ScrollSpy's
+// rootMargin), nor its quotes and braces open a string or block.
+function test_designer_vocab_js_object_skips_comments()
+{
+	$source = "const DefaultType = {\n  interval: '(number|boolean)', // TODO:v6 remove, it's {old}\n  keyboard: 'boolean', /* a, b */\n  url: 'http://x'\n}\n";
+
+	pg_assert_same(array('interval' => "'(number|boolean)'", 'keyboard' => "'boolean'", 'url' => "'http://x'"), pg_designer_vocab_js_object($source, 'DefaultType'));
+
+	$js = designer_vocab_test_built()['js'];
+
+	pg_assert_same(array('boolean', 'true'), $js['carousel']['options']['keyboard']);
+	pg_assert_true(isset($js['carousel']['attrs']['data-bs-keyboard']), 'carousel data-bs-keyboard');
+	pg_assert_same(array('string', "'0px 0px -25%'"), $js['scrollspy']['options']['rootMargin']);
+	pg_assert_true(isset($js['scrollspy']['attrs']['data-bs-root-margin']), 'scrollspy data-bs-root-margin');
+}
+
+// Tooltip drops sanitize, allowList and sanitizeFn from its data attributes
+// (DISALLOWED_ATTRIBUTES): they are options only, never data-bs-* attributes.
+function test_designer_vocab_js_disallowed_data_attributes()
+{
+	$source = "const NAME = 'tip'\nconst DISALLOWED_ATTRIBUTES = new Set(['sanitize', 'allowList'])\n"
+		. "const DefaultType = {\n  allowList: 'object',\n  sanitize: 'boolean',\n  title: 'string'\n}\n";
+	$info = pg_designer_vocab_js_parse($source);
+
+	pg_assert_same(array('data-bs-title' => array()), $info['attrs']);
+	pg_assert_same(array('allowList' => 'object', 'sanitize' => 'boolean', 'title' => 'string'), $info['types']);
+
+	$js = designer_vocab_test_built()['js'];
+
+	foreach (array('tooltip', 'popover') as $component) {
+		foreach (array('data-bs-sanitize', 'data-bs-allow-list', 'data-bs-sanitize-fn') as $attr) {
+			pg_assert_false(isset($js[$component]['attrs'][$attr]), $component . ' ' . $attr);
+		}
+
+		pg_assert_true(isset($js[$component]['options']['sanitize']), $component . ' sanitize option');
+		pg_assert_true(isset($js[$component]['attrs']['data-bs-title']), $component . ' data-bs-title');
+	}
+}
