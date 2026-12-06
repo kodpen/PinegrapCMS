@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unsplash and Cloudflare: keys entered in the panel, and Cloudflare Tools narrowed</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<style>
+@font-face { font-family: "Inter"; src: url("../../../../pinegrap/assets/fonts/inter/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+/* the sheet's own colours */
+:root {
+  --bg: #ffffff; --ink: #1a1c1e; --ink2: #5a656c; --ink3: #8a949a;
+  --rule: rgba(128,128,128,.18); --tint: rgba(128,128,128,.10);
+  --lift: 0 14px 34px rgba(0,0,0,.18), 0 2px 6px rgba(0,0,0,.08);
+  --sheet: #eef0f2;
+}
+[data-theme="dark"] {
+  --bg: #16181b; --ink: #e8eaec; --ink2: #b3bcc2; --ink3: #808a91;
+  --rule: rgba(160,160,160,.20); --tint: rgba(160,160,160,.12);
+  --lift: 0 16px 38px rgba(0,0,0,.6);
+  --sheet: #0d0e10;
+}
+/* the panel's colours, as the Connections screen and the Design examples screen compute them */
+:root {
+  --p-page: #ffffff; --p-fg: oklch(0.216 0.0072 245); --p-fg2: oklch(0.408 0.0136 245); --p-fg3: oklch(0.504 0.0168 245); --p-em: #000;
+  --p-line: oklch(0.216 0.0072 245 / .15); --p-hi: rgba(255,255,255,.9);
+  --p-card: linear-gradient(#ffffff, #fdfdfe);
+  --p-card-sh: inset 0 1px 0 rgba(255,255,255,.9), 0 10px 28px -18px rgba(15,23,42,.2), 0 1px 2px rgba(15,23,42,.04);
+  --p-inner: rgba(15,23,42,.02); --p-quiet: rgba(15,23,42,.055); --p-count: rgba(23,26,29,.09);
+  --p-field: #ffffff; --p-field-line: rgba(15,23,42,.13); --p-field-sh: inset 0 1px 2px rgba(15,23,42,.06);
+  --p-fill: linear-gradient(rgb(74,136,247), rgb(42,99,224)); --p-fill-ink: #ffffff; --p-fill-glow: rgba(47,111,237,.45);
+  --p-seg-on: #ffffff; --p-seg-sh: 0 1px 2px rgba(15,23,42,.14), 0 0 0 1px rgba(15,23,42,.05);
+  --p-off: rgba(93,102,110,.4); --p-link: #1f5fcf; --p-menu: #ffffff;
+  --p-tint: 8%; --p-tint-line: 20%; --p-tile-a: 17%; --p-tile-b: 8%;
+  --t-gray: rgb(107,114,128); --t-teal: rgb(14,154,116); --t-amber: rgb(183,121,31); --t-rose: rgb(212,61,107); --t-blue: rgb(47,111,237);
+}
+[data-theme="dark"] {
+  --p-page: rgb(16,17,20); --p-fg: oklch(0.96 0.002 245); --p-fg2: oklch(0.76 0.012 245); --p-fg3: oklch(0.68 0.016 245); --p-em: #fff;
+  --p-line: oklch(0.96 0.002 245 / .15); --p-hi: rgba(255,255,255,.06);
+  --p-card: linear-gradient(rgb(22,24,30), rgb(16,18,23));
+  --p-card-sh: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 34px -18px rgba(0,0,0,.65);
+  --p-inner: rgba(255,255,255,.027); --p-quiet: rgba(255,255,255,.067); --p-count: rgba(241,242,243,.09);
+  --p-field: rgba(0,0,0,.28); --p-field-line: rgba(255,255,255,.09); --p-field-sh: inset 0 1px 2px rgba(0,0,0,.45);
+  --p-fill: linear-gradient(rgb(138,184,255), rgb(90,144,246)); --p-fill-ink: rgb(6,16,31); --p-fill-glow: rgba(90,144,246,.55);
+  --p-seg-on: rgb(38,41,48); --p-seg-sh: inset 0 1px 0 rgba(255,255,255,.08), 0 1px 3px rgba(0,0,0,.5);
+  --p-off: rgba(144,154,162,.4); --p-link: rgb(144,202,249); --p-menu: rgb(30,33,39);
+  --p-tint: 11%; --p-tint-line: 22%; --p-tile-a: 26%; --p-tile-b: 11%;
+  --t-gray: rgb(154,160,168); --t-teal: rgb(63,208,168); --t-amber: rgb(242,184,75); --t-rose: rgb(245,138,160); --t-blue: rgb(106,165,255);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "Inter", system-ui, sans-serif; font-size: 13.5px; line-height: 1.4; color: var(--ink); background: var(--sheet); padding: 28px; width: 1472px; -webkit-font-smoothing: antialiased; }
+.sheet-title { font-size: 24px; font-weight: 700; letter-spacing: -.02em; margin: 0 4px 6px; }
+.sheet-sub { color: var(--ink2); margin: 0 4px 28px; max-width: 1120px; }
+.frame-wrap { margin-bottom: 38px; }
+.frame-head { display: flex; align-items: baseline; gap: 12px; margin: 0 4px 12px; }
+.frame-letter { width: 30px; height: 30px; border-radius: 9px; background: var(--ink); color: var(--bg); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; flex: none; align-self: center; }
+.frame-title { font-size: 19px; font-weight: 680; letter-spacing: -.01em; }
+.frame-sub { color: var(--ink2); font-size: 13.5px; }
+.frame { background: var(--p-page); border: 1px solid var(--rule); border-radius: 22px; overflow: hidden; position: relative; }
+.pin { width: 18px; height: 18px; border-radius: 50%; background: #d81b60; color: #fff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; font-style: normal; letter-spacing: 0; text-transform: none; line-height: 1; text-decoration: none; vertical-align: middle; }
+.grow { flex: 1; }
+.cap { display: flex; gap: 8px; align-items: center; font-weight: 640; margin: 0 2px 10px; color: var(--ink); }
+.cap small { font-weight: 480; color: var(--ink2); font-size: 12.5px; }
+.note { color: var(--ink2); font-size: 12.5px; margin: 10px 2px 0; }
+
+/* the numbered list under a board: number, part, today, new */
+.chg { margin: 14px 4px 0; border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; background: var(--bg); font-size: 12.8px; }
+.chg-row { display: grid; grid-template-columns: 34px 200px 1fr 1.45fr; gap: 14px; padding: 8px 12px; border-top: 1px solid var(--rule); align-items: start; }
+.chg-row:first-child { border-top: 0; font-weight: 680; color: var(--ink2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; background: var(--tint); }
+.chg-row b { font-weight: 640; }
+.chg-row .was { color: var(--ink2); }
+
+/* the panel's parts */
+.pp { color: var(--p-fg); font-size: 13px; line-height: 1.5; }
+.p-split { display: grid; grid-template-columns: 560px minmax(0, 1fr); gap: 26px; padding: 20px 22px 24px; align-items: start; }
+.p-split.form { grid-template-columns: minmax(0, 1fr) 400px; }
+.p-one { padding: 20px 22px 24px; }
+.p-one > .p-screen { max-width: 880px; }
+.p-one.page > .p-screen { max-width: 1060px; margin: 0 auto; }
+.p-screen { border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; background: var(--p-page); }
+.p-top { display: flex; align-items: center; gap: 10px; padding: 13px 18px 6px; }
+.p-top-title { font-size: 15px; font-weight: 600; line-height: 18px; display: flex; align-items: center; gap: 8px; }
+.p-top-desc { font-size: 12.5px; color: var(--p-fg2); display: flex; align-items: center; gap: 8px; }
+.p-crumbs { display: flex; align-items: center; gap: 7px; padding: 4px 18px 10px; border-bottom: 1px solid var(--p-line); font-size: 12px; color: var(--p-fg2); }
+.p-crumbs b { color: var(--p-fg); font-weight: 500; }
+.p-crumbs i { font-size: 9px; color: var(--p-fg3); }
+.p-body { padding: 16px; }
+.p-card { background: var(--p-card); border: 1px solid var(--p-line); border-radius: 16px; padding: 16px; box-shadow: var(--p-card-sh); }
+.p-card + .p-card { margin-top: 18px; }
+.p-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.p-title { font-size: 17px; font-weight: 650; letter-spacing: -.255px; line-height: 1.3; display: flex; align-items: center; gap: 8px; }
+.p-sub { font-size: 13px; color: var(--p-fg2); margin: 2px 0 12px; }
+.p-kv { display: grid; grid-template-columns: fit-content(60%) minmax(0, 1fr); column-gap: 16px; row-gap: 10px; align-items: center; margin: 0; font-size: 13px; }
+.p-kv dt { color: var(--p-fg3); }
+.p-kv dd { margin: 0; text-align: end; font-weight: 500; }
+.p-text2 { font-size: 13px; color: var(--p-fg2); }
+.p-meta { font-size: 12px; color: var(--p-fg3); }
+.p-strong { font-weight: 600; }
+.p-statusline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 14px; }
+.p-group { font-size: 12px; font-weight: 550; color: var(--p-fg3); margin: 0 0 6px 4px; }
+.p-count { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 17px; background: var(--p-count); color: var(--p-fg2); }
+.p-inner { background: var(--p-inner); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--p-line), inset 0 1px 0 var(--p-hi); }
+.p-row { display: flex; align-items: center; gap: 13px; padding: 13px 16px; }
+.p-row + .p-row { border-top: 1px solid var(--p-line); }
+.p-row.dim > * { opacity: .5; }
+.p-row-main { flex: 1; min-width: 0; }
+.p-row-name { font-size: 16px; font-weight: 550; line-height: 1.5; display: flex; align-items: center; gap: 8px; }
+.p-row-main > span { display: block; }
+.p-row-main > .p-row-name { display: flex; }
+.p-row-side { display: flex; align-items: center; gap: 8px; flex: none; }
+.p-more { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--p-fg2); }
+.p-more i { font-size: 10px; }
+.p-tile { width: 34px; height: 34px; border-radius: 11px; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--tone); background: linear-gradient(140deg, color-mix(in srgb, var(--tone) var(--p-tile-a), transparent), color-mix(in srgb, var(--tone) var(--p-tile-b), transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) var(--p-tint-line), transparent); }
+.p-tile.sm { width: 30px; height: 30px; border-radius: 10px; font-size: 15px; }
+.tone-gray { --tone: var(--t-gray); } .tone-teal { --tone: var(--t-teal); } .tone-amber { --tone: var(--t-amber); } .tone-rose { --tone: var(--t-rose); } .tone-blue { --tone: var(--t-blue); }
+.p-pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px 0 8px; border-radius: 11px; font-size: 12px; font-weight: 550; line-height: 1; white-space: nowrap; background: color-mix(in srgb, var(--tone) var(--p-tint), transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) var(--p-tint-line), transparent); color: color-mix(in srgb, var(--tone) 70%, var(--p-em)); }
+.p-pill::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent); }
+.p-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 550; line-height: 1; white-space: nowrap; flex: none; }
+.p-btn.sm { height: 28px; padding: 0 11px; border-radius: 8px; }
+.p-btn.fill { background: var(--p-fill); color: var(--p-fill-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.38), 0 1px 2px rgba(0,0,0,.25), 0 8px 18px -8px var(--p-fill-glow); }
+.p-btn.quiet { background: var(--p-quiet); color: var(--p-fg); box-shadow: inset 0 0 0 1px var(--p-line), inset 0 1px 0 var(--p-hi); }
+.p-btn.danger { --tone: var(--t-rose); background: color-mix(in srgb, var(--tone) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent); color: color-mix(in srgb, var(--tone) 80%, var(--p-em)); }
+.p-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 550; margin-bottom: 6px; }
+.p-input { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--p-field-line); background: var(--p-field); box-shadow: var(--p-field-sh); font-size: 14px; white-space: nowrap; overflow: hidden; }
+.p-input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 13px; }
+.p-input .ph { color: var(--p-fg3); }
+.p-input .dots { letter-spacing: 2px; font-size: 12px; }
+.p-input .bi-chevron-down { margin-left: auto; font-size: 12px; color: var(--p-fg3); }
+.p-input.open { border-color: var(--t-blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--t-blue) 22%, transparent); }
+.p-help { font-size: 12px; line-height: 1.5; color: var(--p-fg3); margin-top: 6px; }
+.p-field + .p-field, .p-result + .p-field, .p-field + .p-result { margin-top: 14px; }
+.p-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.p-actions.first { margin: 0 0 14px; }
+.p-result { --tone: var(--t-teal); display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 13px; background: color-mix(in srgb, var(--tone) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent); }
+.p-result b { font-size: 13.5px; font-weight: 600; }
+.p-seg { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--p-quiet); box-shadow: inset 0 0 0 1px var(--p-line); }
+.p-seg span { height: 26px; padding: 0 11px; border-radius: 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; white-space: nowrap; }
+.p-seg span.on { background: var(--p-seg-on); box-shadow: var(--p-seg-sh); }
+.p-figs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.p-fig { padding: 13px 18px 12px; min-width: 0; }
+.p-fig + .p-fig { border-left: 1px solid var(--p-line); }
+.p-fig-label { font-size: 12.5px; color: var(--p-fg2); }
+.p-fig-value { font-size: 21px; font-weight: 650; line-height: 1.2; letter-spacing: -.63px; font-variant-numeric: tabular-nums; margin-top: 5px; white-space: nowrap; }
+.p-swrow { display: flex; align-items: center; gap: 13px; padding: 12px 16px; }
+.p-swrow + .p-swrow { border-top: 1px solid var(--p-line); }
+.p-swtext { flex: 1; min-width: 0; }
+.p-swname { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 550; line-height: 1.5; }
+.p-swline { display: block; font-size: 13px; color: var(--p-fg2); }
+.p-sw { width: 38px; height: 22px; border-radius: 11px; background: var(--p-off); box-shadow: inset 0 1px 2px rgba(0,0,0,.25); position: relative; flex: none; }
+.p-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.p-sw.on { background: var(--p-fill); }
+.p-sw.on::after { left: 18px; }
+.p-part { font-size: 13.5px; font-weight: 600; margin-bottom: 10px; }
+.p-menu { background: var(--p-menu); border: 1px solid var(--p-line); border-radius: 12px; box-shadow: var(--lift); padding: 5px; margin-top: 6px; }
+.p-opt { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; }
+.p-opt.on { background: var(--p-quiet); font-weight: 550; }
+.p-opt i { margin-left: auto; color: var(--t-blue); }
+.p-pinrow { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--p-fg3); font-style: italic; }
+
+/* the folding row of the Design examples pattern "Settings pane" */
+.p-fold { overflow: hidden; border: 1px solid var(--p-line); border-radius: 16px; background: var(--p-card); margin-top: 18px; }
+.p-fold.open { background-image: linear-gradient(color-mix(in srgb, var(--t-blue) 3%, transparent), color-mix(in srgb, var(--t-blue) 3%, transparent)), var(--p-card); }
+.p-fold-head { display: flex; align-items: center; gap: 13px; padding: 11px 16px; }
+.p-fold-chevron { flex: none; color: var(--p-fg3); font-size: 16px; }
+.p-fold-body { padding: 2px 16px 16px; }
+.p-fold-tools { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 12px; }
+.p-fold-tools .p-input { width: 240px; height: 34px; font-size: 13px; }
+.p-inner > .p-table tr:first-child th { border-top: 0; }
+.p-table .ib { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 8px; color: var(--p-fg2); }
+.p-table .ib + .ib { margin-left: 2px; }
+.p-table .ib i { margin: 0; }
+.p-table td.more { color: var(--p-fg3); font-style: italic; font-size: 12px; }
+.under { max-width: 1060px; margin: 22px auto 0; }
+
+/* board H: what leaves, each part a small struck-through copy */
+.leave-row { display: grid; grid-template-columns: 22px 500px minmax(0, 1fr); gap: 20px; align-items: center; padding: 16px 2px; border-top: 1px solid var(--p-line); }
+.leave-row:first-of-type { border-top: 0; padding-top: 6px; }
+.leave-name { font-size: 16px; font-weight: 550; text-decoration: line-through; text-decoration-color: var(--t-rose); text-decoration-thickness: 2px; }
+.leave-why { font-size: 13.5px; color: var(--p-fg2); margin-top: 3px; max-width: 640px; }
+.gone { position: relative; width: 500px; }
+.gone::after { content: ""; position: absolute; inset: 0; border-radius: 12px; background: linear-gradient(to top right, transparent calc(50% - 1.2px), var(--t-rose) calc(50% - 1.2px), var(--t-rose) calc(50% + 1.2px), transparent calc(50% + 1.2px)); }
+.mini { zoom: .74; width: 676px; opacity: .8; }
+.mini .p-card { padding: 0; }
+.mini-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.mini-head .p-input { width: 190px; height: 32px; font-size: 13px; }
+.p-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.p-table th { text-align: left; font-size: 12px; font-weight: 550; color: var(--p-fg3); padding: 8px 14px; border-top: 1px solid var(--p-line); white-space: nowrap; }
+.p-table td { padding: 8px 14px; border-top: 1px solid var(--p-line); white-space: nowrap; }
+.p-table td i { color: var(--p-fg2); margin-right: 8px; }
+.mini-dates { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; padding: 0 16px 14px; }
+.mini-dates .p-input { height: 32px; font-size: 13px; }
+.mini-label { padding: 2px 16px 8px; font-size: 12px; font-weight: 550; color: var(--p-fg3); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+var only = q.get('f'), TRL = q.get('lang') === 'tr', NONOTES = q.get('notes') === '0';
+if (TRL) document.documentElement.lang = 'tr';
+
+/* The panel's labels. A label the panel already has keeps the panel's own Turkish. */
+var TR = {
+  'System tools': 'Sistem Araçları', 'Connections': 'Bağlantılar', 'Other': 'Diğer', 'Protection and delivery': 'Koruma ve dağıtım',
+  'Status': 'Durum', 'Connection details': 'Bağlantı bilgileri', 'Connected': 'Bağlı', 'Not connected': 'Bağlı değil', 'Connect': 'Bağla', 'Manage': 'Yönet',
+  'Save': 'Kaydet', 'Disconnect': 'Bağlantıyı kes', 'Where it is used': 'Kullanıldığı yerler', 'On': 'Açık',
+  'Artifact Canvas › Import › From Unsplash': 'Yapıt Tuvali › İçe Aktar › Unsplash’tan',
+  'Page designer: start from a Figma file': 'Sayfa tasarımcısı: bir Figma dosyasından başla',
+  'A check on forms against bots': 'Formlarda botlara karşı denetim',
+  'Stock photos in the image editor and the picker': 'Görsel düzenleyicide ve görsel seçicide stok fotoğraflar',
+  'Access key': 'Erişim anahtarı',
+  'From your application’s page at unsplash.com/developers. The key is sent to the browser of people who edit images, so it is not kept secret.': 'unsplash.com/developers adresindeki uygulamanızın sayfasından alınır. Anahtar, görsel düzenleyen kişilerin tarayıcısına gönderilir; bu yüzden gizli tutulmaz.',
+  'No access key is stored.': 'Kayıtlı erişim anahtarı yok.',
+  'The key the image editor and the picker search Unsplash with.': 'Görsel düzenleyicinin ve görsel seçicinin Unsplash’ta arama yaparken kullandığı anahtar.',
+  'Clearing the CDN’s cache, its cache rule for images and its switches': 'CDN önbelleğini temizleme, görseller için önbellek kuralı ve aç/kapa ayarları',
+  'API token': 'API token',
+  'Create it at Cloudflare › My Profile › API Tokens with: Zone › Zone › Read, Zone › Cache Purge › Purge, Zone › Zone Settings › Edit, Zone › Cache Rules › Edit, Zone › Analytics › Read, Zone › DNS › Edit.': 'Cloudflare › My Profile › API Tokens altında şu izinlerle oluşturun: Zone › Zone › Read, Zone › Cache Purge › Purge, Zone › Zone Settings › Edit, Zone › Cache Rules › Edit, Zone › Analytics › Read, Zone › DNS › Edit.',
+  'Check the token': 'Token’ı denetle',
+  'No API token is stored.': 'Kayıtlı API token’ı yok.',
+  'The token Pinegrap calls Cloudflare with.': 'Pinegrap’ın Cloudflare’e bağlanırken kullandığı token.',
+  'Cloudflare knows this token.': 'Cloudflare bu token’ı tanıyor.',
+  'Zone': 'Bölge',
+  'Leave empty to keep the saved token': 'Kayıtlı token’ı korumak için boş bırakın',
+  'example.com · token saved on 6 December 2026': 'example.com · token 6 Aralık 2026’da kaydedildi',
+  'Open Cloudflare Tools': 'Cloudflare Araçları’nı aç',
+  'Not available on this site: the hosting platform runs its CDN.': 'Bu sitede kullanılamaz: CDN’i barındırma platformu yönetir.',
+  'Cloudflare Tools': 'Cloudflare Araçları', 'example.com · Free plan · Active': 'example.com · Ücretsiz plan · Aktif', 'Connection': 'Bağlantı',
+  'Traffic': 'Trafik', '24 Hours': '24 Saat', '7 Days': '7 Gün', '30 Days': '30 Gün',
+  'Requests': 'İstekler', 'Unique Visitors': 'Tekil Ziyaretçi', 'Bandwidth': 'Bant Genişliği', 'Percent Cached': 'Önbellek Oranı', 'Cached Data': 'Önbelleklenen Veri',
+  'Cache': 'Önbellek', 'Clear Cloudflare’s cache': 'Cloudflare önbelleğini temizle',
+  'Clear it together with Pinegrap’s cache': 'Pinegrap önbelleğiyle birlikte temizle',
+  'When Purge cache runs in the panel or an upgrade finishes.': 'Panelde Önbelleği Temizle çalıştığında ya da bir yükseltme bittiğinde.',
+  'Cloudflare development mode': 'Cloudflare geliştirme modu',
+  'Cloudflare serves nothing from its cache for three hours.': 'Cloudflare üç saat boyunca önbelleğinden hiçbir şey sunmaz.',
+  'Images': 'Görseller', 'WebP at the picture’s own address': 'Resmin kendi adresinde WebP', 'Cache rule': 'Önbellek kuralı', 'In place': 'Yerinde',
+  'The CDN keeps a copy per format': 'CDN her biçim için ayrı kopya tutuyor', 'Confirmed': 'Onaylandı',
+  'Write the cache rule': 'Önbellek kuralını yaz', 'Check through Cloudflare': 'Cloudflare üzerinden denetle',
+  'Protection': 'Koruma', 'Under Attack Mode': 'Saldırı Altında Modu', 'Always Use HTTPS': 'Her Zaman HTTPS Kullan',
+  'Every visitor passes Cloudflare’s check before the site opens.': 'Site açılmadan önce her ziyaretçi Cloudflare’in denetiminden geçer.',
+  'Cloudflare sends http addresses on to https.': 'Cloudflare http adreslerini https’e yönlendirir.',
+  'Leaves Cloudflare Tools': 'Cloudflare Araçları’ndan çıkanlar',
+  'DNS Records': 'DNS Kayıtları', 'Zone Logs': 'Bölge Günlükleri', 'Firewall Events': 'Güvenlik Duvarı Olayları', 'Audit Logs': 'Denetim Günlükleri',
+  'Security Events': 'Güvenlik Olayları', 'Account Activity': 'Hesap Etkinliği',
+  'Zone Logs and Firewall Events': 'Bölge Günlükleri ve Güvenlik Duvarı Olayları', 'Brotli and Rocket Loader': 'Brotli ve Rocket Loader',
+  '12 records': '12 kayıt', 'Folded: the records are not read from Cloudflare.': 'Katlı: kayıtlar Cloudflare’den okunmaz.',
+  'System tools › Cloudflare Tools': 'Sistem Araçları › Cloudflare Araçları',
+  'Read with a date range most plans do not cover and with extra token permissions; the lists often fail.': 'Çoğu planın kapsamadığı bir tarih aralığıyla ve ek token izinleriyle okunur; listeler sık sık okunamaz.',
+  'An account-wide read; needs an account permission the token should not hold.': 'Hesabın tümünü okur; token’ın taşımaması gereken bir hesap izni ister.',
+  'Cloudflare settings Pinegrap has no use for; left as they are set at Cloudflare.': 'Pinegrap’ın kullanmadığı Cloudflare ayarları; Cloudflare’de nasıl ayarlıysa öyle bırakılır.',
+  'Name': 'Adı', 'Type': 'Türü', 'Content': 'İçerik', 'Proxied': 'Proxy’li', 'Actions': 'Eylemler', 'Auto': 'Otomatik', 'Yes': 'Evet', 'No': 'Hayır', 'Add Record': 'Kayıt Ekle', 'Search': 'Ara',
+  'Start Date': 'Başlangıç Tarihi', 'End Date': 'Bitiş Tarihi', 'Refresh Logs': 'Günlükleri Yenile',
+  'Time': 'Zaman', 'Action': 'Eylem', 'Client IP': 'İstemci IP', 'Timestamp': 'Zaman Damgası', 'Actor': 'Yapan', 'Resource': 'Kaynak'
+};
+function L(s) { return TRL && TR[s] ? TR[s] : s; }
+/* a text of the sheet itself, in both languages */
+function x(en, tr) { return TRL ? tr : en; }
+function I(n, c) { return '<i class="bi bi-' + n + (c ? ' ' + c : '') + '"></i>'; }
+function pin(n) { return '<span class="pin">' + n + '</span>'; }
+
+/* the panel's parts */
+function pill(tone, text) { return '<span class="p-pill tone-' + tone + '">' + L(text) + '</span>'; }
+function tile(icon, tone, cls) { return '<span class="p-tile tone-' + tone + (cls ? ' ' + cls : '') + '">' + I(icon) + '</span>'; }
+function btn(text, kind, icon, sm, end) { return '<span class="p-btn ' + kind + (sm ? ' sm' : '') + '">' + (icon && !end ? I(icon) : '') + L(text) + (icon && end ? I(icon) : '') + '</span>'; }
+function sw(on) { return '<span class="p-sw' + (on ? ' on' : '') + '"></span>'; }
+function row(o) {
+  return '<div class="p-row' + (o.dim ? ' dim' : '') + '">' + tile(o.icon, o.tone)
+    + '<span class="p-row-main"><span class="p-row-name">' + o.name + (o.pin ? pin(o.pin) : '') + '</span>'
+    + (o.place ? '<span class="p-meta">' + o.place + '</span>' : '')
+    + '<span class="p-text2">' + L(o.uses) + '</span>' + (o.extra || '') + '</span>'
+    + (o.state ? '<span class="p-row-side">' + pill(o.state[0], o.state[1]) + (o.statePin ? pin(o.statePin) : '') + btn(o.state[2], 'quiet', '', 1) + '</span>' : (o.end || ''))
+    + '</div>';
+}
+function group(name, count, rows) {
+  return '<div class="p-group">' + L(name) + '<span class="p-count">' + count + '</span></div><div class="p-inner">' + rows + '</div>';
+}
+function shell(inner) { return '<div class="p-screen pp">' + inner + '</div>'; }
+function pageTop(title, desc, crumbs, end) {
+  return '<div class="p-top"><div><div class="p-top-title">' + title + '</div><div class="p-top-desc">' + desc + '</div></div><span class="grow"></span>' + (end || '') + '</div>'
+    + '<div class="p-crumbs">' + crumbs.map(function (c, i) { return i === crumbs.length - 1 ? '<b>' + c + '</b>' : '<span>' + c + '</span>' + I('chevron-right'); }).join('') + '</div>';
+}
+function card(inner) { return '<div class="p-card">' + inner + '</div>'; }
+function statusCard(icon, tone, state, under) {
+  return card('<div class="p-card-head">' + tile(icon, tone) + '<span class="p-title">' + L('Status') + '</span></div>'
+    + '<dl class="p-kv"><dt>' + L('Status') + '</dt><dd>' + state + '</dd></dl>' + under);
+}
+function field(label, control, help) {
+  return '<div class="p-field"><div class="p-label">' + label + '</div>' + control + (help ? '<div class="p-help">' + help + '</div>' : '') + '</div>';
+}
+function details(sub, inner) {
+  return card('<div class="p-title">' + L('Connection details') + '</div><div class="p-sub">' + L(sub) + '</div>' + inner);
+}
+function uses(inner) {
+  return card('<div class="p-card-head"><span class="p-title">' + L('Where it is used') + '</span></div><div class="p-inner">' + inner + '</div>');
+}
+function cap(text, small) { return '<div class="cap">' + text + (small ? '<small>' + small + '</small>' : '') + '</div>'; }
+function swrow(icon, tone, name, line, on, p) {
+  return '<div class="p-swrow">' + tile(icon, tone) + '<span class="p-swtext"><span class="p-swname">' + L(name) + (p ? pin(p) : '') + '</span><span class="p-swline">' + L(line) + '</span></span>' + sw(on) + '</div>';
+}
+
+/* the sheet's frame */
+function frame(inner) { return '<div class="frame">' + inner + '</div>'; }
+function changes(rows) {
+  if (NONOTES) return '';
+  return '<div class="chg"><div class="chg-row"><span>#</span><span>' + x('Part', 'Parça') + '</span><span>' + x('Today', 'Bugün') + '</span><span>' + x('New', 'Yeni') + '</span></div>' + rows.map(function (r, i) {
+    return '<div class="chg-row">' + pin(i + 1) + '<b>' + r[0] + '</b><span class="was">' + r[1] + '</span><span>' + r[2] + '</span></div>';
+  }).join('') + '</div>';
+}
+function wrap(letter, title, sub, body, rows) {
+  return '<div class="frame-wrap" id="f' + letter + '"><div class="frame-head"><span class="frame-letter">' + letter + '</span><span class="frame-title">' + title + '</span><span class="frame-sub">' + sub + '</span></div>' + body + (rows ? changes(rows) : '') + '</div>';
+}
+
+var PLACE = L('System tools') + ' › ' + L('Connections');
+var ON_LIST = x('The row on the Connections list', 'Bağlantılar listesindeki satır');
+var OWN_PAGE = x('The row’s own page', 'Satırın kendi sayfası');
+var UNS_USE = 'Stock photos in the image editor and the picker';
+var CF_USE = 'Clearing the CDN’s cache, its cache rule for images and its switches';
+var UNS_KEY = 'Zx4mPq8Lw2Tn6Rb0Yc5Kd9Hf3Js7Vg1Na0example';
+var DOTS = '<span class="dots">' + new Array(41).join('•') + '</span>';
+
+function figmaRow() { return row({ icon: 'plug', tone: 'gray', name: 'Figma', place: PLACE, uses: 'Page designer: start from a Figma file', state: ['gray', 'Not connected', 'Connect'], dim: 1 }); }
+function turnstileRow() { return row({ icon: 'shield-check', tone: 'gray', name: 'Cloudflare Turnstile', place: x('Site Settings › Accounts and Sign-in › Forms and spam', 'Site Ayarları › Hesaplar ve Giriş › Formlar ve spam'), uses: 'A check on forms against bots', state: ['gray', 'Not connected', 'Connect'], dim: 1 }); }
+function unsTop() { return pageTop('Unsplash', L('Other') + ' · ' + L(UNS_USE), [L('System tools'), L('Connections'), 'Unsplash']); }
+function cfTop() { return pageTop('Cloudflare', L('Protection and delivery') + ' · ' + L(CF_USE), [L('System tools'), L('Connections'), 'Cloudflare']); }
+
+/* A: Unsplash, not connected */
+var A = frame('<div class="p-split"><div>' + cap(ON_LIST) + shell('<div class="p-body">'
+  + group('Other', 7, figmaRow() + row({ icon: 'plug', tone: 'gray', name: 'Unsplash', pin: 1, place: PLACE, uses: UNS_USE, state: ['gray', 'Not connected', 'Connect'] }))
+  + '</div>') + '</div><div>' + cap(OWN_PAGE) + shell(unsTop() + '<div class="p-body">'
+  + statusCard('plug', 'gray', pill('gray', 'Not connected'), '<div class="p-statusline p-text2">' + L('No access key is stored.') + '</div>')
+  + details('The key the image editor and the picker search Unsplash with.',
+      field(L('Access key') + pin(2), '<div class="p-input mono"></div>', L('From your application’s page at unsplash.com/developers. The key is sent to the browser of people who edit images, so it is not kept secret.') + ' ' + pin(3))
+      + '<div class="p-actions">' + btn('Save', 'fill', '', 1) + pin(4) + '</div>')
+  + '</div>') + '</div></div>');
+
+/* B: Unsplash, connected */
+var B = frame('<div class="p-split"><div>' + cap(ON_LIST) + shell('<div class="p-body">'
+  + group('Other', 7, row({ icon: 'plug', tone: 'gray', name: 'Unsplash', place: PLACE, uses: UNS_USE, state: ['teal', 'Connected', 'Manage'], statePin: 1 }) + figmaRow())
+  + '</div>') + '</div><div>' + cap(OWN_PAGE) + shell(unsTop() + '<div class="p-body">'
+  + statusCard('plug', 'gray', pill('teal', 'Connected'), '<div class="p-actions">' + btn('Disconnect', 'danger', 'x-circle', 1) + pin(3) + '</div>')
+  + details('The key the image editor and the picker search Unsplash with.',
+      field(L('Access key') + pin(2), '<div class="p-input mono">' + UNS_KEY + '</div>', L('From your application’s page at unsplash.com/developers. The key is sent to the browser of people who edit images, so it is not kept secret.'))
+      + '<div class="p-actions">' + btn('Save', 'fill', '', 1) + '</div>')
+  + uses('<div class="p-row"><span class="p-row-main"><span class="p-row-name">' + L(UNS_USE) + pin(4) + '</span><span class="p-meta">' + L('Artifact Canvas › Import › From Unsplash') + '</span></span><span class="p-row-side">' + pill('teal', 'On') + '</span></div>')
+  + '</div>') + '</div></div>');
+
+/* C: Cloudflare, not connected: the token */
+var C = frame('<div class="p-split"><div>' + cap(ON_LIST) + shell('<div class="p-body">'
+  + group('Protection and delivery', 4, row({ icon: 'shield-check', tone: 'gray', name: 'Cloudflare', pin: 1, place: PLACE, uses: CF_USE, state: ['gray', 'Not connected', 'Connect'] }) + turnstileRow())
+  + '</div>') + '</div><div>' + cap(OWN_PAGE, x('step 1', '1. adım')) + shell(cfTop() + '<div class="p-body">'
+  + statusCard('shield-check', 'gray', pill('gray', 'Not connected'), '<div class="p-statusline p-text2">' + L('No API token is stored.') + '</div>')
+  + details('The token Pinegrap calls Cloudflare with.',
+      field(L('API token') + pin(2), '<div class="p-input mono">' + DOTS + '</div>', L('Create it at Cloudflare › My Profile › API Tokens with: Zone › Zone › Read, Zone › Cache Purge › Purge, Zone › Zone Settings › Edit, Zone › Cache Rules › Edit, Zone › Analytics › Read, Zone › DNS › Edit.') + ' ' + pin(3))
+      + '<div class="p-actions">' + btn('Check the token', 'fill', '', 1) + pin(4) + '</div>')
+  + '</div>') + '</div></div>');
+
+/* D: Cloudflare, the token checked: the zone */
+var D = frame('<div class="p-split form"><div>' + cap(x('“Connection details” after “Check the token”', '“Token’ı denetle”den sonra “Bağlantı bilgileri”'), x('step 2', '2. adım')) + shell('<div class="p-body">'
+  + details('The token Pinegrap calls Cloudflare with.',
+      field(L('API token'), '<div class="p-input mono">' + DOTS + '</div>')
+      + '<div class="p-result">' + tile('check-lg', 'teal', 'sm') + '<b>' + L('Cloudflare knows this token.') + '</b>' + pin(1) + '</div>'
+      + field(L('Zone') + pin(2), '<div class="p-input">example.com' + I('chevron-down') + '</div>')
+      + '<div class="p-pinrow">' + pin(3) + x('no Zone ID box, no Account ID box', 'Zone ID kutusu yok, Account ID kutusu yok') + '</div>'
+      + '<div class="p-actions">' + btn('Save', 'fill', '', 1) + pin(4) + '</div>')
+  + '</div>') + '</div><div>' + cap(x('The select, open', 'Seçim kutusu açık'))
+  + '<div class="pp"><div class="p-label">' + L('Zone') + '</div><div class="p-input open">example.com' + I('chevron-down') + '</div>'
+  + '<div class="p-menu"><div class="p-opt on">example.com' + I('check2') + '</div><div class="p-opt">example.net</div></div></div>'
+  + '<div class="note">' + x('“example.com” is chosen already: it matches the site’s own address, www.example.com.', '“example.com” baştan seçilidir: sitenin kendi adresiyle (www.example.com) eşleşir.') + '</div>'
+  + '</div></div>');
+
+/* E: Cloudflare, connected */
+var E = frame('<div class="p-split"><div>' + cap(ON_LIST) + shell('<div class="p-body">'
+  + group('Protection and delivery', 4, row({ icon: 'shield-check', tone: 'gray', name: 'Cloudflare', place: PLACE, uses: CF_USE, state: ['teal', 'Connected', 'Manage'], statePin: 1 }) + turnstileRow())
+  + '</div>') + '</div><div>' + cap(OWN_PAGE) + shell(cfTop() + '<div class="p-body">'
+  + statusCard('shield-check', 'gray', pill('teal', 'Connected'), '<div class="p-statusline"><span class="p-strong">' + L('example.com · token saved on 6 December 2026') + '</span>' + pin(2) + '</div>'
+      + '<div class="p-actions">' + btn('Disconnect', 'danger', 'x-circle', 1) + pin(3) + '</div>')
+  + details('The token Pinegrap calls Cloudflare with.',
+      field(L('API token') + pin(4), '<div class="p-input"><span class="ph">' + L('Leave empty to keep the saved token') + '</span></div>')
+      + '<div class="p-actions">' + btn('Save', 'fill', '', 1) + '</div>')
+  + uses('<div class="p-row"><span class="p-row-main"><span class="p-row-name">' + L(CF_USE) + '</span><span class="p-meta">' + L('System tools › Cloudflare Tools') + '</span></span><span class="p-row-side">' + btn('Open Cloudflare Tools', 'quiet', 'arrow-right', 1, 1) + pin(5) + '</span></div>')
+  + '</div>') + '</div></div>');
+
+/* F: Cloudflare on a demo or hosted site */
+var F = frame('<div class="p-one">' + cap(ON_LIST) + shell('<div class="p-body">'
+  + group('Protection and delivery', 4, row({ icon: 'shield-check', tone: 'gray', name: 'Cloudflare', pin: 1, place: PLACE, uses: CF_USE,
+      extra: '<span class="p-meta" style="margin-top:3px">' + L('Not available on this site: the hosting platform runs its CDN.') + ' ' + pin(2) + '</span>', end: '<span class="p-row-side">' + pin(3) + '</span>' }) + turnstileRow())
+  + '</div>') + '</div>');
+
+/* G: Cloudflare Tools, narrowed */
+function th(list) { return '<tr>' + list.map(function (h) { return '<th>' + L(h) + '</th>'; }).join('') + '</tr>'; }
+function td(list) { return '<tr>' + list.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }
+var EDIT = '<span class="ib">' + I('pencil-square') + '</span><span class="ib">' + I('trash') + '</span>';
+function dnsHead(line, open, p) {
+  return '<div class="p-fold-head">' + tile('diagram-3', 'blue') + '<span class="p-swtext"><span class="p-swname">' + L('DNS Records') + (p ? pin(p) : '') + '</span><span class="p-swline">' + L(line) + '</span></span>' + I(open ? 'chevron-up' : 'chevron-down', 'p-fold-chevron') + '</div>';
+}
+var dnsOpen = '<div class="p-fold open">' + dnsHead('12 records', 1, 9)
+  + '<div class="p-fold-body"><div class="p-fold-tools"><div class="p-input">' + I('search') + '<span class="ph">' + L('Search') + '</span></div>' + btn('Add Record', 'fill', 'plus-circle') + '</div>'
+  + '<div class="p-inner"><table class="p-table">' + th(['Name', 'Type', 'Content', 'TTL', 'Proxied', 'Actions'])
+  + td(['example.com', pill('blue', 'A'), '203.0.113.10', L('Auto'), pill('teal', 'Yes'), EDIT])
+  + td(['www.example.com', pill('blue', 'CNAME'), 'example.com', L('Auto'), pill('teal', 'Yes'), EDIT])
+  + td(['example.com', pill('blue', 'MX'), 'mail.example.com', '3600', pill('gray', 'No'), EDIT])
+  + td(['example.com', pill('blue', 'TXT'), 'v=spf1 include:_spf.example.com ~all', '3600', pill('gray', 'No'), EDIT])
+  + '<tr><td class="more" colspan="6">' + x('8 more records', '8 kayıt daha') + '</td></tr></table></div></div></div>';
+var dnsFolded = '<div class="under">' + cap(x('The same card, folded', 'Aynı kart, katlı')) + '<div class="pp"><div class="p-fold" style="margin-top:0">' + dnsHead('Folded: the records are not read from Cloudflare.', 0) + '</div></div></div>';
+function fig(label, value) { return '<div class="p-fig"><div class="p-fig-label">' + L(label) + '</div><div class="p-fig-value">' + value + '</div></div>'; }
+var G = frame('<div class="p-one page">' + shell(
+  pageTop(L('Cloudflare Tools'), L('example.com · Free plan · Active') + pin(1), [L('System tools'), L('Cloudflare Tools')], btn('Connection', 'quiet', 'plug', 1) + pin(8))
+  + '<div class="p-body">'
+  + card('<div class="p-card-head"><span class="p-title">' + L('Traffic') + pin(2) + '</span><span class="grow"></span><span class="p-seg"><span>' + L('24 Hours') + '</span><span>' + L('7 Days') + '</span><span class="on">' + L('30 Days') + '</span></span></div>'
+      + '<div class="p-inner p-figs">' + fig('Requests', x('184,320', '184.320')) + fig('Unique Visitors', x('12,480', '12.480')) + fig('Bandwidth', x('6,412.80 MB', '6.412,80 MB')) + fig('Percent Cached', x('78.42 %', '%78,42')) + fig('Cached Data', x('5,029.06 MB', '5.029,06 MB')) + '</div>')
+  + card('<div class="p-card-head"><span class="p-title">' + L('Cache') + '</span></div>'
+      + '<div class="p-actions first">' + btn('Clear Cloudflare’s cache', 'danger', 'trash') + pin(7) + '</div>'
+      + '<div class="p-inner">'
+      + swrow('arrow-repeat', 'blue', 'Clear it together with Pinegrap’s cache', 'When Purge cache runs in the panel or an upgrade finishes.', 1, 3)
+      + swrow('cone-striped', 'amber', 'Cloudflare development mode', 'Cloudflare serves nothing from its cache for three hours.', 0, 4)
+      + '</div>')
+  + card('<div class="p-card-head"><span class="p-title">' + L('Images') + pin(5) + '</span></div>'
+      + '<div class="p-part">' + L('WebP at the picture’s own address') + '</div>'
+      + '<dl class="p-kv"><dt>' + L('Cache rule') + '</dt><dd>' + pill('teal', 'In place') + '</dd><dt>' + L('The CDN keeps a copy per format') + '</dt><dd>' + pill('teal', 'Confirmed') + '</dd></dl>'
+      + '<div class="p-actions">' + btn('Write the cache rule', 'quiet', 'cloud-upload') + btn('Check through Cloudflare', 'quiet', 'check2-circle') + '</div>')
+  + card('<div class="p-card-head"><span class="p-title">' + L('Protection') + pin(6) + '</span></div>'
+      + '<div class="p-inner">'
+      + swrow('shield-exclamation', 'rose', 'Under Attack Mode', 'Every visitor passes Cloudflare’s check before the site opens.', 0)
+      + swrow('lock', 'teal', 'Always Use HTTPS', 'Cloudflare sends http addresses on to https.', 1)
+      + '</div>')
+  + dnsOpen
+  + '</div>') + dnsFolded + '</div>');
+
+/* H: what leaves the page */
+function gone(inner) { return '<div class="gone"><div class="mini pp">' + inner + '</div></div>'; }
+function leave(n, mini, name, why) {
+  return '<div class="leave-row">' + pin(n) + gone(mini) + '<div><div class="leave-name">' + L(name) + '</div><div class="leave-why">' + L(why) + '</div></div></div>';
+}
+var miniLogs = card('<div class="mini-head"><span class="p-title">' + L('Zone Logs') + '</span></div>'
+  + '<div class="mini-dates"><div><div class="p-label">' + L('Start Date') + '</div><div class="p-input">' + x('2026-11-29', '29.11.2026') + '</div></div><div><div class="p-label">' + L('End Date') + '</div><div class="p-input">' + x('2026-12-06', '06.12.2026') + '</div></div>' + btn('Refresh Logs', 'quiet', 'arrow-clockwise') + '</div>'
+  + '<div class="mini-label">' + L('Firewall Events') + ' (' + L('Security Events') + ')</div>'
+  + '<table class="p-table">' + th(['Time', 'Action', 'Client IP', 'Requests', 'Ray ID'])
+  + td(['2026-12-06 09:14', 'block', '198.51.100.7', '12', '8f2c41d09a7e']) + td(['2026-12-05 22:40', 'managed_challenge', '192.0.2.44', '3', '8f29b7e3c105']) + '</table>');
+var miniAudit = card('<div class="mini-label" style="padding-top:14px">' + L('Audit Logs') + ' (' + L('Account Activity') + ')</div>'
+  + '<table class="p-table">' + th(['Timestamp', 'Action', 'Actor', 'Resource', 'Zone'])
+  + td(['2026-12-05 18:02', 'purge', 'admin@example.com', 'zone', 'example.com']) + td(['2026-12-03 11:27', 'rec_add', 'admin@example.com', 'dns.record', 'example.com']) + '</table>');
+var miniSwitches = card('<div class="p-swrow"><span class="p-swtext"><span class="p-swname">Brotli</span></span>' + sw(1) + '</div><div class="p-swrow"><span class="p-swtext"><span class="p-swname">Rocket Loader</span></span>' + sw(0) + '</div>');
+var H = frame('<div class="p-one"><div class="p-card pp" style="max-width:none"><div class="p-card-head"><span class="p-title">' + L('Leaves Cloudflare Tools') + '</span></div>'
+  + leave(1, miniLogs, 'Zone Logs and Firewall Events', 'Read with a date range most plans do not cover and with extra token permissions; the lists often fail.')
+  + leave(2, miniAudit, 'Audit Logs', 'An account-wide read; needs an account permission the token should not hold.')
+  + leave(3, miniSwitches, 'Brotli and Rocket Loader', 'Cloudflare settings Pinegrap has no use for; left as they are set at Cloudflare.')
+  + '</div></div>');
+
+var frames = {
+  A: wrap('A', x('Connections: the row “Unsplash”, not connected', 'Bağlantılar: “Unsplash” satırı, bağlı değil'),
+    x('Group “Other”. The row opens its own page, as the row of Figma does; the form is on that page', '“Diğer” grubu. Satır, Figma satırı gibi kendi sayfasını açar; form o sayfadadır'), A, [
+    [x('The row “Unsplash”', '“Unsplash” satırı'), x('None: Unsplash is not on the Connections list.', 'Yok: Unsplash, Bağlantılar listesinde yer almıyor.'),
+      x('A row of the group “Other”: the name, what it is used for, the pill “Not connected” and “Connect”. It opens its own page, as the row of Figma does.', '“Diğer” grubunda bir satır: ad, ne için kullanıldığı, “Bağlı değil” etiketi ve “Bağla”. Figma satırı gibi kendi sayfasını açar.')],
+    [x('“Access key”', '“Erişim anahtarı”'), x('The constant UNSPLASH_ACCESS_KEY in data/config.php; no screen.', 'data/config.php içindeki UNSPLASH_ACCESS_KEY sabiti; ekranı yok.'),
+      x('One box on the row’s page; the key is kept in the database. The constant is no longer read.', 'Satırın sayfasında tek kutu; anahtar veritabanında tutulur. Sabit artık okunmaz.')],
+    [x('The help line', 'Yardım satırı'), '-',
+      x('One line: where the key comes from, and that it reaches the browser of people who edit images. So the box is a plain text box, not a password box.', 'Tek satır: anahtarın nereden alındığı ve görsel düzenleyen kişilerin tarayıcısına gittiği. Bu yüzden kutu parola kutusu değil, düz metin kutusudur.')],
+    [x('“Save”', '“Kaydet”'), '-',
+      x('The form’s one button, as on Figma’s page: there is no “Cancel”, the page is left by its breadcrumb and nothing is stored before “Save”. “Save” stores the key and the row reads “Connected”. With no key the Unsplash tab stays out of the image editor and the picker, as today with an empty constant.', 'Formun tek düğmesi, Figma sayfasındaki gibi: “İptal Et” yok; sayfadan üstteki gezinti yolundan çıkılır ve “Kaydet”e basılmadan hiçbir şey saklanmaz. “Kaydet” anahtarı saklar, satır “Bağlı” olur. Anahtar yokken Unsplash sekmesi, bugün sabit boşken olduğu gibi, görsel düzenleyicide ve görsel seçicide görünmez.')]
+  ]),
+  B: wrap('B', x('The same row, connected', 'Aynı satır, bağlı'), x('The saved key is shown; it can be changed, or the row disconnected', 'Kayıtlı anahtar görünür; değiştirilebilir ya da bağlantı kesilebilir'), B, [
+    [x('The state pill', 'Durum etiketi'), '-',
+      x('“Connected”, in the same word on the list and on the page; the row’s button reads “Manage”.', 'Listede ve sayfada aynı sözcükle “Bağlı”; satırın düğmesi “Yönet” olur.')],
+    [x('The box', 'Kutu'), x('The key can be read only in data/config.php.', 'Anahtar yalnızca data/config.php içinde okunabilir.'),
+      x('Shows the saved key as it is: it is no secret, so it can be read and corrected in place.', 'Kayıtlı anahtarı olduğu gibi gösterir: gizli olmadığı için yerinde okunup düzeltilebilir.')],
+    [x('“Disconnect”', '“Bağlantıyı kes”'), x('The constant is deleted from data/config.php by hand.', 'Sabit, data/config.php dosyasından elle silinir.'),
+      x('The rose button in the card “Status”, as on Figma’s page; none stands beside “Save”. It asks once; then the key is deleted and the Unsplash tab leaves the image editor and the picker.', '“Durum” kartındaki gül rengi düğme, Figma sayfasındaki gibi; “Kaydet”in yanında kaldırma düğmesi yok. Bir kez sorar; ardından anahtar silinir ve Unsplash sekmesi görsel düzenleyiciden ve görsel seçiciden kalkar.')],
+    [x('“Where it is used”', '“Kullanıldığı yerler”'), '-',
+      x('The page’s third card, as on Figma’s page: one row that names the use and says whether it is on.', 'Sayfanın üçüncü kartı, Figma sayfasındaki gibi: kullanımı adlandıran ve açık olup olmadığını söyleyen tek satır.')]
+  ]),
+  C: wrap('C', x('Connections: the row “Cloudflare”, not connected', 'Bağlantılar: “Cloudflare” satırı, bağlı değil'),
+    x('Group “Protection and delivery”. Step 1: the token is typed and checked', '“Koruma ve dağıtım” grubu. 1. adım: token yazılır ve denetlenir'), C, [
+    [x('The row “Cloudflare”', '“Cloudflare” satırı'),
+      x('Listed only when CLOUDFLARE_API_TOKEN and CLOUDFLARE_ZONE_ID are set in data/config.php, and then it opens Cloudflare Tools. Its line reads “Purging the CDN cache and its rules”.', 'Yalnızca data/config.php içinde CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ZONE_ID tanımlıysa listelenir ve Cloudflare Araçları’nı açar. Satırında “CDN önbelleğini temizleme ve kuralları” yazar.'),
+      x('Always listed for an administrator, with the pill “Not connected” and “Connect”. It opens its own page. Its line says what it is used for now.', 'Yönetici için her zaman listelenir; “Bağlı değil” etiketi ve “Bağla” ile. Kendi sayfasını açar. Satırı, artık ne için kullanıldığını söyler.')],
+    [x('“API token”', '“API token”'),
+      x('The constants CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID and CLOUDFLARE_ACCOUNT_ID in data/config.php.', 'data/config.php içindeki CLOUDFLARE_API_TOKEN, CLOUDFLARE_ZONE_ID ve CLOUDFLARE_ACCOUNT_ID sabitleri.'),
+      x('A password box on the row’s page. The token is kept encrypted and never shown back. The constants are no longer read.', 'Satırın sayfasında bir parola kutusu. Token şifreli saklanır ve bir daha gösterilmez. Sabitler artık okunmaz.')],
+    [x('The help line', 'Yardım satırı'),
+      x('The panel names one permission (Cache Rules, in the steps of the WebP block); the others are written nowhere.', 'Panel tek bir izni anar (WebP bloğunun adımlarında Cache Rules); diğerleri hiçbir yerde yazmıyor.'),
+      x('Where the token is made and the six permissions it needs; “Zone › DNS › Edit” is for the card “DNS Records” (board G). None is for logs or for the account (board H).', 'Token’ın nerede oluşturulduğu ve gereken altı izin; “Zone › DNS › Edit”, “DNS Kayıtları” kartı içindir (G panosu). Günlükler ya da hesap için izin yok (H panosu).')],
+    [x('“Check the token”', '“Token’ı denetle”'),
+      x('A wrong token shows only as errors on Cloudflare Tools.', 'Yanlış bir token yalnızca Cloudflare Araçları’nda hata olarak görünür.'),
+      x('The one button of the first step: Pinegrap asks Cloudflare about the token before anything is saved. A refused token gets the reason under the box.', 'İlk adımın tek düğmesi: hiçbir şey kaydedilmeden önce Pinegrap token’ı Cloudflare’e sorar. Reddedilen token’ın nedeni kutunun altına yazılır.')]
+  ]),
+  D: wrap('D', x('The same form after the token was checked', 'Token denetlendikten sonra aynı form'),
+    x('Step 2: the zone is chosen from what the token can read', '2. adım: bölge, token’ın okuyabildikleri arasından seçilir'), D, [
+    [x('The green line', 'Yeşil satır'), '-',
+      x('“Cloudflare knows this token.”: the answer of the check, drawn as the look’s result line. The token is not saved yet.', '“Cloudflare bu token’ı tanıyor.”: denetimin yanıtı; görünümün sonuç satırı olarak çizilir. Token henüz kaydedilmedi.')],
+    [x('“Zone”', '“Bölge”'),
+      x('CLOUDFLARE_ZONE_ID: the zone’s 32-character ID, typed into data/config.php.', 'CLOUDFLARE_ZONE_ID: bölgenin 32 karakterlik kimliği, data/config.php dosyasına yazılır.'),
+      x('A select of the zones the token can read, by their names. The one that matches the site’s own address is chosen already.', 'Token’ın okuyabildiği bölgeleri (zone) adlarıyla listeleyen seçim kutusu. Sitenin kendi adresiyle eşleşen bölge baştan seçilidir.')],
+    [x('No Zone ID box, no Account ID box', 'Zone ID kutusu yok, Account ID kutusu yok'),
+      x('Both are constants typed by hand.', 'İkisi de elle yazılan sabitlerdir.'),
+      x('Neither is asked: both are read from Cloudflare with the chosen zone and kept with it.', 'İkisi de sorulmaz: seçilen bölgeyle birlikte Cloudflare’den okunur ve onunla saklanır.')],
+    [x('“Save”', '“Kaydet”'), '-',
+      x('The form’s one button: it stores the token, encrypted, with the zone, and the row reads “Connected”. Nothing is stored before it; leaving the page drops the checked token.', 'Formun tek düğmesi: token’ı şifreli olarak bölgeyle birlikte saklar, satır “Bağlı” olur. Ondan önce hiçbir şey saklanmaz; sayfadan çıkılırsa denetlenen token bırakılır.')]
+  ]),
+  E: wrap('E', x('The row connected', 'Satır bağlı'), x('The token is kept and never shown back', 'Token saklanır, bir daha gösterilmez'), E, [
+    [x('The state pill', 'Durum etiketi'),
+      x('The row reads “Connected” whenever both constants are set, whether Cloudflare accepts the token or not.', 'İki sabit tanımlıysa, Cloudflare token’ı kabul etsin etmesin satır “Bağlı” görünür.'),
+      x('“Connected” once a token was checked and saved; the row’s button reads “Manage”.', 'Token denetlenip kaydedildikten sonra “Bağlı”; satırın düğmesi “Yönet” olur.')],
+    [x('The line under the state', 'Durumun altındaki satır'), '-',
+      x('The zone’s name and the day the token was saved. The token itself is never shown.', 'Bölgenin adı ve token’ın kaydedildiği gün. Token’ın kendisi hiçbir zaman gösterilmez.')],
+    [x('“Disconnect”', '“Bağlantıyı kes”'), x('The constants are deleted from data/config.php by hand.', 'Sabitler data/config.php dosyasından elle silinir.'),
+      x('The rose button in the card “Status”, as on Figma’s page. Its confirm says what goes with it: the token and the zone leave the site, Cloudflare Tools closes and Cloudflare’s cache is no longer cleared with Pinegrap’s. The token stays valid at Cloudflare until it is deleted there.', '“Durum” kartındaki gül rengi düğme, Figma sayfasındaki gibi. Onayı neyin gittiğini söyler: token ve bölge siteden silinir, Cloudflare Araçları kapanır, Cloudflare önbelleği artık Pinegrap’ınkiyle birlikte temizlenmez. Token, Cloudflare’de silinene kadar orada geçerli kalır.')],
+    [x('“API token”', '“API token”'), '-',
+      x('Empty, with the placeholder “Leave empty to keep the saved token”; “Save” is the form’s one button. A new token typed here is checked and its zone chosen as on C and D.', 'Boş; yer tutucusu “Kayıtlı token’ı korumak için boş bırakın”; “Kaydet” formun tek düğmesidir. Buraya yazılan yeni token, C ve D’deki gibi denetlenir ve bölgesi seçilir.')],
+    [x('“Where it is used”, “Open Cloudflare Tools”', '“Kullanıldığı yerler”, “Cloudflare Araçları’nı aç”'),
+      x('System tools › Infrastructure › Cloudflare Tools, shown while the constants are set.', 'Sistem Araçları › Altyapı › Cloudflare Araçları; sabitler tanımlıyken görünür.'),
+      x('The page’s third card: one row that names the use, with the button that opens Cloudflare Tools. The menu entry shows while the row is connected.', 'Sayfanın üçüncü kartı: kullanımı adlandıran tek satır ve Cloudflare Araçları’nı açan düğme. Menü girişi, satır bağlıyken görünür.')]
+  ]),
+  F: wrap('F', x('The same row on a demo or hosted site', 'Aynı satır, tanıtım sitesinde ya da barındırılan sitede'), x('No form and no page: one line says why', 'Form da sayfa da yok: nedenini tek satır söyler'), F, [
+    [x('The row', 'Satır'), x('The row is absent wherever the constants are not set; nothing says why.', 'Sabitlerin tanımlı olmadığı sitede satır hiç görünmez; nedeni de yazmaz.'),
+      x('Listed, but it is no link: there is no page and no form behind it.', 'Listelenir ama bağlantı değildir: arkasında sayfa da form da yoktur.')],
+    [x('The muted line', 'Soluk satır'), '-',
+      x('“Not available on this site: the hosting platform runs its CDN.”', '“Bu sitede kullanılamaz: CDN’i barındırma platformu yönetir.”')],
+    [x('No pill, no button', 'Etiket yok, düğme yok'), '-',
+      x('“Not connected” is always followed by the button that connects. Nothing can be connected here, so neither is drawn.', '“Bağlı değil” etiketinin yanında her zaman bağlayan düğme olur. Burada bağlanacak bir şey olmadığı için ikisi de çizilmez.')]
+  ]),
+  G: wrap('G', x('Cloudflare Tools, narrowed', 'Cloudflare Araçları, sadeleşmiş hâli'), x('The proposal: one page, top to bottom; DNS Records stay, as a card that folds', 'Öneri: yukarıdan aşağıya tek sayfa; DNS Kayıtları katlanan bir kart olarak kalır'), G, [
+    [x('The head line', 'Başlık satırı'), x('The page’s head is its title alone.', 'Sayfanın başlığında yalnızca adı var.'),
+      x('New: the zone’s name, its plan and its state, read once from Cloudflare when the page opens.', 'Yeni: bölgenin adı, planı ve durumu; sayfa açılırken Cloudflare’den bir kez okunur.')],
+    [x('“Traffic”', '“Trafik”'),
+      x('Five figure cards under a period control of five choices: 24 Hours, 7 Days, 30 Days, All Time, Custom.', 'Beş seçenekli dönem denetiminin altında beş rakam kartı: 24 Saat, 7 Gün, 30 Gün, Tüm Zamanlar, Özel.'),
+      x('Stays: the same five figures in one card, the period control in its head with three choices. “All Time” and “Custom” leave.', 'Kalır: aynı beş rakam tek kartta; dönem denetimi kartın başında, üç seçenekli. “Tüm Zamanlar” ve “Özel” çıkar.')],
+    [x('“Clear it together with Pinegrap’s cache”', '“Pinegrap önbelleğiyle birlikte temizle”'),
+      x('Purge Cache in the panel leaves Cloudflare’s copy: visitors keep getting the old files until “Clear Cache” is pressed here as well.', 'Paneldeki Önbelleği Temizle, Cloudflare’deki kopyaya dokunmaz: burada da “Önbelleği Temizle”ye basılana kadar ziyaretçiler eski dosyaları almayı sürdürür.'),
+      x('New switch, on at first: Cloudflare’s cache is cleared whenever Purge Cache runs in the panel or an upgrade finishes.', 'Yeni anahtar, baştan açık: panelde Önbelleği Temizle çalıştığında ya da bir yükseltme bittiğinde Cloudflare önbelleği de temizlenir.')],
+    [x('“Cloudflare development mode”', '“Cloudflare geliştirme modu”'),
+      x('“Development Mode”, the first switch of the card “Settings”.', '“Geliştirme Modu”; “Ayarlar” kartının ilk anahtarı.'),
+      x('Stays, renamed so that it is not taken for Pinegrap’s own development mode; its line says what it does.', 'Kalır; Pinegrap’ın kendi geliştirme moduyla karışmasın diye yeniden adlandırılır; satırı ne yaptığını söyler.')],
+    [x('“Images”', '“Görseller”'),
+      x('The card “WebP at the picture’s own address”: its paragraph, three states, two buttons and the steps “Add the rule by hand”.', '“Resmin kendi adresinde WebP” kartı: paragrafı, üç durumu, iki düğmesi ve “Kuralı elle ekleyin” adımları.'),
+      x('Stays as it is, under the title “Images”; drawn here in short. “Write the cache rule” shows only while the rule is missing or changed, as today.', 'Olduğu gibi kalır, “Görseller” başlığı altında; burada kısaltılarak çizildi. “Önbellek kuralını yaz”, bugünkü gibi yalnızca kural eksik ya da değişmişken görünür.')],
+    [x('“Protection”', '“Koruma”'),
+      x('Two of the five switches of the card “Settings”, with no line under them.', '“Ayarlar” kartındaki beş anahtardan ikisi; altlarında açıklama satırı yok.'),
+      x('Stay: “Under Attack Mode” and “Always Use HTTPS”, each with one line.', 'Kalır: “Saldırı Altında Modu” ve “Her Zaman HTTPS Kullan”; her biri tek satır açıklamayla.')],
+    [x('“Clear Cloudflare’s cache”', '“Cloudflare önbelleğini temizle”'),
+      x('“Clear Cache”, the rose button at the foot of the card “Settings”.', '“Önbelleği Temizle”; “Ayarlar” kartının altındaki gül rengi düğme.'),
+      x('Stays, named after what it clears, so that it is not taken for the panel’s Purge Cache.', 'Kalır; panelin Önbelleği Temizle’siyle karışmasın diye adı neyi temizlediğini söyler.')],
+    [x('“Connection”; one column', '“Bağlantı”; tek sütun'),
+      x('Two columns: the figures and the tables at the left, the card “Settings” at the right. The token is changed in data/config.php.', 'İki sütun: solda rakamlar ve tablolar, sağda “Ayarlar” kartı. Token data/config.php içinde değiştirilir.'),
+      x('One column of five cards. “Connection” leads to the page of the Cloudflare row on Connections, where the token and the zone are.', 'Beş karttan oluşan tek sütun. “Bağlantı”, token’ın ve bölgenin bulunduğu yere, Bağlantılar’daki Cloudflare satırının sayfasına götürür.')],
+    [x('“DNS Records”', '“DNS Kayıtları”'),
+      x('DNS Records card, always open, read on every page load.', 'DNS Kayıtları kartı; her zaman açık, sayfa her yüklendiğinde okunur.'),
+      x('Stays, as a card that folds. A user who folds it finds it folded next time, and while it is folded the records are not read. Add, Edit and Delete work as today.', 'Kalır; katlanan bir kart olarak. Kartı katlayan kullanıcı bir dahaki sefer onu katlı bulur; kart katlıyken kayıtlar okunmaz. Ekle, Düzenle ve Sil bugünkü gibi çalışır.')]
+  ]),
+  H: wrap('H', x('What leaves the page', 'Sayfadan çıkanlar'), x('Not a screen: the parts of today’s Cloudflare Tools that go, each with its reason', 'Ekran değil: bugünkü Cloudflare Araçları’ndan çıkan parçalar ve nedenleri'), H, [
+    [x('Zone Logs and Firewall Events', 'Bölge Günlükleri ve Güvenlik Duvarı Olayları'),
+      x('The card “Zone Logs”: a date range, “Refresh Logs” and the table “Firewall Events”.', '“Bölge Günlükleri” kartı: tarih aralığı, “Günlükleri Yenile” ve “Güvenlik Duvarı Olayları” tablosu.'),
+      x('Leaves, with its date range.', 'Tarih aralığıyla birlikte çıkar.')],
+    [x('Audit Logs', 'Denetim Günlükleri'),
+      x('The table “Audit Logs” of the same card, read for the whole account with CLOUDFLARE_ACCOUNT_ID.', 'Aynı karttaki “Denetim Günlükleri” tablosu; CLOUDFLARE_ACCOUNT_ID ile hesabın tümü için okunur.'),
+      x('Leaves; the token holds no account permission.', 'Çıkar; token hesap izni taşımaz.')],
+    [x('Brotli and Rocket Loader', 'Brotli ve Rocket Loader'),
+      x('The last two switches of the card “Settings”.', '“Ayarlar” kartının son iki anahtarı.'),
+      x('Leave. What is set at Cloudflare stays as it is there; Pinegrap no longer changes it.', 'Çıkar. Cloudflare’de ayarlı olan orada olduğu gibi kalır; Pinegrap artık değiştirmez.')]
+  ])
+};
+
+var head = '<p class="sheet-title">' + x('Unsplash and Cloudflare: keys entered in the panel, and Cloudflare Tools narrowed', 'Unsplash ve Cloudflare: anahtarlar panelden girilir, Cloudflare Araçları sadeleşir') + '</p>'
+  + '<p class="sheet-sub">' + x(
+    'Two things that are read today only from constants in data/config.php become settings kept in the database and entered on the Connections screen: the Unsplash access key (A, B) and the Cloudflare API token with its zone (C to F). Cloudflare Tools is narrowed to what Pinegrap itself uses, and DNS Records stay as a card that folds (G); H lists what leaves the page. Every board has a numbered list (part, today, new); a red pin on a board names the line. Names, figures and dates are examples. <b>?theme=dark</b> gives the dark look, <b>?f=B</b> one board, <b>?lang=tr</b> Turkish labels, <b>?notes=0</b> the boards without the lists.',
+    'Bugün yalnızca data/config.php içindeki sabitlerden okunan iki şey, veritabanında tutulan ve Bağlantılar ekranından girilen ayarlara dönüşür: Unsplash erişim anahtarı (A, B) ve bölgesiyle birlikte Cloudflare API token’ı (C–F). Cloudflare Araçları, Pinegrap’ın kendi kullandıklarıyla sınırlanır; DNS Kayıtları katlanan bir kart olarak kalır (G). H sayfadan çıkanları listeler. Her panonun altında numaralı bir liste vardır (parça, bugün, yeni); panodaki kırmızı numara listedeki satırı gösterir. Adlar, rakamlar ve tarihler örnektir. <b>?theme=dark</b> koyu görünümü, <b>?f=B</b> tek panoyu, <b>?lang=tr</b> Türkçe etiketleri, <b>?notes=0</b> listesiz panoları verir.') + '</p>';
+document.getElementById('root').innerHTML = head + Object.keys(frames).filter(function (k) { return !only || only.indexOf(k) > -1; }).map(function (k) { return frames[k]; }).join('');
+</script>
+</body>
+</html>
