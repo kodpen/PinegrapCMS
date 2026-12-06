@@ -71,3 +71,12 @@ function test_watcher_manager_add_refuses_an_empty_box()
 	pg_assert_true($blank < strpos($source, 'OR (user_email = ?)'), 'before the account lookup');
 }
 
+// A manager adding a member by username or address who already follows the
+// thread by that address (a row with the address, no user id) got a second
+// row: the watcher list showed the person twice.
+function test_watcher_manager_add_counts_the_address_row()
+{
+	$source = pg_test_watcher_handler_source();
+	pg_assert_contains('"SELECT user_id, user_email', $source, 'the account address is read');
+	pg_assert_contains("(user_id = ?)\n                        OR ((email_address = ?) AND (email_address != ''))", $source, 'an address row of the account counts as already added');
+}

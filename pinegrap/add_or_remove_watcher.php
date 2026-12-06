@@ -231,7 +231,7 @@ if ($management == TRUE) {
 
         // Try to find a user for the username or e-mail address that the manager entered.
         $query = 
-            "SELECT user_id
+            "SELECT user_id, user_email
             FROM user
             WHERE
                 (user_username = ?)
@@ -244,17 +244,22 @@ if ($management == TRUE) {
 
             $watcher_user_id = $row['user_id'];
 
-            // Check if the user is already a watcher.
+            // Check if the user is already a watcher, by user id or by a row
+            // carrying the user's address.
             $query = 
                 "SELECT COUNT(*)
                 FROM watchers
                 WHERE
-                    (user_id = ?)
+                    (
+                        (user_id = ?)
+                        OR ((email_address = ?) AND (email_address != ''))
+                    )
                     AND (page_id = ?)
                     AND (item_id = ?)
                     AND (item_type = ?)";
             $result = db_q($query, array(
                 (string) $watcher_user_id,
+                (string) $row['user_email'],
                 (string) $page_id,
                 (string) $item_id,
                 (string) $item_type)) or output_error('Query failed.');
