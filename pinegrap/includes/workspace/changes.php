@@ -576,6 +576,12 @@ function ws_change_types()
         $types += ws_assist_pt_types() + ws_assist_rd_types_offered();
     }
 
+    // A comment answered, published or hidden, and an address not found
+    // sent on to a page (assist_upkeep.php).
+    if (function_exists('ws_assist_up_types_offered')) {
+        $types += ws_assist_up_types_offered();
+    }
+
     // Kinds of record the site does not run are not offered.
     if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
         unset($types['product'], $types['stock'], $types['order'], $types['product_group'], $types['variant_set'], $types['offer']);
@@ -1841,6 +1847,11 @@ function ws_change_record($type, $id)
         $row = ws_assist_pt_record_of($type, $row);
     }
 
+    // A comment's reply, the page a logged address is sent to.
+    if (function_exists('ws_assist_up_record')) {
+        $row = ws_assist_up_record($type, $row);
+    }
+
     // A text file's words, for a change to them to be laid against.
     if ($type === 'file') {
         $text = (function_exists('ws_file_is_text') && ws_file_is_text($row['name'])) ? ws_file_text_read($row['id'], true) : null;
@@ -2087,6 +2098,13 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return $assist;
     }
 
+    // A comment: whoever edits its page's folder; a redirect: roles 0 to 2.
+    $upkeep = function_exists('ws_assist_up_allowed') ? ws_assist_up_allowed($viewer, $type, $record_id) : null;
+
+    if ($upkeep !== null) {
+        return $upkeep;
+    }
+
     if ($type === 'channel') {
         $channel = ws_channel($record_id);
 
@@ -2185,6 +2203,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'review_date':
         case 'record_review_date':
             return is_array($record) ? ws_assist_rd_check($type, $record, (array) $values) : '';
+
+        // A comment of a page's thread; a redirect to a page of the site.
+        case 'comment':
+        case 'redirect':
+            return is_array($record) ? ws_assist_up_check($type, $record, (array) $values) : '';
 
         // A product or a group in the Recycle Bin is only restored or deleted
         // for good from the panel; the product screens and the quick edit
@@ -3506,6 +3529,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
+        // A comment or an address not found has no tag: its words name it,
+        // and a job's change says what it does ("Comment · hide").
+        $upkeep = (function_exists('ws_assist_up_change_label') && $sees) ? ws_assist_up_change_label($row) : '';
+
+        if (($label === '') && ($upkeep !== '') && ($types[$type]['tag'] === '')) {
+            $label = ws_assist_up_record_label($type, (int) $row['record_id']);
+        }
+
         $warning = '';
 
         if ($sees && $cancels) {
@@ -3554,7 +3585,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $out[(int) $row[$by]][] = array(
             'id'           => (int) $row['id'],
             'type'         => $type,
-            'type_label'   => $types[$type]['label'],
+            'type_label'   => ($upkeep !== '') ? $upkeep : $types[$type]['label'],
             'action'       => $action,
             'action_label' => $action_labels[$action] ?? '',
             'record_html'  => $record_html,
@@ -3891,7 +3922,17 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     $fields = $laid['fields'];
     $values = $laid['values'];
 
+    // A comment's reply is written as the person an assistant's job runs
+    // for (assist_upkeep.php), so its writer is told which change it is.
+    if (function_exists('ws_assist_up_in_hand')) {
+        ws_assist_up_in_hand($change);
+    }
+
     $done = ws_change_write($viewer, $type, $action, $record, $values, false);
+
+    if (function_exists('ws_assist_up_in_hand')) {
+        ws_assist_up_in_hand(array());
+    }
 
     if (!$done['ok']) {
         $release('failed', $done['error']);

@@ -142,7 +142,7 @@ function test_workspace_flow_assist_jobs_tools()
 	pg_assert_false(in_array('propose_change', $reads, true), 'a box that only reads gets no proposing tool');
 
 	$tools = ws_assist_tools(array('form'));
-	pg_assert_same(array('page', 'form'), $tools[4]['function']['parameters']['properties']->type['enum'], 'a box saved before its areas proposes the two kinds');
+	pg_assert_same(array('page', 'form', 'comment'), $tools[4]['function']['parameters']['properties']->type['enum'], 'a box saved before its areas proposes its kinds, comments too');
 	pg_assert_same(array('update'), $tools[4]['function']['parameters']['properties']->action['enum']);
 
 	$tools = ws_assist_tools(array('form'), array('product' => array('update'), 'file' => array('update', 'create')));

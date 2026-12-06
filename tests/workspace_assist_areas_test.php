@@ -29,7 +29,7 @@ function test_workspace_assist_areas_registry()
 	$ready = array_keys(array_filter($rows, function ($row) {
 		return $row['ready'];
 	}));
-	pg_assert_same(array('page_info', 'page_text', 'records', 'translations', 'files', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
+	pg_assert_same(array('page_info', 'page_text', 'records', 'translations', 'comments', 'redirects', 'files', 'products', 'review_dates', 'workspace'), $ready, 'the areas ready now');
 
 	$types = ws_change_types();
 
@@ -55,10 +55,12 @@ function workspace_assist_areas_test_catalogue()
 {
 	// The translation kinds come from assist_translation.php, only on a site
 	// that translates into a language; the review date kinds from
-	// assist_review.php, only on a site with the Content review table.
+	// assist_review.php, only on a site with the Content review table; the
+	// redirect kind from assist_upkeep.php, only with the 404 log.
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php')
 		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_translation.php')
-		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_review.php');
+		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_review.php')
+		. (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_upkeep.php');
 }
 
 function test_workspace_assist_area_of_kind()
@@ -115,7 +117,7 @@ function test_workspace_assist_presets()
 	pg_assert_same('custom', ws_assist_preset_of($custom, 'apply'));
 
 	$hidden = $editor;
-	$hidden['comments'] = 'off';
+	$hidden['page_new'] = 'off';
 	pg_assert_same('editor', ws_assist_preset_of($hidden, 'apply'), 'areas not ready do not count');
 	pg_assert_same('Custom', ws_assist_preset_label('custom'));
 }

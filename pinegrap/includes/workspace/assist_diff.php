@@ -325,6 +325,13 @@ function ws_assist_diff_tabs($type, $action, $fields, $record)
         return $words;
     }
 
+    // A redirect: the address and the page it is sent to (assist_upkeep.php).
+    $redirect = ws_assist_up_diff_tabs($type, $fields, $record);
+
+    if ($redirect !== null) {
+        return $redirect;
+    }
+
     foreach ((array) $fields as $item) {
         $name = (string) ($item['name'] ?? '');
         $field = ws_change_field($types[$type], $name);
@@ -672,8 +679,9 @@ function ws_assist_diff_data($viewer, $change_id)
         'tabs'      => $hidden ? array() : ws_assist_diff_tabs($type, (string) $change['action'], (array) json_decode((string) $change['fields'], true), $record),
         'hidden'    => $hidden,
         'reason'    => (string) ($entry['reason'] ?? ''),
-        // "Note:" of a page's words, "Review date: <old> → <new>".
-        'notes'     => $hidden ? array() : ws_assist_pt_diff_notes($type, (array) json_decode((string) $change['fields'], true), (int) $job['id'], (int) $change['record_id']),
+        // "Note:" of a page's words, "Review date: <old> → <new>", a
+        // comment's words and reply, a redirect's count (assist_upkeep.php).
+        'notes'     => $hidden ? array() : array_merge(ws_assist_pt_diff_notes($type, (array) json_decode((string) $change['fields'], true), (int) $job['id'], (int) $change['record_id']), ws_assist_up_diff_notes($type, $record)),
         'open'      => ($tag === 'page') ? lang('Open the page') : lang('Open the record'),
         'looked'    => $hidden ? array() : ws_assist_diff_looked($lines, $item, $memory),
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),

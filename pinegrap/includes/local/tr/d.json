@@ -1949,6 +1949,8 @@
     "deposits-and-gift-cards": "kaporalar-ve-hediye-kartlari",
     "deputy mayor, vice mayor": "başkan yardımcısı",
     "description": "tanım",
+    "description long ({var:1} characters)": "açıklama uzun ({var:1} karakter)",
+    "description missing": "açıklama eksik",
     "design": "tasarım",
     "design file": "tasarım dosyası",
     "design file ({var:1}) was created": "tasarım dosyası ({var:1}) oluşturuldu",
