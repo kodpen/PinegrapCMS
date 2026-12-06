@@ -931,9 +931,9 @@ if ($_POST) {
 			if ($result['ok']) {
 
 				// The key goes with the id; a later registration makes a new one.
-				$credentials = (array)$account['credentials'];
-
-				unset($credentials['webhook_id'], $credentials['webhook_key']);
+				// The old key is remembered, so a webhook still alive over there
+				// is refused as removed rather than counted as a wrong key.
+				$credentials = mp_webhook_dropped((array)$account['credentials']);
 
 				db("UPDATE marketplace_accounts
 					SET credentials = '" . e(mp_credentials_encode($credentials)) . "', updated_timestamp = UNIX_TIMESTAMP()
