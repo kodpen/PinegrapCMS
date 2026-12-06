@@ -72,7 +72,8 @@ function pg_aff_handler_next_page_id($row)
 /**
  * The form's starting values for a visitor who has not posted it: the
  * contact's business address, company and website, as the classic page
- * prefills them; the website box opens with "http://" when there is none.
+ * prefills them; the website box opens empty when there is none
+ * (pg_aff_website_box()).
  *
  * @param array|null $contact contacts columns, null without a contact
  * @return array control name => value
@@ -96,9 +97,26 @@ function pg_aff_prefill($contact)
         'fax_number'        => $v('business_fax'),
         'email_address'     => $v('email_address'),
         'affiliate_name'    => $v('company'),
-        'affiliate_website' => $v('website') !== '' ? $v('website') : 'http://',
+        'affiliate_website' => pg_aff_website_box($v('website')),
         'affiliate_code'    => pg_aff_kept_code('', $v('affiliate_code'), $v('affiliate_approved')),
     );
+}
+
+/**
+ * The value the website box opens with. The widget's box is a URL box
+ * (type="url"), and a browser refuses to send a form whose URL box holds a
+ * bare scheme: the classic page's "http://" placeholder, also kept by the
+ * handler in a refused post, stopped an applicant with no website from
+ * sending the form at all. A bare scheme opens empty; the handler stores an
+ * empty box as no website, as it does "http://". Pure.
+ *
+ * @param mixed $value the stored website or the posted box
+ * @return string
+ */
+function pg_aff_website_box($value)
+{
+    $value = (string)$value;
+    return preg_match('~^\s*https?://\s*$~i', $value) ? '' : $value;
 }
 
 /**
@@ -243,10 +261,18 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
     }
     $names = array_keys(pg_aff_prefill(null));
     if (!$lf->field_in_session('submit')) {
+        // The viewer's own contact: nobody's in an e-mail body or for a
+        // signed-out visitor (a Preview's included), the sample account's in
+        // a Preview, else the account of the session's user id. The session's
+        // username is a copy taken at sign-in that a rename leaves stale.
         $contact = null;
-        if ($mode !== 'background' && isset($_SESSION['sessionusername']) && (string)$_SESSION['sessionusername'] !== '') {
-            $contact = db_item("SELECT contacts.* FROM user LEFT JOIN contacts ON contacts.id = user.user_contact
-                WHERE user.user_username = '" . e((string)$_SESSION['sessionusername']) . "'");
+        if ($mode !== 'background' && _pg_acct_signed_in()) {
+            if (pg_preview_as_viewer()['sample']) {
+                $contact = pg_preview_as_sample_account()['contact'];
+            } elseif (($user_id = pg_session_user_id(isset($_SESSION) ? $_SESSION : null)) > 0) {
+                $contact = db_item("SELECT contacts.* FROM user LEFT JOIN contacts ON contacts.id = user.user_contact
+                    WHERE user.user_id = '" . (int)$user_id . "'");
+            }
         }
         $values = pg_aff_prefill($contact);
     } else {
@@ -254,6 +280,7 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
         foreach ($names as $n) $values[$n] = (string)$lf->get_field_value($n);
     }
     if ($values['country'] === '') $values['country'] = _pg_acct_default_country();
+    $values['affiliate_website'] = pg_aff_website_box($values['affiliate_website']);
 
     $aff_flags = pg_aff_flags($terms_url !== '');
     _eo_apply_visibility_bindings($tree, $aff_flags);
