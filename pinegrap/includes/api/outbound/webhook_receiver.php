@@ -18,7 +18,8 @@
 // credential: it is 32 random bytes kept in the account's encrypted
 // credentials, compared in constant time, and never shown on any screen.
 //
-// What it checks, in order: a POST; an account that exists; an account that is
+// What it checks, in order: a POST; an address under its rate (300 a
+// minute); an account that exists; an account that is
 // switched on, brings orders in, whose connector reads webhooks and that has a
 // webhook registered; the key; a body of at most 4 MiB that is JSON. Each
 // refusal is a status code and a JSON body that says no more than that.
@@ -62,6 +63,12 @@ function mp_webhook_url($account_id) {
 function mp_webhook_receive() {
 
 	$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string)$_SERVER['REQUEST_METHOD']) : '';
+
+	if (($method === 'POST') && mp_webhook_throttled()) {
+
+		mp_webhook_answer(429, array('ok' => false));
+
+	}
 
 	$account_id = (isset($_GET['account']) && is_scalar($_GET['account'])) ? (int)$_GET['account'] : 0;
 
@@ -140,6 +147,51 @@ function mp_webhook_receive() {
 	// way says nothing about that. Clearing the error here would hide a
 	// refused key from the screen while every stock push failed on it.
 	mp_webhook_answer(200, array_merge(array('ok' => true), $counts));
+
+}
+
+// How many deliveries one address may post in a minute.
+function mp_webhook_per_minute() {
+
+	return 300;
+
+}
+
+// Whether the calling address is over its allowance, on a bucket of its own.
+// Counted here, as the firewall's own limits are off in monitor mode, and its
+// offence counter then bans nobody. An address the firewall does not count
+// (allow-listed) is never held back.
+function mp_webhook_throttled() {
+
+	if (!function_exists('waf_rate_exceeded') || !function_exists('waf_client_ip')
+		|| !function_exists('waf_ip_subject') || !function_exists('waf_ip_is_counted')) {
+
+		return false;
+
+	}
+
+	$ip = (string)waf_client_ip();
+
+	if (($ip === '') || !waf_ip_is_counted($ip)
+		|| !waf_rate_exceeded(waf_ip_subject($ip), 'marketplace_webhook', mp_webhook_per_minute(), 60)) {
+
+		return false;
+
+	}
+
+	if (function_exists('waf_log_event') && isset(db::$con) && db::$con) {
+
+		waf_log_event('rate', 'rate-marketplace-webhook', 'rate', 5, 'marketplace_webhook.php', mp_webhook_per_minute() . '/1min');
+
+	}
+
+	if (function_exists('waf_text_log')) {
+
+		waf_text_log('DENY', $ip, array('status' => 429, 'rule' => 'rate-marketplace-webhook'));
+
+	}
+
+	return true;
 
 }
 

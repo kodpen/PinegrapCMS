@@ -367,6 +367,31 @@ function test_marketplace_webhook_wrong_key_counts_with_the_firewall()
 		'a paused account answers before the key is looked at');
 }
 
+// A run of posts from one address is answered 429 before the account is read,
+// on a bucket of its own: the firewall's own limits are off in monitor mode,
+// and its offence counter then bans nobody, so nothing else would slow a
+// flood down. The firewall's guard is the same as the offence's.
+function test_marketplace_webhook_is_rate_limited_before_the_account_is_read()
+{
+	pg_assert_same(300, mp_webhook_per_minute());
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_receiver.php');
+
+	$start = strpos($source, 'function mp_webhook_receive() {');
+	$throttle = strpos($source, 'if (($method === \'POST\') && mp_webhook_throttled()) {', (int) $start);
+	$answer = strpos($source, 'mp_webhook_answer(429, array(\'ok\' => false));', (int) $start);
+	$lookup = strpos($source, 'mp_account($account_id)', (int) $start);
+
+	pg_assert_true(($start !== false) && ($throttle !== false) && ($answer !== false) && ($lookup !== false));
+	pg_assert_true(($throttle < $answer) && ($answer < $lookup), 'refused before the account is looked up');
+
+	$body = substr($source, (int) strpos($source, 'function mp_webhook_throttled() {'), 1500);
+
+	pg_assert_contains("waf_rate_exceeded(waf_ip_subject(\$ip), 'marketplace_webhook', mp_webhook_per_minute(), 60)", $body);
+	pg_assert_contains("!function_exists('waf_rate_exceeded')", $body, 'a firewall that is not loaded is not a reason to fail');
+	pg_assert_contains('waf_ip_is_counted($ip)', $body, 'an allow-listed address is not counted');
+}
+
 // A Save writes the form's credential fields; the webhook's key and id are not
 // among them and must survive it, or a registered webhook delivers with a key
 // nothing here knows.
