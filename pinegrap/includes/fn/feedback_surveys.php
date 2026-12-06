@@ -418,18 +418,21 @@ function pg_feedback_survey_columns(array $survey)
 function pg_feedback_sent_after_words(array $survey)
 {
     if ($survey['touchpoint'] === 'periodic') {
-        return lang(array('string' => 'Every {var:1} months', 'vars' => array((int) $survey['filter']['every'])));
+        $every = (int) $survey['filter']['every'];
+
+        return ($every === 1) ? lang('Every month') : lang(array('string' => 'Every {var:1} months', 'vars' => array($every)));
     }
 
-    // Whole sentences, so each language can say them in its own order.
+    // Whole sentences, so each language can say them in its own order: right
+    // after, one hour, hours, one day, days.
     $words = array(
-        'booking'  => array('Right after a booking', '{var:1} hours after a booking', '{var:1} days after a booking'),
-        'ticket'   => array('Right after an event', '{var:1} hours after an event', '{var:1} days after an event'),
-        'course'   => array('Right after a course', '{var:1} hours after a course', '{var:1} days after a course'),
-        'form'     => array('Right after a form', '{var:1} hours after a form', '{var:1} days after a form'),
-        'delivery' => array('Right after a delivery', '{var:1} hours after a delivery', '{var:1} days after a delivery'),
-        'mail'     => array('Right after a mail conversation', '{var:1} hours after a mail conversation', '{var:1} days after a mail conversation'),
-        'queue'    => array('Right after a queue visit', '{var:1} hours after a queue visit', '{var:1} days after a queue visit'),
+        'booking'  => array('Right after a booking', '1 hour after a booking', '{var:1} hours after a booking', '1 day after a booking', '{var:1} days after a booking'),
+        'ticket'   => array('Right after an event', '1 hour after an event', '{var:1} hours after an event', '1 day after an event', '{var:1} days after an event'),
+        'course'   => array('Right after a course', '1 hour after a course', '{var:1} hours after a course', '1 day after a course', '{var:1} days after a course'),
+        'form'     => array('Right after a form', '1 hour after a form', '{var:1} hours after a form', '1 day after a form', '{var:1} days after a form'),
+        'delivery' => array('Right after a delivery', '1 hour after a delivery', '{var:1} hours after a delivery', '1 day after a delivery', '{var:1} days after a delivery'),
+        'mail'     => array('Right after a mail conversation', '1 hour after a mail conversation', '{var:1} hours after a mail conversation', '1 day after a mail conversation', '{var:1} days after a mail conversation'),
+        'queue'    => array('Right after a queue visit', '1 hour after a queue visit', '{var:1} hours after a queue visit', '1 day after a queue visit', '{var:1} days after a queue visit'),
     );
     $sentences = $words[$survey['touchpoint']] ?? $words['booking'];
     $delay = pg_feedback_delay_split($survey['delay_minutes']);
@@ -438,7 +441,13 @@ function pg_feedback_sent_after_words(array $survey)
         return lang($sentences[0]);
     }
 
-    return lang(array('string' => $sentences[($delay['unit'] === 'days') ? 2 : 1], 'vars' => array($delay['amount'])));
+    $at = ($delay['unit'] === 'days') ? 3 : 1;
+
+    if ($delay['amount'] === 1) {
+        return lang($sentences[$at]);
+    }
+
+    return lang(array('string' => $sentences[$at + 1], 'vars' => array($delay['amount'])));
 }
 
 /**

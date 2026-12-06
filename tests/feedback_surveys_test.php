@@ -189,3 +189,18 @@ function test_feedback_surveys_test_mail_has_a_sender()
 	pg_assert_contains('How was it?', $mail['subject'], 'the question in the subject');
 	pg_assert_contains('How was it?', $mail['body'], 'the question in the body');
 }
+
+// One hour, one day and every month read in the singular: the starting
+// points of an event, a course and a form wait one day, and the list showed
+// "1 days after an event".
+function test_feedback_surveys_sent_after_words_singular()
+{
+	pg_assert_same('1 day after an event', pg_feedback_sent_after_words(pg_feedback_survey_start('ticket')), 'one day');
+	pg_assert_same('1 day after a course', pg_feedback_sent_after_words(pg_feedback_survey_start('course')), 'one day after a course');
+	$booking = pg_feedback_survey_start('booking');
+	$booking['delay_minutes'] = 60;
+	pg_assert_same('1 hour after a booking', pg_feedback_sent_after_words($booking), 'one hour');
+	$periodic = pg_feedback_survey_start('periodic');
+	$periodic['filter']['every'] = 1;
+	pg_assert_same('Every month', pg_feedback_sent_after_words($periodic), 'every month');
+}
