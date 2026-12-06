@@ -19,8 +19,8 @@ module: connections_registry
 - Maps and places: Google Places, Mapbox, Photon (pages; `pgset-address-autocomplete`) by the app `addr_<key>`; Google reviews (page; `api/pgset-google-reviews`) by `pg_grev_configured()`; DB-IP (`firewall/pgset-countries`) none.
 - AI (`workspace_assistants/`): Pinegrap AI by `ws_ai_ready()`; Claude by `ws_claude_ready()`; OpenAI, Anthropic, Gemini, Mistral, DeepSeek, OpenRouter, Azure OpenAI (`connections.php`, each its own page since CX9a, `ai-connections.md`) by `pg_ai_connection_ready()`, the key stored as the provider's connection; Google Cloud Translation (`connections.php` since CX11c, `ui/connections-google-translate-page.md`) by `TRANSLATION_GOOGLE_KEY_ENC`.
 - Protection: Cloudflare (`cloudflare.php`) by `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ZONE_ID`; Turnstile, hCaptcha (`security/pgset-captcha`) by the app `captcha_<key>`; StopForumSpam by `pg_form_spam_enabled()`.
-- Other: GitHub (`connections.php`, its own page since #10418) by the account for `channel_links`; ActivityPub (`fediverse/pgset-fediverse`) by `pg_ap_enabled()`; Frankfurter, HexaRate (`maintenance/pgset-cron`) none; Pinegrap licence and updates (`general/pgset-software`) by `SUBSCRIPTION_KEY`.
+- Other: GitHub (`connections.php`, its own page since #10418) by the account for `channel_links`; Unsplash (`connections.php`) by the app `unsplash`; ActivityPub (`fediverse/pgset-fediverse`) by `pg_ap_enabled()`; Frankfurter, HexaRate (`maintenance/pgset-cron`) none; Pinegrap licence and updates (`general/pgset-software`) by `SUBSCRIPTION_KEY`.
 - MCP connectors (`workspace_assistants/pgset-ws-mcp`): the 12 of `ws_mcp_catalogue()`, each by a server added from its entry.
 
 ## Which services show no state, and why?
-- ShipWorks: it signs in as a user of the site. OpenAI product feed: a file the service fetches. VIES: no key or switch, runs whenever tax is on. DB-IP: a free database, no account. Frankfurter and HexaRate: no account, the exchange-rate job asks them.
+- ShipWorks signs in as a site user; OpenAI feed is a fetched file; VIES has no key, runs whenever tax is on; DB-IP is a free database; Frankfurter, HexaRate need no account.

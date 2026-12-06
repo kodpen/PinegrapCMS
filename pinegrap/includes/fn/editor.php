@@ -534,7 +534,7 @@ function pg_editor_bridge_script()
         'frame' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/picker_frame.php',
         'path' => PATH,
         'short_links' => defined('USER_ROLE') && ((int) USER_ROLE <= 2),
-        'unsplash' => (defined('UNSPLASH_ACCESS_KEY') && (UNSPLASH_ACCESS_KEY !== '')) ? (string) UNSPLASH_ACCESS_KEY : '',
+        'unsplash' => function_exists('pg_unsplash_key') ? pg_unsplash_key() : '',
         'texts' => pg_editor_bridge_texts(),
     );
 

@@ -1,6 +1,6 @@
 ---
 name: connections-registry
-description: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (91 + 12 MCP connectors), the difference from the census's 79, adding a service
+description: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (92 + 12 MCP connectors), the difference from the census's 79, adding a service
 module: connections_registry
 ---
 
@@ -23,12 +23,12 @@ module: connections_registry
 - The 12 ready-made MCP connectors are rows of group `mcp`, counted apart: `pg_connections_connector_count()`.
 
 ## What is the figure?
-- `pg_connections_count()`: 91 services (Meta CAPI, TikTok Events, GA4 MP, three card gateways, Figma, Xero, QuickBooks, eBay, Etsy, Amazon, TikTok Shop added since the census), beside 12 MCP connectors; tests holding it ("the figure stays") change with a service added.
+- `pg_connections_count()`: 92 services (Meta CAPI, TikTok Events, GA4 MP, three card gateways, Figma, Unsplash, Xero, QuickBooks, eBay, Etsy, Amazon, TikTok Shop added since the census), beside 12 MCP connectors; tests holding it ("the figure stays") change with a service added.
 - Architect (2026-11-17, agent channel message 7524): the public figure is the registry's count, kept by a test and never typed in a text.
 
 ## How does it differ from the census's 79? (`plans/integrations-census-today.md`)
-- Left out, 2: Unsplash (a constant in `data/config.php`, nowhere to set it), the WordPress, WooCommerce and Shopify importers (file uploads).
-- Added, 1: OneNote (purpose `notes`, a person's pages into Workspace notes), which the census missed.
+- Left out, 1: the WordPress, WooCommerce and Shopify importers (file uploads). Unsplash has a row since CK1.
+- Added, 1: OneNote (purpose `notes`), which the census missed.
 
 ## How is a service added?
 - A row in `pg_connections_registry()` with its `covers`, and its country and data (`core/privacy-inventory.md`). The test fails while a key of a covered list has no row (payment and label drivers, `mp_providers()`, SMS, connect and model providers, purposes, the MCP catalogue, mail, address and captcha, cloud pickers, e-document drivers, chat notifications), unless `pg_connections_not_services()` names it with its reason.

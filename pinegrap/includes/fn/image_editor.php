@@ -248,7 +248,7 @@ function pg_image_editor_config()
         // Import's From Unsplash: the site's key and the rich text editor's
         // Unsplash dialog, loaded the first time it is used; null without a
         // key (pg_image_editor_unsplash.js).
-        'unsplash'       => pg_image_editor_unsplash_config(defined('UNSPLASH_ACCESS_KEY') ? (string) UNSPLASH_ACCESS_KEY : ''),
+        'unsplash'       => pg_image_editor_unsplash_config(function_exists('pg_unsplash_key') ? pg_unsplash_key() : ''),
     );
 }
 
