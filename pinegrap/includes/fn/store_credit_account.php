@@ -51,7 +51,7 @@ function pg_credit_account_group_uses(array $rows)
 /**
  * The customer's cards as My Account lists them (pure): kind, reason,
  * amount, balance, last day (Y-m-d, '' for never), state (open, used or
- * expired) and the orders that spent it.
+ * expired; a voided card reads used) and the orders that spent it.
  *
  * @param array $cards  gift_cards rows, newest first
  * @param array $uses   pg_credit_account_group_uses()
@@ -74,6 +74,14 @@ function pg_credit_account_cards(array $cards, array $uses, $now)
             $last_day = $date;
         }
 
+        // A voided card has nothing left to spend; the customer's list and
+        // the API's status name only open, used and expired, so it reads
+        // used (the staff screen keeps Voided with its reason).
+        $state = pg_credit_staff_card_state($card, (int) $now);
+        if ($state === 'voided') {
+            $state = 'used';
+        }
+
         $out[] = array(
             'id'       => $id,
             'kind'     => (string) ($card['kind'] ?? 'gift'),
@@ -81,7 +89,7 @@ function pg_credit_account_cards(array $cards, array $uses, $now)
             'amount'   => (int) ($card['amount'] ?? 0),
             'balance'  => (int) ($card['balance'] ?? 0),
             'last_day' => $last_day,
-            'state'    => pg_credit_staff_card_state($card, (int) $now),
+            'state'    => $state,
             'uses'     => isset($uses[$id]) ? $uses[$id] : array(),
         );
     }
