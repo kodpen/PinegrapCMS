@@ -64,3 +64,17 @@ function test_edit_theme_css_refuses_a_stale_save()
 	pg_assert_true(($copy !== false) && ($copy < $check), 'Duplicate writes a new file and is not checked');
 	pg_assert_contains("lang(array('string' => '{var:1} was changed after you opened it. Your text is kept here: save again to write it over that change.', 'vars' => h(\$file_name)))", $source, 'the refusal says what happened and keeps the typed code');
 }
+
+// send_to and from are printed with h() into the form and passed to
+// urlencode(): sent as a list (send_to[]=x) either was a TypeError on PHP 8
+// and an error page instead of the editor or the save.
+function test_edit_theme_css_send_to_and_from_are_single_values()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_theme_css.php');
+	$single = strpos($source, "pg_request_single_values(array('send_to', 'from'));");
+
+	pg_assert_true($single !== false, 'send_to and from count as not given when sent as a list');
+	pg_assert_true($single < strpos($source, "h(\$_REQUEST['send_to'] ?? '')"), 'before the form prints send_to');
+	pg_assert_true($single < strpos($source, "urlencode(\$_POST['send_to'] ?? '')"), 'before a redirect carries send_to');
+	pg_assert_true($single < strpos($source, "h(\$_REQUEST['from'] ?? '')"), 'before the form prints from');
+}

@@ -23,6 +23,11 @@ $liveform = new liveform('edit_theme_css');
 validate_area_access($user, 'designer');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');
 
+// The screen to go back to and the screen that linked here are printed into
+// the form and carried by the redirects: sent as a list (send_to[]=x) either
+// was a TypeError and an error page, so a list counts as not given.
+pg_request_single_values(array('send_to', 'from'));
+
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
