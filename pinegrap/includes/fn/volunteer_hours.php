@@ -32,6 +32,12 @@ if (!defined('PG_VOLUNTEER_CHECK_OUT_LATE')) {
     define('PG_VOLUNTEER_CHECK_OUT_LATE', 240);
 }
 
+if (!defined('PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES')) {
+    // No check-out within these minutes of the check-in: a double tap on the
+    // scan page would otherwise check the volunteer out at once.
+    define('PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES', 5);
+}
+
 if (!defined('PG_VOLUNTEER_NO_SHOW_MINUTES')) {
     // Minutes after the start with no check-in that make "Did not come".
     define('PG_VOLUNTEER_NO_SHOW_MINUTES', 30);
@@ -93,6 +99,21 @@ function pg_volunteer_poster_code_valid($programme_id, $place, $code, $key)
 {
     return ((int) $programme_id > 0) && ((string) $key !== '') && is_string($code) && (strlen($code) === 20)
         && hash_equals(pg_volunteer_poster_code($programme_id, $place, $key), $code);
+}
+
+/**
+ * Whether a check-out may be written now: a check-in at least
+ * PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES ago. Pure.
+ *
+ * @param mixed  $check_in 'YYYY-MM-DD HH:MM:SS', empty when not checked in
+ * @param string $now
+ * @return bool
+ */
+function pg_volunteer_check_out_open($check_in, $now)
+{
+    $from = pg_volunteer_time_add((string) $check_in, PG_VOLUNTEER_CHECK_OUT_AFTER_MINUTES);
+
+    return ($from !== '') && (strcmp((string) $now, $from) >= 0);
 }
 
 /**

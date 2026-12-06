@@ -172,3 +172,12 @@ function test_volunteer_scan_step_after_approval()
 	pg_assert_same('check_out', pg_volunteer_scan_step(array('approved_at' => 0) + $approved, $shift, '2026-12-07 13:30:00'));
 	pg_assert_contains('volunteer_signups.approved_at', pg_test_function_source('pg_volunteer_scan_rows'), 'the scan reads whether the hours are approved');
 }
+
+function test_volunteer_check_out_open_after_five_minutes()
+{
+	pg_assert_false(pg_volunteer_check_out_open('2026-12-07 09:00:40', '2026-12-07 09:00:41'), 'a double tap right after the check-in');
+	pg_assert_false(pg_volunteer_check_out_open('2026-12-07 09:00:40', '2026-12-07 09:05:39'), '4:59 after the check-in');
+	pg_assert_true(pg_volunteer_check_out_open('2026-12-07 09:00:40', '2026-12-07 09:05:40'), '5:00 after the check-in');
+	pg_assert_false(pg_volunteer_check_out_open(null, '2026-12-07 12:00:00'), 'no check-in');
+	pg_assert_false(pg_volunteer_check_out_open('', '2026-12-07 12:00:00'), 'no check-in');
+}
