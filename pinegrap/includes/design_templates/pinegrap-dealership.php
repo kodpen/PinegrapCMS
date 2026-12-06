@@ -197,7 +197,7 @@ $dealership_css = implode("\n", array(
 
 return array(
     'name'        => lang('Car Dealership'),
-    'version'     => '2.1.0',
+    'version'     => '2.2.0',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the stock and the contact page are, and the contact page's
     // map.
@@ -278,12 +278,13 @@ return array(
         'email_footer'    => array('name' => lang('Dealership E-mail Footer'), 'tree' => $email_footer_tree()),
     ),
 
-    // The template's own look: the rules of the palette blocks the home is
-    // built on (the Car Dealership family and CTA: Sticky Bar) and of the
+    // The template's own look: the rules of the palette blocks the home and
+    // the signature pages are built on (the Car Dealership family, CTA:
+    // Sticky Bar and the service page's Hero: Image Background) and of the
     // contact page's Map of places, then its pdl- rules, in one User Styles
     // entry; and its two fonts.
     'assets'      => array(
-        'css'   => pg_design_template_user_styles(array('dealership-showroom', 'dealership-finder', 'dealership-ways', 'cta-sticky', 'locations-map'), $dealership_css),
+        'css'   => pg_design_template_user_styles(array('dealership-showroom', 'dealership-finder', 'dealership-ways', 'cta-sticky', 'hero-image-bg', 'locations-map'), $dealership_css),
         'fonts' => json_encode($dealership_fonts),
     ),
 );

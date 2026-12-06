@@ -350,3 +350,65 @@ function test_dealership_assembly_showrooms_map()
 	pg_assert_contains('{{page:place_entry}}', json_encode($tpl['shared']['staff_bar']['tree']), 'the staff bar links the form');
 	pg_assert_contains('.pg-map-list', $tpl['assets']['css'], 'the block\'s rules ship');
 }
+
+// The signature pages (2.2.0): the stock lists, the vehicle page, the
+// service centre and finance are built on the Dealership blocks and the
+// general ones, move, ship the rules of what they place, have one h1 and
+// no fixed colour class.
+function test_dealership_assembly_signature_pages_on_blocks()
+{
+	$tpl = _test_dl_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '2.2.0', '>='), 'version raised for the signature pages');
+	$styles = json_decode($tpl['assets']['css'], true);
+	$css = $styles[0]['content'];
+	$trees = array();
+	foreach (array('vehicles', 'new_cars', 'used_cars', 'service', 'finance') as $key) $trees[$key] = _test_dl_asm_page($key)['tree'];
+	$trees['vehicle'] = $tpl['widgets']['vehicle_detail']['tree'];
+	foreach ($trees as $key => $tree) {
+		$nodes = array();
+		_test_dl_asm_tpl_nodes($tree, $nodes);
+		$classes = '';
+		$h1 = 0;
+		$moves = 0;
+		foreach ($nodes as $n) {
+			$class = isset($n['props']['cssClass']) && is_string($n['props']['cssClass']) ? $n['props']['cssClass'] : '';
+			$classes .= ' ' . $class;
+			if ((isset($n['props']['tag']) ? $n['props']['tag'] : '') === 'h1') $h1++;
+			if (!isset($n['props']['_fx'])) continue;
+			$moves++;
+			$kept = pg_fx_normalize($n['props']['_fx']);
+			foreach ($n['props']['_fx'] as $field => $value) {
+				pg_assert_true(is_array($kept) && isset($kept[$field]) && $kept[$field] === $value, "$key: $field is kept as written");
+			}
+		}
+		preg_match_all('/(?<![\w-])pg-(dl|hero|shade)-[a-z0-9-]+/', $classes, $m);
+		foreach (array_unique($m[0]) as $class) pg_assert_contains('.' . $class, $css, "$key: the rule of $class ships");
+		pg_assert_same(1, $h1, "$key: one h1");
+		pg_assert_true($moves >= 3, "$key: the page moves");
+		pg_assert_false((bool)preg_match('/(?<![\w-])(text-white|text-dark|bg-dark|bg-white|bg-light|btn-light|btn-dark|alert-light)(?![\w-])/', $classes), "$key: no fixed colour class");
+	}
+
+	// The lists open on the Stock Finder: the title is the h1 and the body
+	// styles and makes filter the page itself.
+	foreach (array('vehicles', 'new_cars', 'used_cars') as $key) {
+		$json = json_encode($trees[$key], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+		pg_assert_contains('pg-dl-shapes', $json, "$key: the body styles");
+		pg_assert_contains('{{page:' . $key . '}}?body=SUV', $json, "$key: a body style filters this page");
+		pg_assert_contains('{{page:' . $key . '}}?make=Aster', $json, "$key: a make filters this page");
+		pg_assert_contains('{{page:' . $key . '}}?fuel=', $json, "$key: the fuel links stay");
+	}
+
+	// The vehicle page: the figures read the record, the photo is wide.
+	$json = json_encode($trees['vehicle'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('pg-dl-figures', $json, 'vehicle: the showroom figures');
+	foreach (array('year', 'mileage', 'power', 'title', 'price_label', 'photo_1') as $token) {
+		pg_assert_contains('"' . $token . '"', $json, "vehicle: $token is bound");
+	}
+	pg_assert_contains('ratio ratio-16x9', $json, 'vehicle: the first photo is wide');
+	pg_assert_contains('"effect":"sticky"', $json, 'vehicle: the price card stays in view');
+
+	pg_assert_contains('pg-hero-tall', json_encode($trees['service']), 'service: Hero (Image Background)');
+	$json = json_encode($trees['finance'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+	pg_assert_contains('pg-dl-figures', $json, 'finance: the desk\'s figures');
+	pg_assert_same(3, substr_count($json, '"_label":"Step Card"'), 'finance: three steps');
+}

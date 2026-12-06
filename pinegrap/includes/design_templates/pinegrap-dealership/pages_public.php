@@ -38,19 +38,22 @@ $figure_row = function ($class = '') use ($el, $para, $row, $col, $figures) {
     return $el('div', $class, lang('Figures'), array($row($cols, '4')));
 };
 
-// A service card of the service centre: the icon, the work and a line
-// about it. A search section of its own, so "tyres" opens the page there.
-$service_card = function ($key, $md = '6', $lg = '3') use ($el, $heading, $para, $icon_tile, $col, $searchable, $services) {
+// A service card of the service centre, on the structure of Services: Icon
+// Cards: the icon in a rounded tile, the work and a line about it. A search
+// section of its own, so "tyres" opens the page there.
+$service_card = function ($key) use ($el, $heading, $para, $icon, $col, $searchable, $services) {
     $s = $services[$key];
     return $col(array(
-        $el('article', 'card h-100 border-0 shadow-sm', $s['title'], array(
+        $el('article', 'card h-100 border-0 shadow-sm pdl-lift', $s['title'], array(
             $el('div', 'card-body p-4', lang('Card Body'), array(
-                $icon_tile($s['icon'], 'mb-3'),
+                $el('div', 'd-inline-flex rounded-3 bg-primary-subtle text-primary-emphasis p-3 mb-3', lang('Service Icon'), array(
+                    $icon($s['icon'], 'fs-4 lh-1'),
+                )),
                 $heading('h3', $s['title'], 'h5 fw-semibold mb-2'),
                 $para($s['text'], 'text-body-secondary mb-0'),
             )),
         ), $searchable('service-' . $key)),
-    ), $md, $lg);
+    ), '6', '3');
 };
 
 // A person of the team: the portrait, the name, the role and a line.
@@ -192,7 +195,7 @@ $public_pages[] = array(
 // ── Service centre ──────────────────────────────────────────────────────
 
 $service_cards = array();
-foreach (array_keys($services) as $key) $service_cards[] = $service_card($key, '6', '6');
+foreach (array_keys($services) as $key) $service_cards[] = $service_card($key);
 
 $public_pages[] = array(
     'key'              => 'service',
@@ -201,36 +204,39 @@ $public_pages[] = array(
     'title'            => lang('Service Centre'),
     'meta_description' => lang('Servicing, tyres, brakes, bodywork and electric car care for every make, with genuine parts and a courtesy car for longer jobs.'),
     'tree'             => $page(array(
-        $page_header(lang('Service Centre'), lang('Servicing and repairs for every make, by the people who sold you the car.'), array(
-            $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Book a Service'), '{{page:book_online}}', 'btn btn-primary px-4'),
-                $link($dealer['phone'], $phone_href, 'btn btn-outline-secondary px-4'),
-            )),
-        )),
-        $el('section', 'py-5', lang('Services'), array(
-            $container(array(
-                $row(array(
-                    $col(array($row($service_cards, '4')), '', '8'),
-                    $col(array(
-                        $el('aside', 'card border-0 bg-body-tertiary', lang('Workshop Hours'), array(
-                            $el('div', 'card-body p-4', lang('Card Body'), array(
-                                $heading('h2', lang('Workshop hours'), 'h5 fw-semibold mb-3'),
-                                $hours('row small mb-3'),
-                                $para(lang('The workshop is closed on Sunday; the showroom opens for viewings only.'), 'small text-body-secondary mb-3'),
-                                $link(lang('Visit Us'), '{{page:visit}}', 'btn btn-sm btn-outline-primary'),
-                            )),
+        // The workshop on Hero: Image Background, its words fading in on
+        // load; the services rise one after another on view.
+        $el('section', 'd-flex overflow-hidden pg-hero-tall', lang('Hero (Image Background)'), array(
+            $el('div', 'd-flex flex-column justify-content-end w-100 py-5 text-body pg-shade-bottom', lang('Overlay'), array(
+                $container(array(
+                    $fx($el('div', 'col-lg-8 mx-auto', lang('Hero Body'), array(
+                        $para(lang('Every make'), 'pg-dl-kicker small text-uppercase fw-semibold mb-2'),
+                        $heading('h1', lang('Service Centre'), 'pg-dl-type display-3 mb-3'),
+                        $para(lang('Servicing and repairs for every make, by the people who sold you the car.'), 'lead mb-4'),
+                        $el('div', 'd-flex gap-2 justify-content-center flex-wrap', lang('Hero CTA Group'), array(
+                            $link(lang('Book a Service'), '{{page:book_online}}', 'btn btn-primary btn-lg px-5'),
+                            $link($dealer['phone'], $phone_href, 'btn btn-secondary btn-lg px-5'),
                         )),
-                    ), '', '4'),
-                ), '4', '', 'g-lg-5'),
+                    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 900)),
+                ), 'py-5 text-center'),
+            ), array('_attrs' => array($attr('data-bs-theme', 'dark')))),
+        ), array('_attrs' => array($attr('style', 'background-image: url(' . $photo('workshop-hero', 1920, 1080) . '); background-size: cover; background-position: center;')))),
+        $el('section', 'py-5 my-lg-4', lang('Services'), array(
+            $container(array(
+                $fx($el('div', 'text-center col-lg-8 mx-auto mb-5', lang('Section Header'), array(
+                    $heading('h2', lang('What the workshop does'), 'pg-dl-type display-5 mb-3'),
+                    $para(lang('Genuine parts, a price agreed before we start and a call before any extra work.'), 'lead text-body-secondary mb-0'),
+                )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+                $fx($row($service_cards, '4'), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120)),
             )),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Every Service'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden', lang('Picture Frame'), array(
+                        $fx($el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden', lang('Picture Frame'), array(
                             $image($photo('workshop', 1200, 900), lang('A technician checking a car on the lift'), 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
-                        )),
+                        )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 900)),
                     ), '', '5'),
                     $col(array(
                         $para(lang('With every service'), 'pdl-eyebrow text-uppercase fw-semibold text-primary mb-1'),
@@ -241,6 +247,12 @@ $public_pages[] = array(
                             lang('The service stamp in your book and the record in our system'),
                             lang('A free wash and a check of the tyres, lights and fluids'),
                             lang('A courtesy car for work that takes longer than a day'),
+                        ), 'list-unstyled mb-4'),
+                        $el('div', 'p-4 rounded-3 bg-body border', lang('Workshop Hours'), array(
+                            $heading('h3', lang('Workshop hours'), 'h6 fw-bold mb-3'),
+                            $hours('row small mb-3'),
+                            $para(lang('The workshop is closed on Sunday; the showroom opens for viewings only.'), 'small text-body-secondary mb-3'),
+                            $link(lang('Visit Us'), '{{page:visit}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
@@ -252,6 +264,40 @@ $public_pages[] = array(
 
 // ── Finance ─────────────────────────────────────────────────────────────
 
+// How a finance request goes, on the structure of Steps: Numbered: the
+// number, an icon, the step and a line, in bordered cards.
+$finance_step = function ($n, $icon_name, $title, $text) use ($el, $heading, $para, $span, $icon, $col) {
+    return $col(array(
+        $el('div', 'h-100 p-4 rounded-4 border bg-body', lang('Step Card'), array(
+            $el('div', 'd-flex align-items-center gap-3 mb-3', lang('Step Head'), array(
+                $span((string)$n, 'badge rounded-pill text-bg-primary fs-6 px-3 py-2', lang('Step Number')),
+                $icon($icon_name, 'fs-4 text-primary'),
+            )),
+            $heading('h3', $title, 'h6 fw-bold mb-2'),
+            $para($text, 'small text-body-secondary mb-0'),
+        )),
+    ), '4');
+};
+
+// The finance desk's three figures, drawn as the Showroom Panel's figures.
+$finance_figures = function () use ($el, $heading) {
+    $figures = array();
+    foreach (array(
+        array(lang('An answer within'), '2', lang('working days')),
+        array(lang('Terms of'), '24–60', lang('months')),
+        array(lang('Deposit from'), '0', '%'),
+    ) as $f) {
+        $figures[] = $el('div', 'pg-dl-figure', $f[0], array(
+            $heading('dt', $f[0], ''),
+            $el('dd', '', lang('Value'), array(
+                $heading('span', $f[1], ''),
+                $heading('span', ' ' . $f[2], 'fs-6 fw-normal'),
+            )),
+        ));
+    }
+    return $el('dl', 'pg-dl-figures col-lg-8 mx-auto', lang('Figures'), $figures);
+};
+
 $public_pages[] = array(
     'key'              => 'finance',
     'name'             => lang('finance'),
@@ -259,30 +305,41 @@ $public_pages[] = array(
     'title'            => lang('Finance'),
     'meta_description' => lang('Hire purchase, personal contract purchase or cash: how each way to pay works, what we ask for and how to apply.'),
     'tree'             => $page(array(
-        $page_header(lang('Finance'), lang('Three ways to pay, every monthly figure explained before you sign.'), array(
-            $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
-                $link(lang('Apply for Finance'), '{{page:finance_apply}}', 'btn btn-primary px-4'),
-                $link(lang('Value My Car'), '{{page:tradein}}', 'btn btn-outline-secondary px-4'),
+        // The head in the showroom's thin type, fading in on load, with the
+        // desk's figures rising under it; then the ways to pay rise one
+        // after another.
+        $el('section', 'pt-5 pb-4 border-bottom', lang('Finance'), array(
+            $container(array(
+                $fx($el('div', 'text-center col-lg-8 mx-auto mb-5', lang('Section Header'), array(
+                    $para(lang('Ways to pay'), 'pg-dl-kicker small text-uppercase fw-semibold text-primary mb-2'),
+                    $heading('h1', lang('Finance'), 'pg-dl-type display-4 mb-3'),
+                    $para(lang('Three ways to pay, every monthly figure explained before you sign.'), 'lead text-body-secondary mb-4'),
+                    $el('div', 'd-flex flex-wrap justify-content-center gap-2', lang('Buttons'), array(
+                        $link(lang('Apply for Finance'), '{{page:finance_apply}}', 'btn btn-primary btn-lg px-5'),
+                        $link(lang('Value My Car'), '{{page:tradein}}', 'btn btn-outline-secondary btn-lg px-5'),
+                    )),
+                )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 900)),
+                $fx($finance_figures(), array('effect' => 'slide-up', 'trigger' => 'load', 'stagger' => 120)),
             )),
         )),
         $el('section', 'py-5', lang('Ways to Pay'), array(
             $container(array(
                 $section_header(lang('Ways to pay'), lang('Choose the plan that fits')),
-                $row($finance_cards, '4'),
+                $fx($row($finance_cards, '4'), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 120)),
             )),
         ), $searchable('ways-to-pay', lang('hire purchase, PCP, loan, monthly payment, cash'))),
         $el('section', 'py-5 bg-body-tertiary', lang('How to Apply'), array(
             $container(array(
+                $fx($el('div', 'text-center col-lg-8 mx-auto mb-5', lang('Section Header'), array(
+                    $para(lang('How to apply'), 'pg-dl-kicker small text-uppercase fw-semibold text-primary mb-2'),
+                    $heading('h2', lang('An answer within two working days'), 'pg-dl-type display-6 mb-0'),
+                )), array('effect' => 'fade', 'trigger' => 'view', 'duration' => 700)),
+                $fx($row(array(
+                    $finance_step(1, 'bi-send', lang('Send the request'), lang('Choose the car and the plan, and tell us the deposit, term and income band. No ID or bank number online.')),
+                    $finance_step(2, 'bi-telephone', lang('Talk to the adviser'), lang('Our finance adviser calls you, explains the figures and tells you which documents to bring.')),
+                    $finance_step(3, 'bi-pen', lang('Sign in the showroom'), lang('Bring the documents, read the agreement with us and sign; then the car is yours to drive.')),
+                ), '4', '', 'mb-5'), array('effect' => 'slide-up', 'trigger' => 'view', 'stagger' => 150)),
                 $row(array(
-                    $col(array(
-                        $para(lang('How to apply'), 'pdl-eyebrow text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('An answer within two working days'), 'h3 fw-semibold mb-4'),
-                        $el('ol', 'list-unstyled mb-0', lang('List'), array(
-                            $step(1, lang('Send the request'), lang('Choose the car and the plan, and tell us the deposit, term and income band. No ID or bank number online.')),
-                            $step(2, lang('Talk to the adviser'), lang('Our finance adviser calls you, explains the figures and tells you which documents to bring.')),
-                            $step(3, lang('Sign in the showroom'), lang('Bring the documents, read the agreement with us and sign; then the car is yours to drive.')),
-                        )),
-                    ), '', '7'),
                     $col(array(
                         $el('aside', 'card border-0 shadow-sm', lang('Good to Know'), array(
                             $el('div', 'card-body p-4', lang('Card Body'), array(
@@ -296,9 +353,9 @@ $public_pages[] = array(
                                 $link(lang('Apply for Finance'), '{{page:finance_apply}}', 'btn btn-primary w-100'),
                             )),
                         )),
-                    ), '', '5'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-                $para(lang('Finance is subject to status and given to residents aged 18 and over. Figures on this site are examples; the agreement you sign states the rate and the total you pay.'), 'small text-body-secondary mt-4 mb-0'),
+                    ), '', '8'),
+                ), '4', 'center'),
+                $para(lang('Finance is subject to status and given to residents aged 18 and over. Figures on this site are examples; the agreement you sign states the rate and the total you pay.'), 'small text-body-secondary text-center mt-4 mb-0'),
             )),
         ), $searchable('how-to-apply', lang('apply, documents, credit, deposit, term'))),
         $shared('test_drive_band'),
