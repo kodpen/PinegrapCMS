@@ -588,3 +588,45 @@ function test_reseal_every_area_has_a_label()
 		pg_assert_true(isset($labels[$area]), $area);
 	}
 }
+
+// AES-CBC has no MAC: a value already sealed with the new key opens with the
+// old key to garbage about once in 256 tries. Such a value is found on
+// purpose here; it is skipped and left as it is, not sealed again as garbage.
+function test_reseal_new_key_value_opening_with_old_key_is_skipped()
+{
+	$entry = array('area' => 't', 'table' => 't', 'column' => 'secret', 'key' => 'id', 'kind' => 'iv', 'where' => "secret <> ''");
+	$found = 0;
+
+	for ($i = 0; ($i < 20000) && ($found < 3); $i++) {
+		list($cipher, $iv) = encrypt_string_with_iv('token-' . $i, 'new-key');
+
+		if (pg_ssl_keys_open($cipher, $iv, 'old-key') === null) {
+			continue;
+		}
+
+		$found++;
+		$result = pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key');
+		pg_assert_same('skipped', $result['status']);
+		pg_assert_same($cipher . ':' . $iv, $result['value']);
+
+		$own = pg_reseal_value($entry + array('iv_column' => 'secret_iv'), $cipher, $iv, 'old-key', 'new-key');
+		pg_assert_same('skipped', $own['status']);
+	}
+
+	pg_assert_same(3, $found, 'new-key values that open with the old key were found');
+
+	// A binary value under the old key is still sealed again: only a value
+	// that opens to text with the new key is taken as sealed with it.
+	list($cipher, $iv) = encrypt_string_with_iv(random_bytes(32), 'old-key');
+	pg_assert_same('done', pg_reseal_value($entry, $cipher . ':' . $iv, '', 'old-key', 'new-key')['status']);
+}
+
+function test_reseal_is_text()
+{
+	pg_assert_true(pg_reseal_is_text('JBSWY3DPEHPK3PXP'));
+	pg_assert_true(pg_reseal_is_text("{\"a\":\"Şirket\"}\n\t"));
+	pg_assert_true(pg_reseal_is_text(''));
+	pg_assert_false(pg_reseal_is_text("abc\x00def"));
+	pg_assert_false(pg_reseal_is_text("abc\x1bdef"));
+	pg_assert_false(pg_reseal_is_text("abc\xC3\x28"));
+}

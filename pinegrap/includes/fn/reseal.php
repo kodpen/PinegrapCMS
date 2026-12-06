@@ -355,6 +355,21 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
                 return $skipped;
             }
 
+            // A value already sealed with the new key (a second run, a row
+            // written after the key changed) may open with the old key to
+            // garbage. Every plain value is text, garbage almost never is:
+            // one that is not text with the old key but is with the new key
+            // was sealed with the new key. A binary value under the old key
+            // seldom opens with the new key, never to text, and is sealed
+            // again as before.
+            if (!pg_reseal_is_text($plain)) {
+                $plain_new = pg_ssl_keys_open($parts[0], $parts[1], $new_key);
+
+                if (($plain_new !== null) && pg_reseal_is_text($plain_new)) {
+                    return $skipped;
+                }
+            }
+
             $sealed = encrypt_string_with_iv($plain, $new_key);
 
             if (!is_array($sealed) || ((string) $sealed[0] === '') || ((string) $sealed[1] === '')) {
@@ -367,6 +382,22 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
     }
 
     return $failed;
+}
+
+/**
+ * Whether an opened value reads as text: valid UTF-8 without control
+ * characters other than tab and line breaks. Every plain value the registry
+ * seals is text (tokens, keys, JSON); what a wrong key opens to is random
+ * bytes and almost never is.
+ *
+ * @param string $plain
+ * @return bool
+ */
+function pg_reseal_is_text($plain)
+{
+    $plain = (string) $plain;
+
+    return (preg_match('//u', $plain) === 1) && (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $plain) !== 1);
 }
 
 /**
