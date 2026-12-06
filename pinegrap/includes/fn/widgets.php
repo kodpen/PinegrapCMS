@@ -9440,6 +9440,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // shipping or notes, instead of rendering as empty stubs.
     // ── Cancellation policy resolution ─────────────────────────────────
     // Three gates control whether the cancel UI surfaces on this order:
+    //   0. Reader: the signed-in owner on the site, as cancel_order.php
+    //      refuses anybody else (not a guest who has just ordered, not
+    //      the receipt e-mail).
     //   1. Site setting: ECOMMERCE_ORDER_CANCEL_ALLOWED must be true
     //   2. Order status: must not already be cancelled, and must be one
     //      process_order_cancellation() may cancel (a basket, incomplete,
@@ -9451,8 +9454,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // instead of being rendered then disabled.
     $_ov_cancel_allowed = defined('ECOMMERCE_ORDER_CANCEL_ALLOWED') && ECOMMERCE_ORDER_CANCEL_ALLOWED === true;
     $_ov_already_cancelled = ($order['status'] === 'cancelled');
-    $_ov_can_cancel = $_ov_cancel_allowed && !$_ov_already_cancelled
-        && pg_order_status_move($order['status'], 'cancelled') !== 'refuse';
+    $_ov_can_cancel = pg_sw_order_view_can_cancel($_ov_cancel_allowed, $order['status'], $is_owner, !empty($sw_ctx['email']));
     // This widget is the CUSTOMER's view, so the guard always applies here.
     // Must stay in lockstep with process_order_cancellation()'s guard — the
     // shared _order_has_shipped() helper is what keeps the button's visibility
@@ -9733,11 +9735,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // __cancel_status: pre-built alert block shown after the redirect
         //   from cancel_order.php (?cancelled=1 success / =shipped error /
         //   =already info). Empty string when no flash present.
-        '__cancel_form'           => _eo_render_cancel_order_form(
+        // Empty while the order may not be cancelled here, for a token
+        // inside a longer text that no can_cancel binding hides.
+        '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
             (int)$order['id'],
             (string)$order['payment_method'],
             (int)$order['total']
-        ),
+        ) : '',
         '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash),
 
         // ── Returns ───────────────────────────────────────────────────
