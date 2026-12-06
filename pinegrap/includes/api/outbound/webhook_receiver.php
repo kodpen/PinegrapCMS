@@ -180,7 +180,8 @@ function mp_webhook_offence() {
 // is looked at. Removing a webhook here drops its id and its key, and every
 // registration makes a new key, so a webhook removed here but still alive over
 // there (the removal answered as gone, or the id was dropped some other way)
-// is refused now and keeps being refused after a later registration.
+// is refused now, and after a later registration its key is still refused as
+// removed (403, mp_webhook_dropped()) rather than as a wrong one.
 function mp_webhook_gate($method, $account, $presented_key) {
 
 	if ($method !== 'POST') {
@@ -210,13 +211,74 @@ function mp_webhook_gate($method, $account, $presented_key) {
 	$stored = (isset($account['credentials']['webhook_key']) && is_string($account['credentials']['webhook_key']))
 		? $account['credentials']['webhook_key'] : '';
 
-	if ($stored === '' || !hash_equals($stored, (string)$presented_key)) {
+	if ($stored !== '' && hash_equals($stored, (string)$presented_key)) {
 
-		return 401;
+		return 0;
 
 	}
 
-	return 0;
+	// The key of a webhook removed here, presented by one still alive at the
+	// marketplace after a later registration: refused as removed, not as a
+	// wrong key, so it is no firewall offence. Five offences ban the
+	// marketplace's sending address, and with it the deliveries of the
+	// account's current webhook.
+	foreach (mp_webhook_retired_keys($account['credentials']) as $retired) {
+
+		if ((string)$presented_key !== '' && hash_equals($retired, (string)$presented_key)) {
+
+			return 403;
+
+		}
+
+	}
+
+	return 401;
+
+}
+
+// How many dropped keys an account remembers.
+function mp_webhook_retired_limit() {
+
+	return 5;
+
+}
+
+// The keys of webhooks removed from this account, oldest first: the
+// credentials' webhook_retired, space-separated (a key is URL-safe and holds
+// no space).
+function mp_webhook_retired_keys($credentials) {
+
+	$list = (is_array($credentials) && isset($credentials['webhook_retired']) && is_string($credentials['webhook_retired']))
+		? $credentials['webhook_retired'] : '';
+
+	return array_values(array_filter(explode(' ', $list), 'strlen'));
+
+}
+
+// The credentials once the webhook is removed: its id and key dropped, the key
+// kept among the last retired ones so the receiver still knows it
+// (mp_webhook_gate()). Pure.
+function mp_webhook_dropped($credentials) {
+
+	$credentials = (array)$credentials;
+
+	$key = (isset($credentials['webhook_key']) && is_string($credentials['webhook_key'])) ? trim($credentials['webhook_key']) : '';
+
+	unset($credentials['webhook_id'], $credentials['webhook_key']);
+
+	if ($key === '' || strpos($key, ' ') !== false) {
+
+		return $credentials;
+
+	}
+
+	$retired = array_values(array_diff(mp_webhook_retired_keys($credentials), array($key)));
+
+	$retired[] = $key;
+
+	$credentials['webhook_retired'] = implode(' ', array_slice($retired, -mp_webhook_retired_limit()));
+
+	return $credentials;
 
 }
 

@@ -429,7 +429,7 @@ function test_marketplace_webhook_key_is_new_for_every_registration()
 	pg_assert_contains('$key = pg_short_link_new_token();', $register);
 	pg_assert_true(strpos($register, "\$credentials['webhook_key'] = \$key;") !== false, 'the new key is stored');
 	pg_assert_same(1, substr_count($register, 'webhook_key'), 'the stored key is never read back');
-	pg_assert_contains("unset(\$credentials['webhook_id'], \$credentials['webhook_key']);", $remove);
+	pg_assert_contains("\$credentials = mp_webhook_dropped((array)\$account['credentials']);", $remove);
 
 	$old = webhook_test_account();
 	$new = webhook_test_account(array(), array('webhook_key' => 'a-n3w-k3y-fr0m-th3-n3xt-r3g1str4t10n-0f-32-byt3s'));
@@ -437,6 +437,54 @@ function test_marketplace_webhook_key_is_new_for_every_registration()
 	pg_assert_same(0, mp_webhook_gate('POST', $old, $old['credentials']['webhook_key']));
 	pg_assert_same(401, mp_webhook_gate('POST', $new, $old['credentials']['webhook_key']),
 		'the earlier webhook\'s key is refused once a new one is registered');
+}
+
+// Remove keeps the dropped key among the last five retired ones. A webhook
+// still alive at the marketplace after a later registration presents it and is
+// refused as removed (403), never as a wrong key: a wrong key is an offence,
+// and five of them ban the marketplace's sending address, which also carries
+// the deliveries of the account's current webhook.
+function test_marketplace_webhook_retired_key_is_refused_without_an_offence()
+{
+	$first = webhook_test_account();
+	$old_key = $first['credentials']['webhook_key'];
+
+	$dropped = mp_webhook_dropped($first['credentials']);
+
+	pg_assert_false(isset($dropped['webhook_id']), 'the id goes');
+	pg_assert_false(isset($dropped['webhook_key']), 'the key goes');
+	pg_assert_same(array($old_key), mp_webhook_retired_keys($dropped), 'and joins the retired keys');
+	pg_assert_same('123456', $dropped['seller_id'], 'the rest stays');
+
+	// Removed and not registered again: refused before the key is read.
+	pg_assert_same(403, mp_webhook_gate('POST', array_merge($first, array('credentials' => $dropped)), $old_key));
+
+	// Registered again with a new key, the old webhook still delivering.
+	$again = $first;
+	$again['credentials'] = array_merge($dropped, array('webhook_key' => 'n3w-k3y', 'webhook_id' => 'new-id'));
+
+	pg_assert_same(0, mp_webhook_gate('POST', $again, 'n3w-k3y'));
+	pg_assert_same(403, mp_webhook_gate('POST', $again, $old_key), 'the old webhook\'s key is refused as removed');
+	pg_assert_same(401, mp_webhook_gate('POST', $again, 'guess'), 'any other key is still a wrong key');
+	pg_assert_same(401, mp_webhook_gate('POST', $again, ''), 'and so is none');
+
+	// Five are kept, the newest last; a key is kept once.
+	$credentials = $first['credentials'];
+
+	for ($i = 1; $i <= 7; $i++) {
+		$credentials['webhook_key'] = 'key-' . $i;
+		$credentials['webhook_id'] = 'id-' . $i;
+		$credentials = mp_webhook_dropped($credentials);
+	}
+
+	pg_assert_same(array('key-3', 'key-4', 'key-5', 'key-6', 'key-7'), mp_webhook_retired_keys($credentials));
+
+	$credentials['webhook_key'] = 'key-7';
+	pg_assert_same(array('key-3', 'key-4', 'key-5', 'key-6', 'key-7'), mp_webhook_retired_keys(mp_webhook_dropped($credentials)));
+
+	pg_assert_same(array(), mp_webhook_retired_keys(array('webhook_retired' => array('x'))), 'not a list of keys');
+	pg_assert_same($credentials['webhook_retired'], mp_webhook_dropped(array('webhook_retired' => $credentials['webhook_retired']))['webhook_retired'],
+		'no key to drop changes nothing');
 }
 
 // Register and Remove run one at a time per account, under a lock named after
