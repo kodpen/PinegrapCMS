@@ -310,7 +310,7 @@ function pg_xero_page_tax_rates($state, $connection)
 				<input type="hidden" name="connections_return" value="xero">
 				<input type="hidden" name="xero_tenant_form" value="' . h($state['tenant_id']) . '">
 				' . $fields . '
-				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale and, with Rates by the buyer\'s country on, the EU standard rates.')) . '</div>
+				<div class="pg-field-help">' . h(lang('The rates of the tax zones, the products\' own rates, 0% for an untaxed sale and, with Rates by the buyer\'s country on, each EU state\'s standard and reduced rates.')) . '</div>
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
 				</div>
