@@ -4,7 +4,7 @@ description: Working notes of the assistant job box: the report channel's entry,
 ---
 
 ## Where is it?
-- `includes/workspace/assist_notes.php` (prefix `ws_assist_notes_`), tests `tests/workspace_flow_assist_notes_test.php`. Built by AB18 of `plans/flows-assist-box.md` (#13850).
+- `includes/workspace/assist_notes.php` (prefix `ws_assist_notes_`), tests `tests/workspace_flow_assist_notes_test.php`. Built in #13850.
 - Switch "Keep working notes" at the end of Memory on the Job tab (`assistMemoryField()` in workspace_flow.js, string `fl_assist_notes`); key `notes`, on by default (`ws_step_assist_normalize()`).
 
 ## What is the entry?

@@ -4,7 +4,7 @@ description: Outside sources of the assistant job box: web addresses of a list, 
 ---
 
 ## Where is it?
-- `includes/workspace/assist_outside.php` (prefix `ws_assist_outside_`), the Job tab's group `assets/js/workspace_flow_assist_outside.js` (`window.PGWsFlowAssistOutside`, in `workspace_flow.min.js`); tests `tests/workspace_flow_assist_outside_test.php`. Built by AB17 of `plans/flows-assist-box.md`.
+- `includes/workspace/assist_outside.php` (prefix `ws_assist_outside_`), the Job tab's group `assets/js/workspace_flow_assist_outside.js` (`window.PGWsFlowAssistOutside`, in `workspace_flow.min.js`); tests `tests/workspace_flow_assist_outside_test.php`.
 
 ## Which settings?
 - `web`: the addresses a job may read, 10 at most (`WS_ASSIST_OUTSIDE_WEB_MAX`), kept as `ws_assist_outside_address()` (https when none written, host small, no fragment, no user or password).
