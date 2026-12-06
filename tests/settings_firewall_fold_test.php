@@ -325,3 +325,14 @@ function test_settings_firewall_fold_proxies_shared_address()
 	pg_assert_true($shared['attention'], 'a shared address opens the row');
 	pg_assert_true(!pg_firewall_fold_proxies(1, false, false)['attention'], 'resolved: nothing to ask');
 }
+
+// A request that came over plain HTTP through a proxy reporting HTTPS that is
+// not trusted yet: the card says Secure Mode cannot be turned on yet, so the
+// row says so and opens even when another row asks for attention too.
+function test_settings_firewall_fold_https_untrusted_proxy()
+{
+	$https = pg_firewall_fold_https(false, false, false, false, 'off', true);
+	pg_assert_same(lang('Secure Mode off') . ' · ' . lang('a proxy reports HTTPS but is not trusted'), $https['line'], 'behind an untrusted HTTPS proxy');
+	pg_assert_true($https['attention'], 'the row opens');
+	pg_assert_true(!pg_firewall_fold_https(false, false, false, false, 'off')['attention'], 'no proxy: nothing to ask');
+}

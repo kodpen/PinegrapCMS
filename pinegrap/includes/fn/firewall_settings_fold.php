@@ -78,11 +78,18 @@ function pg_firewall_fold_switch_pill($on)
  * @param bool   $headers  Send security headers
  * @param bool   $hsts     Always HTTPS (HSTS)
  * @param string $csp_mode off, report or enforce
+ * @param bool   $proxy    this request came over plain HTTP through a proxy
+ *                         that reports HTTPS and is not trusted, so Secure
+ *                         Mode cannot be turned on yet
  * @return array line, pill, attention
  */
-function pg_firewall_fold_https($secure, $ready, $headers, $hsts, $csp_mode)
+function pg_firewall_fold_https($secure, $ready, $headers, $hsts, $csp_mode, $proxy = false)
 {
     $line = $secure ? lang('Secure Mode on') : lang('Secure Mode off');
+
+    if ($proxy) {
+        $line .= ' · ' . lang('a proxy reports HTTPS but is not trusted');
+    }
 
     if ($ready) {
         if (!$headers) {
@@ -103,7 +110,7 @@ function pg_firewall_fold_https($secure, $ready, $headers, $hsts, $csp_mode)
         }
     }
 
-    return array('line' => $line, 'pill' => pg_firewall_fold_switch_pill($secure), 'attention' => false);
+    return array('line' => $line, 'pill' => pg_firewall_fold_switch_pill($secure), 'attention' => (bool) $proxy);
 }
 
 /**

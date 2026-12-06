@@ -694,7 +694,7 @@ $firewall_parts['headers'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_firewall_fold_https($secure_mode_checked !== '', (bool) $security_ready, $security_headers_checked !== '', $security_ready && ($security_hsts == 1), $security_csp_now);
+    </div>') + pg_firewall_fold_https($secure_mode_checked !== '', (bool) $security_ready, $security_headers_checked !== '', $security_ready && ($security_hsts == 1), $security_csp_now, $output_secure_mode_offer !== '');
 
 // ── Logs ──
 // The firewall log's retention and ceiling, and the plain-text block log a
