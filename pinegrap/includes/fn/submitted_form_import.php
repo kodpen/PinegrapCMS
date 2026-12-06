@@ -162,3 +162,17 @@ function pg_submitted_form_import_split($cell, $options)
 
     return $values;
 }
+
+/**
+ * The next row of the import's file, false at its end. No length cap: with
+ * fgetcsv()'s 100,000, an unquoted cell longer than that was cut, and the
+ * rest of its line came in as a record of its own.
+ *
+ * @param resource $handle    pg_csv_open()
+ * @param string   $separator pg_csv_read_separator()
+ * @return array|false
+ */
+function pg_submitted_form_import_row($handle, $separator)
+{
+    return fgetcsv($handle, 0, $separator, '"', '\\');
+}

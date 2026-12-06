@@ -93,3 +93,30 @@ function test_submitted_form_import_stores_a_number_as_the_add_screen_does()
 	pg_assert_same(array('values' => array(), 'problem' => 'number'), pg_submitted_form_import_values('1.234,50', $number), 'a thousands separator');
 	pg_assert_same(array('values' => array(), 'problem' => 'number'), pg_submitted_form_import_values('about ten', $number), 'no number');
 }
+
+function test_submitted_form_import_reads_a_long_unquoted_cell_as_one_row()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pgsfi');
+	file_put_contents($path, "notes,city\n" . str_repeat('x', 150000) . ",Ankara\nshort,İzmir\n");
+	$handle = fopen($path, 'r');
+
+	$rows = array();
+	while (($row = pg_submitted_form_import_row($handle, ',')) !== false) {
+		$rows[] = $row;
+	}
+
+	fclose($handle);
+	unlink($path);
+
+	pg_assert_same(3, count($rows), 'header and two records, no row cut in two');
+	pg_assert_same(150000, strlen($rows[1][0]), 'the long cell whole');
+	pg_assert_same('Ankara', $rows[1][1], 'its next cell on the same row');
+}
+
+function test_submitted_form_import_screen_reads_rows_without_a_length_cap()
+{
+	$source = submitted_form_import_test_source();
+
+	pg_assert_true(strpos($source, 'fgetcsv(') === false, 'the screen reads no row through a capped fgetcsv()');
+	pg_assert_true(substr_count($source, 'pg_submitted_form_import_row($handle, $separator)') === 2, 'the header and the records are read with pg_submitted_form_import_row()');
+}
