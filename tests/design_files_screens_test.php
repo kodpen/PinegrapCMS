@@ -43,8 +43,11 @@ function test_design_files_list_prints_the_editor_once_outside_the_table()
 	$rows = substr($source, $rows_start, $rows_end - $rows_start);
 
 	pg_assert_true(strpos($rows, 'pg_image_editor_includes()') === false, 'no editor script in a row');
-	pg_assert_contains("\$has_image ? pg_image_editor_includes() : ''", $source, 'printed once when a row has an image');
-	pg_assert_true(strpos($source, "\$has_image ? pg_image_editor_includes() : ''") > strpos($source, '</table>'), 'after the table');
+	// Any row may become an image by a rename in quick edit, whose answer
+	// draws the Edit in Artifact Canvas button: the editor is on the page
+	// whenever the list has a row, not only when an image was listed.
+	pg_assert_contains("\$list_rows ? pg_image_editor_includes() : ''", $source, 'printed once when the list has a row');
+	pg_assert_true(strpos($source, "\$list_rows ? pg_image_editor_includes() : ''") > strpos($source, 'pg_list_table_html('), 'after the table');
 }
 
 function test_design_files_list_leaves_the_recycle_bin_out()
