@@ -107,6 +107,27 @@ function test_page_type_posted()
 	pg_assert_same('standard', pg_page_type_posted(array('catalog'), 'standard'), 'not a string');
 }
 
+function test_page_type_pane_type_changed()
+{
+	pg_assert_false(pg_page_type_pane_type_changed('catalog', 'catalog'), 'the type the pane loaded');
+	pg_assert_true(pg_page_type_pane_type_changed('catalog', 'custom form'), 'changed elsewhere since the load');
+	pg_assert_true(pg_page_type_pane_type_changed(null, 'custom form'), 'not posted');
+	pg_assert_true(pg_page_type_pane_type_changed('', 'custom form'), 'empty');
+	pg_assert_true(pg_page_type_pane_type_changed(array('custom form'), 'custom form'), 'not a string');
+}
+
+function test_page_type_pane_save_names_the_loaded_type()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php');
+	$body = substr($source, strpos($source, 'function pg_page_type_pane_request('));
+	$changed = strpos($body, 'pg_page_type_pane_type_changed(');
+	pg_assert_true($changed !== false && $changed < strpos($body, 'pg_page_type_properties_for_save('), 'refused before the fields are read');
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$save = substr($js, strpos($js, 'function _sdPageTypeSave()'), 3000);
+	pg_assert_true(strpos($save, "body.append('page_type', _sdPageType.pageType)") !== false, 'the save posts the loaded type');
+}
+
 function test_page_screens_take_checked_type_and_layout()
 {
 	foreach (array('add_page.php', 'edit_page.php') as $file) {

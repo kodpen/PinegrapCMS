@@ -68829,7 +68829,8 @@ const StyleDesigner = (function () {
     // button, at once and apart from the design: the endpoint applies the
     // rights of edit_page.php, the form token and the page lock
     // (includes/fn/page_type_pane.php).
-    var _sdPageType = { pageId: 0, busy: false };
+    // pageType: the type the fields were drawn for, posted with a save.
+    var _sdPageType = { pageId: 0, pageType: '', busy: false };
 
     function _sdPageTypeUrl(pageId) {
         var base = (_design && _design.pageTypeUrl) ? _design.pageTypeUrl : 'edit_page.php';
@@ -68870,6 +68871,7 @@ const StyleDesigner = (function () {
         var save = document.getElementById('sd-page-type-save');
         if (!box || !_sdPageTypeShown(p) || _sdPageType.pageId === p.page_id) return;
         _sdPageType.pageId = p.page_id;
+        _sdPageType.pageType = '';
         box.innerHTML = '<div class="small fg-secondary">' + esc(_sdT('Loading...')) + '</div>';
         if (save) save.disabled = true;
         var failed = function (message) {
@@ -68882,6 +68884,7 @@ const StyleDesigner = (function () {
             .then(function (data) {
                 if (_sdPageType.pageId !== p.page_id) return;
                 if (!data || !data.ok) { failed(data && data.message); return; }
+                _sdPageType.pageType = String(data.page_type || '');
                 var name = document.getElementById('sd-page-type-name');
                 if (name) name.textContent = data.page_type_name || p.page_type;
                 // jQuery runs the scripts the fields carry with them.
@@ -68932,6 +68935,8 @@ const StyleDesigner = (function () {
         body.append('id', p.page_id);
         body.append('token', _pgToken());
         body.append('collab_key', _collabKey());
+        // The server refuses the save when the page's type changed since.
+        body.append('page_type', _sdPageType.pageType);
         box.querySelectorAll('input[name], select[name], textarea[name]').forEach(function (el) {
             if (el.disabled) return;
             if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) return;
@@ -68960,6 +68965,11 @@ const StyleDesigner = (function () {
                 if (ok && data.warnings && data.warnings.length) sdToast(esc(data.warnings.join(' ')), 'warning', 8000);
                 if (ok) _sdPageTypeLinks(data.links);
                 done(ok, data && data.message);
+                // The type changed elsewhere: draw the new type's fields.
+                if (data && data.type_changed && _sdPageType.pageId === p.page_id) {
+                    _sdPageType.pageId = 0;
+                    _sdPageTypeLoad();
+                }
             })
             .catch(function () { done(false, ''); });
     }
