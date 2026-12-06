@@ -109,3 +109,24 @@ function test_campaign_test_subject_marked_once()
 	pg_assert_same($marked, pg_campaign_test_subject($marked), 'a subject already marked is not marked again');
 	pg_assert_same($marked, pg_campaign_test_subject('  ' . $marked), 'nor with a space before it');
 }
+
+// Return in a text field presses the form's first submit button, and the
+// content card ("Take the design again", "Send a test") comes before Save:
+// the edit form starts with a hidden, nameless submit button that only
+// saves, and Return in "Test e-mail" presses "Send a test".
+function test_campaign_test_return_key_buttons()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
+	$from = strpos($source, '<form name="form" action="edit_email_campaign.php"');
+	pg_assert_true($from !== false, 'the edit form found');
+	$card = strpos($source, 'pg_campaign_content_card($content)', $from);
+	pg_assert_true(preg_match('/<button\b[^>]*type="submit"[^>]*>/', $source, $match, PREG_OFFSET_CAPTURE, $from) === 1, 'the edit form has a submit button');
+	pg_assert_true($match[0][1] < $card, 'the first submit button stands before the content card');
+	pg_assert_false(strpos($match[0][0], 'name=') !== false, 'the first submit button has no name, so Return neither sends a test nor takes the design again');
+	pg_assert_contains('visually-hidden', $match[0][0], 'the first submit button is hidden');
+
+	$test = pg_campaign_content_card(array('mode' => 'edit', 'kind' => 'design', 'test' => array('own' => 'me@example.com', 'samples' => 0)));
+	pg_assert_contains('<script>', $test, 'the test part brings its Return script');
+	pg_assert_contains('test_addresses', substr($test, strpos($test, '<script>')), 'Return in Test e-mail is read');
+	pg_assert_contains('button[name=\\"send_test\\"]', $test, 'and presses Send a test');
+}
