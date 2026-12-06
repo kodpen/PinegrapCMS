@@ -6912,6 +6912,96 @@ function pg_sitemap_catalog_item_path($item, $path, $catalog_page_name, $detail_
     return $path . encode_url_path((string) ($browse ? $catalog_page_name : $detail_page_name)) . '/' . encode_url_path($address_name);
 }
 
+// The most addresses one sitemap file may hold (sitemaps.org); a search
+// engine refuses a larger file as a whole.
+define('PG_SITEMAP_URL_LIMIT', 50000);
+
+/**
+ * The first $limit <url> entries of the sitemap's entries, as
+ * get_sitemap_info() writes them (each opens with "    <url>" on its own
+ * line). The pages come first there, then the items behind them, so a site
+ * with more addresses than one file holds keeps its pages. Pure.
+ *
+ * @param string $urls  the entries, without <urlset>
+ * @param int    $limit
+ * @return string
+ */
+function pg_sitemap_cap_urls($urls, $limit)
+{
+    $urls = (string) $urls;
+    $limit = max(0, (int) $limit);
+    $offset = 0;
+
+    for ($n = 0; $n <= $limit; $n++) {
+        $at = strpos($urls, '    <url>', $offset);
+
+        if ($at === false) {
+            return $urls;
+        }
+
+        if ($n === $limit) {
+            return (string) substr($urls, 0, $at);
+        }
+
+        $offset = $at + 9;
+    }
+
+    return $urls;
+}
+
+/**
+ * Whether a page's own canonical address (page.canonical_url) names another
+ * address than the one sitemap.xml would list for it. Such a page tells the
+ * search engines that the other address is the one to index, so listing its
+ * own address beside it sends them two answers. Read the way
+ * get_page_content() draws the canonical link (pg_page_canonical_href()): a
+ * stored value that no longer passes the check is ignored there, and here.
+ * Pure.
+ *
+ * @param string|null $stored page.canonical_url
+ * @param string      $base   URL_SCHEME . HOSTNAME_SETTING
+ * @param string      $own    the page's own address, unescaped
+ * @return bool
+ */
+function pg_sitemap_canonical_elsewhere($stored, $base, $own)
+{
+    if (((string) $stored === '') || !function_exists('pg_page_canonical_href')) {
+        return false;
+    }
+
+    $href = pg_page_canonical_href((string) $stored, $base);
+
+    return ($href !== '') && ($href !== (string) $own);
+}
+
+/**
+ * Where sitemap.xml lists an item a Catalog widget reaches: a browse product
+ * group under the widget's own page ('listing'), a select product group or a
+ * product under the page of its Catalog Detail widget ('detail'), nothing
+ * ('') for an item with no address name. The home page shows a group only
+ * through ?cat=, so a Catalog widget there lists no group of its own; its
+ * products still open on the detail page, which is their address. Pure.
+ *
+ * @param array $item         a get_catalog_items_for_sitemap() item
+ * @param bool  $host_is_home whether the widget sits on the home page
+ * @return string 'listing', 'detail' or ''
+ */
+function pg_sitemap_widget_catalog_item_target($item, $host_is_home)
+{
+    if (!isset($item['address_name']) || ((string) $item['address_name'] === '')) {
+        return '';
+    }
+
+    $browse = isset($item['type'], $item['display_type'])
+        && ($item['type'] == 'product_group') && ($item['display_type'] == 'browse');
+
+    if ($browse) {
+        return $host_is_home ? '' : 'listing';
+    }
+
+    return 'detail';
+}
+
 /**
  * The system widgets that make a page built in the visual editor one of the
  * page types sitemap.xml leaves out, so that page is not listed either: the
