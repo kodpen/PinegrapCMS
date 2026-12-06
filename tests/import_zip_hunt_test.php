@@ -61,3 +61,35 @@ function test_import_zip_folder_name_fits()
 	pg_assert_same(100, mb_strlen($name, 'UTF-8'), 'a long archive name is cut');
 	pg_assert_same('Tue 3 Nov 2026 03:05-mytag', substr($name, -26), 'time and tag stay');
 }
+
+// A page saved in windows-1254 or iso-8859-9 declares it in a meta tag. The
+// import takes that tag out and adds utf-8, so the bytes must be turned into
+// UTF-8 first: kept as they were, the Turkish letters came out broken and
+// MySQL cut the stored style code at the first of them.
+function test_imported_page_to_utf8()
+{
+	$html = "<html><head><meta charset=\"windows-1254\"><title>\xDDstanbul</title></head><body>\xFE\xF0\xFD</body></html>";
+	$utf8 = pg_imported_page_to_utf8($html);
+	pg_assert_contains('İstanbul', $utf8, 'windows-1254 title');
+	pg_assert_contains('<body>şğı</body>', $utf8, 'windows-1254 body');
+
+	$html = "<head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=ISO-8859-9\"></head><p>\xE7</p>";
+	pg_assert_contains('<p>ç</p>', pg_imported_page_to_utf8($html), 'http-equiv charset');
+
+	$html = "<p>caf\xE9</p>";
+	pg_assert_same('<p>café</p>', pg_imported_page_to_utf8($html), 'no charset: windows-1252, as a browser reads it');
+
+	$html = '<meta charset="windows-1254"><p>İstanbul</p>';
+	pg_assert_same($html, pg_imported_page_to_utf8($html), 'valid UTF-8 is left alone, whatever it declares');
+
+	$html = "<meta charset=\"x-unknown-9\"><p>a\xFEb</p>";
+	pg_assert_true(mb_check_encoding(pg_imported_page_to_utf8($html), 'UTF-8'), 'an unknown charset still gives UTF-8');
+}
+
+function test_import_zip_converts_the_page_to_utf8()
+{
+	$source = import_zip_hunt_source();
+	$convert = strpos($source, '$content = pg_imported_page_to_utf8($content);');
+	pg_assert_true($convert !== false, 'the page is converted');
+	pg_assert_true($convert < strpos($source, "preg_replace('/<meta\\s+[^>]*charset.*?>/i'"), 'before its charset tag is taken out');
+}

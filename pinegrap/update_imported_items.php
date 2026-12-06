@@ -42,6 +42,68 @@ function pg_imported_page_take_title($content)
 }
 
 /**
+ * An imported HTML file as UTF-8. The import takes the file's charset tags
+ * out and writes its own utf-8 one, so a file saved in another encoding
+ * (windows-1254, iso-8859-9) is converted first: kept as it was, its letters
+ * came out broken and MySQL cut the stored style code at the first of them.
+ * A file that already reads as UTF-8 is left alone; otherwise the charset its
+ * meta tag declares is used, and windows-1252 when it declares none or one
+ * mbstring does not know, as a browser reads such a file. Pure.
+ *
+ * @param string $content
+ * @return string
+ */
+function pg_imported_page_to_utf8($content)
+{
+    $content = (string) $content;
+
+    if (mb_check_encoding($content, 'UTF-8')) {
+        return $content;
+    }
+
+    $declared = '';
+
+    if (preg_match('/<meta\s[^>]*charset\s*=\s*["\']?\s*([a-zA-Z0-9_.:-]+)/i', $content, $match)) {
+        $declared = strtolower($match[1]);
+    }
+
+    // The labels the HTML standard reads as their Windows supersets.
+    $supersets = array(
+        'iso-8859-1' => 'windows-1252',
+        'latin1' => 'windows-1252',
+        'us-ascii' => 'windows-1252',
+        'iso-8859-9' => 'windows-1254',
+        'latin5' => 'windows-1254',
+    );
+
+    if (isset($supersets[$declared])) {
+        $declared = $supersets[$declared];
+    }
+
+    foreach (array($declared, 'windows-1252') as $candidate) {
+        // mbstring also names transfer encodings; none of them is a charset.
+        if (in_array($candidate, array('', 'utf-8', 'utf8', 'base64', 'uuencode', 'html-entities', 'html', 'qprint', 'quoted-printable', '7bit', '8bit', 'pass', 'auto'), true)) {
+            continue;
+        }
+
+        // An encoding mbstring does not know is a warning and false before
+        // PHP 8, a ValueError from it.
+        try {
+            $converted = @mb_convert_encoding($content, 'UTF-8', $candidate);
+        } catch (\Throwable $error) {
+            $converted = false;
+        }
+
+        if (is_string($converted) && mb_check_encoding($converted, 'UTF-8')) {
+            return $converted;
+        }
+    }
+
+    // Invalid bytes are replaced rather than left to cut the stored code.
+    return mb_convert_encoding($content, 'UTF-8', 'UTF-8');
+}
+
+/**
  * The page name Import ZIP File gives an HTML entry: the name before its
  * first dot after any leading dots (example.min.html -> example,
  * .about.html -> about),

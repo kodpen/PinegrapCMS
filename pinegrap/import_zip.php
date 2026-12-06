@@ -345,6 +345,10 @@ if (!$_POST) {
                 }
             }
 
+            // Read in the charset the file declares before its charset tag
+            // is replaced by utf-8.
+            $content = pg_imported_page_to_utf8($content);
+
             // Remove all meta charset tags from the HTML,
             // because we are going to add our own utf-8 charset tag,
             // so it is compatible with this system.
