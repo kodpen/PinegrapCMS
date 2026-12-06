@@ -166,3 +166,14 @@ function test_ai_quota_ask_after_a_call()
 	pg_assert_false(pg_ai_quota_ask(ai_quota_test_quota(array('used' => 5000)), $checked + 10, 5, true), 'refused, the figure already at the limit');
 	pg_assert_true(pg_ai_quota_ask(ai_quota_test_quota(array('used' => 5000)), ai_quota_test_reset() + 10, 5, true), 'refused, at the limit of a day that ended');
 }
+
+function test_ai_quota_forgotten_with_the_old_key()
+{
+	// A replaced subscription key is another licence: its count of the day
+	// would otherwise stay under the new licence's days until an AI call.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
+	$block = substr($source, (int) strpos($source, 'What the gateway said about the old key is forgotten'), 700);
+
+	pg_assert_contains('pg_ai_quota_forget();', $block, 'the key change forgets the count');
+	pg_assert_true(function_exists('pg_ai_quota_forget'), 'the function is there');
+}

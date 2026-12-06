@@ -145,6 +145,19 @@ function pg_ai_quota_save($quota)
 }
 
 /**
+ * Forgets the kept counter: a replaced subscription key is another licence,
+ * whose count the gateway gives at its first answer.
+ *
+ * @return bool
+ */
+function pg_ai_quota_forget()
+{
+    pg_ai_quota_kept(null);
+
+    return pg_config_text_save('ws_ai_quota', '');
+}
+
+/**
  * Whether the gateway should be asked again: nothing kept, a figure older
  * than PG_AI_QUOTA_TTL, or a day that has ended since. Pure.
  *
