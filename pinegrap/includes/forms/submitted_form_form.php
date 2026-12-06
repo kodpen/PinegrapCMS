@@ -762,6 +762,11 @@ function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
         return 'denied';
     }
 
+    // A page with submitter security edits only what it would show.
+    if (((string) ($view['submitter_security'] ?? '') === '1') && empty($view['can_see_record'])) {
+        return 'denied';
+    }
+
     if ((string) ($view['submitted_form_editable_by_registered_user'] ?? '') === '1') {
         return '';
     }
@@ -783,6 +788,113 @@ function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
     }
 
     return 'denied';
+}
+
+/**
+ * Whether a form item view page shows a record to the person. Without
+ * submitter security it shows every record of its form. With it: the browser
+ * session that sent the record, and a signed-in person who may edit the
+ * custom form, is its form editor or submitter, has the address of its
+ * connect-to-contact e-mail field or watches it on the page. Pure.
+ *
+ * @param mixed $submitter_security  form_item_view_pages.submitter_security
+ * @param array $facts  session_submitted, logged_in, form_edit_access,
+ *                      user_id, submitter_id, form_editor_user_id,
+ *                      email_matches, watcher
+ * @return bool
+ */
+function pg_submitted_form_item_view_record_visible($submitter_security, array $facts)
+{
+    if ((string) $submitter_security !== '1') {
+        return true;
+    }
+
+    if (!empty($facts['session_submitted'])) {
+        return true;
+    }
+
+    $user_id = (int) ($facts['user_id'] ?? 0);
+
+    if (empty($facts['logged_in']) || ($user_id <= 0)) {
+        return false;
+    }
+
+    return !empty($facts['form_edit_access'])
+        || ($user_id === (int) ($facts['form_editor_user_id'] ?? 0))
+        || ($user_id === (int) ($facts['submitter_id'] ?? 0))
+        || !empty($facts['email_matches'])
+        || !empty($facts['watcher']);
+}
+
+/**
+ * pg_submitted_form_item_view_record_visible() for the person of this
+ * request: the session's submitted reference codes, the custom form's folder,
+ * the record's contact e-mail and the page's watchers. The e-mail and watcher
+ * rows are read only when nothing before them answers.
+ *
+ * @param mixed $page_id   The form item view page
+ * @param mixed $submitter_security  Its submitter_security setting
+ * @param array $record    forms row: id, reference_code, user_id, form_editor_user_id
+ * @param mixed $form_folder_id  The custom form's folder
+ * @return bool
+ */
+function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, array $record, $form_folder_id)
+{
+    if ((string) $submitter_security !== '1') {
+        return true;
+    }
+
+    $codes = $_SESSION['software']['submitted_form_reference_codes'] ?? array();
+    $reference_code = (string) ($record['reference_code'] ?? '');
+
+    $facts = array(
+        'session_submitted'   => is_array($codes) && ($reference_code !== '') && in_array($reference_code, $codes),
+        'logged_in'           => defined('USER_LOGGED_IN') && USER_LOGGED_IN,
+        'form_edit_access'    => false,
+        'user_id'             => defined('USER_ID') ? USER_ID : 0,
+        'submitter_id'        => $record['user_id'] ?? 0,
+        'form_editor_user_id' => $record['form_editor_user_id'] ?? 0,
+        'email_matches'       => false,
+        'watcher'             => false,
+    );
+
+    if (!$facts['logged_in'] || pg_submitted_form_item_view_record_visible($submitter_security, $facts)) {
+        return pg_submitted_form_item_view_record_visible($submitter_security, $facts);
+    }
+
+    $facts['form_edit_access'] = (bool) check_edit_access($form_folder_id);
+
+    if (!$facts['form_edit_access']) {
+        $result = db_q(
+            "SELECT form_data.data
+            FROM form_data
+            LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
+            WHERE
+                (form_data.form_id = ?)
+                AND (form_fields.contact_field = 'email_address')",
+            array((string) ($record['id'] ?? '')));
+        $row = $result ? mysqli_fetch_assoc($result) : null;
+        $facts['email_matches'] = pg_email_address_matches(USER_EMAIL_ADDRESS, is_array($row) ? $row['data'] : '');
+    }
+
+    if (!$facts['form_edit_access'] && !$facts['email_matches']) {
+        $result = db_q(
+            "SELECT COUNT(*)
+            FROM watchers
+            WHERE
+                (
+                    (user_id = ?)
+                    OR ((email_address = ?) AND (email_address != ''))
+                )
+                AND (page_id = ?)
+                AND (item_id = ?)
+                AND (item_type = 'submitted_form')",
+            array((string) USER_ID, (string) USER_EMAIL_ADDRESS, (string) $page_id, (string) ($record['id'] ?? '')));
+        $row = $result ? mysqli_fetch_row($result) : null;
+        $facts['watcher'] = is_array($row) && ((int) $row[0] > 0);
+    }
+
+    return pg_submitted_form_item_view_record_visible($submitter_security, $facts);
 }
 
 /**

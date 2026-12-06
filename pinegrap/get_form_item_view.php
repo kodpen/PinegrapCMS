@@ -161,78 +161,20 @@ function get_form_item_view($properties) {
         $folder_id = $row['page_folder'];
 
         // If submitter security is enabled, then determine if visitor has access to view this submitted form.
+        // Edit Submitted Form asks the same rule before it saves an edit posted from this page.
         if ($submitter_security == 1) {
-            // Assume that this visitor does not have view access until we find out otherwise.
-            $view_access = FALSE;
+            require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
-            // If this visitor submitted this form during this browser session, then grant access.
-            if (
-                (is_array($_SESSION['software']['submitted_form_reference_codes']) == true)
-                && (in_array($submitted_form['reference_code'], $_SESSION['software']['submitted_form_reference_codes']) == true)
-            ) {
-                $view_access = true;
-
-            // Otherwise, if this visitor is logged in, then continue to check if visitor has view access.
-            } else if (USER_LOGGED_IN == TRUE) {
-                // If this user has edit access to the custom form,
-                // or is the form editor for this submitted form,
-                // or is the submitter by direct user id connection,
-                // then the user has view access.
-                if (
-                    (check_edit_access($folder_id) == true)
-                    || (USER_ID == $submitted_form['form_editor_user_id'])
-                    || (USER_ID == $submitted_form['submitter_id'])
-                ) {
-                    $view_access = TRUE;
-
-                // Otherwise this user does not have access through those ways
-                // so check if user has access in other ways.
-                } else {
-                    // Check if this user's e-mail address is the same as the
-                    // connect-to-contact e-mail address field value for this submitted form.
-                    $query =
-                        "SELECT form_data.data
-                        FROM form_data
-                        LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
-                        WHERE
-                            (form_data.form_id = ?)
-                            AND (form_fields.contact_field = 'email_address')";
-                    $result = db_q($query, array((string) $submitted_form['id'])) or output_error('Query failed.');
-                    $row = mysqli_fetch_assoc($result);
-                    $submitter_email_address = is_array($row) ? $row['data'] : '';
-
-                    // If this user has the same e-mail address as the connect-to-contact e-mail address
-                    // field value for this submitted form, then the user has view access.
-                    if (pg_email_address_matches(USER_EMAIL_ADDRESS, $submitter_email_address)) {
-                        $view_access = TRUE;
-
-                    // Otherwise this user is not the submitter, so check if user is a watcher.
-                    } else {
-                        $query = 
-                            "SELECT COUNT(*)
-                            FROM watchers
-                            WHERE
-                                (
-                                    (user_id = ?)
-                                    OR ((email_address = ?) AND (email_address != ''))
-                                )
-                                AND (page_id = ?)
-                                AND (item_id = ?)
-                                AND (item_type = 'submitted_form')";
-                        $result = db_q($query, array(
-                            (string) USER_ID,
-                            (string) USER_EMAIL_ADDRESS,
-                            (string) $page_id,
-                            (string) $submitted_form['id'])) or output_error('Query failed.');
-                        $row = mysqli_fetch_row($result);
-                        
-                        // If the user is a watcher, then the user has view access.
-                        if ($row[0] > 0) {
-                            $view_access = TRUE;
-                        }
-                    }
-                }
-            }
+            $view_access = pg_submitted_form_item_view_sees_record(
+                $page_id,
+                $submitter_security,
+                array(
+                    'id'                  => $submitted_form['id'],
+                    'reference_code'      => $submitted_form['reference_code'],
+                    'user_id'             => $submitted_form['submitter_id'],
+                    'form_editor_user_id' => $submitted_form['form_editor_user_id'],
+                ),
+                $folder_id);
 
             // If user does not have view access, then output error.
             if ($view_access == FALSE) {

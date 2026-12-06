@@ -74,6 +74,7 @@ if (!empty($_POST['form_item_view_page_id'])) {
             form_item_view_pages.custom_form_page_id,
             form_item_view_pages.submitted_form_editable_by_registered_user,
             form_item_view_pages.submitted_form_editable_by_submitter,
+            form_item_view_pages.submitter_security,
             form_item_view_pages.hook_code,
             page.page_folder
         FROM form_item_view_pages
@@ -90,6 +91,20 @@ if (!empty($_POST['form_item_view_page_id'])) {
     $form_item_view_page = $row
         ? $row + array('can_view' => (($row['page_folder'] ?? '') != '') && check_view_access($row['page_folder']))
         : null;
+
+    // A page with submitter security edits only a record it would show.
+    if ($form_item_view_page && ((string) $form_item_view_page['submitter_security'] === '1')) {
+        $form_item_view_page['can_see_record'] = pg_submitted_form_item_view_sees_record(
+            $_POST['form_item_view_page_id'],
+            $form_item_view_page['submitter_security'],
+            array(
+                'id'                  => $id,
+                'reference_code'      => $reference_code,
+                'user_id'             => $submitter_id,
+                'form_editor_user_id' => $form_editor_user_id,
+            ),
+            $folder_id);
+    }
     $form_item_view_custom_form_page_id = $row['custom_form_page_id'] ?? '';
     $submitted_form_editable_by_registered_user = $row['submitted_form_editable_by_registered_user'] ?? '';
     $submitted_form_editable_by_submitter = $row['submitted_form_editable_by_submitter'] ?? '';
