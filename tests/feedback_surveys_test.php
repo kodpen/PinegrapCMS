@@ -173,3 +173,19 @@ function test_feedback_surveys_input_keeps_a_sent_kind()
 	$fresh = pg_feedback_survey_input(array('name' => 'X', 'kind' => (string) PG_FEEDBACK_CSAT), feedback_surveys_test_known(), 'booking');
 	pg_assert_same(PG_FEEDBACK_CSAT, $fresh['survey']['kind'], 'an unsent survey may change its kind');
 }
+
+// "Send me a test" leaves as the real send does: from the site's address
+// under the store's name. Without a sender PHPMailer refuses the empty From
+// and every test failed on a site without a connected mail account.
+function test_feedback_surveys_test_mail_has_a_sender()
+{
+	$survey = pg_feedback_survey_start('booking');
+	$survey['texts']['question'] = array(array_keys(pg_feedback_survey_languages())[0] => 'How was it?');
+	$mail = pg_feedback_survey_test_mail($survey, 'staff@example.com');
+
+	pg_assert_same('staff@example.com', $mail['to'], 'to the signed-in person');
+	pg_assert_same(defined('EMAIL_ADDRESS') ? (string) EMAIL_ADDRESS : '', $mail['from_email_address'], 'from the site\'s address');
+	pg_assert_same(defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '', $mail['from_name'], 'under the store\'s name');
+	pg_assert_contains('How was it?', $mail['subject'], 'the question in the subject');
+	pg_assert_contains('How was it?', $mail['body'], 'the question in the body');
+}

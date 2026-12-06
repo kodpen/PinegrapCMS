@@ -671,15 +671,16 @@ function pg_feedback_survey_choices()
 }
 
 /**
- * "Send me a test": the survey's e-mail in the site's first language to the
- * signed-in person, subject marked [Test]. Counts nowhere and writes no
- * answer row; the buttons lead nowhere until the sends give them links.
+ * "Send me a test"'s message, as email() takes it: the survey's e-mail in
+ * the site's first language, subject marked [Test], from the site's address
+ * under the store's name as a real send goes. Pure but for lang() and the
+ * site's languages.
  *
  * @param array  $survey
  * @param string $address
- * @return bool
+ * @return array email() properties
  */
-function pg_feedback_survey_test_send(array $survey, $address)
+function pg_feedback_survey_test_mail(array $survey, $address)
 {
     $first = array_keys(pg_feedback_survey_languages())[0];
     $defaults = pg_feedback_default_texts($survey['kind']);
@@ -687,10 +688,26 @@ function pg_feedback_survey_test_send(array $survey, $address)
     $comment = pg_feedback_text_in($survey['texts']['comment'], $first, $first);
     $question = ($question !== '') ? $question : $defaults['question'];
 
-    return (bool) email(array(
+    return array(
         'to' => (string) $address,
+        'from_name' => defined('ORGANIZATION_NAME') ? (string) ORGANIZATION_NAME : '',
+        'from_email_address' => defined('EMAIL_ADDRESS') ? (string) EMAIL_ADDRESS : '',
         'subject' => lang(array('string' => '[Test] {var:1}', 'vars' => array($question))),
         'format' => 'html',
         'body' => pg_feedback_mail_html($survey['kind'], $question, ($comment !== '') ? $comment : $defaults['comment']),
-    ));
+    );
+}
+
+/**
+ * "Send me a test": the survey's e-mail to the signed-in person. Counts
+ * nowhere and writes no answer row; the buttons lead nowhere until the
+ * sends give them links.
+ *
+ * @param array  $survey
+ * @param string $address
+ * @return bool
+ */
+function pg_feedback_survey_test_send(array $survey, $address)
+{
+    return (bool) email(pg_feedback_survey_test_mail($survey, $address));
 }
