@@ -7,6 +7,7 @@ module: campaign_test_send
 ## Where is it, and what does it send?
 - On Edit Campaign's content card, at the end of its side, while a manual campaign can still be saved (not a sent one, not an automatic one): "Test e-mail" with a field for up to five more addresses, a line saying where it goes, and the button "Send a test" (`pg_campaign_content_card()`, option `test`; the step's name stays "Send a test to me").
 - The button posts the form: the addresses are checked first (`pg_campaign_test_addresses()`, pure: one's own first, each once, split on commas, semicolons and spaces), then the campaign is saved as Save does, then the stored body is sent and the screen stays open with a notice naming the addresses in brackets, so it reads for one and for several (architect, channel 3484).
+- Return in "Test e-mail" presses "Send a test" (a small script in the test part); Return in any other field saves, through the hidden, nameless first submit button of the edit form (`ui/return-key-default-button.md`). Before #13849 Return anywhere in the form pressed the card's first button: "Send a test", or "Take the design again" when the page had changed.
 - A wrong address, six more addresses, or no address at all (a user without one and nothing typed) stops with the error and saves nothing.
 
 ## How is it sent, and what is it never?
