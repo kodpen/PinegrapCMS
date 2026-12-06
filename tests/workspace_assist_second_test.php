@@ -1,0 +1,143 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the second assistant of the "Complete with an assistant" flow
+ * box (includes/workspace/assist_second.php): "If it does not answer" (the
+ * settings kept, the hand-over point, the line the card and the record
+ * show) and "Second pair of eyes" (the settings kept, the review request's
+ * mark, the hand-over text, how the answer is read, a row set aside never
+ * applied).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+// "If it does not answer": a second assistant other than the first, after 15 minutes unless set
+function test_workspace_assist_fallback_kept()
+{
+	pg_assert_same(array('assistant' => '', 'after' => 15), ws_step_assist_fallback_normalize(null, 'ai'), 'none by default');
+	pg_assert_same(array('assistant' => 'model:4', 'after' => 15), ws_step_assist_fallback_normalize(array('assistant' => 'model:4'), 'ai'));
+	pg_assert_same(array('assistant' => 'claude', 'after' => 30), ws_step_assist_fallback_normalize(array('assistant' => 'claude', 'after' => '30'), 'ai'));
+	pg_assert_same('', ws_step_assist_fallback_normalize(array('assistant' => 'ai'), 'ai')['assistant'], 'never the first again');
+	pg_assert_same('', ws_step_assist_fallback_normalize(array('assistant' => 'app:3'), 'ai')['assistant'], 'no other kind');
+	pg_assert_same(WS_ASSIST_FALLBACK_MIN, ws_step_assist_fallback_normalize(array('assistant' => 'claude', 'after' => 1), 'ai')['after']);
+	pg_assert_same(WS_ASSIST_FALLBACK_MAX, ws_step_assist_fallback_normalize(array('assistant' => 'claude', 'after' => 9999), 'ai')['after']);
+
+	$config = ws_step_assist_normalize(array('assistant' => 'ai', 'fallback' => array('assistant' => 'agent:7', 'after' => 5)));
+	pg_assert_same(array('assistant' => 'agent:7', 'after' => 5), $config['fallback'], 'kept by the box');
+	pg_assert_same(array('assistant' => ''), ws_step_assist_normalize(array('assistant' => 'ai'))['second'], 'a box saved before has none');
+}
+
+// "Second pair of eyes": None by default, never the first assistant itself
+function test_workspace_assist_second_kept()
+{
+	pg_assert_same(array('assistant' => ''), ws_step_assist_second_normalize(null, 'ai'));
+	pg_assert_same(array('assistant' => 'claude'), ws_step_assist_second_normalize(array('assistant' => 'claude'), 'ai'));
+	pg_assert_same(array('assistant' => ''), ws_step_assist_second_normalize(array('assistant' => 'claude'), 'claude'));
+	pg_assert_same(array('assistant' => 'mcp:2'), ws_step_assist_normalize(array('assistant' => 'ai', 'second' => array('assistant' => 'mcp:2')))['second']);
+}
+
+// the hand-over point: the job's own request still open once "after" has passed, once a job
+function test_workspace_assist_fallback_due()
+{
+	$now = 1800000000;
+	$config = array('assistant' => 'ai', 'fallback' => array('assistant' => 'model:4', 'after' => 15));
+	$request = array('id' => 9, 'status' => 'queued', 'message_id' => 0, 'note_text' => 'Keep the blog current', 'created_at' => $now - 15 * 60);
+
+	pg_assert_true(ws_assist_fallback_due($config, $request, $now), 'not answered in 15 minutes');
+	pg_assert_true(ws_assist_fallback_due($config, array('status' => 'running') + $request, $now), 'taken up but silent');
+	pg_assert_true(!ws_assist_fallback_due($config, array('created_at' => $now - 14 * 60) + $request, $now), 'before its time');
+	pg_assert_true(!ws_assist_fallback_due($config, array('status' => 'answered') + $request, $now), 'answered');
+	pg_assert_true(!ws_assist_fallback_due($config, array('message_id' => 55) + $request, $now), 'an answer or a reply on the card is not handed over');
+	pg_assert_true(!ws_assist_fallback_due($config, array('note_text' => ws_assist_second_note(array(3))) + $request, $now), 'nor a second pair of eyes');
+	pg_assert_true(!ws_assist_fallback_due(array('passed' => array('from' => 'ai', 'to' => 'model:4', 'at' => $now - 60)) + $config, $request, $now), 'handed over once');
+	pg_assert_true(!ws_assist_fallback_due(array('fallback' => array('assistant' => '', 'after' => 15)) + $config, $request, $now), 'none set');
+	pg_assert_true(!ws_assist_fallback_due($config, null, $now), 'no request');
+
+	pg_assert_same($now + 60, ws_assist_fallback_wake($config, array('created_at' => $now - 14 * 60) + $request, $now), 'the look comes back when it is due');
+	pg_assert_same(0, ws_assist_fallback_wake($config, array('status' => 'answered') + $request, $now));
+}
+
+// card and record name both assistants and the time of the hand-over
+function test_workspace_assist_passed_text()
+{
+	$at = mktime(9, 15, 0, 3, 2, 2026);
+
+	pg_assert_same('The job passed from Pinegrap AI to Atölye GPT at 09:15.', ws_assist_passed_text('Pinegrap AI', 'Atölye GPT', $at));
+}
+
+// a review request is told apart by its mark, which names the proposals it looks at
+function test_workspace_assist_second_note()
+{
+	$note = ws_assist_second_note(array(12, '13', 12, 0));
+
+	pg_assert_same(array(12, 13), ws_assist_second_ids($note));
+	pg_assert_same(null, ws_assist_second_ids('Keep the blog current'), 'the job\'s own request');
+	pg_assert_same(null, ws_assist_second_ids(''), 'nothing');
+}
+
+// the answer read: a line for each proposal; one not named is set aside
+function test_workspace_assist_second_verdicts()
+{
+	$text = "#12 suitable\n#13 not suitable: the tariff date has no source\nSomething else said.";
+	$verdicts = ws_assist_second_verdicts($text, array(12, 13, 14));
+
+	pg_assert_same(array('ok' => true, 'reason' => ''), $verdicts[12]);
+	pg_assert_same(array('ok' => false, 'reason' => 'the tariff date has no source'), $verdicts[13]);
+	pg_assert_true(!$verdicts[14]['ok'], 'not named is set aside');
+	pg_assert_true($verdicts[14]['reason'] !== '', 'with its reason');
+
+	$loose = ws_assist_second_verdicts("- #12: Suitable.\n* #13 — NOT SUITABLE - too long", array(12, 13));
+	pg_assert_true($loose[12]['ok'], 'marks and case');
+	pg_assert_same('too long', $loose[13]['reason']);
+
+	pg_assert_same(array(), ws_assist_second_verdicts('#99 suitable', array()), 'only the proposals asked about');
+}
+
+// the row's line, and the rows set aside: never applied at once nor by the time's end
+function test_workspace_assist_second_aside()
+{
+	pg_assert_same('Second pair of eyes: suitable', ws_assist_second_line(array('ok' => true, 'reason' => '')));
+	pg_assert_same('Second pair of eyes: not suitable · "no source"', ws_assist_second_line(array('ok' => false, 'reason' => 'no source')));
+	pg_assert_same('Second pair of eyes: looking', ws_assist_second_line(null));
+
+	$config = array('second' => array('assistant' => 'claude'), 'second_seen' => array('12' => array('ok' => true, 'reason' => ''), '13' => array('ok' => false, 'reason' => 'no source')));
+
+	pg_assert_same(array(13), ws_assist_second_aside_ids($config));
+	pg_assert_true(ws_assist_second_may_apply($config, 12), 'suitable: the gate decides');
+	pg_assert_true(!ws_assist_second_may_apply($config, 13), 'set aside under Applies');
+	pg_assert_true(!ws_assist_second_may_apply($config, 14), 'not looked at yet');
+	pg_assert_true(ws_assist_second_may_apply(array(), 14), 'a box with no second pair of eyes');
+
+	// "When the time ends: Apply" leaves a row set aside to a person.
+	pg_assert_same(array(12 => true, 13 => false), ws_assist_second_close_filter(array(12 => true, 13 => true), $config));
+}
+
+// the hand-over gives the instruction, the record and the proposals as data, and how to answer
+function test_workspace_assist_second_handover_text()
+{
+	$text = ws_assist_second_handover_text(array(
+		'instruction' => 'Keep the blog current.',
+		'records'     => array('<<<record>>>title: Winter care<<<end record>>>'),
+		'proposals'   => array(array('id' => 12, 'type' => 'page', 'action' => 'update', 'record_id' => 5, 'fields' => array(array('name' => 'title', 'value' => 'Winter garden care')), 'reason' => 'Clearer')),
+		'answer'      => 'POST /workspace/claude/requests/40/answer',
+	));
+
+	pg_assert_true(strpos($text, 'Keep the blog current.') !== false, 'the instruction');
+	pg_assert_true(strpos($text, 'Winter care') !== false, 'the record');
+	pg_assert_true(strpos($text, '#12') !== false, 'each proposal by its number');
+	pg_assert_true(strpos($text, 'Winter garden care') !== false, 'its values');
+	pg_assert_true(strpos($text, '<<<proposal 12>>>') !== false, 'as data');
+	pg_assert_true(strpos($text, 'not suitable') !== false, 'how to answer');
+	pg_assert_true(strpos($text, 'Change nothing') !== false, 'read only');
+	pg_assert_true(strpos($text, '/answer') !== false, 'the answer route');
+}

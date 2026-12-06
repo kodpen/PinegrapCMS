@@ -131,7 +131,8 @@ function ws_step_assist_outputs()
  * are read by a job over a list. Pure.
  *
  * @param array $config
- * @return array assistant, mode, instruction, memory (kind, ids, tag),
+ * @return array assistant, fallback (assistant, after), second (assistant),
+ *               mode, instruction, memory (kind, ids, tag),
  *               channel_id, source, filters, resume, per_run, skip_same,
  *               closes_in, areas, scope, never, tier3, and the Limits
  *               tab's changes_max, time (seconds), steps, tokens (kind,
@@ -180,6 +181,9 @@ function ws_step_assist_normalize($config)
 
     return array(
         'assistant'   => $assistant,
+        // "If it does not answer" and "Second pair of eyes" (assist_second.php).
+        'fallback'    => ws_step_assist_fallback_normalize($config['fallback'] ?? null, $assistant),
+        'second'      => ws_step_assist_second_normalize($config['second'] ?? null, $assistant),
         'mode'        => $mode,
         'instruction' => ws_flow_lines($config['instruction'] ?? '', WS_ASSIST_INSTRUCTION_MAX),
         'memory'      => array('kind' => $kind, 'ids' => $ids, 'tag' => $tag),
@@ -644,6 +648,14 @@ function ws_step_assist_check($viewer, $config)
     // there.
     $allowed = ws_step_assist_channel_allowed($config['assistant'], $model, $channel);
     $refusal = ws_step_assist_channel_refusal((string) $assistants[$config['assistant']]['name'], (string) $channel['name'], $allowed);
+
+    if ($refusal !== '') {
+        return $fail($refusal);
+    }
+
+    // "If it does not answer" and "Second pair of eyes" by the same rules
+    // (assist_second.php).
+    $refusal = ws_assist_second_refusal($config, $assistants, $channel, ($config['mode'] === 'list') ? (string) $sources[$config['source']]['type'] : null);
 
     if ($refusal !== '') {
         return $fail($refusal);

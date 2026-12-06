@@ -58,11 +58,16 @@ function ws_assist_record_tile($kind, $values)
         'note'        => array('bi-journal-bookmark', ''),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
+        'passed'      => array('bi-arrow-left-right', 'amber'),
+        'second_asked' => array('bi-eye', ''),
+        'second'      => array('bi-eye', ''),
     );
     $tile = $tiles[$kind] ?? array('bi-dot', '');
 
     if (isset($values['folded'])) {
         $tile = array('bi-arrows-collapse', '');
+    } elseif (($kind === 'second') && empty($values['ok'])) {
+        $tile = array('bi-eye-slash', 'rose');
     } elseif (($kind === 'decided') && ((string) ($values['status'] ?? '') === 'applied')) {
         $tile = array('bi-check2-all', 'teal');
     }
@@ -306,6 +311,11 @@ function ws_assist_record_sentence($line, $context)
         case 'note':
         case 'rule_offered':
         case 'rule_added': return ws_assist_notes_record_sentence((string) $line['kind'], $values, $context);
+
+        // A hand-over and the second pair of eyes (assist_second.php).
+        case 'passed':
+        case 'second_asked':
+        case 'second': return ws_assist_second_record_sentence((string) $line['kind'], $line);
     }
 
     return array('text' => (string) ($line['kind'] ?? ''), 'detail' => array());
