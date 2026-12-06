@@ -23,25 +23,162 @@ $public_pages = array();
 
 // ── Pieces the pages share ──────────────────────────────────────────────
 
-// A neighbourhood card, linked to its own page: a photo, the name, a line
-// and the typical price.
-$area_card = function ($key) use ($el, $heading, $para, $span, $icon, $image, $col, $attr, $areas, $photo) {
+// ── The Real Estate blocks ──────────────────────────────────────────────
+// The palette's Real Estate family (assets/js/style_designer_blocks_realestate.js)
+// drawn with its own structure and classes, filled with the agency's data;
+// the block rules ship in the template's User Styles
+// (pg_design_template_user_styles() in pinegrap-realestate.php). Each
+// section carries the block's label, so the operator finds it as the
+// palette names it.
+
+// A small fact of a row (pg-realestate-specs): an icon and its words.
+$spec = function ($icon_name, $text) use ($el, $icon, $span) {
+    return $el('li', '', $text, array($icon($icon_name, 'text-body-secondary'), $span($text, '', lang('Text'))));
+};
+
+// The search panel of the Real Estate: Search Hero: the deals, the kinds of
+// home and the neighbourhoods, each a link that opens $target with the
+// filter set (?type=, ?area=). The list pages place it above their list
+// with an All link first in each row, which clears that filter.
+$search_panel = function ($target = 'listings', $with_all = false) use ($el, $para, $link, $icon, $span, $query, $deals, $property_types, $areas) {
+    $kinds = array();
+    if ($with_all) $kinds[] = $link(lang('All'), '{{page:' . $target . '}}', 'btn btn-sm btn-outline-secondary');
+    foreach ($property_types as $t) {
+        $kinds[] = $el('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', $t['title'], array(
+            $icon($t['icon']),
+            $span($t['title'], '', lang('Link Text')),
+        ), array('href' => '{{page:' . $target . '}}?' . $query(array('type' => $t['title']))));
+    }
+    $places = array($span(lang('Neighbourhoods'), 'text-body-secondary', lang('Label')));
+    if ($with_all) $places[] = $link(lang('All'), '{{page:' . $target . '}}', 'link-body-emphasis');
+    foreach ($areas as $a) {
+        $places[] = $link($a['title'], '{{page:' . $target . '}}?' . $query(array('area' => $a['title'])), 'link-body-emphasis');
+    }
+    return $el('div', 'card border shadow-sm p-3 p-lg-4', lang('Search Box'), array(
+        $el('div', 'd-flex flex-wrap gap-2 mb-3', lang('Buttons'), array(
+            $link(lang('Homes to Buy'), '{{page:buy}}', 'btn btn-primary px-4'),
+            $link(lang('Homes to Rent'), '{{page:rent}}', 'btn btn-secondary px-4'),
+            $link(lang('All Listings'), '{{page:listings}}', 'btn btn-link link-body-emphasis'),
+        )),
+        $para(lang('Property Types'), 'small fw-semibold text-body-secondary mb-2'),
+        $el('div', 'd-flex flex-wrap gap-2 mb-3', lang('Property Types'), $kinds),
+        $el('div', 'd-flex flex-wrap align-items-center column-gap-3 row-gap-1 small', lang('Neighbourhoods'), $places),
+    ));
+};
+
+// Real Estate: Search Hero — the home's way in. The words and the search
+// rise on load; beside them the picture of the bay with the newest sample
+// listing pinned over its corner (under it on a phone), fading in after.
+$search_hero = function () use ($el, $heading, $para, $image, $container, $row, $col, $fx, $photo, $spec, $search_panel, $listings, $areas) {
+    $l = $listings['seaview'];
+    $pin = $fx($el('article', 'pg-realestate-pin card border shadow p-3', lang('Newest Listing'), array(
+        $el('div', 'd-flex align-items-center justify-content-between gap-2 mb-2', lang('Badges'), array(
+            $el('span', 'badge text-bg-primary', lang('Newly listed'), array(), array('text' => lang('Newly listed'))),
+            $el('span', 'small text-body-secondary', lang('Neighbourhood'), array(), array('text' => $areas[$l['area']]['title'])),
+        )),
+        $heading('h2', $l['title'], 'h6 fw-semibold mb-1'),
+        $para($l['price_label'], 'pg-realestate-price h4 fw-bold mb-2'),
+        $el('ul', 'pg-realestate-specs small text-body-secondary', lang('Facts'), array(
+            // The sample's own rooms (two bedrooms, one bathroom).
+            $spec('bi-door-closed', lang('2 bedrooms')),
+            $spec('bi-droplet', lang('1 bathroom')),
+            $spec('bi-arrows-angle-expand', str_replace('{var}', (string)$l['size'], lang('{var} m²'))),
+        )),
+    )), array('effect' => 'fade', 'trigger' => 'load', 'duration' => 600, 'delay' => 400));
+
+    $words = $fx($el('div', '', lang('Body'), array(
+        $para(lang('Estate agents · Istanbul'), 'small text-uppercase fw-semibold mb-2 text-primary'),
+        $heading('h1', lang('Find the home that fits your life'), 'display-4 fw-bold mb-3'),
+        $para(lang('Flats by the sea, stone houses in the old town and family homes by the park, shown by agents who live in the neighbourhood.'), 'lead text-body-secondary mb-4'),
+        $search_panel(),
+    )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800));
+
+    return $el('section', 'py-5 overflow-hidden', lang('Real Estate Hero'), array(
+        $container(array(
+            $row(array(
+                $col(array($words), '', '6'),
+                $col(array(
+                    $el('div', 'position-relative ms-lg-5', lang('Picture Stack'), array(
+                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden bg-body-tertiary shadow-sm', lang('Picture Frame'), array(
+                            $image($photo('hero', 1200, 900), lang('A bright living room with a view over the bay'), 'object-fit-cover'),
+                        )),
+                        $pin,
+                    )),
+                ), '', '6'),
+            ), '4', '', 'g-lg-5 align-items-center'),
+        ), 'py-lg-4'),
+    ));
+};
+
+// What a home costs in a neighbourhood: to buy a square metre, to rent a
+// flat a month (pg-realestate-costs, inside a pg-realestate-area card).
+$area_costs = function ($a) use ($el, $span) {
+    $cell = function ($term, $value, $name) use ($el, $span) {
+        return $el('div', '', $name, array(
+            $el('dt', '', lang('Term'), array($span($term, '', lang('Text')))),
+            $el('dd', '', lang('Value'), array($span($value, '', lang('Text')))),
+        ));
+    };
+    return $el('dl', 'pg-realestate-costs', lang('Prices'), array(
+        $cell(lang('To buy, per m²'), $a['buy_m2'], lang('Buy')),
+        $cell(lang('To rent, a month'), $a['rent_from'], lang('Rent')),
+    ));
+};
+// The minutes on foot to what is close (pg-realestate-specs).
+$area_walks = function ($a, $class = 'pg-realestate-specs small mb-3') use ($el, $para, $spec) {
+    $items = array();
+    foreach ($a['walks'] as $w) $items[] = $spec($w[0], $w[1]);
+    return array(
+        $para(lang('On foot'), 'small fw-semibold text-body-secondary mb-2'),
+        $el('ul', $class, lang('Walking Times'), $items),
+    );
+};
+
+// A card of the Real Estate: Neighbourhood Guide: the picture, the name
+// linking the neighbourhood's page, a line, what a home costs there, the
+// minutes on foot and the way to its homes on the market (?area=).
+$area_card = function ($key) use ($el, $para, $link, $span, $icon, $image, $col, $attr, $areas, $photo, $query, $area_costs, $area_walks) {
     $a = $areas[$key];
     return $col(array(
-        $el('a', 'pre-lift card h-100 border-0 shadow-sm overflow-hidden text-decoration-none link-body-emphasis', $a['title'], array(
-            $el('div', 'ratio ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
-                $image($photo('area-' . $key, 800, 450), $a['title'], 'card-img-top object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
+        $el('article', 'pg-realestate-area d-flex flex-column', $a['title'], array(
+            $el('div', 'ratio pg-ratio-16x9 bg-body-tertiary', lang('Picture Frame'), array(
+                $image($photo('area-' . $key, 800, 450), $a['title'], 'object-fit-cover', array('_attrs' => array($attr('loading', 'lazy')))),
             )),
-            $el('div', 'card-body p-4', lang('Card Body'), array(
+            $el('div', 'p-4 pb-3', lang('Card Body'), array(
                 $el('h3', 'h5 fw-semibold d-flex align-items-center gap-2 mb-2', lang('Title'), array(
                     $icon($a['icon'], 'text-primary'),
-                    $span($a['title'], '', lang('Text')),
+                    $link($a['title'], '{{page:area_' . $key . '}}', 'link-body-emphasis text-decoration-none'),
                 )),
-                $para($a['text'], 'small text-body-secondary mb-3'),
-                $para($a['price'], 'small fw-semibold mb-0'),
+                $para($a['text'], 'small text-body-secondary mb-0'),
             )),
-        ), array('href' => '{{page:area_' . $key . '}}')),
+            $area_costs($a),
+            $el('div', 'd-flex flex-column flex-grow-1 p-4 pt-3', lang('Card Footer'), array_merge($area_walks($a), array(
+                $link(lang('Homes here'), '{{page:listings}}?' . $query(array('area' => $a['title'])), 'btn btn-outline-primary align-self-start mt-auto'),
+            ))),
+        )),
     ), '6', '4');
+};
+
+// Real Estate: Neighbourhood Guide — the heading fades in, the cards rise
+// one after another. $keys: the neighbourhoods shown; $more adds the link
+// to all of them under the cards.
+$area_guide = function ($keys, $more = true, $class = 'py-5 bg-body-tertiary') use ($el, $heading, $para, $link, $container, $row, $fx, $rise, $fade_in, $area_card) {
+    $cards = array();
+    foreach ($keys as $key) $cards[] = $area_card($key);
+    $children = array(
+        $fx($el('div', 'text-center col-lg-8 mx-auto mb-5', lang('Section Header'), array(
+            $para(lang('Where to live'), 'small text-uppercase fw-semibold mb-2 text-body-secondary'),
+            $heading('h2', lang('What living there costs, and what is close'), 'h2 fw-bold mb-2'),
+            $para(lang('The price a square metre to buy, the rent of a flat a month, and how far the sea, the metro and a school are on foot.'), 'lead text-body-secondary mb-0'),
+        )), $fade_in),
+        $rise($row($cards, '4')),
+    );
+    if ($more) {
+        $children[] = $el('div', 'text-center mt-4', lang('Note'), array(
+            $link(lang('All neighbourhoods'), '{{page:neighbourhoods}}', 'btn btn-primary px-4'),
+        ));
+    }
+    return $el('section', $class, lang('Real Estate (Neighbourhood Guide)'), array($container($children)));
 };
 
 // The agency's figures in a row.
@@ -75,30 +212,10 @@ $service_card = function ($key, $lg = '6') use ($el, $heading, $para, $link, $ic
     ), '6', $lg);
 };
 
-// Quick ways into the lists: the deals and the types, each a link that
-// opens the listings with the filter set (?deal=, ?type=).
-$quick_search = function () use ($el, $link, $icon, $span, $query, $deals, $property_types) {
-    $chips = array();
-    foreach ($property_types as $t) {
-        $chips[] = $el('a', 'btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1', $t['title'], array(
-            $icon($t['icon'], 'text-primary'),
-            $span($t['title'], '', lang('Link Text')),
-        ), array('href' => '{{page:listings}}?' . $query(array('type' => $t['title']))));
-    }
-    return $el('div', 'card border-0 shadow p-3 p-lg-4', lang('Search Box'), array(
-        $el('div', 'd-flex flex-wrap gap-2 mb-3', lang('Buttons'), array(
-            $link($deals['sale'], '{{page:buy}}', 'btn btn-primary px-4'),
-            $link($deals['rent'], '{{page:rent}}', 'btn btn-outline-primary px-4'),
-            $link(lang('All Listings'), '{{page:listings}}', 'btn btn-link link-body-emphasis'),
-        )),
-        $el('div', 'd-flex flex-wrap gap-2', lang('Property Types'), $chips),
-    ));
-};
-
 // What clients say.
 $testimonial = function ($quote, $who, $what) use ($el, $para, $stars, $col) {
     return $col(array(
-        $el('figure', 'h-100 p-4 rounded-3 bg-body mb-0', lang('Testimonial'), array(
+        $el('figure', 'h-100 p-4 rounded-3 border bg-body-tertiary mb-0', lang('Testimonial'), array(
             $stars(),
             $el('blockquote', 'mb-3', lang('Quote'), array($para($quote, 'mb-0'))),
             $el('figcaption', 'small', lang('Author'), array(
@@ -119,8 +236,6 @@ $buying_steps = function () use ($el, $step) {
     ));
 };
 
-$area_cards = array();
-foreach (array_keys($areas) as $key) $area_cards[] = $area_card($key);
 $agent_cards = array();
 foreach (array_keys($agents) as $key) $agent_cards[] = $agent_card($key);
 
@@ -133,89 +248,67 @@ $public_pages[] = array(
     'title'            => lang('Home Page'),
     'meta_description' => lang('Homes to buy and to rent in the city\'s best neighbourhoods, local agents who know every street and a free valuation for owners.'),
     'tree'             => $page(array(
-        // The way in: the words and the quick search over a photo of the bay.
-        $el('section', 'pre-hero position-relative py-5 overflow-hidden', lang('Hero'), array(
-            $container(array(
-                $row(array(
-                    $col(array(
-                        $para(lang('Estate agents · Istanbul'), 'pre-eyebrow text-uppercase fw-semibold text-primary mb-3'),
-                        $heading('h1', lang('Find the home that fits your life'), 'display-4 fw-semibold mb-3'),
-                        $para(lang('Flats by the sea, stone houses in the old town and family homes by the park, shown by agents who live in the neighbourhood.'), 'lead text-body-secondary mb-4'),
-                        $quick_search(),
-                    ), '', '6'),
-                    $col(array(
-                        $el('div', 'ratio ratio-4x3 rounded-4 overflow-hidden shadow-sm', lang('Picture Frame'), array(
-                            $image($photo('hero', 1200, 900), lang('A bright living room with a view over the bay'), 'object-fit-cover'),
-                        )),
-                    ), '', '6'),
-                ), '4', '', 'g-lg-5 align-items-center'),
-            )),
-        )),
-
-        $el('section', 'py-4 border-top border-bottom', lang('Figures'), array(
-            $container(array($figure_row())),
-        )),
+        // The way in: the Real Estate: Search Hero.
+        $search_hero(),
 
         $el('section', 'py-5', lang('Featured Listings'), array(
             $container(array(
-                $section_header(lang('Just listed'), lang('Featured homes'), lang('All listings'), '{{page:listings}}'),
+                $fx($section_header(lang('Just listed'), lang('Featured homes'), lang('All listings'), '{{page:listings}}'), $fade_in),
                 $widget('home_listings'),
             )),
         )),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Neighbourhoods'), array(
-            $container(array(
-                $section_header(lang('Where to live'), lang('Our neighbourhoods'), lang('All neighbourhoods'), '{{page:neighbourhoods}}'),
-                $row($area_cards, '4'),
-            )),
-        )),
+        // Three neighbourhoods of the guide; all five on their own page.
+        $area_guide(array('seafront', 'oldtown', 'parkside')),
 
         $el('section', 'py-5', lang('Services'), array(
             $container(array(
-                $section_header(lang('What we do'), lang('Buy, sell, let or manage'), lang('All services'), '{{page:services}}'),
-                $row(array($service_card('sell', '3'), $service_card('let', '3'), $service_card('manage', '3'), $service_card('buy', '3')), '4'),
+                $fx($section_header(lang('What we do'), lang('Buy, sell, let or manage'), lang('All services'), '{{page:services}}'), $fade_in),
+                $rise($row(array($service_card('sell', '3'), $service_card('let', '3'), $service_card('manage', '3'), $service_card('buy', '3')), '4')),
             )),
         )),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('How It Works'), array(
+        $el('section', 'py-5 border-top', lang('How It Works'), array(
             $container(array(
                 $row(array(
                     $col(array(
-                        $para(lang('Buying with us'), 'small text-uppercase fw-semibold text-primary mb-1'),
-                        $heading('h2', lang('From the first viewing to the keys'), 'h3 fw-semibold mb-3'),
-                        $para(lang('No account needed to begin: the viewing form opens one for you, so you can follow your requests and write to your agent afterwards.'), 'text-body-secondary mb-4'),
-                        $link(lang('Read the buyer\'s guide'), '{{page:guide}}', 'btn btn-outline-primary px-4'),
+                        $fx($el('div', '', lang('Text'), array(
+                            $para(lang('Buying with us'), 'pre-eyebrow text-uppercase fw-semibold text-primary mb-1'),
+                            $heading('h2', lang('From the first viewing to the keys'), 'h3 fw-semibold mb-3'),
+                            $para(lang('No account needed to begin: the viewing form opens one for you, so you can follow your requests and write to your agent afterwards.'), 'text-body-secondary mb-4'),
+                            $link(lang('Read the buyer\'s guide'), '{{page:guide}}', 'btn btn-outline-primary px-4'),
+                        )), $fade_in),
                     ), '', '5'),
-                    $col(array($buying_steps()), '', '7'),
+                    $col(array($rise($buying_steps(), 150)), '', '7'),
                 ), '4', '', 'g-lg-5 align-items-center'),
             )),
         )),
 
-        $el('section', 'py-5', lang('Our Agents'), array(
+        $el('section', 'py-5 bg-body-tertiary', lang('Our Agents'), array(
             $container(array(
-                $section_header(lang('The team'), lang('Your local agents'), lang('All agents'), '{{page:agents}}'),
-                $row($agent_cards, '4'),
+                $fx($section_header(lang('The team'), lang('Your local agents'), lang('All agents'), '{{page:agents}}'), $fade_in),
+                $rise($row($agent_cards, '4')),
             )),
         )),
 
         // What clients say: sample words for the agency to replace, and
         // beside them its own Google reviews, which show once Google Reviews
         // is set up under Site Settings.
-        $el('section', 'py-5 bg-body-tertiary', lang('Testimonials'), array(
+        $el('section', 'py-5', lang('Testimonials'), array(
             $container(array(
-                $section_header(lang('Our clients'), lang('What clients say')),
-                $row(array(
+                $fx($section_header(lang('Our clients'), lang('What clients say')), $fade_in),
+                $rise($row(array(
                     $testimonial(lang('“Deniz priced our flat right the first time; it sold in three weeks to a buyer who had already seen the paperwork.”'), lang('Murat and Elif T.'), lang('Sold in Seafront')),
                     $testimonial(lang('“We saw six houses in one morning and Leyla had checked every title deed before we asked.”'), lang('Anna P.'), lang('Bought in the Old Town')),
                     $testimonial(lang('“We live abroad; Emre finds the tenants, arranges the repairs and sends a statement every month.”'), lang('The Yıldız family'), lang('Managed in Parkside')),
-                ), '4'),
+                ), '4')),
                 $widget('google_reviews'),
             )),
         )),
 
         $el('section', 'py-5 border-top', lang('Market News'), array(
             $container(array(
-                $section_header(lang('From the market'), lang('Market News'), lang('All articles'), '{{page:blog}}'),
+                $fx($section_header(lang('From the market'), lang('Market News'), lang('All articles'), '{{page:blog}}'), $fade_in),
                 $widget('home_posts'),
             )),
         )),
@@ -234,9 +327,7 @@ $public_pages[] = array(
     'meta_description' => lang('Seafront, Old Town, Parkside, Hillside and the Business District: what living in each is like and what homes cost there.'),
     'tree'             => $page(array(
         $page_header(lang('Neighbourhoods'), lang('Five parts of the city we know street by street: what living there is like, and what a home costs.')),
-        $el('section', 'py-5', lang('Neighbourhoods'), array(
-            $container(array($row($area_cards, '4'))),
-        )),
+        $area_guide(array_keys($areas), false, 'py-5'),
         $shared('valuation_band'),
     )),
 );
@@ -285,31 +376,37 @@ foreach ($areas as $key => $a) {
                             $check_list($a['highlights']),
                         ), '', '7'),
                         $col(array(
-                            $el('aside', 'card border-0 bg-body-tertiary rounded-3', lang('Local Agent'), array(
-                                $el('div', 'card-body p-4', lang('Card Body'), array(
+                            // The neighbourhood's prices and walking times as a card
+                            // of the Neighbourhood Guide, then its agent.
+                            $fx($el('aside', 'pg-realestate-area d-flex flex-column h-auto', lang('Local Agent'), array(
+                                $el('div', 'p-4 pb-3', lang('Card Body'), array(
                                     $para(lang('Typical prices'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
-                                    $para($a['price'], 'fw-semibold mb-4'),
+                                    $para($a['price'], 'fw-semibold mb-0'),
+                                )),
+                                $area_costs($a),
+                                $el('div', 'p-4 pt-3 border-bottom', lang('Card Footer'), $area_walks($a, 'pg-realestate-specs small mb-0')),
+                                $el('div', 'p-4', lang('Agent'), array(
                                     $para(lang('Your agent here'), 'small text-uppercase fw-semibold text-body-secondary mb-2'),
                                     $heading('h3', $agent['name'], 'h5 fw-semibold mb-1'),
                                     $para($agent['role'], 'small text-primary mb-3'),
                                     $link($agent['phone'], 'tel:' . preg_replace('/[^0-9+]/', '', $agent['phone']), 'd-block small link-body-emphasis text-decoration-none mb-3'),
                                     $link(lang('Ask for a valuation'), '{{page:valuation}}?' . $query(array('area' => $a['title'], 'agent' => $agent['name'])), 'btn btn-sm btn-outline-primary'),
                                 )),
-                            )),
+                            )), $fade_in),
                         ), '', '5'),
                     ), '4', '', 'g-lg-5'),
                 )),
             ), $searchable('living-here', $a['topics'])),
             $el('section', 'py-5 bg-body-tertiary', lang('Listings'), array(
                 $container(array(
-                    $section_header(lang('On the market'), lang('Homes in this neighbourhood'), lang('All listings here'), $all),
+                    $fx($section_header(lang('On the market'), lang('Homes in this neighbourhood'), lang('All listings here'), $all), $fade_in),
                     $widget('area_listings_' . $key),
                 )),
             )),
             $el('section', 'py-5', lang('Our Agents'), array(
                 $container(array(
-                    $section_header(lang('The team'), lang('Agents who know it')),
-                    $row($area_agents, '4'),
+                    $fx($section_header(lang('The team'), lang('Agents who know it')), $fade_in),
+                    $rise($row($area_agents, '4')),
                 )),
             )),
             $shared('valuation_band'),
@@ -329,7 +426,7 @@ $public_pages[] = array(
         $page_header(lang('Our Agents'), lang('Every client has one agent who answers the phone, and every agent knows their streets.')),
         $el('section', 'py-5', lang('Agents'), array(
             $container(array(
-                $row($agent_cards, '4'),
+                $rise($row($agent_cards, '4')),
                 $el('div', 'alert alert-secondary d-flex gap-2 mt-4 mb-0', lang('Note'), array(
                     $icon('bi-info-circle', 'mt-1'),
                     $span(lang('No preference? Choose "No preference" on the form and the agent of the neighbourhood takes your request.'), '', lang('Text')),
@@ -354,7 +451,7 @@ $public_pages[] = array(
     'tree'             => $page(array(
         $page_header(lang('Services'), lang('For owners who sell or let, for buyers and tenants, and for those who want someone to look after their home.')),
         $el('section', 'py-5', lang('Services'), array(
-            $container(array($row($service_cards, '4'))),
+            $container(array($rise($row($service_cards, '4')))),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Our Fees'), array(
             $container(array(
@@ -419,12 +516,12 @@ $public_pages[] = array(
         $el('section', 'py-5 bg-body-tertiary', lang('Our Values'), array(
             $container(array(
                 $section_header(lang('How we work'), lang('Our principles')),
-                $row(array(
+                $rise($row(array(
                     $value('bi-tag', lang('Honest prices'), lang('A price we can explain with recent sales, never one set to win the listing.')),
                     $value('bi-file-earmark-check', lang('Checked papers'), lang('Title deed and zoning read before a home goes on the market.')),
                     $value('bi-telephone', lang('One agent'), lang('The same person from the first call to the keys, and a phone that is answered.')),
                     $value('bi-camera', lang('True photos'), lang('Photos and plans that show the home as it is, rooms measured on site.')),
-                ), '4'),
+                ), '4')),
             )),
         ), $searchable('values', lang('honesty, trust, title deed, photos'))),
         $shared('valuation_band'),
