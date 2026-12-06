@@ -258,6 +258,12 @@ if (!$_POST) {
     
     // loop through all items in order to update featured and new data for items
     foreach ($items as $item) {
+        // An item the screen did not show has no boxes in the post: an empty
+        // value would clear its featured mark and new date.
+        if (!pg_featured_new_item_posted($_POST, $item)) {
+            continue;
+        }
+
         // if this item is not the root product group, then continue
         if ($item['parent_product_group_id'] != 0) {
             // if this item is a product group, then prepare field names in a certain way

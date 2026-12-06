@@ -37,6 +37,29 @@ function pg_featured_sort_order_value($value)
     return (int) $value;
 }
 
+// The names of an item's Featured Order and New on Date boxes on Edit
+// Featured & New Items: a product's carry its group, as it can sit in two.
+function pg_featured_new_field_names($item)
+{
+    if (($item['type'] ?? '') === 'product group') {
+        $suffix = 'product_group_' . $item['id'];
+    } else {
+        $suffix = 'product_group_' . $item['parent_product_group_id'] . '_product_' . $item['id'];
+    }
+
+    return array('featured_sort_order_' . $suffix, 'new_date_' . $suffix);
+}
+
+// Whether the screen posted the boxes of this item. The save walks the list
+// as it is now: an item that came into it after the screen was opened has
+// no boxes in the post and keeps its featured mark and new date.
+function pg_featured_new_item_posted($post, $item)
+{
+    list($order_field, $date_field) = pg_featured_new_field_names($item);
+
+    return is_array($post) && array_key_exists($order_field, $post) && array_key_exists($date_field, $post);
+}
+
 // The Summary of Edit Featured & New Items, from the rows the screen lists
 // (get_items_that_can_be_featured_and_new()): the product groups and the
 // distinct products under them, the rows featured and the rows with a New on
@@ -75,6 +98,94 @@ function pg_featured_new_summary_counts($items)
     $counts['products'] = count($products);
 
     return $counts;
+}
+
+// The featured and new items of a catalog page (get_featured_and_new_items()
+// in get_catalog.php): walks the product groups and product instances read
+// for it from $parent_product_group_id down through the browse groups, and
+// returns array('featured' => [...], 'new' => [...]). A product group whose
+// 'enabled' is not 1 is no item of the shop, so it is neither listed nor
+// walked; an item is new from its new date ($today, Y-m-d) on.
+function pg_catalog_featured_new_walk($items, $parent_product_group_id, $today)
+{
+    $result = array('featured' => array(), 'new' => array());
+
+    foreach ((array) $items as $item) {
+        if ((string) ($item['parent_product_group_id'] ?? '') !== (string) $parent_product_group_id) {
+            continue;
+        }
+
+        $is_group = (($item['type'] ?? '') === 'product group');
+
+        if ($is_group && (int) ($item['enabled'] ?? 1) !== 1) {
+            continue;
+        }
+
+        if ((int) ($item['featured'] ?? 0) === 1) {
+            $result['featured'][] = $item;
+        }
+
+        $new_date = (string) ($item['new_date'] ?? '');
+        if (($new_date > '0000-00-00') && ($new_date <= $today)) {
+            $result['new'][] = $item;
+        }
+
+        if ($is_group && (($item['display_type'] ?? '') === 'browse')) {
+            $child = pg_catalog_featured_new_walk($items, $item['id'], $today);
+            $result['featured'] = array_merge($result['featured'], $child['featured']);
+            $result['new'] = array_merge($result['new'], $child['new']);
+        }
+    }
+
+    return $result;
+}
+
+// The featured ('featured') or new ('new') items a catalog page shows, from
+// pg_catalog_featured_new_walk(): featured by Featured Order, new by New on
+// Date newest first, a tie by name; a product in two groups is kept once
+// (its first place) before the list is cut to $limit, so the place of a
+// duplicate goes to the next item. Indexed from 0: the first is the top item.
+function pg_catalog_featured_new_pick($items, $kind, $limit)
+{
+    $rows = array();
+    foreach (array_values((array) $items) as $index => $item) {
+        $rows[] = array(
+            'order' => (int) ($item['featured_sort_order'] ?? 0),
+            'date' => (string) ($item['new_date'] ?? ''),
+            'name' => mb_strtolower((string) ($item['name'] ?? '')),
+            'index' => $index,
+            'item' => $item,
+        );
+    }
+
+    usort($rows, function ($a, $b) use ($kind) {
+        $by = ($kind === 'new') ? strcmp($b['date'], $a['date']) : ($a['order'] <=> $b['order']);
+        if ($by === 0) {
+            $by = strcmp($a['name'], $b['name']);
+        }
+
+        return ($by !== 0) ? $by : ($a['index'] <=> $b['index']);
+    });
+
+    $picked = array();
+    $product_ids = array();
+    foreach ($rows as $row) {
+        if (count($picked) >= (int) $limit) {
+            break;
+        }
+
+        if (($row['item']['type'] ?? '') === 'product') {
+            $id = (string) ($row['item']['id'] ?? '');
+            if (isset($product_ids[$id])) {
+                continue;
+            }
+            $product_ids[$id] = true;
+        }
+
+        $picked[] = $row['item'];
+    }
+
+    return $picked;
 }
 
 // The quantity a product enters the cart with when the visitor gives none
