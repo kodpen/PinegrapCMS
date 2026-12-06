@@ -452,3 +452,21 @@ function test_figma_text_shadow_carried_and_blur_reported()
 	pg_assert_contains('text-shadow:1px 2px 3px #000000', figma_test_style(figma_test_find($r['tree'], 'Glow')));
 	pg_assert_same(array(array('figma' => '9:2', 'name' => 'Glow', 'code' => 'effect')), $r['report']);
 }
+
+function test_figma_linear_gradient_follows_the_box_and_handles()
+{
+	$stops = array(
+		array('position' => 0, 'color' => array('r' => 1, 'g' => 0, 'b' => 0, 'a' => 1)),
+		array('position' => 1, 'color' => array('r' => 0, 'g' => 0, 'b' => 1, 'a' => 1)),
+	);
+	$box = array('x' => 0, 'y' => 0, 'width' => 400, 'height' => 100);
+	$middle = array('type' => 'GRADIENT_LINEAR', 'gradientStops' => $stops,
+		'gradientHandlePositions' => array(array('x' => 0.25, 'y' => 0.5), array('x' => 0.75, 'y' => 0.5), array('x' => 0.25, 'y' => 1)));
+	pg_assert_same('linear-gradient(90deg,#ff0000 25%,#0000ff 75%)', pg_figma_linear_gradient($middle, $box), 'handles inside the box');
+	$corner = array('type' => 'GRADIENT_LINEAR', 'gradientStops' => $stops,
+		'gradientHandlePositions' => array(array('x' => 0, 'y' => 0), array('x' => 1, 'y' => 1), array('x' => 0, 'y' => 1)));
+	pg_assert_same('linear-gradient(104.04deg,#ff0000 0%,#0000ff 100%)', pg_figma_linear_gradient($corner, $box), 'corner to corner on a wide box');
+	$down = array('type' => 'GRADIENT_LINEAR', 'gradientStops' => $stops,
+		'gradientHandlePositions' => array(array('x' => 0.5, 'y' => 0), array('x' => 0.5, 'y' => 1), array('x' => 0, 'y' => 0)));
+	pg_assert_same('linear-gradient(180deg,#ff0000 0%,#0000ff 100%)', pg_figma_linear_gradient($down), 'top to bottom without a box');
+}

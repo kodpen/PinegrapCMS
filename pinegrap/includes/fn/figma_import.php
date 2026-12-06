@@ -470,7 +470,7 @@ function pg_figma_paint_style($n, $id, $ctx)
                 pg_figma_note_color($color, pg_figma_style_name($n, 'fill', $ctx), $ctx);
             }
         } elseif ($kind === 'GRADIENT_LINEAR') {
-            $g = pg_figma_linear_gradient($top);
+            $g = pg_figma_linear_gradient($top, isset($n['absoluteBoundingBox']) ? $n['absoluteBoundingBox'] : array());
             if ($g !== '') $style[] = 'background-image:' . $g;
         } elseif ($kind === 'IMAGE') {
             $style[] = 'background-size:' . ((isset($top['scaleMode']) && $top['scaleMode'] === 'FIT') ? 'contain' : 'cover') . ';background-position:center';
@@ -547,22 +547,42 @@ function pg_figma_radius_style($n)
     return array();
 }
 
-// A CSS linear-gradient from Figma's handle positions (box fractions, y down).
-function pg_figma_linear_gradient($paint)
+/**
+ * A CSS linear-gradient from Figma's handle positions (box fractions, y
+ * down) on a box of $box's size. The angle is taken in pixels, as a wide
+ * box draws it, and each stop is moved to where its handle falls on the CSS
+ * gradient line, which runs corner to corner through the box's centre.
+ */
+function pg_figma_linear_gradient($paint, $box = array())
 {
     if (empty($paint['gradientStops']) || !is_array($paint['gradientStops'])) return '';
+    $w = (isset($box['width']) && (float)$box['width'] > 0) ? (float)$box['width'] : 1;
+    $h = (isset($box['height']) && (float)$box['height'] > 0) ? (float)$box['height'] : 1;
     $angle = 180;
-    $h = isset($paint['gradientHandlePositions']) ? $paint['gradientHandlePositions'] : array();
-    if (isset($h[0]['x'], $h[0]['y'], $h[1]['x'], $h[1]['y'])) {
-        $angle = rad2deg(atan2((float)$h[1]['x'] - (float)$h[0]['x'], -((float)$h[1]['y'] - (float)$h[0]['y'])));
-        if ($angle < 0) $angle += 360;
+    $from = 0;
+    $span = 1;
+    $hp = isset($paint['gradientHandlePositions']) ? $paint['gradientHandlePositions'] : array();
+    if (isset($hp[0]['x'], $hp[0]['y'], $hp[1]['x'], $hp[1]['y'])) {
+        $x0 = (float)$hp[0]['x'] * $w;
+        $y0 = (float)$hp[0]['y'] * $h;
+        $dx = (float)$hp[1]['x'] * $w - $x0;
+        $dy = (float)$hp[1]['y'] * $h - $y0;
+        $len = sqrt($dx * $dx + $dy * $dy);
+        if ($len > 0) {
+            $rad = atan2($dx, -$dy);
+            $angle = rad2deg($rad);
+            if ($angle < 0) $angle += 360;
+            $line = abs($w * sin($rad)) + abs($h * cos($rad));
+            $from = (($x0 - $w / 2) * $dx + ($y0 - $h / 2) * $dy) / $len / $line + 0.5;
+            $span = $len / $line;
+        }
     }
     $stops = array();
     $opacity = isset($paint['opacity']) ? $paint['opacity'] : 1;
     foreach ($paint['gradientStops'] as $s) {
         $color = pg_figma_color(array('color' => isset($s['color']) ? $s['color'] : array(), 'opacity' => $opacity));
         if ($color === '') return '';
-        $stops[] = $color . ' ' . pg_figma_num((isset($s['position']) ? (float)$s['position'] : 0) * 100) . '%';
+        $stops[] = $color . ' ' . pg_figma_num(($from + (isset($s['position']) ? (float)$s['position'] : 0) * $span) * 100) . '%';
     }
     return 'linear-gradient(' . pg_figma_num($angle) . 'deg,' . implode(',', $stops) . ')';
 }
