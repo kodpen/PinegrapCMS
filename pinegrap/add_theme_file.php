@@ -201,6 +201,19 @@ if (!$_POST) {
         $liveform->mark_error('theme_type', lang('The Theme Type is not valid.'));
     }
 
+    // The folder was offered when the form was drawn. Deleted since, the
+    // theme would sit in no folder, unseen in the File Manager; sent to the
+    // Recycle Bin since, it would sit there with no restore record.
+    require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+
+    $upload_folder_id = (int) $liveform->get_field_value('folder');
+
+    if (($upload_folder_id <= 0) || !db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $upload_folder_id . "'")) {
+        $liveform->mark_error('folder', lang('The folder you selected no longer exists. Please select another folder.'));
+    } elseif (pg_recycle_is_inside($upload_folder_id)) {
+        $liveform->mark_error('folder', lang('A folder in the recycle bin cannot be used here.'));
+    }
+
     // if there is an error, forward user back to add theme file screen
     if ($liveform->check_form_errors() == true) {
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_theme_file.php');
