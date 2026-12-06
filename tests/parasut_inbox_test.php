@@ -389,3 +389,16 @@ function test_parasut_inbox_refresh_keeps_the_filter_and_page()
 	pg_assert_same(1, preg_match("/'secondary' => array\\('label' => lang\\('Refresh'\\), 'url' => (.*)\\n/", $source, $match), 'the Refresh button');
 	pg_assert_true(strpos($match[1], '_parasut_inbox_url($tab, $list_params)') !== false, 'Refresh keeps the filter and page: ' . $match[1]);
 }
+
+// liveform::output_field() escapes the value it prints, so the number typed
+// in the VKN/TCKN box goes to it as typed: escaped first as well, a number
+// pasted with an apostrophe (asked, as its digits pass) came back in the box
+// as "1234567890&#039;".
+function test_parasut_inbox_vkn_box_value_is_escaped_once()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_parasut_inbox.php');
+
+	pg_assert_same(0, substr_count($source, "\$vkn_input_val = h("), 'escaped before output_field()');
+	pg_assert_same(1, substr_count($source, "\$vkn_input_val = (string) (\$_POST['vkn'] ?? '');"), 'the value as typed');
+	pg_assert_true(strpos($source, "'value' => \$vkn_input_val") !== false, 'given to output_field()');
+}

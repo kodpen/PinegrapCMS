@@ -522,7 +522,8 @@ if ($tab === 'vkn') {
         }
     }
 
-    $vkn_input_val = h($_POST['vkn'] ?? '');
+    // output_field() escapes the value itself.
+    $vkn_input_val = (string) ($_POST['vkn'] ?? '');
     $output_tab_content = '
     <div class="card">
         <div class="card-header">
