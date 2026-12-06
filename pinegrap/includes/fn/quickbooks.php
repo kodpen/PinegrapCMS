@@ -528,6 +528,54 @@ function quickbooks_state_forgotten($state)
     ));
 }
 
+/**
+ * The state once the browser is back from Intuit's sign-in. The company is
+ * the one the return named: a return that named none keeps no company, as
+ * the new token may reach another one than the company kept before; another
+ * company leaves no account chosen. A company that could not be read keeps
+ * the name and country read of it before, so a US company stays one. Pure.
+ *
+ * @param array      $state         quickbooks_state_parse()
+ * @param int        $connection_id
+ * @param string     $realm         the return's realmId
+ * @param array|null $company       quickbooks_company_from_api(), null when
+ *                                  it could not be read
+ * @param int        $now
+ * @return array quickbooks_state_parse()
+ */
+function quickbooks_state_connected($state, $connection_id, $realm, $company, $now)
+{
+    $state = quickbooks_state_parse($state);
+    $realm = (string) $realm;
+
+    if (!quickbooks_realm_valid($realm)) {
+        $state = quickbooks_state_forgotten($state);
+        $state['connection_id'] = max(0, (int) $connection_id);
+
+        return quickbooks_state_parse($state);
+    }
+
+    $same = ($realm === $state['realm_id']);
+
+    if (!$same) {
+        $state['accounts'] = array();
+    }
+
+    $state['connection_id'] = max(0, (int) $connection_id);
+    $state['realm_id'] = $realm;
+    $state['connected_at'] = max(0, (int) $now);
+
+    if (is_array($company)) {
+        $state['company_name'] = (isset($company['name']) && ((string) $company['name'] !== '')) ? (string) $company['name'] : $realm;
+        $state['country'] = isset($company['country']) ? (string) $company['country'] : '';
+    } elseif (!$same || ($state['company_name'] === '')) {
+        $state['company_name'] = $realm;
+        $state['country'] = $same ? $state['country'] : '';
+    }
+
+    return quickbooks_state_parse($state);
+}
+
 /* ---------------------------------------------------------------------------
    State
    --------------------------------------------------------------------------- */
@@ -741,24 +789,16 @@ function quickbooks_after_connect($connection_id, $realm)
     $state = quickbooks_state(true);
 
     if (!quickbooks_realm_valid($realm)) {
+        // The new token may reach another company than the one kept.
+        quickbooks_state_save(quickbooks_state_connected($state, $connection_id, '', null, time()));
         $answer['warnings'][] = lang('QuickBooks did not say which company was connected. Connect it again and choose the company the site\'s sales go to.');
 
         return $answer;
     }
 
-    if ($realm !== $state['realm_id']) {
-        $state['accounts'] = array();
-    }
+    $call = quickbooks_get($connection_id, array('realm_id' => $realm, 'environment' => $state['environment']), 'companyinfo/' . $realm);
 
-    $state['connection_id'] = (int) $connection_id;
-    $state['realm_id'] = $realm;
-    $state['connected_at'] = time();
-
-    $call = quickbooks_get($connection_id, $state, 'companyinfo/' . $realm);
-    $company = $call['ok'] ? quickbooks_company_from_api($call['data']) : array('name' => '', 'country' => '');
-
-    $state['company_name'] = ($company['name'] !== '') ? $company['name'] : $realm;
-    $state['country'] = $company['country'];
+    $state = quickbooks_state_connected($state, $connection_id, $realm, $call['ok'] ? quickbooks_company_from_api($call['data']) : null, time());
 
     quickbooks_state_save($state);
 
