@@ -390,8 +390,37 @@ $contact_fields = function ($p) use ($row, $col, $field, $input) {
 // The hire page: the spaces, what comes with them, and the enquiry. A
 // space card opens it with its space chosen (?space=, at #th-hire-form).
 // What is sent opens the enquiry's own page.
+// Locations (Spaces to Hire), the general block: a card a space, its
+// picture, how many it holds, its floor area and layout, what comes in it
+// and the way to enquire about it (?space=, at #th-hire-form). A hire is
+// quoted, so the card's foot says so in place of a price a day.
 $space_cards = array();
-foreach (array_keys($spaces) as $key) $space_cards[] = $space_card($key);
+foreach ($spaces as $key => $sp) {
+    $amenities = array();
+    foreach ($sp['amenities'] as $a) {
+        $amenities[] = $el('li', '', $a, array($span($a, 'badge rounded-pill text-wrap bg-body-secondary text-body-emphasis fw-normal', lang('Text'))));
+    }
+    $space_cards[] = $col(array(
+        $el('div', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Space Card'), array(
+            $image($photo('space-' . $key, 800, 450), $sp['title'], 'card-img-top object-fit-cover pg-ratio-16x9',
+                array('width' => '800', 'height' => '450', '_attrs' => array($attr('loading', 'lazy')))),
+            $el('div', 'card-body d-flex flex-column p-4', lang('Card Body'), array(
+                $heading('h3', $sp['title'], 'h5 fw-bold mb-2'),
+                $para($sp['summary'], 'small text-body-secondary mb-3'),
+                $el('ul', 'list-unstyled d-flex flex-wrap gap-3 small fw-semibold mb-3 pg-space-facts', lang('Space Facts'), array(
+                    $th_fact('bi-people', $sp['capacity'], lang('Capacity')),
+                    $th_fact('bi-arrows-fullscreen', $sp['area'], lang('Floor Area')),
+                    $th_fact('bi-grid-3x2-gap', $sp['layout'], lang('Layout')),
+                )),
+                $el('ul', 'list-unstyled d-flex flex-wrap gap-2 mb-4', lang('Amenities'), $amenities),
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-auto pt-3 border-top', lang('Card Foot'), array(
+                    $span(lang('Quote on request'), 'small text-body-secondary', lang('Price')),
+                    $link(lang('Enquire about this space'), '{{page:hire}}?' . $query(array('space' => $sp['title'])) . '#th-hire-form', 'btn btn-sm btn-outline-primary'),
+                )),
+            )),
+        )),
+    ), '6', '3');
+}
 $hire_pages[] = array(
     'key'              => 'hire',
     'name'             => lang('venue-hire'),
@@ -412,15 +441,15 @@ $hire_pages[] = array(
     ),
     'tree'             => $page(array(
         $page_header(lang('Hire a Space'), lang('Two stages, a rehearsal room and a foyer bar, with the crew that runs our own shows. Tell us about your event and we send a quote.')),
-        $el('section', 'py-5', lang('Spaces'), array(
+        $el('section', 'py-5', lang('Locations (Spaces to Hire)'), array(
             $container(array(
-                $section_header(lang('Spaces'), lang('Choose your space')),
-                $row($space_cards, '4'),
+                $fx($section_header(lang('Spaces'), lang('Choose your space')), $fade_in),
+                $rise($row($space_cards, '4'), 120),
             )),
         ), $searchable('th-hire-spaces', lang('venue hire, rooms, auditorium, capacity, conference, meeting room, party, filming'))),
         $el('section', 'py-5 bg-body-tertiary', lang('What Comes With It'), array(
             $container(array(
-                $row(array(
+                $fx($row(array(
                     $col(array(
                         $section_header(lang('With every hire'), lang('What comes with the space')),
                         $check_list(array(
@@ -433,7 +462,7 @@ $hire_pages[] = array(
                     $col(array(
                         $para(lang('Hires fit around our performances: daytimes, Sundays and the weeks between productions are the easiest to find. A quote is free and holds the date for a week.'), 'lead mb-0'),
                     ), '', '6'),
-                ), '4', '', 'align-items-center'),
+                ), '4', '', 'align-items-center'), $fade_in),
             )),
         )),
         $el('section', 'py-5', lang('Hire Enquiry'), array(

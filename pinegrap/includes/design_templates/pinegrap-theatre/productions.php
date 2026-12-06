@@ -83,9 +83,61 @@ $th_filter_bar = function ($page_key, $label, $param, $values) use ($el, $link, 
     return $el('nav', 'd-flex flex-wrap align-items-center gap-2 mb-3', lang('Filters'), $children);
 };
 
-// The production cards of a list, in rows of three.
-$production_grid = function () use ($widget_root, $row, $loop, $production_card) {
-    return $widget_root(array($row(array($loop(array($production_card()))), '4')));
+// A production of a list as a line of the Season Playbill (the Theatre
+// block): its poster, its number on the bill (its place in the list), its
+// title linking its page, its credits, genre, run and stage, its state as
+// a pill and the way to its performances (?production=). Every value is
+// bound to the Productions form's field of the same name; the sample fills
+// the canvas.
+$th_play = function ($sample_key = 'lighthouse') use ($el, $para, $span, $link, $image, $row, $icon, $attr, $bind, $photo,
+    $productions, $production_status, $production_genre, $production_stage, $th_fact, $th_second, $th_page_link) {
+    $p = $productions[$sample_key];
+    $cell = function ($xs, $sm, $lg, $name, $children) {
+        return array('type' => 'col', 'props' => array('xs' => $xs, 'sm' => $sm, 'md' => '', 'lg' => $lg, 'xl' => '', 'xxl' => '',
+            'offsetXs' => '', 'offsetMd' => '', 'order' => '', 'cssClass' => '', '_label' => $name), 'children' => $children);
+    };
+    return $el('li', 'pg-theatre-play py-4', lang('The Production'), array(
+        $row(array(
+            $cell('4', '3', '2', lang('Poster'), array(
+                $el('span', 'pg-field-value d-block', lang('Picture Frame'), array(
+                    $image($photo('production-' . $sample_key, 400, 600), $p['title'], 'pg-theatre-poster',
+                        array('_bindings' => array('src' => 'photo_1', 'alt' => 'title'), '_attrs' => array($attr('loading', 'lazy')))),
+                )),
+            )),
+            $cell('8', '9', '10', lang('Text'), array(
+                $el('div', 'd-flex flex-column flex-lg-row gap-3 gap-lg-4', lang('The Production'), array(
+                    $para('1', 'pg-theatre-no mb-0', $bind('__loop_index')),
+                    $el('div', 'flex-grow-1', lang('Text'), array(
+                        $el('h3', 'h2 mb-1', lang('Production Title'), array(
+                            $link($p['title'], '#', 'link-body-emphasis text-decoration-none', array(),
+                                array('_bindings' => array('text' => 'title', 'href' => 'form_item_view'))),
+                        )),
+                        $para($p['credits'], 'text-body-secondary mb-3 pg-hide-if-empty', $bind('credits')),
+                        $el('ul', 'list-unstyled d-flex flex-wrap gap-3 small mb-0', lang('Details'), array(
+                            $th_fact('bi-mask', $production_genre($sample_key), lang('Genre'), $bind('genre')),
+                            $th_fact('bi-calendar3', $p['run'], lang('Run Dates'), $bind('run')),
+                            $th_fact('bi-geo-alt', $production_stage($sample_key), lang('Theatre Stage'), $bind('stage')),
+                        )),
+                    )),
+                    $el('div', 'd-flex flex-column align-items-lg-end gap-3 flex-shrink-0', lang('Tickets'), array(
+                        $el('span', 'badge rounded-pill border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2 align-self-start align-self-lg-end', lang('Status'), array(
+                            $icon('bi-play-circle', 'text-primary-emphasis'),
+                            $span($production_status($sample_key), '', lang('Status'), $bind('status')),
+                        )),
+                        $th_second(lang('Dates and Tickets'), '#', 'btn-sm', $th_page_link('whats_on', array('production' => 'reference_code'))),
+                    )),
+                )),
+            )),
+        ), '3', '', 'g-lg-4 align-items-start'),
+    ));
+};
+
+// The productions of a list as the Season Playbill's bill, one line each,
+// coming in one after another as the list scrolls into view.
+$production_grid = function () use ($widget_root, $el, $loop, $rise, $th_play) {
+    return $widget_root(array(
+        $rise($el('ol', 'pg-theatre-bill', lang('Productions'), array($loop(array($th_play())))), 120),
+    ));
 };
 
 // ── Pages ───────────────────────────────────────────────────────────────
@@ -100,10 +152,14 @@ $production_pages[] = array(
     'meta_description' => lang('The productions playing now at the theatre, the ones coming to the stage and the ones of past seasons.'),
     'tree'             => $page(array(
         $page_header(lang('The Season'), lang('What is playing now, what is coming to the stage and what we have shown before. Choose a state or a genre to narrow the list.')),
-        $el('section', 'py-5', lang('The Season'), array(
+        // Theatre (Season Playbill): the bill of the productions, read
+        // from the Productions collection, under the filters.
+        $el('section', 'py-5', lang('Theatre (Season Playbill)'), array(
             $container(array(
-                $th_filter_bar('season', lang('Show'), 'status', $production_statuses),
-                $el('div', 'mb-4', lang('Filters'), array($th_filter_bar('season', lang('Genre'), 'genre', $genre_titles))),
+                $fx($el('div', 'mb-4', lang('Filters'), array(
+                    $th_filter_bar('season', lang('Show'), 'status', $production_statuses),
+                    $th_filter_bar('season', lang('Genre'), 'genre', $genre_titles),
+                )), $fade_in),
                 $widget('season_list'),
             )),
         ), $searchable('th-season', lang('what\'s on, shows, plays, current, upcoming, past, programme'))),
@@ -130,6 +186,7 @@ $production_pages[] = array(
                 $widget('production_performances'),
             )),
         )),
+        $th_seats('th-production-seats', lang('seats, prices, stalls, circle, balcony, seat plan'), 'py-5 bg-body-tertiary'),
         $comments_section(lang('Comments'), 'production_comments'),
     )),
 );
@@ -317,36 +374,68 @@ $production_widgets['production_detail'] = array(
                 $para($production_not_found, 'text-body-secondary mb-4', $bind('not_found')),
                 $link(lang('The Whole Season'), '{{page:season}}', 'btn btn-primary px-4'),
             ), $show_when('record_not_found')),
-            $el('article', '', lang('Production Details'), array(
-                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
-                    $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-primary text-decoration-none', lang('Link'), array(
-                        $icon('bi-arrow-left'),
-                        $span(lang('The Whole Season'), '', lang('Link Text')),
-                    ), array('href' => '{{page:season}}')),
-                    $edit_button(),
-                )),
-                $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-2', lang('Genre and Status'), array(
-                    $span($production_genre($production_sample_key), 'pth-eyebrow small text-uppercase fw-semibold text-primary', lang('Genre'), $bind('genre')),
-                    $status_badge($production_status($production_sample_key)),
-                )),
-                $heading('h1', $production_sample['title'], 'pth-display display-5 mb-2', $bind('title')),
-                $para($production_sample['summary'], 'lead text-body-secondary mb-3', $bind('summary')),
-                $production_facts($production_sample_key, 'list-unstyled d-flex flex-wrap gap-3 text-body-secondary mb-2'),
-                $para($production_sample['credits'], 'small fw-semibold mb-4 pg-hide-if-empty', $bind('credits')),
+        )),
+        $el('article', '', lang('Production Details'), array(
+            // Theatre (Curtain Up): the production on a dark band, its
+            // main photo on the stage whose drapes draw back as the page
+            // opens.
+            $el('section', 'py-5 bg-body text-body overflow-hidden', lang('Theatre (Curtain Up)'), array(
+                $container(array(
+                    $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-4', lang('Toolbar'), array(
+                        $el('a', 'd-inline-flex align-items-center gap-1 small fw-semibold link-body-emphasis text-decoration-none', lang('Link'), array(
+                            $icon('bi-arrow-left'),
+                            $span(lang('The Whole Season'), '', lang('Link Text')),
+                        ), array('href' => '{{page:season}}')),
+                        $edit_button(),
+                    )),
+                    $row(array(
+                        $col(array($fx($el('div', '', lang('Hero Text'), array(
+                            $el('div', 'd-flex flex-wrap align-items-center gap-2 mb-3', lang('Genre and Status'), array(
+                                $span($production_genre($production_sample_key), 'small text-uppercase fw-semibold text-body-secondary', lang('Genre'), $bind('genre')),
+                                $el('span', 'badge rounded-pill border bg-body text-body-emphasis fw-semibold d-inline-flex align-items-center gap-2 px-3 py-2', lang('Status'), array(
+                                    $icon('bi-play-circle', 'text-primary-emphasis'),
+                                    $span($production_status($production_sample_key), '', lang('Status'), $bind('status')),
+                                )),
+                            )),
+                            $heading('h1', $production_sample['title'], 'pg-display-xl mb-3', $bind('title')),
+                            $para($production_sample['credits'], 'fs-5 text-body-emphasis mb-3 pg-hide-if-empty', $bind('credits')),
+                            $para($production_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
+                            $el('ul', 'list-unstyled d-flex flex-wrap gap-3 gap-lg-4 small mb-4', lang('Production Facts'), array(
+                                $th_fact('bi-calendar-range', $production_sample['run'], lang('Run Dates'), $bind('run')),
+                                $th_fact('bi-geo-alt', $production_stage($production_sample_key), lang('Theatre Stage'), $bind('stage')),
+                                $th_fact('bi-clock', $production_sample['length'], lang('Running Time'), $bind('running_time')),
+                                $th_fact('bi-person-check', $production_sample['age'], lang('Age Guidance'), $bind('age_guidance')),
+                            )),
+                            $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
+                                // Opens the performances of this production
+                                // (?production=).
+                                $link(lang('See the Dates'), '#', 'btn btn-primary btn-lg px-4', array(),
+                                    $th_page_link('whats_on', array('production' => 'reference_code'))),
+                                // Opens the season on this production's
+                                // genre (?genre=).
+                                $th_second(lang('More shows like this'), '#', 'btn-lg', $th_page_link('season', array('genre' => 'genre'))),
+                            )),
+                        )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800))), '', '6'),
+                        $col(array($th_stage($el('span', 'pg-field-value d-block', lang('Picture Frame'), array(
+                            $image($photo('production-' . $production_sample_key, 1200, 900), lang('Main Photo'), '',
+                                array('_bindings' => array('src' => 'photo_1', 'alt' => 'title'))),
+                        )))), '', '6'),
+                    ), '4', '', 'g-lg-5 align-items-center'),
+                ), 'py-lg-4'),
+            ), array('_attrs' => array($attr('data-bs-theme', 'dark')))),
+            $container(array(
                 $row(array(
                     $col(array(
-                        $optional_image('photo_1', 'title', 'object-fit-cover', 'ratio ratio-4x3 mb-4',
-                            $photo('production-' . $production_sample_key, 1200, 900), lang('Main Photo')),
-                        $el('div', 'pg-hide-if-empty mb-4', lang('Cast and Creative Team'), array(
+                        $fx($el('div', 'pg-hide-if-empty mb-4', lang('Cast and Creative Team'), array(
                             $heading('h2', lang('Cast and creative team'), 'pth-display h4 mb-2'),
                             $el('div', 'pg-field-value lh-lg', lang('Value'), array(), array_merge(array('text' => $details_text($production_sample['cast'])), $bind('cast'))),
-                        )),
-                        $row(array(
+                        )), $fade_in),
+                        $rise($row(array(
                             $col(array($optional_image('photo_2', 'title', 'object-fit-cover', 'ratio ratio-4x3',
                                 $photo('production-' . $production_sample_key . '-2', 1200, 900), lang('Second Photo'))), '6'),
                             $col(array($optional_image('photo_3', 'title', 'object-fit-cover', 'ratio ratio-4x3',
                                 $photo('production-' . $production_sample_key . '-3', 1200, 900), lang('Third Photo'))), '6'),
-                        ), '3'),
+                        ), '3')),
                     ), '', '8'),
                     $col(array(
                         $el('aside', 'card border-0 bg-body-tertiary', lang('Box Office Card'), array(
@@ -354,21 +443,13 @@ $production_widgets['production_detail'] = array(
                                 $heading('h2', lang('Book your seats'), 'pth-display h5 mb-3'),
                                 $hours_list('mb-3'),
                                 $para($theatre['phone'], 'fw-semibold mb-3'),
-                                // Opens the performances of this production
-                                // (?production=).
-                                $link(lang('See the Dates'), '#', 'btn btn-primary w-100 mb-2', array(),
-                                    $th_page_link('whats_on', array('production' => 'reference_code'))),
-                                $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-outline-secondary w-100 mb-2'),
-                                // Opens the season on this production's
-                                // genre (?genre=).
-                                $link(lang('More shows like this'), '#', 'btn btn-link w-100', array(),
-                                    $th_page_link('season', array('genre' => 'genre'))),
+                                $link(lang('Plan Your Visit'), '{{page:visit}}', 'btn btn-secondary w-100'),
                             )),
                         )),
                     ), '', '4'),
-                ), '4', '', 'g-lg-5 mb-4'),
-            ), $show_when('record_found')),
-        ), 'py-5'),
+                ), '4', '', 'g-lg-5'),
+            ), 'py-5'),
+        ), $show_when('record_found')),
     )),
 );
 
