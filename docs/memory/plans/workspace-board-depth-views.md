@@ -13,10 +13,11 @@ description: Plan workspace-board-depth: BD11 and BD14 the Board tab's "Timeline
 - Drawn: `workspace/workspace-board-depth-timeline-drawing.md`; the owner opened it on 2026-12-06 (`workflow/decisions-made-workspace-61.md`).
 
 ## What does BD12 add (a share link of the board)?
-- Owner (2026-12-06, `workflow/decisions-made-workspace-62.md`): built in 2026.11.0. Not free yet: the line is marked once its drawing and the switch's column are answered (`workspace-board-depth-rules.md`).
-- A share link of kind `board` (`workspace/share-links.md`): `board` added to `ws_share_links.kind`, approved. Its page shows the board's columns and cards read-only: title, column, labels, due chip, progress; no people's names unless a switch of the link says so, no description, notes, files or tagged records.
-- Made from the Board tab's menu by who may share in the channel; the days, revoking and the count of opens are the share links' own.
-- A security step of its own before the ready label: what the page answers to a guessed token, an expired link, a private channel, a task of an agent channel.
+- Owner (2026-12-06, `workflow/decisions-made-workspace-62.md`): built in 2026.11.0, as drawn: `workspace/workspace-board-depth-fields-share-drawing.md`, boards E, F and G.
+- One schema step, both approved: the value `board` in `ws_share_links.kind` and the column `show_people` TINYINT(1) NOT NULL DEFAULT 0. A board's row: `channel_id` the channel, `message_id` 0, `item_id` the channel's id.
+- Made from the board's "⋯" menu, "Share the board…", by who may post in an agent channel and in any other channel by who manages it. One open link a board; the days, taking back, the count of opens, the channel's limit of open links and the line written in the conversation are the share links' own (`workspace/share-links.md`). API and MCP: a route beside the share links' own, with the same checks.
+- The page (`workspace_share.php`): the board's columns and cards, read only. A card shows its number, title, labels, due chip and steps bar; faces only with `show_people`; never the description, notes, files, cover, priority, a field's value or tagged records. Every fault is the share links' one line and status; their headers stay.
+- A security step of its own before the ready label, named in the PR: what the page answers to a guessed token, an ended link, a link taken back, an archived channel, a private channel; that with the switch off no name, face or user id stands in the page's source, and that no file address or record id beyond a task's number does.
 
 ## What does BD13 do (close-out)?
 - Moves the lasting rules into `docs/memory/workspace/` under the prefix `workspace-board-` with an overview file, corrects the files this plan made stale (`workspace-channel-board-tab.md`, `-look.md`, `workspace-task-read-page.md`, `workspace-my-tasks-board.md`), and deletes the plan files. The drawing stays.
