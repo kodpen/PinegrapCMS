@@ -1168,6 +1168,7 @@
     "Line {var:1} carries {var:2}, a tax other than VAT. The ERP keeps VAT only, so this invoice has to be entered by hand.": "{var:1}. satırda KDV dışında bir vergi var: {var:2}. ERP yalnız KDV'yi tutar; bu fatura elle girilmeli.",
     "Line {var:1} needs a description.": "{var:1}. satır için açıklama gerekli.",
     "Line {var:1} needs a quantity greater than zero.": "{var:1}. satır için sıfırdan büyük bir miktar gerekli.",
+    "Line {var:1} of the file has the same name; a name can be used once in a file.": "Dosyanın {var:1}. satırı aynı adı taşıyor; bir ad bir dosyada bir kez kullanılabilir.",
     "Line {var:1}: VAT withholding needs VAT on the line.": "{var:1}. satır: KDV tevkifatı için satırda KDV olmalı.",
     "Line {var:1}: enter the unit price as a number.": "Satır {var:1}: birim fiyatı sayı olarak girin.",
     "Line {var:1}: the VAT rate must be between 0 and 100.": "{var:1}. satır: KDV oranı 0 ile 100 arasında olmalı.",
