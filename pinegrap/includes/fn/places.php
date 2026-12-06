@@ -434,6 +434,10 @@ function pg_places_client_list($pack, $rows, $country = 'TR')
  * without a connection or a pack. Printed by pg_ship_to_district_script() and
  * by the forms that mark their box (pg_places_input_attrs()).
  *
+ * A pick list's option value is a states row's code or id, never read as a
+ * plate number (an id of 10 is no Balıkesir); a typed plate in a text box
+ * names its province.
+ *
  * It hooks every <prefix>city text box with a <prefix>country control
  * (<prefix>state or <prefix>state_id the province), unless its form marks a
  * box with data-pg-place-country (on the box or an element around it): then
@@ -502,8 +506,8 @@ function fire(el,t){el.dispatchEvent(new Event(t,{bubbles:true}));}
 function items(cc){if(!idx[cc]){var a=[],L=C.packs[cc].list;Object.keys(L).forEach(function(k){L[k].d.split("|").forEach(function(d){a.push({d:d,k:k,f:fold(d)});});});idx[cc]=a;}return idx[cc];}
 function packOf(v){for(var cc in C.packs){if(C.packs[cc].codes.indexOf(v)!==-1)return cc;}return "";}
 function field(f,name){var s=name?f.elements[name]:null;if(s&&!s.tagName&&s.length){s=Array.prototype.filter.call(s,function(x){return !x.hidden&&!x.disabled;})[0];}return s||null;}
-function prov(L,s){if(!s||!s.value)return "";var v=fold(s.tagName==="SELECT"&&s.selectedIndex>=0?s.options[s.selectedIndex].text:s.value),w=fold(s.value),k;
-for(k in L){var p=L[k];if(fold(p.n)===v||(p.s&&fold(p.s)===v)||(p.c&&fold(p.c)===w)||fold(k)===w)return k;}return "";}
+function prov(L,s){if(!s||!s.value)return "";var b=s.tagName==="SELECT",v=fold(b&&s.selectedIndex>=0?s.options[s.selectedIndex].text:s.value),w=fold(s.value),k;
+for(k in L){var p=L[k];if(fold(p.n)===v||(p.s&&fold(p.s)===v)||(p.c&&fold(p.c)===w)||(!b&&fold(k)===w))return k;}return "";}
 function setState(s,p){var i,o;if(!s||!p)return;
 if(s.tagName==="SELECT"){for(i=0;i<s.options.length;i++){o=s.options[i];if(o.value!==""&&((p.c&&o.value===p.c)||fold(o.text)===fold(p.s||p.n)||fold(o.text)===fold(p.n))){if(s.value!==o.value){s.value=o.value;fire(s,"change");}return;}}}
 else if(fold(s.value)!==fold(p.n)&&(!p.s||fold(s.value)!==fold(p.s))){s.value=p.n;fire(s,"input");fire(s,"change");}}
