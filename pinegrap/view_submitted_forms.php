@@ -52,6 +52,11 @@ $filter = (isset($_REQUEST['filter']) && is_string($_REQUEST['filter'])) ? $_REQ
 
 // store all values collected in request to session
 foreach ($_REQUEST as $key => $value) {
+    // The toggle is left to pg_submitted_form_list_advanced_toggle() below.
+    if ($key === 'advanced_filters') {
+        continue;
+    }
+
     // if the value is a string or this is the custom forms array then add it to the session
     // we have to do this check because cookie arrays are sometimes included in the $_REQUEST array,
     // for certain php.ini settings
@@ -68,11 +73,13 @@ foreach ($_REQUEST as $key => $value) {
     }
 }
 
-// if advanced filters value was passed in the query string, turn them on or
-// off before the defaults below, so the checked custom forms start out filled
-if (isset($_REQUEST['advanced_filters']) == true) {
-    $_SESSION['software']['forms']['view_submitted_forms']['advanced_filters'] = ($_REQUEST['advanced_filters'] == 'true');
-}
+// The advanced filters turned on or off from the query string, before the
+// defaults below, so the checked custom forms start out from the form picked
+// meanwhile (pg_submitted_form_list_advanced_toggle()).
+$_SESSION['software']['forms']['view_submitted_forms'] = pg_submitted_form_list_advanced_toggle(
+    (array) ($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
+    (isset($_REQUEST['advanced_filters']) && is_string($_REQUEST['advanced_filters'])) ? $_REQUEST['advanced_filters'] : null
+);
 
 // The list's filters, its folder rule and its rows are shared with the list
 // table driver's rows action (includes/fn/submitted_form_list.php).
