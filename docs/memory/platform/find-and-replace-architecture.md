@@ -45,4 +45,6 @@ Each entry of the `$all_table_defs` array has these fields:
 ## What keeps the form?
 - The Scope boxes are liveform fields (ticked by default only on a first draw), so a refused search comes back with the boxes the user ticked (#5879).
 - The results screen does not clear the liveform session (the back arrow opens the same search) and has its own Find & Replace button posting the same values. Both Find & Replace buttons ask first (`data-confirm-content`).
-- A replace sets each table's `touch` columns, so the lists' Last Modified shows the changed rows (#5883). Submitted form rows have none.
+- A replace sets each table's `touch` columns, so the lists' Last Modified shows the changed rows (#5883). A changed submission sets `forms.last_modified_*` once and a collection item gets a revision (#13975).
+- Page Styles leaves out visual designs: the tree draws their code on every designer save (#13975).
+- Audit lines: one per product and per shared component; the other tables none.
