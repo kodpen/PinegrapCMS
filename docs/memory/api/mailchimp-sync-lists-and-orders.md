@@ -1,6 +1,6 @@
 ---
 name: mailchimp-sync-lists-and-orders
-description: MailChimp sync of the general job: lists read page by page, a title for every product and variant, orders with no line or already in MailChimp marked synced (PR #13963)
+description: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box
 module: mailchimp_sync
 ---
 
@@ -17,7 +17,12 @@ module: mailchimp_sync
 - An order whose post MailChimp refuses with 400 while it already has it (a run stopped between post and mark): a quiet `GET …/orders/<id>` finds it and it is marked synced; before, every later run stopped at it.
 - A 400 "Invalid Resource" (an address MailChimp rejects) still sets `orders.mailchimp_sync_error`.
 
+## Which opt-in does an order send to MailChimp?
+- `customer.opt_in_status` is `pg_mailchimp_opt_in_status()`: true only when the order's own box was ticked (`orders.opt_in`) and the address's newest `contacts` row is not opted out.
+- Before, the newest contact was read first and the order only without one; a contact made without the question starts at `contacts.opt_in` 1, so an unticked order went out as subscribed.
+- Architect (2026-12-06): built this way so nobody is reported to a third party as subscribed without having said so; a later opt-out on the site still wins (`workflow/decisions-made-product-178.md`).
+
 ## How does a site opt-out reach MailChimp?
-- It does not: only `customer.opt_in_status` of an order is sent, which MailChimp applies to new members only. Open for a decision: issue #13968.
+- Only through `opt_in_status`, which MailChimp applies to new members only; a member already in the audience keeps its status. Pushing the opt-out as a member status waits for the owner (issue #13968, first question).
 
 Tests: `tests/mailchimp_sync_test.php`. Running flag: `api/mailchimp-sync-running-claim.md`.
