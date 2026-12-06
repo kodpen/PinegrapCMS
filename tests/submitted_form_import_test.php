@@ -61,3 +61,23 @@ function test_submitted_form_import_refuses_a_binned_form()
 	pg_assert_true(strpos($source, 'pg_submitted_form_list_options(pg_submitted_form_live_forms(pg_submitted_form_list_custom_forms()))') !== false, 'the picker leaves out forms in the Recycle Bin');
 	pg_assert_true(strpos($source, 'pg_submitted_form_add_refusal(') !== false, 'a posted form in the Recycle Bin is refused');
 }
+
+function test_submitted_form_import_keeps_an_option_value_with_a_comma()
+{
+	$group = array('type' => 'check box', 'multiple' => 0, 'kind' => '', 'options' => array('Red, dark', 'Blue', 'Green,light'));
+
+	pg_assert_same(array('Red, dark'), pg_submitted_form_import_values('Red, dark', $group)['values'], 'one option holding a comma');
+	pg_assert_same(array('Red, dark', 'Blue'), pg_submitted_form_import_values('Red, dark, Blue', $group)['values'], 'as the export joins two ticked boxes');
+	pg_assert_same(array('Blue', 'Green,light'), pg_submitted_form_import_values('Blue, Green,light', $group)['values'], 'an option without a space after its comma');
+	pg_assert_same(array('Blue', 'Other'), pg_submitted_form_import_values('Blue, Other', $group)['values'], 'a value of no option is still its own item');
+
+	$list = array('type' => 'pick list', 'multiple' => 1, 'kind' => '', 'options' => array('Ankara, Çankaya', 'İzmir'));
+	pg_assert_same(array('İzmir', 'Ankara, Çankaya'), pg_submitted_form_import_values('İzmir, Ankara, Çankaya', $list)['values'], 'a multiple pick list');
+
+	pg_assert_same(array('a, b'), pg_submitted_form_import_values('a, b', array('type' => 'pick list', 'multiple' => 0, 'options' => array()))['values'], 'a single pick list keeps the cell');
+}
+
+function test_submitted_form_import_screen_passes_the_options()
+{
+	pg_assert_true(strpos(submitted_form_import_test_source(), "pg_submitted_form_option_values(\$field_id)") !== false, 'the field\'s option values are read');
+}

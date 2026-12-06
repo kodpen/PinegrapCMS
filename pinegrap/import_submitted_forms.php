@@ -34,6 +34,8 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
 // The custom form picker's labels and the import's column and cell rules.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+// pg_submitted_form_option_values(): a field's option values.
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 // How a cell becomes a field's values.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 $liveform = new liveform('import_submitted_forms');
@@ -283,8 +285,13 @@ if (!$_POST) {
                 $field_id = $row['id'];
                 $mapped_field_ids[$field_id] = true;
                 
+                // A check box group's or multiple pick list's option values
+                // keep an option holding a comma one item.
+                $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list')) ? pg_submitted_form_option_values($field_id) : array();
+
                 $fields[] =
                     array(
+                        'options' => $options,
                         'id' => $field_id,
                         'name' => $row['name'],
                         'type' => $row['type'],
@@ -394,7 +401,7 @@ if (!$_POST) {
                         $kind = $rows_kinds[(int) $field['id']] ?? array();
                         $read = pg_submitted_form_import_values(
                             $row[$key] ?? '',
-                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? '')),
+                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options']),
                             function ($code) use ($kind) {
                                 return pg_submitted_form_import_choice_exists($kind, $code);
                             });

@@ -25,7 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * but for $exists.
  *
  * @param mixed         $cell
- * @param array         $field  'type', 'multiple', 'kind' (pg_coll_field_kinds()' kind or '')
+ * @param array         $field  'type', 'multiple', 'kind' (pg_coll_field_kinds()' kind or ''),
+ *                              'options' (the option values, pg_submitted_form_option_values())
  * @param callable|null $exists code => whether the field may name it; null for a field that names nothing
  * @return array 'values' => list of strings, 'problem' => '' | 'date' | 'choice'
  */
@@ -46,7 +47,7 @@ function pg_submitted_form_import_values($cell, $field, $exists = null)
         ((($type === 'pick list') && ((int) ($field['multiple'] ?? 0) === 1)) || ($type === 'check box'))
         && (mb_strpos($data, ',') !== false)
     ) {
-        $values = array_map('trim', explode(',', $data));
+        $values = pg_submitted_form_import_split($data, (array) ($field['options'] ?? array()));
     }
 
     // A reference, product or page field names a record, product or page
@@ -112,4 +113,41 @@ function pg_submitted_form_import_choice_exists($kind, $code)
     }
 
     return $cache[$key] = $found;
+}
+
+/**
+ * The items of a check box group's or multiple pick list's cell, which the
+ * export joins with ', '. An option whose value holds a comma stays one
+ * item: the longest run of pieces that is an option's value is taken
+ * first, and a piece of no option is an item of its own. Pure.
+ *
+ * @param string $cell
+ * @param array  $options the field's option values
+ * @return array of trimmed strings
+ */
+function pg_submitted_form_import_split($cell, $options)
+{
+    $known = array();
+    foreach ($options as $option) {
+        $known[trim((string) $option)] = true;
+    }
+
+    $parts = explode(',', (string) $cell);
+    $count = count($parts);
+    $values = array();
+
+    for ($start = 0; $start < $count; $start += $take) {
+        $take = 1;
+
+        for ($length = $count - $start; $length > 1; $length--) {
+            if (isset($known[trim(implode(',', array_slice($parts, $start, $length)))])) {
+                $take = $length;
+                break;
+            }
+        }
+
+        $values[] = trim(implode(',', array_slice($parts, $start, $take)));
+    }
+
+    return $values;
 }
