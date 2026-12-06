@@ -3147,7 +3147,10 @@ function ws_change_show($type, $name, $value, $limit = 300)
 
             return empty($lines) ? lang('(empty)') : implode(', ', $lines);
 
+        // A page's texts as the visitor reads them, markup dropped.
         case 'words':
+            return ws_assist_pt_show($value, $limit);
+
         case 'texts':
             $count = count(array_filter((array) $value, 'strlen'));
 

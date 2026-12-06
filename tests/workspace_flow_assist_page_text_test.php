@@ -188,3 +188,9 @@ function test_workspace_flow_assist_review_line()
 	pg_assert_true(($line[0] !== '') && ($line[1] !== '') && ($line[0] !== $line[1]), 'the old date and the new one');
 	pg_assert_same(array(), ws_assist_rd_line(array(array('name' => 'title', 'from' => 'a', 'to' => 'b'))), 'no date, no line');
 }
+
+function test_workspace_flow_assist_page_text_show()
+{
+	pg_assert_same('Since 2017 · Our six & more', ws_assist_pt_show(array('b:text' => 'Our <a href="/t">six</a> &amp; more', 'a:text' => 'Since  2017')), 'the words as read, markup dropped');
+	pg_assert_same('Since…', ws_assist_pt_show(array('a:text' => 'Since 2017'), 6), 'cut at the limit');
+}

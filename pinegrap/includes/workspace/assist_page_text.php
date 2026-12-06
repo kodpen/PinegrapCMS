@@ -349,6 +349,32 @@ function ws_assist_pt_keeps($from, $to)
 }
 
 /**
+ * A change's texts as one line: each as the visitor reads it (tags
+ * dropped, entities read), joined with " · ", cut at $limit characters.
+ * Pure.
+ *
+ * @param mixed $value key => text
+ * @param int   $limit
+ * @return string
+ */
+function ws_assist_pt_show($value, $limit = 300)
+{
+    $texts = array();
+
+    foreach (ws_assist_pt_map($value) as $text) {
+        $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+
+        if ($text !== '') {
+            $texts[] = $text;
+        }
+    }
+
+    $line = implode(' · ', $texts);
+
+    return (mb_strlen($line) > (int) $limit) ? rtrim(mb_substr($line, 0, max(1, (int) $limit - 1))) . '…' : $line;
+}
+
+/**
  * Reads a page's words into its row for the kind (__words), none for a page
  * that is not a design page.
  *
