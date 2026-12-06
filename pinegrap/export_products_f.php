@@ -468,9 +468,18 @@ function pg_products_export_column_letter($index)
 // The control characters go first. A product description that has picked up a
 // stray 0x0B somewhere in twenty years of edits is legal in a CSV and illegal
 // in XML, and a single one of them makes the whole workbook refuse to open.
+// So do bytes that are no UTF-8 (an old Latin-1 row) and the two
+// noncharacters U+FFFE and U+FFFF: the first are replaced, the others dropped.
 function pg_products_export_xml($value)
 {
-    $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', (string) $value);
+    $value = (string) $value;
+
+    if (preg_match('//u', $value) !== 1) {
+        $value = function_exists('mb_scrub') ? mb_scrub($value, 'UTF-8') : mb_convert_encoding($value, 'UTF-8', 'UTF-8'); // phpcs:ignore PHPCompatibility.FunctionUse.NewFunctions.mb_scrubFound -- guarded by function_exists()
+    }
+
+    $value = str_replace(array("\xEF\xBF\xBE", "\xEF\xBF\xBF"), '', $value);
+    $value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $value);
 
     return str_replace(
         array('&', '<', '>'),
