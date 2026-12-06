@@ -5703,6 +5703,7 @@
     "Starts with whsec_. Add the webhook address above in the Stripe Dashboard and copy its signing secret here; without it Stripe's messages are refused.": "whsec_ ile başlar. Yukarıdaki webhook adresini Stripe panelinde ekleyin ve imzalama anahtarını buraya kopyalayın; anahtar olmadan Stripe'ın mesajları reddedilir.",
     "Starts with whsec_. Without it Stripe's messages are refused.": "whsec_ ile başlar. Bu olmadan Stripe'ın mesajları reddedilir.",
     "Starts your timer on a task, stopping the one that runs; /timer stop stops it and keeps the time.": "Bir görevde süre sayacınızı başlatır, çalışanı durdurur; /süre dur sayacı durdurur ve süreyi kaydeder.",
+    "Starts {var:1}": "Başlangıç {var:1}",
     "Startup": "Girişim",
     "Startup Awards": "Girişim Ödülleri",
     "Stat": "Rakam",

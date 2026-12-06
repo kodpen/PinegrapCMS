@@ -768,7 +768,32 @@
                 data: self.data,
                 scale: prefs.scale,
                 state: self.timeline,
-                open: function (item) { openCard(self, item); }
+                open: function (item) { openCard(self, item); },
+                // A bar moved: saved as the board's date column saves, the
+                // newest copy of a repeating task asking about the copies
+                // after it; putBack when nothing was saved.
+                move: function (request, putBack) {
+                    function go(series) {
+                        if (series) {
+                            request.data.series = series;
+                        }
+
+                        k.moveTask(request.data, false, reload, request.action, null, putBack);
+                    }
+
+                    if (!request.series) {
+                        go('');
+                        return;
+                    }
+
+                    k.askSeries().then(function (series) {
+                        if (series) {
+                            go(series);
+                        } else {
+                            putBack();
+                        }
+                    });
+                }
             });
             return;
         }
