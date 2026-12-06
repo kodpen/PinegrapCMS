@@ -99,7 +99,7 @@ $standard_pages[] = array(
                                 $span(lang('Follow the answer in your inbox'), '', lang('Text')),
                             )),
                             $para(lang('Your message becomes a conversation: the page that opens after you send it, and your inbox, show our answers, and you can write back there. If you have no account yet, one is opened for you.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                            $link(lang('Open my inbox'), '{{page:inbox}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '5'),
                 ), '4', '', 'g-lg-5'),
@@ -205,11 +205,11 @@ $standard_pages[] = array(
                                 $span(lang('A question for the charity?'), '', lang('Text')),
                             )),
                             $para(lang('Write to us from the contact page; your message and our answers stay here, in one conversation.'), 'small text-body-secondary mb-3'),
-                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-pill'),
+                            $link(lang('New message'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Requests Note'), array(
                             $para(lang('Messages about a pledge or your volunteering are written under the pledge or the offer itself.'), 'small text-body-secondary mb-3'),
-                            $link(lang('My Volunteering'), '{{page:my_volunteering}}', 'btn btn-sm btn-outline-primary rounded-pill'),
+                            $link(lang('My Volunteering'), '{{page:my_volunteering}}', 'btn btn-sm btn-outline-primary'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -271,7 +271,7 @@ $standard_pages[] = array(
                         $el('div', 'p-4 rounded-4 border', lang('Still Need Help'), array(
                             $heading('h2', lang('Still need help?'), 'h5 fw-semibold mb-2'),
                             $para(lang('Write to us from the contact page; the answer comes to your inbox on this site.'), 'small text-body-secondary mb-3'),
-                            $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-primary rounded-pill'),
+                            $link(lang('Write to Us'), '{{page:contact}}', 'btn btn-sm btn-primary'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -472,7 +472,7 @@ $standard_widgets = array(
                             $icon('bi-journal-x', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Post not found'), 'h3 fw-semibold mt-3'),
                             $para(lang('This post could not be found. It may have been removed.'), 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the News'), '{{page:blog}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to the News'), '{{page:blog}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('article', '', lang('Post'), array(
                             $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3', lang('Toolbar'), array(
@@ -591,7 +591,7 @@ $standard_widgets = array(
                             $icon('bi-chat-left-dots', 'display-5 text-body-tertiary'),
                             $heading('h2', lang('Conversation not found'), 'h3 fw-semibold mt-3'),
                             $para($conversation_missing, 'text-body-secondary mb-4', $bind('not_found')),
-                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary rounded-pill px-4'),
+                            $link(lang('Back to the inbox'), '{{page:inbox}}', 'btn btn-primary px-4'),
                         ), $show_when('record_not_found')),
                         $el('div', '', lang('Conversation'), array(
                             $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(

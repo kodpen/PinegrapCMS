@@ -181,8 +181,8 @@ $volunteer_pages[] = array(
                             $heading('h2', lang('Your shifts are in your account'), 'h5 fw-semibold mb-2'),
                             $para(lang('Sign in with the address you applied from: My Account lists your coming shifts and the ones open to you. No account? We can also e-mail you a sign-up link.'), 'small text-body-secondary mb-3'),
                             $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
-                                $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary rounded-pill px-4'),
-                                $link(lang('Apply to volunteer'), '{{page:volunteer}}', 'btn btn-outline-primary rounded-pill px-4'),
+                                $link(lang('My Account'), '{{page:my_account}}', 'btn btn-primary px-4'),
+                                $link(lang('Apply to volunteer'), '{{page:volunteer}}', 'btn btn-outline-primary px-4'),
                             )),
                         ), array('_fx' => array('effect' => 'fade', 'trigger' => 'view'))),
                         $para(lang('We never ask for a health report. Calls for a short-handed shift come only between 09:00 and 20:00, and only for shifts that fit you.'), 'small text-body-secondary mt-3 mb-0'),

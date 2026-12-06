@@ -40,7 +40,7 @@ $request_aside = function ($steps, $box_title, $box_text, $box_link_text, $box_k
         $el('div', 'p-4 rounded-4 border', $box_title, array(
             $heading('h2', $box_title, 'h5 fw-semibold mb-2'),
             $para($box_text, 'small text-body-secondary mb-3'),
-            $link($box_link_text, '{{page:' . $box_key . '}}', 'btn btn-sm btn-outline-primary rounded-pill px-3'),
+            $link($box_link_text, '{{page:' . $box_key . '}}', 'btn btn-sm btn-outline-primary px-3'),
         )),
     );
 };
@@ -79,7 +79,7 @@ $request_my_page = function ($title, $lead, $list_widget, $new_title, $new_text,
                                 $span($new_title, '', lang('Text')),
                             )),
                             $para($new_text, 'small text-body-secondary mb-3'),
-                            $link($new_link_text, '{{page:' . $new_key . '}}', 'btn btn-sm btn-primary rounded-pill px-3'),
+                            $link($new_link_text, '{{page:' . $new_key . '}}', 'btn btn-sm btn-primary px-3'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -167,7 +167,7 @@ $request_record_view = function ($icon_name, $missing_title, $missing_text, $bac
                         $icon($icon_name, 'display-5 text-body-tertiary'),
                         $heading('h2', $missing_title, 'h3 fw-semibold mt-3'),
                         $para($missing_text, 'text-body-secondary mb-4', $bind('not_found')),
-                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary rounded-pill px-4'),
+                        $link($back_text, '{{page:' . $back_key . '}}', 'btn btn-primary px-4'),
                     ), $show_when('record_not_found')),
                     $el('div', '', lang('Record'), array_merge(array(
                         $el('div', 'alert alert-success d-flex gap-2', lang('Sent Notice'), array(
@@ -311,7 +311,7 @@ $request_contact = function ($prefix, $statuses, $consent, $send, $promise) use 
         $agree($prefix . '-consent', 'consent', $consent, true),
         $captcha(),
         $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Send Area'), array(
-            $submit($send, 'btn btn-primary btn-lg rounded-pill px-4'),
+            $submit($send, 'btn btn-primary btn-lg px-4'),
             $para($promise, 'small text-body-secondary mb-0'),
         )),
     );

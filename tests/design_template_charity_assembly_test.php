@@ -254,3 +254,45 @@ function test_charity_assembly_turkish_words()
 		pg_assert_true(isset($map[$key]) && $map[$key] !== '', "pinegrap-charity.php: Turkish for '$key'");
 	}
 }
+
+// The theme pass of 1.1.1: no button draws its own pill corner (the look
+// gives it, so Modern Soft and Pill differ), the sample portraits are
+// neutral grey instead of the Emerald palette's green, the breadcrumb takes
+// the body's emphasis colour, and the family's rules stay in the block
+// stylesheet.
+function test_charity_assembly_follows_the_theme()
+{
+	$tpl = _test_ch_asm_tpl();
+	pg_assert_true(version_compare($tpl['version'], '1.1.1', '>='), 'the version moved for the theme pass');
+	$nodes = array();
+	foreach (array($tpl['pages'], $tpl['widgets'], $tpl['shared']) as $list) {
+		foreach ($list as $item) {
+			if (isset($item['tree'])) _test_ch_asm_nodes($item['tree'], $nodes);
+		}
+	}
+	$pill_buttons = array();
+	$pill_badges = 0;
+	$fixed = array();
+	foreach ($nodes as $n) {
+		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
+		if (strpos($cls, ' btn ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_buttons[] = trim($cls);
+		if (strpos($cls, ' badge ') !== false && strpos($cls, ' rounded-pill ') !== false) $pill_badges++;
+		if (preg_match('/ (text-bg-warning|border-warning|bg-warning-subtle|alert-light) /', $cls)) $fixed[] = trim($cls);
+	}
+	pg_assert_same(array(), $pill_buttons, 'no button with rounded-pill: the look gives the corner');
+	pg_assert_true($pill_badges > 0, 'badges keep their pill');
+	pg_assert_same(array(), $fixed, 'no status yellow or light alert in place of the palette');
+	pg_assert_true(count($nodes) > 1000, 'the trees were walked');
+
+	$json = json_encode(array($tpl['pages'], $tpl['widgets'], $tpl['shared']));
+	pg_assert_same(0, preg_match('/d1fae5\\\\\/047857/', $json), 'no green sample portrait');
+	pg_assert_true(strpos($json, 'f1f5f9\/334155') !== false, 'neutral sample portraits');
+
+	$about = '';
+	foreach ($tpl['pages'] as $p) {
+		if ($p['key'] === 'about') $about = json_encode($p['tree']);
+	}
+	pg_assert_true(strpos($about, 'link-body-emphasis text-decoration-none') !== false, 'the breadcrumb\'s link is the body\'s emphasis colour');
+	pg_assert_same(false, strpos($about, 'link-secondary text-decoration-none'), 'no second-colour breadcrumb link');
+	pg_assert_same(false, strpos($tpl['assets']['css'], 'pg-charity-'), 'the family\'s rules are not copied into the template\'s own styles');
+}
