@@ -8,6 +8,7 @@ description: Online Store template 1.3.1 (store-1): what was fixed so its pages 
 - The login region's sample portrait went from Berry's red `e11d48/ffffff` to the neutral `f1f5f9/334155`.
 - The conversation page's "We opened an account for you" note was `alert-info` (a fixed cyan), now `alert-secondary`.
 - No button had `rounded-pill`: Modern Sharp and Pill already differ.
+- 1.4.0 (store-2): the hero's badge lost its `rounded-pill` (the look gives the corner), the second offer's eyebrow went from `text-primary` on grey to `text-body-secondary`, as the family draws it; the rebuilt pages were scanned again ([[design-template-store-pages]]).
 
 ## What keeps a fixed colour, and why?
 - The review and comment stars keep `text-warning`, with the rating in words. The sent notice keeps `alert-success` and a held comment `text-danger-emphasis`: they say a status. The footer and the home's Fashion band are dark bands by `data-bs-theme="dark"` on `bg-body text-body` ([[design-template-theme-colours]]). The e-mails keep their inline colours: a mail client reads no theme.
