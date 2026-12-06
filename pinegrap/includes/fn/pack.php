@@ -580,8 +580,11 @@ function pg_pack_close_short(array $address, $user_id)
 /**
  * The units of a product that the addresses of paid orders waiting to be
  * sent hold, one row per address: what each line took from the stock at
- * completion (stock_taken; the line's quantity when not recorded), a
- * bundle's components included. Orders as pg_pick_waiting_addresses()
+ * completion (stock_taken; the line's quantity when not recorded, a line
+ * from before the column), a bundle's components included. A line sold
+ * while its product tracked no stock records 0 and holds nothing: its
+ * units never left the count. Only tracked products are counted here
+ * (pg_pack_count_fixes()). Orders as pg_pick_waiting_addresses()
  * reads them; an address with a parcel number or a unit shipped holds
  * nothing, as its units are off the shelf.
  *

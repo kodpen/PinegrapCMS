@@ -130,21 +130,30 @@ function test_stock_taken_two_lines_of_one_product_record_their_own_share()
 	pg_assert_contains('$stock_left[$product_id] = $left;', $marketplace, 'marketplace: a later bundle line starts from what this line left');
 }
 
-// 2. An untracked product keeps NULL: every taker leaves before recording.
-function test_stock_taken_untracked_keeps_null()
+// 2. An untracked product's line records 0 (#13097): every taker writes it
+// in the untracked branch, before it leaves, so a cancel after tracking is
+// switched on puts nothing back. NULL then means only a line from before
+// the step.
+function test_stock_taken_untracked_records_zero()
 {
 	$checks = array(
-		array('includes/fn/order_completion.php', 'pg_order_complete_line_stock', 'if ($inventory != 1) {', "pg_stock_taken_record('order_items'"),
-		array('includes/api/outbound/orders.php', 'mp_order_take_stock', "if (empty(\$product['inventory'])) {", "pg_stock_taken_record('order_items'"),
-		array('includes/fn/bundles.php', 'pg_bundle_take_stock', "if (!\$now || ((string) \$now['inventory'] !== '1')) {", "pg_stock_taken_record('order_item_components'"),
+		array('includes/fn/order_completion.php', 'pg_order_complete_line_stock', 'if ($inventory != 1) {', "pg_stock_taken_record('order_items', (int) (\$line['order_item_id'] ?? 0), 0);"),
+		array('includes/api/outbound/orders.php', 'mp_order_take_stock', "if (empty(\$product['inventory'])) {", "pg_stock_taken_record('order_items', (int) (\$entry['order_item_id'] ?? 0), 0);"),
+		array('includes/fn/bundles.php', 'pg_bundle_take_stock', "if (!\$now || ((string) \$now['inventory'] !== '1')) {", "pg_stock_taken_record('order_item_components', \$component_row, 0);"),
 	);
 
 	foreach ($checks as $check) {
 		$body = stock_taken_test_function($check[0], $check[1]);
-		$leave = strpos($body, $check[2]);
+		$branch = strpos($body, $check[2]);
+		$record = ($branch === false) ? false : strpos($body, $check[3], $branch);
+		$leave = ($branch === false) ? false : min(array_filter(array(strpos($body, 'return;', $branch), strpos($body, 'continue;', $branch)), 'is_int'));
 
-		pg_assert_true(($leave !== false) && ($leave < strpos($body, $check[3])), $check[1] . ': an untracked product leaves before anything is recorded');
+		pg_assert_true(($record !== false) && ($record < $leave), $check[1] . ': an untracked product records 0 before it leaves');
 	}
+
+	// What a cancel and its preview give for such a line once tracked.
+	pg_assert_same(0, pg_stock_taken_put_back(0, 4), 'untracked at sale, tracked now: nothing back');
+	pg_assert_same(0, pg_order_stock_put_back_preview(array(array('inventory' => '1', 'stock_taken' => '0', 'asked' => 4))), 'the cancel box counts none');
 
 	// A line from before the step keeps the column's NULL default.
 	pg_assert_contains('"INT UNSIGNED NULL DEFAULT NULL"', stock_taken_test_function('includes/migrations/2026.11.0.php', 'upgrade_2026_11_0_stock_taken'));

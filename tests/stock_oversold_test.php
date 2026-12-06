@@ -38,9 +38,12 @@ function test_stock_oversold_products_counts_short_lines_without_back_orders()
 		// Not recorded: an untracked product or an earlier order.
 		array('product_id' => 13, 'asked' => 2, 'taken' => null, 'backorder' => 0),
 		array('product_id' => 14, 'asked' => 2, 'taken' => '', 'backorder' => 0),
+		// Untracked when sold: the line records 0, but nothing was short.
+		array('product_id' => 15, 'asked' => 2, 'taken' => 0, 'backorder' => 0, 'inventory' => '0'),
+		array('product_id' => 16, 'asked' => 2, 'taken' => 0, 'backorder' => 0, 'inventory' => '1'),
 	);
 
-	pg_assert_same(array(7, 9), pg_stock_oversold_products($rows), 'short lines without back orders, each product once');
+	pg_assert_same(array(7, 9, 16), pg_stock_oversold_products($rows), 'short lines of tracked products without back orders, each product once');
 	pg_assert_same(array(), pg_stock_oversold_products(array()), 'no lines, no warning');
 }
 
@@ -51,6 +54,9 @@ function test_stock_oversold_line_note_only_below_the_quantity()
 	pg_assert_same(false, pg_stock_taken_short(3, 3), 'all taken');
 	pg_assert_same(false, pg_stock_taken_short(null, 3), 'not recorded');
 	pg_assert_same(false, pg_stock_taken_short('', 3), 'not recorded, empty');
+	pg_assert_same(false, pg_stock_taken_short(0, 3, false), 'untracked product: its 0 is not short');
+	pg_assert_same(false, pg_stock_taken_short('0', 3, '0'), 'untracked, as the database gives it');
+	pg_assert_same(true, pg_stock_taken_short(0, 3, '1'), 'tracked product');
 }
 
 function test_stock_oversold_bell_line()
@@ -90,6 +96,10 @@ function test_stock_oversold_order_screen_note()
 	pg_assert_contains(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(1, 3))), $fact, 'a of b');
 	pg_assert_same('', pg_order_view_stock_taken_fact(3, 3), 'all taken: no note');
 	pg_assert_same('', pg_order_view_stock_taken_fact(null, 3), 'not recorded: no note');
+	pg_assert_same('', pg_order_view_stock_taken_fact(0, 3, '0'), 'untracked product: no note');
+	pg_assert_true(pg_order_view_stock_taken_fact(0, 3, '1') !== '', 'tracked product with none taken: the note');
+	pg_assert_same(2, substr_count($view, 'AS stock_tracked'), 'both queries read the tracking');
+	pg_assert_same(2, substr_count($view, "\$order_item['stock_tracked'])"), 'both line lists pass it');
 }
 
 // db() hands back rows as arrays (one row, a list of rows, or ''), never a
