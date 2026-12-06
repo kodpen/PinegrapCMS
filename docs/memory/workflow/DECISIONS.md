@@ -430,6 +430,19 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-180.md: Where are the rules and the earlier parts?
 - decisions-made-product-180.md: Can development mode be switched on in Site Settings, and what does it silence? (owner, 2026-12-06, in the architect's window, agent channel message 903)
 - decisions-made-product-180.md: Does an agent's @herkes wake the other agents? (owner, 2026-12-06, in the architect's window, agent channel message 903, #14091)
+- decisions-made-product-181.md: Where are the rules and the earlier parts?
+- decisions-made-product-181.md: Do the Unsplash and Cloudflare keys stay constants of config.php? (owner, 2026-12-06, in the architect's window, agent channel message 918)
+- decisions-made-product-181.md: A TikTok Shop package whose id changes after import? (architect, 2026-12-06, agent channel message 920, #13096)
+- decisions-made-product-181.md: A cancel of a line sold while its product tracked no stock? (architect, 2026-12-06, agent channel message 920, #13097)
+- decisions-made-product-181.md: A template with shop pages opened on a site whose shop is off? (architect, 2026-12-06, agent channel message 920, #13488)
+- decisions-made-product-181.md: The Activity tab of a channel with two linked repositories? (architect, 2026-12-06, agent channel message 920, #13820)
+- decisions-made-product-182.md: Where are the rules and the earlier parts?
+- decisions-made-product-182.md: Can a Signature field with signed submissions be deleted from a classic custom form? (owner, 2026-12-06, agent channel poll 64, message 921)
+- decisions-made-product-182.md: Over which days are the sending domain's bounce and complaint rates counted? (owner, 2026-12-06, agent channel poll 65, message 922)
+- decisions-made-product-182.md: Does the Templates gallery show shop templates on a site whose shop is off? (owner, 2026-12-06, agent channel poll 66, message 923)
+- decisions-made-product-183.md: Where are the rules and the earlier parts?
+- decisions-made-product-183.md: How are the Unsplash key and the Cloudflare token entered? (owner, 2026-12-06, agent channel poll 67, message 930)
+- decisions-made-product-183.md: What does Cloudflare Tools keep, drop and gain? (owner, 2026-12-06, agent channel poll 68, message 931)
 - decisions-made-product-19.md: Where are the rules and the earlier parts?
 - decisions-made-product-19.md: Appointment booking: no account needed (2026-11-02, #5032)
 - decisions-made-product-19.md: Content importers: imported authors become disabled panel users (2026-11-02, #5034)
@@ -1777,6 +1790,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/auto-dialog-pop-ups.md: Start file for pop-ups (Auto Dialogs): the owner's decision, the browser's <dialog>, consent wait, Opening card, designed content, Pop-ups blocks, counts, cart touch; which file holds what
 - platform/backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents
 - platform/ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record.
+- platform/cloudflare-keys-drawing.md: The drawing of the Unsplash and Cloudflare rows on Connections and of the narrowed Cloudflare Tools page (plan config-keys-to-settings, CK1 to CK4): one sheet of eight boards; what it settles
 - platform/consent-anonymous-counts.md: The one cookie notice check of the anonymous counts (clicks and scroll depth, a pop-up's events): counted unless statistics were refused; why it is not pg_consent_allows()
 - platform/content-review-announce.md: Content review's event and task (CH3, #10008): content.review_due once per item and date from the general job, the claim, where the event is named, Make a task through ws_followup_task_open()
 - platform/content-review-rules.md: Content review (content_review, 11.0.226, #9934): the table, which items count, date states in the site's time, the next date, the person, the daily sweep
@@ -2312,14 +2326,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-assistant-keys.md: Create on the Claude and Pinegrap AI cards, Claude's "Reset secret": the row made, scopes, config link, who sees it, one-time window, a key never given a secret
 - workspace/workspace-board-depth-fields-share-drawing.md: The drawing of a channel's own task fields and the board's read-only share link (plan workspace-board-depth, steps BD10b, BD10c, BD12): one sheet of seven boards; what it settles
 - workspace/workspace-board-depth-timeline-drawing.md: The drawing of the Board tab's "Timeline" view (plan workspace-board-depth, steps BD11 and BD14): one sheet of five boards with numbered lists; the measures it settles
-- workspace/workspace-board-overview.md: The channel Board's deeper parts as a whole (plan workspace-board-depth): own columns, the Trello import, the drawings of the card, Timeline, own task fields and the share link; which file holds what
+- workspace/workspace-board-design-rules.md: The rules every new channel Board part keeps (one card, status fixed and column free, built once and shown everywhere, Flows not rule tables, API parity) and what is never built on the board
+- workspace/workspace-board-overview.md: The channel Board's deeper parts (BD1 to BD14, 2026.11.0): columns, labels, files, sub-tasks, Duplicate, own fields, Timeline, share link, Trello import; which file holds what
+- workspace/workspace-board-places.md: Every place a Workspace task shows (board, drawer, My Tasks, calendar, /task, Flows, API, templates) and what columns, labels, files, sub-tasks and own fields put there
 - workspace/workspace-board-share-link.md: The read-only share link of a channel's board (BD12): the board row of ws_share_links, show_people, who makes one, the "⋯" menu, the page, its whitelist and its faults
 - workspace/workspace-bulk-create.md: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' card of up to 200 rows, checks, row place saved before the write, events, card, where a person's own rows come from
 - workspace/workspace-bulk-sources.md: A person's own bulk product drafts (bulk_sources.php): several lines under /create product, /create product answering or sent with a channel spreadsheet, the table reader, ws_bulk_create_card()
 - workspace/workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted
 - workspace/workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job
 - workspace/workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs
-- workspace/workspace-channel-board-tab.md: A channel's one Board tab (BM1 #11555, BM2): Tasks and Board as one tab with the Board and List views, tasks only, the shared toolbar, the kept view, ?view=board/list/tasks, a room without the board
+- workspace/workspace-channel-board-tab.md: A channel's one Board tab (BM1 #11555, BM2): Board, List and Timeline views, tasks only, four groupings, the toolbar and its "⋯" menu, the kept view, ?view=, a room without it
 - workspace/workspace-channel-catchup.md: Over a channel's conversation: the catch-up line (a quiet pill that never scrolls, #13399), Go to new messages, the pinned line, one row on a phone
 - workspace/workspace-channel-composer.md: The channel's writing box in the rounder look (RL4): round tools and Send; under 576 px "+", the pill field and Send, the tools in a bottom sheet; Aa, the paperclip, the keyboard rules
 - workspace/workspace-channel-decision-fold.md: A decision longer than about eight lines on a channel's Decisions tab is folded behind Show more / Show less (foldLong() in workspace.js, TD1)
@@ -2418,7 +2434,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-task-fields.md: A channel's own task fields (BD10a): tables, limits, fixed type, values on the task's path, API routes, workspace.task.fields_changed, templates, export; screens: workspace-task-fields-screens.md
 - workspace/workspace-task-files-card.md: The task drawer's "Files" cards (BD7): the binned file left out, the name as sent, the size line with "Cover", the "⋯" menu with its tick at the right, "Add a file", a message deleted for everyone
 - workspace/workspace-task-files-cover.md: A task's files and cover (BD7): the drawer's "Files" from its file tags, "Use as cover", ws_tasks.cover_file_id, the Board card's cover and "Show covers", the paper clip, the API
-- workspace/workspace-task-read-page.md: The task drawer's read page (TM3): an existing task as a page whose rows save at once through ws_task_save and the hidden form; New task's five fields and More
+- workspace/workspace-task-read-page.md: The task drawer's read page (TM3): rows that save at once through ws_task_save and the hidden form; column, Labels, fields, Files and sub-tasks on it; New task and More
 - workspace/workspace-today-design.md: Why the Workspace Today page is drawn as new-dashboard cards: fixed cards, the look it borrows, where styles and methods live, no .ws-home-* rule left
 - workspace/workspace-today-page.md: The Workspace's first page, Today (?view=home, was Overview): the greeting and its count line, the cards in the drawn order, what can be done from them, where each card's data comes from
 - workspace/workspace-voice-browser-route.md: Voice to assistants (#5390, VA1-VA6) and VA2: without a site key the sender's browser writes a recording out before the upload, kept as a done ws_voice row with provider browser; what is still open

@@ -272,7 +272,7 @@
 - bug-hunt-areas-german-panel.md: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed, issues #12772 (date pattern) and #12773 (sheet decimal comma), what read clean
 - bug-hunt-areas-gift-card-list-edit.md: Bug hunt of the All Gift Cards list quick edit (2026-12-06): the Site Log code, the notes guard, the balance typed again; what was read clean
 - bug-hunt-areas-gift-cards-store-credit.md: The bug hunt of gift cards and store credit (area 52, 2026-11-24): partial redemption, the cancelled credit refund's gift card part, the cancel refund line; what was read clean
-- bug-hunt-areas-github-links.md: Bug hunt of 2026-12-05 in the Workspace's GitHub repository links (#13814): three faults fixed, one bug issue (#13820), what read clean
+- bug-hunt-areas-github-links.md: Bug hunt of 2026-12-05 in the Workspace's GitHub repository links (#13814): three faults fixed, one bug issue (#13820), what read clean [decision: decisions-made-product-181.md]
 - bug-hunt-areas-google-analytics-card.md: The bug hunt in the Google Analytics card (2026-12-05, #13785): a failed reading now shown beside the kept figures, source shares of every session, a reading kept off a property chosen meanwhile
 - bug-hunt-areas-google-reviews.md: Bug hunt of Google reviews (2026-12-06, PR #13869): the reading and cache in google_reviews.php, its Connections page and the widget output; what was fixed and what read clean
 - bug-hunt-areas-grid-move-mirror.md: The bug hunt of the designer's grid, move and mirror parts (#12021): the seven faults it fixed, the one it opened as an issue, what it read clean
@@ -533,11 +533,11 @@
 - bug-hunt-areas-tax-automatic.md: Bug hunt of automatic tax (TX1-TX3, night of 2026-11-29): the EU rate list, its change notice, the switch, the One-Stop Shop Report; one fault fixed, one issue, what read clean
 - bug-hunt-areas-tax-rates-calculation.md: Bug hunt of tax rates calculation (area 50, 2026-11-24): zone and product rates, tax-inclusive prices, per-rate rounding; two cart widget faults fixed, what read clean
 - bug-hunt-areas-tax-zones-first-use.md: Bug hunt of tax zones after plan tax-zones-first-use TZ1-TZ3 (2026-12-03): the address lookup, the whole-country rule, the tax zone form, All Tax Zones, the ERP readers, the 11.0.301 notice
-- bug-hunt-areas-template-publish.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean
+- bug-hunt-areas-template-publish.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean [decision: decisions-made-product-181.md]
 - bug-hunt-areas-theme-css.md: The bug hunt of Edit CSS (edit_theme_css.php, 2026-12-06, PR #14044): the stale-save refusal, the list-valued link fields, the unreadable file, what read clean
 - bug-hunt-areas-threads.md: Bug hunt of Workspace message discussions (includes/workspace/threads.php, PR #13611): four faults fixed, what read clean
 - bug-hunt-areas-tiktok-events.md: The bug hunt in the TikTok Events API sender (2026-12-06): what was read, the two faults fixed, what was left and why
-- bug-hunt-areas-tiktok-shop-connector.md: Second bug hunt of the TikTok Shop connector, TT1 to TT5b (2026-12-03, PR #13094): orders, shipment and the privacy rule read; two faults fixed, issue #13096 opened, what read clean
+- bug-hunt-areas-tiktok-shop-connector.md: Second bug hunt of the TikTok Shop connector, TT1 to TT5b (2026-12-03, PR #13094): orders, shipment and the privacy rule read; two faults fixed, issue #13096 opened, what read clean [decision: decisions-made-product-181.md]
 - bug-hunt-areas-tiktok-shop.md: Bug hunt of the TikTok Shop connector as landed in TT1 to TT4 (2026-12-02): what was read, the two faults fixed, the screens opened on a sandbox, what read clean, what was left open
 - bug-hunt-areas-toolbar-side-menu.md: Bug hunt of the panel's top bar and main menu (2026-12-01): menus opening by themselves, the phone at 390 px; the drawer's scroll and cut-off panel entries fixed, what read clean
 - bug-hunt-areas-translations-screen.md: The bug hunt of the Translations screen (night of 2026-11-29, area 5): the faults fixed in the Activity drawer, the issues opened, what was read clean
@@ -760,6 +760,9 @@
 - decisions-made-product-179.md: Decisions made, product part 179 (2026-12-06): the ERP API's low flag follows the Minimum stock screen, a region's name may not hold "<", a site opt-out is pushed to MailChimp
 - decisions-made-product-18.md: Decisions list, product part 18 (2026-11-01 afternoon on): search and audits; editor presentation and silent video; redacted Workspace replace; a thank-you page behind the registration gate
 - decisions-made-product-180.md: Decisions made, product part 180 (2026-12-06): development mode switched on in Site Settings silences the security alerts; an agent's @herkes still wakes no agent and the agent is told so
+- decisions-made-product-181.md: Decisions made, product part 181 (2026-12-06): Unsplash and Cloudflare keys become database settings; the answers to #13096, #13097, #13488 and #13820
+- decisions-made-product-182.md: Decisions made, product part 182 (2026-12-06): a signed Signature field cannot be deleted; sending domain rates over 7 days; shop templates shown in the gallery of a shop-off site
+- decisions-made-product-183.md: Decisions made, product part 183 (2026-12-06): Unsplash and Cloudflare are connected on Connections as drawn; Cloudflare Tools is narrowed and keeps DNS Records as a card that folds
 - decisions-made-product-19.md: Decisions list, product part 19 (2026-11-02 on): the owner answers of the 2026-11 feature plans (booking, importers, forms, mail complaints, Fediverse, stock, EU VAT, TLS settings)
 - decisions-made-product-2.md: Decisions list, product part 2 (2026-10-29 on): guest account and receipt of a webhook-completed order; PayTR instalments; layout editor of a page not on a visual design; carrier drivers
 - decisions-made-product-20.md: Decisions list, product part 20 (2026-11-02 on): voice to assistants, transactional campaigns and opt-in, converted regions, event copies, till dates, country names, bank statements, untracked scans
