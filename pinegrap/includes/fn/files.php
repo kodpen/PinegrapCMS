@@ -1109,6 +1109,36 @@ function pg_file_name_saved_as_notice($typed, $stored)
     return lang(array('string' => 'Saved as {var:1}: a file name is its address, so letters an address cannot carry are replaced.', 'vars' => h((string) $stored)));
 }
 
+// The digest an editor form carries of the file it opened: the sha1 of its
+// content, or 'none' when the file is not on the disk or cannot be read.
+function pg_file_opened_digest($path)
+{
+    $path = (string) $path;
+
+    if (($path === '') || !is_file($path) || !is_readable($path)) {
+        return 'none';
+    }
+
+    $sha1 = @sha1_file($path);
+
+    return is_string($sha1) ? $sha1 : 'none';
+}
+
+// Whether the file on the disk changed after the form that posted
+// $opened_digest was opened (another tab, another designer, the theme
+// designer), so a save would write an older copy over a newer one. A value
+// that is no digest (a form opened before the field existed) is no check.
+function pg_file_changed_since_opened($path, $opened_digest)
+{
+    if (!is_string($opened_digest) || !preg_match('/^(?:[0-9a-f]{40}|none)$/', $opened_digest)) {
+        return false;
+    }
+
+    clearstatcache(true, (string) $path);
+
+    return pg_file_opened_digest($path) !== $opened_digest;
+}
+
 // Writes $content to $path as a whole and returns true, or returns false
 // with the stored file left as it was. The content goes to a temporary file
 // in the same folder first; only when every byte is written and the file is

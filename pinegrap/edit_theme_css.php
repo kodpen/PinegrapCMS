@@ -23,6 +23,11 @@ $liveform = new liveform('edit_theme_css');
 validate_area_access($user, 'designer');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/design_file_form.php');
 
+// The screen to go back to and the screen that linked here are printed into
+// the form and carried by the redirects: sent as a list (send_to[]=x) either
+// was a TypeError and an error page, so a list counts as not given.
+pg_request_single_values(array('send_to', 'from'));
+
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
@@ -70,6 +75,12 @@ if (!$_POST) {
         $code = $kept_code;
     } elseif (is_file(FILE_DIRECTORY_PATH . '/' . $file_name)) {
         $code = file_get_contents(FILE_DIRECTORY_PATH . '/' . $file_name);
+
+        // A file PHP may not read opened as an empty editor, and Save wrote
+        // the empty or typed text over it.
+        if (!is_string($code)) {
+            output_error(lang(array('string' => '{var:1} could not be read.', 'vars' => h($file_name))) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
     } else {
         $code = '';
         $output_file_missing = '<div class="alert theme-warning">' . lang('The file is recorded here but is not on the disk.') . '</div>';
@@ -138,6 +149,7 @@ if (!$_POST) {
                         <input type="hidden" name="name" value="' . h($file_name) . '">
                         <input type="hidden" name="send_to" value="' . h($_REQUEST['send_to'] ?? '') . '">
                         <input type="hidden" name="from" value="' . h($_REQUEST['from'] ?? '') . '">
+                        <input type="hidden" name="opened_digest" value="' . h(pg_file_opened_digest(FILE_DIRECTORY_PATH . '/' . $file_name)) . '">
                         ' . pg_design_file_form_layout('
                             <div class="card my-7">
                                 <h2 class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
@@ -295,6 +307,18 @@ if (!$_POST) {
         // The path is the stored name the gate above checked, never the
         // posted name: a posted name is under the caller's control and could
         // point anywhere on the file system.
+
+        // The file changed on the disk after this form was opened (another
+        // tab, another designer, the theme designer): writing now would put
+        // the older copy over the newer save. The editor opens again with the
+        // typed code and the digest of the file as it now is, so a second
+        // Save writes over the change knowingly.
+        if (pg_file_changed_since_opened(FILE_DIRECTORY_PATH . '/' . $file_name, $_POST['opened_digest'] ?? '')) {
+            $liveform->assign_field_value('code', $_POST['code']);
+            $liveform->add_error(lang(array('string' => '{var:1} was changed after you opened it. Your text is kept here: save again to write it over that change.', 'vars' => h($file_name))));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_theme_css.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? '') . '&from=' . urlencode($_POST['from'] ?? ''));
+            exit();
+        }
 
         // The row and the content's digest before the file is written: a
         // change of the same size differs only in the digest.
