@@ -275,8 +275,13 @@ if (!$_POST) {
 
         $name = $row[$columns['name']['number']];
 
-        // If the name is blank, then skip this row.
+        // A blank line is passed over; a row with values but no name is
+        // named in the result instead of dropped without a word.
         if ($name == '') {
+            if (!pg_csv_row_blank($row)) {
+                $problems[] = array($line, lang(array('string' => '{var:1} is required', 'vars' => lang('Name'))));
+            }
+
             continue;
         }
 
