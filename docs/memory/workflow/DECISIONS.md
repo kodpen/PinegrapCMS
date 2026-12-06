@@ -1326,6 +1326,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-63.md: What were the owner's three answers? (owner, 2026-12-03, the architect's choice cards)
 - decisions-made-workspace-63.md: What did the owner say on Phases 2 to 5? (owner, 2026-12-04 and 12-05)
 - decisions-made-workspace-63.md: What does it change for running sites?
+- decisions-made-workspace-64.md: Where are the rules and the earlier parts?
+- decisions-made-workspace-64.md: Is what the API catch-up plan left out built too? (owner, 2026-12-07, agent channel message 979)
 - decisions-made-workspace-7.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-7.md: How is an agent keyed, and what is a channel's memory? (owner, 2026-11-06)
 - decisions-made-workspace-7.md: May an agent edit or delete its messages in an agent channel?
@@ -2268,7 +2270,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info
 - workspace/claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable
 - workspace/direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team
-- workspace/direct-messages-scope.md: What a direct message does not do, and why: no close or delete of the whole talk, no typing line, no "AI Chat", no API or MCP, no talk of three, no agent or assistant yet
+- workspace/direct-messages-scope.md: What a direct message does not do, and why: no close or delete of the whole talk, no typing line, no "AI Chat", no key or MCP (API planned for its two people), no talk of three, no agent yet
 - workspace/direct-messages-workspace-off.md: Direct messages with the Workspace off: the talk actions let through, the screen gate, slot 23's "Chat" form, the talks-only list and its "Workspace" card, where its close is kept
 - workspace/direct-messages.md: Direct messages on the server: the channel kind direct (step 11.0.294), who may talk, the pair's row, the read/post/manage gates, the action classes, what never reads one, files and notices
 - workspace/discussion-agents-panel.md: A discussion's people panel lists its agents and "Agents in this discussion" for whoever may change them, with the channel's agents added in one go; ws_channel_member_agent_rows()
